@@ -11,6 +11,13 @@ describe('with the ball', () => {
   test('shoot: hold to rise, let go to release', () => { const [G, p] = mine(); G.controls.press('shoot'); assert.equal(p.act.name, 'shot'); assert.equal(G.controls.hold, p.act); assert.equal(p.act.let, null); run(G, .3); assert.ok(G.controls.meter.v > 0); G.controls.release('shoot'); assert.equal(G.controls.hold, null); const l = p.act.let; assert.ok(l > .2 && l < .4); run(G, .1); assert.equal(p.act.let, l); until(G, () => G.ball.shot, 1); assert.equal(events(G, 'shot').length, 1); });
   test('the meter fades after a moment', () => { const [G] = mine(); G.controls.press('shoot'); G.controls.release('shoot'); until(G, () => G.controls.meter && G.controls.meter.res, 1); until(G, () => !G.controls.meter, 2); });
   test('pass goes where the stick points', () => { const f = inp => { const [G, p] = mine(); put(G.p[1], 5, 6); put(G.p[2], -5, 6); G.controls.stick = inp; G.controls.press('pass'); return p.act.to.id; }; assert.equal(f({ x: 1, z: 0 }), 1); assert.equal(f({ x: -1, z: 0 }), 2); });
+  describe('aiming a pass', () => {
+    const five = (set = () => { }) => { const [G, p] = mine(); put(G.p[1], 5, 10); put(G.p[2], -5, 10); put(G.p[3], 6, 2); put(G.p[4], -6, 2); set(G); return [G, p]; }, stick = (x, z) => ({ x, z, sprint: false });
+    const to = (x, z, set) => { const [G, p] = five(set); G.controls.stick = stick(x, z); G.controls.press('pass'); return p.act.to.id; };
+    test('it goes to the man nearest the way the stick points', () => { for (const [x, z, id] of [[.8, .5, 1], [-.5, .7, 2], [.9, -.4, 3], [-.3, -.4, 4]]) assert.equal(to(x, z), id); });
+    test('even if he is covered and the others are open', () => { assert.equal(to(.7, .6, G => put(G.p[6], 4.6, 9.6)), 1); });
+    test('of two men in much the same direction, the open one', () => { for (const [open, id] of [[5, 2], [3, 1]]) assert.equal(to(.7, .7, G => { put(G.p[1], 5, 10.5); put(G.p[2], 3, 9.3); put(G.p[6], open, open === 5 ? 11.2 : 9.9); }), id); });
+  });
   test('without the stick it goes to an open man, not a covered one', () => { const [G, p] = mine(); put(G.p[1], 5, 8); put(G.p[2], -5, 8); put(G.p[6], 5, 8.7); G.controls.press('pass'); assert.equal(p.act.to.id, 2); });
   test('tapping a team-mate passes to him; tapping an opponent does nothing', () => { let [G, p] = mine(); G.controls.tapPass(G.p[3]); assert.equal(p.act.to.id, 3);[G, p] = mine(); G.controls.tapPass(G.p[7]); G.controls.tapPass(p); assert.equal(p.act, null); });
   test('move is a dribble move', () => { const [G, p] = mine(); G.controls.press('move'); assert.ok(p.cr); });
