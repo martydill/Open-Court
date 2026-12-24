@@ -31,7 +31,7 @@ import { Hoops } from './hoops.js';
 import { Posing } from './posing.js';
 export class Game {
   // lib: the motion library. opt: len (seconds), diff, user (somebody is playing team 0), auto (substitute for him too), fat (fatigue),
-  // teams, line (line-ups), solo and who (practice), ret (practice: the ball comes back), seed, dunk (always this style)
+  // teams, line (line-ups), solo and who (practice), ret (practice: the ball comes back), seed, dunk (always this style), dq (personal fouls that put a man out; none if left out)
   constructor(lib, opt = {}) {
     this.L = lib; this.o = { len: 180, diff: 'Pro', user: true, fat: true, ...opt }; this.rnd = dice((opt.seed || Math.floor(Math.random() * 1e9)) % 2147483647 || 1);
     this.T = this.o.teams || [TEAMS[0], TEAMS[15]]; this.C = this.T.map(t => STYLE[t.coach.style]); this.D = DIFF[this.o.diff];
