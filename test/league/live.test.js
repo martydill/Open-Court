@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { squadFor, settle, omens } from '../../src/league/live.js';
+import { Night } from '../../src/app/night.js';
 import { game, empty, DT } from '../helpers.js';
 import { started, sum } from './helpers.js';
 
@@ -19,6 +20,13 @@ describe('the side for the floor', () => {
   const S = squadFor(L, g.h); test('starters first, by position, then the bench', () => { assert.deepEqual(S.roster.slice(0, 5).map(p => p.id), L.rotation.of(g.h).five); assert.ok(S.roster.length >= 8); assert.ok(S.league); });
   test('is a copy, so nothing on the floor changes the man himself', () => { S.roster[0].a.three = 1; assert.notEqual(L.people.get(S.roster[0].id).a.three, 1); });
   test('can play a whole game', () => { const teams = [squadFor(L, g.a), squadFor(L, g.h)], G = game({ teams, line: teams.map(t => t.roster), len: 40, dq: 6 }); for (let i = 0; i < 60 * 240 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); for (const k in G.bench.box) assert.ok(L.people.get(G.bench.box[k].pl.id)); });
+});
+describe('what the floor is counted for', () => {
+  const teams = [squadFor(L, g.h), squadFor(L, g.a)], G = game({ teams, line: teams.map(t => t.roster), len: 300, dq: 6, seed: 4, fat: true }), night = new Night({ host: false, graphics: { strip() { } } }, G, []); let off = 0, subs = 0; for (const p of G.p) p.en = p.cap = .5; for (let i = 0; i < 60 * 1200 && !G.over; i++) { G.step(DT); night.watch(G); for (const e of G.ev) { if (e.n === 'rebound' && e.off) off++; if (e.n === 'sub') subs++; } G.ev.length = 0; }
+  const live = night.report(G, 1), box = [g.h, g.a].map(t => Object.entries(live.box).filter(([id]) => L.people.get(+id).tid === t).map(x => x[1]));
+  test('plus and minus follow the score, through every substitution', () => { assert.ok(G.over && subs > 2 && live.score[0] + live.score[1] > 12, `${subs} ${live.score}`); const m = live.score[0] - live.score[1]; assert.equal(sum(box[0], q => q.pm), m * 5); assert.equal(sum(box[1], q => q.pm), -m * 5); });
+  test('offensive rebounds are those that were seen', () => { assert.ok(off > 0); assert.equal(sum(box.flat(), q => q.orb), off); for (const q of box.flat()) assert.ok(q.orb <= q.reb); });
+  test('a full game keeps both in the books', () => { const r = settle(L, g, { ...live, len: 2880 }); for (const l of r.box) for (const q of l) { assert.equal(q.orb, live.box[q.id].orb); assert.equal(q.pm, live.box[q.id].pm); } });
 });
 test('omens name men who play tonight', () => { let n = 0; for (let i = 0; i < 60; i++) for (const o of omens(L, g)) { n++; assert.ok([g.h, g.a].includes(L.people.get(o.id).tid)); assert.ok(o.at > 0 && o.at < 1 && o.injury.days > 0); } assert.ok(n > 0); });
 describe('out of the game', () => {

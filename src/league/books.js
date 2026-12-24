@@ -10,6 +10,12 @@ const fame = q => q.pts * 1.45 + q.reb * .8 + q.ast * 1.1 + q.stl * 2 + q.blk * 
 export const per = (q, k) => q && q.gp ? q[k] / q.gp : 0;
 const many = (n, what) => `${n || 'no'} ${what}${n === 1 ? '' : 's'}`;
 export const pct = (m, a) => a ? m / a : 0;
+// his honours by name: { 'All-Star': ['2030', '2031'] }
+export function tally(acc) { const n = {}; for (const a of acc) { const m = a.match(/^(.*) (\d{4})$/), k = m ? m[1] : a; (n[k] ||= []).push(m ? m[2] : ''); } return n; }
+// what each honour counts for with those who choose the Hall of Fame, and how much is enough. About two men a year get in
+export const HONOURS = { 'MVP': 5, 'Finals MVP': 3, 'Defensive Player of the Year': 3, 'All-League first team': 2, 'All-League second team': 1.5, 'All-League third team': 1, 'All-Star': 1, 'Sixth Man of the Year': 1, 'All-Defense first team': .75, 'All-Defense second team': .5, 'Champion': .5 }, HALL = 14;
+// x: a finished career, { pts, reb, ast, acc }
+export const greatness = x => x.acc.reduce((a, k) => a + (HONOURS[k.replace(/ \d{4}$/, '')] || 0), (x.pts + x.reb * 1.2 + x.ast * 1.5) / 6000);
 export class Books {
   constructor(L) { this.L = L; }
   // g: the fixture; r: { score: [home, away], ot, quarters, box: [home, away] }
@@ -30,6 +36,8 @@ export class Books {
     const { L } = this, S = p => p[post ? 'po' : 'st'], played = Math.max(...L.s.teams.map(t => t.w + t.l)), least = post ? 3 : Math.max(1, played * .6), rate = { fg: ['fgm', 'fga', 5], tp: ['tpm', 'tpa', 2.4], ft: ['ftm', 'fta', 1.8] }[what];
     return L.people.all.filter(p => p.tid >= 0 && S(p) && S(p).gp >= least && (!rate || S(p)[rate[1]] >= rate[2] * S(p).gp)).map(p => ({ p, v: rate ? pct(S(p)[rate[0]], S(p)[rate[1]]) : per(S(p), what) })).sort((a, b) => b.v - a.v).slice(0, n);
   }
+  // the Hall of Fame: retired men, the latest first and then the greatest
+  hall() { return this.L.s.legends.map(x => ({ ...x, v: greatness(x) })).filter(x => x.v >= HALL).sort((a, b) => b.y - a.y || b.v - a.v); }
   // --------------------------------------------------------------- awards
   // enough: the share of his club's games a man must have played to be judged on his numbers alone
   value(p, enough = .8) { const q = p.st, t = this.L.s.teams[p.tid]; if (!q || !t) return -99; const n = t.w + t.l || 1; return fame(q) / Math.max(q.gp, 1) * Math.min(1, q.gp / Math.max(1, n * enough)) + (t.w / n) * 13 + (p.ovr - 80) * .8; }

@@ -35,6 +35,7 @@ Press **League** on the main menu to take over one of the thirty clubs and run i
 
 - **A year** has a training camp, an 82-game season with a trade deadline and an All-Star break, a play-in and playoffs, awards, a draft with a lottery, contract options and three weeks of free agency.
 - **Money** follows a simplified version of the NBA's rules: a soft cap, luxury tax, two aprons, Bird rights, the mid-level and other exceptions, maximum and minimum salaries, restricted free agents, waivers and salary matching in trades.
+- **The books** keep box scores, awards, champions, career totals and a Hall of Fame.
 - **Your job**: the roster, starters and minutes, playing style, contracts, trades, scouting, training and injuries. The owner sets a goal each year and can let you go.
 - **Games you play** may be 3 to 48 minutes long. A short game counts as a full one: the winner stands, and the league works out a 48-minute score and box score that lean on what happened on the floor. A 48-minute game is entered as it was. Pause to simulate the rest.
 

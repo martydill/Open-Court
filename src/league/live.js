@@ -23,7 +23,7 @@ export function settle(L, g, live) {
 }
 // a game of the full 48 minutes goes in as it was
 function asPlayed(L, g, live) {
-  const five = [g.h, g.a].map(t => L.rotation.of(t).five), box = [g.h, g.a].map((t, i) => Object.entries(live.box).filter(([id]) => L.people.get(id).tid === t).map(([id, r]) => { const orb = Math.round(r.reb * .24), min = r.min ?? 0; return { id: +id, gs: five[i].includes(+id) ? 1 : 0, ...blank(), ...Object.fromEntries(Object.keys(blank()).filter(k => r[k] != null).map(k => [k, r[k]])), orb, min }; }).filter(q => q.min > 0)); return { score: live.score.slice(), ot: live.ot || 0, quarters: live.quarters || [], box };
+  const five = [g.h, g.a].map(t => L.rotation.of(t).five), box = [g.h, g.a].map((t, i) => Object.entries(live.box).filter(([id]) => L.people.get(id).tid === t).map(([id, r]) => { const orb = r.orb ?? Math.round(r.reb * .24), min = r.min ?? 0; return { id: +id, gs: five[i].includes(+id) ? 1 : 0, ...blank(), ...Object.fromEntries(Object.keys(blank()).filter(k => r[k] != null).map(k => [k, r[k]])), orb, min }; }).filter(q => q.min > 0)); return { score: live.score.slice(), ot: live.ot || 0, quarters: live.quarters || [], box };
 }
 // Who will be hurt tonight and when, decided before the ball goes up so it can happen on the floor: [{ id, at, injury }], at from 0 to 1.
 export function omens(L, g) { const out = []; for (const t of [g.h, g.a]) { const { min } = L.rotation.of(t); for (const id in min) { const p = L.people.get(id); if (min[id] > 0 && L.dice.chance(L.medical.risk(p, min[id]))) out.push({ id: p.id, at: L.dice.range(.05, .95), injury: L.medical.draw(L.dice) }); } } return out; }

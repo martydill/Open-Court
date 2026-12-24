@@ -3,7 +3,7 @@ import { TEAMS, RATINGS, POSN, POS, show, feet, shotStyle } from '../game/league
 import { FOCUS } from '../league/people.js';
 import { LOOKS } from '../league/draft.js';
 import { money, seasonName, dayText, dateOf } from '../league/rules.js';
-import { per, pct } from '../league/books.js';
+import { per, pct, tally } from '../league/books.js';
 import { h, btn, section, tint, hurt, meter, select, f1, pc, full, potential, moodWord, moodKind, signed } from './parts.js';
 import { nth } from './office.js';
 import { pay } from './squad.js';
@@ -21,7 +21,7 @@ function scouting(O, L, p, again) { const { d } = L.draft, best = RATINGS.map(([
 function training(O, L, p) { return section('Training', select(Object.entries(FOCUS).map(([k, x]) => [k, x[0]]), p.focus, k => { p.focus = k; O.changed(); }, 'Training focus'), h('p', { class: 'note' }, 'What he works on next summer. Young men gain the most.')); }
 function contract(L, p) { const C = L.contracts, c = p.con, from = Math.max(L.s.season, c.from), n = c.from + c.y.length - from, kinds = { rookie: 'Rookie scale contract', min: 'Minimum contract', bird: 'Signed with Bird rights', mle: 'Signed with the mid-level exception', tmle: 'Signed with the taxpayer mid-level', bae: 'Signed with the bi-annual exception', room: 'Signed with the room exception', space: 'Signed with cap space', ext: 'Extended contract' }; return section('Contract', h('dl', { class: 'pairs' }, Array.from({ length: n }, (_, i) => [h('dt', null, seasonName(from + i)), h('dd', null, pay(p, from + i, C))])), h('p', { class: 'note' }, `${kinds[c.kind] || 'Standard contract'}. ${p.bird >= 3 ? 'His club can go over the cap to keep him.' : ''}`)); }
 function feels(L, p) { const l = L.people.mood(p); return section('Mood', h('div', { class: 'gauge' }, h('span', null, moodWord(p.mor)), meter(p.mor / 100, moodKind(p.mor) === 'bad' ? 'bad' : moodKind(p.mor) === 'warn' ? 'warn' : '')), h('ul', { class: 'marks' }, l.map(([t, n]) => h('li', null, h('span', null, t), h('b', { class: n >= 0 ? 'good' : 'bad' }, n >= 0 ? 'Good' : 'Bad'))))); }
-function honours(p) { const n = {}; for (const a of p.acc) { const m = a.match(/^(.*) (\d{4})$/), k = m ? m[1] : a; (n[k] ||= []).push(m ? m[2] : ''); } return section('Honours', h('ul', { class: 'marks' }, Object.entries(n).map(([k, y]) => h('li', null, h('span', null, y.length > 1 ? `${y.length} times ${k}` : k), h('small', null, y.slice(-4).join(', ')))))); }
+function honours(p) { return section('Honours', h('ul', { class: 'marks' }, Object.entries(tally(p.acc)).map(([k, y]) => h('li', null, h('span', null, y.length > 1 ? `${y.length} times ${k}` : k), h('small', null, y.slice(-4).join(', ')))))); }
 // season by season, this one last
 function career(L, p) {
   const { s } = L, rows = [...p.hist.map(q => ({ ...q })), ...(p.st && p.st.gp ? [{ ...p.st, y: s.season, t: p.tid >= 0 ? p.tid : p.lastTid, o: p.ovr }] : []), ...(p.po && p.po.gp ? [{ ...p.po, y: s.season, t: p.tid, o: p.ovr, po: 1 }] : [])]; if (!rows.length) return null; const cols = ['gp', 'min', 'pts', 'reb', 'ast', 'stl', 'blk'], cell = (q, k) => h('td', null, k === 'gp' ? String(q.gp) : f1(per(q, k))), shots = q => [['fgm', 'fga'], ['tpm', 'tpa'], ['ftm', 'fta']].map(([m, a]) => h('td', null, q[a] ? pc(pct(q[m], q[a])) : '-')), sum = L.books.career(p);

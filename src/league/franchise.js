@@ -14,7 +14,7 @@ import { Market } from './market.js';
 import { Trades } from './trades.js';
 import { Medical } from './medical.js';
 import { Rotation } from './rotation.js';
-import { Books, record } from './books.js';
+import { Books, record, greatness, HALL } from './books.js';
 import { Playoffs } from './playoffs.js';
 import { Draft } from './draft.js';
 import { Owner } from './owner.js';
@@ -102,7 +102,7 @@ export class Franchise {
   }
   named(id) { const p = this.people.get(id); return p ? { id: p.id, name: `${p.first} ${p.name}`, t: p.tid >= 0 ? p.tid : p.lastTid } : null; }
   toDraft() { const { s } = this; if (s.phase !== 'end') return; for (const p of this.people.all) if (p.tid >= -1 && this.people.retires(p)) this.retire(p); this.pass('draft'); this.draft.lottery(); }
-  retire(p) { const { s } = this, c = this.books.career(p); if (p.ovr > 77 || c.pts > 8000) this.news('award', `${p.first} ${p.name} retires at ${this.people.age(p) + 1}.`, p.tid >= 0 ? [p.tid] : [], [], 70); if (c.pts > 6000 || p.acc.length > 2) s.legends.push({ name: `${p.first} ${p.name}`, pos: p.pos, y: s.season, t: p.tid >= 0 ? p.tid : p.lastTid, gp: c.gp, pts: c.pts, reb: c.reb, ast: c.ast, acc: p.acc.slice() }); this.move(p, -1); delete s.players[p.id]; s.offers = []; }
+  retire(p) { const { s } = this, c = this.books.career(p), hall = greatness({ ...c, acc: p.acc }) >= HALL; if (hall || p.ovr > 77 || c.pts > 8000) this.news('award', `${p.first} ${p.name} retires at ${this.people.age(p) + 1}${hall ? ' and goes into the Hall of Fame' : ''}.`, p.tid >= 0 ? [p.tid] : [], [], hall ? 95 : 70); if (c.pts > 6000 || p.acc.length > 2) s.legends.push({ name: `${p.first} ${p.name}`, pos: p.pos, y: s.season, t: p.tid >= 0 ? p.tid : p.lastTid, gp: c.gp, pts: c.pts, reb: c.reb, ast: c.ast, acc: p.acc.slice() }); this.move(p, -1); delete s.players[p.id]; s.offers = []; }
   // options and offers to keep restricted free agents
   toOptions() {
     const { s } = this; if (s.phase !== 'draft' || !this.draft.done) return; this.draft.close(); this.pass('opts'); s.todo = []; const y = s.season + 1; for (const p of this.people.all) {
