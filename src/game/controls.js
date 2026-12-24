@@ -1,6 +1,7 @@
 // What the user is holding and pressing, and what that makes his player do.
 import { clamp, hyp } from '../math.js';
 import { zone } from './ratings.js';
+import { TAP } from './fakes.js';
 export class Controls {
   // stick: which way he pushes, in court directions. held: the shoot button is down. hold: the shot being timed. meter: what the release meter shows. later: a button waiting for the ball to come round.
   constructor(G) { this.G = G; this.stick = { x: 0, z: 0, sprint: false }; this.held = false; this.hold = null; this.meter = null; this.later = null; }
@@ -21,12 +22,14 @@ export class Controls {
   wait(c, go) { if (!this.G.moves.busy(c)) return false; this.later = { c, go, t: this.G.t, held: null }; return true; }
   step() { const l = this.later, G = this.G; if (!l || G.moves.busy(l.c) && G.ctrl === l.c) return; this.later = null; if (G.playing && G.ctrl === l.c && G.ball.own === l.c && !(l.c.stun > 0)) l.go(l.held); }
   attack(b, c) {
-    if ((b === 'shoot' || b === 'pass') && this.wait(c, held => { this.attack(b, c); if (held != null && this.hold) { this.hold.let = held * this.hold.rate; this.hold = null; } })) return; const G = this.G; if (b === 'shoot') { if (c.act) return; G.shooting.shoot(c); if (c.act && c.act.name === 'shot') this.hold = c.act; } else if (b === 'pass') { if (!c.act) G.passing.passBest(c); } else if (b === 'move') this.trick(c); else if (b === 'screen' && G.phase === 'live') { if (G.picks.cur && G.picks.cur.h === c) G.picks.clear(); else G.picks.call(c); }
+    if ((b === 'shoot' || b === 'pass') && this.wait(c, held => { this.attack(b, c); if (held != null && this.hold) this.letGo(held * this.hold.rate); })) return; const G = this.G; if (b === 'shoot') { if (c.act) return; G.shooting.shoot(c); if (c.act && c.act.name === 'shot') this.hold = c.act; } else if (b === 'pass') { if (!c.act) G.passing.passBest(c); else G.fakes.passOut(c, G.passing.best(c)); } else if (b === 'move') this.trick(c); else if (b === 'screen' && G.phase === 'live') { if (G.picks.cur && G.picks.cur.h === c) G.picks.clear(); else G.picks.call(c); }
   }
   defend(b, c) { if (b === 'shoot') this.G.defense.jump(c); else if (b === 'pass') this.swap(); else if (b === 'move') this.G.defense.reach(c); }
-  release(b) { if (b === 'shoot') { this.held = false; if (this.later) this.later.held ??= this.G.t - this.later.t; } if (b === 'shoot' && this.hold) { if (this.hold.let == null) this.hold.let = this.hold.t; this.hold = null; } }
+  release(b) { if (b === 'shoot') { this.held = false; if (this.later) this.later.held ??= this.G.t - this.later.t; } if (b === 'shoot' && this.hold) this.letGo(this.hold.t); }
+  // how far into the shot he let go: a tap is a pump fake
+  letGo(t) { const a = this.hold; this.hold = null; if (a.let == null && !(t < TAP && this.G.fakes.start(this.G.ball.own))) a.let = t; }
   swap() { const G = this.G, h = G.ball.own, c = G.ctrl; if (h && h.team === 0) return; const bx = h ? h.x : G.ball.x, bz = h ? h.z : G.ball.z, l = G.team(0).filter(p => p !== c).sort((a, b) => hyp(a.x - bx, a.z - bz) - hyp(b.x - bx, b.z - bz)); const near = hyp(c.x - bx, c.z - bz); G.ctrl = hyp(l[0].x - bx, l[0].z - bz) < near ? l[0] : l[c._sw = ((c._sw || 0) + 1) % 2]; G.emit('switch'); }
-  tapPass(q) { const G = this.G; if (G.inbounds.callFor(q)) return; const c = G.ctrl; if (G.ball.own === c && !c.act && q.team === 0 && q !== c && G.phase !== 'dead' && !this.wait(c, () => G.passing.pass(c, q))) G.passing.pass(c, q); }
+  tapPass(q) { const G = this.G; if (G.inbounds.callFor(q)) return; const c = G.ctrl; if (q.team === 0 && q !== c && G.fakes.passOut(c, q)) return; if (G.ball.own === c && !c.act && q.team === 0 && q !== c && G.phase !== 'dead' && !this.wait(c, () => G.passing.pass(c, q))) G.passing.pass(c, q); }
   // Which move comes out depends on the stick: back is a stepback, ahead at speed is a hesitation, two quick taps spin, anything else crosses over
   trick(c) { const G = this.G, i = this.stick, m = hyp(i.x, i.z), h = G.hoop(c.team), d = G.dh(c) || 1, f = m ? (i.x * -c.x + i.z * (h - c.z)) / (d * m) : 0, twice = G.t - (c.tapT ?? -9) < .34; c.tapT = G.t; if (twice && !c.sp && !c.bk) { c.tapT = -9; G.moves.spin(c); return; } if (m > .4 && f < -.42) { G.moves.stepback(c); return; } if (m > .4 && f > .72 && hyp(c.vx, c.vz) > 2.6) { G.moves.hesitate(c); return; } G.moves.cross(c); }
 }

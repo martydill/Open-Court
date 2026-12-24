@@ -11,7 +11,7 @@ export class Hands {
   place(f) {
     const G = this.G, { p, a, near, ball: b } = f, h = b.own;
     if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (b.st === 'hold' || b.st === 'pact') this.holding(f); else if (a) this.shooting(f); }
-    else if (a && a.name === 'pass') this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.both) this.rebounding(f);
+    else if (a && (a.name === 'pass' || a.out != null)) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.both) this.rebounding(f);
     else if (!a && !p.emo && b.st === 'pass' && b.pass.to === p && near < 4.5) this.catching(f); else if (!a && p.rt > 0 && h) this.swiping(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
     if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !p.emo && p.rt <= 0 && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
   }
@@ -49,7 +49,7 @@ export class Hands {
   // a ball still out of reach: as far toward it as the arm goes
   reachFor(b, sh, l) { const d = [0, 1, 2].map(k => b[k] - sh[k]), m = Math.min(1, l / (Math.hypot(...d) || 1)); return sh.map((v, k) => v + d[k] * m); }
   // --------------------------------------------------------------- the ball has just gone
-  afterPass({ p, a, W, dv, H }) { const k = 1 - sm(.22, .42, a.t); for (const i of BOTH) { const g = sign(i); H[i] = { p: W(g * .13, 1.30 * p.s, .66), f: dv(g * .12, -.05, 1), n: dv(g * .7, -.6, .2), w: k, pole: [.55, -.4, 0], rate: 20 }; } }
+  afterPass({ p, a, W, dv, H }) { const k = 1 - sm(.22, .42, a.out == null ? a.t : .13 + a.out); for (const i of BOTH) { const g = sign(i); H[i] = { p: W(g * .13, 1.30 * p.s, .66), f: dv(g * .12, -.05, 1), n: dv(g * .7, -.6, .2), w: k, pole: [.55, -.4, 0], rate: 20 }; } }
   followThrough(f) {
     const { p, a, W, dv, H } = f, k = a.k, l = a.hand ? 1 : -1, o = 1 - a.hand, e = a.end, up = airY(a), w = sm(a.rel + .02, a.rel + .17, a.t) * (1 - sm(e - .20, e, a.t)), dn = sm(a.rel + .06, a.rel + .34, a.t); f.F = [0, 0]; f.F[a.hand] = a.t < a.land + .03 ? 2 : 0;
     H[o] = { p: W(l * mix(.19, .34, dn), (mix(1.93, 1.28, dn) + a.f.hi * (1 - dn)) * p.s + up, mix(.20, .30, dn)), f: dv(l * mix(.10, .25, dn), mix(.98, .30, dn), mix(.15, .85, dn)), n: dv(l * mix(-.95, -.55, dn), .0, mix(.2, -.2, dn)), w, pole: [.85, -.35, .10], rate: 13 }; H[a.hand] = { p: k.q, f: k.h, n: k.n, w: k.fade, pole: k.pole, rate: 30 };

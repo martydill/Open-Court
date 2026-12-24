@@ -23,6 +23,12 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 
 **Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
 
+**With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
+
+**Near the end** the computer plays the score and the clock. It runs the clock down when it leads, holds for the last shot when it is close, looks for threes when only a three will do, and fouls on purpose when it can't afford to wait. From the second foul of that last stretch, every foul means free throws.
+
+**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, and five seconds to throw in.
+
 ## League mode
 
 Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
@@ -90,7 +96,7 @@ The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.
 
 ### Adding a move
 
-Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. Alley-oops are thrown from `src/game/lobs.js`.
+Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. Alley-oops are thrown from `src/game/lobs.js`, and pump fakes, which reuse the start of the jump shot, are in `fakes.js`.
 
 A move can reuse a clip the game already has, as the fadeaway does with the jump shot. To add a new one from motion capture:
 
