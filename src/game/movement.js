@@ -52,7 +52,7 @@ export class Movement {
   sideline(p, own) { const G = this.G; if (own && G.playing && !p.ob && G.clock > 0 && G.ball.st !== 'hold' && (Math.abs(p.x) > CT.X + .05 || Math.abs(p.z) > CT.Z + .05)) G.dead('Out of bounds', 1 - p.team); }
   // --------------------------------------------------------------- shots, passes, dunks and blocks
   action(p, dt) {
-    const G = this.G, a = p.act, own = G.ball.own === p, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done) G.dunks.bendRim(p, a, dt);
+    const G = this.G, a = p.act, own = G.ball.own === p, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done && !a.lost) G.dunks.bendRim(p, a, dt);
     if (!hang) a.t += dt * (a.dunk && a.t > a.off0 ? a.air : a.rate); if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * 2.2); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
@@ -67,10 +67,11 @@ export class Movement {
   layup(p, a, own, dt) {
     const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
     else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); } else { const k = a.dunk ? (a.hg ? 0 : .06) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
-    p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
+    p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
   }
+  along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
   approach(p, a) {
-    const q = clamp((a.t - a.t0) / (a.rel - a.t0), 0, 1), e = q * (1.12 - .12 * q); p.x = mix(a.x, a.ex, e); p.z = mix(a.z, a.ez, e); if (!a.eu) return;
+    const q = clamp((a.t - a.t0) / (a.rel - a.t0), 0, 1); [p.x, p.z] = this.along(a, a.t); if (!a.eu) return;
     const L = a.eu * .74 * (sm(0, .36, q) - sm(.44, .90, q)); p.x += Math.cos(a.ea) * L; p.z -= Math.sin(a.ea) * L; if (!a.eb && q > .42) { a.eb = 1; this.G.contact.jolt(p, -Math.cos(a.ea) * a.eu, Math.sin(a.ea) * a.eu, 3.4); this.G.emit('squeak', { x: p.x }); } // the euro step, one way and back
   }
 }

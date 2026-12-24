@@ -26,6 +26,7 @@ import { Dribble } from './dribble.js';
 import { Passing } from './passing.js';
 import { Shooting } from './shooting.js';
 import { Dunking } from './dunking.js';
+import { Lobs } from './lobs.js';
 import { Flight } from './flight.js';
 import { Hoops } from './hoops.js';
 import { Posing } from './posing.js';
@@ -41,7 +42,7 @@ export class Game {
     this.inbounds = new Inbounds(this); this.fouls = new Fouls(this); this.freeThrows = new FreeThrows(this); this.scoring = new Scoring(this);
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
     this.movement = new Movement(this); this.contact = new Contact(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this);
-    this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
+    this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
     this.p = []; this.bench.starters.forEach((l, team) => l.forEach((pl, role) => { const p = new Player(this.p.length, team, role, pl, lib, this.rnd); p.st = this.bench.line(pl); this.p.push(p); }));
     this.ctrl = this.p[0]; this.plain(); this.acting = new Acting(this); if (this.o.solo) this.practice.start(this.o.who || 0); else this.tipoff();
   }

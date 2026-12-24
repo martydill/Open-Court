@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DUNKS } from '../../src/animation/dunks.js';
 import { rash } from '../../src/game/ratings.js';
-import { game, empty, put, run, until, fly, events, rolls, HOOP, DT, dist } from '../helpers.js';
+import { CT, game, empty, put, run, until, fly, events, rolls, HOOP, DT, dist } from '../helpers.js';
 
 const rate = (p, a) => { p.a = { ...p.a, ...a }; return p; };
 // p[0] stands `d` metres straight out with the ball; the computer plays him unless `user`
@@ -121,20 +121,45 @@ describe('scoring', () => {
   test('up through the net does not count', () => { const G = drop(); G.ball.y = 2.9; G.ball.vy = 2; for (let i = 0; i < 6; i++) G.flight.step(DT); assert.deepEqual(G.score, [0, 0]); });
 });
 
+const OWN = Object.keys(DUNKS).filter(k => !DUNKS[k].lob); // the ones he does by himself
 describe('dunks', () => {
-  for (const style of Object.keys(DUNKS)) test(`${style}: starts at the shooter, ends in the basket`, () => {
+  for (const style of OWN) test(`${style}: starts at the shooter, ends in the basket`, () => {
     const G = shooter(style === 'stand' ? 1.6 : 3.4, { dunk: style }), p = G.p[0]; p.vz = style === 'stand' ? 0 : 4; G.dunks.start(p, style === 'stand'); assert.equal(p.act.style, style); until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); assert.equal(events(G, 'dunk').length, 1); assert.ok(events(G, 'score')[0].dunk); until(G, () => !p.act, 4);
   });
   // plays a dunk with either hand and calls each(G, p, a) after every step until he lands
   const watch = (style, each) => { for (const left of [false, true]) for (const x of [-1.5, 1.5]) { const G = shooter(3.4, { dunk: style }, x), p = G.p[0]; G.shooting.handed = () => left; G.acting.r = () => .99; p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => p.act !== a, 4, () => p.act === a && each(G, p, a)); } };
   const turned = style => { let sum = 0, y = null, n = 0; const all = []; watch(style, (G, p, a) => { if (n !== a) { n = a; y = a.y0; sum = 0; all.push(0); } sum += Math.atan2(Math.sin(p.yaw - y), Math.cos(p.yaw - y)); y = p.yaw; all[all.length - 1] = sum; }); return all; };
   test('the 360 goes all the way round and the reverses half way, toward his free hand', () => {
-    for (const [style, half] of [['spin360', 2], ['reverse', 1], ['reverse1', 1], ['cradle', 0]]) { const l = turned(style); assert.equal(l.length, 4); l.forEach((v, i) => assert.ok(Math.abs(v - half * Math.PI * (i < 2 ? 1 : -1)) < .1, `${style}: ${v.toFixed(2)} rad`)); }
+    for (const [style, half] of [['spin360', 2], ['reverse', 1], ['reverse1', 1], ['cradle', 0], ['mill360', 2], ['pump', 1], ['between', 0]]) { const l = turned(style); assert.equal(l.length, 4); l.forEach((v, i) => assert.ok(Math.abs(v - half * Math.PI * (i < 2 ? 1 : -1)) < .1, `${style}: ${v.toFixed(2)} rad`)); }
   });
   test('the cradle swings across him, low, and then out wide', () => { const seen = new Map(); watch('cradle', (G, p, a) => { if (a.done) return; const s = seen.get(a) || { in: 9, out: -9, low: 9 }, g = a.hand ? -1 : 1, out = g * (Math.cos(p.yaw) * (G.ball.x - p.x) - Math.sin(p.yaw) * (G.ball.z - p.z)); s.in = Math.min(s.in, out); s.out = Math.max(s.out, out); s.low = Math.min(s.low, G.ball.y - p.rig.bone('Pelvis', [0, 0, 0])[1]); seen.set(a, s); }); assert.equal(seen.size, 4); for (const s of seen.values()) assert.ok(s.in < -.08 && s.out > .5 && s.low < .1, JSON.stringify(s)); });
-  test('nobody puts a hand, foot or head through the glass, and the hand never flips round the ball', () => {
-    for (const style of Object.keys(DUNKS)) if (style !== 'stand') { let was = null, of = null; watch(style, (G, p, a) => { for (const n of ['L Hand', 'R Hand', 'L Toe0', 'R Toe0', 'Head']) assert.ok(p.rig.bone(n, [0, 0, 0])[2] < HOOP + .30, `${style}: ${n} at ${a.t.toFixed(2)}`); const h = p.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]), at = [h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z]; if (a.done || a.t < DUNKS[style].ball[0][0] + .06) { was = null; return; } if (was && of === a) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .11, `${style} at ${a.t.toFixed(2)}`); was = at; of = a; }); }
+  test('between the legs, the ball changes hands under the raised thigh and never touches it', () => {
+    let runs = 0; watch('between', (G, p, a) => {
+      if (a.done || a.t < .56) return; const b = [G.ball.x, G.ball.y, G.ball.z], at = n => p.rig.bone(n, [0, 0, 0]), gap = (u, v) => { const w = v.map((q, i) => q - u[i]), k = Math.min(1, Math.max(0, w.reduce((s, q, i) => s + q * (b[i] - u[i]), 0) / w.reduce((s, q) => s + q * q, 0))); return Math.hypot(...b.map((q, i) => q - u[i] - w[i] * k)); };
+      for (const s of ['L', 'R']) { assert.ok(gap(at(s + ' Thigh'), at(s + ' Calf')) > .21, `${s} thigh at ${a.t.toFixed(2)}`); assert.ok(gap(at(s + ' Calf'), at(s + ' Foot')) > .21, `${s} shin at ${a.t.toFixed(2)}`); }
+      const [near, far] = (a.hand ? ['L', 'R'] : ['R', 'L']).map(s => Math.hypot(...at(s + ' Hand').map((v, i) => v - b[i]))), T = a.hand ? 'R' : 'L'; if (a.t < .72) assert.ok(near < .22, 'it starts in the other hand'); if (a.t > .84) assert.ok(far < .20, 'and ends in the dunking hand'); if (a.crossed == null && a.t >= DUNKS.between.swap) { a.crossed = true; runs++; assert.ok(b[1] < (at(T + ' Thigh')[1] + at(T + ' Calf')[1]) / 2 - .15, 'under the thigh'); }
+    }); assert.equal(runs, 4);
   });
+  test('off the backboard: over the rim, off the glass once, and back to his hand', () => {
+    for (const x of [-1.4, 0, 1.4]) for (const d of [3.3, 4.2]) {
+      const G = shooter(Math.sqrt(d * d - x * x), { dunk: 'glass' }, x), p = G.p[0], b = G.ball; G.poseAll(DT); G.flight.step(DT); p.vz = 4; G.dunks.start(p); const a = p.act; let was = null, hit = null; const hits = () => events(G, 'glass').length;
+      until(G, () => a.done, 4, () => { if (a.toss && a.t < a.D.meet) { assert.ok(Math.hypot(Math.hypot(b.x, b.z - HOOP) - CT.R, b.y - CT.RIM) > CT.B, `touches the rim at ${a.t.toFixed(2)}`); assert.ok(b.z < HOOP + .381); } if (hits() && !hit) hit = [b.x, b.y]; if (was && a.toss) assert.ok(Math.hypot(b.x - was[0], b.y - was[1], b.z - was[2]) < 14 * DT, `jumps at ${a.t.toFixed(2)}`); was = [b.x, b.y, b.z]; });
+      assert.equal(hits(), 1); assert.ok(hit[1] > 3.2 && hit[1] < 3.9 && Math.abs(hit[0]) < .8); until(G, G => G.phase === 'made', 2); assert.deepEqual(G.score, [2, 0]); assert.equal(p.st.ast, 0);
+    }
+  });
+  test('nobody puts a hand, foot or head through the glass, and the hand never flips round the ball', () => {
+    for (const style of OWN) if (style !== 'stand') { let was = null, of = null; watch(style, (G, p, a) => { for (const n of ['L Hand', 'R Hand', 'L Toe0', 'R Toe0', 'Head']) assert.ok(p.rig.bone(n, [0, 0, 0])[2] < HOOP + .30, `${style}: ${n} at ${a.t.toFixed(2)}`); const h = p.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]), at = [h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z]; if (a.done || a.t < (DUNKS[style].swap || DUNKS[style].ball[0][0]) + .06) { was = null; return; } if (was && of === a) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .11, `${style} at ${a.t.toFixed(2)}`); was = at; of = a; }); }
+  });
+  test('neither elbow snaps when he grabs the rim, lets go or lands', () => {
+    const V = 18 * DT; for (const style of OWN) if (style !== 'stand') for (const left of [false, true]) for (const held of [0, .3, 9]) {
+      const G = shooter(3.4, { user: true, dunk: style }), p = G.p[0]; G.shooting.handed = () => left; p.vz = 4; G.dunks.start(p); const a = p.act; let was = null, after = 0;
+      for (let i = 0; i < 400 && after < 30; i++) {
+        G.controls.held = held > a.hg; G.step(DT); if (p.act !== a) after++; const o = p.rig.bone('Pelvis', [0, 0, 0]), c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = ['L Forearm', 'R Forearm'].map(b => { const e = p.rig.bone(b, [0, 0, 0]), x = e[0] - o[0], z = e[2] - o[2]; return [c * x - s * z, e[1] - o[1], s * x + c * z]; });
+        if (was && a.t > DUNKS[style].ball[0][0] + .06) at.forEach((e, k) => assert.ok(Math.hypot(...e.map((v, j) => v - was[k][j])) < V, `${style}, ${k ? 'right' : 'left'} elbow at ${a.t.toFixed(2)}, held ${held}`)); was = at;
+      }
+    }
+  });
+  test('he lets go of the rim when the user lets go of the button', () => { const G = shooter(3.4, { user: true, dunk: 'one' }), p = G.p[0]; G.dunks.start(p); const a = p.act; G.controls.held = true; until(G, () => a.hg > .3, 4); G.controls.held = false; G.step(DT); G.step(DT); assert.ok(a.dropped); assert.equal(events(G, 'drop').length, 1); });
   test('the user can hang on the rim by holding the button, but not for ever', () => {
     const G = shooter(3.4, { user: true, dunk: 'two' }), p = G.p[0]; G.dunks.start(p); G.controls.held = true; until(G, () => p.act && p.act.hg > .3, 4); assert.ok(G.hoops.rim[0].a > .05, 'the rim bends'); assert.equal(events(G, 'hang').length, 1); until(G, () => events(G, 'drop').length, 3); until(G, () => !p.act, 3);
   });

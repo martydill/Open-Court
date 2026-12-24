@@ -89,7 +89,7 @@ The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.
 
 ### Adding a move
 
-Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`.
+Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. Alley-oops are thrown from `src/game/lobs.js`.
 
 A move can reuse a clip the game already has, as the fadeaway does with the jump shot. To add a new one from motion capture:
 
