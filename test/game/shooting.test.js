@@ -1,0 +1,130 @@
+// Shot selection by position, odds, contests, release timing, blocks, shooting fouls and scoring.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { game, empty, put, run, until, fly, events, rolls, HOOP, DT, dist } from '../helpers.js';
+
+const rate = (p, a) => { p.a = { ...p.a, ...a }; return p; };
+// p[0] stands `d` metres straight out with the ball; the computer plays him unless `user`
+const shooter = (d = 5, o = {}, x = 0) => { const G = empty(o), p = put(G.p[0], x, HOOP - d); p.yaw = Math.atan2(-p.x, HOOP - p.z); G.poss = 0; G.give(p, 'hold'); G.ev.length = 0; return G; };
+// run the motion to the release with chosen dice, so G.ball is in flight afterwards
+const release = (G, make, act = {}) => {
+  const p = G.p[0]; if (!p.act) G.shoot(p); Object.assign(p.act, act); G.rnd = make === undefined ? () => .5 : rolls([make ? .001 : .999], .5); p.act.t = p.act.rel; Object.assign(G.ball, { x: p.x, y: 2.5, z: p.z + .3 }); G.launch(p); return G; };
+
+describe('contest', () => {
+  const c = (dx, dz, more) => { const G = shooter(5); put(G.p[5], G.p[0].x + dx, G.p[0].z + dz, more); return G.contest(G.p[0]); };
+  test('nobody close means no contest', () => { assert.deepEqual(c(0, 3), { c: 0, who: null }); });
+  test('closer is tighter, and it names the defender', () => { assert.ok(c(0, .7).c > c(0, 1.2).c && c(0, 1.2).c > c(0, 2).c); assert.equal(c(0, .7).who.id, 5); });
+  test('in front counts, behind hardly does', () => { assert.ok(c(0, .8).c > c(.8, 0).c && c(.8, 0).c > 0); assert.ok(c(0, -.8).c < 1e-9); });
+  test('a jump bothers him about twice as much', () => { const up = c(0, .9, { act: { name: 'block', t: .4 } }).c, dn = c(0, .9).c; assert.ok(up / dn > 1.7 && up / dn < 2.6); assert.ok(c(0, .9, { act: { name: 'block', t: .05 } }).c < up); });
+  test('better defenders contest better', () => { const f = def => { const G = shooter(5); rate(put(G.p[5], 0, G.p[0].z + 1), { def }); return G.contest(G.p[0]).c; }; assert.ok(f(90) > f(50)); });
+  test('a leaper contests a jump better than a man who stays down', () => { const f = jmp => { const G = shooter(5); rate(put(G.p[5], 0, G.p[0].z + 1, { act: { name: 'block', t: .4 } }), { jmp }); return G.contest(G.p[0]).c; }; assert.ok(f(95) > f(45)); });
+  test('the tightest defender counts, not the sum', () => { const G = shooter(5); put(G.p[5], 0, G.p[0].z + .8); const a = G.contest(G.p[0]).c; put(G.p[6], .4, G.p[0].z + 1.6); assert.equal(G.contest(G.p[0]).c, a); });
+});
+
+describe('odds', () => {
+  const G = empty(), at = (d, con = 0, a = {}, lay) => { const p = { ...G.p[0], a: { ...G.p[0].a, three: 80, mid: 80, fin: 80, ...a } }; return G.odds(p, 0, HOOP - d, con, lay); };
+  test('fall with distance and with a contest', () => { assert.ok(at(1) > at(3) && at(3) > at(5)); assert.ok(at(7.5) > at(10) && at(10) > at(13)); for (const d of [2, 5, 8]) assert.ok(at(d, .5) < at(d)); assert.ok(at(1, .8, {}, true) < at(1, 0, {}, true)); });
+  test('each range uses its own rating', () => {
+    assert.ok(at(8, 0, { three: 95 }) > at(8)); assert.equal(at(8, 0, { mid: 95, fin: 95 }), at(8)); assert.ok(at(5, 0, { mid: 95 }) > at(5)); assert.equal(at(5, 0, { three: 95, fin: 95 }), at(5)); assert.ok(at(1, 0, { fin: 95 }, true) > at(1, 0, {}, true)); assert.equal(at(1, 0, { mid: 95 }, true), at(1, 0, {}, true));
+  });
+  test('an open layup beats an open jumper, which beats an open three', () => assert.ok(at(1, 0, {}, true) > at(4) && at(4) > at(8)));
+  test('are never certain either way', () => { assert.equal(at(25, 1), .02); assert.ok(at(1, 0, { fin: 200 }, true) <= .97); });
+  test('stay believable: a good shooter makes roughly 40-50% of open threes', () => { const p = at(7.4, 0, { three: 85 }); assert.ok(p > .38 && p < .52, String(p)); });
+});
+
+describe('shoot chooses the shot', () => {
+  test('from range it is a jump shot', () => { const G = shooter(6); G.shoot(G.p[0]); assert.equal(G.p[0].act.name, 'shot'); assert.equal(G.ball.st, 'act'); });
+  test('standing right under the basket it is a layup', () => { const G = shooter(1.5); G.acting.r = () => .99; G.shoot(G.p[0]); assert.equal(G.p[0].act.name, 'layup'); assert.equal(!!G.p[0].act.dunk, false); });
+  test('driving at the rim a dunker dunks, others lay it in', () => {
+    const f = dunk => { const G = shooter(3); rate(G.p[0], { dunk }); G.p[0].vz = 4; G.shoot(G.p[0]); return G.p[0].act; }; assert.equal(f(1).dunk, true); const l = f(0); assert.equal(l.name, 'layup'); assert.ok(!l.dunk);
+  });
+  test('too tired to dunk', () => { const G = shooter(3); rate(G.p[0], { dunk: 1 }); G.p[0].vz = 4; G.p[0].en = .05; G.shoot(G.p[0]); assert.ok(!G.p[0].act.dunk); });
+  test('running at the basket from distance is still a jumper', () => { const G = shooter(6.5); G.p[0].vz = 5; G.shoot(G.p[0]); assert.equal(G.p[0].act.name, 'shot'); });
+  test('falling away leans back', () => { const G = shooter(5); G.p[0].vz = -2; G.shoot(G.p[0]); assert.equal(G.p[0].act.lean, -.20); });
+  test('it costs energy', () => { const G = shooter(6); G.shoot(G.p[0]); assert.ok(G.p[0].en < 1); });
+  const crowd = stick => { const G = shooter(4, { user: true }), p = G.p[0]; p.vz = 4; put(G.p[5], 0, p.z + 1.2); G.inp = stick; G.shoot(p); return p.act; };
+  test('stick to the side: euro step that way', () => { const a = crowd({ x: 1, z: 0 }); assert.equal(a.kind, 'euro'); const b = crowd({ x: -1, z: 0 }); assert.equal(b.eu, -a.eu); });
+  test('straight at a defender: floater', () => assert.equal(crowd({ x: 0, z: 1 }).kind, 'float'));
+  test('the computer steps around the defender, away from him', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 0 }); p.vz = 4; const e = put(G.p[5], .3, p.z + 1.2); G.acting.r = () => 0; const f = G.finish2(p, 3, 4, 4, 0, 1); assert.equal(f.k, 'euro'); assert.equal(f.side, -1); assert.equal(f.fr, e); });
+  test('the euro step can freeze him', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 0 }); p.vz = 4; const e = put(G.p[5], .3, p.z + 1.2); G.acting.r = () => 0; G.rnd = () => 0; G.shoot(p); assert.equal(p.act.kind, 'euro'); assert.ok(e.stun > .2); });
+  test('left-handers finish left', () => { const G = shooter(1.5); G.acting.r = () => .5; G.p[0].pl = { ...G.p[0].pl, left: true }; assert.equal(G.handed(G.p[0], .12), true); G.p[0].pl.left = false; assert.equal(G.handed(G.p[0], .12), false); });
+  test('right-handers switch to the left on the left side of the basket', () => { // facing +z, the player's left is +x
+    const G = shooter(1.5, {}, 1.5); G.acting.r = () => .5; G.p[0].pl = { ...G.p[0].pl, left: false }; assert.equal(G.handed(G.p[0], .12), true); G.p[0].x = -1.5; assert.equal(G.handed(G.p[0], .12), false);
+  });
+});
+
+describe('release', () => {
+  test('records the shot and counts the attempt', () => {
+    let G = release(shooter(5), true); const s = G.ball.shot; assert.equal(s.pts, 2); assert.equal(s.by, G.p[0]); assert.equal(s.make, true); assert.ok(Math.abs(s.d - 5) < 1e-9); assert.equal(G.ball.own, null); assert.equal(G.ball.st, 'free'); assert.deepEqual([G.p[0].st.fga, G.p[0].st.tpa], [1, 0]); assert.equal(events(G, 'shot').length, 1);
+    G = release(shooter(8), true); assert.equal(G.ball.shot.pts, 3); assert.deepEqual([G.p[0].st.fga, G.p[0].st.tpa], [1, 1]);
+  });
+  test('it is worth what the spot he took off from is worth', () => { const G = shooter(7.4); G.shoot(G.p[0]); G.p[0].z += .5; release(G, true); assert.equal(G.ball.shot.pts, 3); });
+  test('a shot meant to go in does, from anywhere', () => {
+    for (const d of [2, 3.5, 5, 7, 8.5, 11, 16]) for (const x of [-6, -2, 0, 3, 6.9]) { const G = shooter(d, {}, x); release(G, true); fly(G, G => G.ball.shot.done || G.phase === 'made'); assert.equal(G.score[0], G.ball.shot.pts, `from ${x}, ${d}`); }
+  });
+  test('layups go up steeply, long shots flatter', () => { const angle = (d, act) => { const { ball: b } = release(shooter(d), true, act); return Math.atan2(b.vy, Math.hypot(b.vx, b.vz)) * 180 / Math.PI; }; assert.ok(angle(1.5) > 65); assert.ok(angle(5) > angle(9) && angle(9) > 40); });
+  test('a shot meant to miss comes off the rim', () => { for (const d of [3.5, 5, 8]) { const G = release(shooter(d), false); assert.equal(G.ball.shot.make, false); fly(G, G => G.ball.shot.done || G.ball.shot.hit); assert.equal(G.ball.shot.hit, true); assert.deepEqual(G.score, [0, 0]); } });
+  const p = (setup = () => { }, d = 5, o) => { // find the make chance by bisection on the roll
+    let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2, G = shooter(d, o); G.acting.r = () => .5; G.rnd = () => .5; G.shoot(G.p[0]); G.p[0].act.t = .64; Object.assign(G.ball, { x: 0, y: 2.5, z: G.p[0].z }); setup(G); G.rnd = rolls([m]); G.launch(G.p[0]); if (G.ball.shot.make) lo = m; else hi = m; } return lo; };
+  test('a contest, tired legs and a running start all hurt', () => {
+    const base = p(); assert.ok(base > .4 && base < .75, String(base)); assert.ok(p(G => put(G.p[5], 0, G.p[0].z + .9)) < base * .9); assert.ok(p(G => { G.p[0].en = .1; }) < base * .95); assert.ok(p(G => { G.p[0].act.sp = 4; }) < base * .9);
+  });
+  test('the level moves the computer team only', () => { const vs = diff => { const G = empty({ diff }), q = put(G.p[5], 0, -HOOP + 5); G.give(q, 'hold'); let n = 0; for (let i = 0; i < 100; i++) { q.act = null; G.poss = 1; G.ball.own = q; G.rnd = () => .5; G.shoot(q); q.act.t = .64; Object.assign(G.ball, { x: 0, y: 2.5, z: q.z }); G.rnd = rolls([(i + .5) / 100]); G.launch(q); n += G.ball.shot.make; } return n; }; assert.ok(vs('Rookie') < vs('Pro') && vs('Pro') < vs('All-Star')); });
+  const timing = (let_, o = {}, d = 5, f = () => { }) => { const G = shooter(d, { user: true, ...o }); f(G); release(G, undefined, { let: let_ }); return G.meter; };
+  test('user timing is graded around the top of the jump', () => {
+    for (const [l, res, good] of [[.576, 'Perfect release', 2], [.52, 'Slightly early', 1], [.63, 'Slightly late', 1], [.40, 'Early', 0], [.80, 'Late', 0]]) { const m = timing(l); assert.equal(m.res.split(',')[0], res); assert.equal(m.good, good); }
+    assert.match(timing(null).res, /^Late/, 'holding the button too long');
+  });
+  test('a perfect release lifts the chance and a bad one sinks it', () => { const u = l => p(G => { G.p[0].act.let = l; }, 5, { user: true }); const g = u(.576), ok = u(.52), bad = u(.35); assert.ok(g >= .9 && ok < g && bad < ok * .5, `${g} ${ok} ${bad}`); });
+  test('even a perfect release suffers from a hand in the face', () => { const u = f => p(G => { G.p[0].act.let = .576; f(G); }, 5, { user: true }); assert.ok(u(G => put(G.p[5], 0, G.p[0].z + .9)) < u(() => { }) * .95); });
+  test('the green window: wider on Rookie, tighter on All-Star, when tired or contested', () => {
+    const green = (l, o, f) => timing(l, o, 5, f).good === 2; assert.equal(green(.576 + .030), true); assert.equal(green(.576 + .034), false); assert.equal(green(.576 + .045, { diff: 'Rookie' }), true); assert.equal(green(.576 + .026, { diff: 'All-Star' }), false);
+    assert.equal(green(.576 + .030, {}, G => { G.p[0].en = .1; }), false); assert.equal(green(.576 + .030, {}, G => put(G.p[5], 0, G.p[0].z + .7)), false);
+  });
+  test('the verdict mentions what else mattered', () => { assert.match(timing(.576).res, /wide open/); assert.match(timing(.576, {}, 5, G => put(G.p[5], 0, G.p[0].z + .7, { act: { name: 'block', t: .4 } })).res, /contested/); assert.match(timing(.576, {}, 5, G => { G.p[0].en = .1; }).res, /tired/); });
+});
+
+describe('blocks', () => {
+  const block = (roll, act = { t: .4 }, d = .5, o) => { const G = shooter(5, o); G.shoot(G.p[0]); put(G.p[5], 0, G.p[0].z + d + .3, { act: { name: 'block', ...act } }); G.p[0].act.t = .64; Object.assign(G.ball, { x: 0, y: 2.5, z: G.p[0].z + .3 }); G.rnd = rolls([roll], .99); G.launch(G.p[0]); return G; };
+  test('a block is a missed attempt and leaves the ball loose', () => { const G = block(0); assert.equal(G.p[5].st.blk, 1); assert.equal(G.p[0].st.fga, 1); assert.equal(G.ball.shot, null); assert.equal(G.ball.st, 'free'); assert.equal(G.ball.last, 1); assert.deepEqual(events(G, 'block'), [{ n: 'block', by: 5 }]); });
+  test('needs luck, the right moment and to be close enough', () => { assert.equal(block(.5).p[5].st.blk, 0); assert.equal(block(0, { t: .1 }).p[5].st.blk, 0); assert.equal(block(0, { t: .8 }).p[5].st.blk, 0); assert.equal(block(0, undefined, 1).p[5].st.blk, 0); });
+  test('a blocked three is a missed three', () => { const G = shooter(8); G.shoot(G.p[0]); put(G.p[5], 0, G.p[0].z + .5, { act: { name: 'block', t: .4 } }); Object.assign(G.ball, { x: 0, y: 2.5, z: G.p[0].z + .3 }); G.rnd = () => 0; G.launch(G.p[0]); assert.equal(G.p[0].st.tpa, 1); });
+  test('shot blockers and leapers get more of them', () => { const n = a => { let k = 0; for (let i = 0; i < 100; i++) { const G = shooter(5); rate(G.p[5], a); G.shoot(G.p[0]); put(G.p[5], 0, G.p[0].z + .5, { act: { name: 'block', t: .4 } }); Object.assign(G.ball, { x: 0, y: 2.5, z: G.p[0].z + .3 }); G.rnd = rolls([(i + .5) / 100], .99); G.launch(G.p[0]); k += G.p[5].st.blk; } return k; }; const c = n({ blk: 60, jmp: 70 }); assert.ok(c > 2 && c < 25, String(c)); assert.ok(n({ blk: 95, jmp: 70 }) > c); assert.ok(n({ blk: 60, jmp: 98 }) > c); });
+  test('team-mates cannot block it', () => { const G = shooter(5); G.shoot(G.p[0]); put(G.p[1], 0, G.p[0].z + .5, { act: { name: 'block', t: .4 } }); release(G, true); assert.equal(G.p[1].st.blk, 0); });
+});
+
+describe('shooting fouls', () => {
+  const hit = (roll, o, d = .5) => { const G = shooter(5, o); G.shoot(G.p[0]); put(G.p[5], 0, G.p[0].z + d); Object.assign(G.ball, { x: 0, y: 2.5, z: G.p[0].z + .3 }); G.rnd = rolls([roll], .5); G.launch(G.p[0]); return G; };
+  test('contact on the shot can be called', () => { const G = hit(0); assert.equal(G.p[5].st.pf, 1); assert.equal(G.pend.p, G.p[0]); assert.equal(G.pend.e, G.p[5]); assert.equal(events(G, 'whistle').length, 1); assert.equal(G.phase, 'live', 'play goes on until the ball comes down'); });
+  test('no call without contact, or most of the time', () => { assert.equal(hit(.9).pend, undefined); assert.equal(hit(0, {}, .8).pend, undefined); });
+  test('smart players foul less', () => { const G = empty(), r = iq => G.rash({ a: { iq } }); assert.ok(r(90) < r(50)); });
+  test('and one: the basket counts and he shoots one', () => { const G = hit(0); G.ball.shot.make = true; Object.assign(G.ball, { x: 0, y: 3.4, z: HOOP, vx: 0, vy: -1, vz: 0 }); until(G, G => G.next && G.next.ft, 2); assert.equal(G.score[0], 2); assert.equal(G.next.ft.n, 1); assert.equal(G.msg.txt, 'And one'); });
+});
+
+describe('scoring', () => {
+  const drop = (shot = {}, sg = 1, o) => { const G = empty(o), p = G.p[0]; Object.assign(G.ball, { x: 0, y: 3.2, z: sg * HOOP, vy: -3, t: 1, shot: shot && { by: p, pts: 2, team: 0, d: 5, ...shot } }); return G; };
+  const score = G => fly(G, G => G.phase === 'made', 1);
+  test('two and three points, to the box score and the scoreboard', () => {
+    let G = score(drop()); assert.deepEqual(G.score, [2, 0]); assert.deepEqual([G.p[0].st.pts, G.p[0].st.fgm, G.p[0].st.tpm], [2, 1, 0]); G = score(drop({ pts: 3 })); assert.deepEqual(G.score, [3, 0]); assert.deepEqual([G.p[0].st.pts, G.p[0].st.fgm, G.p[0].st.tpm], [3, 1, 1]);
+  });
+  test('the other team gets the ball and a new shot clock', () => { const G = drop(); G.sc = 4; G.poss = 0; score(G); assert.equal(G.poss, 1); assert.equal(G.sc, 24); assert.equal(events(G, 'score').length, 1); });
+  test('counts once', () => { const G = drop(); G.scored(1); G.scored(1); assert.deepEqual(G.score, [2, 0]); });
+  test('a recent pass is an assist, an old one is not', () => {
+    for (const [ago, n] of [[2, 1], [6, 0]]) { const G = drop(); G.t = 50; G.lastPass = { from: G.p[1], to: G.p[0], t: 50 - ago }; score(G); assert.equal(G.p[1].st.ast, n); assert.equal(events(G, 'score')[0].assist, n ? 1 : null); }
+    const G = drop(); G.t = 5; G.lastPass = { from: G.p[1], to: G.p[2], t: 4 }; score(G); assert.equal(G.p[1].st.ast, 0);
+  });
+  test('in the wrong basket it is two for the other side and nobody scored it', () => { const G = score(drop({ pts: 3 }, -1)); assert.deepEqual(G.score, [0, 2]); assert.equal(G.p[0].st.pts, 0); assert.equal(events(G, 'score')[0].by, null); });
+  test('a loose ball that drops in counts two', () => assert.deepEqual(score(drop(null)).score, [2, 0]));
+  test('the call describes the shot', () => { const say = s => score(drop(s)).msg.txt; assert.equal(say({}), 'Calder scores'); assert.equal(say({ pts: 3 }), 'Calder for three'); assert.equal(say({ pts: 3, kind: 'stepback' }), 'Stepback three, Calder'); assert.equal(say({ kind: 'stepback' }), 'Stepback by Calder'); assert.equal(say({ kind: 'euro' }), 'Euro step by Calder'); assert.equal(say({ kind: 'float' }), 'Floater by Calder'); assert.equal(say({ dunk: true, style: 'windmill' }), 'Windmill by Calder'); });
+  test('up through the net does not count', () => { const G = drop(); G.ball.y = 2.9; G.ball.vy = 2; for (let i = 0; i < 6; i++) G.updateBall(DT); assert.deepEqual(G.score, [0, 0]); });
+});
+
+describe('dunks', () => {
+  for (const style of ['one', 'two', 'tomahawk', 'windmill', 'reverse', 'double', 'stand']) test(`${style}: starts at the shooter, ends in the basket`, () => {
+    const G = shooter(style === 'stand' ? 1.6 : 3.4, { dunk: style }), p = G.p[0]; p.vz = style === 'stand' ? 0 : 4; G.drive(p, true, style === 'stand'); assert.equal(p.act.style, style); until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); assert.equal(events(G, 'dunk').length, 1); assert.ok(events(G, 'score')[0].dunk); until(G, () => !p.act, 4);
+  });
+  test('the user can hang on the rim by holding the button, but not for ever', () => {
+    const G = shooter(3.4, { user: true, dunk: 'two' }), p = G.p[0]; G.dunk(p); G.held = true; until(G, () => p.act && p.act.hg > .3, 4); assert.ok(G.rim[0].a > .05, 'the rim bends'); assert.equal(events(G, 'hang').length, 1); until(G, () => events(G, 'drop').length, 3); until(G, () => !p.act, 3);
+  });
+  test('a layup finishes in the basket', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 0 }); p.vz = 4; G.drive(p, false); G.rnd = () => .2; until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); });
+});

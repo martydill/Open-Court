@@ -1,0 +1,66 @@
+// Personal and team fouls, and free throws.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { game, empty, put, run, until, fly, events, rolls, HOOP, DT, CT, dist } from '../helpers.js';
+
+const line = (n = 2, o = {}, who = 0) => { const G = empty(o); G.setupFT({ p: G.p[who], n }); G.ev.length = 0; return G; };
+
+describe('fouls', () => {
+  test('count against the player and his team, and the team count restarts each period', () => {
+    const G = empty(), e = G.p[6]; assert.equal(G.pf(e), 1); assert.equal(G.pf(G.p[7]), 2); assert.equal(e.st.pf, 1); assert.deepEqual(G.tf, [0, 2]); G.per = 2; assert.equal(G.pf(e), 1); assert.equal(e.st.pf, 2);
+  });
+  test('a reach-in gives the ball back until the fifth team foul, then two shots', () => {
+    const G = empty(), h = G.p[0], e = G.p[5]; G.poss = 0; G.give(h, 'hold');
+    for (let i = 1; i < 5; i++) { G.reachFoul(e, h); assert.equal(G.next.t, 0); assert.equal(G.next.ft, undefined); }
+    G.reachFoul(e, h); assert.deepEqual(G.next, { ft: { p: h, n: 2 } }); assert.match(G.msg.txt, /Two shots/);
+  });
+  const shooting = (shot, over = {}) => { const G = empty(), p = G.p[0]; p.st.fga = 1; if (shot.pts === 3) p.st.tpa = 1; G.dt = DT; G.ball.shot = shot; G.pend = { p, e: G.p[5], shot, t: 0, ...over }; G.settle(); return G; };
+  test('fouled on a miss: two or three shots, and it is not an attempt', () => {
+    let G = shooting({ pts: 2, done: true }); assert.equal(G.next.ft.n, 2); assert.equal(G.p[0].st.fga, 0); assert.equal(G.pend, null);
+    G = shooting({ pts: 3, done: true }); assert.equal(G.next.ft.n, 3); assert.equal(G.p[0].st.fga, 0); assert.equal(G.p[0].st.tpa, 0); assert.match(G.msg.txt, /Three shots/);
+  });
+  test('fouled on a make: one shot and the attempt stands', () => { const G = shooting({ pts: 2, scored: true, done: true }); assert.equal(G.next.ft.n, 1); assert.equal(G.msg.txt, 'And one'); assert.equal(G.p[0].st.fga, 1); });
+  test('waits for the ball to come down, but not for ever', () => { const G = shooting({ pts: 2 }); assert.ok(G.pend); assert.equal(G.next, undefined); assert.equal(shooting({ pts: 2 }, { t: 4 }).pend, null); });
+});
+
+describe('the free-throw line-up', () => {
+  for (const who of [0, 9]) test(`shooter ${who}: at the line, others around the lane`, () => {
+    const G = line(2, {}, who), p = G.p[who]; assert.equal(G.phase, 'ft'); assert.equal(G.ball.own, p); assert.equal(Math.abs(p.x), 0); assert.ok(Math.abs(G.out(p) - 4.5) < 1e-9);
+    const seen = new Set(); for (const q of G.p) { seen.add(`${q.x},${q.z}`); assert.ok(Math.abs(q.x) < CT.X && Math.abs(q.z) < CT.Z); if (q !== p) assert.ok(Math.abs(q.x) > 2.1 || G.out(q, p.team) > 6, `${q.id} is in the lane`); } assert.equal(seen.size, 10);
+    const near = G.p.filter(q => q !== p).sort((a, b) => G.dh(a, p.team) - G.dh(b, p.team)).slice(0, 2); assert.ok(near.every(q => q.team !== p.team), 'the defence gets the inside spots');
+  });
+});
+
+describe('free throws', () => {
+  const launch = (G, roll, let_, more = {}) => { const p = G.ft.p; G.freeShot(p); Object.assign(p.act, { t: .64 }, let_ == null ? {} : { let: let_ }, more); Object.assign(G.ball, { x: 0, y: 2.4, z: p.z + .3 }); G.rnd = rolls(roll, .5); G.launch(p); p.act = null; return G; };
+  test('a make scores one, a miss scores none, both are attempts', () => {
+    let G = launch(line(), [.01]); assert.equal(G.ball.shot.make, true); fly(G, G => G.ball.shot && G.ball.shot.done); assert.deepEqual(G.score, [1, 0]); assert.equal(G.p[0].st.ftm, 1); assert.equal(G.p[0].st.fta, 1); assert.equal(G.p[0].st.pts, 1); assert.equal(G.p[0].st.fga, 0);
+    G = launch(line(), [.999]); assert.equal(G.ball.shot.make, false); fly(G, G => G.ball.shot.done); assert.deepEqual(G.score, [0, 0]); assert.equal(G.p[0].st.fta, 1);
+  });
+  test('play goes live only when the last one leaves the hand', () => { const G = launch(line(2), [.01]); assert.equal(G.phase, 'ft'); const H = launch(line(1), [.01]); assert.equal(H.phase, 'live'); assert.equal(H.ft, null); });
+  test('a made last free throw gives the other team the ball', () => { const G = launch(line(1), [.01]); fly(G, G => G.phase === 'made'); assert.equal(G.poss, 1); assert.equal(G.sc, 24); });
+  test('a missed last free throw can be rebounded', () => { const G = launch(line(1), [.999]); until(G, G => events(G, 'rebound').length || G.phase !== 'live', 6); assert.equal(events(G, 'rebound').length, 1); });
+  test('the computer shoots them all by itself', () => { const G = line(3); G.rnd = () => .3; until(G, G => G.phase === 'made', 20); assert.deepEqual(G.score, [3, 0]); assert.equal(G.p[0].st.fta, 3); });
+  test('better shooters make more', () => { // the same roll, either side of the rating
+    const f = ft => { const G = line(); G.p[0].a = { ...G.p[0].a, ft }; return launch(G, [.7]).ball.shot.make; }; assert.equal(f(90), true); assert.equal(f(50), false);
+  });
+  test('user timing: green is nearly sure, way off is nearly hopeless', () => {
+    const shoot = (l, r = .5) => { const G = line(2, { user: true }); return launch(G, [r], l); };
+    let G = shoot(.576, .9); assert.equal(G.meter.res, 'Perfect release'); assert.equal(G.meter.good, 2); assert.equal(G.ball.shot.make, true);
+    assert.equal(shoot(.53).meter.res, 'Slightly early'); assert.equal(shoot(.62).meter.res, 'Slightly late'); G = shoot(.40, .4); assert.equal(G.meter.res, 'Early'); assert.equal(G.ball.shot.make, false); assert.equal(shoot(.75).meter.res, 'Late');
+  });
+  test('the green window is wider for good free-throw shooters and easier levels', () => {
+    const ok = (ft, diff, l) => { const G = line(2, { user: true, diff }); G.p[0].a = { ...G.p[0].a, ft }; return launch(G, [.5], l).meter.good === 2; };
+    assert.equal(ok(95, 'Pro', .605), true); assert.equal(ok(40, 'Pro', .605), false); assert.equal(ok(80, 'Rookie', .612), true); assert.equal(ok(80, 'Pro', .612), false);
+  });
+  test('the user has ten seconds; after that it counts as a miss', () => {
+    const G = line(2, { user: true }); run(G, 9.9); assert.equal(G.p[0].st.fta, 0); run(G, .3); assert.equal(G.p[0].st.fta, 1); assert.equal(G.phase, 'ft'); run(G, 10.1); assert.equal(G.p[0].st.fta, 2); assert.equal(G.phase, 'dead'); assert.equal(G.next.t, 1); assert.equal(G.ft, null);
+  });
+  test('the buttons do nothing on somebody else’s free throw', () => { const G = line(2, { user: true }, 5); run(G, .5); for (const b of ['shoot', 'pass', 'move', 'screen']) G.press(b); assert.ok(G.p.every(p => !p.act)); assert.equal(G.hold, null); });
+  test('the user shoots with the button, once he is set', () => { const G = line(1, { user: true }); G.press('shoot'); assert.equal(G.p[0].act, null, 'too soon'); run(G, .4); G.press('shoot'); assert.ok(G.p[0].act.ft); assert.equal(G.hold, G.p[0].act); until(G, () => G.hold.t >= .5, 2); G.release('shoot'); until(G, () => G.ball.shot, 2); assert.equal(G.p[0].st.fta, 1); });
+  test('nobody jumps until the ball is at the rim', () => {
+    const G = launch(line(1), [.999]), q = G.p[5]; assert.equal(G.phase, 'live'); assert.equal(G.ftAir(), true); G.jump(q); assert.equal(q.act, null);
+    G.ball.shot.hit = true; assert.equal(G.ftAir(), false); G.jump(q); assert.equal(q.act.name, 'block');
+  });
+  test('the shooter keeps his feet on the floor', () => { const G = line(); G.freeShot(G.p[0]); const a = G.p[0].act; a.t = .7; assert.equal(G.airY(a), 0); assert.equal(G.liftAt(a), 0); });
+});

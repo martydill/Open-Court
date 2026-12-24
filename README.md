@@ -36,9 +36,24 @@ assets/
   heads/              Player head textures, named by head id
   coaches/<model>/    One folder per coach model; coaches/heads/ has alternative heads
   crowd/              Fan meshes and crowd images
+test/                 Tests for the game logic; see below
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
+
+## Tests
+
+The simulation runs without a browser, so the tests need only Node 22 or later. There is nothing to install.
+
+```sh
+npm test                      # everything, in about 20 seconds
+npm run test:coverage         # the same, with a coverage table
+npm run test:update-replays   # record the replays again
+```
+
+- `test/game/` covers the rules, physics, controls and AI in `src/game/game.js`, one file per area.
+- `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone. If you meant to change how the game plays, record them again and check the diff.
+- Tests marked `todo` describe known bugs. They are reported but don't fail the run.
 
 ## Licence
 
