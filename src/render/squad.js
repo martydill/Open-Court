@@ -13,7 +13,7 @@ export class Squad {
     const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get)); this.sideline = new Sideline(app, make, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 2.4); this.o = [0, 0, 0];
   }
-  meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes()]; }
+  meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash, p.band]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes()]; }
   shells(k) { for (const p of this.players) p.shells(k); this.sideline.shells(k); }
   // --------------------------------------------------------------- clothes and faces
   // Players are dressed one at a time so a change of line-up never stalls a frame for long.
@@ -35,13 +35,13 @@ export class Squad {
   // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips
   shade(ball) {
     const B = this.app.stage.court.uBlob.value, o = this.o; B[0].copy(ball.position); this.app.G.p.forEach((p, i) => {
-      const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.y = -9; return; } feet.forEach((b, k) => { p.rig.bone(k ? 'R Toe0' : 'L Toe0', o); b.set(o[0], o[1] + .05, o[2] + this.zc); }); p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc);
+      const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; } feet.forEach((b, k) => { p.rig.bone(k ? 'R Toe0' : 'L Toe0', o); b.set(o[0], o[1] + .05, o[2] + this.zc); }); p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc);
     });
   }
   // skip whoever is out of the picture, and settle the hair of the rest
   view(camera, fov, dt) {
     const P = this.app.G.p; this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); this.players.forEach((q, i) => { if (P[i].off) { q.mesh.visible = false; return; } const m = q.bm; this.sphere.center.set(m[12] + m[4], m[13] + m[5], m[14] + m[6] + this.zc); q.mesh.visible = !!q.key && this.frustum.intersectsSphere(this.sphere); });
-    this.players.forEach((q, i) => { if (P[i].off) q.hair.visible = q.lash.visible = false; else q.place(dt, camera.position, fov); }); this.sideline.view(camera, fov, dt, this.frustum);
+    this.players.forEach((q, i) => { if (P[i].off) q.hair.visible = q.lash.visible = q.band.visible = false; else q.place(dt, camera.position, fov); }); this.sideline.view(camera, fov, dt, this.frustum);
   }
   bald(fn) { const v = this.players.map(p => p.hair.visible); for (const p of this.players) p.hair.visible = false; this.sideline.bald(fn); this.players.forEach((p, i) => { p.hair.visible = v[i]; }); } // hair is left out of distant reflections
 }

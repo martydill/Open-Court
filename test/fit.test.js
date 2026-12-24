@@ -1,0 +1,76 @@
+// How the uniform sits on the body, the join at the neck, and the headband, all on the real player mesh.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { evenArmholes, fillGaps, match, nearest, neckline, openShade, openings, settle, shown, steadyNeck } from '../src/characters/fit.js';
+import { fitWaist } from '../src/characters/waist.js';
+import { BAND, hull, ring, slope } from '../src/characters/headband.js';
+import { Flesh, SHAPES } from '../src/characters/flesh.js';
+import { unpack } from '../src/animation/anim.js';
+import { motionJson } from './helpers.js';
+
+const { geo } = motionJson(), M = geo.meta, raw = n => unpack(geo.data[n], geo.shape[n]), dq = n => { const [o, s] = M[n]; return Float32Array.from(raw(n), x => o + x / 65535 * s); };
+const mesh = () => { const S = []; M.groups.reduce((o, n) => { S.push([o, o + n]); return o + n; }, 0); return { P: dq('pos'), uv: dq('uv'), N: raw('nor'), si: raw('si'), sw: raw('sw'), ao: raw('ao'), edge: raw('edge'), ix: raw('idx'), S }; };
+const [HEAD, SKIN, , , , SHIRT, SHORTS] = M.groups.keys(), of = (m, g) => [...new Set(m.ix.subarray(...m.S[g]))], at = (P, v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]];
+// distance from a point to some triangles, and which side of them it is on (negative: inside)
+const off = (m, P, p, groups) => { let best = 9, side = 1; for (const g of groups) for (let i = m.S[g][0]; i < m.S[g][1]; i += 3) { const t = [0, 1, 2].map(k => m.ix[i + k]), q = t.map(v => at(P, v)); if (Math.hypot(q[0][0] - p[0], q[0][1] - p[1], q[0][2] - p[2]) > .10) continue; const w = nearest(p, ...q), c = [0, 1, 2].map(k => q[0][k] * w[0] + q[1][k] * w[1] + q[2][k] * w[2]), d = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]); if (d < best) { best = d; side = [0, 1, 2].reduce((s, k) => s + (p[k] - c[k]) * t.reduce((n, v, j) => n + m.N[v * 3 + k] * w[j], 0), 0) < 0 ? -1 : 1; } } return best * side; };
+const middle = l => [...l].sort((a, b) => a - b)[l.length >> 1], sums = (m, vs) => vs.every(v => m.sw[v * 4] + m.sw[v * 4 + 1] + m.sw[v * 4 + 2] + m.sw[v * 4 + 3] === 255);
+
+test('the nearest point of a triangle', () => {
+  const T = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]; assert.deepEqual(nearest([-1, -1, 3], ...T), [1, 0, 0]); assert.deepEqual(nearest([2, -1, 0], ...T), [0, 1, 0]); assert.deepEqual(nearest([.5, -1, 0], ...T), [.5, .5, 0]); assert.deepEqual(nearest([1, 1, 0], ...T), [0, .5, .5]);
+  nearest([.25, .25, 5], ...T).forEach((x, i) => assert.ok(Math.abs(x - [.5, .25, .25][i]) < 1e-12));
+});
+
+describe('the uniform', () => {
+  test('the edges of the shoulder straps lie on the skin', () => {
+    const m = mesh(), was = m.P.slice(), top = of(m, SHIRT).filter(v => was[v * 3 + 1] > 1.62 && m.edge[v] < 20).filter((_, i) => i % 5 === 0), gap = P => middle(top.map(v => Math.abs(off(m, P, at(P, v), [HEAD, SKIN]))));
+    assert.ok(gap(was) > .007); settle(m.P, m.N, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]], m.S[SHIRT], m.edge); assert.ok(gap(m.P) < .0056, `${gap(m.P)}`); assert.ok(sums(m, of(m, SHIRT)));
+    let far = 0; for (let i = 0; i < was.length; i += 3) far = Math.max(far, Math.hypot(m.P[i] - was[i], m.P[i + 1] - was[i + 1], m.P[i + 2] - was[i + 2])); assert.ok(far < .02, `no point jumps: ${far}`);
+    for (const v of of(m, SHIRT)) if (was[v * 3 + 1] < 1.42) assert.deepEqual(at(m.P, v), at(was, v));
+  });
+  test('the armholes are clean lines, however the arm moves', () => {
+    const m = mesh(), arms = () => openings(m.P, m.ix, m.S[SHIRT]).filter(l => Math.abs(middle(l.map(v => m.P[v * 3]))) > .1), was = m.P.slice(); assert.equal(openings(m.P, m.ix, m.S[SHIRT]).length, 4); assert.equal(arms().length, 2);
+    const bones = v => { const w = new Map(); for (let i = 0; i < 4; i++) w.set(m.si[v * 4 + i], (w.get(m.si[v * 4 + i]) || 0) + m.sw[v * 4 + i] / 255); return w; }, apart = (a, b) => { const x = bones(a), y = bones(b); return [...new Set([...x.keys(), ...y.keys()])].reduce((s, k) => s + Math.abs((x.get(k) || 0) - (y.get(k) || 0)), 0) / 2; };
+    const worst = f => Math.max(...arms().flatMap(l => l.map((v, i) => f(v, l[(i + 1) % l.length])))), turned = (a, b) => 1 - [0, 1, 2].reduce((s, k) => s + m.N[a * 3 + k] * m.N[b * 3 + k], 0) / 127 ** 2;
+    settle(m.P, m.N, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]], m.S[SHIRT], m.edge); const loose = worst(apart); assert.ok(worst(turned) > .8); evenArmholes(m.P, m.N, m.si, m.sw, m.ix, m.S[SHIRT]); assert.ok(worst(turned) < .1, `${worst(turned)}`); assert.ok(worst(apart) < loose * .8, `${worst(apart)} of ${loose}`); assert.ok(sums(m, of(m, SHIRT)));
+    for (let i = 0; i < was.length; i++) assert.ok(Math.abs(m.P[i] - was[i]) < .02); for (const v of of(m, SKIN)) assert.deepEqual(at(m.P, v), at(was, v));
+  });
+  test('the bottom of the shirt is inside the shorts, at the height it was', () => {
+    const m = mesh(), was = m.P.slice(), low = of(m, SHIRT).filter(v => was[v * 3 + 1] > 1.09 && was[v * 3 + 1] < 1.13), out = P => low.filter(v => off(m, P, at(P, v), [SHORTS]) > 0).length;
+    assert.ok(out(was) > low.length * .05); fitWaist(m.P, m.si, m.sw, m.ix, m.S[SHIRT], m.S[SHORTS]); assert.ok(out(m.P) < low.length * .02, `${out(m.P)} of ${low.length} outside`); for (const v of low) assert.equal(m.P[v * 3 + 1], was[v * 3 + 1]);
+  });
+  test('skin beside the collar is not dark', () => {
+    const m = mesh(), hid = new Float32Array(m.P.length / 3); for (const v of of(m, SKIN)) if (m.ao[v] < 100 && m.P[v * 3 + 1] > 1.5) hid[v] = 1; const ao = openShade(m.P, m.ao, m.ix, m.S[SKIN], hid);
+    for (const v of of(m, SKIN)) { assert.ok(ao[v] >= m.ao[v]); if (!hid[v]) assert.equal(ao[v], m.ao[v]); } const back = of(m, SKIN).filter(v => hid[v] && m.P[v * 3 + 1] > 1.60 && m.P[v * 3 + 2] < -.09 && Math.abs(m.P[v * 3]) < .08); assert.ok(back.length > 2 && back.every(v => ao[v] > 130));
+  });
+});
+
+describe('the neck', () => {
+  test('the gaps on either side are closed, and nothing else is', () => {
+    const m = mesh(), t = fillGaps(m.P, m.N, m.ix, m.S[HEAD]); assert.equal(t.length, 24); assert.equal(t.filter(v => m.P[v * 3] > 0).length, 12); assert.ok(t.every(v => m.P[v * 3 + 1] > 1.68 && m.P[v * 3 + 1] < 1.73));
+    for (let i = 0; i < t.length; i += 3) { const [a, b, c] = t.slice(i, i + 3).map(v => at(m.P, v)), e = b.map((x, k) => x - a[k]), f = c.map((x, k) => x - a[k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; assert.ok(n.reduce((s, x, k) => s + x * m.N[t[i] * 3 + k], 0) > 0, 'faces outwards'); }
+    const ix = Uint16Array.from([...m.ix.subarray(...m.S[HEAD]), ...t]); assert.equal(fillGaps(m.P, m.N, ix, [0, ix.length]).length, 0);
+  });
+  test('points side by side move together', () => {
+    const m = mesh(), pairs = [], H = of(m, HEAD).filter(v => m.P[v * 3 + 1] > 1.72 && m.P[v * 3 + 1] < 1.745); for (const a of H) for (const b of H) if (a < b && Math.hypot(...at(m.P, a).map((x, k) => x - m.P[b * 3 + k])) < .003) pairs.push([a, b]); assert.ok(pairs.length > 20);
+    const apart = ([a, b]) => { const w = new Map(); for (let i = 0; i < 4; i++) { w.set(m.si[a * 4 + i], (w.get(m.si[a * 4 + i]) || 0) + m.sw[a * 4 + i] / 255); w.set(m.si[b * 4 + i], (w.get(m.si[b * 4 + i]) || 0) - m.sw[b * 4 + i] / 255); } return [...w.values()].reduce((s, x) => s + Math.abs(x), 0) / 2; }, worst = () => Math.max(...pairs.map(apart));
+    assert.ok(worst() > .4); steadyNeck(m.P, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]]); assert.ok(worst() < .12, `${worst()}`); assert.ok(sums(m, [...of(m, HEAD), ...of(m, SKIN)]));
+  });
+  test('no build tears it', () => {
+    const m = mesh(), F = new Flesh(m.P, m.si, m.sw, m.ix, m.S, motionJson().bones, motionJson().H), side = [], near = v => m.P[v * 3 + 1] > 1.62 && m.P[v * 3 + 1] < 1.80; for (let i = m.S[HEAD][0]; i < m.S[SKIN][1]; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = m.ix[i + a], q = m.ix[i + b]; if (near(p) && near(q)) side.push([p, q]); }
+    for (const { k, d } of F.shapes) for (const [p, q] of side) { const step = Math.hypot(...[0, 1, 2].map(i => d[p * 3 + i] - d[q * 3 + i])), l = Math.hypot(...[0, 1, 2].map(i => m.P[p * 3 + i] - m.P[q * 3 + i])); assert.ok(step < .003 + l * .6, `${k}: points ${(l * 1e3).toFixed(1)} mm apart part by ${(step * 1e3).toFixed(1)} at ${at(m.P, p)}`); } assert.equal(F.shapes.length, SHAPES.length);
+  });
+  test('the tint fades out down the neck', () => { const m = mesh(), j = neckline(m.P, m.ix, m.S[SKIN], [[0, 1.70, -.08]]); for (const v of of(m, SKIN)) { const d = Math.hypot(m.P[v * 3], m.P[v * 3 + 1] - 1.70, m.P[v * 3 + 2] + .08); if (d > .121) assert.equal(j[v], 0); if (d < .01) assert.ok(j[v] > 240); } });
+  test('the tint takes the body to the colour of the head', () => {
+    const head = [.30, .16, .10], body = [.38, .22, .15], a = [1, 1, 1], b = [.8, .7, .7], k = match([head, head, [0, 0, 0]], [body, body, body], a, b), got = shown(body, b).map((x, i) => x * k[i]); shown(head, a).forEach((x, i) => assert.ok(Math.abs(x - got[i]) < 1e-9));
+    match([[0, 0, 0]], [body], a, b).forEach(x => assert.equal(x, .5)); // however dark the picture, never black
+  });
+});
+
+describe('the headband', () => {
+  test('spans the hollows', () => assert.equal(hull([[0, 0], [2, 0], [2, 2], [0, 2], [1, 1], [1, .2]]).length, 4));
+  test('goes round the outside of the head, and stands off it', () => {
+    const m = mesh(), B = ring(m.P, m.ix.slice(...m.S[HEAD])); assert.ok(B.pos.every(Number.isFinite) && B.nor.every(Number.isFinite)); assert.equal(B.pos.length, B.nor.length); let n = 0;
+    for (const v of of(m, HEAD)) { const p = at(m.P, v), s = slope(p[1], p[2]); if (s < BAND[0] + .004 || s > BAND[1] - .004) continue; let d = 9, b = 0; for (let i = 0; i < B.pos.length; i += 3) { const l = Math.hypot(p[0] - B.pos[i], p[1] - B.pos[i + 1], p[2] - B.pos[i + 2]); if (l < d) { d = l; b = i; } } const out = [0, 1, 2].reduce((t, k) => t + (B.pos[b + k] - p[k]) * B.nor[b + k], 0); assert.ok(out > .002 && out < .012, `${p}: ${out}`); n++; } assert.ok(n > 60);
+    let right = 0; for (let i = 0; i < B.ix.length; i += 3) { const [a, b, c] = B.ix.slice(i, i + 3).map(q => q * 3), e = [0, 1, 2].map(k => B.pos[b + k] - B.pos[a + k]), f = [0, 1, 2].map(k => B.pos[c + k] - B.pos[a + k]); if ((e[1] * f[2] - e[2] * f[1]) * B.nor[a] + (e[2] * f[0] - e[0] * f[2]) * B.nor[a + 1] + (e[0] * f[1] - e[1] * f[0]) * B.nor[a + 2] > 0) right++; } assert.equal(right, B.ix.length / 3);
+  });
+});

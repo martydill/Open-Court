@@ -2,6 +2,7 @@
 // thighs right up to the top while the shirt follows the spine, so on some builds and in some poses the two came apart. Here the top of the shorts is
 // cut to fit the shirt and made to move with it. Do this before anything is made from the mesh. Plain maths, no three.js.
 import { sm, TAU } from '../math.js';
+import { share } from './fit.js';
 const Z0 = .02, DIRS = 96; // the middle of the trunk; how many directions the height of the waistband is measured in
 const LOW = 1.0, HIGH = 1.09; // the shorts go over from moving with the legs to moving with the shirt between these heights,
 const HIP = 1.03, WAIST = 1.10; // and from their own shape to the shirt's between these
@@ -31,7 +32,7 @@ export function fitWaist(pos, si, sw, ix, shirt, shorts) {
     const o = v * 3, k = sm(LOW, HIGH, pos[o + 1]), sum = new Map(); let W = 0; const add = (p, w) => { for (let q = 0; q < 4; q++) if (sw[p * 4 + q]) sum.set(si[p * 4 + q], (sum.get(si[p * 4 + q]) || 0) + sw[p * 4 + q] * w); };
     for (const p of end) { const d = (pos[p * 3] - pos[o]) ** 2 + (pos[p * 3 + 1] - pos[o + 1]) ** 2 + (pos[p * 3 + 2] - pos[o + 2]) ** 2; if (d > .01) continue; const w = (d + 1e-4) ** -3; W += w; add(p, w); }
     if (!W) continue; for (const [b, w] of sum) sum.set(b, w / W * k); add(v, 1 - k);
-    const best = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4), t = best.reduce((a, b) => a + b[1], 0); let left = 255; for (let q = 3; q >= 0; q--) { const [b, w] = best[q] || [0, 0], n = q ? Math.round(w / t * 255) : left; si[v * 4 + q] = b; sw[v * 4 + q] = n; left -= n; }
+    share(si, sw, v, sum);
   }
   for (const v of top) { const o = v * 3, r = reach(trunk, pos[o], SHIRT, pos[o + 2]); if (r) resize(o, r + EASE, sm(HIP, WAIST, pos[o + 1])); }
   const band = above(pos, ix, shorts, 1.04), height = rim(band);
