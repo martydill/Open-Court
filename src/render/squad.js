@@ -8,10 +8,10 @@ import { clamp } from '../math.js';
 import { FaceCache } from './faces.js';
 export class Squad {
   constructor(app, { pack, tx }, phone) {
-    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 22); this.players = buildPlayers(scene, pack, tx, skin, zc, this.faces.get, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
+    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); this.players = buildPlayers(scene, pack, tx, skin, zc, this.faces.get, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 2.4); this.o = [0, 0, 0];
   }
-  meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair]), ...this.coaches.map(c => c.mesh)]; }
+  meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash]), ...this.coaches.map(c => c.mesh)]; }
   shells(k) { for (const p of this.players) p.shells(k); }
   // --------------------------------------------------------------- clothes and faces
   // Players are dressed one at a time so a change of line-up never stalls a frame for long.
@@ -38,7 +38,7 @@ export class Squad {
   // skip whoever is out of the picture, and settle the hair of the rest
   view(camera, fov, dt) {
     const P = this.app.G.p; this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); this.players.forEach((q, i) => { if (P[i].off) { q.mesh.visible = false; return; } const m = q.bm; this.sphere.center.set(m[12] + m[4], m[13] + m[5], m[14] + m[6] + this.zc); q.mesh.visible = !!q.key && this.frustum.intersectsSphere(this.sphere); });
-    this.players.forEach((q, i) => { if (P[i].off) q.hair.visible = false; else q.place(dt, camera.position, fov); });
+    this.players.forEach((q, i) => { if (P[i].off) q.hair.visible = q.lash.visible = false; else q.place(dt, camera.position, fov); });
   }
   bald(fn) { const v = this.players.map(p => p.hair.visible); for (const p of this.players) p.hair.visible = false; fn(); this.players.forEach((p, i) => { p.hair.visible = v[i]; }); } // hair is left out of distant reflections
 }

@@ -55,11 +55,12 @@ src/
 assets/
   data/               Motion clips, player geometry and face shapes
   textures/           Shared body, shoe and floor textures
-  heads/              Player head textures, named by head id
+  heads/              Player head textures, named by head id; heads/close/ has each face at full resolution, with its bumps and shine
   coaches/<model>/    One folder per coach model; coaches/heads/ has alternative heads
   crowd/              Fan meshes and crowd images
 test/                 Tests for the game logic; see below
 scripts/build.js      Packs the game into one page, dist/index.html
+scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
