@@ -9,8 +9,8 @@ export const CUTS = {
   twist: { type: 'twist', shells: 22, core: .34, rough: .8 }, crop: { type: 'crop', shells: 10, core: .40, rough: .6 }, braids: { type: 'braids', shells: 14, core: 0, rough: .7 }, swept: { type: 'swept', shells: 14, core: .55, rough: .5 }
 };
 
-// Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture.
-export function growHair(style, hgt, P, N, uv, tris, im) {
+// Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture. gentle: hair that starts lower at its edge, without a step.
+export function growHair(style, hgt, P, N, uv, tris, im, gentle) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S); const px = g.getImageData(0, 0, S, S).data;
   const paint = v => { const x = clamp(Math.floor(uv[v * 2] * S), 0, S - 1), y = clamp(Math.floor((1 - uv[v * 2 + 1]) * S), 0, S - 1), i = (y * S + x) * 4; return [0, 1, 2].map(k => (px[i + k] / 255) ** 2.2); }, lum = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
   const used = [...new Set(tris)], mean = f => { const s = [0, 0, 0], l = used.filter(f); for (const v of l) paint(v).forEach((x, k) => { s[k] += x / l.length; }); return s; };
@@ -38,6 +38,7 @@ export function growHair(style, hgt, P, N, uv, tris, im) {
     else if (style === 'swept') { h = round(.034) * (.26 + .74 * top) * (1 + .22 * sm(.03, .08, z) * top); d = [n[0], n[1] + .30 * top, n[2] - .42 * top]; }
     else if (style === 'braids') h = .25 + .75 * round(.02);
     else h = (.10 + .90 * round(.05)) * (.30 + .70 * top);
+    if (gentle && style !== 'braids') h *= .12 + .88 * sm(0, .020, dist);
     const l = hgt * h / Math.max(1e-6, Math.hypot(...d)); return { p: [x, y, z], t: d.map(q => q * l), m: M.get(v), u: [uv[v * 2], uv[v * 2 + 1]], n: [0, 0, 0] };
   };
   const all = new Map(used.map(v => [v, point(v)]));
@@ -74,7 +75,7 @@ const FIELD = {
   // cornrows: plaits running from the hairline to the neck, with bare partings between
   braids: `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; tone=.80+.25*ln+.15*sd;`,
   // combed back: strands lie along the head, gathered into locks
-  swept: `vec2 w=comb(P); float sh=floor(vS*40.+.5); w.x+=(vn3(vec3(w.x*9.,w.y*16.,1.))-.5)*.055+(vn3(vec3(w.x*24.,w.y*34.,5.))-.5)*.016; float lock=lod(vn3(vec3(w.x*30.,w.y*9.,2.)),fw*160.)*.6+lod(vn3(vec3(w.x*74.,w.y*14.,7.)),fw*400.)*.4,a=lod(vn3(vec3(w.x*230.,w.y*22.,sh)),fw*1200.),b=lod(vn3(vec3(w.x*560.,w.y*30.,sh+40.)),fw*2900.); mid=lock; dens=lock*.44+a*.32+b*.24; th=.16+s*.40; tone=.62+.42*a+.34*b; strand=a*.5+b*.5;`,
+  swept: `vec2 w=comb(vQ); float sh=floor(vS*40.+.5); w.x+=(vn3(vec3(w.x*9.,w.y*16.,1.))-.5)*.055+(vn3(vec3(w.x*24.,w.y*34.,5.))-.5)*.016; float lock=lod(vn3(vec3(w.x*30.,w.y*9.,2.)),fw*160.)*.6+lod(vn3(vec3(w.x*74.,w.y*14.,7.)),fw*400.)*.4,a=lod(vn3(vec3(w.x*230.,w.y*22.,sh)),fw*1200.),b=lod(vn3(vec3(w.x*560.,w.y*30.,sh+40.)),fw*2900.); mid=lock; dens=lock*.44+a*.32+b*.24; th=.16+s*.40; tone=.62+.42*a+.34*b; strand=a*.5+b*.5;`,
   // short and straight: hairs a few millimetres long that lie away from the crown
   crop: `vec2 w=crown(P); float sh=floor(vS*60.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*24.)-.5)*.34+(vn3(P*75.+7.)-.5)*.07; w.y+=(vn3(P*90.+3.)-.5)*.014; float a=lod(vn3(vec3(w.x*36.,w.y*62.,sh*.7)),pr*30.),b=lod(vn3(vec3(w.x*92.,w.y*85.,sh+31.)),pr*62.),c=lod(vn3(vQ*140.+b*.4),fw*140.)*.6+lod(vn3(vQ.zxy*290.+9.),fw*290.)*.4; mid=.5; dens=a*.40+b*.34+c*.26; th=.14+s*.42; a=smoothstep(.15,.85,a); b=smoothstep(.15,.85,b); tone=.24+.62*a+.62*b+.30*c; strand=a*.4+b*.6;`
 };
