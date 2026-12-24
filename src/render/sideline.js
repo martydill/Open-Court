@@ -12,10 +12,11 @@ import { FRAMES } from '../broadcast/recorder.js';
 import { json, tex } from '../assets.js';
 import { dice } from '../math.js';
 const ORDER = [2, 3, 4, 6, 7, 5, 8, 9, 10], NEAR = 5, FAR = 9; // ORDER: which chairs fill first; the two nearest half-way belong to the assistants. NEAR, FAR: metres, at a 45 degree lens, within which a man is drawn in full detail and beyond which in the least
+const ROOM = 1.6; // metres from the middle of his back that a man here keeps within, sitting or standing
 class SeatFace extends Face { target() { return this.p.mind.look; } }
 export class Sideline {
   constructor(app, make, phone) {
-    Object.assign(this, { app, make, phone, zc: app.stage.zc }); this.faces = new FaceCache(phone ? 8 : 16, false); this.max = phone ? 4 : 8; this.crew = []; this.staff = []; this.free = [new Set(), new Set()]; this.queue = []; this.on = false; this.v = new THREE.Vector3(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 1.6); this.m = new THREE.Matrix4(); this.odd = 0; // crew: one entry for each man sitting; free: empty chairs on each side
+    Object.assign(this, { app, make, phone, zc: app.stage.zc }); this.faces = new FaceCache(phone ? 8 : 16, false); this.max = phone ? 4 : 8; this.crew = []; this.staff = []; this.free = [new Set(), new Set()]; this.queue = []; this.on = false; this.v = new THREE.Vector3(); this.sphere = new THREE.Sphere(); this.m = new THREE.Matrix4(); this.odd = 0; // crew: one entry for each man sitting; free: empty chairs on each side
     const mat = (r, c, more) => new THREE.MeshStandardMaterial({ roughness: r, color: c, envMapIntensity: .9, ...more }); this.things = { bottle: [bottle(), cap(), mat(.28, 0xb9c4cc, { transparent: true, opacity: .88 }), mat(.5, 0xe8e8e8)], board: [new THREE.BoxGeometry(.235, .008, .32), new THREE.PlaneGeometry(.205, .285).rotateX(-Math.PI / 2).translate(0, .0048, 0), mat(.5, 0x1a1c20), mat(.8, 0xd9d9d2)] };
   }
   // meshes that come and go, for whoever has to leave them out
@@ -67,7 +68,7 @@ export class Sideline {
     for (const c of this.staff) { const seen = this.seen(c, camera, frustum); c.suit.mesh.visible = seen; c.held.visible = false; if (!seen) continue; c.suit.show(c.rig); if (c.rig.up < .05 && c.mind.post === 'notes' && c.rig.gw < .3 && c.rig.mixT > .5) this.board(c); }
   }
   // in the picture, and not so close that he would fill it
-  seen(c, camera, frustum) { const i = c.rig.L.C.Spine1 * 3, P = c.rig.P; this.sphere.center.set(P[i], P[i + 1], P[i + 2] + this.zc); return this.sphere.center.distanceTo(camera.position) > 1.25 && frustum.intersectsSphere(this.sphere); }
+  seen(c, camera, frustum) { const i = c.rig.L.C.Spine1 * 3, P = c.rig.P; { const { mesh } = c.suit || c.S; mesh.boundingSphere.center.set(P[i], P[i + 1], P[i + 2]); mesh.boundingSphere.radius = ROOM; this.sphere.copy(mesh.boundingSphere).translate(mesh.position); } return this.sphere.center.distanceTo(camera.position) > 1.25 && frustum.intersectsSphere(this.sphere); }
   draw(c, camera, fov, dt) {
     const { S, rig, face } = c, far = this.sphere.center.distanceTo(camera.position) * fov / 45; S.detail(far > FAR ? 2 : this.phone || far > NEAR ? 1 : 0); rig.write(S.bm); S.seat.set(rig.seat.x, rig.seat.h, 1 - Math.min(1, rig.up * 4)); S.bm.set(face.w, S.x0); if (far < 16) S.cloth.step(S.cl, S.bm, dt, S.x0 + 16); else S.cl.on = false; S.sk.boneTexture.needsUpdate = true;
     const k = c.past ?? this.sip(c); c.held.visible = k >= 0; if (k >= 0) this.hold(c, k, rig.tip);

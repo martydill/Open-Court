@@ -80,18 +80,21 @@ const FIELD = {
   crop: `vec2 w=crown(P); float sh=floor(vS*60.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*14.)-.5)*.11+(vn3(P*62.+7.)-.5)*.018; w.y+=(vn3(P*90.+3.)-.5)*.012; float k=vn3(vec3(w.x*17.,w.y*44.,3.))*.6+vn3(vec3(w.x*38.,w.y*70.,11.))*.4,a=lod(vn3(vec3(w.x*78.,w.y*60.,sh*.9)),pr*46.),b=lod(vn3(vec3(w.x*190.,w.y*95.,sh*1.7+31.)),pr*105.),c=lod(vn3(vQ*300.+b*.4),fw*300.); mid=.5+(k-.5)*.45; dens=a*.40+b*.34+c*.26; th=.14+s*.42; tone=.46+.50*a+.58*b; strand=a*.4+b*.6;`
 };
 
-export function patchHair(m, u, type) {
-  const combed = type !== 'coil' && type !== 'twist';
+// under: the inside of the hair, seen where it stands off the head. Only its solid part shows there, the lowest loose shell and any within .02 of it, so linings() of them are drawn by themselves, and the rest without their backs.
+export const linings = (n, core) => (1 - Math.max(core, .12)) / Math.max(1, n - 2) < .02 ? 2 : 1;
+export function patchHair(m, u, type, under) {
+  m.side = under ? THREE.BackSide : THREE.FrontSide; const combed = type !== 'coil' && type !== 'twist';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aT; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore,uBand; uniform vec3 uBend;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       // the outermost shell is drawn first, so what it covers costs little; the last one lies on the scalp
-      { float i=float(gl_InstanceID); vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=position; vec3 off=aT*vS;
+      { float i=${under ? 'uShells-2.-float(gl_InstanceID)' : 'float(gl_InstanceID)'}; vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=position; vec3 off=aT*vS;
       // a headband presses it flat, and it springs back up on either side
       if(uBand>.5){ float t=position.y-.126*(position.z-.02),k=mix(.10,1.,smoothstep(-.002,.012+vL*.5,max(1.919-t,t-1.955))); off*=k; vL*=k; } off+=normal*.0008; vQ=position+off; transformed+=off+uBend*vS*vS*vL*18.;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      #define FACES_LAMP(d) (dot(geometryNormal,d)>-.35) // as far as RE_Direct_Hair lets light through
       varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uClay,uSkin,uBand,uFair,uCore; uniform vec3 uCol,uRim,uScalp; uniform float uBleach,uDark; uniform sampler2D tHead; uniform mat3 normalMatrix; ${NOISE}
       float mid=0.,strand=.5,open=1.; vec3 hairT=vec3(0.);
       // detail finer than a pixel settles to its average instead of flickering
@@ -102,8 +105,6 @@ export function patchHair(m, u, type) {
       const vec3 COMB=vec3(0.,-.148,-.989); vec2 comb(vec3 p){ p.y-=1.80; float k=dot(p,COMB); return vec2(atan(p.x,p.y+.148*k),k+.537); }
       vec2 crown(vec3 p){ p-=vec3(0.,1.90,-.03); return vec2(atan(p.x,p.z),.095*acos(clamp(p.y/length(p),-1.,1.))+.537); }`)
       .replace('#include <map_fragment>', `
-      // the underside of hair that stands off the head: only its solid part, and dark
-      if(!gl_FrontFacing&&(vS<.01||vS>max(uCore,.12)+.02)) discard;
       vec3 P=vRest; float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens=0.,th=0.,tone=1.,row=1.,s=max(0.,(vS-uCore)/(1.-uCore));
       { ${FIELD[type]} }
       // the hairline follows the one painted on the head
@@ -113,7 +114,7 @@ export function patchHair(m, u, type) {
       th+=(1.-smoothstep(.05,.80,hm))*.85; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far)*${type === 'braids' ? 'mix(.55,1.,row)' : '1.'}:max(smoothstep(th-aw,th+aw,dens),${type === 'braids' ? '0.' : 'step(s,.001)*smoothstep(.45,.75,hm)'})*edge*smoothstep(vS*.45-.08,vS*.45+.15,hm);
       if(al<.10) discard; diffuseColor.a=al;
       // light finds its way into the mass, and further into fair hair
-      open=vS<.01?.12:mix(.45,1.,sqrt(s)); if(!gl_FrontFacing) open=.15; else open=mix(open,1.,.55*smoothstep(.04,.30,dot(uCol,vec3(.3,.5,.2)))); // where the paint is much darker than the hair, the sideburns take its colour; bleached hair is dark all round the sides, and at the roots
+      open=vS<.01?.12:mix(.45,1.,sqrt(s)); ${under ? 'open=.15;' : 'open=mix(open,1.,.55*smoothstep(.04,.30,dot(uCol,vec3(.3,.5,.2))));'} // where the paint is much darker than the hair, the sideburns take its colour; bleached hair is dark all round the sides, and at the roots
       vec3 col=mix(uCol,vec3(.022,.014,.010),uDark*max(1.-smoothstep(0.,uBleach>.5?.045:.075,P.y-(uBleach>.5?1.905:1.850)+(vn3(P*260.)-.5)*.022),.75*uBleach*(1.-smoothstep(0.,.5,s)))); diffuseColor.rgb=col*mix(.5,1.,open)*tone*(.70+.66*mid); ${type === 'braids' ? 'if(vS<.01) diffuseColor.rgb=mix(uScalp*.62,diffuseColor.rgb,row);' : ''} diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30),uClay);`)
       .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0028' : type === 'crop' ? '.0060' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
         ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : 'cross(COMB,vec3(P.x,P.y-1.80,P.z))'}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.35'});` : ''} }`)
@@ -129,5 +130,5 @@ export function patchHair(m, u, type) {
       #define RE_Direct RE_Direct_Hair`)
       .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${type === 'crop' ? '.18' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'hair-' + type; return m;
+  m.customProgramCacheKey = () => 'hair-' + type + (under ? '-under' : ''); return m;
 }
