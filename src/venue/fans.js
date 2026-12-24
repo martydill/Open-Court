@@ -1,8 +1,8 @@
 // The people closest to the floor are real 3D figures: twelve light meshes, each drawn many times, with sitting and
 // cheering poses stored in a texture. Everyone farther back is a flat picture, softened by the background blur.
 import * as THREE from 'three';
-import { unpack } from './anim.js';
-import { PALETTE } from './shaders.js';
+import { unpack } from '../animation/anim.js';
+import { PALETTE } from '../shaders.js';
 const W = 2048;
 export function fanData(J, map) { // once, when the game loads
   let total = 0; for (const p of J.people) { p.at = total; total += p.n * J.frames; } const H = Math.ceil(total / W), px = new Uint8Array(W * H * 4);

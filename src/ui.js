@@ -1,8 +1,8 @@
 // Menus: choosing two clubs, reading a club's page, setting a line-up, and making substitutions during a game.
-import { TEAMS, CONF, DIVS, POS, RATINGS, show, feet, lum, shotStyle } from './league.js';
-import { logo } from './logos.js';
-import { shirt } from './kit.js';
-import { courtArt, centerArt, WOODS } from './court.js';
+import { TEAMS, CONF, DIVS, POS, RATINGS, show, feet, lum, shotStyle } from './game/league.js';
+import { logo } from './art/logos.js';
+import { shirt } from './art/kit.js';
+import { courtArt, centerArt, WOODS } from './art/court.js';
 const $ = i => document.getElementById(i), el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; }, dpr = Math.min(2, devicePixelRatio || 1);
 const ink = h => lum(h) > .30 ? '#0c1215' : '#ffffff', deep = t => { const c = t.col.slice().sort((a, b) => lum(a) - lum(b)); return lum(t.col[0]) < .30 ? t.col[0] : lum(c[0]) > .004 ? c[0] : t.col[0]; };
 export function badge(t, px) { const c = el('canvas', 'lg'); c.width = c.height = px * dpr; c.style.width = c.style.height = px + 'px'; logo(c.getContext('2d'), t, px * dpr / 2, px * dpr / 2, px * dpr); return c; }

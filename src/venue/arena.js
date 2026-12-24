@@ -1,11 +1,11 @@
 // Arena: bowl, animated crowd, lighting rig, LED boards, scoreboard, hoop. Everything is built in code.
 import * as THREE from 'three';
-import { NOISE, PALETTE, patchCourt } from './shaders.js';
+import { NOISE, PALETTE, patchCourt } from '../shaders.js';
 import { buildFans } from './fans.js';
-import { courtArt, centerArt, WOODS } from './court.js';
-import { logo } from './logos.js';
-import { lum, lin } from './league.js';
-import { CONF, DIVS } from './league.js';
+import { courtArt, centerArt, WOODS } from '../art/court.js';
+import { logo } from '../art/logos.js';
+import { lum, lin } from '../game/league.js';
+import { CONF, DIVS } from '../game/league.js';
 const DV = t => DIVS[t.conf][t.div].toUpperCase(), CONFN = t => CONF[t.conf].toUpperCase();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export function rng(seed) { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }

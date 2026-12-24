@@ -1,8 +1,8 @@
 // The rules, ball physics and AI. Court coordinates are metres from centre court: x is left/right, z runs hoop to hoop.
-import { Rig, clamp, sm } from './anim.js';
-import { Acting } from './acting.js';
+import { Rig, clamp, sm } from '../animation/anim.js';
+import { Acting } from '../animation/acting.js';
 import { TEAMS, STYLE } from './league.js';
-import { DUNKS, curve, chooseDunk } from './dunks.js';
+import { DUNKS, curve, chooseDunk } from '../animation/dunks.js';
 export const CT = { X: 7.62, Z: 14.325, HZ: 12.725, RIM: 3.048, R: .2286, B: .1195 };
 const G = 9.81, hyp = Math.hypot, TAU = Math.PI * 2, mix = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 // offensive spots: [x, distance out from the hoop]
