@@ -3,7 +3,7 @@
     python3 scripts/close-ups.py <checkout of microsoft/Microsoft-Rocketbox> [head id ...]
 
 Needs Pillow and NumPy, and is only run when a head is added or changed. For each head it writes the face at full resolution:
-<id>.webp is its colour, graded like assets/heads/<id>.jpg, and <id>_n.jpg holds the normal's x and y in red and green and the shine in blue.
+<id>.webp is its colour, graded like assets/heads/<id>.jpg, and <id>_n.jpg holds, at three quarters of that size, the normal's x and y in red and green and the shine in blue.
 """
 import sys
 from multiprocessing import Pool
@@ -49,11 +49,11 @@ def make(job):
     off = np.abs(blur(out, 3) - blur(old, 3)).max(2, keepdims=True)
     k = blur(np.clip((off - 14) / 14, 0, 1), 5)
     out = out * (1 - k) + old * k
-    Image.fromarray(np.clip(out + .5, 0, 255).astype(np.uint8)).save(HEADS / 'close' / f'{head}.webp', quality=84, method=6)
+    Image.fromarray(np.clip(out + .5, 0, 255).astype(np.uint8)).save(HEADS / 'close' / f'{head}.webp', quality=78, method=6)
     # shine is scaled so that every face has the same typical value, since the originals differ a lot in exposure
     n, s = picture(src('normal')), picture(src('specular')).mean(2)
     s = np.clip(s * 80 / max(8, np.median(s[380:760, 350:866])), 0, 255)
-    Image.fromarray(np.dstack([n[..., 0], n[..., 1], s]).astype(np.uint8)).save(HEADS / 'close' / f'{head}_n.jpg', quality=72, subsampling=0, optimize=True)
+    Image.fromarray(np.dstack([n[..., 0], n[..., 1], s]).astype(np.uint8)).resize((912, 768), Image.LANCZOS).save(HEADS / 'close' / f'{head}_n.jpg', quality=68, subsampling=0, optimize=True)
     return head
 
 

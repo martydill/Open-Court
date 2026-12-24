@@ -1,14 +1,50 @@
-// Copies what the game needs to run into dist/, ready to put on any static file server.
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
-import { basename, join } from 'node:path';
+// Packs the game into one page, dist/index.html, that runs when opened straight from disk as well as from a server.
+// Browsers block module files and fetch() on file://, so the page carries its own styles, code and assets.
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { extname, join, posix, resolve } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const out = join(root, 'dist');
-const parts = ['index.html', 'styles', 'src', 'assets', 'LICENSE', 'credits.txt'];
+const out = resolve(process.argv[2] ?? join(root, 'dist'));
+const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+
+const read = f => readFileSync(join(root, f));
+const files = dir => readdirSync(join(root, dir), { recursive: true, withFileTypes: true })
+  .filter(e => e.isFile() && e.name !== '.DS_Store')
+  .map(e => posix.join(dir, join(e.parentPath, e.name).slice(join(root, dir).length + 1).replaceAll('\\', '/')))
+  .sort();
+function dataUrl(f, body = read(f)) {
+  const type = TYPES[extname(f)];
+  if (!type) throw new Error(`${f}: no content type for this kind of file`);
+  return `data:${type};base64,${Buffer.from(body).toString('base64')}`;
+}
+function swap(page, from, to) {
+  if (page.split(from).length !== 2) throw new Error(`index.html should contain this exactly once: ${from}`);
+  return page.replace(from, () => to);
+}
+
+// A data: module can't use relative imports, so each module is imported by its path and the import map finds it.
+const modules = files('src');
+function moduleUrl(f) {
+  const code = read(f).toString().replace(/\b(from|import)(\s*)(['"])(\.{1,2}\/[^'"]+)\3/g, (_, word, gap, q, to) => {
+    const path = posix.join(posix.dirname(f), to);
+    if (!modules.includes(path)) throw new Error(`${f} imports ${to}, which doesn't exist`);
+    return word + gap + q + path + q;
+  });
+  return dataUrl(f, `${code}\n//# sourceURL=${f}\n`);
+}
+
+let page = read('index.html').toString();
+const [mapTag, map] = page.match(/<script type="importmap">(.*?)<\/script>/s);
+const { imports } = JSON.parse(map);
+for (const f of modules) imports[f] = moduleUrl(f);
+page = swap(page, mapTag, `<script type="importmap">${JSON.stringify({ imports })}</script>`);
+page = swap(page, '<link rel="stylesheet" href="styles/main.css">', `<style>\n${read('styles/main.css')}</style>`);
+// assets.js looks for an element with the file's path as its id before it fetches anything
+const assets = files('assets').map(f => `<script type="text/plain" id="${f}">${dataUrl(f)}</script>`).join('\n');
+page = swap(page, '<script type="module" src="src/main.js"', `${assets}\n<script type="module" src="${dataUrl('src/main.js', "import 'src/main.js';")}"`);
 
 rmSync(out, { recursive: true, force: true });
-mkdirSync(out);
-for (const part of parts) {
-  cpSync(join(root, part), join(out, part), { recursive: true, filter: f => basename(f) !== '.DS_Store' });
-}
-console.log(`Built ${parts.length} entries into dist/`);
+mkdirSync(out, { recursive: true });
+writeFileSync(join(out, 'index.html'), page);
+for (const f of ['LICENSE', 'credits.txt']) copyFileSync(join(root, f), join(out, f));
+console.log(`Built ${join(out, 'index.html')}: ${modules.length} modules, ${files('assets').length} assets, ${(page.length / 1e6).toFixed(1)} MB`);
