@@ -17,6 +17,7 @@ export function side(men, style = [0, 0, 0, 0, 0], edge = 0) {
 const tame = x => x > .38 ? .38 + (x - .38) * .3 : x, mean = (l, f) => { let s = 0; for (const x of l) s += f(x); return s / l.length; };
 // what five men are worth together
 function unit(S, on) {
+  const all = on.reduce((a, m) => a + m.use, 0); for (const m of on) m.w = Math.min(m.use, (all - m.use) * .5); // w: his share of the shots. However good he is, a third of them is about as much as one man can take
   const top = on.reduce((a, b) => b.rim > a.rim ? b : a), wide = mean(on, m => m.three), D = mean(on, m => m.def); return { on, wide, han: mean(on, m => m.han), pass: mean(on, m => m.iq * .5 + m.han * .5), d3: (D * .75 + mean(on, m => m.spd) * .25 - 77) * .0016, d2: (D * .55 + top.rim * .45 - 74) * .0024, press: S.style[2], orb: on.reduce((a, m) => a + m.orb, 0), drb: on.reduce((a, m) => a + m.drb, 0) };
 }
 // away: the visitors get no lift from the crowd. dice: { next }. Returns { score, ot, quarters, box: [[{ id, ...stats }], ...] }
@@ -33,9 +34,9 @@ export function play(home, away, dice, { neutral = false } = {}) {
   // one trip up the floor. Returns true when the same side keeps the ball
   const trip = (t, again) => {
     const O = on[t], D = on[1 - t], s = S[t], style = s.style, edge = s.edge + lift[t] + clamp(score[1 - t] - score[t], -25, 25) * .0016; // the side behind digs in, the side ahead eases off
-    if (!again && R() < clamp(.128 - (O.han - 72) * .0015 - (O.pass - 75) * .0008 + (D.press) * .013 + (mean(D.on, m => m.def) - 77) * .0009 - edge * .15, .06, .22)) { const m = pick(O.on, x => x.loose * Math.pow(x.use, 1.25)); m.st.tov++; if (R() < .57) pick(D.on, x => x.stl).st.stl++; else if (R() < .22) { m.st.pf++; m.pf++; } return false; }
-    if (R() < .036) { foul(1 - t); return !line(t, pick(O.on, x => x.use), 2) && R() < .15; } // a foul in the bonus
-    if (R() < .062) foul(1 - t); const m = pick(O.on, x => x.use), st = m.st, three = R() < clamp(m.try3 * (1 + style[1] * .13) - (again ? .22 : 0), 0, .8), space = (O.wide - 72) * .0008, tough = (m.use > 2.6 ? (m.use - 2.6) * .008 : 0);
+    if (!again && R() < clamp(.128 - (O.han - 72) * .0015 - (O.pass - 75) * .0008 + (D.press) * .013 + (mean(D.on, m => m.def) - 77) * .0009 - edge * .15, .06, .22)) { const m = pick(O.on, x => x.loose * Math.pow(x.w, 1.25)); m.st.tov++; if (R() < .57) pick(D.on, x => x.stl).st.stl++; else if (R() < .22) { m.st.pf++; m.pf++; } return false; }
+    if (R() < .036) { foul(1 - t); return !line(t, pick(O.on, x => x.w), 2) && R() < .15; } // a foul in the bonus
+    if (R() < .062) foul(1 - t); const m = pick(O.on, x => x.w), st = m.st, three = R() < clamp(m.try3 * (1 + style[1] * .13) - (again ? .22 : 0), 0, .8), space = (O.wide - 72) * .0008, tough = (m.use > 2.6 ? (m.use - 2.6) * .008 : 0);
     if (three) {
       if (R() < .017) { foul(1 - t); return !line(t, m, 3) && R() < .2; } st.fga++; st.tpa++; if (R() < clamp(.349 + (m.three - 77) * .0039 + space * .4 + (O.pass - 75) * .0007 - D.d3 - tough + edge + m.hot, .05, .62)) { st.fgm++; st.tpm++; points(t, m, 3); if (R() < .84) assist(O, m, 1.05); return false; }
     } else {

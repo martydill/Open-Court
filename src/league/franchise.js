@@ -7,6 +7,7 @@ import { Dice } from './dice.js';
 import { CAP, ROSTER, DAYS, DEADLINE, TRADEABLE, STARS, PLAYIN, dateOf, money, minimum, maximum, rookieScale, seasonName } from './rules.js';
 import { schedule } from './schedule.js';
 import { People } from './people.js';
+import { founders } from './founders.js';
 import { Contracts, until } from './contracts.js';
 import { Market } from './market.js';
 import { Trades } from './trades.js';
@@ -30,7 +31,7 @@ export class Franchise {
   style(t) { return STYLE[this.s.teams[t].style]; }
   now() { return dateOf(this.s); }
   star(t) { return Math.max(60, ...this.roster(t).map(p => p.ovr)); }
-  terms({ pay, years, opt }) { const sum = this.contracts.spread(pay, years, .05).reduce((a, b) => a + b, 0); return `${money(sum)} over ${years} year${years > 1 ? 's' : ''}${opt ? `, ${opt} option` : ''}`; }
+  terms({ pay, years, opt, raise = .05 }) { const sum = this.contracts.spread(pay, years, raise).reduce((a, b) => a + b, 0); return `${money(sum)} over ${years} year${years > 1 ? 's' : ''}${opt ? `, ${opt} option` : ''}`; }
   pickName(k) { const t = this.clubs[k.from].abbr; return `${k.y} ${k.r === 1 ? 'first' : 'second'}-round pick${k.from !== k.own ? ` (${t})` : ''}`; }
   // how strong a club is with everybody fit, on the ratings scale
   power(t) { return this.powers()[t]; }
@@ -56,14 +57,16 @@ export class Franchise {
   // live: how the user's game on the floor went, if he played it (see live.js); otherwise it is simulated like the rest. Returns the day's games.
   playDay(live) {
     const { s } = this, mine = this.today(), games = this.on(s.day).filter(g => g.hs == null); if (mine) { const why = this.illegal(); if (why) return { why }; }
-    for (const g of games) { for (const t of [g.h, g.a]) if (t !== s.user && (this.roster(t).length < ROSTER.min || this.rotation.fit(t).length < ROSTER.dress)) this.cover(t); const own = g === mine && live, r = own ? settle(this, g, live) : simulate(this, g); this.books.enter(g, r); if (own) this.hurt(live.hurt || []); else this.injuries(r); this.owner.gate(g); if (g.po) this.playoffs.result(g); }
+    for (const g of games) { for (const t of [g.h, g.a]) if (t !== s.user && this.roster(t).length > this.places(t)) this.market.trim(t, this.places(t)); for (const t of [g.h, g.a]) if (t !== s.user && (this.roster(t).length < ROSTER.min || this.rotation.fit(t).length < ROSTER.dress)) this.cover(t); const own = g === mine && live, r = own ? settle(this, g, live) : simulate(this, g); this.books.enter(g, r); if (own) this.hurt(live.hurt || []); else this.injuries(r); this.owner.gate(g); if (g.po) this.playoffs.result(g); }
     this.night(); return { games, mine };
   }
   injuries(r) { for (const q of r.box.flat()) this.tell(this.people.get(q.id), this.medical.roll(this.people.get(q.id), q.min)); }
   hurt(list) { for (const o of list) { const p = this.people.get(o.id); this.tell(p, this.medical.hurt(p, o.injury)); } }
   tell(p, j) { if (j && p.tid === this.s.user && this.rotation.auto && (p.ovr >= 78 && j.days > 3 || p.ovr >= 72 && j.days > 14)) this.flag('injury', `${p.first} ${p.name}: ${j.name.toLowerCase()}, ${this.medical.outFor(j)}.`); }
+  // how many men a club may have: one more for each man who can't play beyond the sixth, as many as three
+  places(t) { return ROSTER.max + clamp(this.roster(t).length - this.rotation.fit(t).length - 6, 0, 3); }
   // a club short of men signs whoever is about
-  cover(t) { const fit = this.rotation.fit(t).length; if (this.roster(t).length < ROSTER.min) this.market.fill(t, ROSTER.min); if (fit < ROSTER.dress) { if (this.roster(t).length >= ROSTER.max) { const hurt = this.roster(t).filter(p => p.inj).sort((a, b) => this.market.worth(a) - this.market.worth(b))[0]; if (hurt) this.contracts.waive(hurt); } this.market.fill(t, Math.min(ROSTER.max, this.roster(t).length + 1)); } }
+  cover(t) { const fit = this.rotation.fit(t).length; if (this.roster(t).length < ROSTER.min) this.market.fill(t, ROSTER.min); if (fit < ROSTER.dress) { if (this.roster(t).length >= this.places(t)) { const hurt = this.roster(t).filter(p => p.inj).sort((a, b) => this.market.worth(a) - this.market.worth(b))[0]; if (hurt) this.contracts.waive(hurt); } this.market.fill(t, Math.min(this.places(t), this.roster(t).length + ROSTER.dress - fit)); } }
   // after the last game of the day
   night() {
     const { s } = this; this.medical.pass(1); s.offers = s.offers.filter(o => o.until > this.now()); if (s.phase === 'reg') {
@@ -74,11 +77,11 @@ export class Franchise {
   // a man unhappy enough asks out
   restless() { for (const p of this.people.all) if (p.tid >= 0 && p.ovr >= 78 && p.mor < 24 && !p.asked && this.s.day < DEADLINE - 5 && this.dice.chance(.22)) { p.asked = true; const mine = p.tid === this.s.user; this.news(mine ? 'mine' : 'trade', `${p.first} ${p.name} has asked the ${this.clubs[p.tid].nick} for a trade.`, [p.tid], [p.id], 88); if (mine) this.flag('ask', `${p.first} ${p.name} has asked for a trade.`); } }
   // good men without a club don't stay that way
-  pickUps() { const { s } = this, p = this.market.agents().find(q => !q.inj && !s.bids[q.id] && q.ovr >= 71); if (!p || !this.dice.chance(.5)) return; const t = this.dice.shuffle(s.teams.filter(x => x.id !== s.user && x.men.length < ROSTER.max)).find(x => { const l = this.roster(x.id).sort((a, b) => a.ovr - b.ovr); return l[Math.min(4, l.length - 1)].ovr < p.ovr && this.contracts.payroll(x.id) + this.contracts.least(p) < this.contracts.ceiling(x.id); }); if (!t) return; this.contracts.sign(p, t.id, { pay: this.contracts.least(p), years: 1 }, { how: 'min', raise: .05 }); this.news('sign', `The ${this.clubs[t.id].nick} sign ${p.first} ${p.name} for the rest of the season.`, [t.id], [p.id], p.ovr); }
+  pickUps() { const { s } = this, p = this.market.agents().find(q => !q.inj && !s.bids[q.id] && q.ovr >= 71); if (!p || !this.dice.chance(.5)) return; const t = this.dice.shuffle(s.teams.filter(x => x.id !== s.user && x.men.length < ROSTER.max)).find(x => { const l = this.roster(x.id).sort((a, b) => a.ovr - b.ovr); return l[Math.min(4, l.length - 1)].ovr < p.ovr && this.contracts.payroll(x.id) + this.contracts.least(p) < this.contracts.ceiling(x.id); }); if (!t) return; this.market.hire(p, t.id); this.news('sign', `The ${this.clubs[t.id].nick} sign ${p.first} ${p.name} for the rest of the season.`, [t.id], [p.id], p.ovr); }
   // why the user can't play a game with the roster he has, or ''
-  illegal() { const n = this.mine.men.length, fit = this.rotation.fit(this.s.user).length; return n > ROSTER.max ? `You have ${n} players. Waive or trade ${n - ROSTER.max} to get down to ${ROSTER.max}.` : n < ROSTER.min ? `You have ${n} players and need at least ${ROSTER.min}. Sign ${ROSTER.min - n} more.` : fit < ROSTER.dress ? `Only ${fit} of your men are fit to play. You need ${ROSTER.dress}.` : ''; }
+  illegal() { const n = this.mine.men.length, most = this.places(this.s.user), fit = this.rotation.fit(this.s.user).length; return n > most ? `You have ${n} players. Waive or trade ${n - most} to get down to ${most}.` : n < ROSTER.min ? `You have ${n} players and need at least ${ROSTER.min}. Sign ${ROSTER.min - n} more.` : fit < ROSTER.dress ? `Only ${fit} of your men are fit to play. You need ${ROSTER.dress}.` : ''; }
   // the front office puts the roster right by itself
-  tidy() { const { s } = this, t = s.user; this.market.trim(t, s.phase === 'fa' ? ROSTER.camp : ROSTER.max); this.market.fill(t, ROSTER.min); if (this.rotation.fit(t).length < ROSTER.dress) this.cover(t); }
+  tidy() { const { s } = this, t = s.user; this.market.trim(t, s.phase === 'fa' ? ROSTER.camp : this.places(t)); this.market.fill(t, ROSTER.min); if (this.rotation.fit(t).length < ROSTER.dress) this.cover(t); }
   // --------------------------------------------------------------- through the year
   open() { const { s } = this; if (s.phase !== 'pre') return ''; const why = this.illegal(); if (why) return why; for (const t of s.teams) if (t.id !== s.user) { this.market.trim(t.id, ROSTER.max); this.market.fill(t.id, ROSTER.min); } this.pass('reg', 0); for (const t of s.teams) t.hope = this.hope(t.id); s.goal = this.owner.goal(); return ''; }
   hope(t) { return Math.round(clamp(41 + (this.power(t) - this.averagePower()) * 4.5, 16, 64)); }
@@ -119,8 +122,8 @@ export class Franchise {
   }
   // training camp: a year older, better or worse, and a new season to look forward to
   camp() {
-    const { s } = this; for (const p of this.market.agents()) if (p.sheet) this.market.answer(p, false); for (const t of s.teams) if (t.id !== s.user) this.market.fill(t.id, ROSTER.min); s.bids = {}; const report = [];
-    for (const p of this.people.all) { if (p.tid === -2) continue; p.rights = null; p.rfa = false; p.cold = 0; const last = p.hist.filter(h => h.y === s.season - 1 && !h.po)[0], d = this.people.grow(p, last ? clamp(last.min / 2600, 0, 1) : .15); if (p.tid === s.user) report.push({ id: p.id, d }); p.asked = false; p.mor += (62 - p.mor) * .5; p.tir = 0; }
+    const { s } = this; for (const p of this.market.agents()) if (p.sheet) this.market.answer(p, false); for (const t of s.teams) if (t.id !== s.user) this.market.fill(t.id, ROSTER.min); this.market.invite(); s.bids = {}; const report = [], lean = clamp((this.draft.best() - s.best0) * .45, -.9, .9);
+    for (const p of this.people.all) { if (p.tid === -2) continue; p.rights = null; p.rfa = false; p.cold = 0; const last = p.hist.filter(h => h.y === s.season - 1 && !h.po)[0], d = this.people.grow(p, last ? clamp(last.min / 2600, 0, 1) : .15, lean); if (p.tid === s.user) report.push({ id: p.id, d }); p.asked = false; p.mor += (62 - p.mor) * .5; p.tir = 0; }
     for (const p of this.market.agents().slice(75)) delete s.players[p.id]; // the rest find work in another league
     s.report = report; for (let y = s.season + 1; y <= s.season + AHEAD; y++) this.makePicks(y); s.picks = s.picks.filter(k => k.y > s.season);
     this.pass('pre'); this.fresh(); const free = this.market.agents().length; for (let i = free; i < 60; i++) this.spareMan(); for (const t of s.teams) if (t.id !== s.user && t.men.length > ROSTER.max) this.market.trim(t.id, ROSTER.max); this.news('mine', `Training camp opens for the ${seasonName(s.season)} season.`, [s.user]);
@@ -138,12 +141,14 @@ export class Franchise {
   founding() {
     const { s, dice, people } = this; for (const t of TEAMS) {
       // least: a star has been around for a while
-      const col = t.col, add = (p, age, late) => { const least = p.ovr > 85 ? 3 : p.ovr > 82 ? 2 : p.ovr > 78 ? 1 : 0, exp = clamp(Math.max(age - 19 - dice.int(4), least), 0, 18); age = Math.max(age, 19 + least); Object.assign(p, { born: s.season - age, exp, pot: Math.round(age < 27 ? clamp(p.ovr + (27 - age) * dice.range(.1, late ? 1.5 : 1.25), p.ovr, 97) : p.ovr), bird: Math.min(exp, 1 + dice.int(4)), gear: col.slice() }); this.move(p, t.id); this.firstDeal(p); };
-      t.roster.forEach((q, i) => { const { key, ...p } = q, young = i > 4 ? dice.chance(.36) : dice.chance(p.ovr < 81 ? .3 : .14); add(people.adopt({ ...p, gear: col.slice() }), young ? 20 + dice.int(4) : i > 4 ? 25 + dice.int(11) : clamp(Math.round(27.5 + dice.norm() * 3), 23, 36)); });
+      const col = t.col, add = (p, age, late) => { const least = p.ovr > 85 ? 3 : p.ovr > 82 ? 2 : p.ovr > 78 ? 1 : 0, exp = clamp(Math.max(age - 19 - dice.int(4), least), 0, 18); age = Math.max(age, 19 + least); Object.assign(p, { born: s.season - age, exp, pot: Math.round(age < 27 ? clamp(p.ovr + (27 - age) * dice.range(0, late ? 1.4 : .8), p.ovr, 97) : p.ovr), bird: Math.min(exp, 1 + dice.int(4)), gear: col.slice() }); this.move(p, t.id); this.firstDeal(p); };
+      founders()[t.id].forEach((q, i) => { const { key, ...p } = q, young = i > 4 ? dice.chance(.36) : dice.chance(p.ovr < 81 ? .3 : .14); add(people.adopt({ ...p, gear: col.slice() }), young ? 20 + dice.int(4) : i > 4 ? 25 + dice.int(11) : clamp(Math.round(28.6 + dice.norm() * 3.8), 23, Math.round(37 - Math.max(0, p.ovr - 78) * .35))); });
       for (let i = 0; i < 5; i++) { const young = i < 3, age = young ? 19 + dice.int(4) : 26 + dice.int(9), ovr = 71 - i * .8 + dice.norm() * 1.6; add(people.create(dice.int(5), age, ovr, ovr), age, true); }
       // payrolls begin near the cap. A club with half its men on rookie contracts would be far under it, so the best of them have already signed their second ones
       const { contracts: C, market } = this, least = (1.02 + dice.next() * .12) * s.cap, most = 1.32 * s.cap, sum = () => C.payroll(t.id); for (const p of this.roster(t.id).filter(q => q.con.rookie && q.exp > 0).sort((a, b) => market.price(b) - market.price(a))) if (sum() * 1.2 < least) p.con = { from: s.season, y: C.spread(market.price(p), 2 + dice.int(3), .05), opt: null, optAt: 0, kind: 'std' };
       const free = this.roster(t.id).filter(p => !p.con.rookie && p.con.kind !== 'min'), goal = clamp(sum(), least, most) - sum(), base = free.reduce((a, p) => a + C.salary(p), 0); if (base) for (const p of free) p.con.y = p.con.y.map(y => Math.round(clamp(y * clamp(1 + goal / base, .7, 1.55), minimum(p.exp, s.cap), maximum(p.exp, s.cap) * 1.1)));
+      // a poor club isn't a cheap one: its older men are still on the deals they got in better days, which end soon
+      const goalLow = (.84 + dice.next() * .1) * s.cap; for (const p of this.roster(t.id).filter(q => !q.con.rookie && people.age(q) > 26).sort((a, b) => b.ovr - a.ovr).slice(0, 6)) { const gap = goalLow - sum(), was = C.salary(p); if (gap < s.cap * .01) break; const pay = Math.round(Math.min(was + gap, Math.max(was, s.cap * dice.range(.08, .16)), maximum(p.exp, s.cap))); if (pay > was) p.con = { from: s.season, y: C.spread(pay, 1 + dice.int(2), .05), opt: null, optAt: 0, kind: 'std' }; }
     }
     for (let i = 0; i < 90; i++) this.spareMan(); for (let y = s.season + 1; y <= s.season + AHEAD; y++) this.makePicks(y); s.level0 = this.draft.level(); s.best0 = this.draft.best(); for (const t of s.teams) t.hype = clamp(50 + (this.power(t.id) - this.averagePower()) * 7, 20, 85); this.owner.newYear(); this.fresh();
   }

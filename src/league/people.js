@@ -2,9 +2,10 @@
 // A player is a roster entry the game on the floor understands (ratings a, look, form, ovr) with a career added to it:
 // id, tid (club, or -1 for a free agent, -2 for a draft prospect), born, exp, pot (the best he will be), dur (how well his body holds up),
 // con (contract, see contracts.js), bird (seasons with the club), inj, mor (morale 0-100), tir (tiredness 0-100), st and po (this season's totals), hist, acc.
-import { newcomer, rate, lin, RATINGS } from '../game/league.js';
+import { TEAMS, newcomer, rate, lin, RATINGS } from '../game/league.js';
 import { clamp } from '../math.js';
 const NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 40, 41, 42, 43, 44, 45, 50, 51, 52, 55].map(String);
+const KNOWN = TEAMS.flatMap(t => t.roster.map(p => p.first + ' ' + p.name)); // the clubs' own men, who may not have joined the league yet when somebody is named
 const KEYS = RATINGS.map(r => r[0]), BODY = ['spd', 'jmp', 'end'], CRAFT = ['three', 'mid', 'ft', 'iq', 'han'], LOW = 25, HIGH = 99;
 const SPD = .024; // metres a second in one point of speed
 export const FOCUS = { balanced: ['Balanced', []], shooting: ['Shooting', ['three', 'mid', 'ft']], inside: ['Finishing', ['fin', 'jmp']], playmaking: ['Playmaking', ['han', 'iq']], defense: ['Defense', ['def', 'blk', 'reb']], body: ['Conditioning', ['end', 'spd', 'jmp']] };
@@ -12,7 +13,7 @@ const bump = (p, k, n) => { p.a[k] = k === 'spd' ? +clamp(p.a.spd + n * SPD, 5.2
 // shift every rating together until the overall comes out at `want`
 export function tune(p, want) { for (let i = 0; i < 60; i++) { const d = Math.round(want) - rate(p); if (!d) break; for (const k of KEYS) bump(p, k, Math.sign(d)); } settle(p); }
 function settle(p) { if (p.a.jmp < 56) p.a.dunk = 0; else if (p.a.jmp > 74 && p.s > .97) p.a.dunk = 1; p.ovr = rate(p); }
-const PEAK = [[19, .20], [20, .24], [21, .27], [22, .29], [23, .30], [24, .34], [25, .38], [26, .42]], FADE = { 27: 0, 28: -.1, 29: -.35, 30: -.7, 31: -1.05, 32: -1.45, 33: -1.9, 34: -2.4, 35: -2.9, 36: -3.4 };
+const PEAK = [[19, .20], [20, .24], [21, .27], [22, .29], [23, .30], [24, .34], [25, .38], [26, .42]], FADE = { 27: 0, 28: -.1, 29: -.35, 30: -.7, 31: -1.05, 32: -1.45, 33: -1.9, 34: -2.4, 35: -2.9, 36: -3.4, 37: -4, 38: -4.8, 39: -5.6 };
 export class People {
   constructor(L) { this.L = L; }
   get all() { return Object.values(this.L.s.players); }
@@ -22,7 +23,7 @@ export class People {
   adopt(p, more) { const s = this.L.s, id = s.nextId++, q = { ...p, a: { ...p.a }, id, key: 'L' + id, tid: -1, exp: 0, dur: Math.round(clamp(72 + this.L.dice.norm() * 13, 30, 99)), bird: 0, con: null, inj: null, mor: 65, tir: 0, focus: 'balanced', st: null, po: null, hist: [], acc: [], ...more }; s.players[id] = q; return q; }
   // slot: his position plus 5; ovr and pot: how good he is and may become
   create(pos, age, ovr, pot, more) {
-    const { L } = this, names = new Set(this.all.map(p => p.first + ' ' + p.name)), p = newcomer(() => L.dice.next(), 'new', pos + 5, 74, ['#17181c', '#e9e9e4', '#8b9096'], (f, n) => names.has(f + ' ' + n)); delete p.key; const q = this.adopt(p, { born: L.s.season - age, ...more }); tune(q, ovr); q.pot = Math.max(q.ovr, Math.round(pot)); return q;
+    const { L } = this, names = new Set([...KNOWN, ...this.all.map(p => p.first + ' ' + p.name)]), p = newcomer(() => L.dice.next(), 'new', pos + 5, 74, ['#17181c', '#e9e9e4', '#8b9096'], (f, n) => names.has(f + ' ' + n)); delete p.key; const q = this.adopt(p, { born: L.s.season - age, ...more }); tune(q, ovr); q.pot = Math.max(q.ovr, Math.round(pot)); return q;
   }
   // A number nobody at the club wears, and the club's colours on whatever he has on his arms and legs.
   suitUp(p, t) {
@@ -30,17 +31,18 @@ export class People {
     p.look = { ...l, band: swap(l.band), arm: (l.arm || []).map(x => x && [x[0], x[1], swap(x[2])]), leg: (l.leg || []).map(x => x && [x[0], x[1], swap(x[2])]), shoe: l.shoe.map(swap) }; p.gear = col.slice();
   }
   // --------------------------------------------------------------- a year older
-  // called once a summer. share: how much of the season he played, 0 to 1
-  grow(p, share = .4) {
+  // called once a summer. share: how much of the season he played, 0 to 1. lean: points held back from (or given to) good men, so that
+  // a rating means the same after many years
+  grow(p, share = .4, lean = 0) {
     const { dice } = this.L, age = this.age(p), was = p.ovr, before = { ...p.a }, wobble = dice.norm(); let d;
-    if (age <= 26) { const k = (PEAK.find(([a]) => a >= age) || PEAK[7])[1]; p.pot = clamp(p.pot + dice.norm() * (age < 23 ? 1.6 : 1) + (share - .35) * 1.2 - Math.max(0, p.pot - 86) * .11, 45, 97); d = (p.pot - p.ovr) * k * (.7 + share * .7) + wobble * 1.05; } else { d = (FADE[Math.min(36, age)] ?? 0) + wobble * 1.0 + (age < 31 ? (p.pot - p.ovr) * .12 : 0); }
-    if (d > 0) d *= clamp((101 - p.ovr) / 16, .25, 1); // the last few points are the hardest
+    if (age <= 26) { const k = (PEAK.find(([a]) => a >= age) || PEAK[7])[1]; p.pot = clamp(p.pot + dice.norm() * (age < 23 ? 1.6 : 1) + (share - .35) * 1.2 - Math.max(0, p.pot - 86) * .11, 45, 97); d = (p.pot - p.ovr) * k * (.7 + share * .7) + wobble * 1.05; } else { d = (FADE[Math.min(39, age)] ?? 0) + wobble * 1.0 + (age < 31 ? (p.pot - p.ovr) * .12 : 0); }
+    d -= lean * clamp((p.ovr - 72) / 10, 0, 1); if (d > 0) d *= clamp((101 - p.ovr) / 16, .25, 1); // the last few points are the hardest
     const want = clamp(p.ovr + d, 40, 98); for (const k of KEYS) { let n = d + dice.norm() * 1.6; if (BODY.includes(k)) n -= Math.max(0, age - 28) * .35; if (CRAFT.includes(k)) n += age > 28 ? .6 : 0; if (FOCUS[p.focus][1].includes(k)) n += age < 29 ? 2.2 : 1.1; bump(p, k, n); }
     settle(p); tune(p, want); if (age > 26) p.pot = Math.max(p.ovr, Math.round(p.pot - 1)); p.pot = Math.round(Math.max(p.pot, p.ovr)); p.was = { ovr: was, a: before }; return p.ovr - was;
   }
   // what a bad injury leaves behind: points of speed and jumping
   harm(p, n) { bump(p, 'spd', -n); bump(p, 'jmp', -n * 1.3); if (p.a.dunk && p.a.jmp < 56) p.a.dunk = 0; p.ovr = rate(p); p.pot = Math.max(p.ovr, Math.round(p.pot - n * .35)); }
-  retires(p) { const age = this.age(p), { dice } = this.L; if (age < 32) return p.tid === -1 && p.ovr < 66 && dice.chance(age < 24 ? .1 : .4); return dice.chance(clamp((age - 33) * .09 + (74 - p.ovr) * .05 + (p.tid === -1 ? .25 : 0), 0, .97)); }
+  retires(p) { const age = this.age(p), { dice } = this.L; if (age < 32) return p.tid === -1 && p.ovr < 66 && dice.chance(age < 24 ? .1 : .4); return dice.chance(clamp((age - 33) * .09 + Math.max(0, age - 37) * .1 + (74 - p.ovr) * .05 + (p.tid === -1 ? .25 : 0), 0, .97)); }
   // --------------------------------------------------------------- how he feels about it
   // minutes a man of his quality expects
   expects(p) { return clamp((p.ovr - 71) * 2.35, 4, 34); }

@@ -9,9 +9,9 @@ export class Draft {
   prospects() { return this.d.class.map(id => this.L.people.get(id)).filter(p => p && p.tid === -2); }
   // --------------------------------------------------------------- the class, made as the season starts so there is time to look at it
   open() {
-    const { L } = this, { s, dice, people } = L, list = [], drift = clamp((s.level0 - this.level()) * .8, -3, 3); // keeps the league as good as it was, over many years
+    const { L } = this, { s, dice, people } = L, list = [], drift = clamp((s.level0 - this.level()) * .6, -2, 2), best = clamp((this.best() - s.best0) * .6, -2, 2); // keeps the league as good as it was, over many years
     const luck = dice.norm() * 1.1; for (let i = 0; i < SIZE; i++) {
-      const age = dice.weighted([19, 20, 21, 22], a => i < 14 ? [6, 3, 1.4, .6][a - 19] : [2, 2.4, 2.4, 3][a - 19]), pot = clamp(91.5 - 4.7 * Math.log(i + 1.5) + dice.norm() * 2.6 + luck + drift, 64, 98), gap = [15, 12.5, 10, 7.5][age - 19] * (.75 + pot / 330) + dice.norm() * 1.8, p = people.create(dice.int(5), age, clamp(pot - gap, 58, 84), pot, { tid: -2, exp: -1 });
+      const age = dice.weighted([19, 20, 21, 22], a => i < 14 ? [6, 3, 1.4, .6][a - 19] : [2, 2.4, 2.4, 3][a - 19]), pot = clamp(90.4 - 4.4 * Math.log(i + 1.5) + dice.norm() * 2.6 + luck + drift - best * Math.max(0, 1 - i / 24), 64, 98), gap = [15, 12.5, 10, 7.5][age - 19] * (.75 + pot / 330) + dice.norm() * 1.8, p = people.create(dice.int(5), age, clamp(pot - gap, 58, 84), pot, { tid: -2, exp: -1 });
       p.fog = [dice.norm() * 2.6, dice.norm() * 4.6]; p.looks = 0; p.from = YEARS[Math.min(3, age - 19)]; list.push(p);
     }
     s.draft = { season: s.season + 1, class: list.map(p => p.id), order: null, at: 0, trips: SCOUTS, log: [] };
