@@ -38,7 +38,7 @@ const [mapTag, map] = page.match(/<script type="importmap">(.*?)<\/script>/s);
 const { imports } = JSON.parse(map);
 for (const f of modules) imports[f] = moduleUrl(f);
 page = swap(page, mapTag, `<script type="importmap">${JSON.stringify({ imports })}</script>`);
-page = swap(page, '<link rel="stylesheet" href="styles/main.css">', `<style>\n${read('styles/main.css')}</style>`);
+page = page.replace(/<link rel="stylesheet" href="(styles\/[^"]+)">/g, (_, f) => `<style>\n${read(f)}</style>`);
 // assets.js looks for an element with the file's path as its id before it fetches anything
 const assets = files('assets').map(f => `<script type="text/plain" id="${f}">${dataUrl(f)}</script>`).join('\n');
 page = swap(page, '<script type="module" src="src/main.js"', `${assets}\n<script type="module" src="${dataUrl('src/main.js', "import 'src/main.js';")}"`);
