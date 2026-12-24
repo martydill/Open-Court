@@ -14,7 +14,7 @@ export class Dunking {
   // hanging on the rim after a dunk. True while he is up there, and the clip waits for him.
   hang(p, a, dt) {
     const G = this.G; if (a.D.spin) a.yaw = a.y0 + Math.PI * a.D.spin[2] * a.sdir * sm(a.D.spin[0], a.D.spin[1], a.t); const held = a.user && G.controls.held; let on = false;
-    if (a.done && !a.dropped && (a.hang > 0 || held)) {
+    if (a.done && !a.dropped && (a.hang > 0 || held || a.hg)) {
       const hip = G.L.root(a.clip, a.t, [0, 0, 0])[1] * p.s + liftAt(a); if (hip < CT.RIM - .165 - 1.200 * p.s && (a.user ? held && a.hg < 1.7 : a.hg < a.hang)) {
         on = true; if (!a.hg) { a.hx = p.x; a.hz = p.z; a.hq = 0; G.emit('hang', { by: p.id }); } a.hg += dt; const m = dt * .34 * Math.exp(-a.hg * 3.4); a.hx += a.ux * m; a.hz += a.uz * m; a.th = .50 * Math.sin(4.3 * a.hg) * Math.exp(-.85 * a.hg);
       } else if (a.hg) { a.dropped = true; a.dt = 0; G.emit('drop', { by: p.id }); }

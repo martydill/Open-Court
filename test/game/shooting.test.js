@@ -135,6 +135,16 @@ describe('dunks', () => {
   test('nobody puts a hand, foot or head through the glass, and the hand never flips round the ball', () => {
     for (const style of Object.keys(DUNKS)) if (style !== 'stand') { let was = null, of = null; watch(style, (G, p, a) => { for (const n of ['L Hand', 'R Hand', 'L Toe0', 'R Toe0', 'Head']) assert.ok(p.rig.bone(n, [0, 0, 0])[2] < HOOP + .30, `${style}: ${n} at ${a.t.toFixed(2)}`); const h = p.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]), at = [h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z]; if (a.done || a.t < DUNKS[style].ball[0][0] + .06) { was = null; return; } if (was && of === a) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .11, `${style} at ${a.t.toFixed(2)}`); was = at; of = a; }); }
   });
+  test('neither elbow snaps when he grabs the rim, lets go or lands', () => {
+    const V = 18 * DT; for (const style of Object.keys(DUNKS)) if (style !== 'stand') for (const left of [false, true]) for (const held of [0, .3, 9]) {
+      const G = shooter(3.4, { user: true, dunk: style }), p = G.p[0]; G.shooting.handed = () => left; p.vz = 4; G.dunks.start(p); const a = p.act; let was = null, after = 0;
+      for (let i = 0; i < 400 && after < 30; i++) {
+        G.controls.held = held > a.hg; G.step(DT); if (p.act !== a) after++; const o = p.rig.bone('Pelvis', [0, 0, 0]), c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = ['L Forearm', 'R Forearm'].map(b => { const e = p.rig.bone(b, [0, 0, 0]), x = e[0] - o[0], z = e[2] - o[2]; return [c * x - s * z, e[1] - o[1], s * x + c * z]; });
+        if (was && a.t > DUNKS[style].ball[0][0] + .06) at.forEach((e, k) => assert.ok(Math.hypot(...e.map((v, j) => v - was[k][j])) < V, `${style}, ${k ? 'right' : 'left'} elbow at ${a.t.toFixed(2)}, held ${held}`)); was = at;
+      }
+    }
+  });
+  test('he lets go of the rim when the user lets go of the button', () => { const G = shooter(3.4, { user: true, dunk: 'one' }), p = G.p[0]; G.dunks.start(p); const a = p.act; G.controls.held = true; until(G, () => a.hg > .3, 4); G.controls.held = false; G.step(DT); G.step(DT); assert.ok(a.dropped); assert.equal(events(G, 'drop').length, 1); });
   test('the user can hang on the rim by holding the button, but not for ever', () => {
     const G = shooter(3.4, { user: true, dunk: 'two' }), p = G.p[0]; G.dunks.start(p); G.controls.held = true; until(G, () => p.act && p.act.hg > .3, 4); assert.ok(G.hoops.rim[0].a > .05, 'the rim bends'); assert.equal(events(G, 'hang').length, 1); until(G, () => events(G, 'drop').length, 3); until(G, () => !p.act, 3);
   });

@@ -32,7 +32,7 @@ export class Posing {
   }
   dunkBody(p, a) {
     const up = a.hg && !a.dropped, first = a.D.ball[0][0]; return {
-      square: (a.two ? sm(first - .06, first + .08, a.t) : a.kp ? sm(.06, .30, a.rt || 0) : 0) * (a.kp ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * .6,
+      square: (a.two ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * .6,
       tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: [curve(a.D.legs, a.t, 1) + (a.hg ? .35 * a.th : 0), curve(a.D.legs, a.t, 2) + (up ? .25 : 0)], stand: !!a.ft, actLean: curve(a.D.lean, a.t, 1) * (a.hg ? .3 : 1) };
   }
   // --------------------------------------------------------------- eyes
