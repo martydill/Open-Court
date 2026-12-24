@@ -19,6 +19,8 @@ Either way, three.js and the fonts load from CDNs, so you need to be online.
 
 URL options: `?fps` shows the frame rate; `?test` skips the render loop and exposes the game's internals as `window.T`.
 
+**Ultra graphics**, on the main menu and the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
+
 ## League mode
 
 Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
@@ -74,6 +76,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Game` in `src/game/game.js` keeps the clock, the score and the phases of play. The parts it is made of (`passing`, `shooting`, `defense`, `flight` and so on) each have a file of the same name; for example `G.fouls.pending` lives in `fouls.js`. Nothing in `src/game/` touches the page or three.js. It reports what happened as events in `G.ev`.
 - `App` in `src/app/app.js` owns the game being shown and the parts that show it, and `step()` runs one frame. `reactions.js` turns the game's events into sounds, captions and replays.
 
+- `Picture` in `src/render/picture.js` draws a frame, and `quality.js` says at what size. With Ultra on, `steady.js` shifts the camera a fraction of a pixel each frame and blends the result into the last picture. To find where each thing was, it needs to know how far it has moved: `motion.js` works that out for the players, hair, coaches, benches and ball, and the camera's own movement covers the rest. Anything new that moves by itself and isn't added there will look a little softer.
 - `Franchise` in `src/league/franchise.js` holds a league and moves it through the year. All of its state is plain data in `L.s`, which is what gets saved. The parts (`contracts`, `market`, `trades`, `medical` and so on) hold the rules of one area each, and like `src/game/`, nothing there touches the page. Money is in thousands of dollars.
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
@@ -106,7 +109,7 @@ npm run test:coverage         # the same, with a coverage table
 npm run test:update-replays   # record the replays again
 ```
 
-- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/` covers the parts of the program that don't need a page.
+- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/` and `test/render/` cover the parts of the program that don't need a page.
 - `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone. If you meant to change how the game plays, record them again and check the diff.
 - Tests marked `todo` describe known bugs. They are reported but don't fail the run.
 

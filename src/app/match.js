@@ -1,5 +1,5 @@
 // From menu to match and back: choosing, loading, starting, pausing and the results.
-import { $, paint, wait } from '../dom.js';
+import { $, paint, touch, wait } from '../dom.js';
 import { TEAMS } from '../game/league.js';
 import { sound, hit, isOn } from '../audio.js';
 import { badge, menus } from '../ui.js';
@@ -55,6 +55,7 @@ export class Match {
     choose('diff', 'diff', b => b.dataset.v); choose('len', 'len', b => +b.dataset.v); buttons('cams').forEach(b => { b.onclick = () => angles.set(b.dataset.v, true); }); $('zm').oninput = e => angles.zoomTo(2 - e.target.value); $('cv').onclick = () => { angles.next(); $('cv').blur(); }; angles.show();
     buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => { this.menus.clear(); this.menus.subs(app.G); this.show('subp'); }; $('sbX').onclick = () => this.show('pausep'); this.menus.cards();
     $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => { if (app.booked) app.office.abandon(); else this.menu(); }; $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', on => { if (app.mode !== 'menu') try { sound(on); } catch (e) { } }); both('rp', 'rp2');
-    if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); if (isOn()) sound(false); } else if ($('sd').checked && !app.demo) sound(true); });
+    both('ug', 'ug2', on => app.setUltra(on)); for (const id of ['ug', 'ug2']) { $(id).checked = app.picture.ultra; $(id).parentNode.hidden = !app.desktop; }
+    if (touch) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); if (isOn()) sound(false); } else if ($('sd').checked && !app.demo) sound(true); });
   }
 }
