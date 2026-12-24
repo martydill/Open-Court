@@ -27,7 +27,7 @@ export function fillGaps(P, N, ix, [from, to], low = 1.6, high = 1.76, most = 8)
 }
 
 // write bone shares back as four bytes that add up to 255. W: a Map of bone to share. A fifth bone is let go gradually: were it just dropped, points side by side could drop different ones and part
-function share(si, sw, v, W) { const A = [...W].sort((a, b) => b[1] - a[1]), less = A[4] ? A[4][1] : 0, L = A.slice(0, 4).map(([b, w]) => [b, w - less]).filter((q, i) => !i || q[1] > 0), sum = L.reduce((s, q) => s + q[1], 0) || 1; let left = 255; for (let i = 3; i >= 0; i--) { const w = i ? Math.round((L[i] ? L[i][1] : 0) / sum * 255) : left; si[v * 4 + i] = L[i] ? L[i][0] : L[0][0]; sw[v * 4 + i] = w; left -= w; } }
+export function share(si, sw, v, W) { const A = [...W].sort((a, b) => b[1] - a[1]), less = A[4] ? A[4][1] : 0, L = A.slice(0, 4).map(([b, w]) => [b, w - less]).filter((q, i) => !i || q[1] > 0), sum = L.reduce((s, q) => s + q[1], 0) || 1; let left = 255; for (let i = 3; i >= 0; i--) { const w = i ? Math.round((L[i] ? L[i][1] : 0) / sum * 255) : left; si[v * 4 + i] = L[i] ? L[i][0] : L[0][0]; sw[v * 4 + i] = w; left -= w; } }
 
 // Points close together take each other's bones, so they move together. Q: the points; much(v): how far each one goes, 0 to 1; size: how close counts
 function even(P, si, sw, Q, much, size) {
@@ -62,11 +62,11 @@ export function evenArmholes(P, N, si, sw, ix, shirt, size = .012) {
   }
 }
 
-// Lay part of a garment on what is under it, and (unless level) have it move the same way. The points that took hold are evened out with their neighbours, so edges stay clean lines; one that found nothing follows those beside it.
+// Lay part of a garment on what is under it, and have it move the same way. The points that took hold are evened out with their neighbours, so edges stay clean lines; one that found nothing follows those beside it.
 // P, N, si, sw: points, normals and skinning, changed in place; ix: triangles; onto: the stretches of ix it lies on; cloth: its own stretch
-// how: { from, to: heights that matter, much(v): how far each point goes, 0 to 1, gap(d): how far off it ends up when it was d away, level: move sideways only and keep its own bones, so it slides inside what it lies on and what is printed on it isn't stretched }
+// how: { from, to: heights that matter, much(v): how far each point goes, 0 to 1, gap(d): how far off it ends up when it was d away }
 const NEAR = .045; // cloth further off than this isn't lying on anything
-function lay(P, N, si, sw, ix, onto, cloth, { from, to, much, gap, level }) {
+function lay(P, N, si, sw, ix, onto, cloth, { from, to, much, gap }) {
   const at = v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], T = []; for (const [a, b] of onto) for (let i = a; i < b; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]], q = t.map(at); if (Math.max(...q.map(p => p[1])) < from || Math.min(...q.map(p => p[1])) > to) continue; const m = [0, 1, 2].map(k => (q[0][k] + q[1][k] + q[2][k]) / 3), n = [0, 1, 2].map(k => t.reduce((s, v) => s + N[v * 3 + k], 0) / 381); T.push({ t, q, m, n, r: Math.max(...q.map(a => Math.hypot(a[0] - m[0], a[1] - m[1], a[2] - m[2]))) }); }
   // only the triangles near a point are worth measuring
   const C = .07, grid = new Map(), big = [], cell = p => p.map(x => Math.floor(x / C)); for (const f of T) { if (f.r > C - NEAR + .02) { big.push(f); continue; } const k = cell(f.m).join(); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(f); }
@@ -78,17 +78,15 @@ function lay(P, N, si, sw, ix, onto, cloth, { from, to, much, gap, level }) {
     if (o.k <= 0 && ![...o.by].some(q => q.k > 0)) continue; const p = at(o.v), face = [0, 1, 2].map(i => N[o.v * 3 + i] / 127); let best = NEAR, on = null, by = null;
     for (const f of round(p)) { if (Math.hypot(p[0] - f.m[0], p[1] - f.m[1], p[2] - f.m[2]) - f.r > best || face[0] * f.n[0] + face[1] * f.n[1] + face[2] * f.n[2] < .5) continue; // facing another way: the arm, across the armpit
       const w = nearest(p, ...f.q), c = [0, 1, 2].map(i => f.q[0][i] * w[0] + f.q[1][i] * w[1] + f.q[2][i] * w[2]), d = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]); if (d < best) { best = d; on = { c, w }; by = f; } }
-    if (!on) continue; const n = [0, 1, 2].map(i => by.t.reduce((s, q, j) => s + N[q * 3 + i] / 127 * on.w[j], 0)), l = Math.hypot(...n) || 1; o.d = [0, 1, 2].map(i => on.c[i] + n[i] / l * gap(best) - p[i]); if (level) o.d[1] = 0;
+    if (!on) continue; const n = [0, 1, 2].map(i => by.t.reduce((s, q, j) => s + N[q * 3 + i] / 127 * on.w[j], 0)), l = Math.hypot(...n) || 1; o.d = [0, 1, 2].map(i => on.c[i] + n[i] / l * gap(best) - p[i]);
     o.w = new Map(); by.t.forEach((q, j) => { for (let i = 0; i < 4; i++) if (sw[q * 4 + i]) o.w.set(si[q * 4 + i], (o.w.get(si[q * 4 + i]) || 0) + sw[q * 4 + i] / 255 * on.w[j]); });
   }
   for (let r = 0; r < 10; r++) { const L = O.map(o => { const l = [...o.by, o].filter(q => q.d); if (!l.length) return [null, null]; const w = new Map(); for (const q of l) for (const [b, x] of q.w) w.set(b, (w.get(b) || 0) + x / l.length); return [[0, 1, 2].map(i => l.reduce((s, q) => s + q.d[i], 0) / l.length), w]; }); O.forEach((o, i) => { [o.d, o.w] = L[i]; }); }
-  for (const [v, o] of of) { const k = o.k; if (!o.d || k <= 0) continue; for (let i = 0; i < 3; i++) P[v * 3 + i] += o.d[i] * k; if (level) continue; const W = new Map([...o.w].map(([b, x]) => [b, x * k])); for (let i = 0; i < 4; i++) if (sw[v * 4 + i]) W.set(si[v * 4 + i], (W.get(si[v * 4 + i]) || 0) + sw[v * 4 + i] / 255 * (1 - k)); share(si, sw, v, W); }
+  for (const [v, o] of of) { const k = o.k; if (!o.d || k <= 0) continue; for (let i = 0; i < 3; i++) P[v * 3 + i] += o.d[i] * k; const W = new Map([...o.w].map(([b, x]) => [b, x * k])); for (let i = 0; i < 4; i++) if (sw[v * 4 + i]) W.set(si[v * 4 + i], (W.get(si[v * 4 + i]) || 0) + sw[v * 4 + i] / 255 * (1 - k)); share(si, sw, v, W); }
 }
 // The shirt is modelled standing off the shoulders, so its edges stuck out like wings: towards an edge it comes down to the skin. Cloth more than 2 cm off is hanging free, and mostly stays so.
 // skins: head and body, as the chest above the collar is part of the head; edge: how far each point is from the edge of the cloth, 255 being 8 cm
 export const settle = (P, N, si, sw, ix, skins, shirt, edge) => lay(P, N, si, sw, ix, skins, shirt, { from: 1.42, to: 1.76, much: v => sm(1.47, 1.56, P[v * 3 + 1]) * (1 - sm(.018, .045, edge[v] / 255 * .08)), gap: d => .005 + Math.max(0, d - .020) * .8 });
-// The bottom of the shirt goes inside the shorts
-export const tuckIn = (P, N, si, sw, ix, shorts, shirt) => lay(P, N, si, sw, ix, [shorts], shirt, { from: 1.05, to: 1.22, much: v => 1 - sm(1.135, 1.175, P[v * 3 + 1]), gap: () => -.010, level: true });
 
 // The shading baked into the skin is black under the uniform, and that blackness used to run out past its edges. Hidden skin takes the shade of the open skin near it.
 // hid: 0 in the open to 1 well under cloth

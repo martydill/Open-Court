@@ -4,11 +4,11 @@ import { hop, rash } from './ratings.js';
 import { MOVES, moveOf } from '../animation/moves.js';
 export class Defense {
   constructor(G) { this.G = G; this.noSteal = 0; } // noSteal: seconds of safety left after a change of possession
-  // how well the nearest defender bothers a shot by p, 0 to 1, and who it is
+  // how well the nearest defender bothers a shot by p, 0 to 1, and who it is. One who jumped at a fake is on his way down
   contest(p) {
     const G = this.G, h = G.hoop(p.team); let c = 0, who = null; for (const e of G.p) {
       if (e.team === p.team) continue; const dx = e.x - p.x, dz = e.z - p.z, d = hyp(dx, dz); if (d > 2.6) continue; const hx = -p.x, hz = h - p.z, front = (dx * hx + dz * hz) / ((d || 1) * (hyp(hx, hz) || 1)), jump = e.act && e.act.name === 'block';
-      let v = clamp(1.22 - d / 1.75, 0, 1) * (.5 + .5 * front); v *= jump && e.act.t > .1 && e.act.t < .9 ? 1.1 : .55; v *= e.a.def / 80 * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.4, .4) * (jump ? .55 : .15)); if (v > c) { c = v; who = e; }
+      let v = clamp(1.22 - d / 1.75, 0, 1) * (.5 + .5 * front); v *= jump && e.act.t > .1 && e.act.t < .9 ? e.act.bit ? .45 : 1.1 : .55; v *= e.a.def / 80 * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.4, .4) * (jump ? .55 : .15)); if (v > c) { c = v; who = e; }
     } return { c: clamp(c, 0, 1), who };
   }
   jump(p) { const G = this.G; if (p.act || p.stun > 0 || G.freeThrows.inAir()) return; G.fatigue.spend(p, .05); const b = G.ball; p.act = { name: 'block', t: .06, rate: 1.12, rel: .44, end: .94, land: .74, yaw: Math.atan2(b.x - p.x, b.z - p.z), x: p.x, z: p.z, fade: .15, mv: [p.vx * .75, p.vz * .75], both: !b.own, lift: hop(p), arc: [.21, .73] }; G.emit('squeak', { x: p.x }); }
@@ -16,7 +16,7 @@ export class Defense {
   blocks(p, a, three) {
     const G = this.G, b = G.ball; for (const e of G.p) {
       if (e.team === p.team || !e.act || e.act.name !== 'block' || e.act.t < .16 || e.act.t > .72) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d > (a.name === 'layup' ? 1.0 : .92)) continue;
-      const pr = ((moveOf(a) || a).block ?? 1) * (a.dunk ? a.style === 'stand' ? .17 : .10 : a.name === 'layup' ? .20 : .085) * (e.a.blk / 60) * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.45, .45) * 1.1) * clamp(1.5 - d, .3, 1.1) * (e.team ? G.D.def : 1.12); if (G.rnd() >= pr) continue;
+      const pr = ((moveOf(a) || a).block ?? 1) * (a.dunk ? a.style === 'stand' ? .17 : .10 : a.name === 'layup' ? .20 : .085) * (e.a.blk / 60) * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.45, .45) * 1.1) * clamp(1.5 - d, .3, 1.1) * (e.team ? G.D.def : 1.12) * (e.act.bit ? .3 : 1); if (G.rnd() >= pr) continue;
       b.st = 'free'; b.own = null; const an = Math.atan2(b.x - e.x, b.z - e.z) + G.gs() * .5; b.vx = Math.sin(an) * 3.6 + e.vx * .4; b.vz = Math.cos(an) * 3.6 + e.vz * .4; b.vy = 1.2 + G.rnd() * 1.6; b.shot = null; b.t = 0; b.last = e.team;
       G.acting.react(e, G.acting.r() < .5 ? 'pump' : 'angry', .9, 1.5); G.acting.react(p, 'deny', .8, 1.6); e.st.blk++; p.st.fga++; if (three) p.st.tpa++; G.emit('block', { by: e.id }); G.say(`Blocked by ${e.name}`, 'big'); return true;
     } return false;
@@ -34,12 +34,17 @@ export class Defense {
   // --------------------------------------------------------------- where to be: the first of these that applies. h: who has the ball
   think(p, h) {
     const G = this.G, o = 1 - p.team; h = h || G.p[o * 5]; const man = G.man(p), f = { h, man, on: man === h, hz: G.hoop(o), md: G.dh(man), hd: G.dh(h), sk: p.team ? G.D.def : 1 };
-    return this.closeOut(p, f) || this.coverScreen(p, f) || this.followScreen(p, f) || this.boxOut(p, f) || this.help(p, f) || this.stayWith(p, f);
+    return this.stopClock(p, f) || this.closeOut(p, f) || this.coverScreen(p, f) || this.followScreen(p, f) || this.boxOut(p, f) || this.takeCharge(p, f) || this.help(p, f) || this.stayWith(p, f);
+  }
+  // behind with the clock running out, the nearest man fouls whoever has the ball
+  stopClock(p, { h }) {
+    const G = this.G, b = G.ball; if (b.own !== h || b.st === 'act' || !G.tactics.mustFoul(p.team)) return null; const far = q => hyp(q.x - h.x, q.z - h.z), l = G.team(p.team).filter(q => !q.act && q.stun <= 0).sort((a, c) => far(a) - far(c)); if (l[0] !== p) return null;
+    if (far(p) < 1.05 && b.t > .35 && this.noSteal <= 0) { p.rt = .38; p.rhit = true; G.fouls.reachIn(p, h); return null; } return G.ai.go(p, h.x + h.vx * .2, h.z + h.vz * .2, { sprint: true, slow: .3, stop: .05, face: [h.x, h.z] });
   }
   // his man, or somebody near him, is shooting: get a hand up, perhaps jump
   closeOut(p, { h, hz, hd, sk }) {
     const G = this.G, a = h.act; if (!(a && (a.name === 'shot' || a.name === 'layup') && G.ball.own === h)) { p.rx = null; return null; } const d = hyp(h.x - p.x, h.z - p.z); if (!(d < 2.4 && !p.act && p.stun <= 0)) return null;
-    if (p.rx == null) p.rx = (.10 + G.rnd() * .26 / sk) * (1.55 - p.a.iq / 140); p.rx -= G.dt; const lead = (a.rel - a.t) / a.rate; if (p.rx < 0 && d < 1.75 && lead < .30 && lead > .02 && !G.mine(p) && G.rnd() < 18 * G.dt * sk) this.jump(p);
+    if (p.rx == null) p.rx = (.10 + G.rnd() * .26 / sk) * (1.55 - p.a.iq / 140); p.rx -= G.dt; const lead = (a.rel - a.t) / a.rate; if (p.rx < 0 && d < 1.75 && lead < .30 && lead > .02 && !a.fake && !G.mine(p) && G.rnd() < 18 * G.dt * sk) this.jump(p);
     return G.ai.go(p, h.x + (0 - h.x) / hd * .95, h.z + (hz - h.z) / hd * .95, { sprint: G.rnd() < .5, slow: .5, face: [h.x, h.z] });
   }
   // he guards the screener: step out at the ball handler, or drop back
@@ -55,6 +60,12 @@ export class Defense {
   }
   // when a shot goes up, get between your man and the basket and hold him there
   boxOut(p, { man, md, hz }) { const G = this.G, b = G.ball; if (!(b.shot && !b.shot.done && b.st === 'free' && b.shot.team !== p.team && !G.mine(p) && md < 8.5)) return null; return G.ai.go(p, man.x - man.x / (md || 1) * .66, man.z + (hz - man.z) / (md || 1) * .66, { sprint: hyp(man.x - p.x, man.z - p.z) > 1.6, slow: .5, stop: .08, face: [0, hz] }); }
+  // Somebody else's man is coming straight at him: he may plant his feet and let himself be run over. He makes up his mind once
+  takeCharge(p, { h, on }) {
+    const G = this.G, face = { x: 0, z: 0, face: [h.x, h.z], sprint: false }, v = hyp(h.vx, h.vz); if (on || G.ball.own !== h || G.ball.st !== 'drib' || G.mine(p)) return null; if (p.plant > 0) return face;
+    const x = p.x - h.x, z = p.z - h.z, l = hyp(x, z) || 1, ahead = (x * h.vx + z * h.vz) / (v || 1), wide = Math.abs(x * h.vz - z * h.vx) / (v || 1); if (v < 3 || ahead < 1.1 || l > 3 || wide > .55 || G.dh(p, h.team) < 1.5 || G.dh(p, h.team) > 7 || p.plT > 0) return null;
+    p.plT = 2.5; if (G.rnd() >= p.a.iq / 380) return null; p.plant = .8; return face;
+  }
   // is the ball handler loose near the paint? nearest free defender helps
   help(p, { h, on, hd, hz }) {
     const G = this.G; if (on || !(hd < 6.4 && G.ball.st !== 'hold')) return null; const g = G.guard(h); if (!(hyp(0 - g.x, hz - g.z) > hd + .15 || g.stun > .2)) return null;
@@ -62,11 +73,11 @@ export class Defense {
   }
   // stay between his man and the basket: close on the ball, sagging off it
   stayWith(p, { h, man, on, md, hz, sk }) {
-    const G = this.G, b = G.ball, t = p.team, k = on ? -.02 : .1, lx = man.vx * k, lz = man.vz * k; let x, z;
+    const G = this.G, b = G.ball, t = p.team, arc = G.tactics.guardArc(t) && md > 6.4, safe = G.tactics.late && G.tactics.lead(t) > 0 ? .3 : 1, k = on ? -.02 : .1, lx = man.vx * k, lz = man.vz * k; let x, z;
     if (on) {
-      const pr = G.C[t][2], gap = md > 9.6 ? 3.0 - 1.5 * Math.max(0, pr) : (md > 7.6 ? 1.45 : 1.12) * (1 - .08 * pr); x = man.x + lx + (0 - man.x) / (md || 1) * gap; z = man.z + lz + (hz - man.z) / (md || 1) * gap; if (G.out(man) > (pr > .8 ? 30 : pr > .4 ? 17 : 12)) { const k = 10.2 / md; x = man.x * k; z = hz - (hz - man.z) * k; }
-      if (md < 9 && !G.mine(p) && b.st === 'drib' && G.rnd() < .156 * (1 + .55 * pr) * G.dt * sk * (h.cr ? 4 : 1) && hyp(p.x - b.x, p.z - b.z) < 1.1) this.reach(p);
-    } else { const bs = hyp(man.x - h.x, man.z - h.z), sag = clamp(.16 + (bs - 4) * .045, .12, .42) * (md > 5 ? 1 : .8); x = man.x + lx + (0 - man.x) * sag + (h.x - man.x) * .07; z = man.z + lz + (hz - man.z) * sag + (h.z - man.z) * .05; }
+      const pr = G.C[t][2], gap = md > 9.6 ? 3.0 - 1.5 * Math.max(0, pr) : (md > 7.6 ? 1.45 : 1.12) * (1 - .08 * pr) * (arc ? .8 : 1); x = man.x + lx + (0 - man.x) / (md || 1) * gap; z = man.z + lz + (hz - man.z) / (md || 1) * gap; if (G.out(man) > (pr > .8 ? 30 : pr > .4 ? 17 : 12)) { const k = 10.2 / md; x = man.x * k; z = hz - (hz - man.z) * k; }
+      if (md < 9 && !G.mine(p) && b.st === 'drib' && G.rnd() < .11 * (1 + .55 * pr) * G.dt * sk * safe * (h.cr ? 4 : 1) && hyp(p.x - b.x, p.z - b.z) < 1.1) this.reach(p);
+    } else { const bs = hyp(man.x - h.x, man.z - h.z), sag = clamp(.16 + (bs - 4) * .045, .12, .42) * (md > 5 ? 1 : .8) * (arc ? .5 : 1); x = man.x + lx + (0 - man.x) * sag + (h.x - man.x) * .07; z = man.z + lz + (hz - man.z) * sag + (h.z - man.z) * .05; }
     const far = hyp(x - p.x, z - p.z); return G.ai.go(p, x, z, { sprint: far > 1.5, slow: .8, stop: .14, face: far < 3 ? (on ? [h.x, h.z] : [mix(man.x, b.x, .55), mix(man.z, b.z, .55)]) : null });
   }
 }

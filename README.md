@@ -23,6 +23,12 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 
 **Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
 
+**With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
+
+**Near the end** the computer plays the score and the clock. It runs the clock down when it leads, holds for the last shot when it is close, looks for threes when only a three will do, and fouls on purpose when it can't afford to wait. From the second foul of that last stretch, every foul means free throws.
+
+**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, and five seconds to throw in.
+
 ## League mode
 
 Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
@@ -85,8 +91,9 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
 - A head with pictures in `assets/heads/close/` also has finer skin, eyes and a softer hairline (`uFine` in the shaders). Phones don't load those pictures, so they keep the plainer look.
-- `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, tucks the shirt in, closes the gaps in the neck and the face and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.
+- `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, closes the gaps in the neck and the face and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.
 - All players are one mesh. `src/game/physique.js` works out each man's girths from his height, weight and body fat, then his frame from his name: sloping or square shoulders, a tapered or straight trunk, high or low calves, more muscle above or below the hips. `src/characters/flesh.js` holds those shapes and moves the mesh's points. Whatever his frame, his body still adds up to his listed weight, and the skeleton stays the same, so a game plays out the same.
+- `src/characters/waist.js` fits the top of the shorts to the shirt when the mesh is loaded, and makes the two move together there, so the shirt stays tucked in on every build.
 - `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches a side. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 
@@ -94,7 +101,7 @@ The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.
 
 ### Adding a move
 
-Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. The body is turned to face the rim, or away from it, whichever way the captured man was facing. Alley-oops are thrown from `src/game/lobs.js`.
+Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. The body is turned to face the rim, or away from it, whichever way the captured man was facing. Alley-oops are thrown from `src/game/lobs.js`, and pump fakes, which reuse the start of the jump shot, are in `fakes.js`.
 
 `src/animation/joints.js` holds what elbows, wrists, shoulders and knees can do. Whatever a pose asks for, the rig stops at those limits: an elbow moves to where the shoulder allows it, a hand that can't turn far enough slides round the ball, and a knee only bends along its own hinge. `test/joints.test.js` checks every dunk, layup and jump shot, and a stretch of a game.
 

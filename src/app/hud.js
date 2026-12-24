@@ -12,7 +12,7 @@ export class Hud {
   changed(k, v) { if (this.shown[k] === v) return false; this.shown[k] = v; return true; }
   update() {
     const { G, demo, playing: vis } = this.app, solo = !!G.o.solo, c = G.ctrl, own = G.ball.own === c; if (solo) this.practice(G.practice.stats); else this.scoreboard(G); if (demo) return;
-    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && !c.act && !solo && G.phase !== 'ft'); this.put('ib', this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
+    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && (!c.act || G.fakes.canPass(c)) && !solo && G.phase !== 'ft'); this.put('ib', this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
   }
   // --------------------------------------------------------------- score and clock
   practice(R) { const { arena } = this.app.stage; this.put('pm', `${R.m}/${R.a}`); this.put('pp', percent(R.m, R.a)); this.put('pt', `${R.tm}/${R.ta}`); this.put('ps', String(R.streak)); const k = 's' + R.streak + '|' + R.m; if (k !== this.board) { this.board = k; arena.clock(String(R.streak), 'STREAK'); } }
@@ -38,6 +38,7 @@ export class Hud {
   passTarget(G, on) { if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
   hint(G, vis) {
     const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? `Free throw ${F.i + 1} of ${F.n}. Hold Shoot` : `Free throw ${Math.min(F.n, F.i + (F.gone ? 0 : 1))} of ${F.n}`; }
+    if (vis && G.phase === 'live' && G.ball.own === G.ctrl && G.ctrl.used && !G.ctrl.act) return 'No dribble left. Shoot or pass';
     return I && I.p.team === 0 && vis && I.ready && G.ball.own === I.p && !I.p.act ? 'Press Pass to call for the ball' : '';
   }
   // --------------------------------------------------------------- the release meter
