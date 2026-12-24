@@ -39,11 +39,17 @@ const ART = {
   compass(g, s, t) { for (let i = 0; i < 32; i++) { const a = i * TAU / 32, l = i % 8 === 0 ? 11.5 : i % 4 === 0 ? 9 : i % 2 === 0 ? 7 : 5.2, w = i % 8 === 0 ? .085 : .05; i % 4 === 0 ? t(.34, i % 8 ? 1 : 0) : s(.20); fill(g, [[Math.cos(a) * l, C + Math.sin(a) * l], [Math.cos(a + w * 2.2) * 2.6, C + Math.sin(a + w * 2.2) * 2.6], [Math.cos(a - w * 2.2) * 2.6, C + Math.sin(a - w * 2.2) * 2.6]]); } s(.24); ring(g, 0, C, 6.4, .10); ring(g, 0, C, 6.8, .05); },
   depths(g, s, t) { for (let k = 0; k < 8; k++) { const y = C - k * 1.7; k < 5 ? t(.10 + k * .035, 1) : s(.16 + k * .03); const p = []; for (let x = -7.62; x <= 7.7; x += .25) p.push([x, y - .8 + Math.sin(x * 1.1 + k * 1.3) * .28]); fill(g, [[-7.62, 0], ...p, [7.62, 0]]); } }
 };
+// How strongly the busy designs show on the wood, so that they don't compete with the players. The more floor a pattern covers, the lower it goes; designs not listed show as drawn.
+const SHOW = {
+  depths: .40, hammer: .48, dunes: .52, petals: .58, diamonds: .60, rays: .62, shells: .62, plaid: .62, peaks: .65, ripples: .65, strata: .65, circuits: .65,
+  swell: .70, feathers: .70, thicket: .70, plates: .75, pines: .75, stingers: .75, herd: .78, wheels: .78, compass: .78, phases: .78
+};
 const rgba = (h, a) => h + Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0');
 export function courtArt(team, px = 2048) {
   const c = document.createElement('canvas'), k = px / SPAN; c.width = px; c.height = Math.round(DEEP * k); const g = c.getContext('2d'), Q = team.court, ink = lum(Q.apron) < .33 ? '#f4f4f1' : team.kits.home[3], cols = [Q.paint, lum(team.col[1]) > .72 ? team.col[2] : team.col[1], team.col[2]]; if (cols[1] === Q.paint) cols[1] = Q.apron;
   g.scale(k, k); g.translate(SPAN / 2, BACK); // metres from here on
-  const s = a => { g.fillStyle = g.strokeStyle = `rgba(44,20,5,${Math.min(.8, a * 1.75)})`; }, t = (a, i = 0) => { g.fillStyle = g.strokeStyle = rgba(cols[i], Math.min(.88, a * 1.65)); }; g.save(); g.beginPath(); g.rect(-7.62, 0, 15.24, C); g.clip(); ART[Q.art](g, s, t); g.restore();
+  const s = a => { g.fillStyle = g.strokeStyle = `rgba(44,20,5,${Math.min(.8, a * 1.75)})`; }, t = (a, i = 0) => { g.fillStyle = g.strokeStyle = rgba(cols[i], Math.min(.88, a * 1.65)); }; g.save(); g.beginPath(); g.rect(-7.62, 0, 15.24, C); g.clip(); ART[Q.art](g, s, t);
+  g.globalCompositeOperation = 'destination-in'; g.fillStyle = `rgba(0,0,0,${SHOW[Q.art] ?? 1})`; g.fillRect(-7.62, 0, 15.24, C); g.restore(); // thins the paint evenly, overlaps included
   // apron
   g.fillStyle = Q.apron; g.fillRect(-10, -BACK, 20, BACK); g.fillRect(-10, -BACK, 10 - 7.645, DEEP); g.fillRect(7.645, -BACK, 10 - 7.645, DEEP);
   // the lane, with a shadow of the emblem in it
