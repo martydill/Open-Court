@@ -53,5 +53,18 @@ describe('gestures', () => {
   });
   test('the player you control never gestures by himself', () => { const G = empty({ user: true }); G.acting.react(G.ctrl, 'clap'); assert.equal(G.ctrl.A.q, null); G.acting.react(G.p[1], 'clap'); assert.ok(G.p[1].A.q); });
   test('switching hands is a real crossover, not a pose', () => { const G = empty(), p = G.p[0]; p.sd = 1; G.acting.begin(p, 'switch'); assert.deepEqual([p.cr.a, p.cr.b], [1, -1]); });
+  test('his hands stay on the ball and his elbows bent while he plays with it', () => {
+    const angle = (a, b) => Math.acos(a.reduce((s, v, k) => s + v * b[k], 0) / Math.hypot(...a) / Math.hypot(...b)) * 180 / Math.PI, to = (a, b) => b.map((v, k) => v - a[k]);
+    for (const n of ['sweep', 'pivot', 'pivot~', 'jab', 'jab~', 'twirl', 'toss']) for (const i of [0, 2, 4, 7]) {
+      const G = empty(), p = put(G.p[i], 0, 5, { yaw: 0 }), open = n === 'twirl' || n === 'toss'; if (!open) put(G.p[i < 5 ? 5 : 0], 0, 6.7); G.give(p, 'hold');
+      const step = k => { while (k-- > 0) { Object.assign(p.A, { next: 99, baseT: 9, base: open ? 'idle' : 'ready' }); for (const q of G.p) if (q !== p) G.acting.still(q); G.t += DT; G.dt = DT; G.flight.step(DT); G.poseAll(DT); } };
+      step(6); p.A.pose = open ? 'low' : 'triple'; step(110); G.acting.begin(p, n); let steps = 0;
+      while (p.A.g) {
+        step(1); steps++; const b = [G.ball.x, G.ball.y, G.ball.z];
+        for (const s of ['L', 'R']) { const [U, F, H] = ['UpperArm', 'Forearm', 'Hand'].map(q => p.rig.bone(`${s} ${q}`, [0, 0, 0])), d = Math.hypot(...to(H, b)), e = angle(to(U, F), to(F, H)), at = `${n}: ${p.name}'s ${s}`; if (!p.A.air) assert.ok(d < .19, `${at} hand is ${d.toFixed(2)} m from the middle of the ball`); assert.ok(e > 25, `${at} elbow bends only ${e.toFixed()} degrees`); }
+      }
+      assert.ok(steps > 40, `${n} was cut short`);
+    }
+  });
   test('acting has its own dice, so looks never change results', () => { const G = empty(); let used = 0; G.rnd = () => { used++; return .5; }; for (const p of G.p) G.acting.update(p, DT); assert.equal(used, 0); });
 });
