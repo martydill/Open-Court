@@ -8,6 +8,7 @@ import { league, sum } from './helpers.js';
 describe('a new league', () => {
   const L = league(3), C = L.contracts;
   test('every club has a legal roster under contract', () => { for (const t of L.s.teams) { const l = L.roster(t.id); assert.equal(l.length, 15); assert.equal(new Set(l.map(p => p.num)).size, 15, 'two men share a number'); for (const p of l) { assert.equal(p.tid, t.id); assert.ok(C.salary(p) > 0); assert.ok(until(p.con) >= L.s.season); assert.ok(C.salary(p) <= maximum(p.exp, L.s.cap) * 1.11); } } });
+  test('everybody has a weight and a body, and so has the next draft class', () => { for (const p of L.people.all) { assert.ok(p.lb > 140 && p.lb < 330, `${p.name}: ${p.lb}`); assert.ok(p.look.b.wz > .6 && p.type, p.name); } });
   test('payrolls are around the cap', () => { for (const t of L.s.teams) { const k = C.payroll(t.id) / L.s.cap; assert.ok(k > .55 && k < 1.45, `${t.id}: ${k}`); } });
   test('no star starts as a rookie', () => { for (const p of L.people.all) if (p.tid >= 0 && p.ovr > 82) assert.ok(p.exp >= 2 && L.people.age(p) >= 21); });
 });
