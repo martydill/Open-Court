@@ -42,6 +42,10 @@ describe('rig', () => {
   test('longer legs lift the hips, not the soles', () => {
     const r = new Rig(lib()); r.leg = 1.1; assert.ok(r.lift(1) > 1); assert.ok(Math.abs(r.lift(.105) - .105) < 1e-12);
   });
+  test('a man standing still keeps moving', () => {
+    const r = new Rig(lib()), at = () => r.bone('R Hand', [0, 0, 0]), pose = n => { for (let i = 0; i < n; i++) r.update({ x: 0, z: 0, yaw: 0, vf: 0, vl: 0, mode: 'idle2' }, DT); return at(); };
+    let last = pose(120), way = 0; for (let i = 0; i < 8; i++) { const now = pose(30); way += Math.hypot(...now.map((v, k) => v - last[k])); last = now; } assert.ok(way > .02, `the hand went ${way} m in 4 s`);
+  });
   test('bone reads a world position that follows the player', () => {
     const r = new Rig(lib()), pose = x => { r.update({ x, z: 0, yaw: 0, vf: 0, vl: 0, mode: 'idle' }, DT); return r.bone('Pelvis', [0, 0, 0]); };
     const a = pose(0), b = pose(3); assert.ok(a[1] > .7 && a[1] < 1.2, `pelvis at ${a[1]}`); assert.ok(Math.abs(b[0] - a[0] - 3) < .05);

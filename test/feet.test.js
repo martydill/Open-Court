@@ -10,9 +10,9 @@ function height(r, bone, p) { const i = L.C[bone], g = i * 9 + 3; return r.P[i *
 const sole = (r, q) => { const s = q === 'L' ? 1 : -1; return [height(r, q + ' Foot', [.130 * s, 0, -.08]), height(r, q + ' Toe0', [.165 * s, 0, .12]), height(r, q + ' Toe0', [.175 * s, 0, .19])]; };
 const low = (r, q) => Math.min(...sole(r, q)), shaking = r => r.gw > .01 && /^shakeleg/.test(r.gn);
 
-// one stretch of a game, watched by all the tests below
+// one stretch of a game, watched by all the tests below. The seed has to be one where somebody shakes a leg
 const seen = { feet: 0, off: 0, sunk: 0, shake: 0 };
-{ const G = game({ seed: 29, len: 1200 }); for (let i = 0; i < 60 / DT; i++) { G.step(DT); G.ev.length = 0; for (const p of G.p) { const r = p.rig; if (p.off) continue; for (const q of ['L', 'R']) { const y = low(r, q); if (shaking(r)) seen.shake = Math.max(seen.shake, y); else if (!p.act && r.aw < .01 && r.bv < .15 && r.wm < .05) { seen.feet++; if (y > .015) seen.off++; if (y < -.01) seen.sunk++; } } } } }
+{ const G = game({ seed: 27, len: 1200 }); for (let i = 0; i < 60 / DT; i++) { G.step(DT); G.ev.length = 0; for (const p of G.p) { const r = p.rig; if (p.off) continue; for (const q of ['L', 'R']) { const y = low(r, q); if (shaking(r)) seen.shake = Math.max(seen.shake, y); else if (!p.act && r.aw < .01 && r.bv < .15 && r.wm < .05) { seen.feet++; if (y > .015) seen.off++; if (y < -.01) seen.sunk++; } } } } }
 
 describe('feet', () => {
   test('standing players have both feet on the floor', () => { assert.ok(seen.feet > 2000, `${seen.feet} feet watched`); assert.ok(seen.off / seen.feet < .02, `${seen.off} of ${seen.feet} feet in the air`); });
