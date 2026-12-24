@@ -4,7 +4,7 @@ A 3D five-on-five basketball game that runs in the browser, built with [three.js
 
 ## Running it
 
-There is no build step. Serve the repository root with any static file server and open it in a browser with WebGL 2:
+There is nothing to compile. Serve the repository root with any static file server and open it in a browser with WebGL 2:
 
 ```sh
 python3 -m http.server 8000
@@ -42,6 +42,7 @@ assets/
   coaches/<model>/    One folder per coach model; coaches/heads/ has alternative heads
   crowd/              Fan meshes and crowd images
 test/                 Tests for the game logic; see below
+scripts/build.js      Copies the files the game needs into dist/
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
@@ -68,6 +69,14 @@ npm run test:update-replays   # record the replays again
 - `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/app/` covers the parts of the program that don't need a page.
 - `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone. If you meant to change how the game plays, record them again and check the diff.
 - Tests marked `todo` describe known bugs. They are reported but don't fail the run.
+
+## Builds and releases
+
+`npm run build` copies the files the game needs into `dist/`, which can go on any static file server.
+
+GitHub Actions runs the tests and the build on every pull request. Merging a pull request into `main` runs them again on the merged commit, then publishes a GitHub release with the build attached as a zip. Closing one without merging releases nothing.
+
+Each release adds one to the patch number of the last. To start a new minor or major version, raise `version` in `package.json` in the pull request.
 
 ## Licence
 
