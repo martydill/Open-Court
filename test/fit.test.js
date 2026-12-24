@@ -3,6 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { fillGaps, match, nearest, neckline, openShade, settle, shown, steadyNeck, tuckIn } from '../src/characters/fit.js';
 import { BAND, hull, ring, slope } from '../src/characters/headband.js';
+import { Flesh, SHAPES } from '../src/characters/flesh.js';
 import { unpack } from '../src/animation/anim.js';
 import { motionJson } from './helpers.js';
 
@@ -45,6 +46,10 @@ describe('the neck', () => {
     const m = mesh(), pairs = [], H = of(m, HEAD).filter(v => m.P[v * 3 + 1] > 1.72 && m.P[v * 3 + 1] < 1.745); for (const a of H) for (const b of H) if (a < b && Math.hypot(...at(m.P, a).map((x, k) => x - m.P[b * 3 + k])) < .003) pairs.push([a, b]); assert.ok(pairs.length > 20);
     const apart = ([a, b]) => { const w = new Map(); for (let i = 0; i < 4; i++) { w.set(m.si[a * 4 + i], (w.get(m.si[a * 4 + i]) || 0) + m.sw[a * 4 + i] / 255); w.set(m.si[b * 4 + i], (w.get(m.si[b * 4 + i]) || 0) - m.sw[b * 4 + i] / 255); } return [...w.values()].reduce((s, x) => s + Math.abs(x), 0) / 2; }, worst = () => Math.max(...pairs.map(apart));
     assert.ok(worst() > .4); steadyNeck(m.P, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]]); assert.ok(worst() < .12, `${worst()}`); assert.ok(sums(m, [...of(m, HEAD), ...of(m, SKIN)]));
+  });
+  test('no build tears it', () => {
+    const m = mesh(), F = new Flesh(m.P, m.si, m.sw, m.ix, m.S, motionJson().bones, motionJson().H), side = [], near = v => m.P[v * 3 + 1] > 1.62 && m.P[v * 3 + 1] < 1.80; for (let i = m.S[HEAD][0]; i < m.S[SKIN][1]; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = m.ix[i + a], q = m.ix[i + b]; if (near(p) && near(q)) side.push([p, q]); }
+    for (const { k, d } of F.shapes) for (const [p, q] of side) { const step = Math.hypot(...[0, 1, 2].map(i => d[p * 3 + i] - d[q * 3 + i])), l = Math.hypot(...[0, 1, 2].map(i => m.P[p * 3 + i] - m.P[q * 3 + i])); assert.ok(step < .003 + l * .6, `${k}: points ${(l * 1e3).toFixed(1)} mm apart part by ${(step * 1e3).toFixed(1)} at ${at(m.P, p)}`); } assert.equal(F.shapes.length, SHAPES.length);
   });
   test('the tint fades out down the neck', () => { const m = mesh(), j = neckline(m.P, m.ix, m.S[SKIN], [[0, 1.70, -.08]]); for (const v of of(m, SKIN)) { const d = Math.hypot(m.P[v * 3], m.P[v * 3 + 1] - 1.70, m.P[v * 3 + 2] + .08); if (d > .121) assert.equal(j[v], 0); if (d < .01) assert.ok(j[v] > 240); } });
   test('the tint takes the body to the colour of the head', () => {
