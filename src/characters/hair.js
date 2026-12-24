@@ -77,7 +77,7 @@ const FIELD = {
   // combed back: strands lie along the head, gathered into locks
   swept: `vec2 w=comb(vQ); float sh=floor(vS*40.+.5); w.x+=(vn3(vec3(w.x*9.,w.y*16.,1.))-.5)*.055+(vn3(vec3(w.x*24.,w.y*34.,5.))-.5)*.016; float lock=lod(vn3(vec3(w.x*30.,w.y*9.,2.)),fw*160.)*.6+lod(vn3(vec3(w.x*74.,w.y*14.,7.)),fw*400.)*.4,a=lod(vn3(vec3(w.x*230.,w.y*22.,sh)),fw*1200.),b=lod(vn3(vec3(w.x*560.,w.y*30.,sh+40.)),fw*2900.); mid=lock; dens=lock*.44+a*.32+b*.24; th=.16+s*.40; tone=.62+.42*a+.34*b; strand=a*.5+b*.5;`,
   // short and straight: hairs a few millimetres long that lie away from the crown
-  crop: `vec2 w=crown(P); float sh=floor(vS*60.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*24.)-.5)*.34+(vn3(P*75.+7.)-.5)*.07; w.y+=(vn3(P*90.+3.)-.5)*.014; float a=lod(vn3(vec3(w.x*36.,w.y*62.,sh*.7)),pr*30.),b=lod(vn3(vec3(w.x*92.,w.y*85.,sh+31.)),pr*62.),c=lod(vn3(vQ*140.+b*.4),fw*140.)*.6+lod(vn3(vQ.zxy*290.+9.),fw*290.)*.4; mid=.5; dens=a*.40+b*.34+c*.26; th=.14+s*.42; a=smoothstep(.15,.85,a); b=smoothstep(.15,.85,b); tone=.24+.62*a+.62*b+.30*c; strand=a*.4+b*.6;`
+  crop: `vec2 w=crown(P); float sh=floor(vS*60.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*14.)-.5)*.15+(vn3(P*62.+7.)-.5)*.055; w.y+=(vn3(P*90.+3.)-.5)*.012; float k=vn3(vec3(w.x*17.,w.y*44.,3.))*.6+vn3(vec3(w.x*38.,w.y*70.,11.))*.4,a=lod(vn3(vec3(w.x*78.,w.y*60.,sh*.9)),pr*46.),b=lod(vn3(vec3(w.x*190.,w.y*95.,sh*1.7+31.)),pr*105.),c=lod(vn3(vQ*300.+b*.4),fw*300.); mid=.5+(k-.5)*.45; dens=a*.40+b*.34+c*.26; th=.14+s*.42; tone=.46+.50*a+.58*b; strand=a*.4+b*.6;`
 };
 
 export function patchHair(m, u, type) {
