@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import * as S from './shaders.js';
-import { buildArena, buildNet } from './arena.js';
-import { buildPlayers } from './players.js';
-import { MoveLib, unpack, clamp, sm } from './anim.js';
-import { Game, CT, DIFF } from './game.js';
+import { buildArena, buildNet } from './venue/arena.js';
+import { buildPlayers } from './characters/players.js';
+import { MoveLib, unpack, clamp, sm } from './animation/anim.js';
+import { Game, CT, DIFF } from './game/game.js';
 import { sound, isOn, hit, room, crowd as crowdSound } from './audio.js';
-import { buildGym } from './gym.js';
-import { Face } from './face.js';
-import { TEAMS, lin as linC, lum } from './league.js';
-import { fanData } from './fans.js';
-import { makeCoach } from './bench.js';
+import { buildGym } from './venue/gym.js';
+import { Face } from './animation/face.js';
+import { TEAMS, lin as linC, lum } from './game/league.js';
+import { fanData } from './venue/fans.js';
+import { makeCoach } from './characters/bench.js';
 import { menus, badge, loadFont } from './ui.js';
 const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), TEST = Q.has('test'), mix = (a, b, t) => a + (b - a) * t, v3 = (x, y, z) => new THREE.Vector3(x, y, z), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 S.setChunks(THREE.ShaderChunk);
@@ -23,12 +23,12 @@ async function start() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
   if (document.fonts) await Promise.race([Promise.all([document.fonts.load('80px Anton'), document.fonts.load('700 80px "Saira Extra Condensed"')]).catch(() => { }), new Promise(r => setTimeout(r, 2500))]);
   const lin = ['head_normal', 'body_normal', 'shoe_normal'], col = ['wood', 'body_color', 'body_light', 'shoe_color'], names = [...lin, ...col], tx = {};
-  const [raw, rawF, rawP, fanT, crowdT, ...T] = await Promise.all([bytes('game.json'), bytes('faces.json'), bytes('fans.json'), tex('fans.webp', 1), tex('crowd.webp', 1), ...names.map(n => tex(n + '.jpg', !lin.includes(n)))]); names.forEach((n, i) => tx[n] = T[i]); const pack = { ...JSON.parse(new TextDecoder().decode(raw)), faces: JSON.parse(new TextDecoder().decode(rawF)) }, NET = unpack(pack.net.net, pack.net.shape.net), netE = unpack(pack.net.netE, pack.net.shape.netE), lib = new MoveLib(pack); $('msg').textContent = 'Building the arena'; await new Promise(r => setTimeout(r, 30));
+  const [raw, rawF, rawP, fanT, crowdT, ...T] = await Promise.all([bytes('assets/data/game.json'), bytes('assets/data/faces.json'), bytes('assets/crowd/fans.json'), tex('assets/crowd/fans.webp', 1), tex('assets/crowd/crowd.webp', 1), ...names.map(n => tex(`assets/textures/${n}.jpg`, !lin.includes(n)))]); names.forEach((n, i) => tx[n] = T[i]); const pack = { ...JSON.parse(new TextDecoder().decode(raw)), faces: JSON.parse(new TextDecoder().decode(rawF)) }, NET = unpack(pack.net.net, pack.net.shape.net), netE = unpack(pack.net.netE, pack.net.shape.netE), lib = new MoveLib(pack); $('msg').textContent = 'Building the arena'; await new Promise(r => setTimeout(r, 30));
 
   const fans = fanData(JSON.parse(new TextDecoder().decode(rawP)), fanT); const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('hcb.' + k)); localStorage.setItem('hcb.' + k, JSON.stringify(v)); } catch (e) { return null; } };
   const Sx = { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {}, ...(TEST ? {} : store('league') || {}) }; if (!TEAMS[Sx.me]) Sx.me = 0; if (!TEAMS[Sx.op] || Sx.op === Sx.me) Sx.op = (Sx.me + 15) % 30;
   // faces are fetched when a player first needs one
-  const faces = new Map(), face = k => { const f = faces.get(k); f.at = performance.now(); return f.t; }, loadFace = k => { if (!faces.has(k)) faces.set(k, { t: null, p: tex(k === 'hero' ? 'head_color.jpg' : `h_${k}.jpg`, 1).then(t => { faces.get(k).t = t; return t; }) }); return faces.get(k).p; }, trim = keep => { const cap = phone ? 16 : 22; if (faces.size <= cap + 4) return; for (const [k, f] of [...faces].sort((a, b) => (a[1].at || 0) - (b[1].at || 0))) { if (faces.size <= cap) break; if (!keep.has(k) && f.t) { f.t.dispose(); faces.delete(k); } } };
+  const faces = new Map(), face = k => { const f = faces.get(k); f.at = performance.now(); return f.t; }, loadFace = k => { if (!faces.has(k)) faces.set(k, { t: null, p: tex(`assets/heads/${k}.jpg`, 1).then(t => { faces.get(k).t = t; return t; }) }); return faces.get(k).p; }, trim = keep => { const cap = phone ? 16 : 22; if (faces.size <= cap + 4) return; for (const [k, f] of [...faces].sort((a, b) => (a[1].at || 0) - (b[1].at || 0))) { if (faces.size <= cap) break; if (!keep.has(k) && f.t) { f.t.dispose(); faces.delete(k); } } };
   await Promise.all([Sx.me, Sx.op].map(i => loadFont(TEAMS[i])));
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, .15, 140); scene.background = new THREE.Color(0x020304); const uClay = { value: 0 }, uAO = { value: 1 }, uRim = { value: new THREE.Vector3(1, 1, 1) }, rimZ = pack.net.rim[2], NB = 31;
   const cu = { uClay, uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlobN: { value: NB }, uBlob: { value: Array.from({ length: 33 }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(12).fill(.30)] } };

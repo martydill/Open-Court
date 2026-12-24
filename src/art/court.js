@@ -1,6 +1,6 @@
 // Thirty painted floors. Each canvas holds one half of the court plus its apron; the shader turns it round for the other half.
 import { logo } from './logos.js';
-import { lum } from './league.js';
+import { lum } from '../game/league.js';
 export const SPAN = 20, BACK = 3.2, DEEP = 17.525, WOODS = { maple: [1, 1, 1], pale: [1.16, 1.28, 1.48], honey: [1.02, .80, .52], walnut: [.46, .36, .30], ash: [.78, .86, 1.0] };
 const TAU = Math.PI * 2, FT = f => `"${f}", Anton, Impact, sans-serif`;
 const path = (g, pts, close) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath(); }, fill = (g, pts) => { path(g, pts, 1); g.fill(); }, line = (g, w, pts, close) => { g.lineWidth = w; path(g, pts, close); g.stroke(); }, disc = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }, ring = (g, x, y, r, w) => { g.lineWidth = w; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); };

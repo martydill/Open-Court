@@ -1,10 +1,10 @@
 // Ten players share one skinned mesh; each gets its own skeleton, face, skin tone and uniform.
 import * as THREE from 'three';
-import { patchSurface, patchHair, patchDepth } from './shaders.js';
-import { unpack, clamp, sm } from './anim.js';
-import { shirt, shorts } from './kit.js';
-import { lin, lum } from './league.js';
-import { ClothRig, EXTRA } from './cloth.js';
+import { patchSurface, patchHair, patchDepth } from '../shaders.js';
+import { unpack, clamp, sm } from '../animation/anim.js';
+import { shirt, shorts } from '../art/kit.js';
+import { lin, lum } from '../game/league.js';
+import { ClothRig, EXTRA } from '../animation/cloth.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function weave() { const s = 64, n = 2.2, d = new Uint8Array(s * s * 4), h = (x, y) => { let v = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (Math.floor(x / 16) + i) * 16 + 8 + ((Math.floor(y / 16) + j) & 1 ? 8 : 0), cy = (Math.floor(y / 16) + j) * 16 + 8; v = Math.max(v, 1 - Math.min(1, Math.hypot(x - cx, y - cy) / 6)); } return -v; }; for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) { const dx = h((x + 1) % s, y) - h((x + 63) % s, y), dy = h(x, (y + 1) % s) - h(x, (y + 63) % s), l = 1 / Math.hypot(dx * n, dy * n, 1), k = (y * s + x) * 4; d[k] = (-dx * n * l * .5 + .5) * 255; d[k + 1] = (-dy * n * l * .5 + .5) * 255; d[k + 2] = (l * .5 + .5) * 255; d[k + 3] = 255; } const t = new THREE.DataTexture(d, s, s); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.repeat.set(215, 169); t.needsUpdate = true; return t; }
 const strip = (w, h, draw, srgb) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };

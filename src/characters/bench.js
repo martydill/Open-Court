@@ -1,9 +1,9 @@
 // Head coaches on the touchline: suited figures on the players' skeleton, pacing, watching the ball and reacting to it.
 import * as THREE from 'three';
-import { Rig, unpack, clamp } from './anim.js';
+import { Rig, unpack, clamp } from '../animation/anim.js';
 const b64 = (s, t) => unpack(s, [t]);
 export async function makeCoach(scene, lib, C, k, json, tex, zc, side) {
-  const J = await json(`coach_${C.model}.json`), jobs = [tex(`c_${C.model}_body.jpg`, 1), tex(C.head ? `ch_${C.head}.jpg` : `c_${C.model}_head.jpg`, 1), J.groups[2] && !C.head ? tex(`c_${C.model}_opac.webp`, 1) : null], [tb, th, to] = await Promise.all(jobs);
+  const dir = `assets/coaches/${C.model}`, J = await json(`${dir}/model.json`), jobs = [tex(`${dir}/body.jpg`, 1), tex(C.head ? `assets/coaches/heads/${C.head}.jpg` : `${dir}/head.jpg`, 1), J.groups[2] && !C.head ? tex(`${dir}/opac.webp`, 1) : null], [tb, th, to] = await Promise.all(jobs);
   const g = new THREE.BufferGeometry(), pos = b64(J.pos, 'uint16'), P = new Float32Array(pos.length), uv = b64(J.uv, 'uint16'), U = new Float32Array(uv.length); for (let i = 0; i < pos.length; i++) P[i] = J.pm[0] + pos[i] / 65535 * J.pm[1]; for (let i = 0; i < uv.length; i++) U[i] = J.um[0] + uv[i] / 65535 * J.um[1];
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.BufferAttribute(b64(J.nor, 'int8'), 3, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(b64(J.si, 'uint8'), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(b64(J.sw, 'uint8'), 4, true)); g.setIndex(new THREE.BufferAttribute(b64(J.idx, 'uint16'), 1)); let o = 0; J.groups.forEach((n, i) => { if (n && (i < 2 || to)) g.addGroup(o, n, i); o += n; });
   const mats = [new THREE.MeshStandardMaterial({ map: tb, roughness: .82, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: th, roughness: .55, side: THREE.DoubleSide })]; if (to) mats.push(new THREE.MeshStandardMaterial({ map: to, roughness: .7, alphaTest: .4, side: THREE.DoubleSide }));

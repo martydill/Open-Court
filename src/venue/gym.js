@@ -2,8 +2,8 @@
 // Walls are one-sided, so a camera that backs out of the room still sees in.
 import * as THREE from 'three';
 import { canvas, rng } from './arena.js';
-import { logo } from './logos.js';
-import { lum } from './league.js';
+import { logo } from '../art/logos.js';
+import { lum } from '../game/league.js';
 const GX = 11.6, GZ = 18.8, GH = 8.6;
 const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, glow = (t, k) => new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(k, k, k) });
 const sh = (h, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(h.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
