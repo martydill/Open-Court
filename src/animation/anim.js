@@ -14,6 +14,7 @@ const axm = (a, t, m) => { const c = Math.cos(t), s = Math.sin(t), k = 1 - c, x 
 const fr = (a, b, m) => { nz(a); const d = dt3(a, b), t = fr.t, u = fr.u; t[0] = b[0] - a[0] * d; t[1] = b[1] - a[1] * d; t[2] = b[2] - a[2] * d; nz(t); cr(a, t, u); for (let i = 0; i < 3; i++) { m[i * 3] = a[i]; m[i * 3 + 1] = t[i]; m[i * 3 + 2] = u[i]; } return m; }; fr.t = V(); fr.u = V();
 const between = (a, b, m) => { const x = cr(a, b, between.t), s = Math.hypot(x[0], x[1], x[2]), c = dt3(a, b); if (s < 1e-6) { m.fill(0); m[0] = m[4] = m[8] = 1; return m; } x[0] /= s; x[1] /= s; x[2] /= s; return axm(x, Math.atan2(s, c), m); }; between.t = V();
 const lookR = (m, ax, t) => axm(ax, t, m);
+export const kit = { V, M3, nz, mv, mm, mT, q2m, axm, fr };
 
 export class MoveLib {
   constructor(j) {

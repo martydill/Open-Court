@@ -38,7 +38,7 @@ styles/               main.css for the game and its menus, league.css for league
 src/
   main.js             Entry point: loads everything and runs the frame loop
   app/                The program: match flow, HUD, input, and what sounds and captions follow a play
-  render/             Stage, lights, baskets, players, markers and the picture itself
+  render/             Stage, lights, baskets, players, benches, markers and the picture itself
   camera/             Camera angles and movement
   broadcast/          Replays, introductions, cutaways and on-screen graphics
   league/             League mode without a page: contracts, trades, simulation, draft, the calendar
@@ -49,8 +49,8 @@ src/
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
   game/               Rules, ball physics and AI; clubs, rosters, and players' weights, builds and shoes
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
-  characters/         Player and coach meshes
-  venue/              Arena, baskets, practice gym and courtside fans
+  characters/         Player and coach meshes, and what men on the bench wear
+  venue/              Arena, baskets, bench chairs, practice gym and courtside fans
   art/                Canvas-painted logos, uniforms and courts
 assets/
   data/               Motion clips, player geometry and face shapes
@@ -77,6 +77,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Franchise` in `src/league/franchise.js` holds a league and moves it through the year. All of its state is plain data in `L.s`, which is what gets saved. The parts (`contracts`, `market`, `trades`, `medical` and so on) hold the rules of one area each, and like `src/game/`, nothing there touches the page. Money is in thousands of dollars.
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
+- `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches a side. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 
 The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay. A league has its own dice (`L.dice`), saved with it.
