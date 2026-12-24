@@ -1,5 +1,5 @@
 // Turns the state of the game into a pose for the animator: clip, hands, gaze, lean and legs.
-import { clamp, sm, hyp, TAU } from '../math.js';
+import { clamp, sm, mix, hyp, TAU } from '../math.js';
 import { CT } from './court.js';
 import { liftAt, legT, shotLegs, layupLegs } from './jumps.js';
 import { curve } from '../animation/dunks.js';
@@ -10,7 +10,7 @@ export class Posing {
   step(p, dt) {
     const G = this.G; G.acting.update(p, dt); const f = this.frame(p), { a, own } = f; this.clip(f, dt); this.hands.place(f); if (f.screen) p.mode = { stance: .8, ready: .2 };
     f.rest = p.rest = f.tf > (p.rest ? .35 : .6) && f.sp < .5 && !own && !a && !p.emo && p.stun <= 0 && (G.phase === 'dead' || f.near > 6); if (f.rest) { p.A.g = null; this.hands.onKnees(f); } if (!a && !p.emo) this.hands.relax(f);
-    p.rig.update({ x: p.x, z: p.z, yaw: p.yaw, vf: f.vf, vl: f.vl, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: this.gazeWeight(f), pitch: this.pitch(f), crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt: p.jt ? [p.jt.x, p.jt.z] : null }, dt);
+    p.rig.update({ x: p.x, z: p.z, yaw: p.yaw, vf: f.vf, vl: f.vl, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, base: own && f.ball.st === 'drib' && !p.sp ? this.base(p) : null, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: this.gazeWeight(f), pitch: this.pitch(f), crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt: p.jt ? [p.jt.x, p.jt.z] : null }, dt);
   }
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
   frame(p) {
@@ -25,6 +25,8 @@ export class Posing {
   handChange(p) { const q = p.cr, { clip } = MOVES[q.k || 'cross']; return clip ? { name: clip + (q.a < 0 ? '' : '~'), t: q.t / q.d * this.G.L.clips[clip].dur, fade: .10, low: 0 } : null; }
   // how much of each captured dribble: tall or guarded, plain or varied
   dribble(p) { const m = p.sd > 0 ? '~' : '', g = p.A.gk, v = p.A.dv; return { w: p.act ? 0 : 1, ph: p.drp, left: p.sd > 0, mix: { ['dbA' + m]: (1 - g) * (1 - v), ['dbB' + m]: (1 - g) * v, ['dlA' + m]: g * (1 - v), ['dlB' + m]: g * v } }; }
+  // his feet while he stands and dribbles: outside the hips and nearly straight ahead, wider when guarded, with the foot on the ball's side back out of its way
+  base(p) { const g = p.A.gk; return { wide: mix(.47, .58, g), stag: -p.sd * mix(.12, .20, g), out: mix(.14, .20, g) }; }
   // shoulders, back and legs during a shot or dunk
   body(p, a) {
     if (!a) return { square: 0, shrug: 0, tilt: 0, legs: null, stand: false, actLean: 0, turn: 0 }; if (a.dunk) return this.dunkBody(p, a);
