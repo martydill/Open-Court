@@ -19,7 +19,7 @@ test('the built page needs no other local files', t => {
   for (const [name, url] of Object.entries(imports)) {
     if (!url.startsWith('data:')) { assert.match(url, /^https:/); continue; }
     const code = Buffer.from(url.split(',')[1], 'base64').toString();
-    for (const [, to] of code.matchAll(/^\s*(?:import|export)\b[^'"\n]*?(?:\bfrom\s*)?['"]([^'"\n]+)['"];/gm)) assert.ok(imports[to], `${name} imports ${to}`);
+    for (const [, to] of code.matchAll(/^\s*(?:import\s*|(?:import|export)\b[^'"\n]*\bfrom\s*)['"]([^'"\n]+)['"]/gm)) assert.ok(imports[to], `${name} imports ${to}`);
   }
 
   const game = page.match(/<script type="text\/plain" id="assets\/data\/game\.json">data:application\/json;base64,([^<]*)<\/script>/)[1];
