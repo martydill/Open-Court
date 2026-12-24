@@ -1,4 +1,4 @@
-// Shared GLSL: skin, cloth, hair, court, crowd and post-processing.
+// Shared GLSL: skin, cloth, court, crowd and post-processing.
 export const NOISE = `
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -14,7 +14,7 @@ export const PALETTE = `vec3 cloth(float h){ h*=11.; return h<1.?vec3(.62,.62,.6
 // Beads of sweat: one per cell of a fine lattice, so each costs a single lookup. The slope comes back with the height, because slopes measured between pixels look blocky. More of them appear as he gets wetter.
 const BEADS = `vec4 bead(vec3 p,float n){ vec3 i=floor(p),f=fract(p)-.5; float h=h31(i),k=h31(i+17.3); if(h>n) return vec4(0.); f-=(vec3(k,fract(k*7.),fract(k*13.))-.5)*.34; float r=mix(.13,.31,fract(h*91.)); f.y*=.72; float v=1.-dot(f,f)/(r*r); return v>0.?vec4(-2.*f*vec3(1.,.72,1.)/(r*r),v):vec4(0.); }`;
 // Edge light: the rig behind and above catches shoulders, arms and hair, which lifts players off the crowd.
-const RIM = (d, k) => `{ vec3 wn=inverseTransformDirection(normal,viewMatrix); float e=1.-saturate(dot(normal,normalize(vViewPosition))); e=e*e*sqrt(e+1e-4); outgoingLight+=uRim*e*(.10+.90*smoothstep(-.15,.75,wn.y))*${k}*(${d}); }
+export const RIM = (d, k) => `{ vec3 wn=inverseTransformDirection(normal,viewMatrix); float e=1.-saturate(dot(normal,normalize(vViewPosition))); e=e*e*sqrt(e+1e-4); outgoingLight+=uRim*e*(.10+.90*smoothstep(-.15,.75,wn.y))*${k}*(${d}); }
 `;
 // Baked, time-varying ambient occlusion replaces three's static aoMap.
 const AO_FRAG = `
@@ -140,7 +140,6 @@ export function patchSurface(m, kind, u) {
 }
 let THREE_CHUNK; export const setChunks = c => { THREE_CHUNK = c; };
 
-// Hair: a stack of thin shells lifted off the scalp, each a slice through a field of coils, twists or combed strands.
 // Lashes: the ribbon follows the lid it grows on (aPair: two vertices of the head and how far between them) and is cut into hairs.
 export function patchLash(m, u) {
   m.onBeforeCompile = s => {
@@ -158,32 +157,6 @@ export function patchLash(m, u) {
   };
   m.customProgramCacheKey = () => 'lash'; return m;
 }
-export function patchHair(m, u, type) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute float aH,aM; varying float vS,vM; varying vec2 vU; varying vec3 vRest; uniform float uShells; uniform vec3 uBend;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vS=float(gl_InstanceID)/max(1.,uShells-1.); vM=aM; vU=uv; vRest=position; vec3 dir=normal; ${type === 'swept' ? 'dir=normalize(normal+vec3(0.,.15,-.55)*vS);' : ''} transformed+=dir*(aH*vS+.0008)+uBend*vS*vS*aH*18.;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vS,vM; varying vec2 vU; varying vec3 vRest; uniform float uClay,uSkin,uBand,uFair; uniform vec3 uCol,uRim; uniform sampler2D tHead; ${NOISE}
-      vec2 cell(vec3 p){ vec3 i=floor(p),f=fract(p); float d=9.,id=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(x,y,z); vec3 o=vec3(h31(i+g),h31(i+g+7.3),h31(i+g+13.1)); float k=length(g+o*.8+.1-f); if(k<d){ d=k; id=o.x; } } return vec2(d,id); }
-      float mid=0.;`)
-      .replace('#include <map_fragment>', `
-      float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens,th; vec3 P=vRest;
-      ${type === 'braids' ? 'float rw=P.x*(1.+smoothstep(1.98,1.88,P.y)*.35)*92.+sin(P.z*30.)*.3,rf=abs(fract(rw)-.5)*2.,pl=abs(fract(P.z*70.+P.y*40.+step(.5,fract(rw))*.5)-.5)*2.; mid=(1.-rf*rf*1.25)*(.72+.28*pl); dens=mid+.12*(vn3(P*520.)-.5)*(1.-far); th=.02+vS*.62;' : type === 'twist' ? 'vec2 c=cell(P*82.); mid=1.-c.x*1.2; dens=mid+.18*(vn3(P*520.)-.5)*(1.-far); th=.08+vS*(.42+.22*c.y);'
-        : type === 'swept' ? 'vec3 q=vec3(P.x+.012*vn3(P*40.),P.y,P.z); float a=vn3(vec3(q.x*620.,q.y*80.+q.z*60.,q.z*70.-q.y*60.)),b=vn3(vec3(q.x*210.,q.yz*26.)),e=vn3(vec3(q.x*95.,q.yz*16.)); mid=b*.55+e*.45; dens=mix(a*.55+mid*.45,mid,far); th=.06+vS*.50;'
-        : 'vec3 q=P*430.; q+=vec3(vn3(q*.5+3.),vn3(q*.5+17.),vn3(q*.5+31.))*2.2+vS*vec3(.9,.7,-.8); mid=vn3(P*170.)*.55+vn3(P*78.)*.45; dens=mix(vn3(q)*.50+vn3(q*2.1)*.24+mid*.26,mid,far); th=.10+vS*.46;'}
-      // the hairline follows the one painted on the head
-      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)); float hm=vM*max(pt,smoothstep(1.955,1.985,P.y)); if(uBand>.5) hm*=1.-smoothstep(1.912,1.918,P.y-.126*(P.z-.02))*(1.-smoothstep(1.955,1.961,P.y-.126*(P.z-.02)));
-      th+=(1.-smoothstep(.05,.80,hm))*${type === 'braids' ? '1.25' : '.85'}; float aw=max(.07,fw*60.); float ed=vn3(P*vec3(1500.,420.,1500.))*.65+vn3(P*vec3(2900.,800.,2900.))*.35; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far):smoothstep(th-aw,th+aw,dens)*mix(smoothstep(ed*.60+.05,ed*.60+.65,hm),1.,far)*smoothstep(vS*.45-.08,vS*.45+.15,hm); /* thins out and gets shorter towards the hairline */ if(al<.10) discard; diffuseColor.a=al;
-      diffuseColor.rgb=uCol*(.40+.80*vS)*(.35+1.30*mix(dens,mid,.5)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30),uClay);`)
-      .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float gl=length(g)*.006; normal=normalize(normal-g*.006*min(1.,1.1/max(gl,1e-4))); }`)
-      .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,vS)*(.55+.6*mid);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*${type === 'swept' ? '.60' : '.32'};reflectedLight.directSpecular*=${type === 'swept' ? '.85' : '.42'}*ao;reflectedLight.directDiffuse*=mix(.40,1.,vS);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.03', '(.35+.65*vS)*.8') + '#include <opaque_fragment>');
-  };
-  m.customProgramCacheKey = () => 'hair-' + type; return m;
-}
-
 // The ball: pebbled leather, eight panels, black channels.
 export function patchBall(m, u) {
   m.onBeforeCompile = s => {

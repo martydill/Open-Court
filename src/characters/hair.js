@@ -1,0 +1,130 @@
+// Hair: a solid mass shaped to the cut, wrapped in thin shells that are each a slice through curls, twists, cornrows or combed strands.
+import * as THREE from 'three';
+import { clamp, sm } from '../math.js';
+import { NOISE, RIM } from '../shaders.js';
+
+// shells: how many up close. core: how much of the height is solid, so nothing shows through from any distance. rough: how dull the surface is.
+export const CUTS = {
+  fade: { type: 'coil', shells: 9, core: .45, rough: .85 }, fro: { type: 'coil', shells: 20, core: .74, rough: .9 }, top: { type: 'coil', shells: 20, core: .80, rough: .9 },
+  twist: { type: 'twist', shells: 22, core: .34, rough: .8 }, crop: { type: 'crop', shells: 10, core: .40, rough: .6 }, braids: { type: 'braids', shells: 14, core: 0, rough: .7 }, swept: { type: 'swept', shells: 14, core: .55, rough: .5 }
+};
+
+// Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture.
+export function growHair(style, hgt, P, N, uv, tris, im) {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S); const px = g.getImageData(0, 0, S, S).data;
+  const paint = v => { const x = clamp(Math.floor(uv[v * 2] * S), 0, S - 1), y = clamp(Math.floor((1 - uv[v * 2 + 1]) * S), 0, S - 1), i = (y * S + x) * 4; return [0, 1, 2].map(k => (px[i + k] / 255) ** 2.2); }, lum = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
+  const used = [...new Set(tris)], mean = f => { const s = [0, 0, 0], l = used.filter(f); for (const v of l) paint(v).forEach((x, k) => { s[k] += x / l.length; }); return s; };
+  const brow = mean(v => P[v * 3 + 2] > .10 && Math.abs(P[v * 3]) < .03 && P[v * 3 + 1] > 1.90 && P[v * 3 + 1] < 1.925), skin = Math.max(.02, lum(brow));
+  // how bright the painted hair is next to the skin; fair hair can't be told from skin by brightness alone
+  const crown = lum(mean(v => P[v * 3 + 1] > 1.965)), fair = sm(.35, .60, crown / skin);
+  // how surely each point is scalp, going by its place on the head and by the paint (softened, as the shader does)
+  const L = 48; c.width = c.height = L; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, L, L); const soft = g.getImageData(0, 0, L, L).data, ink = v => { const i = (clamp(Math.floor((1 - uv[v * 2 + 1]) * L), 0, L - 1) * L + clamp(Math.floor(uv[v * 2] * L), 0, L - 1)) * 4; return lum([0, 1, 2].map(k => (soft[i + k] / 255) ** 2.2)); };
+  const scalp = v => { const ax = Math.abs(P[v * 3]), y = P[v * 3 + 1], z = P[v * 3 + 2], line = 1.865 + sm(.045, .085, z) * (.055 + sm(.055, .03, ax) * .012) - sm(-.008, -.026, z) * .065 - sm(-.05, -.09, z) * .02, b = -.010 - .010 * fair, ear = ax > .062 && y < 1.884 ? Math.max(sm(b, b - .008, z), sm(.030, .036, z)) : 1; return sm(line - .030, line - .010, y) * ear; };
+  const M = new Map(used.map(v => [v, scalp(v)])), sure = v => { const m = M.get(v); return m * Math.max(1 - sm(.26, .97, ink(v) / skin), fair * sm(.35, .80, m), sm(1.955, 1.985, P[v * 3 + 1])); };
+  // how far each point is from the edge of the hair, going over the skin: hair rises from its edge, wherever that is
+  const near = new Map(), spot = new Map(), hair = new Map(); for (const v of used) { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!near.has(k)) near.set(k, v); spot.set(v, near.get(k)); } for (const v of near.values()) hair.set(v, sure(v));
+  const D = new Map([...near.values()].map(v => [v, hair.get(v) < .45 ? 0 : 1])), E = new Map(); for (let i = 0; i < tris.length; i += 3) for (let q = 0; q < 3; q++) { const a = spot.get(tris[i + q]), b = spot.get(tris[i + (q + 1) % 3]); if (a !== b) E.set(Math.min(a, b) + '_' + Math.max(a, b), [a, b, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])]); }
+  const edges = [...E.values()].filter(([a, b]) => D.get(a) || D.get(b)); for (const [a, b, l] of edges) for (const [x, y] of [[a, b], [b, a]]) if (!D.get(x)) D.set(y, Math.min(D.get(y), l * clamp((hair.get(y) - .45) / Math.max(.01, hair.get(y) - hair.get(x)), 0, 1) + 1e-5));
+  for (let go = true, n = 0; go && n < 40; n++) { go = false; for (const [a, b, l] of edges) { const x = D.get(a), y = D.get(b); if (x + l < y) { D.set(b, x + l); go = true; } else if (y + l < x) { D.set(a, y + l); go = true; } } }
+  // each point: where it is, how far and which way the hair stands there, how surely it is scalp, its place in the texture
+  const pts = [], at = new Map(), idx = [];
+  const point = v => {
+    const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], top = sm(1.905, 1.965, y), w = spot.get(v) * 3, n = [N[w], N[w + 1], N[w + 2]].map(q => q / 127), o = [x, y - 1.895, z], dist = D.get(w / 3); let h, d = n;
+    // round: a dome of that radius, met at the edge of the hair
+    const round = r => Math.sqrt(1 - (1 - Math.min(1, dist / r)) ** 2);
+    if (style === 'fro') { h = round(.060) * (.55 + .45 * sm(1.83, 1.96, y)); const l = Math.hypot(...o); d = n.map((q, k) => q * .5 + o[k] / l * .5); }
+    else if (style === 'top') { const k = sm(1.920, 1.950, y); d = [n[0] * (1 - k) + k * x * 1.3, n[1] * (1 - k) + k, n[2] * (1 - k) + k * (z + .005) * .5]; h = .16 * round(.03) * (1 - k) + k * Math.max(.2, (1.992 + hgt * (.70 + z * .6) - y) / hgt) * round(.022); }
+    else if (style === 'twist') { h = round(.035) * (.28 + .72 * sm(1.87, 1.95, y)); d = [n[0], n[1] + .15 * top, n[2]]; }
+    else if (style === 'swept') { h = round(.034) * (.26 + .74 * top) * (1 + .22 * sm(.03, .08, z) * top); d = [n[0], n[1] + .30 * top, n[2] - .42 * top]; }
+    else if (style === 'braids') h = .25 + .75 * round(.02);
+    else h = (.10 + .90 * round(.05)) * (.30 + .70 * top);
+    const l = hgt * h / Math.max(1e-6, Math.hypot(...d)); return { p: [x, y, z], t: d.map(q => q * l), m: M.get(v), u: [uv[v * 2], uv[v * 2 + 1]], n: [0, 0, 0] };
+  };
+  const all = new Map(used.map(v => [v, point(v)]));
+  // relax the outside of the mass a little, so the head's own bumps and the changes of length don't show as creases
+  if (style !== 'top') for (let n = 0; n < 3; n++) { const T = new Map(); for (const [a, b] of edges) for (const [x, y] of [[a, b], [b, a]]) { if (D.get(x) < .008) continue; const p = all.get(y), t = T.get(x) || T.set(x, [0, 0, 0, 0]).get(x); for (let k = 0; k < 3; k++) t[k] += p.p[k] + p.t[k]; t[3]++; } for (const v of used) { const t = T.get(spot.get(v)), q = all.get(v); if (!t) continue; const w = spot.get(v) * 3, up = q => (q[0] * N[w] + q[1] * N[w + 1] + q[2] * N[w + 2]) / 127, was = up(q.t); q.t = q.t.map((x, k) => x + (t[k] / t[3] - q.p[k] - x) * .4); const lost = Math.max(0, was * .94 - up(q.t)); q.t = q.t.map((x, k) => x + N[w + k] / 127 * lost); } }
+  for (let i = 0; i < tris.length; i += 3) { const t = [tris[i], tris[i + 1], tris[i + 2]]; if (Math.max(...t.map(v => all.get(v).m)) < .06) continue; for (const v of t) { if (!at.has(v)) { at.set(v, pts.length); pts.push(all.get(v)); } idx.push(at.get(v)); } }
+  // normals of the outside of the hair; points in the same place share one, so the texture's seams don't show
+  const shade = tri => {
+    const weld = new Map(), key = q => q.p.map(x => Math.round(x * 2e4)).join(); for (const q of pts) { const k = key(q); if (!weld.has(k)) weld.set(k, [0, 0, 0]); q.n = weld.get(k); q.n.fill(0); }
+    for (let i = 0; i < tri.length; i += 3) { const q = [0, 1, 2].map(k => pts[tri[i + k]]), [a, b, c] = q.map(r => r.p.map((x, k) => x + r.t[k])), e = b.map((x, k) => x - a[k]), f = c.map((x, k) => x - a[k]), w = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; for (const n of new Set(q.map(r => r.n))) for (let k = 0; k < 3; k++) n[k] += w[k]; }
+    for (const n of weld.values()) { const l = 1 / Math.max(1e-12, Math.hypot(...n)); for (let k = 0; k < 3; k++) n[k] *= l; }
+  };
+  shade(idx);
+  // cut every triangle in four and round off the outside, for a smooth outline; the plain version follows it in the index, for players far away
+  const fine = [], mid = new Map(), half = (a, b) => {
+    const k = Math.min(a, b) + '_' + Math.max(a, b); if (mid.has(k)) return mid.get(k); const A = pts[a], B = pts[b], av = (x, y) => x.map((q, i) => (q + y[i]) / 2), tip = q => q.p.map((x, i) => x + q.t[i]), ta = tip(A), tb = tip(B), t = av(ta, tb), lift = [0, 0, 0];
+    for (const [T, n] of [[ta, A.n], [tb, B.n]]) { const d = n[0] * (t[0] - T[0]) + n[1] * (t[1] - T[1]) + n[2] * (t[2] - T[2]); for (let i = 0; i < 3; i++) lift[i] -= n[i] * d * .4; }
+    const p = av(A.p, B.p), q = { p, t: t.map((x, i) => x + lift[i] - p[i]), m: (A.m + B.m) / 2, u: av(A.u, B.u), n: [0, 0, 0] }; mid.set(k, pts.length); pts.push(q); return pts.length - 1;
+  };
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = idx.slice(i, i + 3), d = half(a, b), e = half(b, c), f = half(c, a); fine.push(a, d, f, d, b, e, f, e, c, d, e, f); }
+  shade(fine);
+  const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => G.setAttribute(n, new THREE.Float32BufferAttribute(pts.flatMap(f), k)); put('position', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(fine.concat(idx));
+  G.fine = fine.length; G.skin = skin; G.brow = brow; G.fair = fair; G.paint = crown; G.coarse = idx.length;
+  return G;
+}
+
+// What the hair looks like at one place in the mass. s: height through the loose outer part, 0 at the core and 1 at the tips.
+// Sets dens (hair where it beats th), mid (the shape of the locks, used for light and shade) and tone (how light or dark this strand is).
+const FIELD = {
+  // tight curls: a cloud of small tufts
+  coil: `vec3 q=vQ*360.; q+=(vec3(vn3(q*.45+3.),vn3(q*.45+17.),vn3(q*.45+31.))-.5)*2.6; float a=lod(vn3(q),fw*360.),b=lod(vn3(q*2.3+5.),fw*830.),c=lod(vn3(vQ*150.),fw*150.); mid=a*.55+c*.45; dens=a*.46+b*.26+c*.28; th=.17+s*.44; tone=1.0+.50*b;`,
+  // two-strand twists: tapering ropes that lean this way and that
+  twist: `vec3 lean=(vec3(vn3(P*38.),vn3(P*38.+9.),vn3(P*38.+21.))-.5)*.017*vS*vS; vec4 c=cell((P+lean)*92.); float r=length(c.xyz),tw=lod(sin(atan(c.x+c.z*.4,c.y+c.z*.6)*2.+vS*vL*1500.+c.w*40.)*.5+.5,fw*400.); mid=1.-r*1.15; dens=mid+(tw-.5)*.10+(lod(vn3(P*900.+vS*9.),fw*900.)-.5)*.16; th=.12+s*s*(.40+.34*c.w); tone=.72+.34*tw+.20*c.w; mid=mix(.55,mid,1.-far*.55);`,
+  // cornrows: plaits running from the hairline to the neck, with bare partings between
+  braids: `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; tone=.80+.25*ln+.15*sd;`,
+  // combed back: strands lie along the head, gathered into locks
+  swept: `vec2 w=comb(P); float sh=floor(vS*40.+.5); w.x+=(vn3(vec3(w.x*9.,w.y*16.,1.))-.5)*.055+(vn3(vec3(w.x*24.,w.y*34.,5.))-.5)*.016; float lock=lod(vn3(vec3(w.x*30.,w.y*9.,2.)),fw*160.)*.6+lod(vn3(vec3(w.x*74.,w.y*14.,7.)),fw*400.)*.4,a=lod(vn3(vec3(w.x*230.,w.y*22.,sh)),fw*1200.),b=lod(vn3(vec3(w.x*560.,w.y*30.,sh+40.)),fw*2900.); mid=lock; dens=lock*.44+a*.32+b*.24; th=.16+s*.40; tone=.62+.42*a+.34*b; strand=a*.5+b*.5;`,
+  // short and straight: hairs a few millimetres long that lie away from the crown
+  crop: `vec2 w=crown(P); float sh=floor(vS*60.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*24.)-.5)*.34+(vn3(P*75.+7.)-.5)*.07; w.y+=(vn3(P*90.+3.)-.5)*.014; float a=lod(vn3(vec3(w.x*36.,w.y*62.,sh*.7)),pr*30.),b=lod(vn3(vec3(w.x*92.,w.y*85.,sh+31.)),pr*62.),c=lod(vn3(vQ*140.+b*.4),fw*140.)*.6+lod(vn3(vQ.zxy*290.+9.),fw*290.)*.4; mid=.5; dens=a*.40+b*.34+c*.26; th=.14+s*.42; a=smoothstep(.15,.85,a); b=smoothstep(.15,.85,b); tone=.24+.62*a+.62*b+.30*c; strand=a*.4+b*.6;`
+};
+
+export function patchHair(m, u, type) {
+  const combed = type !== 'coil' && type !== 'twist';
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec3 aT; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore; uniform vec3 uBend;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      // the outermost shell is drawn first, so what it covers costs little; the last one lies on the scalp
+      { float i=float(gl_InstanceID); vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=position; vec3 off=aT*vS+normal*.0008; vQ=position+off; transformed+=off+uBend*vS*vS*vL*18.;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uClay,uSkin,uBand,uFair,uCore; uniform vec3 uCol,uRim,uScalp; uniform float uBleach,uDark; uniform sampler2D tHead; uniform mat3 normalMatrix; ${NOISE}
+      float mid=0.,strand=.5,open=1.; vec3 hairT=vec3(0.);
+      // detail finer than a pixel settles to its average instead of flickering
+      float lod(float v,float w){ return mix(v,.5,smoothstep(.35,1.1,w)); }
+      // nearest twist: the way to its middle, and a number of its own
+      vec4 cell(vec3 p){ vec3 i=floor(p),f=fract(p); float d=9.; vec4 r=vec4(0.); for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(x,y,z),o=vec3(h31(i+g),h31(i+g+7.3),h31(i+g+13.1)),e=g+o*.7+.15-f; float k=dot(e,e); if(k<d){ d=k; r=vec4(e,o.x); } } return r; }
+      // combed hair runs back from the forehead to the neck: x tells strands apart, y goes along them
+      const vec3 COMB=vec3(0.,-.148,-.989); vec2 comb(vec3 p){ p.y-=1.80; float k=dot(p,COMB); return vec2(atan(p.x,p.y+.148*k),k+.537); }
+      vec2 crown(vec3 p){ p-=vec3(0.,1.90,-.03); return vec2(atan(p.x,p.z),.095*acos(clamp(p.y/length(p),-1.,1.))+.537); }`)
+      .replace('#include <map_fragment>', `
+      // the underside of hair that stands off the head: only its solid part, and dark
+      if(!gl_FrontFacing&&(vS<.01||vS>max(uCore,.12)+.02)) discard;
+      vec3 P=vRest; float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens=0.,th=0.,tone=1.,row=1.,s=max(0.,(vS-uCore)/(1.-uCore));
+      { ${FIELD[type]} }
+      // the hairline follows the one painted on the head
+      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)); float hm=vM*max(pt,smoothstep(1.955,1.985,P.y)); if(vS>.01) hm=max(hm,smoothstep(.0025,.0070,vL*vS)); /* hair that stands clear of the skin is never cut short */ if(uBand>.5) hm*=1.-smoothstep(1.912,1.918,P.y-.126*(P.z-.02))*(1.-smoothstep(1.955,1.961,P.y-.126*(P.z-.02)));
+      // it thins out and gets shorter towards the edge
+      float ed=vn3(P*vec3(1500.,420.,1500.))*.65+vn3(P*vec3(2900.,800.,2900.))*.35,aw=max(.06,min(fw*40.,.30)),edge=mix(smoothstep(ed*.60+.05,ed*.60+.65,hm),smoothstep(.25,.60,hm),far);
+      th+=(1.-smoothstep(.05,.80,hm))*.85; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far)*${type === 'braids' ? 'mix(.55,1.,row)' : '1.'}:max(smoothstep(th-aw,th+aw,dens),${type === 'braids' ? '0.' : 'step(s,.001)*smoothstep(.45,.75,hm)'})*edge*smoothstep(vS*.45-.08,vS*.45+.15,hm);
+      if(al<.10) discard; diffuseColor.a=al;
+      // light finds its way into the mass, and further into fair hair
+      open=vS<.01?.12:mix(.45,1.,sqrt(s)); if(!gl_FrontFacing) open=.15; else open=mix(open,1.,.55*smoothstep(.04,.30,dot(uCol,vec3(.3,.5,.2)))); // where the paint is much darker than the hair, the sideburns take its colour; bleached hair is dark all round the sides, and at the roots
+      vec3 col=mix(uCol,vec3(.022,.014,.010),uDark*max(1.-smoothstep(0.,uBleach>.5?.045:.075,P.y-(uBleach>.5?1.905:1.850)+(vn3(P*260.)-.5)*.022),.75*uBleach*(1.-smoothstep(0.,.5,s)))); diffuseColor.rgb=col*mix(.5,1.,open)*tone*(.70+.66*mid); ${type === 'braids' ? 'if(vS<.01) diffuseColor.rgb=mix(uScalp*.62,diffuseColor.rgb,row);' : ''} diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30),uClay);`)
+      .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0028' : type === 'crop' ? '.0060' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
+        ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : 'cross(COMB,vec3(P.x,P.y-1.80,P.z))'}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.35'});` : ''} }`)
+      // light glances off strands in bands across them, and gets through curls rather than stopping at their edge
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+      void RE_Direct_Hair(const in IncidentLight l,const in vec3 gp,const in vec3 n,const in vec3 v,const in vec3 cn,const in PhysicalMaterial m,inout ReflectedLight r){
+        float nl=dot(n,l.direction),wrap=saturate((nl+.35)/1.35); vec3 h=normalize(l.direction+v);
+        ${combed ? `float tl=dot(hairT,l.direction),lit=smoothstep(-.25,.35,nl); vec3 t1=normalize(hairT+n*.10),t2=normalize(hairT-n*.16); float a=dot(t1,h),b=dot(t2,h);
+        r.directDiffuse+=l.color*mix(wrap*wrap,sqrt(max(0.,1.-tl*tl))*wrap,.6)*BRDF_Lambert(m.diffuseContribution);
+        r.directSpecular+=l.color*lit*${type === 'crop' ? '(pow(max(0.,1.-b*b),16.)*(m.diffuseContribution*.16+.0045))' : '(pow(max(0.,1.-a*a),70.)*.016+pow(max(0.,1.-b*b),14.)*(m.diffuseContribution*.16+.003))'}*(.35+1.3*strand);`
+        : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10));`} }
+      #undef RE_Direct
+      #define RE_Direct RE_Direct_Hair`)
+      .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${type === 'crop' ? '.18' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'hair-' + type; return m;
+}
