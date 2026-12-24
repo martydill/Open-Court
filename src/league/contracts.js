@@ -42,7 +42,8 @@ export class Contracts {
   how(t, p, pay, years) {
     const { s } = this.L, l = this.lines, ways = this.ways(t, p), least = this.least(p); if (pay < least) return { why: 'That is below the minimum salary.' }; if (pay > maximum(p.exp, s.cap)) return { why: 'That is over the most he may be paid.' };
     const order = ['min', 'bird', 'space', 'room', 'tmle', 'bae', 'mle'], fits = ways.filter(w => pay <= w.max + 1 && years <= w.years).sort((a, b) => order.indexOf(a.how) - order.indexOf(b.how)); if (!fits.length) return { why: ways.some(w => pay <= w.max + 1) ? 'The rules do not allow that many years at that price.' : 'You have neither the cap space nor an exception for that.' };
-    const after = this.payroll(t) + pay, ok = fits.find(w => after <= (w.hard ? Math.min(l[w.hard], this.ceiling(t)) : this.ceiling(t))); return ok ? { way: ok } : { why: 'That would take you over an apron you may not cross this season.' };
+    // a club with too few men to go on may always sign one for the minimum
+    const after = this.payroll(t) + pay, short = this.L.roster(t).length < ROSTER.min - 1, ok = fits.find(w => short && w.how === 'min' || after <= (w.hard ? Math.min(l[w.hard], this.ceiling(t)) : this.ceiling(t))); return ok ? { way: ok } : { why: 'That would take you over an apron you may not cross this season.' };
   }
   // salaries year by year
   spread(pay, years, raise) { return Array.from({ length: years }, (_, i) => Math.round(pay * (1 + raise * i))); }

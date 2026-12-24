@@ -72,7 +72,7 @@ export class Trades {
   // two other clubs. In the summer there is time to fill their empty places; in the season there isn't
   between() {
     const { L } = this, { s, dice, market } = L, clubs = s.teams.map(t => t.id).filter(t => t !== s.user), sells = clubs.filter(t => market.mode(t) <= 0), buys = clubs.filter(t => market.mode(t) >= 0); if (!sells.length || !buys.length) return; const wants = sells.filter(t => L.roster(t).some(p => p.asked && !this.barred(p) && !this.laidUp(p))), t = dice.pick(wants.length && dice.chance(.4) ? wants : sells), men = L.roster(t).filter(p => !this.barred(p) && !this.laidUp(p) && p.ovr >= 75 && (p.asked || L.people.age(p) >= 26 || L.contracts.left(p) === 1)); if (!men.length) return; const p = dice.weighted(men, q => q.asked ? 12 : 1), memo = new Map();
-    for (const u of dice.shuffle(buys.filter(b => b !== t)).slice(0, 7)) { const o = this.offersFrom(u, t, [p.id], { memo, eye: t, keep: 3 }).find(x => x.worth >= market.value(p, t) * 1.0 && this.judge(x.deal, 0, memo).ok); if (o) { this.shave(o.deal, memo); this.make(o.deal); if (s.phase === 'reg') for (const c of o.deal.t) L.market.fill(c, ROSTER.min); return o.deal; } }
+    for (const u of dice.shuffle(buys.filter(b => b !== t)).slice(0, 7)) { const o = this.offersFrom(u, t, [p.id], { memo, eye: t, keep: 3 }).find(x => x.worth >= market.value(p, t) * 1.0 && this.judge(x.deal, 0, memo).ok); if (o) { this.shave(o.deal, memo); this.make(o.deal); if (s.phase === 'reg') for (const c of o.deal.t) L.market.fill(c, L.fewest(c)); return o.deal; } }
   }
   // somebody calls the user
   approach() {
