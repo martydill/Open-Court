@@ -107,6 +107,40 @@ const SHOE_PAINT = `
 // The collar of a high-top covers the bottom of the sock.
 const HIGH_TOP = `
  void highTop(inout vec3 C){ if(uMake.x<1.5) return; float d=vRest.y-highLine(vRest),a=fwidth(d)*.8+1e-5,k=1.-smoothstep(-a,a,d),rim=smoothstep(-.011-a,-.011+a,d); C=mix(C*(.60+.40*smoothstep(0.,.010,d)),mix(uS1,uS2,rim)*(.88+.12*smoothstep(-.03,-.012,d)),k); }`;
+// One man's skin: the bumps (red, green) and shine (blue) of his head with his own marks pressed in. Lengths are in heights of the picture, measured from the middle of the face. src/characters/complexion.js says how much of each he has.
+export const SKIN_FRAG = `
+ varying vec2 vUv; uniform sampler2D tBase; uniform float uSeed; uniform vec2 uGain,uSpots; uniform vec3 uPore,uBrow,uFace; uniform vec4 uScar;
+ ${NOISE}
+ float blob(vec2 p,vec2 c,vec2 r){ p=(p-c)/r; return exp(-dot(p,p)); }
+ // a groove from a to b that thins out towards its ends
+ float groove(vec2 p,vec2 a,vec2 b,float w){ vec2 d=b-a; float t=dot(p-a,d)/dot(d,d),k=clamp(t,0.,1.),l=length(p-a-d*k)/w; return exp(-l*l)*smoothstep(-.02,.30,t)*smoothstep(1.02,.70,t); }
+ // a dent in some of the cells of a grid, no two alike. n: cells to the height, k: share of them that have one, r: size
+ float dents(vec2 p,float n,float k,float r,float s){ p=p*n+s; vec2 i=floor(p); float o=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 c=i+vec2(x,y); float h=h21(c+s); if(h>k) continue; vec2 d=p-c-vec2(h21(c+s+3.1),h21(c+s+7.7)); float q=r*(.55+.9*h21(c+s+5.3)); o=max(o,(1.-smoothstep(.15,1.,length(d*vec2(1.,.8+.4*h21(c+s+1.9)))/q))*(.45+.55*h21(c+s+9.4))); } return o; }
+ float height(vec2 p){
+  vec2 s=vec2(uSeed),w=p+(vec2(vn(p*22.+s),vn(p*22.+s+31.))-.5)*.014+(vec2(vn(p*70.+s),vn(p*70.+s+17.))-.5)*.0014,m=vec2(abs(p.x),p.y),q=vec2(abs(w.x),w.y); float h=0.,side=p.x<0.?0.:1.;
+  float cheek=blob(m,vec2(.17,.40),vec2(.12,.13)),jaw=blob(m,vec2(.19,.20),vec2(.20,.13));
+  // pores: widest beside the nose, fine on the forehead
+  h-=dents(p,uPore.y,.85,.46,uSeed)*uPore.x*(.35+.9*blob(m,vec2(.07,.42),vec2(.10,.11))+.5*cheek+.25*blob(p,vec2(0.,.70),vec2(.2,.08)))*.00042;
+  h+=((vn(p*17.+s)-.5)*.0048+(vn(p*41.+s)-.5)*.0020)*uPore.z*(.35+.65*cheek+.4*blob(p,vec2(0.,.70),vec2(.2,.08)));
+  // across the forehead, broken up differently on every line
+  for(int i=0;i<5;i++){ float f=float(i); if(f>=uBrow.y) break; float y=.652+uBrow.z*(f+.35*h11(uSeed+f))+.10*p.x*p.x+(vn(vec2(p.x*11.+uSeed,f*3.1))-.5)*.012,l=(w.y+(p.y-w.y)*.6-y)/.0046,n=vn(vec2(p.x*9.+uSeed*3.,f*7.3+uSeed)); h-=exp(-l*l)*uBrow.x*smoothstep(.22,.58,n)*(1.-smoothstep(.10,.21,m.x))*(1.-.12*f)*.0017; }
+  // between the eyebrows, seldom the same on both sides
+  h-=groove(q,vec2(.020,.555),vec2(.026,.632),.0045)*uFace.x*mix(.45,1.,h11(uSeed+side*5.))*.0032;
+  // out from the corners of the eyes and under them
+  for(int i=0;i<4;i++){ float a=-.62+.36*float(i)+.16*h11(uSeed+float(i)+side*9.); vec2 d=vec2(cos(a),sin(a)); h-=groove(q,vec2(.200,.520)+d*.010,vec2(.200,.520)+d*(.045+.03*h11(uSeed*2.+float(i)+side*4.)),.0034)*uFace.y*.0012; }
+  { vec2 e=(q-vec2(.135,.530))/vec2(.088,.072); float l=(length(e)-1.)*.075/.0050; h-=exp(-l*l)*smoothstep(-.35,-.75,e.y)*smoothstep(.95,.35,abs(e.x+.1))*uFace.y*.0018; }
+  // from the nose to the corners of the mouth
+  h-=(groove(q,vec2(.066,.425),vec2(.122,.335),.0080)+groove(q,vec2(.104,.372),vec2(.136,.262),.0075))*uFace.z*mix(.7,1.,h11(uSeed+side*2.))*.0032;
+  h-=dents(p,30.,.42*uSpots.x,.30,uSeed+40.)*cheek*.0021*step(.01,uSpots.x);
+  h+=dents(p,60.,.30*uSpots.y,.32,uSeed+70.)*jaw*.0012*step(.01,uSpots.y);
+  if(uScar.w>0.){ vec2 d=vec2(cos(uScar.z),sin(uScar.z))*uScar.w*.5; h+=(groove(w,uScar.xy-d,uScar.xy+d,.0085)*.55-groove(w,uScar.xy-d,uScar.xy+d,.0042))*.0036; }
+  return h; }
+ void main(){
+  vec3 b=texture2D(tBase,vUv).xyz; vec2 p=vec2((vUv.x-.4848)*1.1875,vUv.y),a=vec2(abs(p.x),p.y),e=vec2(.0010,0.);
+  float bare=smoothstep(.10,.24,texture2D(tBase,vUv,4.).b),eye=length((a-vec2(.135,.5265))/vec2(.078,.046)),lips=length((p-vec2(0.,.285))/vec2(.108,.050)),nose=length((a-vec2(.030,.392))/vec2(.034,.018)); vec2 c=smoothstep(vec2(0.),vec2(.06),vUv)*smoothstep(vec2(0.),vec2(.06),1.-vUv);
+  float k=mix(.25,1.,bare)*smoothstep(.92,1.12,eye)*smoothstep(.95,1.2,lips)*smoothstep(.9,1.2,nose)*(1.-smoothstep(.36,.44,a.x))*c.x*c.y;
+  vec2 n=(b.xy*2.-1.)*uGain.x; if(k>.001) n-=vec2(height(p+e)-height(p-e),height(p+e.yx)-height(p-e.yx))/(2.*e.x)*k; float l=length(n); if(l>.96) n*=.96/l;
+  gl_FragColor=vec4(n*.5+.5,b.b*mix(1.,uGain.y,k),1.); }`;
 export function patchSurface(m, kind, u) {
   const CL0 = u.CL0, head = kind === 'head', uni = kind === 'uniform'; delete u.CL0; if (head) kind = 'skin';
   m.onBeforeCompile = s => {

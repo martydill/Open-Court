@@ -25,7 +25,11 @@ export class Hands {
   // both hands on it, or one while he plays with it
   holding(f) {
     const { p, a, H, F, ball: b } = f, A = p.A, ext = a && a.name === 'pass' ? sm(0, a.rel, a.t) : 0, y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), dir = (l, u, f) => [c * l + s * f, u, -s * l + c * f], base = [b.x, b.y - A.air * p.s, b.z], one = A.grip ? (A.grip === 'hip' ? 1 : 0) : -1;
-    for (const i of BOTH) { const g = sign(i); if (one >= 0 && i !== one) continue; const n = one >= 0 ? dir(-g * .9, .42, .05) : dir(-g * (1 - ext * .45), .02 + (A.air ? .5 : 0), ext * .5 + .06), f = one >= 0 ? dir(-g * .1, -.30, .95) : dir(-g * .12, .42 + ext * .2, .9), l = Math.hypot(...n), m = Math.hypot(...f); H[i] = { p: [0, 1, 2].map(k => base[k] - n[k] / l * .142 - f[k] / m * .085), f, n, w: 1, pole: one >= 0 ? [.75, -.2, -.6] : [.55, -.5, -.15], rate: 14 }; F[i] = 1; }
+    for (const i of BOTH) {
+      const g = sign(i); if (one >= 0 && i !== one) continue; const sh = p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]), up = mix(mix(.42, -.60, sm(.12, .42, (sh[1] - base[1]) / p.s)), .62, ext); // the fingers follow the forearm: down when the ball is low, up when it is high
+      const n = one >= 0 ? dir(-g * .9, .30, .05) : dir(-g * (1 - ext * .45), .02 + (A.air ? .5 : 0), ext * .5 + .06), f = one >= 0 ? dir(-g * .15, -.70, .70) : dir(-g * .12, up, .9), l = Math.hypot(...n), m = Math.hypot(...f);
+      H[i] = { p: [0, 1, 2].map(k => base[k] - n[k] / l * .142 - f[k] / m * .085), f, n, w: 1, pole: one >= 0 ? [.6, -.2, -.75] : [.55 + .35 * A.gk, -.5, mix(-.45 + .45 * A.gk, -.15, ext)], rate: 14 }; F[i] = 1; // guarded, he leans over it: elbows wide, clear of his chest
+    }
   }
   shooting(f) {
     const { a, H, ball: b } = f, bp = [b.x, b.y, b.z]; f.F = [1, 1];
