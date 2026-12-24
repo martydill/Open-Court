@@ -12,11 +12,11 @@ export function nearest(p, a, b, c) {
   const s = va + vb + vc || 1; return [va / s, vb / s, vc / s];
 }
 
-// The head's mesh has a few triangles missing on either side of the neck. Returns the triangles that close every gap of up to `most` points between two heights.
+// The head's mesh has a few triangles missing on either side of the neck, and cracks before the ears and along the jaw where two rows of points don't quite meet. Returns the triangles that close every gap of up to `most` points between two heights, but for the eyes.
 export function fillGaps(P, N, ix, [from, to], low = 1.6, high = 1.76, most = 8) {
-  const id = new Map(), of = v => { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!id.has(k)) id.set(k, id.size); return id.get(k); }, E = new Map(), next = new Map(), out = [], done = new Set();
+  const id = new Map(), of = v => { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!id.has(k)) id.set(k, id.size); return id.get(k); }, E = new Map(), next = new Map(), out = [], done = new Set(), eye = v => P[v * 3 + 2] > .085 && P[v * 3 + 1] > 1.88;
   for (let i = from; i < to; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (t.some(v => P[v * 3 + 1] < low || P[v * 3 + 1] > high)) { if (t.every(v => P[v * 3 + 1] < low - .05 || P[v * 3 + 1] > high + .05)) continue; } for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3]; E.set(of(a) + '_' + of(b), [a, b]); } }
-  for (const [k, [a, b]] of E) { const [x, y] = k.split('_'); if (E.has(y + '_' + x) || [a, b].some(v => P[v * 3 + 1] < low || P[v * 3 + 1] > high)) continue; if (!next.has(+y)) next.set(+y, []); next.get(+y).push([+x, a]); } // the way round a gap is against the triangles beside it
+  for (const [k, [a, b]] of E) { const [x, y] = k.split('_'); if (E.has(y + '_' + x) || eye(a) || [a, b].some(v => P[v * 3 + 1] < low || P[v * 3 + 1] > high)) continue; if (!next.has(+y)) next.set(+y, []); next.get(+y).push([+x, a]); } // the way round a gap is against the triangles beside it
   for (const start of next.keys()) {
     if (done.has(start)) continue; let paths = [[[start]]], ring = null; for (let n = 0; n < most && !ring; n++) { const more = []; for (const p of paths) for (const [y, v] of next.get(p[p.length - 1][0]) || []) { if (y === start) { if (p.length > 2) ring = [...p.slice(1).map(q => q[1]), v]; } else if (!p.some(q => q[0] === y)) more.push([...p, [y, v]]); } paths = more; }
     if (!ring) continue; const w = ring.map(of); if (w.some(x => done.has(x) && (next.get(x) || []).length < 2)) continue; w.forEach(x => done.add(x)); // a fan from whichever corner folds the least

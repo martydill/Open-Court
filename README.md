@@ -73,6 +73,7 @@ scripts/build.js      Packs the game into one page, dist/index.html
 scripts/import-motion.js, scripts/motion/   Turn motion capture into clips; see "Adding a move"
 scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
 scripts/neck.py       Mends gaps at the back and side of the neck in the face textures
+scripts/smear.py      Rebuilds the skin at the edge of some faces, where the originals are smeared
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
@@ -89,7 +90,8 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Franchise` in `src/league/franchise.js` holds a league and moves it through the year. All of its state is plain data in `L.s`, which is what gets saved. The parts (`contracts`, `market`, `trades`, `medical` and so on) hold the rules of one area each, and like `src/game/`, nothing there touches the page. Money is in thousands of dollars.
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
-- `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, closes two gaps in the neck and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.
+- A head with pictures in `assets/heads/close/` also has finer skin, eyes and a softer hairline (`uFine` in the shaders). Phones don't load those pictures, so they keep the plainer look.
+- `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, closes the gaps in the neck and the face and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.
 - All players are one mesh. `src/game/physique.js` works out each man's girths from his height, weight and body fat, then his frame from his name: sloping or square shoulders, a tapered or straight trunk, high or low calves, more muscle above or below the hips. `src/characters/flesh.js` holds those shapes and moves the mesh's points. Whatever his frame, his body still adds up to his listed weight, and the skeleton stays the same, so a game plays out the same.
 - `src/characters/waist.js` fits the top of the shorts to the shirt when the mesh is loaded, and makes the two move together there, so the shirt stays tucked in on every build.
 - `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches a side. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.

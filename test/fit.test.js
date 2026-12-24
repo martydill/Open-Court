@@ -50,6 +50,12 @@ describe('the neck', () => {
     for (let i = 0; i < t.length; i += 3) { const [a, b, c] = t.slice(i, i + 3).map(v => at(m.P, v)), e = b.map((x, k) => x - a[k]), f = c.map((x, k) => x - a[k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; assert.ok(n.reduce((s, x, k) => s + x * m.N[t[i] * 3 + k], 0) > 0, 'faces outwards'); }
     const ix = Uint16Array.from([...m.ix.subarray(...m.S[HEAD]), ...t]); assert.equal(fillGaps(m.P, m.N, ix, [0, ix.length]).length, 0);
   });
+  test('with the face included, the cracks by the ears and jaw are closed too, and the eyes stay open', () => {
+    const m = mesh(), t = fillGaps(m.P, m.N, m.ix, m.S[HEAD], 1.6, 1.93), P = t.map(v => at(m.P, v)), near = (...q) => P.some(p => Math.hypot(...p.map((x, k) => x - q[k])) < .012); assert.equal(t.length, 90);
+    for (const s of [-1, 1]) for (const [x, y, z] of [[.078, 1.710, -.005], [.076, 1.857, .055], [.072, 1.828, .054], [.060, 1.780, .056]]) assert.ok(near(x * s, y, z), `${x * s}, ${y}`); assert.ok(near(-.074, 1.900, .057)); // the last is on one side only
+    assert.ok(P.every(([, y, z]) => !(z > .085 && y > 1.88) && y > 1.68)); for (let i = 0; i < t.length; i += 3) for (const k of [0, 1]) { const u = [0, 1, 2].map(q => m.uv[t[i + q] * 2 + k]); assert.ok(Math.max(...u) - Math.min(...u) < .08, 'takes its skin from around the hole'); }
+    const ix = Uint16Array.from([...m.ix.subarray(...m.S[HEAD]), ...t]); assert.equal(fillGaps(m.P, m.N, ix, [0, ix.length], 1.6, 1.93).length, 0);
+  });
   test('points side by side move together', () => {
     const m = mesh(), pairs = [], H = of(m, HEAD).filter(v => m.P[v * 3 + 1] > 1.72 && m.P[v * 3 + 1] < 1.745); for (const a of H) for (const b of H) if (a < b && Math.hypot(...at(m.P, a).map((x, k) => x - m.P[b * 3 + k])) < .003) pairs.push([a, b]); assert.ok(pairs.length > 20);
     const apart = ([a, b]) => { const w = new Map(); for (let i = 0; i < 4; i++) { w.set(m.si[a * 4 + i], (w.get(m.si[a * 4 + i]) || 0) + m.sw[a * 4 + i] / 255); w.set(m.si[b * 4 + i], (w.get(m.si[b * 4 + i]) || 0) - m.sw[b * 4 + i] / 255); } return [...w.values()].reduce((s, x) => s + Math.abs(x), 0) / 2; }, worst = () => Math.max(...pairs.map(apart));
