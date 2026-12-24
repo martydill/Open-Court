@@ -35,7 +35,7 @@ export class Squad {
   // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips
   shade(ball) {
     const B = this.app.stage.court.uBlob.value, o = this.o; B[0].copy(ball.position); this.app.G.p.forEach((p, i) => {
-      const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.y = -9; return; } feet.forEach((b, k) => { p.rig.bone(k ? 'R Toe0' : 'L Toe0', o); b.set(o[0], o[1] + .05, o[2] + this.zc); }); p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc);
+      const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; } feet.forEach((b, k) => { p.rig.bone(k ? 'R Toe0' : 'L Toe0', o); b.set(o[0], o[1] + .05, o[2] + this.zc); }); p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc);
     });
   }
   // skip whoever is out of the picture, and settle the hair of the rest
