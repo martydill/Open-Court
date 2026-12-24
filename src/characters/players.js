@@ -37,15 +37,16 @@ function heads(F, pos, nor, idx, nh, end) {
   const shape = L => { const k = [L.head, L.h2, L.mix].join(); if (memo.has(k)) return memo.get(k); const a = at[L.head], b = at[L.h2], m = b ? L.mix || 0 : 0, d = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) d[i] = (a ? a[i] * (1 - m * .5) : 0) + (b ? b[i] * m : 0); const P = add(d), N = norms(P), M = new Int8Array(nor); for (let v = 0; v < nh; v++) { if (pos[v * 3 + 1] < 1.72) continue; const o = v * 3, x = nor[o] / 127 + N[o] - N0[o], y = nor[o + 1] / 127 + N[o + 1] - N0[o + 1], z = nor[o + 2] / 127 + N[o + 2] - N0[o + 2], l = 127 / Math.max(1e-6, Math.hypot(x, y, z)); M[o] = Math.round(clamp(x * l, -127, 127)); M[o + 1] = Math.round(clamp(y * l, -127, 127)); M[o + 2] = Math.round(clamp(z * l, -127, 127)); } const r = [P, M]; memo.set(k, r); if (memo.size > 26) memo.delete(memo.keys().next().value); return r; };
   return { tex, shape, tris: T };
 }
-// The head and body meshes meet at the neck without sharing points; tuck the head's edge under the body so no light shows through
+// The head and body meshes meet at the neck without sharing points; tuck the head's edge under the body so no light shows through.
+// The head itself is open along a ring round the neck, at 1.72 to 1.75 m: there the lower side goes a little way under the upper one
 function tuck(P, N, ix, end) {
   const key = v => [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(), id = new Map(), W = new Map(), E = new Map(), S = new Map();
   for (let i = 0; i < end; i++) { const v = ix[i]; if (W.has(v)) continue; const k = key(v); if (!id.has(k)) id.set(k, id.size); W.set(v, id.get(k)); }
   const pt = new Map(); for (const [v, w] of W) if (!pt.has(w)) pt.set(w, v);
   for (let i = 0; i < end; i += 3) { const t = [0, 1, 2].map(q => W.get(ix[i + q])); for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], k = Math.min(a, b) + '_' + Math.max(a, b); E.set(k, (E.get(k) || 0) + 1); for (const [x, y] of [[a, b], [b, a]]) { if (!S.has(x)) S.set(x, new Set()); S.get(x).add(y); } } }
-  const rim = new Set(); for (const [k, n] of E) if (n === 1) for (const w of k.split('_').map(Number)) if (P[pt.get(w) * 3 + 1] < 1.74) rim.add(w);
-  const D = new Map(); for (const w of rim) { const v = pt.get(w) * 3, d = [0, 0, 0]; let n = 0; for (const o of S.get(w)) if (!rim.has(o)) { const q = pt.get(o) * 3; for (let k = 0; k < 3; k++) d[k] += P[v + k] - P[q + k]; n++; } if (!n) continue; const l = Math.hypot(...d) || 1; D.set(w, d.map((x, k) => x / l * .006 - N[v + k] / 127 * .0016)); }
-  const edge = [...rim].map(w => { const v = pt.get(w) * 3; return [P[v], P[v + 1], P[v + 2]]; });
+  const rim = new Set(); for (const [k, n] of E) if (n === 1) for (const w of k.split('_').map(Number)) if (P[pt.get(w) * 3 + 1] < 1.75) rim.add(w);
+  const D = new Map(); for (const w of rim) { const v = pt.get(w) * 3, d = [0, 0, 0]; let n = 0; for (const o of S.get(w)) if (!rim.has(o)) { const q = pt.get(o) * 3; for (let k = 0; k < 3; k++) d[k] += P[v + k] - P[q + k]; n++; } if (!n) continue; const l = Math.hypot(...d) || 1, ring = P[v + 1] > 1.72; if (ring && d[1] <= 0) continue; const [out, down] = ring ? [.003, .0009] : [.006, .0016]; D.set(w, d.map((x, k) => x / l * out - N[v + k] / 127 * down)); }
+  const edge = [...rim].filter(w => P[pt.get(w) * 3 + 1] < 1.72).map(w => { const v = pt.get(w) * 3; return [P[v], P[v + 1], P[v + 2]]; });
   for (const [v, w] of W) { const d = D.get(w); if (d) for (let k = 0; k < 3; k++) P[v * 3 + k] += d[k]; } return edge;
 }
 // The body carries on up inside the neck. What lies well within the head's edge is hidden the same way as skin under the uniform, or it pokes through.
