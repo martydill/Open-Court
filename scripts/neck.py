@@ -5,7 +5,7 @@
 
 Needs Pillow and NumPy, and is only run once, when a head is added. On some heads the skin behind the neck fades to black, or to a dark band, just before it meets the scalp, which shows as a line across the neck. That strip is filled from what lies around it. Done so far: b01, m01, m04, p05, D5.
 
-Every head has a black wedge at the side of the neck, which shows as dark splinters by the collar. It is filled the same way. Done so far: hero, O2, a08.
+Every Rocketbox head has a wedge at the side of the neck that is black or holds something else, which shows as dark splinters by the collar. It is filled the same way. Done for every head so far.
 """
 import sys
 from pathlib import Path
