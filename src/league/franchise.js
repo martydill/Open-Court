@@ -2,6 +2,7 @@
 // pre (camp) -> reg (the season) -> post (playoffs) -> end (the season in review) -> draft -> opts (options) -> fa (free agency) -> pre again.
 // The rules of each area live in the parts it is made of: L.contracts, L.market, L.trades and so on.
 import { TEAMS, STYLE } from '../game/league.js';
+import { figure, frame } from '../game/physique.js';
 import { clamp } from '../math.js';
 import { Dice } from './dice.js';
 import { CAP, ROSTER, DAYS, DEADLINE, TRADEABLE, STARS, PLAYIN, dateOf, money, minimum, maximum, rookieScale, seasonName } from './rules.js';
@@ -22,6 +23,7 @@ export const VERSION = 1, FIRST = 2026, AHEAD = 7, SUMMER = 21; // SUMMER: days 
 const WEIGHT = [36, 35, 33, 31, 29, 25, 19, 15, 11, 6].map(m => m / 240);
 export class Franchise {
   constructor(state) {
+    for (const p of Object.values(state.players)) if (!('slope' in p.look.b)) p.look.b = figure(p.look.b, frame(p.first + p.name), p.s, p.lb); // saved before men had frames of their own
     this.s = state; this.clubs = TEAMS; this.dice = new Dice(state); this.flags = []; this.ranks = null; // flags: things the user should hear about before more days go by
     this.people = new People(this); this.contracts = new Contracts(this); this.market = new Market(this); this.trades = new Trades(this); this.medical = new Medical(this); this.rotation = new Rotation(this); this.books = new Books(this); this.playoffs = new Playoffs(this); this.draft = new Draft(this); this.owner = new Owner(this); this.reindex();
   }
