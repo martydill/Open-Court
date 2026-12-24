@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { $ } from './dom.js';
 import { clamp } from './math.js';
 import { fanData } from './venue/fans.js';
-const TOTAL = 7.4e6; let got = 0;
+const TOTAL = Math.min(screen.width, screen.height) < 600 ? 7.4e6 : 11.7e6; let got = 0; // phones do without the close-up faces
 function progress(n) { got += n; const b = $('bar'); if (b) b.style.transform = `scaleX(${clamp(got / TOTAL, 0, 1)})`; }
 async function bytes(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const b = await r.arrayBuffer(); progress(b.byteLength); return b; }
 export const json = async u => JSON.parse(new TextDecoder().decode(await bytes(u)));

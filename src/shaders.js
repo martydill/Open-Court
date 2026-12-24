@@ -11,8 +11,8 @@ float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 
 // shirts people actually wear to a game: mostly muted, a few bright ones
 export const PALETTE = `vec3 cloth(float h){ h*=11.; return h<1.?vec3(.62,.62,.60):h<2.?vec3(.030,.032,.038):h<3.?vec3(.035,.055,.13):h<4.?vec3(.20,.21,.22):h<5.?vec3(.10,.17,.27):h<6.?vec3(.48,.42,.32):h<7.?vec3(.10,.11,.055):h<8.?vec3(.34,.035,.035):h<9.?vec3(.55,.33,.05):h<10.?vec3(.07,.20,.11):vec3(.30,.16,.22); }`;
-// Beads of sweat: one per cell of a fine lattice, so each costs a single lookup. More of them appear as he gets wetter.
-const BEADS = `float bead(vec3 p,float n){ vec3 i=floor(p),f=fract(p)-.5; float h=h31(i),k=h31(i+17.3); if(h>n) return 0.; f-=(vec3(k,fract(k*7.),fract(k*13.))-.5)*.34; float r=mix(.13,.31,fract(h*91.)); f.y*=.72; return max(0.,1.-dot(f,f)/(r*r)); }`;
+// Beads of sweat: one per cell of a fine lattice, so each costs a single lookup. The slope comes back with the height, because slopes measured between pixels look blocky. More of them appear as he gets wetter.
+const BEADS = `vec4 bead(vec3 p,float n){ vec3 i=floor(p),f=fract(p)-.5; float h=h31(i),k=h31(i+17.3); if(h>n) return vec4(0.); f-=(vec3(k,fract(k*7.),fract(k*13.))-.5)*.34; float r=mix(.13,.31,fract(h*91.)); f.y*=.72; float v=1.-dot(f,f)/(r*r); return v>0.?vec4(-2.*f*vec3(1.,.72,1.)/(r*r),v):vec4(0.); }`;
 // Edge light: the rig behind and above catches shoulders, arms and hair, which lifts players off the crowd.
 const RIM = (d, k) => `{ vec3 wn=inverseTransformDirection(normal,viewMatrix); float e=1.-saturate(dot(normal,normalize(vViewPosition))); e=e*e*sqrt(e+1e-4); outgoingLight+=uRim*e*(.10+.90*smoothstep(-.15,.75,wn.y))*${k}*(${d}); }
 `;
@@ -25,7 +25,7 @@ const AO_FRAG = `
  float mic=mix(1.,smoothstep(.05,.75,ao),.55);
  reflectedLight.directDiffuse*=mic;reflectedLight.directSpecular*=mic*mic;
 #ifdef SKIN
- reflectedLight.directSpecular*=mix(1.7+1.1*gSw,.5,gW);reflectedLight.indirectSpecular*=mix(1.45+.75*gSw,.5,gW); reflectedLight.directDiffuse*=1.-.10*gSw*(1.-gW);
+ reflectedLight.directSpecular*=mix(1.7+1.1*gSw,.5,gW)*gSh;reflectedLight.indirectSpecular*=mix(1.45+.75*gSw,.5,gW)*gSh; reflectedLight.directDiffuse*=1.-.10*gSw*(1.-gW);
 #endif`;
 
 // Vertex side of the cloth: spread the swinging control points over the mesh and add folds that travel with them.
@@ -51,6 +51,10 @@ const WEAR = `
  float band(float x,vec2 r,float e){ return smoothstep(r.x-e,r.x+e,x)*(1.-smoothstep(r.y-e,r.y+e,x)); }
  float armT(vec3 p){ return dot(vec3(abs(p.x),p.yz)-vec3(.2335,1.598,-.027),vec3(.694,-.704,.153)); }
  float headT(vec3 p){ return p.y-.126*(p.z-.02); }`;
+// The face at full resolution, laid over the middle of the head's picture. CLOSE: its corner and size there; scripts/close-ups.py cuts out the same box.
+const CLOSE = `
+ uniform float uClose; uniform sampler2D tNear,tRelief; const vec4 CLOSE=vec4(432.,928.,1216.,1024.)/2048.; vec2 gQ; float gK=0.;
+ void closeUp(vec2 uv){ gQ=(uv-CLOSE.xy)/CLOSE.zw; vec2 e=smoothstep(vec2(0.),vec2(.035),gQ)*smoothstep(vec2(0.),vec2(.035),1.-gQ); gK=uClose*e.x*e.y; }`;
 export function patchSurface(m, kind, u) {
   const CL0 = u.CL0, head = kind === 'head', uni = kind === 'uniform'; delete u.CL0; if (head) kind = 'skin';
   m.onBeforeCompile = s => {
@@ -78,30 +82,30 @@ export function patchSurface(m, kind, u) {
       transformed+=clO;`);
     let f = s.fragmentShader;
     f = f.replace('#include <common>', `#include <common>
-      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr;' : ''} ${kind === 'skin' ? WEAR + 'uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.;' : ''} ${NOISE}${kind === 'skin' ? BEADS : ''}`);
+      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'eye' ? 'uniform vec3 uIris;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr;' : ''} ${kind === 'skin' ? WEAR + 'uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.; vec3 gSoft;' + (head ? CLOSE : '') : ''} ${NOISE}${kind === 'skin' ? BEADS : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
     if (kind === 'skin') {
       // Coloured wrap lighting stands in for light scattering under the skin.
       f = f.replace('#include <lights_physical_pars_fragment>', THREE_CHUNK.lights_physical_pars_fragment.replace(
         'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
-        `vec3 wr=vec3(.46,.20,.12); float ndl=dot(geometryNormal,directLight.direction);
+        `vec3 wr=vec3(.17,.11,.085); vec3 ndl=vec3(dot(normalize(mix(geometryNormal,gSoft,.65)),directLight.direction),dot(normalize(mix(geometryNormal,gSoft,.35)),directLight.direction),dot(geometryNormal,directLight.direction));
          vec3 wi=clamp((ndl+wr)/((1.+wr)*(1.+wr)),0.,1.);
          reflectedLight.directDiffuse += wi*directLight.color*diffuseBRDF*(1.-F);`));
       f = f.replace('#include <roughnessmap_fragment>', `
-        float sp=texture2D(uSpec,vMapUv).g;
+        float sp=texture2D(uSpec,vMapUv).g; ${head ? 'sp=mix(sp,texture2D(tRelief,gQ).b,gK); gSh=mix(1.,clamp(sp/.31,.30,1.8),gK); { vec2 le=(vec2(abs(gQ.x-.4848)-.1140,gQ.y-.5265))*vec2(1216.,1024.)/vec2(78.,40.); gSh*=mix(.30,1.,smoothstep(.75,1.25,length(le))); }' : ''}
         float pore=vn3(vRest*900.)*.6+vn3(vRest*2300.)*.4;
         float sn=vn3(vRest*vec3(16.,9.,16.))*.62+vn3(vRest*58.)*.38; float sweat=smoothstep(.48,.80,sn); gSw=uWet*smoothstep(.62-.42*uWet,.86-.36*uWet,sn+.10*smoothstep(1.35,1.60,vRest.y));
         float roughnessFactor=clamp(roughness-(sp-.32)*.30+(pore-.5)*.14-sweat*.15-gSw*.17,.17,.72); roughnessFactor=mix(roughnessFactor,.9,max(hairy,smoothstep(1.885,1.905,vRest.y)*.75)); roughnessFactor=mix(roughnessFactor,.82,gW);`)
         .replace('#include <common>', '#include <common>\nuniform sampler2D uSpec;')
-        .replace('#include <map_fragment>', `#include <map_fragment>
-        diffuseColor.rgb=min(pow(diffuseColor.rgb,vec3(.93))*vec3(1.13,1.06,1.03)*mix(uTone,min(uTone,vec3(1.)),smoothstep(.10,.30,sampledDiffuseColor.g)),vec3(.78,.62,.54)); float hairy=1.-smoothstep(.005,.017,dot(diffuseColor.rgb,vec3(.33)));
+        .replace('#include <map_fragment>', `${head ? 'vec4 sampledDiffuseColor=texture2D(map,vMapUv); closeUp(vMapUv); sampledDiffuseColor=mix(sampledDiffuseColor,texture2D(tNear,gQ),gK); diffuseColor*=sampledDiffuseColor;' : '#include <map_fragment>'}
+        diffuseColor.rgb=min(pow(diffuseColor.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*mix(uTone,min(uTone,vec3(1.)),smoothstep(.10,.30,sampledDiffuseColor.g)),vec3(.78,.62,.54)); float hairy=1.-smoothstep(.005,.017,dot(diffuseColor.rgb,vec3(.33)));
         ${head ? `if(uBand>.5){ float t=headT(vRest),a=fwidth(t)*.8+1e-5; gW=band(t,vec2(1.921,1.952),a); diffuseColor.rgb=mix(diffuseColor.rgb,uBandC*(.88+.12*sin(vRest.y*2600.)*(1.-smoothstep(.0003,.0010,a))),gW); }` : `{ int sd=vRest.x>0.?0:1; bool up=vRest.y>1.05; float t=up?armT(vRest):vRest.y,a=fwidth(t)*.8+1e-5; vec2 r=up?uArm[sd]:uLeg[sd]; vec3 c=up?uArmC[sd]:uLegC[sd]; gW=band(t,r,a); float hem=gW-band(t,r+vec2(.010,-.010),a); float kn=.90+.10*sin(t*3400.)*(1.-smoothstep(.0002,.0008,a)); diffuseColor.rgb=mix(diffuseColor.rgb,c*kn*(1.-.35*hem),gW); }`}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42),uClay);`)
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal=normalize(mix(normal,nonPerturbedNormal,gW*.6));
-        { float fw=length(fwidth(vRest)),nr=1.-smoothstep(.00055,.0017,fw); if(nr*gSw>.02){ float n=gSw*.55*(1.-gW)*(1.-hairy),hb=max(bead(vRest*310.,n),bead(vRest*185.+3.7,n*.42)*1.5); float dx=dFdx(hb),dy=dFdy(hb); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float gl=length(g)*.0011; normal=normalize(normal-g*.0011*nr*min(1.,1.0/max(gl,1e-4))); } }`)
+        .replace('#include <normal_fragment_maps>', `${head ? 'vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.; vec2 fine=texture2D(tRelief,gQ).xy*2.-1.; mapN=mix(mapN,vec3(fine,sqrt(saturate(1.-dot(fine,fine)))),gK); mapN.xy*=normalScale*(1.+.25*gK); normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>'}
+        normal=normalize(mix(normal,nonPerturbedNormal,gW*.6)); gSoft=nonPerturbedNormal;
+        { float fw=length(fwidth(vRest)),nr=1.-smoothstep(.00055,.0017,fw); if(nr*gSw>.02){ float n=gSw*.55*(1.-gW)*(1.-hairy); vec4 b1=bead(vRest*310.,n),b2=bead(vRest*185.+3.7,n*.42)*1.5; vec3 bg=b1.w>b2.w?b1.xyz*310.:b2.xyz*185.; float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest)); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float gl=length(g)*.0011; normal=normalize(normal-g*.0011*nr*min(1.,1.0/max(gl,1e-4))); } }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${head ? '{ float mo=step(abs(vRest.x),.030)*step(1.776,vRest.y)*step(vRest.y,1.816)*smoothstep(.1235,.1195,vRest.z); totalEmissiveRadiance+=diffuseColor.rgb*mo*smoothstep(.10,.30,min(diffuseColor.g,diffuseColor.b))*.42; }' : ''}`);
+        ${head ? '{ vec2 tu=fract(vMapUv); float mo=step(tu.x,.21)*step(tu.y,.30); totalEmissiveRadiance+=diffuseColor.rgb*mo*smoothstep(.10,.30,min(diffuseColor.g,diffuseColor.b))*.42; }' : ''}`);
     } else if (kind === 'cloth' || kind === 'uniform') {
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
         if(!gl_FrontFacing) diffuseColor.rgb*=.42;
@@ -123,7 +127,9 @@ export function patchSurface(m, kind, u) {
     }
     if (kind === 'eye') { // whites and colour lifted, shaded by the lid, with the reflection of the lighting rig that makes an eye look alive
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
-        { vec3 k=diffuseColor.rgb; float l=dot(k,vec3(.33)); vec3 c=mix(vec3(l),k,1.45); diffuseColor.rgb=clamp(c*mix(1.75,1.22,smoothstep(.10,.42,l)),0.,.80); }`)
+        { vec3 k=diffuseColor.rgb; float l=dot(k,vec3(.33)); vec2 e=(fract(vMapUv)-vec2(.2632,.0684))/.0172; float r=length(e),t=atan(e.y,e.x),w=fwidth(r)+.02;
+         vec3 white=clamp(mix(vec3(l),k,.70)*2.1,0.,.85)*mix(.72,1.,smoothstep(1.,1.4,r)); float fib=vn(vec2(t*14.,r*2.5))*.6+vn(vec2(t*31.,r*4.))*.4;
+         vec3 iris=uIris*(.8+1.8*fib)*mix(1.5,.75,smoothstep(.42,.80,r))*(1.-.80*smoothstep(.74,1.,r)); iris=mix(vec3(.0025),iris,smoothstep(.40-w,.40+w,r)); diffuseColor.rgb=mix(iris,white,smoothstep(1.-w*1.5,1.+w*1.5,r)); }`)
         .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition),r=reflect(-V,normal); vec3 wn=inverseTransformDirection(normal,viewMatrix); outgoingLight*=1.-.42*smoothstep(.12,.55,wn.y);
          float c1=smoothstep(.962,.984,dot(r,normalize(vec3(-.42,.60,.68)))),c2=smoothstep(.975,.992,dot(r,normalize(vec3(.50,.42,.75)))); outgoingLight+=(vec3(1.,.97,.92)*c1*1.5+vec3(.75,.88,1.)*c2*.55); }
         #include <opaque_fragment>`); }
@@ -135,6 +141,23 @@ export function patchSurface(m, kind, u) {
 let THREE_CHUNK; export const setChunks = c => { THREE_CHUNK = c; };
 
 // Hair: a stack of thin shells lifted off the scalp, each a slice through a field of coils, twists or combed strands.
+// Lashes: the ribbon follows the lid it grows on (aPair: two vertices of the head and how far between them) and is cut into hairs.
+export function patchLash(m, u) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 aAt; attribute vec3 aPair; varying vec3 vAt; uniform sampler2D tEx; uniform float uW[11];
+      vec3 moved(float v,int e){ int i=int(v+.5); return texelFetch(tEx,ivec2(i%2048,i/2048+e*6),0).xyz; }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vAt=aAt.xyz; vec3 mv=vec3(0.); for(int e=0;e<11;e++) if(uW[e]>.004) mv+=uW[e]*mix(moved(aPair.x,e),moved(aPair.y,e),aPair.z); transformed+=mv; if(aAt.z>.5) transformed.y+=mv.y*.75*aAt.y;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vAt; ${NOISE}
+      float hairs(float x,float t,float seed){ float i=floor(x),f=fract(x)-.5,h=h11(i+seed),l=.55+.45*h11(i+seed+5.); float w=.30*(1.-t/l),a=fwidth(x)*.75+1e-4; return t>l?0.:smoothstep(w+a,w-a,abs(f+(h-.5)*.45))*min(1.,2.2*w/max(a,.3)+.15); }`)
+      .replace('#include <map_fragment>', `
+      { float up=vAt.z,n=up>.5?62.:44.,t=vAt.y,bend=(h11(floor(vAt.x*9.))-.5)*.10*t; float a=max(hairs((vAt.x+bend*.12)*n,t,3.),hairs(vAt.x*n*.77+t*.9,t,41.)*.9); float root=(1.-smoothstep(.0,.16,t))*.75*up; diffuseColor.a=max(a*mix(.55,.92,up),root)*smoothstep(0.,.05,vAt.x)*smoothstep(1.,.96,vAt.x); if(diffuseColor.a<.02) discard; }`);
+  };
+  m.customProgramCacheKey = () => 'lash'; return m;
+}
 export function patchHair(m, u, type) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -143,7 +166,7 @@ export function patchHair(m, u, type) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vS=float(gl_InstanceID)/max(1.,uShells-1.); vM=aM; vU=uv; vRest=position; vec3 dir=normal; ${type === 'swept' ? 'dir=normalize(normal+vec3(0.,.15,-.55)*vS);' : ''} transformed+=dir*(aH*vS+.0008)+uBend*vS*vS*aH*18.;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vS,vM; varying vec2 vU; varying vec3 vRest; uniform float uClay,uSkin,uBand; uniform vec3 uCol,uRim; uniform sampler2D tHead; ${NOISE}
+      varying float vS,vM; varying vec2 vU; varying vec3 vRest; uniform float uClay,uSkin,uBand,uFair; uniform vec3 uCol,uRim; uniform sampler2D tHead; ${NOISE}
       vec2 cell(vec3 p){ vec3 i=floor(p),f=fract(p); float d=9.,id=0.; for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(x,y,z); vec3 o=vec3(h31(i+g),h31(i+g+7.3),h31(i+g+13.1)); float k=length(g+o*.8+.1-f); if(k<d){ d=k; id=o.x; } } return vec2(d,id); }
       float mid=0.;`)
       .replace('#include <map_fragment>', `
@@ -152,8 +175,8 @@ export function patchHair(m, u, type) {
         : type === 'swept' ? 'vec3 q=vec3(P.x+.012*vn3(P*40.),P.y,P.z); float a=vn3(vec3(q.x*620.,q.y*80.+q.z*60.,q.z*70.-q.y*60.)),b=vn3(vec3(q.x*210.,q.yz*26.)),e=vn3(vec3(q.x*95.,q.yz*16.)); mid=b*.55+e*.45; dens=mix(a*.55+mid*.45,mid,far); th=.06+vS*.50;'
         : 'vec3 q=P*430.; q+=vec3(vn3(q*.5+3.),vn3(q*.5+17.),vn3(q*.5+31.))*2.2+vS*vec3(.9,.7,-.8); mid=vn3(P*170.)*.55+vn3(P*78.)*.45; dens=mix(vn3(q)*.50+vn3(q*2.1)*.24+mid*.26,mid,far); th=.10+vS*.46;'}
       // the hairline follows the one painted on the head
-      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); float hm=vM*max(pt,smoothstep(1.955,1.985,P.y)); if(uBand>.5) hm*=1.-smoothstep(1.912,1.918,P.y-.126*(P.z-.02))*(1.-smoothstep(1.955,1.961,P.y-.126*(P.z-.02)));
-      th+=(1.-smoothstep(.05,.80,hm))*${type === 'braids' ? '1.25' : '.85'}; float aw=max(.07,fw*60.); float ed=vn3(P*vec3(760.,430.,760.))*.62+vn3(P*vec3(1500.,900.,1500.))*.38; float al=vS<.01?mix(smoothstep(ed*1.15+.04,ed*1.15+.26,hm),smoothstep(.10,.75,hm),far):smoothstep(th-aw,th+aw,dens)*mix(smoothstep(ed*.95+.22,ed*.95+.50,hm),1.,far); if(al<.10) discard; diffuseColor.a=al;
+      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)); float hm=vM*max(pt,smoothstep(1.955,1.985,P.y)); if(uBand>.5) hm*=1.-smoothstep(1.912,1.918,P.y-.126*(P.z-.02))*(1.-smoothstep(1.955,1.961,P.y-.126*(P.z-.02)));
+      th+=(1.-smoothstep(.05,.80,hm))*${type === 'braids' ? '1.25' : '.85'}; float aw=max(.07,fw*60.); float ed=vn3(P*vec3(1500.,420.,1500.))*.65+vn3(P*vec3(2900.,800.,2900.))*.35; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far):smoothstep(th-aw,th+aw,dens)*mix(smoothstep(ed*.60+.05,ed*.60+.65,hm),1.,far)*smoothstep(vS*.45-.08,vS*.45+.15,hm); /* thins out and gets shorter towards the hairline */ if(al<.10) discard; diffuseColor.a=al;
       diffuseColor.rgb=uCol*(.40+.80*vS)*(.35+1.30*mix(dens,mid,.5)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30),uClay);`)
       .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float gl=length(g)*.006; normal=normalize(normal-g*.006*min(1.,1.1/max(gl,1e-4))); }`)
       .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,vS)*(.55+.6*mid);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=ao*${type === 'swept' ? '.60' : '.32'};reflectedLight.directSpecular*=${type === 'swept' ? '.85' : '.42'}*ao;reflectedLight.directDiffuse*=mix(.40,1.,vS);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.03', '(.35+.65*vS)*.8') + '#include <opaque_fragment>');
