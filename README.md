@@ -61,6 +61,7 @@ assets/
 test/                 Tests for the game logic; see below
 scripts/build.js      Packs the game into one page, dist/index.html
 scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
+scripts/neck.py       Mends gaps at the back of the neck in the face textures
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
