@@ -45,7 +45,7 @@ export class Trades {
   // --------------------------------------------------------------- finding deals
   // What club t would send club u for these men: the packages both the rules and club t accept, best for u first.
   offersFrom(t, u, ids, { memo = new Map(), picks = true, keep = 1, eye = null } = {}) {
-    const { L } = this, { market } = L, found = [], pool = L.roster(t).filter(p => !this.barred(p)).sort((a, b) => b.ovr - a.ovr), sets = [[]]; pool.forEach((p, i) => { sets.push([p.id]); for (let j = i + 1; j < pool.length; j++) sets.push([p.id, pool[j].id]); }); const mine = this.picksOf(t).filter(k => picks && k.y - L.s.season < 5), sent = ids.map(id => L.people.get(id));
+    const { L } = this, { market } = L, found = [], pool = L.roster(t).filter(p => !this.barred(p) && !this.laidUp(p)).sort((a, b) => b.ovr - a.ovr), sets = [[]]; pool.forEach((p, i) => { sets.push([p.id]); for (let j = i + 1; j < pool.length; j++) sets.push([p.id, pool[j].id]); }); const mine = this.picksOf(t).filter(k => picks && k.y - L.s.season < 5), sent = ids.map(id => L.people.get(id));
     const want = ids.reduce((a, id) => a + market.value(L.people.get(id), eye), 0); for (const men of sets) {
       const d = { t: [u, t], men: [ids, men], picks: [[], []] }; let j = this.judge(d, 1, memo); if (!j.ok && men.length) continue; if (men.some(id => { const p = L.people.get(id); return p.ovr >= sent[0].ovr + 3 && p.ovr > 80; }) && ids.length < 2) continue; if (!this.legal(d)) continue;
       for (const k of mine) { if (d.picks[1].length > 2) break; d.picks[1].push(k.id); if (!(j = this.judge(d, 1, memo)).ok || this.stepien(t, d.picks[1], [])) d.picks[1].pop(); } if (!d.men[1].length && !d.picks[1].length || !this.judge(d, 1, memo).ok) continue;
@@ -65,10 +65,14 @@ export class Trades {
   day() {
     const { L } = this, { s, dice } = L; if (!this.open || s.phase === 'reg' && s.day < 20) return; const late = s.phase === 'reg' ? clamp((s.day - DEADLINE + 16) / 16, 0, 1) : 0, rate = s.phase === 'reg' ? .28 + late * .6 : s.phase === 'fa' ? .55 : 0; if (dice.chance(rate)) this.between(); for (let i = 0; i < late * 3; i++) this.between(); if (dice.chance(s.phase === 'reg' ? .06 + late * .3 : .12)) this.approach();
   }
-  // two other clubs
+  // nobody goes looking for a man who will be out for months
+  laidUp(p) { return !!p.inj && p.inj.days > 45; }
+  // take back whatever club 1 put in that club 0 doesn't need to say yes
+  shave(d, memo) { for (const l of [d.picks[1], d.men[1]]) for (let i = l.length - 1; i >= 0; i--) { const [x] = l.splice(i, 1); if (!d.men[1].length && !d.picks[1].length || !this.legal(d) || !this.judge(d, 0, memo).ok || !this.judge(d, 1, memo).ok) l.splice(i, 0, x); } }
+  // two other clubs. In the summer there is time to fill their empty places; in the season there isn't
   between() {
-    const { L } = this, { s, dice, market } = L, clubs = s.teams.map(t => t.id).filter(t => t !== s.user), sells = clubs.filter(t => market.mode(t) <= 0), buys = clubs.filter(t => market.mode(t) >= 0); if (!sells.length || !buys.length) return; const t = dice.pick(sells), men = L.roster(t).filter(p => !this.barred(p) && p.ovr >= 75 && (p.asked || L.people.age(p) >= 26 || L.contracts.left(p) === 1)); if (!men.length) return; const p = dice.weighted(men, q => q.asked ? 6 : 1), memo = new Map();
-    for (const u of dice.shuffle(buys.filter(b => b !== t)).slice(0, 7)) { const o = this.offersFrom(u, t, [p.id], { memo, eye: t, keep: 3 }).find(x => x.worth >= market.value(p, t) * 1.0 && this.judge(x.deal, 0, memo).ok); if (o) { this.make(o.deal); for (const c of o.deal.t) L.market.fill(c, ROSTER.min); return o.deal; } }
+    const { L } = this, { s, dice, market } = L, clubs = s.teams.map(t => t.id).filter(t => t !== s.user), sells = clubs.filter(t => market.mode(t) <= 0), buys = clubs.filter(t => market.mode(t) >= 0); if (!sells.length || !buys.length) return; const t = dice.pick(sells), men = L.roster(t).filter(p => !this.barred(p) && !this.laidUp(p) && p.ovr >= 75 && (p.asked || L.people.age(p) >= 26 || L.contracts.left(p) === 1)); if (!men.length) return; const p = dice.weighted(men, q => q.asked ? 6 : 1), memo = new Map();
+    for (const u of dice.shuffle(buys.filter(b => b !== t)).slice(0, 7)) { const o = this.offersFrom(u, t, [p.id], { memo, eye: t, keep: 3 }).find(x => x.worth >= market.value(p, t) * 1.0 && this.judge(x.deal, 0, memo).ok); if (o) { this.shave(o.deal, memo); this.make(o.deal); if (s.phase === 'reg') for (const c of o.deal.t) L.market.fill(c, ROSTER.min); return o.deal; } }
   }
   // somebody calls the user
   approach() {

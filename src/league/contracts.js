@@ -1,7 +1,7 @@
 // Contracts and the salary cap: what each club is paying, and what the rules let it pay.
 // A contract is { from, y: [salary by season], opt: 'team' | 'player' | null, optAt, rookie, kind }.
 // from is the season it starts; opt says who may end it early and optAt which season is the first they may refuse (a rookie's last two).
-import { limits, minimum, maximum, taxBill } from './rules.js';
+import { ROSTER, limits, minimum, maximum, taxBill } from './rules.js';
 import { clamp } from '../math.js';
 export const until = c => c.from + c.y.length - 1; // the last season of a contract
 export class Contracts {
@@ -23,6 +23,8 @@ export class Contracts {
   tax(t) { return taxBill(this.payroll(t), this.L.s.cap); }
   // the line this club may not cross for the rest of the season, because of how it signed or traded for somebody
   ceiling(t) { const h = this.L.s.teams[t].hard; return h ? this.lines[h] : Infinity; }
+  // what a club with fewer than the least number of men must keep back to fill its places
+  keep(t, n = this.L.s.teams[t].men.length + 1) { return Math.max(0, ROSTER.min - n) * minimum(2, this.L.s.cap); }
   status(t) { const p = this.payroll(t), l = this.lines; return p > l.apron2 ? ['Over the second apron', 'bad'] : p > l.apron1 ? ['Over the first apron', 'bad'] : p > l.tax ? ['Paying luxury tax', 'warn'] : this.figure(t) > l.cap ? ['Over the cap', 'mid'] : ['Under the cap', 'good']; }
   // --------------------------------------------------------------- ways to sign a man: [{ how, name, max, years, raise, hard }], cheapest first
   ways(t, p) {
