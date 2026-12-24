@@ -6,9 +6,10 @@ import { Face } from '../animation/face.js';
 import { json, tex } from '../assets.js';
 import { clamp } from '../math.js';
 import { FaceCache } from './faces.js';
+import { SkinPress } from './skinpress.js';
 export class Squad {
   constructor(app, { pack, tx }, phone) {
-    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); this.players = buildPlayers(scene, pack, tx, skin, zc, this.faces.get, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
+    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); this.players = buildPlayers(scene, pack, tx, skin, zc, this.faces.get, new SkinPress(app.renderer), phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 2.4); this.o = [0, 0, 0];
   }
   meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash]), ...this.coaches.map(c => c.mesh)]; }
