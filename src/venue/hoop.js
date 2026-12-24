@@ -117,8 +117,8 @@ export function buildHoop(team, rimZ, paint, accent) {
   F(lamp, new THREE.BoxGeometry(W - .03, .013, .008), 0, y1 - .0085, Z + .003);
   F(art, panel(ART.glass, .20, .04), .70, y0 + .105, Z - .002);
 
-  // ---- the plate the rim hangs from. Its bolts are under the cover, as on an NBA rim.
-  F(enamel, slab(.27, .225, .013, .005, 1), 0, 2.995, Z - .0075);
+  // ---- the plate the rim hangs from. Its top is level with the top of the ring, and its bolts are under the cover, as on an NBA rim.
+  F(enamel, slab(.27, .175, .013, .005, 1), 0, 3.057 - .175 / 2, Z - .0075);
   both(s => F(enamel, slab(.012, .10, .034, .004, 1), s * .093, 3.0, Z - .029)); F(enamel, rod(P(-.099, 3.0, -.027), P(.099, 3.0, -.027), .0065)); // ears that hold the hinge pin
 
   // ---- the rim, built around its hinge so that it can bend. It hangs 12 hooks for the net.
