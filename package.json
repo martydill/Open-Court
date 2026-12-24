@@ -1,0 +1,11 @@
+{
+  "name": "loose-ball",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/game/**\" --test-coverage-include=\"src/animation/{acting,anim,dunks}.js\" \"test/**/*.test.js\"",
+    "test:update-replays": "node test/update-replays.js"
+  }
+}
