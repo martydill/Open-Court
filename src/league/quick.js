@@ -15,10 +15,11 @@ export function side(men, style = [0, 0, 0, 0, 0], edge = 0) {
   return { style, edge, men: men.map(({ p, min, slot = null, use = 1, hot = 0 }) => {
     const a = p.a, off = slot == null ? 0 : misfit(p.pos, slot) * .8, low = (p.tir || 0) * .05 + (p.inj ? 3.5 : 0) - ((p.mor ?? 65) - 65) * .025 + off, r = k => a[k] - low, spd = (a.spd - 5.6) * 42 + 55 - low;
     const score = Math.max(r('three') * .92, 0) * .30 + r('mid') * .22 + r('fin') * .30 + r('han') * .18;
-    return { p, min, slot, st: blank(), left: min, pf: 0, use: Math.exp(tame((score - 74) * .066)) * LOOK[p.pos] * use, hot, three: r('three'), mid: r('mid'), fin: r('fin') + (a.dunk ? 2 : -1), ft: clamp(a.ft / 100 + .015, .4, .94), han: r('han'), iq: r('iq'), spd,
-      try3: clamp(.415 + (a.three - 74) * .0070 + [.02, .05, .03, -.04, -.12][p.pos], .01, .62), def: r('def'), rim: r('blk') * .7 + r('def') * .3, blk: Math.exp((r('blk') - 60) * .039), stl: Math.exp((r('def') - 77) * .035) * [1.25, 1.15, 1, .75, .65][p.pos], orb: Math.exp((r('reb') - 60) * .022 + gift(p, 1) * .3) * [.5, .55, .85, 1.25, 1.65][p.pos], drb: Math.exp((r('reb') - 60) * .012 + tame((score - 74) * .056) * .4 + rare(gift(p, 1)) * .45 + rare(gift(p, 4)) * .5) * [.92, .90, 1, 1.1, 1.3][p.pos], ast: Math.exp(((r('han') - HANDLE[p.pos]) * .5 + (r('iq') - 76) * .5) * .085 + tame((score - 74) * .056) * .7 + rare(gift(p, 2)) * .65 + rare(gift(p, 4)) * .95) * [2.7, 1.4, 1.15, .95, .95][p.pos], draw: Math.exp(tame((score - 74) * .056) * .7 + (r('fin') - 80) * .014 + gift(p, 3) * .6) * 1.04, loose: Math.exp((76 - r('han')) * .014 + (75 - r('iq')) * .010) * [1.4, 1.08, 1, .95, .9][p.pos], rash: 1.75 - a.iq / 108 + (p.pos > 2 ? .22 : 0) };
+    return { p, min, slot, st: blank(), left: min, pf: 0, use: Math.exp(tame((score - 74) * .066)) * (p.pos === 4 ? 1 + (LOOK[4] - 1) * clamp((82 - score) / 12, 0, 1) : LOOK[p.pos]) * use, hot, three: r('three'), mid: r('mid'), fin: r('fin') + (a.dunk ? 2 : -1), ft: clamp(a.ft / 100 + .015, .4, .94), han: r('han'), iq: r('iq'), spd,
+      try3: clamp(.415 + (a.three - 74) * .0070 + [.02, .05, .03, -.04, -.12][p.pos], .01, .62), def: r('def'), rim: r('blk') * .7 + r('def') * .3, blk: Math.exp((r('blk') - 60) * .039), stl: Math.exp((r('def') - 77) * .035) * [1.25, 1.15, 1, .75, .65][p.pos], orb: Math.exp((r('reb') - 60) * .022 + gift(p, 1) * .3) * [.5, .55, .85, 1.25, 1.65][p.pos], drb: Math.exp(ease((r('reb') - 60) * .012 + tame((score - 74) * .056) * .4 + rare(gift(p, 1)) * .45 + rare(gift(p, 4)) * [.8, .75, .7, .45, .4][p.pos], .75)) * [.92, .90, 1, 1.1, 1.3][p.pos], ast: Math.exp(((r('han') - HANDLE[p.pos]) * .5 + (r('iq') - 76) * .5) * .085 + tame((score - 74) * .056) * .7 + rare(gift(p, 2)) * .65 + rare(gift(p, 4)) * .95) * [2.7, 1.4, 1.15, .95, 1.1][p.pos], draw: Math.exp(tame((score - 74) * .056) * .7 + (r('fin') - 80) * .014 + gift(p, 3) * .6) * 1.04, loose: Math.exp((76 - r('han')) * .014 + (75 - r('iq')) * .010) * [1.4, 1.08, 1, .95, .9][p.pos], rash: 1.75 - a.iq / 108 + (p.pos > 2 ? .22 : 0) };
   }) };
 }
+const ease = (x, most) => x > most ? most + (x - most) * .35 : x;
 const tame = x => x > .48 ? .48 + (x - .48) * .3 : x, mean = (l, f) => { let s = 0; for (const x of l) s += f(x); return s / l.length; };
 // what five men are worth together
 function unit(S, on) {
@@ -29,9 +30,10 @@ function unit(S, on) {
 export function play(home, away, dice, { neutral = false, big = false } = {}) {
   const S = [home, away], R = () => dice.next(), score = [0, 0], quarters = [], lift = neutral ? [0, 0] : [.0075, -.0075]; let on = [null, null], ot = 0, ball = R() < .5 ? 0 : 1;
   // some nights everything runs through a man, and some nights nothing does
-  const night = k => Math.exp((R() + R() - 1) * k); for (const s of S) for (const m of s.men) { m.use *= night(.5); m.most = .54 * night(.35); m.ast *= night(.6); m.drb *= night(.4); m.hot += (R() + R() - 1) * .05; }
+  const night = k => Math.exp((R() + R() - 1) * k); for (const s of S) for (const m of s.men) { m.use *= night(.5); m.most = .51 * night(.45); m.ast *= night(.6); m.drb *= night(.4); m.hot += (R() + R() - 1) * .05; }
+  // soft: over a long season nobody is hopeless every night, and the best clubs coast against the worst
   // the better side tonight gets a little more out of everything, and more again in the playoffs, when nobody is caught unprepared
-  const level = S.map(s => s.men.reduce((a, m) => a + m.p.ovr * m.min, 0) / s.men.reduce((a, m) => a + m.min, 0)), gap = (level[0] - level[1]) * (big ? .0045 : .0007); lift[0] += gap; lift[1] -= gap; let left = 99; // left: trips to come in the last minutes
+  const level = S.map(s => s.men.reduce((a, m) => a + m.p.ovr * m.min, 0) / s.men.reduce((a, m) => a + m.min, 0)), gap = (level[0] - level[1]) * (big ? .0045 : .0007), soft = big ? 0 : clamp(Math.abs(level[0] - level[1]) - 3, 0, 6) * .004 * Math.sign(level[0] - level[1]); lift[0] += gap - soft; lift[1] -= gap - soft; let left = 99; // left: trips to come in the last minutes
   const pick = (l, w) => { let sum = 0; for (const m of l) sum += w(m); let r = R() * sum; for (const m of l) if ((r -= w(m)) < 0) return m; return l[l.length - 1]; };
   // the next five: whoever is furthest behind his minutes. rest: minutes still to play, this stretch included
   const five = (s, rest, first, close) => {
