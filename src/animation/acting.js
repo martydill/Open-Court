@@ -13,7 +13,8 @@ const PLAY = {
   wait: { gap: [2.5, 6.5], g: [['hips', 1.6], ['shakearms', 1.4], ['shakeleg', 1], ['clap2', 1], ['look2', .8], ['stretch', .5]] }
 };
 const LEN = { sweep: .85, twirl: 2.2, toss: 1.5, swap: .1, switch: .1, nothing: .1, call: 1.5, hips: 4.2, point: 1.5, jab: 1.17, 'jab~': 1.17 }, CLIP = { jab: 'fake', 'jab~': 'fake~' };
-const HOLD = { chest: [-.02, 1.15, .34], low: [0, .95, .32], hip: [-.32, 1.02, .03], 'hip~': [.32, 1.02, .03], triple: [-.21, .98, .27], 'triple~': [.21, .98, .27], over: [0, 2.0, .12] };
+// Where a held ball rests: to his left, up and in front of him. tall is as low as his arms reach when he stands upright.
+const HOLD = { chest: [-.02, 1.15, .34], low: [0, .95, .32], tall: [0, 1.10, .28], hip: [-.32, 1.02, .03], 'hip~': [.32, 1.02, .03], triple: [-.21, .98, .27], 'triple~': [.21, .98, .27], over: [0, 2.0, .12] };
 export class Acting {
   constructor(G) { this.G = G; this.r = dice(4711 + G.p.length * 13); // its own dice, so what players look like never changes how the game goes
     G.p.forEach(p => { p.A = { ctx: '', next: 1 + this.r() * 3, g: null, last: '', base: 'idle', baseT: 0, pose: 'low', bp: [0, 1.0, .32], side: '', gk: 0, twT: 0, q: null, stroll: 0, seed: this.r(), tw: 0, ox: 0, oz: 0, dv: 0, dvT: this.r(), hip: .95, air: 0, grip: '', nd: 9, who: null, log: null }; p.sty = { walk2: this.r() < .5 ? 1 : 0, jog2: this.r() < .5 ? 1 : 0 }; }); }

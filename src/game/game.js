@@ -107,5 +107,5 @@ export class Game {
   resume() { const n = this.next; this.next = null; if (n.ft) this.freeThrows.setup(n.ft); else { this.bench.rotate(this.brk); this.brk = false; this.inbounds.setup(n.t, n.s, n.sc); } this.emit('cut'); }
   poseAll(dt) { for (const p of this.p) if (!p.off) this.posing.step(p, dt); }
   // nobody plays: everyone stands where he was put, breathing, and the ball stays with whoever holds it
-  idle(dt) { this.t += dt; this.dt = dt; for (const p of this.p) if (!p.off) { if (p.team === 0) this.acting.still(p); p.vx = p.vz = 0; } this.flight.step(dt); this.poseAll(dt); this.ev.length = 0; }
+  idle(dt) { this.t += dt; this.dt = dt; for (const p of this.p) if (!p.off) { const own = this.ball.own === p; if (own) p.A.pose = 'tall'; if (own || p.team === 0) this.acting.still(p); p.vx = p.vz = 0; } this.flight.step(dt); this.poseAll(dt); this.ev.length = 0; }
 }
