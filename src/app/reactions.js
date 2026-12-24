@@ -16,7 +16,7 @@ export class Reactions {
   events() {
     const { G, demo, squad, host } = this.app; for (const e of G.ev) {
       for (const c of squad.coaches) c.event(e.n, e); squad.sideline.event(e.n, e); if (e.n === 'sub') { squad.dressSoon(e.i); continue; } if (demo && !isOn()) continue; const s = SOUND[e.n] && SOUND[e.n](e); if (s) hit(...s);
-      if (e.n === 'block' || e.n === 'steal') { const home = G.p[e.by].team === host; this.cheer = e.n === 'block' ? home ? .9 : .2 : home ? .7 : .15; } else if (e.n === 'dunk') this.app.director.shake = 1; else if (e.n === 'mark') this.app.marks.add(e.x, e.z, e.ok); else if (e.n === 'end') this.ending(e.win); else if (e.n === 'score') this.basket(e);
+      if (e.n === 'block' || e.n === 'steal' || e.n === 'charge') { const home = G.p[e.by].team === host; this.cheer = e.n === 'block' ? home ? .9 : .2 : home ? .7 : .15; } else if (e.n === 'dunk') this.app.director.shake = 1; else if (e.n === 'mark') this.app.marks.add(e.x, e.z, e.ok); else if (e.n === 'end') this.ending(e.win); else if (e.n === 'score') this.basket(e);
     } G.ev.length = 0;
   }
   basket(e) { const { G, demo, host, replay } = this.app; if (!demo && !G.o.solo && e.by != null) this.caption(e); this.cheer = e.team === host ? (e.dunk || e.pts === 3 ? 1 : .75) : .12; replay.consider(e); }
