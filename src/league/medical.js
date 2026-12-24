@@ -16,7 +16,7 @@ export class Medical {
   outFor({ days }) { return days <= DTD ? 'day to day' : days < 14 ? `out about ${Math.round(days / 7) > 1 ? 'two weeks' : 'a week'}` : days < 75 ? `out about ${Math.round(days / 7)} weeks` : days < 240 ? `out about ${Math.round(days / 30)} months` : 'out for the season'; }
   // days go by
   pass(days) {
-    const { L } = this; for (const p of L.people.all) { if (p.tir) p.tir = Math.max(0, p.tir - days * (5.5 + p.a.end * .07)); const j = p.inj; if (!j) continue; j.days -= days; if (j.days > 0) { const d = j.days <= DTD; if (d !== j.dtd) { j.dtd = d; if (p.tid >= 0) L.rotation.dirty(p.tid); } continue; } this.back(p); }
+    const { L } = this; for (const p of L.people.all) { if (p.tir) p.tir = Math.max(0, p.tir * (.74 - p.a.end * .0015) ** days - 2 * days); const j = p.inj; if (!j) continue; j.days -= days; if (j.days > 0) { const d = j.days <= DTD; if (d !== j.dtd) { j.dtd = d; if (p.tid >= 0) L.rotation.dirty(p.tid); } continue; } this.back(p); }
   }
   back(p) { const { L } = this, j = p.inj; p.inj = null; if (p.tid >= 0) L.rotation.dirty(p.tid); if (j.cost) { const n = j.cost * L.dice.range(.3, 1) * clamp((L.people.age(p) - 15) / 13, .5, 1.5); L.people.harm(p, n); } if (p.tid === L.s.user && j.was > DTD) L.news('injury', `${p.first} ${p.name} is fit again.`, [p.tid], [p.id]); }
   // how much a night's minutes take out of him

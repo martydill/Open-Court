@@ -8,13 +8,13 @@ const LOOK = [1.04, 1.04, 1.02, .98, 1.0]; // how often each position has the ba
 // he shot (use) and how much better (hot) than expected. style: the coach's five tendencies. edge: added to every shot, 0 for an even game.
 export function side(men, style = [0, 0, 0, 0, 0], edge = 0) {
   return { style, edge, men: men.map(({ p, min, slot = null, use = 1, hot = 0 }) => {
-    const a = p.a, off = slot == null ? 0 : misfit(p.pos, slot) * .8, low = (p.tir || 0) * .035 + (p.inj ? 3.5 : 0) - ((p.mor ?? 65) - 65) * .025 + off, r = k => a[k] - low, spd = (a.spd - 5.6) * 42 + 55 - low;
+    const a = p.a, off = slot == null ? 0 : misfit(p.pos, slot) * .8, low = (p.tir || 0) * .05 + (p.inj ? 3.5 : 0) - ((p.mor ?? 65) - 65) * .025 + off, r = k => a[k] - low, spd = (a.spd - 5.6) * 42 + 55 - low;
     const score = Math.max(r('three') * .92, 0) * .30 + r('mid') * .22 + r('fin') * .30 + r('han') * .18;
     return { p, min, slot, st: blank(), left: min, pf: 0, use: Math.exp(tame((score - 74) * .056)) * LOOK[p.pos] * use, hot, three: r('three'), mid: r('mid'), fin: r('fin') + (a.dunk ? 2 : -1), ft: clamp(a.ft / 100 + .015, .4, .94), han: r('han'), iq: r('iq'), spd,
       try3: clamp(.40 + (a.three - 74) * .0082 + [.02, .05, .03, -.04, -.12][p.pos], .01, .72), def: r('def'), rim: r('blk') * .7 + r('def') * .3, blk: Math.exp((r('blk') - 60) * .042), stl: Math.exp((r('def') - 77) * .035) * [1.25, 1.15, 1, .75, .65][p.pos], orb: Math.exp((r('reb') - 60) * .026) * [.5, .55, .85, 1.35, 1.65][p.pos], drb: Math.exp((r('reb') - 60) * .015) * [.82, .84, 1, 1.18, 1.28][p.pos], ast: Math.exp((r('han') * .55 + r('iq') * .45 - 74) * .072) * [1.7, 1.05, .9, .7, .75][p.pos], loose: Math.exp((76 - r('han')) * .018 + (75 - r('iq')) * .010), rash: 1.75 - a.iq / 108 + (p.pos > 2 ? .22 : 0) };
   }) };
 }
-const tame = x => x > .46 ? .46 + (x - .46) * .3 : x, mean = (l, f) => { let s = 0; for (const x of l) s += f(x); return s / l.length; };
+const tame = x => x > .38 ? .38 + (x - .38) * .3 : x, mean = (l, f) => { let s = 0; for (const x of l) s += f(x); return s / l.length; };
 // what five men are worth together
 function unit(S, on) {
   const top = on.reduce((a, b) => b.rim > a.rim ? b : a), wide = mean(on, m => m.three), D = mean(on, m => m.def); return { on, wide, han: mean(on, m => m.han), pass: mean(on, m => m.iq * .5 + m.han * .5), d3: (D * .75 + mean(on, m => m.spd) * .25 - 77) * .0016, d2: (D * .55 + top.rim * .45 - 74) * .0024, press: S.style[2], orb: on.reduce((a, m) => a + m.orb, 0), drb: on.reduce((a, m) => a + m.drb, 0) };
