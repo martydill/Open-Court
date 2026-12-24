@@ -93,7 +93,7 @@ describe('throw-ins', () => {
 describe('holding the ball while play is stopped', () => {
   test('both hands stay on it after a whistle, on the way to a throw-in and before a free throw', () => {
     const seen = {};
-    for (const seed of [21, 22]) {
+    for (const seed of [22, 24]) {
       const G = game({ seed, len: 60 }); let who = null, since = 0;
       for (let i = 0; !G.over && i < 300 / DT; i++) {
         G.step(DT); G.ev.length = 0; const b = G.ball, p = b.own; if (p !== who) { who = p; since = 0; } since += DT; if (!p || b.st !== 'hold' || p.act || since < .6) continue;

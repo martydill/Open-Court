@@ -129,3 +129,12 @@ describe('dunks', () => {
   });
   test('a layup finishes in the basket', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 0 }); p.vz = 4; G.shooting.layup(p); G.rnd = () => .2; until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); });
 });
+
+describe('the fadeaway', () => {
+  const fade = (o = {}, z = 1) => { const G = shooter(5, { user: true }), p = G.p[0]; rate(p, { mid: 85, ...o }); p.yaw = 0; G.controls.stick = { x: 0, z: -z, sprint: false }; G.controls.press('shoot'); G.controls.stick = { x: 0, z: 0, sprint: false }; return [G, p]; };
+  test('comes out when the stick points away from the hoop, for a man who can make it', () => { assert.equal(fade()[1].act.kind, 'fade'); assert.equal(fade({}, -1)[1].act.kind, null); assert.equal(fade({}, 0)[1].act.kind, null); assert.equal(fade({ mid: 55 })[1].act.kind, null); });
+  test('carries him away from the hoop while he is in the air, and he lands and stands up again', () => {
+    for (const left of [false, true]) { const [G, p] = fade(); p.act = null; p.pl = { ...p.pl, left }; G.ball.st = 'hold'; G.controls.stick.z = -1; G.shooting.shoot(p); G.controls.stick.z = 0; p.act.let = .576; assert.equal(p.act.kind, 'fade'); const d = G.dh(p); let hi = 0, was = null; until(G, () => !p.act, 3, () => { const h = p.rig.bone('Pelvis', [0, 0, 0]); assert.ok(h.every(Number.isFinite)); hi = Math.max(hi, h[1]); if (was) assert.ok(Math.hypot(...h.map((v, i) => v - was[i])) < .12); was = h; }); assert.ok(G.dh(p) > d + .4 && G.dh(p) < d + 1.6, `${G.dh(p) - d} m`); assert.ok(hi > 1.2); assert.equal(G.ball.own, null); }
+  });
+  test('is harder to make in the open, and easier than a jumper with a hand in his face', () => { const [G, p] = fade(), P = (kind, c) => { p.act.user = false; p.act.let = .576; p.act.kind = kind; return G.shooting.chance(p, p.act, c, false); }; assert.ok(P('fade', 0) < P(null, 0)); assert.ok(P('fade', .9) > P(null, .9)); });
+});

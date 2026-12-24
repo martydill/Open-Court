@@ -24,7 +24,7 @@ export class Offense {
     const G = this.G, b = G.ball, t = p.team, d = G.dir(t), hz = G.hoop(t), o = G.out(p), op = G.spacing.openness(p); p.holdT = (p.holdT || 0) + dt; if (G.phase === 'made') G.phase = 'live';
     p.think = (p.think || 0) - dt; if (b.st === 'hold' && p.holdT > .22 && G.phase === 'live') { b.st = 'drib'; p.drp = 0; } if (o > 13 && this.outlet(p)) return null;
     if (o > 10.5) return G.ai.go(p, clamp(p.x * .7, -3, 3), hz - d * 8.6, { sprint: op > 2 && o > 13 || G.C[t][0] > .3 && o > 11.5 && p.en > .3, slow: 1 }); // bring it up the floor
-    const act = p.think < 0 && !p.act ? this.decide(p, op) : undefined; if (act !== undefined) return act; const K = G.picks.cur; if (K && K.h === p) { const w = this.useScreen(p, K, dt); if (w) return w; }
+    const act = p.think < 0 && !p.act && !G.moves.busy(p) ? this.decide(p, op) : undefined; if (act !== undefined) return act; const K = G.picks.cur; if (K && K.h === p) { const w = this.useScreen(p, K, dt); if (w) return w; }
     if (p.drv > 0) return this.drive(p, op, dt); p.drv = 0; const r = p.pr || [0, 8]; return G.ai.go(p, r[0] * d, hz - d * r[1], { slow: 2.2, stop: .5, face: [0, hz] });
   }
   // bigs outlet to the point guard after rebounds

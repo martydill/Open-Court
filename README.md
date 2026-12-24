@@ -47,7 +47,7 @@ src/
   audio.js            Synthesised sound
   shaders.js          Shared GLSL
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
-  game/               Rules, ball physics and AI; clubs, rosters, and players' weights and builds
+  game/               Rules, ball physics and AI; clubs, rosters, and players' weights, builds and shoes
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
   characters/         Player and coach meshes, and what men on the bench wear
   venue/              Arena, baskets, bench chairs, practice gym and courtside fans
@@ -60,6 +60,7 @@ assets/
   crowd/              Fan meshes and crowd images
 test/                 Tests for the game logic; see below
 scripts/build.js      Packs the game into one page, dist/index.html
+scripts/import-motion.js, scripts/motion/   Turn motion capture into clips; see "Adding a move"
 scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
 scripts/neck.py       Mends gaps at the back of the neck in the face textures
 ```
@@ -80,6 +81,20 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 
 The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay. A league has its own dice (`L.dice`), saved with it.
+
+### Adding a move
+
+Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`.
+
+A move can reuse a clip the game already has, as the fadeaway does with the jump shot. To add a new one from motion capture:
+
+1. Get the performance as a BVH file whose first frame is a T-pose facing +z. The cgspeed release of the CMU database is ready to use, and Mixamo's joint names are understood too. An FBX file has to be converted first, for example in Blender.
+2. Add a recipe to `scripts/motion/clips.json`: the file, the seconds to cut (`from`, `to`), and which way he should face (`face`: `travel`, `follow`, `start` or `end`). `ball` lists which hand has the ball and when, as `["R", 0, 0.36]`; between two hands the ball goes by the floor. `loop` makes a clip that repeats.
+3. Run `npm run motion -- <folder of BVH files> [clip ...]`. It writes `assets/data/moves.json` and says how clean each clip is: feet that slide, joints that jump, a ball that flies too fast. Naming clips rebuilds only those. The motion files themselves aren't kept in the repository.
+4. Add the entry to `moves.js`. Jump shots go in the slot `jumper` and changes of hand in `change`; give the move `when` and `odds` for the computer, and `ask` for the user. Other kinds of move still need code of their own in `src/game/`.
+5. Credit the source in `credits.txt`, and record the replays again.
+
+Left-handed versions are made when the game loads.
 
 ## Tests
 

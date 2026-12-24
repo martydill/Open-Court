@@ -9,7 +9,8 @@ export const DT = 1 / 60;
 export const HOOP = CT.HZ; // team 0 attacks +z, team 1 attacks -z
 export const HALF = () => .5;
 
-export const motionJson = () => JSON.parse(readFileSync(new URL('../assets/data/game.json', import.meta.url), 'utf8'));
+const data = f => JSON.parse(readFileSync(new URL(`../assets/data/${f}.json`, import.meta.url), 'utf8'));
+export const motionJson = () => ({ ...data('game'), moves: data('moves') });
 let cached;
 export const lib = () => cached || (cached = new MoveLib(motionJson()));
 

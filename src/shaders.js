@@ -55,6 +55,58 @@ const WEAR = `
 const CLOSE = `
  uniform float uClose; uniform sampler2D tNear,tRelief; const vec4 CLOSE=vec4(432.,928.,1216.,1024.)/2048.; vec2 gQ; float gK=0.;
  void closeUp(vec2 uv){ gQ=(uv-CLOSE.xy)/CLOSE.zw; vec2 e=smoothstep(vec2(0.),vec2(.035),gQ)*smoothstep(vec2(0.),vec2(.035),1.-gQ); gK=uClose*e.x*e.y; }`;
+// Shoes. Everybody's have one shape and one picture; the cut, the panels, the sole and the finish are painted over them here.
+// uMake: cut, panel, sole, finish, as places in the lists in game/shoes.js. footAt: how far along the foot, 0 at the heel to 1 at the toe, and how far out from its middle line, in metres.
+const SHOE = `
+ uniform vec4 uMake; uniform vec3 uS1,uS2,uS3,uS4;
+ vec2 footAt(vec3 p){ vec2 f=vec2(abs(p.x),p.z)-vec2(.130,-.087); return vec2(dot(f,vec2(.154,.988))/.29,dot(f,vec2(.988,-.154))); }
+ float lowLine(vec3 p){ float s=footAt(p).x; return .096+.011*(1.-smoothstep(.0,.13,s))+.034*smoothstep(.31,.46,s); }
+ float highLine(vec3 p){ float s=footAt(p).x; return .196+.014*(1.-smoothstep(.0,.20,s))+.010*smoothstep(.28,.42,s); }`;
+const SHOE_PAINT = `
+ float gRough=.5,gBump=1.;
+ float edge(float d){ float a=fwidth(d)*.8+1e-5; return smoothstep(-a,a,d); } // 1 where d is above 0
+ float tri(float x){ return abs(fract(x)-.5)*2.; }
+ // where the second colour goes on the side of the shoe
+ float panel(int n,float s,float w,float h){
+  if(n==1) return edge(.0075-abs(h-.040-.105*max(.52-s,0.)-.017*tri(s*5.2)))*edge(s-.10)*edge(.66-s);
+  if(n==2) return edge(.075-abs(s-.62+(h-.03)*3.6));
+  if(n==3) return max(edge(s-.80-14.*w*w),edge(.20-s+(h-.06)*.9));
+  if(n==4) return edge(w);
+  if(n==5) return smoothstep(-.17,.17,.44-s+(vn3(vRest*900.)-.5)*.16);
+  if(n==6){ float c=vn3(vRest*95.)*.7+vn3(vRest*260.)*.3; return edge(c-.66+.10*smoothstep(.75,.2,s)); }
+  if(n==7){ vec2 q=vec2(.80-s,(h-.034)*3.4); float g=atan(q.y,q.x); return edge(.5-tri(g*7.5))*edge(s-.12)*edge(.74-s)*edge(.62-g); }
+  if(n==8) return edge(.055-s)*edge(h-.060);
+  if(n==9){ float u=s*9.+h*62.,v=s*9.-h*62.; return edge(max(tri(u),tri(v))-.86)*edge(s-.08)*edge(.78-s); }
+  float c=h*85.+vn3(vRest*vec3(38.,30.,38.))*3.4; return edge(tri(c)-.74);
+ }
+ void shoePaint(inout vec3 C){
+  int cut=int(uMake.x+.5),n=int(uMake.y+.5),bottom=int(uMake.z+.5),fin=int(uMake.w+.5); vec2 f=footAt(vRest); float s=f.x,w=f.y,h=vRest.y;
+  float hi=max(C.r,max(C.g,C.b)),lo=min(C.r,min(C.g,C.b)),st=smoothstep(.35,.65,(hi-lo)/max(hi,.02))*smoothstep(.02,.06,hi),l=dot(C,vec3(.3,.5,.2)),sole=1.-smoothstep(.026,.034,h),trim=smoothstep(.02,.09,l+st);
+  if(cut==0&&h>(vRest.z>.035&&abs(w)<.045?.150:lowLine(vRest))) discard;
+  vec3 up;
+  if(n==0){ up=uS1*clamp(l*2.1,0.,1.25); up=mix(up,uS2*(.45+hi*.9),st); up=mix(uS2*.35+.01,up,trim); }
+  else { float shade=clamp(l*2.1,0.,1.2); shade=mix(shade,.98,st); shade=mix(shade,.92,(1.-trim)*smoothstep(.55,.65,s)); if(fin==1) shade=mix(shade,1.,.45*step(.5,shade)); up=mix(uS1,uS2,panel(n,s,w,h))*shade; }
+  // laces: the light strips between the two rows of eyelets in the picture
+  vec2 q=vec2(vMapUv.x*448.,768.-vMapUv.y*768.); float x0=mix(188.,176.,(q.y-562.)/80.),x1=mix(247.,269.,(q.y-562.)/80.); float lace=smoothstep(562.,565.,q.y)*(1.-smoothstep(638.,642.,q.y))*smoothstep(x0-2.,x0+1.,q.x)*(1.-smoothstep(x1-1.,x1+2.,q.x))*(1.-st)*smoothstep(.42,.62,l);
+  // finish
+  gRough=fin==0?.5:fin==1?.86:fin==2?.17:.94; float near=1.-smoothstep(.0005,.0016,length(fwidth(vRest)));
+  if(fin==1){ up*=1.-near*.30*smoothstep(.2,.9,tri((s*.29+h*.5)*330.)*tri((s*.29-h*.5)*330.)); gBump=.55; }
+  if(fin==2) gBump=.8;
+  if(fin==3){ up*=.80+.30*vn3(vRest*vec3(420.,300.,420.)); gBump=.7; }
+  up=mix(up,uS4*clamp(l*1.9,0.,1.15),lace); gRough=mix(gRough,.85,lace);
+  // sole
+  vec3 b=uS3; float side=edge(h-.0035);
+  if(bottom==1) b=mix(b,uS2,edge(.0028-abs(h-.0185))*side);
+  if(bottom==2) b=mix(vec3(.36,.165,.055),b,edge(h-.0125));
+  if(bottom==3) b=mix(b,uS2,edge(vn3(vRest*330.)-.72)*side);
+  if(bottom==4) b=mix(b,uS2,edge(.40-s-(h-.015)*5.)*side);
+  if(bottom==5) b*=mix(1.,.50,edge(tri(s*26.)-.62)*side*edge(.024-h)*edge(h-.006));
+  sole*=1.-st; C=mix(up,b*clamp(l*2.1+.1,0.,1.1),sole); gRough=mix(gRough,.55,sole); gBump=mix(gBump,1.,sole);
+  if(cut==0&&vRest.z<.035) C*=1.-.4*smoothstep(-.005,-.0015,h-lowLine(vRest)); // the rolled edge of a low collar
+ }`;
+// The collar of a high-top covers the bottom of the sock.
+const HIGH_TOP = `
+ void highTop(inout vec3 C){ if(uMake.x<1.5) return; float d=vRest.y-highLine(vRest),a=fwidth(d)*.8+1e-5,k=1.-smoothstep(-a,a,d),rim=smoothstep(-.011-a,-.011+a,d); C=mix(C*(.60+.40*smoothstep(0.,.010,d)),mix(uS1,uS2,rim)*(.88+.12*smoothstep(-.03,-.012,d)),k); }`;
 // One man's skin: the bumps (red, green) and shine (blue) of his head with his own marks pressed in. Lengths are in heights of the picture, measured from the middle of the face. src/characters/complexion.js says how much of each he has.
 export const SKIN_FRAG = `
  varying vec2 vUv; uniform sampler2D tBase; uniform float uSeed; uniform vec2 uGain,uSpots; uniform vec3 uPore,uBrow,uFace; uniform vec4 uScar;
@@ -110,6 +162,9 @@ export function patchSurface(m, kind, u) {
       { float k=aUn; vUn=aUn; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,.045*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
     if (uni || kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
       ${SEATED}`);
+    // `normal`, not objectNormal: by now that one has been turned with the player
+    if (kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHOE).replace('#include <begin_vertex>', `#include <begin_vertex>
+      if(uMake.x>1.5) transformed+=normal*.0065*(1.-smoothstep(-.004,.022,position.y-highLine(position)));`);
     if (uni) s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
       #define CL0 ${CL0}
       ${CLOTH}`).replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
@@ -122,6 +177,7 @@ export function patchSurface(m, kind, u) {
     f = f.replace('#include <common>', `#include <common>
       varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'eye' ? 'uniform vec3 uIris;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr;' : ''} ${kind === 'skin' ? WEAR + 'uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.; vec3 gSoft;' + (head ? CLOSE : '') : ''} ${NOISE}${kind === 'skin' ? BEADS : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
+    if (kind === 'cloth') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + HIGH_TOP);
     if (kind === 'skin') {
       // Coloured wrap lighting stands in for light scattering under the skin.
       f = f.replace('#include <lights_physical_pars_fragment>', THREE_CHUNK.lights_physical_pars_fragment.replace(
@@ -147,7 +203,7 @@ export function patchSurface(m, kind, u) {
     } else if (kind === 'cloth' || kind === 'uniform') {
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
         if(!gl_FrontFacing) diffuseColor.rgb*=.42;
-        if(uCut>0.&&vRest.y>uCut) discard; ${kind === 'uniform' ? 'if(uCut<0.&&vMapUv.y<-uCut) discard;' : ''}
+        if(uCut>0.&&vRest.y>uCut) discard; ${kind === 'cloth' ? 'highTop(diffuseColor.rgb);' : ''} ${kind === 'uniform' ? 'if(uCut<0.&&vMapUv.y<-uCut) discard;' : ''}
         ${kind === 'uniform' ? `{float a=fwidth(vEdge)*.8+1e-5; float t=1.-smoothstep(uTrW-a,uTrW+a,vEdge); float o=smoothstep(uTrW-a,uTrW+a,vEdge)*(1.-smoothstep(uTrW+.005-a,uTrW+.005+a,vEdge));
         diffuseColor.rgb=mix(diffuseColor.rgb,uTr*(gl_FrontFacing?1.:.42),t); diffuseColor.rgb=mix(diffuseColor.rgb,uPi,o);}` : ''}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46),uClay);`)
@@ -158,10 +214,11 @@ export function patchSurface(m, kind, u) {
         outgoingLight+=diffuseColor.rgb*fz*.10*vAO;
         #include <opaque_fragment>`);
     } else {
-      f = f.replace('#include <common>', `#include <common>
-        uniform vec3 uS1,uS2,uS3; uniform float uShoe;`).replace('#include <map_fragment>', `#include <map_fragment>
-        if(uShoe>.5){ vec3 k=diffuseColor.rgb; float hi=max(k.r,max(k.g,k.b)),lo=min(k.r,min(k.g,k.b)),st=smoothstep(.35,.65,(hi-lo)/max(hi,.02))*smoothstep(.02,.06,hi),l=dot(k,vec3(.3,.5,.2)); float sole=1.-smoothstep(.026,.034,vRest.y); vec3 up=uS1*clamp(l*2.1,0.,1.25); up=mix(up,uS2*(.45+hi*.9),st); up=mix(uS2*.35+.01,up,smoothstep(.02,.09,l+st)); diffuseColor.rgb=mix(up,uS3*clamp(l*2.1+.1,0.,1.1),sole*(1.-st)); }
+      f = f.replace('#include <map_fragment>', `#include <map_fragment>
+        ${kind === 'shoe' ? 'shoePaint(diffuseColor.rgb);' : ''}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46),uClay);`);
+      if (kind === 'shoe') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + SHOE_PAINT).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(nonPerturbedNormal,normal,gBump));');
     }
     if (kind === 'eye') { // whites and colour lifted, shaded by the lid, with the reflection of the lighting rig that makes an eye look alive
       f = f.replace('#include <map_fragment>', `#include <map_fragment>

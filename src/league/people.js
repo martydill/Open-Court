@@ -13,7 +13,7 @@ const bump = (p, k, n) => { p.a[k] = k === 'spd' ? +clamp(p.a.spd + n * SPD, 5.2
 // shift every rating together until the overall comes out at `want`
 export function tune(p, want) { for (let i = 0; i < 60; i++) { const d = Math.round(want) - rate(p); if (!d) break; for (const k of KEYS) bump(p, k, Math.sign(d)); } settle(p); }
 function settle(p) { if (p.a.jmp < 56) p.a.dunk = 0; else if (p.a.jmp > 74 && p.s > .97) p.a.dunk = 1; p.ovr = rate(p); }
-const PEAK = [[19, .20], [20, .24], [21, .27], [22, .29], [23, .30], [24, .34], [25, .38], [26, .42]], FADE = { 27: 0, 28: -.1, 29: -.35, 30: -.7, 31: -1.05, 32: -1.45, 33: -1.9, 34: -2.4, 35: -2.9, 36: -3.4, 37: -4, 38: -4.8, 39: -5.6 };
+const PEAK = [[19, .20], [20, .24], [21, .27], [22, .29], [23, .30], [24, .34], [25, .38], [26, .42]], FADE = { 27: .4, 28: .25, 29: 0, 30: -.4, 31: -.85, 32: -1.35, 33: -1.85, 34: -2.4, 35: -2.9, 36: -3.4, 37: -4, 38: -4.8, 39: -5.6 };
 export class People {
   constructor(L) { this.L = L; }
   get all() { return Object.values(this.L.s.players); }
