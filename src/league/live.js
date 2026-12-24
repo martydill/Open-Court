@@ -1,15 +1,18 @@
 // Between the league and the game on the floor: the two sides as the game wants them, and what a short game on the floor is worth in the books.
 import { play, side, blank } from './quick.js';
+import { called } from './staff.js';
 import { clamp } from '../math.js';
 const FULL = 2880; // seconds in 48 minutes
 // The club as it takes the floor tonight: men in the order starters by position, then the bench, with their ratings as they feel tonight.
 export function squadFor(L, t) {
-  const plan = L.rotation.of(t), men = [...plan.five, ...plan.bench].map(id => L.people.get(id)).slice(0, 13); return { ...L.clubs[t], coach: { ...L.clubs[t].coach, style: L.s.teams[t].style }, league: true, roster: men.map((p, i) => tonight(p, i < 5 ? plan.min[p.id] : 0)) };
+  const plan = L.rotation.of(t), men = [...plan.five, ...plan.bench].map(id => L.people.get(id)).slice(0, 13), boss = L.staff.bench(t), able = L.staff.floor(t); return { ...L.clubs[t], coach: { ...L.clubs[t].coach, ...(boss ? { name: called(boss), ...boss.look } : {}), style: L.s.teams[t].style }, league: true, roster: men.map(p => tonight(p, able)) };
 }
-function tonight(p) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.5, 1), a = { ...p.a }; if (d) for (const k in a) if (k !== 'dunk') a[k] = k === 'spd' ? a[k] + d * .02 : clamp(Math.round(a[k] + d), 25, 99); return { ...p, a, id: p.id }; }
+// able: what the coach adds to shooting and to defending
+const SHOOT = ['three', 'mid', 'fin'], GUARD = ['def', 'blk'];
+function tonight(p, able) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.5, 1), a = { ...p.a }; if (d) for (const k in a) if (k !== 'dunk') a[k] = k === 'spd' ? a[k] + d * .02 : clamp(Math.round(a[k] + d), 25, 99); for (const [i, l] of [SHOOT, GUARD].entries()) if (able[i]) for (const k of l) a[k] = clamp(a[k] + able[i], 25, 99); return { ...p, a, id: p.id }; }
 // both sides for the simulation
 export function sidesFor(L, g, live) {
-  const make = (t, i) => { const plan = L.rotation.of(t), men = Object.entries(plan.min).filter(([, m]) => m > 0).map(([id, min]) => { const p = L.people.get(id), k = plan.five.indexOf(p.id); return { p, min, slot: k < 0 ? null : k, ...(live ? live.lean[p.id] : null) }; }); return side(men, L.style(t), live ? live.edge * (i ? -1 : 1) : 0); }; return [make(g.h, 0), make(g.a, 1)];
+  const make = (t, i) => { const plan = L.rotation.of(t), men = Object.entries(plan.min).filter(([, m]) => m > 0).map(([id, min]) => { const p = L.people.get(id), k = plan.five.indexOf(p.id); return { p, min, slot: k < 0 ? null : k, ...(live ? live.lean[p.id] : null) }; }); return side(men, L.style(t), L.staff.edge(t, i ? g.h : g.a) + (live ? live.edge * (i ? -1 : 1) : 0)); }; return [make(g.h, 0), make(g.a, 1)];
 }
 export const simulate = (L, g, live) => play(...sidesFor(L, g, live), L.dice, { big: !!g.po });
 // live: { score: [home, away], box: { id: line }, len: seconds the whole game lasts, share: how much of it was played, 0 to 1 }.

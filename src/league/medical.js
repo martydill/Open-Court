@@ -6,7 +6,7 @@ const WORDS = [, , 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nin
 export const DTD = 6; // out for no longer than this: day to day
 export class Medical {
   constructor(L) { this.L = L; }
-  risk(p, min) { const age = this.L.people.age(p); return min * .0014 * (1.75 - p.dur / 96) * (1 + Math.max(0, age - 30) * .06) * (1 + p.tir / 130) * (p.inj ? 2.2 : 1); }
+  risk(p, min) { const age = this.L.people.age(p); return min * .0014 * (p.tid >= 0 ? this.L.staff.care(p.tid) : 1) * (1.75 - p.dur / 96) * (1 + Math.max(0, age - 30) * .06) * (1 + p.tir / 130) * (p.inj ? 2.2 : 1); }
   // after a game. Returns the injury, if any
   roll(p, min) { const { dice } = this.L; return dice.chance(this.risk(p, min)) ? this.hurt(p) : null; }
   draw(dice) { const k = dice.weighted(KINDS, x => x[1]), u = Math.pow(dice.next(), 1.5); return { name: k[0], days: Math.round(k[2] + (k[3] - k[2]) * u), cost: k[4] || 0 }; }
@@ -17,7 +17,7 @@ export class Medical {
   outFor({ days }) { return days <= DTD ? 'day to day' : days < 75 ? `out about ${Math.round(days / 7) > 1 ? `${WORDS[Math.round(days / 7)] || Math.round(days / 7)} weeks` : 'a week'}` : days < 240 ? `out about ${WORDS[Math.round(days / 30)]} months` : 'out for the season'; }
   // days go by
   pass(days) {
-    const { L } = this; for (const p of L.people.all) { if (p.tir) p.tir = Math.max(0, p.tir * (.74 - p.a.end * .0015) ** days - 2 * days); const j = p.inj; if (!j) continue; j.days -= days; if (j.days > 0) { const d = j.days <= DTD; if (d !== j.dtd) { j.dtd = d; if (p.tid >= 0) L.rotation.dirty(p.tid); } continue; } this.back(p); }
+    const { L } = this; for (const p of L.people.all) { if (p.tir) p.tir = Math.max(0, p.tir * (.74 - p.a.end * .0015) ** days - 2 * days); const j = p.inj; if (!j) continue; j.days -= days * (p.tid >= 0 ? L.staff.heal(p.tid) : 1); if (j.days > 0) { const d = j.days <= DTD; if (d !== j.dtd) { j.dtd = d; if (p.tid >= 0) L.rotation.dirty(p.tid); } continue; } this.back(p); }
   }
   back(p) { const { L } = this, j = p.inj; p.inj = null; if (p.tid >= 0) L.rotation.dirty(p.tid); if (j.cost) { const n = j.cost * L.dice.range(.3, 1) * clamp((L.people.age(p) - 15) / 13, .5, 1.5); L.people.harm(p, n); } if (p.tid === L.s.user && j.was > DTD) L.news('injury', `${p.first} ${p.name} is fit again.`, [p.tid], [p.id]); }
   // how much a night's minutes take out of him

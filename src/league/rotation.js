@@ -18,11 +18,11 @@ export class Rotation {
   fit(t) { return this.L.roster(t).filter(p => !p.inj || p.inj.dtd && p.inj.play); }
   // { five: ids by position, bench: ids in order, min: minutes by id }, always adding up to 240
   of(t, playoffs = this.L.s.phase === 'post') {
-    const { s } = this.L, team = s.teams[t], key = `${playoffs}`; let had = this.memo.get(t); if (!had || had.key !== key) this.memo.set(t, had = { key, plan: team.plan ? this.repair(t, team.plan) : this.auto(t, playoffs), day: null, tonight: null });
-    if (team.plan || playoffs) return had.plan; if (had.day !== s.day) { had.day = s.day; had.tonight = { ...had.plan, min: this.spare(had.plan.min) }; } return had.tonight; // the user's own minutes are left alone, and in the playoffs nobody is spared
+    const { L } = this, { s } = L, team = s.teams[t], key = `${playoffs}`; let had = this.memo.get(t); if (!had || had.key !== key) this.memo.set(t, had = { key, plan: team.plan ? this.repair(t, team.plan) : this.auto(t, playoffs), day: null, tonight: null });
+    if (team.plan || playoffs) return had.plan; if (had.day !== s.day) { had.day = s.day; had.tonight = { ...had.plan, min: this.spare(had.plan.min, L.staff.rest(t)) }; } return had.tonight; // the user's own minutes are left alone, and in the playoffs nobody is spared
   }
-  // A coach gives tired men less to do tonight, and the fresh ones make it up
-  spare(min) { return even(Object.fromEntries(Object.entries(min).map(([id, m]) => [id, m * (1 - ease(this.L.people.get(id)))]))); }
+  // A coach gives tired men less to do tonight, and the fresh ones make it up. rest: how much this one believes in it, 1 being usual
+  spare(min, rest = 1) { return even(Object.fromEntries(Object.entries(min).map(([id, m]) => [id, m * (1 - ease(this.L.people.get(id)) * rest)]))); }
   auto(t, playoffs) {
     const men = this.fit(t), value = p => p.ovr + (p.mor - 60) * .012, five = bestFive(men, value), by = id => men.find(p => p.id === id), first = five.slice().sort((a, b) => value(by(b)) - value(by(a))), table = playoffs ? PLAYOFF : MINUTES, min = {}, bench = []; let rest = men.filter(p => !five.includes(p.id));
     // the bench: the best men, but not three in a row for the same place

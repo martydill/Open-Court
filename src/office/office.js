@@ -13,12 +13,13 @@ import { home } from './home.js';
 import { roster, rotation } from './squad.js';
 import { sheet } from './player.js';
 import { schedule, standings, boxScore } from './season.js';
+import { staff } from './staff.js';
 import { trade } from './trade.js';
 import { market, negotiate } from './market.js';
 import { draft } from './draft.js';
 import { world, club } from './world.js';
 import { finance, settings } from './finance.js';
-const PAGES = [['home', 'Home', home], ['roster', 'Roster', roster], ['rotation', 'Rotation', rotation], ['schedule', 'Schedule', schedule], ['standings', 'Standings', standings], ['trade', 'Trades', trade], ['market', 'Free agents', market], ['draft', 'Draft', draft], ['world', 'League', world], ['finance', 'Finances', finance], ['settings', 'Settings', settings]];
+const PAGES = [['home', 'Home', home], ['roster', 'Roster', roster], ['rotation', 'Rotation', rotation], ['staff', 'Staff', staff], ['schedule', 'Schedule', schedule], ['standings', 'Standings', standings], ['trade', 'Trades', trade], ['market', 'Free agents', market], ['draft', 'Draft', draft], ['world', 'League', world], ['finance', 'Finances', finance], ['settings', 'Settings', settings]];
 const STAGE = { pre: 'Training camp', reg: 'Regular season', post: 'Playoffs', end: 'Season review', draft: 'Draft', opts: 'Contract options', fa: 'Free agency' };
 const LOOK_FOR = { injury: 'stopInjury', offer: 'stopOffer' }; // what the user may choose not to be stopped for
 export class Office {
@@ -58,7 +59,7 @@ export class Office {
   // what this page remembers between drawings
   state(page = this.page) { return this.view[page] ||= {}; }
   draw() {
-    const { L, app } = this; if (!L) return; const { s } = L, t = TEAMS[s.user], team = L.mine, main = this.root.querySelector('.main'), top = main && this.drawn === this.page ? main.scrollTop : 0, across = this.root.querySelector('nav')?.scrollLeft || 0, waiting = { trade: s.offers.length, market: L.market.agents().filter(p => p.sheet).length, home: 0 }; app.portraits.forget(); const page = PAGES.find(p => p[0] === this.page), conf = L.standing(t.conf).findIndex(x => x.id === s.user) + 1; if (s.fired) { this.root.replaceChildren(this.dismissed()); return; }
+    const { L, app } = this; if (!L) return; const { s } = L, t = TEAMS[s.user], team = L.mine, main = this.root.querySelector('.main'), top = main && this.drawn === this.page ? main.scrollTop : 0, across = this.root.querySelector('nav')?.scrollLeft || 0, waiting = { trade: s.offers.length, market: L.market.agents().filter(p => p.sheet).length, staff: L.staff.empty(s.user).length }; app.portraits.forget(); const page = PAGES.find(p => p[0] === this.page), conf = L.standing(t.conf).findIndex(x => x.id === s.user) + 1; if (s.fired) { this.root.replaceChildren(this.dismissed()); return; }
     this.root.replaceChildren(h('div', { class: 'desk', ...tint(t) }, h('aside', { class: 'side' }, h('div', { class: 'who' }, logo(t, 58), h('div', null, h('small', null, t.city), h('b', null, t.nick), h('span', null, `${team.w}-${team.l}${team.w + team.l ? `. ${conf}${nth(conf)} place` : ''}`))), h('nav', { 'aria-label': 'Office' }, PAGES.map(([id, name]) => h('button', { type: 'button', 'aria-current': id === this.page ? 'page' : null, onclick: () => this.go(id) }, name, waiting[id] ? h('i', null, String(waiting[id])) : null)))),
       h('div', { class: 'body' }, h('header', { class: 'top' }, h('div', null, h('b', null, fullDate(L.now())), h('span', null, `${seasonName(s.season)}. ${STAGE[s.phase]}`)), h('div', { class: 'acts' }, this.actions())), h('main', { class: 'main' }, page[2](this, L)))));
     this.root.querySelector('.main').scrollTop = top; this.root.querySelector('nav').scrollLeft = across; this.drawn = this.page; if (!top) this.root.querySelector('nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
