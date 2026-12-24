@@ -89,14 +89,16 @@ export const SKIN_FRAG = `
   float k=mix(.25,1.,bare)*smoothstep(.92,1.12,eye)*smoothstep(.95,1.2,lips)*smoothstep(.9,1.2,nose)*(1.-smoothstep(.36,.44,a.x))*c.x*c.y;
   vec2 n=(b.xy*2.-1.)*uGain.x; if(k>.001) n-=vec2(height(p+e)-height(p-e),height(p+e.yx)-height(p-e.yx))/(2.*e.x)*k; float l=length(n); if(l>.96) n*=.96/l;
   gl_FragColor=vec4(n*.5+.5,b.b*mix(1.,uGain.y,k),1.); }`;
+// Sitting down. uSeat: the middle of the chair (x), the top of its cushion (y), and how far he is in it (z, 0 to 1). The chairs face -x. Shorts gather under the thigh, and nothing sinks into the cushion or hangs far over its edge.
+const SEAT_PARS = 'uniform vec3 uSeat;', SEATED = `if(uSeat.z>0.){ float f=uSeat.x-transformed.x; transformed.y=mix(transformed.y,max(transformed.y,uSeat.y+.003-.035*smoothstep(.20,.30,f)),uSeat.z*(1.-smoothstep(.42,.50,f))*smoothstep(.57,.61,position.y)); }`;
 export function patchSurface(m, kind, u) {
   const CL0 = u.CL0, head = kind === 'head', uni = kind === 'uniform'; delete u.CL0; if (head) kind = 'skin';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute float aAO; uniform float uFat; varying float vAO; varying vec3 vRest; ${kind === 'skin' ? WEAR : ''} ${kind === 'skin' && !head ? 'attribute float aUn; varying float vUn;' : ''} ${head ? 'uniform sampler2D tEx; uniform int uEx;' : ''} ${uni ? 'varying float vFold;' : ''} ${kind === 'uniform' ? 'attribute float aEdge; varying float vEdge; uniform float uCut,uTrW;' : ''}`)
+      ${uni || kind === 'skin' ? SEAT_PARS : ''} attribute float aAO; uniform float uFat; varying float vAO; varying vec3 vRest; ${kind === 'skin' ? WEAR : ''} ${kind === 'skin' && !head ? 'attribute float aUn; varying float vUn;' : ''} ${head ? 'uniform sampler2D tEx; uniform int uEx;' : ''} ${uni ? 'varying float vFold;' : ''} ${kind === 'uniform' ? 'attribute float aEdge; varying float vEdge; uniform float uCut,uTrW;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vAO=aAO; vRest=position; transformed+=objectNormal*uFat*(1.-smoothstep(1.50,1.66,position.y)); ${kind === 'uniform' ? 'vEdge=aEdge*.08; transformed+=objectNormal*(.0028+(aEdge>.99&&uCut==0.?(uTrW<.02?.016:.0085)*smoothstep(.925,.95,uv.y):0.));' : ''}`);
+      vAO=aAO; vRest=position; transformed+=objectNormal*uFat*(1.-smoothstep(1.50,1.66,position.y)); ${kind === 'uniform' ? 'vEdge=aEdge*.08; if(uCut==0.&&uSeat.z>0.){ float z=min(position.z,-.015); float k=uSeat.z*smoothstep(.98,.82,position.y); transformed.z+=(-.015-z)*.66*k; float x=abs(position.x); transformed.x+=sign(position.x)*max(0.,.10-x)*.35*k*smoothstep(.004,.02,x)*smoothstep(.82,.76,position.y); } transformed+=objectNormal*(.0028+(aEdge>.99&&uCut==0.?(uTrW<.02?.016:.0085)*smoothstep(.925,.95,uv.y):0.));' : ''}`);
     if (head) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       vec3 exP=vec3(0.); if(uEx>0&&position.y>1.60&&position.z>.0){ int bw=textureSize(boneTexture,0).x; for(int i=0;i<uEx;i++){ int j=${CL0 - 4}+i/4; float w=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; if(w>.004){ ivec2 q=ivec2(gl_VertexID%2048,gl_VertexID/2048+i*6); exP+=w*texelFetch(tEx,q,0).xyz; objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz; } } objectNormal=normalize(objectNormal); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -106,12 +108,14 @@ export function patchSurface(m, kind, u) {
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth
       .replace('#include <project_vertex>', `#include <project_vertex>
       { float k=aUn; vUn=aUn; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,.045*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
+    if (uni || kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+      ${SEATED}`);
     if (uni) s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
       #define CL0 ${CL0}
       ${CLOTH}`).replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
       vec3 clO=vec3(0.); vFold=0.; if(aCl.x>.5&&aCl.z*aCl.w>.01){ vec3 n0=normalize(objectNormal),up=normalize((skinMatrix*vec4(0.,1.,0.,0.)).xyz),e=normalize(cross(n0,up)); const float eT=.018,eV=.14; float th=aCl.y,v=aCl.z,leg=aCl.x>2.5?0.:1.,R=6.28318*mix(.150,.108,leg),L=mix(.18,.19,leg);
        vec3 d0=clD(th,v); float s=dot(d0,e)*46.,f0=clF(th,v,s); vec3 dT=clD(th+eT,v)-d0+n0*(clF(th+eT,v,s)-f0),dV=clD(th,v+eV)-d0+n0*(clF(th,v+eV,s)-f0);
-       vec3 tT=e*R+dT/eT*aCl.w,tU=up*L-dV/eV*aCl.w; vec3 b=cross(up,e); vec3 nn=normalize(cross(tU,tT)); objectNormal=normalize(n0+(nn-b)); clO=(d0+n0*f0)*aCl.w; vFold=f0/.0068*leg*aCl.w; }`)
+       vec3 tT=e*R+dT/eT*aCl.w,tU=up*L-dV/eV*aCl.w; vec3 b=cross(up,e); vec3 nn=normalize(cross(tU,tT)); objectNormal=normalize(n0+(nn-b)); clO=(d0+n0*f0)*aCl.w; if(leg>.5) clO*=1.-.8*uSeat.z*smoothstep(.02,-.05,position.z); vFold=f0/.0068*leg*aCl.w; }`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed+=clO;`);
     let f = s.fragmentShader;
@@ -171,6 +175,31 @@ export function patchSurface(m, kind, u) {
   };
   m.customProgramCacheKey = () => 'surf-' + kind + (head ? 'h' : '');
   return m;
+}
+// A shooting shirt or a towel: skin and jersey pushed outward by aOff and trimmed where the garment ends. Places are measured on the body at rest.
+export function patchShell(m, kind, u) {
+  const towel = kind === 'towel';
+  // how far inside the towel a point is, in metres: two ends down the chest joined behind the neck
+  // (three has turned objectNormal with the bones by the time begin_vertex runs, so the push outward uses the plain normal)
+  const SHAPE = `float inside(vec3 p){ float ax=abs(p.x),a=.043-abs(ax-mix(.112,.098,smoothstep(1.3,1.6,p.y))-.012*step(p.x,0.)); a=min(a,(p.y-(p.x>0.?uLong:uLong+.055))); a=min(a,p.z+.075); float b=min(.052-abs(p.y-1.632),min(.150-ax,-.035-p.z)); return max(a,b); }`;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute float aAO,aOff; varying float vAO; varying vec3 vRest,vRn; uniform float ${towel ? 'uLong' : 'uSleeve'}; ${towel ? SHAPE : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vAO=aAO; vRest=position; vRn=normal; ${towel ? 'transformed+=normal*(aOff+.004+.011*smoothstep(0.,.022,inside(position)))+vec3(0.,0.,.004*sin(position.y*70.)*step(0.,position.z));' : 'transformed+=normal*(aOff+.006*smoothstep(.05,.0,abs(uSleeve-dot(vec3(abs(position.x),position.yz)-vec3(.2335,1.598,-.027),vec3(.694,-.704,.153))))*step(uSleeve,.4)*step(.25,abs(position.x)));'}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying float vAO; varying vec3 vRest,vRn; uniform vec3 uRim,uCol,uTrim; uniform float uClay; uniform sampler2D tWr; ${towel ? `uniform float uLong; ${SHAPE}` : 'uniform float uSleeve; uniform sampler2D tPrint;'} ${NOISE}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 p=vRest; ${towel ? `float d=inside(p); if(d<0.) discard; vec3 k=uCol; float e=p.y-(p.x>0.?uLong:uLong+.055); if(p.z>0.) k=mix(k,uTrim,step(.022,e)*step(e,.034)+step(.040,e)*step(e,.066)); k*=.82+.30*vn(p.xy*vec2(620.,620.))*vn(p.zy*410.+7.)+.06; k*=mix(.62,1.,smoothstep(0.,.008,d));`
+    : `float t=dot(vec3(abs(p.x),p.yz)-vec3(.2335,1.598,-.027),vec3(.694,-.704,.153)),neck=length((p-vec3(0.,1.690,-.030))*vec3(.96,1.,1.))-.112; bool arm=abs(p.x)>.25; if(arm&&t>uSleeve||neck<0.||p.y<1.052) discard; vec3 k=uCol*(.93+.10*vn(p.xy*900.)); float hem=max(step(neck,.016),max(arm?step(uSleeve-.014,t):0.,step(p.y,1.066))); k=mix(k,uTrim,step(neck,.013)); k*=1.-.22*hem*step(.013,neck); bool back=p.z<-.02; vec2 q=vec2(back?-p.x:p.x,p.y-1.20)/vec2(.42,.42)+vec2(.5,0.); if(abs(vRn.z)>.15&&q.x>.02&&q.x<.98&&q.y>.02&&q.y<.98){ vec4 b=texture2D(tPrint,vec2(q.x*.5+(back?.5:0.),q.y)); k=mix(k,b.rgb,b.a*step(.25,abs(vRn.z))); }`}
+       if(!gl_FrontFacing) k*=.45; diffuseColor.rgb=mix(k,vec3(.46),uClay); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 c=vec2(atan(vRest.x,vRest.z+.02)*.55,vRest.y*1.9); vec3 a=texture2D(tWr,c*1.25).xyz*2.-1.,b=texture2D(tWr,c.yx*2.6+.3).xyz*2.-1.; vec3 t=normalize(dFdx(-vViewPosition)),w=normalize(cross(normal,t)); normal=normalize(normal+(t*(a.x*.62+b.x*.22)+w*(a.y*.62+b.y*.22))*${towel ? '.55' : '.8'}); }`)
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.55,1.,vAO); reflectedLight.indirectSpecular*=.6*vAO;')
+      .replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.85+.045', 'vAO') + '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'shell-' + kind; return m;
 }
 let THREE_CHUNK; export const setChunks = c => { THREE_CHUNK = c; c.shadowmap_pars_fragment += SOFT_SHADOW; };
 
