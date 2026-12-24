@@ -2,6 +2,7 @@
 import { clamp, sm, mix, hyp } from '../math.js';
 import { CT } from './court.js';
 import { curve } from '../animation/dunks.js';
+import { MOVES } from '../animation/moves.js';
 // release, floor and catch within one bounce; hand pitch (fingers up is positive) and how far the ball sits off the palm and along the fingers
 const PHR = .27, PHF = .44, PHC = .66, PITCH = [[0, .22, .142, .10], [.12, .02, .142, .105], [.21, -.38, .132, .125], [.27, -.80, .105, .16], [.36, -1.02, .10, .16], [.52, -.42, .115, .145], [.66, .02, .125, .13], [.78, .25, .142, .105], [1, .22, .142, .10]];
 export class Dribble {
@@ -17,10 +18,10 @@ export class Dribble {
   // `at` puts the ball at a spot measured from the player: to his left, up, in front
   step(p, dt, at) {
     const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; this.settle(p, dt); if (p.sp) { this.spin(p, at); return; }
-    const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (p.cr) this.cross(p, v, here, at); else this.bounce(p, dt, v, at);
+    const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (p.cr && MOVES[p.cr.k || 'cross'].clip) this.captured(p, v, here, at); else if (p.cr) this.cross(p, v, here, at); else this.bounce(p, dt, v, at);
   }
   // how low he is, and how fancy this stretch of dribbling
-  settle(p, dt) { const A = p.A, P = p.rig.P, C = p.rig.L.C, h = (P[C['L Thigh'] * 3 + 1] + P[C['R Thigh'] * 3 + 1]) / 2 / p.s; A.hip += (clamp(h, .72, 1.05) - A.hip) * (1 - Math.exp(-dt * 5)); A.dv += (A.dvT - A.dv) * (1 - Math.exp(-dt * 4)); }
+  settle(p, dt) { const A = p.A, P = p.rig.P, C = p.rig.L.C, h = (P[C['L Thigh'] * 3 + 1] + P[C['R Thigh'] * 3 + 1]) / 2 / p.s; A.hy = h; A.hip += (clamp(h, .72, 1.05) - A.hip) * (1 - Math.exp(-dt * 5)); A.dv += (A.dvT - A.dv) * (1 - Math.exp(-dt * 4)); }
   local(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z; return [c * x - s * z, b.y, s * x + c * z]; }
   // the free flight between hands: leaves R at u0, meets the floor at uf and reaches T at u1; per is the seconds in one unit of u
   flight(R, T, u, u0, uf, u1, per) {
@@ -39,6 +40,16 @@ export class Dribble {
     if (q.pu != null && q.pu < UF && u >= UF) this.G.emit('bounce', { v: 4, x: p.x }); q.pu = u; at(B[0], B[1], B[2]);
     const g = u < .48 ? q.a : q.b, push = g === q.a, e = push ? mix(-.15, -.75, sm(.05, U0, u)) : mix(-.35, .10, sm(.5, .9, u)), tx = push ? q.b * .55 : -q.b * .35, l = Math.hypot(tx, 1), f = [tx / l * Math.cos(e), Math.sin(e), Math.cos(e) / l], n = [tx / l * Math.sin(e) + (push ? q.b * .55 : 0), -Math.cos(e), Math.sin(e) / l], nl = Math.hypot(...n); for (let m = 0; m < 3; m++) n[m] /= nl;
     const touch = u < U0 || u > U1, Q = touch ? B : push ? R : T, off = touch ? .142 : .19; D.i = g > 0 ? 0 : 1; D.w = [0, 1, 2].map(m => Q[m] - n[m] * off - f[m] * .10); D.f = f; D.n = n; D.touch = touch; p.drp = PHC + (u > U1 ? (u - U1) * .3 : 0); p.A.ds = 1;
+  }
+  // a change of hands that comes from a clip, which has the ball and the hands as well as the body. Clips go from right to left.
+  captured(p, v, here, at) {
+    const G = this.G, L = G.L, q = p.cr, D = p.dw, S = p.s, clip = MOVES[q.k].clip + (q.a < 0 ? '' : '~'), C = L.clips[clip], t = clamp(q.t / q.d, 0, 1) * C.dur, tall = clamp(p.A.hy / L.root(clip, t, [0, 0, 0])[1], .85, 1.25), last = C.hold[1][1]; if (!q.s) q.s = here;
+    const place = t => { const r = L.root(clip, t, [0, 0, 0]), b = L.ballAt(clip, t, [0, 0, 0]); return [(b[0] - r[0]) * S, CT.B + (b[1] - CT.B) * S * tall, (b[2] - r[2]) * S]; }; // he may stand taller than the man in the clip
+    let B = place(t); const k = 1 - sm(0, .16, t); if (k > 0) B = B.map((x, m) => mix(x, q.s[m], k)); // from where the ball was
+    const hold = (t, B, i) => { const { f, n } = L.grip(clip, t, i); D.i = i; D.f = f; D.n = n; D.w = B.map((x, m) => x - n[m] * .142 - f[m] * .085); }; // the hand under the ball at B
+    const [[from, , off], [to, on]] = C.hold, side = s => s === 'L' ? 0 : 1, down = (off + on) / 2; D.touch = t <= off || t >= on; p.A.ds = 1; if (t >= down) p.sd = q.b; if ((q.pt ?? 0) < down && t >= down) G.emit('bounce', { v: 4, x: p.x }); q.pt = t;
+    if (t <= off) hold(t, B, side(from)); else if (t >= on) hold(t, B, side(to)); else if (t > down) hold(on, place(on), side(to)); else D.w = null; // the other hand goes to where the ball will come up
+    if (t > last) { const u = (t - last) / (C.dur - last), e = sm(.2, 1, u), o = this.hand(p, p.drp = PHC + u * .22, v, {}), blend = (x, y) => x.map((a, m) => mix(a, y[m], e)); B = blend(B, o.b); D.w = blend(D.w, o.w); D.f = blend(D.f, o.f); D.n = blend(D.n, o.n); } at(B[0], B[1], B[2]); // and on into the next bounce
   }
   bounce(p, dt, v, at) {
     const G = this.G, A = p.A, D = p.dw, per = v > 2 ? clamp(.80 - v * .032, .56, .74) : mix(.84, .60, A.gk), was = p.drp, u = p.drp = (was + dt / per) % 1; if (u < was && (!A.dn || --A.dn <= 0)) { A.dvT = G.acting.r(); A.dn = 1 + Math.floor(G.acting.r() * 3); }

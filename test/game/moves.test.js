@@ -1,7 +1,7 @@
 // Dribble moves, and the pick and roll.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { empty, put, run, until, events, rolls, HOOP, DT, dist } from '../helpers.js';
+import { empty, put, run, until, events, rolls, HOOP, DT, CT, dist } from '../helpers.js';
 
 const handler = (o = {}, z = 5) => { const G = empty(o), p = put(G.p[0], 0, z); G.poss = 0; G.give(p, 'drib'); G.rnd = () => .99; G.ev.length = 0; return [G, p]; };
 const rate = (p, a) => { p.a = { ...p.a, ...a }; };
@@ -24,6 +24,23 @@ describe('dribble moves', () => {
   });
   test('a move from a held ball starts the dribble', () => { const [G, p] = handler(); G.ball.st = 'hold'; G.moves.hesitate(p); assert.equal(G.ball.st, 'drib'); });
   test('shooting or losing the ball cancels the move', () => { const [G, p] = handler(); G.moves.hesitate(p); G.give(G.p[1]); G.movement.step(p, DT); assert.equal(p.hs, null); });
+});
+
+describe('behind the back', () => {
+  const back = (sd = -1, o = {}) => { const [G, p] = handler({ user: true }, -8); put(p, 0, -8, { yaw: 0, sd }); rate(p, { han: 90, mid: 80, ...o }); G.controls.stick = { x: 0, z: .6, sprint: false }; run(G, .8); p.sd = sd; G.controls.stick.sprint = true; G.moves.cross(p); G.ev.length = 0; return [G, p]; };
+  test('sprinting, a good handler goes behind his back; a poor one crosses over', () => { assert.equal(back()[1].cr.k, 'behind'); assert.equal(back(-1, { han: 60 })[1].cr.k, 'cross'); });
+  test('the ball leaves one hand, bounces behind him and comes up in the other', () => {
+    for (const sd of [-1, 1]) {
+      const [G, p] = back(sd), lat = () => Math.cos(p.yaw) * (G.ball.x - p.x) - Math.sin(p.yaw) * (G.ball.z - p.z), ahead = () => Math.sin(p.yaw) * (G.ball.x - p.x) + Math.cos(p.yaw) * (G.ball.z - p.z); let behind = 9, lo = 9, far = 0, was = null;
+      until(G, () => !p.cr, 1, () => { behind = Math.min(behind, ahead()); lo = Math.min(lo, G.ball.y); far = Math.max(far, dist(G.ball, p)); const b = [G.ball.x, G.ball.y, G.ball.z]; if (was) assert.ok(Math.hypot(...b.map((v, i) => v - was[i])) < .3, `the ball jumps at ${p.cr?.t}`); was = b; });
+      assert.ok(behind < -.15, `never behind him: ${behind}`); assert.ok(lo < .25 && lo >= CT.B - 1e-9, `lowest ${lo}`); assert.ok(far < 1.2); assert.equal(events(G, 'bounce').length, 1); assert.equal(p.sd, -sd); assert.ok(lat() * -sd > 0, 'on the new side');
+    }
+  });
+  test('the hand is on the ball before it goes and once it has come round', () => { const [G, p] = back(); let n = 0; until(G, () => !p.cr, 1, () => { if (!p.cr || !p.dw.touch || p.cr.t < .15) return; n++; const h = p.rig.bone(p.dw.i ? 'R Hand' : 'L Hand', [0, 0, 0]), d = Math.hypot(h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z); assert.ok(d < .27, `${d.toFixed(2)} m at ${p.cr.t.toFixed(2)} s`); }); assert.ok(n > 10); });
+  test('a shot asked for while the ball is behind him waits until he has it', () => { const [G, p] = back(); run(G, .3); assert.ok(G.moves.busy(p)); G.controls.press('shoot'); assert.equal(p.act, null); until(G, () => p.act, .5); assert.equal(G.controls.hold, p.act); assert.equal(p.act.let, null); });
+  test('and if he has let go by then, it is timed by how long he held it', () => { const [G, p] = back(); run(G, .1); G.controls.press('shoot'); run(G, .2); G.controls.release('shoot'); until(G, () => p.act, .6); assert.equal(G.controls.hold, null); assert.ok(p.act.let > .15 && p.act.let < .3, `${p.act.let}`); });
+  test('a pass waits too, and is forgotten if he loses the ball first', () => { let [G, p] = back(); run(G, .3); G.controls.press('pass'); assert.equal(p.act, null); until(G, () => p.act?.name === 'pass', .5);[G, p] = back(); run(G, .3); G.controls.press('pass'); G.give(G.p[7]); run(G, .6); assert.equal(G.controls.later, null); assert.equal(p.act, null); });
+  test('the computer waits as well', () => { const [G, p] = back(); G.ctrl = G.p[1]; let asked = 0; G.offense.decide = q => { if (q === p) asked++; }; p.think = -1; run(G, .1); asked = 0; until(G, () => !G.moves.busy(p), 1, () => { p.think = -1; if (G.moves.busy(p)) assert.equal(asked, 0); }); });
 });
 
 describe('trick reads the stick', () => {

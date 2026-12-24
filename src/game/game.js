@@ -96,7 +96,7 @@ export class Game {
     if (this.o.solo) this.practice.step(dt); else if (live && !this.over) this.runClocks(dt);
     if (this.phase === 'dead' && (this.pt -= dt) <= 0 && this.next) this.resume(); if (this.phase === 'made' && (this.pt += dt) > 5) this.inbounds.setup(this.poss, this.inbounds.spot(2.3, this.hoop(1 - this.poss) * 1.1), 24);
     this.breaks(); this.bench.rest(dt); if (this.phase === 'ft') this.freeThrows.step(dt); if (this.fouls.pending) this.fouls.settle();
-    for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.poseAll(dt); this.controls.showMeter();
+    this.controls.step(); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.poseAll(dt); this.controls.showMeter();
   }
   runClocks(dt) {
     const b = this.ball, was = this.clock; if (this.phase === 'live' && !(b.shot && b.shot.ft)) this.clock = Math.max(0, this.clock - dt); if (was > 0 && this.clock <= 0) this.emit('buzzer');
