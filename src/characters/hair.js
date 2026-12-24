@@ -84,10 +84,12 @@ export function patchHair(m, u, type) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 aT; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore; uniform vec3 uBend;`)
+      attribute vec3 aT; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore,uBand; uniform vec3 uBend;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       // the outermost shell is drawn first, so what it covers costs little; the last one lies on the scalp
-      { float i=float(gl_InstanceID); vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=position; vec3 off=aT*vS+normal*.0008; vQ=position+off; transformed+=off+uBend*vS*vS*vL*18.;`);
+      { float i=float(gl_InstanceID); vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=position; vec3 off=aT*vS;
+      // a headband presses it flat, and it springs back up on either side
+      if(uBand>.5){ float t=position.y-.126*(position.z-.02),k=mix(.10,1.,smoothstep(-.002,.012+vL*.5,max(1.919-t,t-1.955))); off*=k; vL*=k; } off+=normal*.0008; vQ=position+off; transformed+=off+uBend*vS*vS*vL*18.;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uClay,uSkin,uBand,uFair,uCore; uniform vec3 uCol,uRim,uScalp; uniform float uBleach,uDark; uniform sampler2D tHead; uniform mat3 normalMatrix; ${NOISE}
       float mid=0.,strand=.5,open=1.; vec3 hairT=vec3(0.);
@@ -104,7 +106,7 @@ export function patchHair(m, u, type) {
       vec3 P=vRest; float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens=0.,th=0.,tone=1.,row=1.,s=max(0.,(vS-uCore)/(1.-uCore));
       { ${FIELD[type]} }
       // the hairline follows the one painted on the head
-      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)); float hm=vM*max(max(pt,smoothstep(1.955,1.985,P.y)),smoothstep(-.02,.03,-P.z)*smoothstep(1.830,1.865,P.y)); /* the crown and the back of the head always have hair, however faint the paint */ if(vS>.01) hm=max(hm,smoothstep(.0025,.0070,vL*vS)); /* hair that stands clear of the skin is never cut short */ if(uBand>.5) hm*=1.-smoothstep(1.912,1.918,P.y-.126*(P.z-.02))*(1.-smoothstep(1.955,1.961,P.y-.126*(P.z-.02)));
+      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)); float hm=vM*max(max(pt,smoothstep(1.955,1.985,P.y)),smoothstep(-.02,.03,-P.z)*smoothstep(1.830,1.865,P.y)); /* the crown and the back of the head always have hair, however faint the paint */ if(vS>.01) hm=max(hm,smoothstep(.0025,.0070,vL*vS)); /* hair that stands clear of the skin is never cut short */ if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
       // it thins out and gets shorter towards the edge
       float ed=vn3(P*vec3(1500.,420.,1500.))*.65+vn3(P*vec3(2900.,800.,2900.))*.35,aw=max(.06,min(fw*40.,.30)),edge=mix(smoothstep(ed*.60+.05,ed*.60+.65,hm),smoothstep(.25,.60,hm),far);
       th+=(1.-smoothstep(.05,.80,hm))*.85; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far)*${type === 'braids' ? 'mix(.55,1.,row)' : '1.'}:max(smoothstep(th-aw,th+aw,dens),${type === 'braids' ? '0.' : 'step(s,.001)*smoothstep(.45,.75,hm)'})*edge*smoothstep(vS*.45-.08,vS*.45+.15,hm);
