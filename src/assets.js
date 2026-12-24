@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { $ } from './dom.js';
 import { clamp } from './math.js';
 import { fanData } from './venue/fans.js';
-const TOTAL = Math.min(screen.width, screen.height) < 600 ? 7.4e6 : 11.7e6; let got = 0; // phones do without the close-up faces
+const TOTAL = Math.min(screen.width, screen.height) < 600 ? 7.4e6 : 9.6e6; let got = 0; // phones do without the close-up faces
 function progress(n) { got += n; const b = $('bar'); if (b) b.style.transform = `scaleX(${clamp(got / TOTAL, 0, 1)})`; }
 // the built page carries its assets as data: URLs, in elements named by path
 const source = u => document.getElementById(u)?.textContent ?? u;
