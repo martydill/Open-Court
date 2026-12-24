@@ -1,0 +1,20 @@
+// Dunk choreography. The legs and take-off are captured; the ball path, palm, body lean, leg shape, spin and hang are drawn here.
+// Times are seconds in the base clip. Ball keys are measured from the middle of the shoulders, in metres:
+// [time, out toward the dunking hand, up, forward, palm angle (0 forward, -90 down, -180 back, -270 up)]
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+export const DUNKS = {
+  one: { rel: .93, say: n => `${n} throws it down`, ball: [[.58, .08, .10, .36, -40], [.73, .18, .46, .18, -20], [.84, .19, .58, -.02, -10]], lean: [[.55, 0], [.80, -.14], [.95, .20], [1.3, 0]], legs: [[.6, 0, 0], [.80, -.1, .75], [.98, .25, .45], [1.28, 0, 0]] },
+  two: { rel: .93, two: 1, say: n => `${n} with two hands`, ball: [[.58, 0, .12, .36, -30], [.72, 0, .50, .16, -20], [.83, 0, .56, -.12, -10]], lean: [[.55, 0], [.82, -.28], [.95, .30], [1.3, 0]], legs: [[.6, 0, 0], [.82, -.15, .95], [.97, .45, .55], [1.28, 0, 0]] },
+  tomahawk: { rel: .96, say: n => `Tomahawk by ${n}`, ball: [[.54, .08, .02, .36, 0], [.67, .18, .40, .16, 0], [.78, .17, .40, -.15, 0], [.86, .17, .44, -.17, -5]], lean: [[.5, 0], [.68, -.20], [.84, -.44], [.97, .38], [1.16, .16], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.35, 1.25], [.98, .55, .60], [1.28, 0, 0]] },
+  windmill: { rel: .98, gather: .40, say: n => `Windmill by ${n}`, ball: [[.42, .16, -.26, .34, -60], [.54, .34, -.50, .04, -165], [.65, .36, -.28, -.32, -255], [.76, .30, .18, -.36, -310], [.87, .20, .58, -.08, -362]], lean: [[.42, .08], [.65, -.12], [.82, -.28], [.98, .30], [1.34, 0]], legs: [[.6, 0, 0], [.80, .20, 1.0], [.99, .40, .50], [1.28, 0, 0]] },
+  reverse: { rel: .95, two: 1, stand: .56, spin: [.56, .90], say: n => `Reverse dunk by ${n}`, ball: [[.58, 0, .08, .36, -20], [.74, 0, .46, .24, -50], [.86, 0, .60, .02, -90]], lean: [[.55, 0], [.80, -.12], [.96, -.42], [1.12, -.20], [1.34, 0]], legs: [[.6, 0, 0], [.80, .35, 1.05], [.98, .10, .60], [1.28, 0, 0]] },
+  double: { rel: 1.0, two: 1, say: n => `Double clutch by ${n}`, ball: [[.56, 0, .28, .36, -20], [.67, 0, .50, .26, -10], [.79, 0, -.16, .40, -40], [.90, 0, .44, .28, -20]], lean: [[.55, 0], [.67, -.18], [.80, .34], [.91, -.04], [1.01, .26], [1.34, 0]], legs: [[.6, 0, 0], [.80, 1.05, 1.55], [.95, .30, .85], [1.05, .30, .45], [1.30, 0, 0]] },
+  stand: { base: 'shot', rel: .70, two: 1, t0: .04, air: .66, off: .41, land: .965, end: 1.2, arc: [.40, .99], say: n => `${n} with the power dunk`, ball: [[.06, 0, -.28, .36, 0], [.30, 0, -.20, .38, 0], [.45, 0, .40, .32, -10], [.58, 0, .58, -.02, -10]], lean: [[0, 0], [.25, .16], [.56, -.20], [.71, .28], [.95, 0]], legs: [[.4, 0, 0], [.58, -.05, .80], [.74, .35, .45], [.93, 0, 0]] }
+};
+// smooth curve through keys, component i
+export function curve(K, t, i) { const n = K.length; if (t <= K[0][0]) return K[0][i]; if (t >= K[n - 1][0]) return K[n - 1][i]; let k = 0; while (t > K[k + 1][0]) k++; const a = K[k], b = K[k + 1], h = b[0] - a[0], u = (t - a[0]) / h, tan = j => j <= 0 || j >= n - 1 ? 0 : (K[j + 1][i] - K[j - 1][i]) / (K[j + 1][0] - K[j - 1][0]), m0 = tan(k) * h, m1 = tan(k + 1) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[i] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[i] + (u3 - u2) * m1; }
+// which dunk fits: free = metres to the nearest defender, d = distance out, big = post player
+export function chooseDunk(r, { free, d, big, stand, last, front }) {
+  if (stand) return 'stand'; const w = free < 1.35 ? { two: 4, one: 3, double: 2 } : free < 2.5 ? { one: 3, two: 3, tomahawk: 2.4, double: 2.2, reverse: .6 } : { tomahawk: 3, windmill: 3, reverse: 2.4, double: 1.8, two: 1.4, one: .8 };
+  if (d < 2.7) delete w.windmill; if (d < 2.2) { delete w.reverse; delete w.double; } if (big) { if (w.two) w.two *= 1.8; if (w.windmill) w.windmill *= .5; if (w.reverse) w.reverse *= .6; } if (w[last]) w[last] *= .08; let t = 0; for (const k in w) t += w[k]; let x = r() * t; for (const k in w) if ((x -= w[k]) <= 0) return k; return 'two';
+}
