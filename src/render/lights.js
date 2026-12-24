@@ -1,11 +1,12 @@
 // The three lamps: a warm key, a cool one from behind, and a fill.
 import * as THREE from 'three';
 import { lin } from '../game/league.js';
+const SOFT = .035; // metres a shadow's edge spreads for each metre between a thing and its shadow
 const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.userData.o = new THREE.Vector3(x, y, z); return l; };
 export class Lights {
   constructor(scene, phone) {
-    this.key = lamp(0xfff1e0, 4.6, 7.5, 13, -5.5); this.back = lamp(0xdcebff, 5.2, -7.5, 12.5, 5.5); this.fill = lamp(0xeaf2ff, 1.7, -5, 9, -10); this.all = [this.key, this.back, this.fill]; this.odd = 0; // odd: which lamp's shadows are drawn when they take turns
-    for (const l of [this.key, this.back]) { l.castShadow = true; const m = phone ? 1536 : 2048, c = l.shadow.camera; l.shadow.mapSize.set(m, m); c.left = c.bottom = -9.5; c.right = c.top = 9.5; c.near = 1; c.far = 34; l.shadow.bias = -.0006; l.shadow.normalBias = .028; l.shadow.radius = 2.4; }
+    this.key = lamp(0xfff1e0, 4.6, 5, 14, -3.7); this.back = lamp(0xdcebff, 5.2, -5, 13.6, 3.7); this.fill = lamp(0xeaf2ff, 1.7, -5, 9, -10); this.all = [this.key, this.back, this.fill]; this.odd = 0; // odd: which lamp's shadows are drawn when they take turns
+    for (const l of [this.key, this.back]) { l.castShadow = true; const m = phone ? 1536 : 2048, c = l.shadow.camera; l.shadow.mapSize.set(m, m); c.left = c.bottom = -9.5; c.right = c.top = 9.5; c.near = 1; c.far = 34; l.shadow.bias = -.0006; l.shadow.normalBias = .028; l.shadow.radius = SOFT * (c.far - c.near) / (c.right - c.left); }
     for (const l of this.all) scene.add(l, l.target); this.keyC = new THREE.Color(); this.backC = new THREE.Color();
   }
   // take on the home club's arena light

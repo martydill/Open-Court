@@ -7,7 +7,7 @@ import { loadAssets, loadFonts } from './assets.js';
 import { App } from './app/app.js';
 import { hooks } from './app/testing.js';
 function createRenderer(canvas) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; return r;
+  const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; r.info.autoReset = false; return r;
 }
 async function start() {
   setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c')); await loadFonts(); const assets = await loadAssets(); $('msg').textContent = 'Building the arena'; await wait(30); const app = await App.create(renderer, assets);
