@@ -96,7 +96,7 @@ describe('holding the ball while play is stopped', () => {
     for (const seed of [22, 24]) {
       const G = game({ seed, len: 60 }); let who = null, since = 0;
       for (let i = 0; !G.over && i < 300 / DT; i++) {
-        G.step(DT); G.ev.length = 0; const b = G.ball, p = b.own; if (p !== who) { who = p; since = 0; } since += DT; if (!p || b.st !== 'hold' || p.act || since < .6) continue;
+        G.step(DT); G.ev.length = 0; const b = G.ball, p = b.own; if (p !== who || b.st !== 'hold') { who = p; since = 0; } since += DT; /* since: how long he has held it, not dribbled it */ if (!p || b.st !== 'hold' || p.act || since < .6) continue;
         const at = G.phase === 'ft' ? 'free throw' : p.A.ctx === 'carry' || p.A.ctx === 'dead' ? p.A.ctx : null; if (!at) continue; seen[at] = true;
         for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - b.x, h[1] - b.y, h[2] - b.z); assert.ok(d < .19, `${at}: ${p.name}'s ${n} is ${d.toFixed(2)} m from the middle of the ball at ${G.t.toFixed(1)} s`); }
       }

@@ -3,7 +3,7 @@ export class Night {
   // omens: [{ id, at, injury }], who will be hurt and when; see league/live.js
   constructor(app, game, omens) { this.app = app; this.game = game; this.omens = omens; this.hurt = []; this.min = {}; this.clock = null; this.marks = []; this.per = 1; this.ot = 0; } // min: seconds on the floor by player key; marks: the score at each break
   watch(G) {
-    if (this.clock == null) this.clock = G.clock; const d = this.clock - G.clock; if (d < 0) { this.ot++; this.marks.push(G.score.slice()); } else if (d > 0) for (const p of G.p) this.min[p.key] = (this.min[p.key] || 0) + d; this.clock = G.clock; if (G.per !== this.per) { this.per = G.per; this.marks.push(G.score.slice()); }
+    if (this.clock == null) this.clock = G.clock; const d = this.clock - G.clock; if (d < 0) this.ot++; else if (d > 0) for (const p of G.p) this.min[p.key] = (this.min[p.key] || 0) + d; this.clock = G.clock; if (G.per !== this.per) { this.per = G.per; this.marks.push(G.score.slice()); }
     for (const e of G.ev) if (e.n === 'dq') { const p = G.p[e.i]; this.app.graphics.strip(p.team, p.name, 'fouled out', 3); }
     if (this.omens.length) { const share = 1 - G.clock / G.o.len; for (const o of this.omens.slice()) if (share >= o.at && G.phase === 'live') { const p = G.p.find(q => q.pl.id === o.id); if (!p) { if (share > o.at + .3) this.drop(o); continue; } this.drop(o); this.hurt.push(o); G.bench.out.add(p.key); this.app.graphics.strip(p.team, p.name, `hurt: ${o.injury.name.toLowerCase()}`, 4); } }
   }

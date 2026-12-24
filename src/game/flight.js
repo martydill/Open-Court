@@ -41,14 +41,14 @@ export class Flight {
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {
       if (e.team === q.from.team || q.tried.has(e.id) || e.act || e.stun > 0) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d >= .62 || b.y >= 2.15 || q.t <= .05) continue;
-      q.tried.add(e.id); const c = .34 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (e === G.ctrl ? 1.3 : 1) * (q.lob ? .3 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
+      q.tried.add(e.id); const c = .24 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
     } return false;
   }
   // --------------------------------------------------------------- anybody's ball
   loose(b, dt) {
     const G = this.G, y0 = b.y; this.integrate(b, dt, false); const sg = b.z > 0 ? 1 : -1; if (y0 > CT.RIM && b.y <= CT.RIM && hyp(b.x, b.z - sg * CT.HZ) < CT.R - .035) G.scoring.basket(sg);
     if (b.net > 0) { b.net -= dt; const f = Math.exp(-9 * dt); b.vx *= f; b.vz *= f; b.x += (0 - b.x) * .04; if (b.vy < -2.6) b.vy += 24 * dt; } // held up by the net
-    if (b.y < 2.3 && b.vy < 0 && b.shot && !b.shot.done) { b.shot.done = true; if (G.clock <= 0) { G.finish(); return; } }
+    if (b.y < 2.3 && b.vy < 0 && b.shot && !b.shot.done) { b.shot.done = true; if (G.toGo <= 0) { G.finish(); return; } }
     if (G.phase === 'live' || G.phase === 'made') { const p = this.nearestHands(b); if (p) { this.pickUp(b, p); return; } } this.outOfBounds();
   }
   // who can get a hand on it now, good rebounders first

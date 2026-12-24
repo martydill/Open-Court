@@ -30,7 +30,14 @@ describe('fouling on purpose', () => {
   test('and the count starts again in overtime', () => { const G = at(20, [2, 2]); G.fouls.charge(G.p[5]); assert.deepEqual(G.fouls.late, [0, 1]); G.finish(); assert.deepEqual(G.fouls.late, [0, 0]); });
 });
 
+describe('the last trip of a quarter', () => {
+  test('he holds for the last shot whatever the score, and gets it off', () => { const f = (toGo, per = 2) => { const [G, p] = ball(120, [0, 9]); G.per = per; G.clock = G.after + toGo; G.sc = 24; G.offense.handler(p, DT); return p.act && p.act.name; }; assert.equal(f(8), null); assert.equal(f(3), 'shot'); const G = ball(120, [0, 9])[0]; G.per = 2; G.clock = G.after + 20; assert.equal(G.tactics.plan(0).wait, 0, 'too early to hold'); });
+  test('from far out he lets fly', () => { const [G, p] = ball(120, [0, 0], 14); G.per = 2; G.clock = G.after + .8; G.offense.handler(p, DT); assert.equal(p.act.name, 'shot'); });
+});
+
 describe('patience', () => {
+  test('with the shot clock nearly gone he shoots whatever he has', () => { const [G, p] = ball(120, [0, 0], 7.6); p.a.three = p.a.mid = 25; put(G.p[5], 0, p.z + .9); G.sc = 3; G.offense.fake = () => false; G.offense.decide(p, .9); assert.equal(p.act.name, 'shot'); });
+  test('he drives at a gap, but seldom early on', () => { const f = sc => { let n = 0; for (let i = 0; i < 60; i++) { const [G, p] = ball(120, [0, 0], 7); p.a = { ...p.a, three: 25, mid: 25 }; put(G.p[5], 1.6, p.z + 1.2); for (let k = 6; k < 9; k++) put(G.p[k], 5, HOOP - 2); G.sc = sc; let j = i; G.rnd = () => ((j = j * 7 + 3) % 61) / 61; G.offense.decide(p, 2); if (p.drv > 0) n++; } return n; }; const early = f(23), late = f(10); assert.ok(late >= 10, `${late} of 60`); assert.ok(early < late / 2, `${early} against ${late}`); });
   test('the same shot is refused early and taken late', () => { const f = sc => { const [G, p] = ball(120, [0, 0], 7.6); p.a.three = 78; put(G.p[5], 0, p.z + 1.9); G.sc = sc; G.offense.fake = () => false; G.offense.decide(p, G.spacing.openness(p)); return !!p.act; }; assert.equal(f(22), false); assert.equal(f(8), true); });
   test('what he settles for only ever goes down', () => { const G = empty(), p = G.p[0]; let was = 9; for (let left = 24; left >= 0; left--) { const v = G.offense.least(p, left); assert.ok(v < was); was = v; } });
   test('a fast break does not wait', () => { const [G, p] = ball(120, [0, 0], 9); assert.equal(G.offense.numbers(p), true); for (let i = 5; i < 9; i++) put(G.p[i], i - 7, HOOP - 3); assert.equal(G.offense.numbers(p), false); });
