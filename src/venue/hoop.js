@@ -107,7 +107,7 @@ export function buildHoop(team, rimZ, paint, accent) {
   const enamel = new THREE.MeshPhysicalMaterial({ color: 0xdb3f0b, roughness: .42, metalness: .1, clearcoat: .55, clearcoatRoughness: .22 }), white = std(0xf0f0ee, .5, 0, { vertexColors: false, side: THREE.DoubleSide }), glass = glassy(), lamp = new THREE.MeshBasicMaterial();
   const art = new THREE.MeshStandardMaterial({ map: printed(team, dark ? '#111111' : '#f4f4f1'), roughness: .5, transparent: true, alphaTest: .15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const face = canvas(DW, DH, () => { }), lit = ctex(face), screen = new THREE.MeshBasicMaterial({ map: lit, color: new THREE.Color(3.2, 3.2, 3.2) });
-  const Z = rimZ + .381, front = new Parts(), rear = new Parts(), ring = new Parts(), F = front.add.bind(front), B = rear.add.bind(rear), P = (x, y, z) => V(x, y, Z + z), OUT = V(0, 0, -1), both = fn => { fn(-1); fn(1); };
+  const Z = rimZ + .381, front = new Parts(), rear = new Parts(), ring = new Parts(), F = front.add.bind(front), B = rear.add.bind(rear), P = (x, y, z) => V(x, y, Z + z), both = fn => { fn(-1); fn(1); };
   const W = 1.83, H = 1.067, y0 = 2.9, yc = y0 + H / 2, y1 = y0 + H;
 
   // ---- the board: glass in an alloy frame, painted lines on its face, and a strip of lamps round the edge
@@ -117,9 +117,9 @@ export function buildHoop(team, rimZ, paint, accent) {
   F(lamp, new THREE.BoxGeometry(W - .03, .013, .008), 0, y1 - .0085, Z + .003);
   F(art, panel(ART.glass, .20, .04), .70, y0 + .105, Z - .002);
 
-  // ---- where the rim is bolted on
-  F(enamel, slab(.27, .225, .013, .005, 1), 0, 2.995, Z - .0075); both(s => { for (const y of [2.915, 3.075]) { F(chrome, new THREE.CylinderGeometry(.0155, .0155, .003, 18).rotateX(Math.PI / 2), s * .108, y, Z - .0155); F(chrome, bolt(P(s * .108, y, -.019), OUT, .0105, .009)); } });
-  both(s => F(enamel, slab(.012, .10, .034, .004, 1), s * .093, 3.0, Z - .029)); F(chrome, rod(P(-.104, 3.0, -.021 - .006), P(.104, 3.0, -.027), .0065)); // ears that hold the hinge pin
+  // ---- the plate the rim hangs from. Its bolts are under the cover, as on an NBA rim.
+  F(enamel, slab(.27, .225, .013, .005, 1), 0, 2.995, Z - .0075);
+  both(s => F(enamel, slab(.012, .10, .034, .004, 1), s * .093, 3.0, Z - .029)); F(enamel, rod(P(-.099, 3.0, -.027), P(.099, 3.0, -.027), .0065)); // ears that hold the hinge pin
 
   // ---- the rim, built around its hinge so that it can bend. It hangs 12 hooks for the net.
   const rg = new THREE.Group(); rg.name = 'rim'; rg.position.set(0, 3.0, rimZ + .36); const E = (m, g, x = 0, y = 0, z = 0) => ring.add(m, g, x, y - 3.0, z - .36), RR = .2376; // z counts from the middle of the ring
@@ -130,7 +130,7 @@ export function buildHoop(team, rimZ, paint, accent) {
     E(enamel, new THREE.ExtrudeGeometry(s, { depth: .005, bevelEnabled: true, bevelSize: .0012, bevelThickness: .0012, bevelSegments: 1, curveSegments: 16 }).rotateX(Math.PI / 2), 0, 3.0505, 0);
   }
   E(enamel, slab(.150, .078, .062, .008), 0, 3.008, .318); E(iron, slab(.118, .004, .040, .001, 1), 0, 2.968, .318); // the spring box
-  both(s => { E(chrome, bolt(V(s * .034, 2.966, .318), V(0, -1, 0), .0095, .016)); E(chrome, bolt(V(s * .077, 3.012, .318), V(s, 0, 0), .008, .006)); const a = .98; E(enamel, hose([V(s * Math.sin(a) * RR, 3.043, Math.cos(a) * RR), V(s * .155, 3.012, .205), V(s * .105, 2.984, .268), V(s * .066, 2.980, .312)], .0072, 18, 10)); });
+  both(s => { const a = .98; E(enamel, hose([V(s * Math.sin(a) * RR, 3.043, Math.cos(a) * RR), V(s * .155, 3.012, .205), V(s * .105, 2.984, .268), V(s * .066, 2.980, .312)], .0072, 18, 10)); });
   ring.into(rg); hoop.add(rg);
 
   // ---- padding along the bottom edge and up the corners
