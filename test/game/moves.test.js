@@ -10,8 +10,8 @@ describe('dribble moves', () => {
   test('a crossover changes hands and gives a burst', () => {
     const [G, p] = handler({ user: true }); const sd = p.sd; G.inp = { x: 1, z: 0 }; G.cross(p); assert.equal(p.cr.b, -sd); assert.ok(p.vx > 2); assert.ok(p.burst > 0); assert.ok(p.en < 1); G.inp = { x: 0, z: 0 }; until(G, () => !p.cr, 1); assert.equal(p.sd, -sd);
   });
-  test('without the stick he goes toward the new hand', { todo: 'cross() pushes him toward the hand the ball just left: lx and lz have the wrong sign' }, () => {
-    const [G, p] = handler({ user: true }); p.yaw = 0; G.cross(p); assert.equal(Math.sign(p.vx), p.cr.b);
+  test('without the stick he goes toward the new hand, whichever way he faces', () => {
+    for (const sd of [1, -1]) for (const yaw of [0, 1, 2.5, -2]) { const [G, p] = handler({ user: true }); p.yaw = yaw; p.sd = sd; G.cross(p); const left = Math.cos(yaw) * p.vx - Math.sin(yaw) * p.vz, ahead = Math.sin(yaw) * p.vx + Math.cos(yaw) * p.vz; assert.ok(Math.abs(left - p.cr.b * 2.6) < 1e-9, `from ${sd} facing ${yaw}`); assert.ok(Math.abs(ahead) < 1e-9); }
   });
   test('a stepback moves away from the hoop and sets up the shot', () => { const [G, p] = handler(); G.stepback(p); assert.ok(p.vz < -3); assert.ok(p.bk && p.sbT > 1); const d = G.dh(p); until(G, () => !p.bk, 1); assert.ok(G.dh(p) > d + .3); });
   test('a shot off the stepback is remembered as one', () => { const [G, p] = handler(); G.stepback(p); p.bk = null; G.shoot(p); assert.equal(p.act.name, 'shot'); p.act.t = .64; Object.assign(G.ball, { y: 2.5 }); G.launch(p); assert.equal(G.ball.shot.kind, 'stepback'); });
