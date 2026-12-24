@@ -30,7 +30,7 @@ src/
   audio.js            Synthesised sound
   shaders.js          Shared GLSL
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
-  game/               Rules, ball physics and AI; clubs, rosters and player builds
+  game/               Rules, ball physics and AI; clubs, rosters, and players' weights and builds
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
   characters/         Player and coach meshes
   venue/              Arena, practice gym and courtside fans
