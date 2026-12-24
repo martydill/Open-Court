@@ -1,6 +1,6 @@
 // Who starts, who comes off the bench and for how long.
 import { clamp } from '../math.js';
-const MINUTES = [36, 35, 33, 31, 29, 25, 19, 15, 11, 6], PLAYOFF = [40, 38, 37, 35, 32, 23, 17, 11, 6, 1];
+const MINUTES = [34.5, 33.5, 32, 30.5, 28.5, 25, 20, 16, 12, 8], PLAYOFF = [40, 38, 37, 35, 32, 23, 17, 11, 6, 1];
 // how much of a man's game is lost away from his own position
 export const misfit = (pos, slot) => [0, 1.2, 4, 9, 15][Math.abs(pos - slot)];
 // The best five for the five places, by trying every way of filling them. list: players; returns their ids, point guard first.
@@ -21,7 +21,7 @@ export class Rotation {
     // the bench: the best men, but not three in a row for the same place
     while (rest.length) { const same = p => bench.slice(0, 5).filter(id => Math.abs(by(id).pos - p.pos) < 1).length, v = p => value(p) - same(p) * (bench.length < 5 ? 1.6 : 0), p = rest.reduce((a, b) => v(b) > v(a) ? b : a); bench.push(p.id); rest = rest.filter(q => q !== p); }
     [...first, ...bench].forEach((id, i) => { min[id] = table[i] ?? 0; }); // a star plays more than the table says, a weak starter less
-    const avg = first.reduce((a, id) => a + value(by(id)), 0) / 5; for (const id of first) min[id] = clamp(min[id] + (value(by(id)) - avg) * .35, 18, 41); return { five, bench, min: even(min) };
+    const avg = first.reduce((a, id) => a + value(by(id)), 0) / 5; for (const id of first) min[id] = clamp(min[id] + (value(by(id)) - avg) * (playoffs ? .35 : .27), 18, playoffs ? 41 : 38); return { five, bench, min: even(min) };
   }
   // the user's own plan, with the injured and the departed taken out and their minutes shared around
   repair(t, plan) {

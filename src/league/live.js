@@ -11,7 +11,7 @@ function tonight(p) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.
 export function sidesFor(L, g, live) {
   const make = (t, i) => { const plan = L.rotation.of(t), men = Object.entries(plan.min).filter(([, m]) => m > 0).map(([id, min]) => { const p = L.people.get(id), k = plan.five.indexOf(p.id); return { p, min, slot: k < 0 ? null : k, ...(live ? live.lean[p.id] : null) }; }); return side(men, L.style(t), live ? live.edge * (i ? -1 : 1) : 0); }; return [make(g.h, 0), make(g.a, 1)];
 }
-export const simulate = (L, g, live) => play(...sidesFor(L, g, live), L.dice);
+export const simulate = (L, g, live) => play(...sidesFor(L, g, live), L.dice, { big: !!g.po });
 // live: { score: [home, away], box: { id: line }, len: seconds the whole game lasts, share: how much of it was played, 0 to 1 }.
 // A short game becomes a full one: the same winner, a margin to match, and the men who shot well on the floor shoot well in the books.
 export function settle(L, g, live) {
