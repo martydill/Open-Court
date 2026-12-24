@@ -10,7 +10,7 @@ import { lin, lum } from '../game/league.js';
 import { ClothRig, EXTRA } from '../animation/cloth.js';
 import { lashRoots, buildLashes } from './lashes.js';
 import { Flesh } from './flesh.js';
-import { fillGaps, steadyNeck, settle, tuckIn, openShade, neckline, match } from './fit.js';
+import { evenArmholes, fillGaps, steadyNeck, settle, tuckIn, openShade, neckline, match } from './fit.js';
 import { ring } from './headband.js';
 import { coarsen } from './coarse.js';
 import { Warmups } from './warmups.js';
@@ -77,7 +77,7 @@ export function playerMaker(scene, pack, tx, U0, zc, press, phone) {
   const PO = dq('pos'), gaps = fillGaps(PO, D.nor, D.idx, [0, M.groups[0]]), whole = new D.idx.constructor(D.idx.length + gaps.length); whole.set(D.idx.subarray(0, M.groups[0])); whole.set(gaps, M.groups[0]); whole.set(D.idx.subarray(M.groups[0]), M.groups[0] + gaps.length); D.idx = whole; const groups = M.groups.map((n, i) => i ? n : n + gaps.length);
   const geo = new THREE.BufferGeometry(), at = (n, a, k, nm) => geo.setAttribute(n, new THREE.BufferAttribute(a, k, nm)); at('position', PO, 3); at('normal', D.nor, 3, true); at('uv', dq('uv'), 2); at('skinIndex', D.si, 4); at('skinWeight', D.sw, 4, true); at('aAO', D.ao, 1, true); at('aEdge', D.edge, 1, true); geo.setIndex(new THREE.BufferAttribute(D.idx, 1)); let g0 = 0; groups.forEach((n, i) => { geo.addGroup(g0, n, i); g0 += n; });
   const gS = [], ix = geo.index.array; groups.reduce((o, n, i) => { gS[i] = [o, o + n]; return o + n; }, 0);
-  const edge = tuck(PO, D.nor, ix, gS[0][1]); steadyNeck(PO, D.si, D.sw, ix, [gS[0], gS[1]]); settle(PO, D.nor, D.si, D.sw, ix, [gS[0], gS[1]], gS[5], D.edge); tuckIn(PO, D.nor, D.si, D.sw, ix, gS[6], gS[5]); const flesh = new Flesh(PO, D.si, D.sw, ix, gS, pack.bones, pack.H); const under = covered(PO, D.edge, ix, gS); D.ao.set(openShade(PO, D.ao, ix, gS[1], under)); at('aUn', inNeck(PO, ix, gS[1], gS[0][1], edge, under), 1); at('aJoin', neckline(PO, ix, gS[1], edge), 1, true); const neck = necks(PO, geo.attributes.uv.array, ix, gS, edge, tx);
+  const edge = tuck(PO, D.nor, ix, gS[0][1]); steadyNeck(PO, D.si, D.sw, ix, [gS[0], gS[1]]); settle(PO, D.nor, D.si, D.sw, ix, [gS[0], gS[1]], gS[5], D.edge); evenArmholes(PO, D.nor, D.si, D.sw, ix, gS[5]); tuckIn(PO, D.nor, D.si, D.sw, ix, gS[6], gS[5]); const flesh = new Flesh(PO, D.si, D.sw, ix, gS, pack.bones, pack.H); const under = covered(PO, D.edge, ix, gS); D.ao.set(openShade(PO, D.ao, ix, gS[1], under)); at('aUn', inNeck(PO, ix, gS[1], gS[0][1], edge, under), 1); at('aJoin', neckline(PO, ix, gS[1], edge), 1, true); const neck = necks(PO, geo.attributes.uv.array, ix, gS, edge, tx);
   const cloth = new ClothRig(PO, D.si, D.sw, ix, gS[5], gS[6], pack.H); at('aCl', cloth.attr, 4); let nh = 0; for (let i = 0; i < gS[0][1]; i++) nh = Math.max(nh, ix[i] + 1); const HD = heads(pack.faces, PO, D.nor, ix, nh, gS[0][1]), roots = lashRoots(PO, nh), wr = creases(), depth = patchDepth(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), pack.bones.length * 4 + 4);
   const flat = new THREE.DataTexture(new Uint8Array([78, 78, 78, 255]), 1, 1); flat.needsUpdate = true; const wv = weave(), nb = pack.bones.length, NM = nb + EXTRA;
   const terry = strip(256, 64, g => { for (let x = 0; x < 256; x += 4) for (let y = 0; y < 64; y += 4) { const a = Math.sin(x * 12.9 + y * 78.2) * 43758.5, r = a - Math.floor(a), b = Math.sin(x * 39.3 + y * 11.1) * 24634.6, s = b - Math.floor(b); g.fillStyle = `rgb(${88 + r * 80},${88 + s * 80},235)`; g.fillRect(x, y, 4, 4); } }); terry.repeat.set(6, 1);

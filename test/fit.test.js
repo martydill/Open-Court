@@ -1,7 +1,7 @@
 // How the uniform sits on the body, the join at the neck, and the headband, all on the real player mesh.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { fillGaps, match, nearest, neckline, openShade, settle, shown, steadyNeck, tuckIn } from '../src/characters/fit.js';
+import { evenArmholes, fillGaps, match, nearest, neckline, openShade, openings, settle, shown, steadyNeck, tuckIn } from '../src/characters/fit.js';
 import { BAND, hull, ring, slope } from '../src/characters/headband.js';
 import { Flesh, SHAPES } from '../src/characters/flesh.js';
 import { unpack } from '../src/animation/anim.js';
@@ -25,6 +25,13 @@ describe('the uniform', () => {
     assert.ok(gap(was) > .007); settle(m.P, m.N, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]], m.S[SHIRT], m.edge); assert.ok(gap(m.P) < .0056, `${gap(m.P)}`); assert.ok(sums(m, of(m, SHIRT)));
     let far = 0; for (let i = 0; i < was.length; i += 3) far = Math.max(far, Math.hypot(m.P[i] - was[i], m.P[i + 1] - was[i + 1], m.P[i + 2] - was[i + 2])); assert.ok(far < .02, `no point jumps: ${far}`);
     for (const v of of(m, SHIRT)) if (was[v * 3 + 1] < 1.42) assert.deepEqual(at(m.P, v), at(was, v));
+  });
+  test('the armholes are clean lines, however the arm moves', () => {
+    const m = mesh(), arms = () => openings(m.P, m.ix, m.S[SHIRT]).filter(l => Math.abs(middle(l.map(v => m.P[v * 3]))) > .1), was = m.P.slice(); assert.equal(openings(m.P, m.ix, m.S[SHIRT]).length, 4); assert.equal(arms().length, 2);
+    const bones = v => { const w = new Map(); for (let i = 0; i < 4; i++) w.set(m.si[v * 4 + i], (w.get(m.si[v * 4 + i]) || 0) + m.sw[v * 4 + i] / 255); return w; }, apart = (a, b) => { const x = bones(a), y = bones(b); return [...new Set([...x.keys(), ...y.keys()])].reduce((s, k) => s + Math.abs((x.get(k) || 0) - (y.get(k) || 0)), 0) / 2; };
+    const worst = f => Math.max(...arms().flatMap(l => l.map((v, i) => f(v, l[(i + 1) % l.length])))), turned = (a, b) => 1 - [0, 1, 2].reduce((s, k) => s + m.N[a * 3 + k] * m.N[b * 3 + k], 0) / 127 ** 2;
+    settle(m.P, m.N, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]], m.S[SHIRT], m.edge); const loose = worst(apart); assert.ok(worst(turned) > .8); evenArmholes(m.P, m.N, m.si, m.sw, m.ix, m.S[SHIRT]); assert.ok(worst(turned) < .1, `${worst(turned)}`); assert.ok(worst(apart) < loose * .8, `${worst(apart)} of ${loose}`); assert.ok(sums(m, of(m, SHIRT)));
+    for (let i = 0; i < was.length; i++) assert.ok(Math.abs(m.P[i] - was[i]) < .02); for (const v of of(m, SKIN)) assert.deepEqual(at(m.P, v), at(was, v));
   });
   test('the bottom of the shirt is inside the shorts, at the height it was', () => {
     const m = mesh(), was = m.P.slice(), low = of(m, SHIRT).filter(v => was[v * 3 + 1] > 1.09 && was[v * 3 + 1] < 1.13), out = P => low.filter(v => off(m, P, at(P, v), [SHORTS]) > 0).length;

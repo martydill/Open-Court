@@ -26,14 +26,40 @@ export function fillGaps(P, N, ix, [from, to], low = 1.6, high = 1.76, most = 8)
   return out;
 }
 
-// write bone shares back as four bytes that add up to 255. W: a Map of bone to share
-function share(si, sw, v, W) { const L = [...W].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = L.reduce((s, q) => s + q[1], 0); let left = 255; for (let i = 3; i >= 0; i--) { const w = i ? Math.round((L[i] ? L[i][1] : 0) / sum * 255) : left; si[v * 4 + i] = L[i] ? L[i][0] : L[0][0]; sw[v * 4 + i] = w; left -= w; } }
+// write bone shares back as four bytes that add up to 255. W: a Map of bone to share. A fifth bone is let go gradually: were it just dropped, points side by side could drop different ones and part
+function share(si, sw, v, W) { const A = [...W].sort((a, b) => b[1] - a[1]), less = A[4] ? A[4][1] : 0, L = A.slice(0, 4).map(([b, w]) => [b, w - less]).filter((q, i) => !i || q[1] > 0), sum = L.reduce((s, q) => s + q[1], 0) || 1; let left = 255; for (let i = 3; i >= 0; i--) { const w = i ? Math.round((L[i] ? L[i][1] : 0) / sum * 255) : left; si[v * 4 + i] = L[i] ? L[i][0] : L[0][0]; sw[v * 4 + i] = w; left -= w; } }
 
-// The neck is open along a ring, and head and body overlap below it. The points on either side were tied to different bones, so it tore when he turned his head. Points close together now move together.
-export function steadyNeck(P, si, sw, ix, skins, size = .010) {
-  const Q = [...new Set(skins.flatMap(s => all(ix, s)))].filter(v => P[v * 3 + 1] > 1.52 && P[v * 3 + 1] < 1.79 && Math.abs(P[v * 3]) < .16), was = sw.slice(), bone = si.slice(), far = (size * 2.6) ** 2;
-  for (const v of Q) { const o = v * 3, y = P[o + 1], k = sm(1.55, 1.60, y) * (1 - sm(1.750, 1.768, y)) * (1 - sm(.11, .15, Math.abs(P[o]))); if (k <= 0) continue; const W = new Map(); let sum = 0; for (const q of Q) { const d = (P[o] - P[q * 3]) ** 2 + (y - P[q * 3 + 1]) ** 2 + (P[o + 2] - P[q * 3 + 2]) ** 2; if (d > far) continue; const w = Math.exp(-d / (2 * size * size)); sum += w; for (let i = 0; i < 4; i++) if (was[q * 4 + i]) W.set(bone[q * 4 + i], (W.get(bone[q * 4 + i]) || 0) + was[q * 4 + i] / 255 * w); }
-    for (const [b, w] of W) W.set(b, w / sum * k); for (let i = 0; i < 4; i++) if (was[v * 4 + i]) W.set(bone[v * 4 + i], (W.get(bone[v * 4 + i]) || 0) + was[v * 4 + i] / 255 * (1 - k)); share(si, sw, v, W); }
+// Points close together take each other's bones, so they move together. Q: the points; much(v): how far each one goes, 0 to 1; size: how close counts
+function even(P, si, sw, Q, much, size) {
+  const was = sw.slice(), bone = si.slice(), far = (size * 2.6) ** 2, add = (W, v, k) => { for (let i = 0; i < 4; i++) if (was[v * 4 + i]) W.set(bone[v * 4 + i], (W.get(bone[v * 4 + i]) || 0) + was[v * 4 + i] / 255 * k); };
+  for (const v of Q) { const k = much(v), o = v * 3; if (k <= 0) continue; const W = new Map(); let sum = 0; for (const q of Q) { const d = (P[o] - P[q * 3]) ** 2 + (P[o + 1] - P[q * 3 + 1]) ** 2 + (P[o + 2] - P[q * 3 + 2]) ** 2; if (d > far) continue; const w = Math.exp(-d / (2 * size * size)); sum += w; add(W, q, w); } for (const [b, w] of W) W.set(b, w / sum * k); add(W, v, 1 - k); share(si, sw, v, W); }
+}
+
+// The neck is open along a ring, and head and body overlap below it. The points on either side were tied to different bones, so it tore when he turned his head.
+export function steadyNeck(P, si, sw, ix, skins) {
+  const Q = [...new Set(skins.flatMap(s => all(ix, s)))].filter(v => P[v * 3 + 1] > 1.52 && P[v * 3 + 1] < 1.79 && Math.abs(P[v * 3]) < .16);
+  even(P, si, sw, Q, v => { const y = P[v * 3 + 1]; return sm(1.55, 1.60, y) * (1 - sm(1.750, 1.768, y)) * (1 - sm(.11, .15, Math.abs(P[v * 3]))); }, .010);
+}
+
+// The open edges of a garment, each as the points round it in order
+export function openings(P, ix, [from, to]) {
+  const id = new Map(), at = [], of = v => { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!id.has(k)) { id.set(k, at.length); at.push(v); } return id.get(k); }, E = new Map(), by = new Map(), out = [], done = new Set();
+  for (let i = from; i < to; i += 3) { const t = [of(ix[i]), of(ix[i + 1]), of(ix[i + 2])]; for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], k = Math.min(a, b) + '_' + Math.max(a, b); if (a !== b) E.set(k, (E.get(k) || 0) + 1); } }
+  for (const [k, n] of E) { if (n !== 1) continue; const [a, b] = k.split('_').map(Number); for (const [x, y] of [[a, b], [b, a]]) { if (!by.has(x)) by.set(x, []); by.get(x).push(y); } }
+  for (const s of by.keys()) { const l = []; for (let c = s; c !== undefined && !done.has(c); c = by.get(c).find(q => !done.has(q))) { done.add(c); l.push(at[c]); } if (l.length > 2) out.push(l); } return out;
+}
+// The armholes were cut unevenly, and points side by side on them hung from different bones, so their edges turned ragged once an arm moved. Their line is smoothed, and the cloth along it faces one way and moves as one.
+export function evenArmholes(P, N, si, sw, ix, shirt, size = .012) {
+  const at = v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), V = all(ix, shirt);
+  for (const l of openings(P, ix, shirt)) {
+    const L = l.map(at), n = L.length; if (Math.abs(L.reduce((s, p) => s + p[0], 0) / n) < .1) continue; // the neck or the hem
+    const go = L.map((p, i) => { const m = [0, 0, 0]; let s = 0; for (const way of [1, -1]) { let far = 0; for (let j = 0; j < n >> 1; j++) { const a = L[(i + way * j + n * 2) % n]; if (j) far += gap(a, L[(i + way * (j - 1) + n * 2) % n]); if (far > size * 3) break; const w = Math.exp(-((far / size) ** 2) / 2) * (j ? 1 : .5); s += w; for (let k = 0; k < 3; k++) m[k] += a[k] * w; } } return m.map((x, k) => x / s - p[k]); });
+    const near = new Map(); for (const v of V) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; if (Math.abs(x - L[0][0]) > .25) continue; let best = 1, on = 0; for (let i = 0; i < n; i++) { const q = L[i], d = (x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2; if (d < best) { best = d; on = i; } } best = Math.sqrt(best); if (best < .11) near.set(v, [best, on]); }
+    for (const [v, [d, on]] of near) { const k = 1 - sm(0, .030, d); if (k > 0) for (let i = 0; i < 3; i++) P[v * 3 + i] += go[on][i] * k; }
+    const close = [...near.keys()], face = new Map(); for (const [v, [d]] of near) { const k = 1 - sm(.015, .035, d); if (k <= 0) continue; const o = v * 3, m = [0, 0, 0]; for (const q of close) { const l = (P[o] - P[q * 3]) ** 2 + (P[o + 1] - P[q * 3 + 1]) ** 2 + (P[o + 2] - P[q * 3 + 2]) ** 2; if (l > size * size * 9) continue; const w = Math.exp(-l / (2 * size * size)); for (let i = 0; i < 3; i++) m[i] += N[q * 3 + i] * w; } const l = Math.hypot(...m) || 1, u = m.map((x, i) => N[v * 3 + i] / 127 * (1 - k) + x / l * k), c = 127 / (Math.hypot(...u) || 1); face.set(v, u.map(x => Math.round(x * c))); }
+    for (const [v, u] of face) for (let i = 0; i < 3; i++) N[v * 3 + i] = u[i];
+    even(P, si, sw, close, v => 1 - sm(.025, .060, near.get(v)[0]), size * 1.5);
+  }
 }
 
 // Lay part of a garment on what is under it, and (unless level) have it move the same way. The points that took hold are evened out with their neighbours, so edges stay clean lines; one that found nothing follows those beside it.
