@@ -78,6 +78,17 @@ describe('standing still for the introductions', () => {
     const G = game(), p = G.p[7]; G.give(p, 'hold'); const at = G.p.map(q => [q.x, q.z]), clock = G.clock; for (let i = 0; i < 60; i++) G.idle(DT);
     assert.deepEqual(G.p.map(q => [q.x, q.z]), at); assert.equal(G.clock, clock); assert.equal(G.ball.own, p); assert.ok(dist(G.ball, p) < 1); assert.equal(G.ev.length, 0); assert.ok(Math.abs(G.t - 1) < 1e-9);
   });
+  test('he holds it with bent elbows and his hands in line with his forearms', () => {
+    const angle = (a, b) => Math.acos(a.reduce((s, v, k) => s + v * b[k], 0) / Math.hypot(...a) / Math.hypot(...b)) * 180 / Math.PI, to = (a, b) => b.map((v, k) => v - a[k]);
+    for (const pose of ['tall', 'low', 'chest']) for (let i = 0; i < 10; i++) {
+      const G = game(), p = G.p[i]; G.phase = pose === 'tall' ? 'dead' : 'live'; G.p.forEach((q, j) => put(q, j * 2 - 9, q.team ? 6 : -6, { yaw: q.team ? Math.PI : 0, vx: 0, vz: 0 })); G.give(p, 'hold');
+      for (let k = 0; k < 120; k++) { G.acting.still(p); if (pose !== 'tall') Object.assign(p.A, { pose, baseT: 9 }); G.idle(DT); }
+      ['L', 'R'].forEach((s, h) => {
+        const [U, F, H] = ['UpperArm', 'Forearm', 'Hand'].map(n => p.rig.bone(`${s} ${n}`, [0, 0, 0])), A = p.rig.L.arm[h], M = p.rig.G, o = A.Ha * 9, fingers = [0, 3, 6].map(r => M[o + r] * A.hd[0] + M[o + r + 1] * A.hd[1] + M[o + r + 2] * A.hd[2]);
+        const elbow = angle(to(U, F), to(F, H)), wrist = angle(to(F, H), fingers); assert.ok(elbow > 60, `${pose}: ${p.name}'s ${s} elbow bends only ${elbow.toFixed()} degrees`); assert.ok(wrist < 70, `${pose}: ${p.name}'s ${s} wrist is bent ${wrist.toFixed()} degrees`);
+      });
+    }
+  });
   test('whoever holds the ball has both hands on it', () => {
     for (let i = 0; i < 10; i++) {
       const G = game(), p = G.p[i]; G.phase = 'dead'; G.pt = 1e9; G.p.forEach((q, j) => put(q, j * 2 - 9, q.team ? 6 : -6, { yaw: q.team ? Math.PI : 0, vx: 0, vz: 0 })); G.give(p, 'hold');
