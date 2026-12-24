@@ -66,7 +66,7 @@ test/                 Tests for the game logic; see below
 scripts/build.js      Packs the game into one page, dist/index.html
 scripts/import-motion.js, scripts/motion/   Turn motion capture into clips; see "Adding a move"
 scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
-scripts/neck.py       Mends gaps at the back of the neck in the face textures
+scripts/neck.py       Mends gaps at the back and side of the neck in the face textures
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
@@ -83,6 +83,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Franchise` in `src/league/franchise.js` holds a league and moves it through the year. All of its state is plain data in `L.s`, which is what gets saved. The parts (`contracts`, `market`, `trades`, `medical` and so on) hold the rules of one area each, and like `src/game/`, nothing there touches the page. Money is in thousands of dollars.
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
+- `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, tucks the shirt in, closes two gaps in the neck and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.
 - `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches a side. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 
