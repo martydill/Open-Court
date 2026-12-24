@@ -19,7 +19,7 @@ export class Sideline {
     const mat = (r, c, more) => new THREE.MeshStandardMaterial({ roughness: r, color: c, envMapIntensity: .9, ...more }); this.things = { bottle: [bottle(), cap(), mat(.28, 0xb9c4cc, { transparent: true, opacity: .88 }), mat(.5, 0xe8e8e8)], board: [new THREE.BoxGeometry(.235, .008, .32), new THREE.PlaneGeometry(.205, .285).rotateX(-Math.PI / 2).translate(0, .0048, 0), mat(.5, 0x1a1c20), mat(.8, 0xd9d9d2)] };
   }
   // meshes that come and go, for whoever has to leave them out
-  meshes() { return [...this.crew.flatMap(c => [c.S.mesh, c.S.hair, c.S.lash, c.S.warmups.group, c.held]), ...this.staff.flatMap(c => [c.suit.mesh, c.held])]; }
+  meshes() { return [...this.crew.flatMap(c => [c.S.mesh, c.S.hair, c.S.lash, c.S.band, c.S.warmups.group, c.held]), ...this.staff.flatMap(c => [c.suit.mesh, c.held])]; }
   prop(kind) { const [a, b, m, n] = this.things[kind], g = new THREE.Group(); g.add(new THREE.Mesh(a, m), new THREE.Mesh(b, n)); for (const q of g.children) q.castShadow = true; g.matrixAutoUpdate = false; g.visible = false; this.app.stage.scene.add(g); return g; }
   // the half of the touchline a team sits on; the hosts have the end with z above 0
   half(t) { return t === this.app.host ? 0 : 1; }
@@ -63,7 +63,7 @@ export class Sideline {
   }
   // put the poses on the models, for whoever can be seen. camera: three's own; focus: what the lamps' shadows follow
   view(camera, fov, dt, frustum) {
-    if (!this.on) return; this.odd ^= 1; for (const c of this.crew) { const { S } = c, W = S.warmups.group; if (!c.pl || !c.ready) { S.mesh.visible = S.hair.visible = S.lash.visible = W.visible = c.held.visible = false; continue; } const seen = this.seen(c, camera, frustum); S.mesh.visible = W.visible = seen; if (seen) this.draw(c, camera, fov, dt); else c.held.visible = false; S.place(dt, camera.position, fov); }
+    if (!this.on) return; this.odd ^= 1; for (const c of this.crew) { const { S } = c, W = S.warmups.group; if (!c.pl || !c.ready) { S.mesh.visible = S.hair.visible = S.lash.visible = S.band.visible = W.visible = c.held.visible = false; continue; } const seen = this.seen(c, camera, frustum); S.mesh.visible = W.visible = seen; if (seen) this.draw(c, camera, fov, dt); else c.held.visible = false; S.place(dt, camera.position, fov); }
     for (const c of this.staff) { const seen = this.seen(c, camera, frustum); c.suit.mesh.visible = seen; c.held.visible = false; if (!seen) continue; c.suit.show(c.rig); if (c.rig.up < .05 && c.mind.post === 'notes' && c.rig.gw < .3 && c.rig.mixT > .5) this.board(c); }
   }
   // in the picture, and not so close that he would fill it

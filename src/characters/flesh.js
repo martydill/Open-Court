@@ -24,10 +24,11 @@ export class Flesh {
         if (k === 1) { a = .013 * bump(t, .16, .20) * sm(-.5, .6, c[0] * sg + c[1] * .6) + .010 * bump(t, .55, .20); b = .005 * bump(t, .45, .30); u = a * .85; } // shoulder cap, then biceps and triceps
         else if (k === 2) { a = .007 * bump(t, .22, .20); b = .002 * bump(t, .2, .3); u = a * .85; } else if (k === 3) { a = .010 * bump(t, .55, .28); b = .008 * bump(t, .25, .35); u = -a; } else { a = .010 * bump(t, .25, .17) * (.45 + .55 * sm(.5, -.6, c[2])); b = .002 * bump(t, .25, .25); u = -a * .6; h = (.009 * bump(t, .17, .11) - .010 * bump(t, .44, .14)) * (.35 + .65 * sm(.5, -.6, c[2])); }
         for (let i = 0; i < 3; i++) { mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
+      const up = 1 - sm(1.66, 1.745, y); // the neck stretches evenly to the head, which stays put, or it tears
       // the shoulder line: the muscle beside the neck goes one way and the point of the shoulder the other
-      slope[o + 1] = (.026 * bump(ax, .095, .045) - .020 * bump(ax, .23, .065)) * sm(1.50, 1.61, y); taper[o] = sg * .017 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
+      slope[o + 1] = (.026 * bump(ax, .095, .045) - .020 * bump(ax, .23, .065)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .017 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
       const w = W[5]; if (w < .01 || y < .85) continue; const front = sm(-.01, .08, z), back = sm(0, -.07, z), side = sm(.05, .16, ax);
-      mus[o] += w * sg * .010 * bump(y, 1.40, .12) * side; mus[o + 1] += w * .013 * bump(ax, .11, .055) * sm(1.57, 1.64, y); mus[o + 2] += w * (.013 * bump(y, 1.47, .075) * bump(ax, .085, .075) * front - .009 * bump(y, 1.50, .11) * back); // lats, the slope to the neck, chest and upper back
+      mus[o] += w * sg * .010 * bump(y, 1.40, .12) * side; mus[o + 1] += w * .013 * bump(ax, .11, .055) * sm(1.57, 1.64, y) * up; mus[o + 2] += w * (.013 * bump(y, 1.47, .075) * bump(ax, .085, .075) * front - .009 * bump(y, 1.50, .11) * back); // lats, the slope to the neck, chest and upper back
       fat[o] += w * sg * .015 * bump(y, 1.13, .13) * side; fat[o + 2] += w * ((.038 * bump(y, 1.16, .14) * bump(x, 0, .15) + .007 * bump(y, 1.44, .08) * bump(ax, .08, .08)) * front - .010 * bump(y, 1.05, .12) * back); // flanks, belly, chest and seat
       taper[o] += w * sg * (.016 * bump(y, 1.40, .11) - .028 * bump(y, 1.12, .12)) * side; taper[o + 2] = w * (.006 * bump(y, 1.44, .11) - .014 * bump(y, 1.12, .12)) * (front - back);
       top[o] += w * sg * .006 * bump(y, 1.42, .12) * side; top[o + 2] += w * (.008 * bump(y, 1.47, .075) * bump(ax, .085, .075) * front + .010 * bump(y, 1.02, .08) * bump(ax, .08, .07) * back); // chest and back against the seat
