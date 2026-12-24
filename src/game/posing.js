@@ -27,14 +27,17 @@ export class Posing {
   dribble(p) { const m = p.sd > 0 ? '~' : '', g = p.A.gk, v = p.A.dv; return { w: p.act ? 0 : 1, ph: p.drp, left: p.sd > 0, mix: { ['dbA' + m]: (1 - g) * (1 - v), ['dbB' + m]: (1 - g) * v, ['dlA' + m]: g * (1 - v), ['dlB' + m]: g * v } }; }
   // shoulders, back and legs during a shot or dunk
   body(p, a) {
-    if (!a) return { square: 0, shrug: 0, tilt: 0, legs: null, stand: false, actLean: 0 }; if (a.dunk) return this.dunkBody(p, a);
-    return { square: 0, shrug: 0, tilt: 0, legs: a.name === 'layup' ? layupLegs(a) : a.f && !a.ft ? shotLegs(a) : null, stand: !!a.ft, actLean: a.name !== 'shot' ? 0 : moveOf(a).lean ? curve(moveOf(a).lean, a.t - a.ph, 1) : (a.lean || 0) * (1 - sm(.95, 1.2, a.t)) };
+    if (!a) return { square: 0, shrug: 0, tilt: 0, legs: null, stand: false, actLean: 0, turn: 0 }; if (a.dunk) return this.dunkBody(p, a);
+    return { square: 0, shrug: 0, tilt: 0, turn: 0, legs: a.name === 'layup' ? layupLegs(a) : a.f && !a.ft ? shotLegs(a) : null, stand: !!a.ft, actLean: a.name !== 'shot' ? 0 : moveOf(a).lean ? curve(moveOf(a).lean, a.t - a.ph, 1) : (a.lean || 0) * (1 - sm(.95, 1.2, a.t)) };
   }
   dunkBody(p, a) {
     const up = a.hg && !a.dropped, first = a.D.ball[0][0]; return {
       square: (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * .6,
-      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, a.hg ? .35 * a.th : 0, up ? .25 : 0), stand: !!a.ft, actLean: curve(a.D.lean, a.t, 1) * (a.hg ? .3 : 1) };
+      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, a.hg ? .35 * a.th : 0, up ? .25 : 0), stand: !!a.ft, turn: this.dunkTurn(a), actLean: curve(a.D.lean, a.t, 1) * (a.hg ? .3 : 1) };
   }
+  // The captured jump is a layup: he turns his side to the rim on the way up and his back to it coming down. For a dunk he comes round to face it as
+  // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.
+  dunkTurn(a) { const up = a.arc[0], ahead = a.D.turn ? curve(a.D.turn, a.t, 1) * (a.hand ? 1 : -1) : a.two || a.D.spin || a.D.swap ? 0 : (a.hand ? .32 : -.32) * (1 - sm(a.land - .25, a.land, a.t)); return (ahead - this.G.L.facing(a.clip, Math.min(a.t, a.land))) * sm(up - .12, up + .16, a.t); }
   // thigh and knee, the same for both legs or, with two more numbers in the key, his free side's and then his dunking side's
   dunkLegs(a, thigh, knee) { const K = a.D.legs, v = i => curve(K, a.t, i) + (i % 2 ? thigh : knee); if (K[0].length < 4) return [v(1), v(2)]; return a.hand ? [v(1), v(2), v(3), v(4)] : [v(3), v(4), v(1), v(2)]; }
   // --------------------------------------------------------------- eyes

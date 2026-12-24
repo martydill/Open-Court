@@ -1,0 +1,41 @@
+// Arms and legs only bend the way a man's do: in every dunk, layup and shot, and all through a game.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { DUNKS } from '../src/animation/dunks.js';
+import { FOLD, strain, wristed } from '../src/animation/joints.js';
+import { DT, HOOP, empty, game, put, until } from './helpers.js';
+
+const DEG = 180 / Math.PI, sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(unit(a), unit(b))))) * DEG;
+const col = (r, n, j) => { const i = r.L.C[n] * 9; return [r.G[i + j], r.G[i + 3 + j], r.G[i + 6 + j]]; }, turnBy = (r, i, v) => [0, 1, 2].map(k => r.G[i * 9 + k * 3] * v[0] + r.G[i * 9 + k * 3 + 1] * v[1] + r.G[i * 9 + k * 3 + 2] * v[2]);
+// in degrees. side: how far the shin leaves the plane the thigh's hinge allows. knee: straight is 0. elbow: straight is 0. wrist: hand against forearm
+function joints(p) {
+  const r = p.rig, at = n => r.bone(n, [0, 0, 0]); return ['L', 'R'].map((q, i) => { const sh = unit(sub(at(q + ' Foot'), at(q + ' Calf'))), U = at(q + ' UpperArm'), F = at(q + ' Forearm'), H = at(q + ' Hand'), A = r.L.arm[i];
+    return { q, side: Math.abs(Math.asin(dot(sh, col(r, q + ' Thigh', 0)))) * DEG, knee: Math.atan2(-dot(sh, col(r, q + ' Thigh', 2)), -dot(sh, col(r, q + ' Thigh', 1))) * DEG, elbow: angle(sub(F, U), sub(H, F)), wrist: angle(sub(H, F), turnBy(r, A.Ha, A.hd)) }; });
+}
+const sound = (p, tag) => { for (const j of joints(p)) { const s = `${tag}: ${j.q} `; assert.ok(j.side < 22, `${s}shin ${j.side.toFixed(0)} sideways`); assert.ok(j.knee > -12 && j.knee < 140, `${s}knee at ${j.knee.toFixed(0)}`); assert.ok(j.elbow < FOLD * DEG + 1, `${s}elbow at ${j.elbow.toFixed(0)}`); assert.ok(j.wrist < 78, `${s}wrist at ${j.wrist.toFixed(0)}`); } };
+const attack = (d, x = 0, o = {}) => { const G = empty(o), p = put(G.p[0], x, HOOP - d); p.yaw = Math.atan2(-p.x, HOOP - p.z); G.poss = 0; G.give(p, 'hold'); G.poseAll(DT); G.flight.step(DT); return [G, p]; };
+
+describe('joints', () => {
+  test('a wrist gives what is asked of it inside its range, and never more', () => {
+    const fore = [0, 0, 1], zero = [1, 0, 0]; const [f, n] = wristed(fore, zero, unit([.3, 0, 1]), unit([1, 0, -.3]), 1); assert.ok(angle(f, [.3, 0, 1]) < .01 && angle(n, [1, 0, -.3]) < .01, 'an easy one is left alone');
+    for (let i = 0; i < 400; i++) { const a = i * 2.4, b = Math.acos(1 - 2 * (i + .5) / 400), want = [Math.sin(b) * Math.cos(a), Math.sin(b) * Math.sin(a), Math.cos(b)], m = unit([-want[1], want[0], .3]), palm = unit(sub(m, want.map(v => v * dot(m, want)))); for (const g of [1, -1]) { const [F, N] = wristed(fore, zero, want, palm, g); assert.ok(angle(fore, F) < 72.1, 'bent'); assert.ok(Math.abs(dot(F, N)) < 1e-6 && Math.abs(Math.hypot(...F) - 1) < 1e-6 && Math.abs(Math.hypot(...N) - 1) < 1e-6, 'still a hand'); } }
+  });
+  test('a shoulder is easy in front of him, and strained behind his back or across it', () => {
+    const at = (u, f, g = 1) => strain([1, 0, 0], [0, 1, 0], [0, 0, 1], unit(u), unit(f), g);
+    assert.equal(at([.1, -1, .1], [0, 0, 1]), 0, 'hanging'); assert.equal(at([.2, .2, 1], [0, 1, .5]), 0, 'in front'); assert.ok(at([0, .1, -1], [0, 1, 0]) > .5, 'behind'); assert.ok(at([-1, 0, -.3], [0, 0, 1]) > .5, 'through his own back');
+    for (const u of [[.5, .5, .5], [.4, -.6, -.7], [.9, .1, -.4]]) assert.ok(Math.abs(at(u, [.2, 1, .3]) - at([-u[0], u[1], u[2]], [-.2, 1, .3], -1)) < 1e-9, 'the same for both arms');
+  });
+  for (const style of Object.keys(DUNKS).filter(k => !DUNKS[k].lob)) test(`no limb bends the wrong way in a dunk: ${style}`, () => {
+    for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) { const [G, p] = attack(style === 'stand' ? 1.6 : 3.6, x, { dunk: style }); G.shooting.handed = () => left; if (style !== 'stand') p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => p.act !== a, 5, () => { if (p.act === a) sound(p, `${style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); }
+  });
+  test('he goes up facing the rim, or with his back to it when that is the dunk', () => {
+    for (const style of ['one', 'two', 'tomahawk', 'statue', 'double', 'reverse', 'reverse1']) { const [G, p] = attack(3.6, 0, { dunk: style }); p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => a.done, 4); const z = col(p.rig, 'Pelvis', 2), off = angle([z[0], 0, z[2]], [-p.x, 0, HOOP - p.z]); assert.ok(a.back ? off > 130 : off < 40, `${style}: his hips are ${off.toFixed(0)} away from it`); }
+  });
+  test('nor in a layup or a jump shot', () => {
+    for (const x of [-1.5, 0, 1.5]) for (const kind of [null, { k: 'euro', side: 1, fr: null }, { k: 'float', side: 1, fr: null }]) { const [G, p] = attack(3.6, x); p.vz = 4; G.shooting.layup(p, kind); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `${kind ? kind.k : 'layup'} at ${a.t.toFixed(2)}`); }); }
+    const [G, p] = attack(6); G.shooting.shoot(p); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `jump shot at ${a.t.toFixed(2)}`); });
+  });
+  test('nor, all but a few blended frames, anywhere in a game', () => {
+    const G = game({ seed: 3, len: 60 }); let n = 0, bad = 0; for (let i = 0; i < 3000; i++) { G.step(DT); for (const p of G.p) for (const j of joints(p)) { n++; if (j.side > 22 || j.knee > 140) bad++; assert.ok(j.elbow < FOLD * DEG + 1 && j.wrist < 78, `player ${p.id} at ${G.t.toFixed(2)}: elbow ${j.elbow.toFixed(0)}, wrist ${j.wrist.toFixed(0)}`); } } assert.ok(bad / n < .01, `${(bad / n * 100).toFixed(1)}% of legs`);
+  });
+});
