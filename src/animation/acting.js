@@ -1,6 +1,6 @@
 // Decides how each player carries himself, from the situation he is in: guarded or open, on or off the ball,
 // live or dead play, fresh or tired. The simulation says what happens; this says what it looks like.
-const hyp = Math.hypot, clamp = (x, a, b) => x < a ? a : x > b ? b : x, mix = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+import { hyp, mix, sm, dice } from '../math.js';
 // Seconds between little movements in each situation, and which ones make sense there. [name, weight]
 const PLAY = {
   guardHold: { gap: [1.5, 4.2], g: [['jab', 3], ['jab~', 2], ['fake', 2.4], ['fake2', 2], ['sweep', 3.2], ['pivot', 1.4], ['pivot~', 1]] },
@@ -15,16 +15,22 @@ const PLAY = {
 const LEN = { sweep: .85, twirl: 2.2, toss: 1.5, swap: .1, switch: .1, nothing: .1, call: 1.5, hips: 4.2, point: 1.5, jab: 1.17, 'jab~': 1.17 }, CLIP = { jab: 'fake', 'jab~': 'fake~' };
 const HOLD = { chest: [-.02, 1.15, .34], low: [0, .95, .32], hip: [-.32, 1.02, .03], 'hip~': [.32, 1.02, .03], triple: [-.21, .98, .27], 'triple~': [.21, .98, .27], over: [0, 2.0, .12] };
 export class Acting {
-  constructor(G) { this.G = G; let s = 4711 + G.p.length * 13 + Math.floor(G.gsSeed || 0); this.r = () => (s = s * 16807 % 2147483647) / 2147483647; G.p.forEach(p => { p.A = { ctx: '', next: 1 + this.r() * 3, g: null, last: '', base: 'idle', baseT: 0, pose: 'low', bp: [0, 1.0, .32], side: '', gk: 0, twT: 0, q: null, stroll: 0, seed: this.r(), tw: 0, ox: 0, oz: 0, dv: 0, dvT: this.r(), hip: .95, air: 0, grip: '', nd: 9, who: null, log: null }; p.sty = { walk2: this.r() < .5 ? 1 : 0, jog2: this.r() < .5 ? 1 : 0 }; }); }
+  constructor(G) { this.G = G; this.r = dice(4711 + G.p.length * 13); // its own dice, so what players look like never changes how the game goes
+    G.p.forEach(p => { p.A = { ctx: '', next: 1 + this.r() * 3, g: null, last: '', base: 'idle', baseT: 0, pose: 'low', bp: [0, 1.0, .32], side: '', gk: 0, twT: 0, q: null, stroll: 0, seed: this.r(), tw: 0, ox: 0, oz: 0, dv: 0, dvT: this.r(), hip: .95, air: 0, grip: '', nd: 9, who: null, log: null }; p.sty = { walk2: this.r() < .5 ? 1 : 0, jog2: this.r() < .5 ? 1 : 0 }; }); }
   pick(l, last) { const f = l.length > 2 ? .02 : .4; let t = 0; for (const [n, w] of l) t += n === last ? w * f : w; let x = this.r() * t; for (const [n, w] of l) { x -= n === last ? w * f : w; if (x <= 0) return n; } return l[0][0]; }
   rng(a) { return a[0] + (a[1] - a[0]) * this.r(); }
   // a reaction to something that just happened; plays over whatever the legs are doing
   react(p, name, delay = .15, len = 1.8) { if (!p.off && !this.G.mine(p)) p.A.q = { name, delay, len }; }
+  // the final whistle: the winners celebrate
+  celebrate(w) { for (const p of this.G.p) { p.act = null; p.vx = p.vz = 0; p.A.g = p.A.q = null; p.emo = this.pick5(p, p.team === w ? ['cheer1', 'cheer2', 'arms', 'pump', 'clap2'] : ['sad', 'angry', 'deny', 'sad', 'idle2']); p.emoT = this.G.rnd(); } }
+  pick5(p, l) { return l[(p.role + Math.floor(this.r() * 5)) % 5]; }
+  // no small movements for now
+  still(p) { p.A.g = p.A.q = null; p.A.next = 9; }
   nearest(p) { let d = 9, w = null; for (const e of this.G.p) if (e.team !== p.team && !e.off) { const k = hyp(e.x - p.x, e.z - p.z); if (k < d) { d = k; w = e; } } return [d, w]; }
   context(p, sp, nd) {
-    const G = this.G, b = G.ball, own = b.own === p, ph = G.phase, A = p.A; if (G.over || ph === 'dead') return 'dead'; if (ph === 'ft') return own ? 'openHold' : 'wait'; if (own) { if (ph === 'inb' && G.inb && G.inb.p === p) return G.inb.ready ? 'inbound' : 'carry'; A.guard = nd < (A.guard ? 2.8 : 2.1); if (b.st === 'drib') return sp > .7 ? 'dribMove' : A.guard ? 'guardDrib' : 'openDrib'; return A.guard ? 'guardHold' : 'openHold'; }
+    const G = this.G, b = G.ball, own = b.own === p, ph = G.phase, A = p.A; if (G.over || ph === 'dead') return 'dead'; if (ph === 'ft') return own ? 'openHold' : 'wait'; if (own) { if (ph === 'inb' && G.inbounds.cur && G.inbounds.cur.p === p) return G.inbounds.cur.ready ? 'inbound' : 'carry'; A.guard = nd < (A.guard ? 2.8 : 2.1); if (b.st === 'drib') return sp > .7 ? 'dribMove' : A.guard ? 'guardDrib' : 'openDrib'; return A.guard ? 'guardHold' : 'openHold'; }
     if (G.o.solo) return 'wait'; if (ph === 'made') return p.team === G.poss ? 'offIdle' : 'dead'; const h = b.own || (b.pass && b.pass.to), db = hyp(b.x - p.x, b.z - p.z); if (!h) return 'loose'; if (h.team === p.team) return db < 9.5 && (ph === 'live' || db < 7) && G.out(p) < 13 ? 'offReady' : 'offIdle';
-    const man = G.man(p); if (G.pick && G.pick.by === p) return 'loose'; if (h === man && db < 5 || db < 2.6) return 'onBall'; return hyp(man.x - b.x, man.z - b.z) < 5.2 && db < 7 ? 'deny' : 'help'; }
+    const man = G.man(p); if (G.picks.cur && G.picks.cur.by === p) return 'loose'; if (h === man && db < 5 || db < 2.6) return 'onBall'; return hyp(man.x - b.x, man.z - b.z) < 5.2 && db < 7 ? 'deny' : 'help'; }
   update(p, dt) {
     const G = this.G, A = p.A, b = G.ball, sp = hyp(p.vx, p.vz), own = b.own === p, busy = !!p.act || p.stun > 0 || p.rt > 0 || !!p.emo, [nd, who] = this.nearest(p), c = this.context(p, sp, nd); A.nd = nd; A.who = who; A.gk += ((c === 'guardDrib' || c === 'guardHold' ? 1 : c === 'dribMove' && nd < 1.9 ? .35 : 0) - A.gk) * (1 - Math.exp(-dt * 6)); A.stroll += ((c === 'dead' || c === 'offIdle' || G.phase === 'made' ? 1 : 0) - A.stroll) * (1 - Math.exp(-dt * 3));
     if (c !== A.ctx) { const P = PLAY[c]; A.ctx = c; A.since = 0; if (P) A.next = this.rng(P.gap) * (c === 'dead' ? .6 : .75); if (A.g && !A.g.react) A.g = null; A.baseT = 0; } A.since += dt;

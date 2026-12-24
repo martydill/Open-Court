@@ -1,0 +1,48 @@
+// Turns the state of the game into a pose for the animator: clip, hands, gaze, lean and legs.
+import { clamp, sm, hyp, TAU } from '../math.js';
+import { CT } from './court.js';
+import { liftAt, legT, shotLegs, layupLegs } from './jumps.js';
+import { curve } from '../animation/dunks.js';
+import { Hands } from './hands.js';
+export class Posing {
+  constructor(G) { this.G = G; this.hands = new Hands(G); }
+  step(p, dt) {
+    const G = this.G; G.acting.update(p, dt); const f = this.frame(p), { a, own } = f; this.clip(f, dt); this.hands.place(f); if (f.screen) p.mode = { stance: .8, ready: .2 };
+    f.rest = p.rest = f.tf > (p.rest ? .35 : .6) && f.sp < .5 && !own && !a && !p.emo && p.stun <= 0 && (G.phase === 'dead' || f.near > 6); if (f.rest) { p.A.g = null; this.hands.onKnees(f); } if (!a && !p.emo) this.hands.relax(f);
+    p.rig.update({ x: p.x, z: p.z, yaw: p.yaw, vf: f.vf, vl: f.vl, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: this.gazeWeight(f), pitch: this.pitch(f), crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt: p.jt ? [p.jt.x, p.jt.z] : null }, dt);
+  }
+  // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
+  frame(p) {
+    const G = this.G, b = G.ball, a = p.act, c = Math.cos(p.yaw), s = Math.sin(p.yaw), own = b.own === p; return {
+      p, a, own, ball: b, c, s, ag: p.A.g, tf: G.fatigue.tired(p), sp: hyp(p.vx, p.vz), near: hyp(p.x - b.x, p.z - b.z), vl: c * p.vx - s * p.vz, vf: s * p.vx + c * p.vz, def: (G.phase === 'live' || G.phase === 'inb') && G.poss !== p.team, screen: G.picks.cur && G.picks.cur.by === p && G.picks.cur.st === 'set' && !a && !own,
+      W: (l, y, f) => [p.x + c * l + s * f, y, p.z - s * l + c * f], dv: (l, y, f) => [c * l + s * f, y, -s * l + c * f], // a place and a direction: l to his left, f in front of him
+      act: null, lift: 0, upright: 0, H: [null, null], F: [0, 0], GR: [0, 0] };
+  }
+  // the captured clip he is in, and how far off the floor
+  clip(f, dt) { const G = this.G, { p, a } = f; if (p.emo) { p.emoT += dt; f.act = { name: p.emo, t: p.emoT % G.L.clips[p.emo].dur }; } else if (a && !a.overlay) { f.act = { name: a.clip || a.name, t: a.f ? legT(a) : a.t, fade: a.fade }; if (a.f && (a.done || G.ball.own !== p)) G.shooting.motion(p, a, null); if (a.lift) f.lift = liftAt(a); } }
+  // how much of each captured dribble: tall or guarded, plain or varied
+  dribble(p) { const m = p.sd > 0 ? '~' : '', g = p.A.gk, v = p.A.dv; return { w: p.act ? 0 : 1, ph: p.drp, left: p.sd > 0, mix: { ['dbA' + m]: (1 - g) * (1 - v), ['dbB' + m]: (1 - g) * v, ['dlA' + m]: g * (1 - v), ['dlB' + m]: g * v } }; }
+  // shoulders, back and legs during a shot or dunk
+  body(p, a) {
+    if (!a) return { square: 0, shrug: 0, tilt: 0, legs: null, stand: false, actLean: 0 }; if (a.dunk) return this.dunkBody(p, a);
+    return { square: 0, shrug: 0, tilt: 0, legs: a.name === 'layup' ? layupLegs(a) : a.f && !a.ft ? shotLegs(a) : null, stand: !!a.ft, actLean: a.name === 'shot' ? (a.lean || 0) * (1 - sm(.95, 1.2, a.t)) : 0 };
+  }
+  dunkBody(p, a) {
+    const up = a.hg && !a.dropped, first = a.D.ball[0][0]; return {
+      square: (a.two ? sm(first - .06, first + .08, a.t) : a.kp ? sm(.06, .30, a.rt || 0) : 0) * (a.kp ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * .6,
+      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: [curve(a.D.legs, a.t, 1) + (a.hg ? .35 * a.th : 0), curve(a.D.legs, a.t, 2) + (up ? .25 : 0)], stand: !!a.ft, actLean: curve(a.D.lean, a.t, 1) * (a.hg ? .3 : 1) };
+  }
+  // --------------------------------------------------------------- eyes
+  gaze({ p, own, ball: b, ag, sp, def, s, c }) {
+    const G = this.G, h = b.own; if (p.rig.L.clips[p.emo]) return [p.x + s * 4, 1.8, p.z + c * 4]; if (own && p.A.ctx === 'openHold' && ag && (ag.n === 'twirl' || ag.n === 'toss')) return [b.x, b.y, b.z];
+    if (p.A.ctx === 'inbound') { const q = G.team(p.team).filter(q => q !== p)[Math.floor(G.t * .8 + p.id) % 4]; return [q.x, 1.6, q.z]; } // looks for somebody to throw it to
+    if (own) return b.st === 'act' || sp < 1 ? [0, CT.RIM, G.hoop(p.team)] : [p.x + s * 5, 1.7, p.z + c * 5]; return def && h && G.guard(h) !== p ? [b.x, 1.4, b.z] : [b.x, b.y, b.z];
+  }
+  gazeWeight({ p, a, ag, act }) { return p.rig.gw > .3 && ag && ag.clip && !ag.react ? .25 : act && a && a.name !== 'shot' ? .5 : .9; }
+  // --------------------------------------------------------------- how far he bends forward
+  pitch({ p, own, ball: b, ag, sp, tf, def, near, rest }) {
+    const breath = Math.sin(this.G.t * 4.6 + p.id); if (rest) return .90 + breath * .035;
+    const jab = own && ag && ag.n.startsWith('jab') ? .20 * Math.sin(Math.PI * clamp(ag.t / ag.len, 0, 1)) : 0, tired = sp < 2.5 && !own ? tf * (.12 + breath * .03) : 0; return tired + jab + (p.cr ? .10 : 0) + .10 * p.A.gk + this.runLean(p, own && b.st === 'drib', sp, def && near < 4);
+  }
+  runLean(p, drib, sp, guarding) { if (drib) return sp > .6 ? .16 + (sp > 3 ? .06 : 0) : (.21 - .035 * Math.cos((p.drp - .72) * TAU)) * (1 - p.A.gk); return sp > 4.6 ? .10 : guarding ? .06 : 0; }
+}

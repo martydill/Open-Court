@@ -2,8 +2,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../../src/game/league.js';
-import { DIFF } from '../../src/game/game.js';
-import { game, empty, put, HOOP, CT, dist, rolls } from '../helpers.js';
+import { DIFF } from '../../src/game/ratings.js';
+import { game, empty, put, HOOP, CT, DT, dist, rolls } from '../helpers.js';
 
 describe('a new game', () => {
   test('defaults to the Tide against the Climbers, on Pro, with the user playing', () => {
@@ -16,7 +16,7 @@ describe('a new game', () => {
   });
   test('takes clubs and custom line-ups', () => {
     const r = TEAMS[3].roster, line = [r[5], ...r.slice(1, 5), r[0], ...r.slice(6)], G = game({ teams: [TEAMS[3], TEAMS[4]], line: [line, null] });
-    assert.equal(G.p[0].key, '3-5'); assert.equal(G.p[5].key, '4-0'); assert.equal(G.pool[0].length, 10);
+    assert.equal(G.p[0].key, '3-5'); assert.equal(G.p[5].key, '4-0'); assert.equal(G.bench.pool[0].length, 10);
   });
   test('the same seed rolls the same dice, another seed does not', () => {
     const roll = s => { const G = game({ seed: s }); return Array.from({ length: 5 }, G.rnd); }; assert.deepEqual(roll(7), roll(7)); assert.notDeepEqual(roll(7), roll(8));
@@ -48,8 +48,8 @@ describe('court geometry', () => {
     }
   });
   test('throw-in spots are outside the nearest line', () => {
-    assert.deepEqual(G.spot(8, 3), { k: 'side', x: CT.X + .6, z: 3 }); assert.deepEqual(G.spot(-8, 3), { k: 'side', x: -CT.X - .6, z: 3 });
-    assert.equal(G.spot(8, 13.4).z, 12.2); const b = G.spot(1, 14.6); assert.equal(b.k, 'base'); assert.ok(b.z > CT.Z); assert.equal(b.x, 2.3, 'never under the basket'); assert.equal(G.spot(-7, -14.6).x, -6.2);
+    assert.deepEqual(G.inbounds.spot(8, 3), { k: 'side', x: CT.X + .6, z: 3 }); assert.deepEqual(G.inbounds.spot(-8, 3), { k: 'side', x: -CT.X - .6, z: 3 });
+    assert.equal(G.inbounds.spot(8, 13.4).z, 12.2); const b = G.inbounds.spot(1, 14.6); assert.equal(b.k, 'base'); assert.ok(b.z > CT.Z); assert.equal(b.x, 2.3, 'never under the basket'); assert.equal(G.inbounds.spot(-7, -14.6).x, -6.2);
   });
 });
 
@@ -63,12 +63,19 @@ describe('lining up', () => {
   test('the point guard brings it up from further out', () => { const G = game(); G.setup(0, 'top'); assert.ok(G.out(G.p[0]) > 10); assert.ok(Math.abs(G.p[0].x) < 1e-9); G.setup(0, 'side'); assert.ok(G.out(G.p[0]) < 8.5); });
   test('a throw-in puts the small forward out of bounds with a defender on him', () => {
     for (const s of [{ k: 'side', x: CT.X + .6, z: 2 }, { k: 'base', x: 2.3, z: CT.Z + .62 }]) {
-      const G = game(); G.setupInb(0, s, 14); assert.equal(G.phase, 'inb'); assert.equal(G.inb.p, G.p[2]); assert.equal(G.ball.own, G.p[2]); assert.equal(G.sc, 14); assert.equal(G.p[2].ob, true);
+      const G = game(); G.inbounds.setup(0, s, 14); assert.equal(G.phase, 'inb'); assert.equal(G.inbounds.cur.p, G.p[2]); assert.equal(G.ball.own, G.p[2]); assert.equal(G.sc, 14); assert.equal(G.p[2].ob, true);
       assert.deepEqual([G.p[2].x, G.p[2].z], [s.x, s.z]); assert.ok(dist(G.p[2], G.p[7]) < 2); assert.ok(Math.abs(G.p[7].x) <= CT.X && Math.abs(G.p[7].z) <= CT.Z);
       for (const p of G.p) if (p !== G.p[2]) assert.ok(Math.abs(p.x) <= CT.X && Math.abs(p.z) <= CT.Z, `${p.id} starts out of bounds`);
     }
   });
-  test('the inbounder faces the court', () => { const G = game(); G.setupInb(0, { k: 'side', x: CT.X + .6, z: 0 }); assert.ok(Math.sin(G.p[2].yaw) < -.9); G.setupInb(0, { k: 'base', x: 0, z: CT.Z + .6 }); assert.ok(Math.cos(G.p[2].yaw) < -.9); });
-  test('the user never controls the inbounder', () => { const G = game({ user: true }); G.ctrl = G.p[2]; G.setupInb(0, G.spot(8, 0)); assert.equal(G.ctrl, G.p[0]); G.ctrl = G.p[3]; G.setupInb(0, G.spot(8, 0)); assert.equal(G.ctrl, G.p[3]); });
-  test('a new throw-in clears a switch and any pick', () => { const G = game(); G.mm[1] = [1, 0, 2, 3, 4]; G.pick = {}; G.setupInb(0, G.spot(8, 0)); assert.deepEqual(G.mm[1], [0, 1, 2, 3, 4]); assert.equal(G.pick, null); });
+  test('the inbounder faces the court', () => { const G = game(); G.inbounds.setup(0, { k: 'side', x: CT.X + .6, z: 0 }); assert.ok(Math.sin(G.p[2].yaw) < -.9); G.inbounds.setup(0, { k: 'base', x: 0, z: CT.Z + .6 }); assert.ok(Math.cos(G.p[2].yaw) < -.9); });
+  test('the user never controls the inbounder', () => { const G = game({ user: true }); G.ctrl = G.p[2]; G.inbounds.setup(0, G.inbounds.spot(8, 0)); assert.equal(G.ctrl, G.p[0]); G.ctrl = G.p[3]; G.inbounds.setup(0, G.inbounds.spot(8, 0)); assert.equal(G.ctrl, G.p[3]); });
+  test('a new throw-in clears a switch and any pick', () => { const G = game(); G.mm[1] = [1, 0, 2, 3, 4]; G.picks.cur = {}; G.inbounds.setup(0, G.inbounds.spot(8, 0)); assert.deepEqual(G.mm[1], [0, 1, 2, 3, 4]); assert.equal(G.picks.cur, null); });
+});
+
+describe('standing still for the introductions', () => {
+  test('nobody moves, the clock stands and the ball stays in his hands', () => {
+    const G = game(), p = G.p[7]; G.give(p, 'hold'); const at = G.p.map(q => [q.x, q.z]), clock = G.clock; for (let i = 0; i < 60; i++) G.idle(DT);
+    assert.deepEqual(G.p.map(q => [q.x, q.z]), at); assert.equal(G.clock, clock); assert.equal(G.ball.own, p); assert.ok(dist(G.ball, p) < 1); assert.equal(G.ev.length, 0); assert.ok(Math.abs(G.t - 1) < 1e-9);
+  });
 });

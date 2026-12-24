@@ -33,7 +33,7 @@ for (const name in REPLAYS) describe(name, () => {
   let got, game;
   test('obeys the rules at every step', () => { const check = rules(); got = plain(record(REPLAYS[name], G => { game = G; check(G); })); });
   test('the box score adds up', () => {
-    const sum = [0, 0]; for (const l of Object.values(game.box)) { sum[game.pool[0].includes(l.pl) ? 0 : 1] += l.pts; assert.equal(l.pts, 2 * l.fgm + l.tpm + l.ftm, l.pl.name); assert.ok(l.fgm <= l.fga && l.tpm <= l.tpa && l.ftm <= l.fta && l.tpa <= l.fga && l.tpm <= l.fgm, l.pl.name); } assert.deepEqual(sum, game.score);
+    const sum = [0, 0]; for (const l of Object.values(game.bench.box)) { sum[game.bench.pool[0].includes(l.pl) ? 0 : 1] += l.pts; assert.equal(l.pts, 2 * l.fgm + l.tpm + l.ftm, l.pl.name); assert.ok(l.fgm <= l.fga && l.tpm <= l.tpa && l.ftm <= l.fta && l.tpa <= l.fga && l.tpm <= l.fgm, l.pl.name); } assert.deepEqual(sum, game.score);
   });
   test('plays out exactly as recorded', () => {
     const w = want[name]; assert.ok(w, 'no recording'); got.moments.forEach((m, i) => assert.deepEqual(m, w.moments[i], `first differs in the 5 s before ${m.t} s`)); assert.deepEqual(got, w);

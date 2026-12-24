@@ -1,0 +1,60 @@
+// From menu to match and back: choosing, loading, starting, pausing and the results.
+import { $, paint, wait } from '../dom.js';
+import { TEAMS } from '../game/league.js';
+import { sound, hit, isOn } from '../audio.js';
+import { badge, menus } from '../ui.js';
+import { store } from './settings.js';
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+export class Match {
+  constructor(app) {
+    this.app = app; this.busy = false; this.opts = { diff: 'Pro', len: 180 }; // busy: a match-up is loading
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), sub: (p, pl) => this.substitute(p, pl) });
+  }
+  roster(t) { return this.menus.roster(this.app.teams[t]); }
+  // the first n men of each club: their faces
+  heads(n) { return new Set([0, 1].flatMap(t => this.roster(t).slice(0, n).map(p => p.look.head))); }
+  show(panel) { for (const p of PANELS) $(p).hidden = p !== panel; $('hud').hidden = NO_HUD.includes(panel); }
+  substitute(p, pl) { const { G, squad } = this.app; if (!G.bench.bring(p, pl)) return; G.ev = G.ev.filter(e => e.n !== 'sub'); squad.dressSoon(p.id); }
+  // names and colours of the two clubs around the score
+  nameBars() { ['bh', 'bv'].forEach((id, i) => paint($(id), this.app.teams[i].col[0])); ['nA', 'nB'].forEach((id, i) => { $(id).textContent = this.app.teams[i].abbr; }); buttons('who').forEach((b, i) => { b.textContent = this.roster(0)[i].name; }); }
+  // --------------------------------------------------------------- loading
+  async say(s) { $('wT').textContent = s; $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); }
+  // get everything for the chosen match-up. False when it failed or was already going.
+  async prepare(solo) {
+    if (this.busy) return false; this.busy = true; const { app } = this, a = TEAMS[app.choice.me], b = TEAMS[app.choice.op]; $('wL').replaceChildren(...(solo ? [badge(a, 120)] : [badge(a, 110), badge(b, 110)])); $('wS').textContent = solo ? '' : `${a.city} ${a.nick} against ${b.city} ${b.nick}`;
+    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say('Getting ready'); await app.openArena(say); } catch (e) { console.error(e); $('wT').textContent = 'Something did not load. Check your connection and try again.'; await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
+    for (const p of app.squad.players) if (!p.key) p.mesh.visible = false; return true;
+  }
+  soundOn() { try { if ($('sd').checked) sound(true); } catch (e) { } }
+  // --------------------------------------------------------------- starting
+  async play() {
+    this.soundOn(); if (!await this.prepare(false)) return; const { app } = this; app.place(false); document.body.classList.remove('solo'); const go = () => { this.begin({ len: this.opts.len, fat: $('ft').checked }); window.scrollTo(0, 0); hit('whistle'); };
+    if (!app.wantsIntro) { go(); return; } app.newGame(); app.demo = false; app.mode = 'intro'; app.markers.hide(); $('wait').hidden = true; this.show(null); app.intro.start(go);
+  }
+  async practice(who = 0) { this.soundOn(); if (!await this.prepare(true)) return; const { app } = this; app.place(true); app.marks.clear(); document.body.classList.add('solo'); this.begin({ solo: true, who, len: 1e9, ret: $('br').checked }); this.showWho(); }
+  begin(o) {
+    const { app } = this; app.newGame({ user: true, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
+  }
+  loadFaces() { for (const k of this.heads(10)) this.app.squad.faces.load(k); }
+  // --------------------------------------------------------------- practice
+  showWho() { const { G } = this.app; press('who', (b, i) => !!G.o.solo && G.p.indexOf(G.practice.man) === i); }
+  shooter(i) { const { app } = this; app.G.practice.start(i); app.squad.dress(i); this.showWho(); this.refresh(); }
+  restart() { const { app } = this, P = app.G.practice; P.reset(); P.start(app.G.p.indexOf(P.man)); app.marks.clear(); this.refresh(); }
+  refresh() { const { app } = this; app.hud.reset(); app.sync(); app.hud.update(); }
+  // --------------------------------------------------------------- pausing and finishing
+  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
+  resume() { this.app.mode = 'play'; this.app.onresume(); this.show(null); }
+  menu() { const { app } = this; app.place(false); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }
+  results() {
+    const { app } = this, { G, teams } = app, won = G.score[0] > G.score[1]; if (!app.finale) app.director.snap = true; app.mode = 'end'; app.graphics.hideLower(); $('hud').classList.remove('cine', 'fin'); $('eT').textContent = `${teams[won ? 0 : 1].nick} win`; $('eS').textContent = G.score.join(' to ');
+    const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th><td>Pts</td><td>Reb</td><td>Ast</td><td>FG</td><td>FT</td></tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp');
+  }
+  // --------------------------------------------------------------- every button outside the game itself
+  listen() {
+    const { app } = this, { angles } = app.director, both = (a, b, fn) => { $(a).onchange = $(b).onchange = e => { $(a).checked = $(b).checked = e.target.checked; if (fn) fn(e.target.checked); }; }, choose = (id, k, value) => buttons(id).forEach(b => { b.onclick = () => { this.opts[k] = value(b); press(id, c => c === b); }; });
+    choose('diff', 'diff', b => b.dataset.v); choose('len', 'len', b => +b.dataset.v); buttons('cams').forEach(b => { b.onclick = () => angles.set(b.dataset.v, true); }); $('zm').oninput = e => angles.zoomTo(2 - e.target.value); $('cv').onclick = () => { angles.next(); $('cv').blur(); }; angles.show();
+    buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => { this.menus.clear(); this.menus.subs(app.G); this.show('subp'); }; $('sbX').onclick = () => this.show('pausep'); this.menus.cards();
+    $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = $('quit').onclick = () => this.menu(); $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', on => { if (app.mode !== 'menu') try { sound(on); } catch (e) { } }); both('rp', 'rp2');
+    if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); if (isOn()) sound(false); } else if ($('sd').checked && !app.demo) sound(true); });
+  }
+}

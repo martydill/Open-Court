@@ -1,5 +1,5 @@
 // What the face is doing: blinks, eyes that lead the head, and expressions that follow the play.
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+import { clamp, sm } from '../math.js';
 export const EX = ['blink', 'jaw', 'smile', 'effort', 'sad', 'brow', 'focus', 'blow', 'part', 'down', 'shut'], NE = EX.length, I = Object.fromEntries(EX.map((n, i) => [n, i]));
 const GLAD = new Set(['clap', 'clap2', 'pump', 'arms', 'wave']), DOWN = new Set(['deny', 'angry', 'face', 'sad']);
 export class Face {

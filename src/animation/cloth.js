@@ -1,6 +1,6 @@
 // Loose cloth: rings of points around each thigh and the torso, hung from the skinned uniform on soft springs.
 // They lag, swing, trail in the air and hang straight down when a leg comes up; the vertex shader spreads the result over the mesh.
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, TAU = Math.PI * 2;
+import { clamp, sm, TAU } from '../math.js';
 export const NCL = 52, EXTRA = 1 + NCL / 4; // extra matrices after the bones: one of face weights, then the cloth offsets
 const RING = [[8, 0], [8, 16], [10, 32]], LEVEL = [[.80, .60], [.80, .60], [1.36, 1.17]];
 const S1 = { k: 520, c: 9, w: .5, gr: 3.5, inn: .005, out: .030, side: .035 }, S2 = { k: 170, c: 5.2, w: 1.5, gr: 8.5, inn: .009, out: .075, side: .080 }, J1 = { k: 900, c: 14, w: .2, gr: 1.4, inn: .003, out: .014, side: .010 }, J2 = { k: 330, c: 8, w: .8, gr: 3.2, inn: .005, out: .034, side: .024 };

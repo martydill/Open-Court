@@ -42,7 +42,7 @@ describe('context', () => {
   });
   test('after a basket the scoring team drops off', () => { const G = empty(); G.phase = 'made'; G.poss = 1; assert.equal(ctx(G, G.p[0]), 'dead'); assert.equal(ctx(G, G.p[5]), 'offIdle'); });
   test('the inbounder carries the ball out, then looks to pass', () => {
-    const G = empty(), p = G.p[2]; G.give(p, 'hold'); G.phase = 'inb'; G.inb = { p, ready: false }; assert.equal(ctx(G, p), 'carry'); G.inb.ready = true; assert.equal(ctx(G, p), 'inbound');
+    const G = empty(), p = G.p[2]; G.give(p, 'hold'); G.phase = 'inb'; G.inbounds.cur = { p, ready: false }; assert.equal(ctx(G, p), 'carry'); G.inbounds.cur.ready = true; assert.equal(ctx(G, p), 'inbound');
   });
 });
 

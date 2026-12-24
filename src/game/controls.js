@@ -1,0 +1,29 @@
+// What the user is holding and pressing, and what that makes his player do.
+import { clamp, hyp } from '../math.js';
+import { zone } from './ratings.js';
+export class Controls {
+  // stick: which way he pushes, in court directions. held: the shoot button is down. hold: the shot being timed. meter: what the release meter shows.
+  constructor(G) { this.G = G; this.stick = { x: 0, z: 0, sprint: false }; this.held = false; this.hold = null; this.meter = null; }
+  clear() { this.hold = null; this.meter = null; }
+  // --------------------------------------------------------------- the release meter
+  // how well a shot was timed: e is seconds off, good 2 is perfect and 1 is close; w widens or narrows the window
+  grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? 'Perfect release' : good ? err < 0 ? 'Slightly early' : 'Slightly late' : err < 0 ? 'Early' : 'Late' }; }
+  judge(a, good, res) { this.meter = { ...this.meter, res, good, rt: 0, val: clamp((a.let == null ? a.t : a.let) / .576, 0, 1.3) }; }
+  fadeMeter(dt) { const m = this.meter; if (m && m.res && (m.rt += dt) > 1.15) this.meter = null; }
+  showMeter() { const G = this.G, h = this.hold, p = G.ctrl; if (h) this.meter = { t: h.t, v: clamp(h.t / .576, 0, 1.3), w: .032 * G.D.win * zone(p, h) * (1 - .35 * G.fatigue.tired(p)) / .576, w2: .08 * G.D.win / .576, p }; }
+  // --------------------------------------------------------------- buttons
+  press(b) {
+    const G = this.G, c = G.ctrl, own = G.ball.own === c; if (b === 'shoot') this.held = true; if (G.phase === 'ft') { if (b === 'shoot') this.freeThrow(); return; } if (G.o.solo && b === 'pass') { if (!own) G.practice.ballBack(); else if (!c.act) G.practice.nextSpot(); return; }
+    if (!G.playing || !c || c.stun > 0 || b === 'pass' && G.inbounds.callFor(null)) return; if (own) this.attack(b, c); else this.defend(b, c);
+  }
+  freeThrow() { const G = this.G, { p, t } = G.freeThrows.cur; if (G.mine(p) && G.ball.own === p && !p.act && t > .3) { G.freeThrows.shoot(p); this.hold = p.act; } }
+  attack(b, c) {
+    const G = this.G; if (b === 'shoot') { if (c.act) return; G.shooting.shoot(c); if (c.act && c.act.name === 'shot') this.hold = c.act; } else if (b === 'pass') { if (!c.act) G.passing.passBest(c); } else if (b === 'move') this.trick(c); else if (b === 'screen' && G.phase === 'live') { if (G.picks.cur && G.picks.cur.h === c) G.picks.clear(); else G.picks.call(c); }
+  }
+  defend(b, c) { if (b === 'shoot') this.G.defense.jump(c); else if (b === 'pass') this.swap(); else if (b === 'move') this.G.defense.reach(c); }
+  release(b) { if (b === 'shoot') this.held = false; if (b === 'shoot' && this.hold) { if (this.hold.let == null) this.hold.let = this.hold.t; this.hold = null; } }
+  swap() { const G = this.G, h = G.ball.own, c = G.ctrl; if (h && h.team === 0) return; const bx = h ? h.x : G.ball.x, bz = h ? h.z : G.ball.z, l = G.team(0).filter(p => p !== c).sort((a, b) => hyp(a.x - bx, a.z - bz) - hyp(b.x - bx, b.z - bz)); const near = hyp(c.x - bx, c.z - bz); G.ctrl = hyp(l[0].x - bx, l[0].z - bz) < near ? l[0] : l[c._sw = ((c._sw || 0) + 1) % 2]; G.emit('switch'); }
+  tapPass(q) { const G = this.G; if (G.inbounds.callFor(q)) return; const c = G.ctrl; if (G.ball.own === c && !c.act && q.team === 0 && q !== c && G.phase !== 'dead') G.passing.pass(c, q); }
+  // Which move comes out depends on the stick: back is a stepback, ahead at speed is a hesitation, two quick taps spin, anything else crosses over
+  trick(c) { const G = this.G, i = this.stick, m = hyp(i.x, i.z), h = G.hoop(c.team), d = G.dh(c) || 1, f = m ? (i.x * -c.x + i.z * (h - c.z)) / (d * m) : 0, twice = G.t - (c.tapT ?? -9) < .34; c.tapT = G.t; if (twice && !c.sp && !c.bk) { c.tapT = -9; G.moves.spin(c); return; } if (m > .4 && f < -.42) { G.moves.stepback(c); return; } if (m > .4 && f > .72 && hyp(c.vx, c.vz) > 2.6) { G.moves.hesitate(c); return; } G.moves.cross(c); }
+}

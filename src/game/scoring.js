@@ -1,0 +1,24 @@
+// What happens when the ball goes through.
+import { DUNKS } from '../animation/dunks.js';
+export class Scoring {
+  constructor(G) { this.G = G; }
+  // sg: which hoop, 1 or -1
+  basket(sg) {
+    const G = this.G, b = G.ball, t = sg > 0 ? 0 : 1, s = b.shot; if (s && s.scored) return; b.net = .16; G.hoops.swish(t, G.t);
+    if (G.o.solo) { if (s) { s.scored = s.done = true; G.emit('score', { team: t, pts: s.pts, by: G.practice.man.id, dunk: s.dunk, d: s.d }); } return; }
+    let team = t; if (s && s.ft) { team = s.team; this.freeThrow(s); if (G.phase === 'ft') return; } else if (s && s.team === t) this.fieldGoal(t, s); else { G.score[t] += 2; G.emit('score', { team: t, pts: 2, by: null }); }
+    if (G.clock <= 0) { G.finish(); return; } G.made(team); if (!(s && s.ft)) G.p.forEach(q => { q.cut = null; });
+  }
+  freeThrow(s) { const G = this.G; s.scored = s.done = true; G.score[s.team]++; s.by.st.pts++; s.by.st.ftm++; G.emit('score', { team: s.team, pts: 1, by: s.by.id, ft: true, d: s.d }); }
+  fieldGoal(t, s) {
+    const G = this.G, b = G.ball, p = s.by, l = G.passing.last, helped = l && l.to === p && G.t - l.t < 5.5; s.scored = s.done = true; G.score[t] += s.pts; p.st.pts += s.pts; p.st.fgm++; if (s.pts === 3) p.st.tpm++; if (helped) l.from.st.ast++;
+    G.emit('score', { team: t, pts: s.pts, by: p.id, dunk: s.dunk, d: s.d, clean: G.t - b.rimT > .5, assist: helped ? l.from.id : null }); G.say(this.call(s, p.name), 'big'); if (s.dunk && p.act) { b.vx += p.act.ux * 2.4 + (G.rnd() - .5) * 3; b.vz += p.act.uz * 2.4; } this.react(s, p);
+  }
+  // what the announcer says
+  call(s, name) { if (s.dunk) return DUNKS[s.style].say(name); if (s.pts === 3) return s.kind === 'stepback' ? `Stepback three, ${name}` : `${name} for three`; return { euro: `Euro step by ${name}`, float: `Floater by ${name}`, stepback: `Stepback by ${name}` }[s.kind] || `${name} scores`; }
+  // the scorer celebrates, his teammates clap, his man hangs his head
+  react(s, p) {
+    const G = this.G, X = G.acting, R = () => X.r(), df = G.guard(p); if (s.dunk || s.pts === 3 || R() < .4) X.react(p, X.pick(s.dunk ? [['pump', 3], ['arms', 2]] : [['clap', 2], ['pump', 2], ['arms', 1]], p.A.last), s.dunk ? .5 : .25, 1.7 + R() * .8);
+    for (const q of G.team(p.team)) if (q !== p && R() < .34) X.react(q, R() < .6 ? 'clap' : 'clap2', .3 + R() * .6, 1.6 + R()); if (R() < .5) X.react(df, R() < .55 ? 'deny' : 'angry', .4, 1.8);
+  }
+}

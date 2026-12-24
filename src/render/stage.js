@@ -1,0 +1,47 @@
+// The building: scene, camera, arena or practice gym, baskets, and the light in it.
+import * as THREE from 'three';
+import { buildArena } from '../venue/arena.js';
+import { buildGym } from '../venue/gym.js';
+import { Lights } from './lights.js';
+import { Baskets } from './baskets.js';
+const SHADOWS = 31, v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+export class Stage {
+  // teams: yours and theirs. host: 0 or 1, whose building it is.
+  constructor(renderer, { pack, tx, crowd, fans }, teams, host, phone) {
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, .15, 140); this.scene.background = new THREE.Color(0x020304); this.tex = { wood: tx.wood, crowd, fans }; this.rimZ = pack.net.rim[2]; this.phone = phone;
+    this.skin = { uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) } }; // shared by the players' materials
+    this.court = { uClay: this.skin.uClay, uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlobN: { value: SHADOWS }, uBlob: { value: Array.from({ length: 33 }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(12).fill(.30)] } }; // and by the floor's
+    this.gym = null; this.gymEnv = null; this.inGym = false; this.actors = () => []; // actors: everything that comes and goes, left out of the captured light
+    this.build(teams, host); this.zc = this.arena.zc; this.baskets = new Baskets(this.scene, pack, this.zc); this.baskets.attach(this.arena); this.lights = new Lights(this.scene, phone);
+    this.pmrem = new THREE.PMREMGenerator(renderer); this.court.uRefl.value = new THREE.DataTexture(new Uint8Array(4), 1, 1); this.court.uRefl.value.needsUpdate = true; this.blankBoards(); this.env = this.capture(4); this.scene.environment = this.env.texture; this.lights.tint(teams[host].arena.light); this.lights.colour();
+  }
+  build(teams, host) { this.arena = buildArena(this.scene, this.tex, this.rimZ, this.court, teams[host], teams[1 - host], this.phone); }
+  // a different match-up: a new arena, and the gym is painted again next time it is needed. Call enter() afterwards.
+  rebuild(teams, host) {
+    if (this.inGym) for (const o of this.arena.bowl) o.visible = true; this.arena.dispose(); this.build(teams, host); this.baskets.attach(this.arena); if (this.gym) { this.gym.dispose(); this.gym = null; } if (this.gymEnv) { this.gymEnv.dispose(); this.gymEnv = null; }
+    this.blankBoards(); const old = this.env; this.env = this.capture(4); old.dispose(); this.lights.tint(teams[host].arena.light);
+  }
+  blankBoards() { this.arena.clock('24', '3:00'); this.arena.board('0', '0', '3:00'); }
+  // light bouncing around the building, captured with nobody on the floor
+  capture(z) {
+    const S = this.scene, U = this.court, hide = [this.arena.shafts, ...this.baskets.meshes, ...this.actors()], was = hide.map(o => o.visible), mirror = U.uReflOn.value, env = S.environment; hide.forEach(o => { o.visible = false; }); U.uReflOn.value = 0; S.environment = null;
+    const rt = this.pmrem.fromScene(S, .012, .1, 120, { size: 256, position: v3(0, 1.6, this.zc + z) }); S.environment = env; U.uReflOn.value = mirror; hide.forEach((o, i) => { o.visible = was[i]; }); return rt;
+  }
+  // into the practice gym or back to the arena; the first visit builds the gym
+  enter(gym, ballMaterial, team) {
+    const { scene, lights, arena } = this, seats = on => { for (const o of arena.bowl) o.visible = on; }; if (gym && !this.gym) { this.gym = buildGym(scene, this.zc, ballMaterial, team); seats(false); this.gymEnv = this.capture(5); }
+    this.inGym = gym; seats(!gym); if (this.gym) this.gym.group.visible = gym; scene.environment = (gym ? this.gymEnv : this.env).texture; scene.environmentIntensity = gym ? 1.05 : .84; lights.setUp(gym); this.skin.uRim.value.set(...(gym ? [.55, .55, .55] : lights.rim(2.3)));
+  }
+  // --------------------------------------------------------------- the introductions
+  // turn the house lights down: 0 is full light, 1 is dark but for the spotlight
+  house(k) { this.court.uSpot.value.w = k; this.arena.crowdU.uDim.value = 1 - .72 * k; if (this.inGym) return; this.scene.environmentIntensity = .84 * (1 - .62 * k); this.skin.uRim.value.set(...this.lights.rim(2.3 + 2.2 * k)); this.lights.fill.intensity = 1.3 * (1 - .7 * k); }
+  spotlight(x, z, r, k) { this.court.uSpot.value.set(x, z + this.zc, r, k); }
+  // --------------------------------------------------------------- every frame
+  stir(hype, time) { const U = this.arena.crowdU; U.uHype.value = hype; U.uT.value = time; U.uFl.value = .4 + hype * 1.2; } // the crowd
+  // hide what is in the camera's way and light what it looks at
+  view(cam, ahead) { this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && cam.p.y < 7.6; if (this.inGym) this.gym.update(cam.p); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
+  // for the picture reflected in the floor: no floor, and only the nearest fans
+  mirrored(fn) { const { fans, floor } = this.arena, far = fans ? fans.group.children.filter(o => !o.userData.club) : []; floor.visible = false; for (const o of far) o.visible = false; fn(); for (const o of far) o.visible = true; floor.visible = true; }
+  // where a spot on the court is in the window, in pixels, and whether it is in front of the camera
+  project(x, y, z) { const p = v3(x, y, z + this.zc).project(this.camera); return [(p.x * .5 + .5) * innerWidth, (-p.y * .5 + .5) * innerHeight, p.z < 1]; }
+}

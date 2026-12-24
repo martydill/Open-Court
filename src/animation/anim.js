@@ -1,6 +1,7 @@
 // Live character animation: phase-matched gait blending, action clips, look-at, hand-to-ball IK, twist joints.
 // Plain maths only, so the same code runs in the browser and in the headless test games.
-const D2R = Math.PI / 180, clamp = (x, a, b) => x < a ? a : x > b ? b : x, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+import { clamp, sm } from '../math.js';
+const D2R = Math.PI / 180;
 export function unpack(b64, shape) { const T = { int16: Int16Array, uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array, float32: Float32Array }, s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new T[shape[0]](a.buffer); }
 // ---- small vector / matrix kit (row-major 3x3 in Float32Array, offset o)
 const V = () => new Float32Array(3), M3 = () => new Float32Array(9);
@@ -129,4 +130,3 @@ export class Rig {
       const Q = this.st && this.st[i]; if (Q) { mm(m, o, Q, 0, Y, 0); m = Y; o = 0; } const H = b.H, e = i * 16; bm[e] = m[o] * S; bm[e + 1] = m[o + 3] * S; bm[e + 2] = m[o + 6] * S; bm[e + 3] = 0; bm[e + 4] = m[o + 1] * S; bm[e + 5] = m[o + 4] * S; bm[e + 6] = m[o + 7] * S; bm[e + 7] = 0; bm[e + 8] = m[o + 2] * S; bm[e + 9] = m[o + 5] * S; bm[e + 10] = m[o + 8] * S; bm[e + 11] = 0; bm[e + 12] = px - (bm[e] * H[0] + bm[e + 4] * H[1] + bm[e + 8] * H[2]); bm[e + 13] = py - (bm[e + 1] * H[0] + bm[e + 5] * H[1] + bm[e + 9] * H[2]); bm[e + 14] = pz - (bm[e + 2] * H[0] + bm[e + 6] * H[1] + bm[e + 10] * H[2]); bm[e + 15] = 1; }); }
   bone(n, o) { const i = this.L.C[n] * 3; o[0] = this.P[i]; o[1] = this.P[i + 1]; o[2] = this.P[i + 2]; return o; }
 }
-export { clamp, sm };

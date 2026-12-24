@@ -1,7 +1,8 @@
 // The parts of the motion library the simulation reads: where a clip puts the body and the ball.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { MoveLib, Rig, clamp, sm, unpack } from '../src/animation/anim.js';
+import { MoveLib, Rig, unpack } from '../src/animation/anim.js';
+import { clamp, sm } from '../src/math.js';
 import { lib, motionJson, DT } from './helpers.js';
 
 const near = (a, b, e = 1e-6) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < e, `${a} vs ${b}`));

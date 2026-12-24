@@ -1,0 +1,21 @@
+// Fetches the data and pictures, and moves the loading bar as they arrive.
+import * as THREE from 'three';
+import { $ } from './dom.js';
+import { clamp } from './math.js';
+import { fanData } from './venue/fans.js';
+const TOTAL = 7.4e6; let got = 0;
+function progress(n) { got += n; const b = $('bar'); if (b) b.style.transform = `scaleX(${clamp(got / TOTAL, 0, 1)})`; }
+async function bytes(u) { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const b = await r.arrayBuffer(); progress(b.byteLength); return b; }
+export const json = async u => JSON.parse(new TextDecoder().decode(await bytes(u)));
+export async function tex(u, srgb) {
+  const b = new Blob([await bytes(u)], { type: u.endsWith('webp') ? 'image/webp' : 'image/jpeg' }), im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); }), t = new THREE.Texture(im);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+// everything the first picture needs. pack: motion clips, player geometry and face shapes; tx: surface textures by name.
+export async function loadAssets() {
+  const plain = ['head_normal', 'body_normal', 'shoe_normal'], names = [...plain, 'wood', 'body_color', 'body_light', 'shoe_color'], tx = {};
+  const [game, faces, people, fansT, crowd, ...T] = await Promise.all([json('assets/data/game.json'), json('assets/data/faces.json'), json('assets/crowd/fans.json'), tex('assets/crowd/fans.webp', 1), tex('assets/crowd/crowd.webp', 1), ...names.map(n => tex(`assets/textures/${n}.jpg`, !plain.includes(n)))]);
+  names.forEach((n, i) => { tx[n] = T[i]; }); return { pack: { ...game, faces }, tx, crowd, fans: fanData(people, fansT) };
+}
+// the two lettering fonts painted on canvases; give up after a while and use a fallback
+export const loadFonts = () => document.fonts ? Promise.race([Promise.all([document.fonts.load('80px Anton'), document.fonts.load('700 80px "Saira Extra Condensed"')]).catch(() => { }), new Promise(r => setTimeout(r, 2500))]) : null;

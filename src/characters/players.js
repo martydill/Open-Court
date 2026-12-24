@@ -1,7 +1,8 @@
 // Ten players share one skinned mesh; each gets its own skeleton, face, skin tone and uniform.
 import * as THREE from 'three';
 import { patchSurface, patchHair, patchDepth } from '../shaders.js';
-import { unpack, clamp, sm } from '../animation/anim.js';
+import { unpack } from '../animation/anim.js';
+import { clamp, sm } from '../math.js';
 import { shirt, shorts } from '../art/kit.js';
 import { lin, lum } from '../game/league.js';
 import { ClothRig, EXTRA } from '../animation/cloth.js';
