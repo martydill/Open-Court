@@ -1,0 +1,67 @@
+name: Release
+
+# Runs when a pull request into main is closed; the jobs are skipped unless it was merged.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    if: github.event.pull_request.merged
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+  release:
+    name: Release
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # One at a time, so two merges can't pick the same version.
+    concurrency:
+      group: release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0 # all tags, to work out the next version
+
+      # The version in package.json if it is ahead of the last release, otherwise the next patch.
+      - name: Choose the version
+        id: version
+        run: |
+          released=$(git tag --points-at HEAD --list 'v*')
+          if [ -n "$released" ]; then
+            echo "::error::This commit was already released as $released"
+            exit 1
+          fi
+          wanted="v$(node -p 'require("./package.json").version')"
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -z "$last" ] || { [ "$wanted" != "$last" ] && [ "$(printf '%s\n' "$wanted" "$last" | sort -V | tail -n 1)" = "$wanted" ]; }; then
+            tag=$wanted
+          else
+            tag="${last%.*}.$(( ${last##*.} + 1 ))"
+          fi
+          echo "Last release: ${last:-none}; this release: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: loose-ball
+          path: loose-ball-${{ steps.version.outputs.tag }}
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          zip -qr "loose-ball-$TAG.zip" "loose-ball-$TAG"
+          gh release create "$TAG" "loose-ball-$TAG.zip" --target "$SHA" --title "Loose Ball $TAG" --generate-notes
