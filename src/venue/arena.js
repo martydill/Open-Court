@@ -6,6 +6,7 @@ import { courtArt, centerArt, WOODS } from '../art/court.js';
 import { logo } from '../art/logos.js';
 import { canvas, ctex } from '../art/canvas.js';
 import { buildHoop } from './hoop.js';
+import { buildChairs } from './chairs.js';
 import { lum, lin } from '../game/league.js';
 import { dice } from '../math.js';
 import { CONF, DIVS } from '../game/league.js';
@@ -43,9 +44,8 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const R = dice(77), I = { p: [], a: [], t: [] };
   const front = []; const seat = (x, y, z, l, face) => { I.p.push(x, y, z, face); I.a.push(Math.floor(R() * 24), R() * 9, R(), .92 + R() * .16); const g = R(); I.t.push(l * (.8 + g * .45), R(), R()); };
   rows.forEach((r, i) => { const n0 = Math.floor(ring(r.d + .3, 4)[1] / .56), [P] = ring(r.d + .3, n0); P.forEach((q, j) => { const s = Math.floor(j / n0 * 34) !== Math.floor(((j + 1.6) % n0) / n0 * 34); if (s || R() < .045) return; if (i < 5 && Math.abs(q[0]) < 1.5 && (q[1] > base || q[1] < 2 * zc - base)) return; const fall = r.u ? .13 : THREE.MathUtils.lerp(1.30, .24, Math.pow(i / cut, .55)); if (i < 2 && tex.fans) { const an = Math.atan2(q[0] / hx, (q[1] - zc) / hz); front.push([q[0] + (R() - .5) * .06, r.y - .02, q[1] + (R() - .5) * .06, Math.atan2(-q[2], -q[3]), fall * 1.15, Math.floor((an / Math.PI + 1) * 5.999)]); return; } seat(q[0] + (R() - .5) * .1, r.y - .04, q[1] + (R() - .5) * .1, fall, Math.atan2(q[2], q[3])); }); });
-  // team benches in front of the first row, on the side the camera sees
-  const bench = []; for (const e of [1, -1]) for (let i = 0; i < 9; i++) { const z = zc + e * (4.2 + i * .82); bench.push([9.98, z, e]); if (tex.fans) { front.push([9.78, 0, z, -Math.PI / 2, 1.6, e > 0 ? -1 : -2, e > 0 ? 4 : 5]); continue; } I.p.push(9.62, .10, z, Math.PI / 2); I.a.push(Math.floor(R() * 24), R() * 9, .62 + R() * .3, 1.02 + R() * .08); I.t.push(1.65, R(), e > 0 ? 2.5 : 3.5); }
-  { const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(.5, .06, .5), new THREE.MeshStandardMaterial({ roughness: .6 }), bench.length * 2), q = new THREE.Object3D(); bench.forEach(([x, z, e], i) => { const c = new THREE.Color(...(e > 0 ? club : lin(away.col[0]))).multiplyScalar(.30); q.position.set(x - .06, .42, z); q.rotation.set(0, 0, 0); q.updateMatrix(); bm.setMatrixAt(i * 2, q.matrix); bm.setColorAt(i * 2, c); q.position.set(x + .2, .72, z); q.rotation.z = Math.PI / 2; q.updateMatrix(); bm.setMatrixAt(i * 2 + 1, q.matrix); bm.setColorAt(i * 2 + 1, c); }); scene.add(bm); }
+  // team benches in front of the first row, on the side the camera sees. Who sits there is up to render/sideline.js
+  out.bench = buildChairs(scene, zc, [{ team, e: 1 }, { team: away, e: -1 }], dice(41));
   const cg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1.6, 2.4); cg.index = pl.index; cg.attributes.position = pl.attributes.position; cg.attributes.uv = pl.attributes.uv; cg.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(I.p), 4)); cg.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(I.a), 4)); cg.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(I.t), 3)); cg.instanceCount = I.p.length / 4;
   const crowdU = { map: { value: tex.crowd }, uT: { value: 0 }, uHype: { value: 0 }, uFl: { value: 0 }, uDim: { value: 1 }, uClay: U.uClay, uTm: { value: new THREE.Vector3(...club) }, uTa: { value: new THREE.Vector3(...lin(lum(away.col[0]) < .02 ? away.col[1] : away.col[0])) } };
   const crowdM = new THREE.ShaderMaterial({ uniforms: crowdU, side: THREE.DoubleSide, alphaToCoverage: true, vertexShader: `attribute vec4 iP,iA;attribute vec3 iT;varying vec2 vU;varying vec3 vL;varying float vH;varying float vSd;varying float vX;varying float vUp;uniform float uT,uHype;
