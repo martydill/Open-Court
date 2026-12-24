@@ -7,11 +7,13 @@ export class Tactics {
   get late() { const { o, clock } = this.G; return !o.solo && clock < clamp(o.len * .2, 24, 120); }
   lead(t) { const { score } = this.G; return score[t] - score[1 - t]; }
   // seconds this possession can last
-  get left() { return Math.min(this.G.sc, this.G.clock); }
+  get left() { return Math.min(this.G.sc, this.G.toGo); }
+  // the last trip before a break
+  get closing() { const { G } = this, { o } = G; return !o.solo && G.per < G.quarters && G.toGo < Math.min(G.sc, clamp(o.len / G.quarters * .2, 6, 24)); }
   // With the ball. wait: don't shoot while more than this many seconds are left. keep: don't shoot at all, the clock will run out.
   // hurry: no time to lose. two and three: what a basket is worth to them now, against what it says on the board
   plan(t) {
-    if (!this.late) return CALM; const { clock, sc } = this.G, lead = this.lead(t), last = clock <= sc; if (lead > 0) return last ? { ...CALM, keep: true } : { ...CALM, wait: 7 };
+    if (!this.late) return this.closing ? { ...CALM, wait: 4 } : CALM; const { clock, sc } = this.G, lead = this.lead(t), last = clock <= sc; if (lead > 0) return last ? { ...CALM, keep: true } : { ...CALM, wait: 7 };
     if (lead > -3) return last ? { ...CALM, wait: lead ? 9 : 7, three: .85 } : CALM; const trips = 1 + Math.floor(clock / 8), need = -lead / trips; // points they need each time down the floor
     return { wait: 0, keep: false, hurry: true, two: clamp(1 - (need - 2) * .9, .1, 1), three: need > 2 ? 1.15 : 1 };
   }

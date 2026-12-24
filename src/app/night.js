@@ -3,7 +3,7 @@ export class Night {
   // omens: [{ id, at, injury }], who will be hurt and when; see league/live.js
   constructor(app, game, omens) { this.app = app; this.game = game; this.omens = omens; this.hurt = []; this.min = {}; this.clock = null; this.marks = []; this.per = 1; this.ot = 0; this.orb = {}; this.pm = {}; this.on = []; this.was = [0, 0]; } // by player key: min, seconds on the floor; orb, offensive rebounds; pm, plus and minus. marks: the score at each break; on: who was on the floor a moment ago; was: the score then
   watch(G) {
-    if (this.clock == null) this.clock = G.clock; const d = this.clock - G.clock; if (d < 0) { this.ot++; this.marks.push(G.score.slice()); } else if (d > 0) for (const p of G.p) this.min[p.key] = (this.min[p.key] || 0) + d; this.clock = G.clock; if (G.per !== this.per) { this.per = G.per; this.marks.push(G.score.slice()); }
+    if (this.clock == null) this.clock = G.clock; const d = this.clock - G.clock; if (d < 0) this.ot++; else if (d > 0) for (const p of G.p) this.min[p.key] = (this.min[p.key] || 0) + d; this.clock = G.clock; if (G.per !== this.per) { this.per = G.per; this.marks.push(G.score.slice()); }
     // points count for the men who were on the floor when they went in, even if somebody came on straight after
     const up = G.score[0] - this.was[0] - (G.score[1] - this.was[1]); if (up) (this.on.length ? this.on : G.p.map(p => p.key)).forEach((key, i) => { this.pm[key] = (this.pm[key] || 0) + (G.p[i].team ? -up : up); }); this.was = G.score.slice(); G.p.forEach((p, i) => { this.on[i] = p.key; });
     for (const e of G.ev) if (e.n === 'rebound' && e.off) { const { key } = G.p[e.by]; this.orb[key] = (this.orb[key] || 0) + 1; }
