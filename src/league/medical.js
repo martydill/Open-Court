@@ -2,10 +2,11 @@
 import { clamp } from '../math.js';
 // [name, how common, fewest and most days out, what it may cost for good (points of speed and jumping)]
 const KINDS = [['Sprained ankle', 24, 2, 18], ['Sore knee', 11, 1, 12], ['Hamstring strain', 9, 7, 32], ['Bruised thigh', 8, 1, 7], ['Illness', 9, 1, 4], ['Back spasms', 7, 1, 12], ['Calf strain', 6, 7, 28], ['Groin strain', 5, 6, 26], ['Sprained finger', 5, 1, 9], ['Sprained wrist', 4, 4, 22], ['Shoulder strain', 4, 6, 34], ['Concussion', 3, 5, 12], ['High ankle sprain', 2.6, 21, 48], ['Sprained knee ligament', 2.2, 20, 50], ['Broken hand', 1.8, 28, 50], ['Plantar fasciitis', 1.8, 12, 50], ['Torn meniscus', 1.1, 40, 95, 2], ['Stress fracture in the foot', .9, 60, 125, 2], ['Torn ACL', .42, 270, 365, 6], ['Torn Achilles tendon', .24, 290, 390, 9]];
+const WORDS = [, , 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 export const DTD = 6; // out for no longer than this: day to day
 export class Medical {
   constructor(L) { this.L = L; }
-  risk(p, min) { const age = this.L.people.age(p); return min * .00105 * (1.75 - p.dur / 96) * (1 + Math.max(0, age - 30) * .06) * (1 + p.tir / 130) * (p.inj ? 2.2 : 1); }
+  risk(p, min) { const age = this.L.people.age(p); return min * .0014 * (1.75 - p.dur / 96) * (1 + Math.max(0, age - 30) * .06) * (1 + p.tir / 130) * (p.inj ? 2.2 : 1); }
   // after a game. Returns the injury, if any
   roll(p, min) { const { dice } = this.L; return dice.chance(this.risk(p, min)) ? this.hurt(p) : null; }
   draw(dice) { const k = dice.weighted(KINDS, x => x[1]), u = Math.pow(dice.next(), 1.5); return { name: k[0], days: Math.round(k[2] + (k[3] - k[2]) * u), cost: k[4] || 0 }; }
@@ -13,7 +14,7 @@ export class Medical {
     const { L } = this, { s } = L, had = p.inj; if (had && had.days >= injury.days) { had.days += 2; had.dtd = had.days <= DTD; if (!had.dtd) had.play = false; L.rotation.dirty(p.tid); return had; } p.inj = { name: injury.name, days: injury.days, cost: injury.cost, dtd: injury.days <= DTD, play: false, was: injury.days }; L.rotation.dirty(p.tid);
     if (injury.days > 20) (p.hurts ||= []).push([s.season, injury.name, injury.days]); const mine = p.tid === s.user; if (mine || injury.days > 14 && p.ovr >= 78) L.news(mine ? 'injury' : 'hurt', `${p.first} ${p.name}: ${injury.name.toLowerCase()}, ${this.outFor(p.inj)}.`, [p.tid], [p.id], p.ovr); return p.inj;
   }
-  outFor({ days }) { return days <= DTD ? 'day to day' : days < 14 ? `out about ${Math.round(days / 7) > 1 ? 'two weeks' : 'a week'}` : days < 75 ? `out about ${Math.round(days / 7)} weeks` : days < 240 ? `out about ${Math.round(days / 30)} months` : 'out for the season'; }
+  outFor({ days }) { return days <= DTD ? 'day to day' : days < 75 ? `out about ${Math.round(days / 7) > 1 ? `${WORDS[Math.round(days / 7)] || Math.round(days / 7)} weeks` : 'a week'}` : days < 240 ? `out about ${WORDS[Math.round(days / 30)]} months` : 'out for the season'; }
   // days go by
   pass(days) {
     const { L } = this; for (const p of L.people.all) { if (p.tir) p.tir = Math.max(0, p.tir * (.74 - p.a.end * .0015) ** days - 2 * days); const j = p.inj; if (!j) continue; j.days -= days; if (j.days > 0) { const d = j.days <= DTD; if (d !== j.dtd) { j.dtd = d; if (p.tid >= 0) L.rotation.dirty(p.tid); } continue; } this.back(p); }

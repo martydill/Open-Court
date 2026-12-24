@@ -31,8 +31,8 @@ export class Draft {
   get now() { const { d } = this, o = d.order && d.order[d.at]; return o ? { ...o, k: this.L.s.picks.find(k => k.id === o.id) } : null; }
   get done() { return !!this.d.order && this.d.at >= this.d.order.length; }
   // --------------------------------------------------------------- the picks
-  // how much club t wants him; every club sees something slightly different
-  rate(p, t) { const { L } = this, eye = ((p.id * 7919 + t * 104729) % 1000 / 1000 - .5) * 5, need = L.roster(t).filter(q => q.pos === p.pos && q.ovr > 76).length; return p.ovr * .33 + p.pot * .67 + eye - need * .7; }
+  // how much club t wants him. Clubs believe much of what the user's scouts first believe, so a man can be overrated by everybody, and each club sees something slightly different
+  rate(p, t) { const { L } = this, eye = ((p.id * 7919 + t * 104729) % 1000 / 1000 - .5) * 5, need = L.roster(t).filter(q => q.pos === p.pos && q.ovr > 76).length; const [a, b] = p.fog || [0, 0]; return (p.ovr + a * .6) * .33 + (p.pot + b * .8) * .67 + eye - need * .7; }
   choose() { const o = this.now, t = o.k.own; return this.take(this.prospects().reduce((a, b) => this.rate(b, t) > this.rate(a, t) ? b : a)); }
   take(p) {
     const { L, d } = this, { s } = L, o = this.now, t = o.k.own, y = d.season, first = o.n <= 30, pay = first ? rookieScale(o.n, s.cap) : [0, 1].map(i => minimum(i, s.cap)); o.k.used = true; p.exp = 0; p.draft = { y, n: o.n, t }; p.con = { from: y, y: pay, opt: first ? 'team' : null, optAt: first ? 2 : 1, rookie: first, kind: first ? 'rookie' : 'min' }; p.fog = null; p.bird = 0; L.move(p, t); d.log.push({ n: o.n, t, id: p.id, via: o.k.from }); d.at++;

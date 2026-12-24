@@ -66,12 +66,12 @@ export class Market {
   appeal(p, b) { const total = b.pay * (1 + Math.min(b.years, 4) * .025); return total * (1 + this.pull(p, b.t) * .10 + (p.rights === b.t ? (p.mor - 55) * .002 : 0)); }
   // A star nobody has room for: the club he likes best that can send enough contracts away to make room does so, and signs him.
   makeRoom(p) {
-    const { L } = this, { s, contracts: C, trades: T } = L, clubs = s.teams.map(t => t.id).filter(t => t !== s.user && this.mode(t) >= 0 && L.roster(t).length < 18).sort((a, b) => this.pull(p, b) - this.pull(p, a)).slice(0, 16);
+    const { L } = this, { s, contracts: C, trades: T } = L, clubs = s.teams.map(t => t.id).filter(t => t !== s.user && (this.mode(t) >= 0 || L.people.age(p) < 29) && L.roster(t).length < 18).sort((a, b) => this.pull(p, b) - this.pull(p, a)), most = s.day > 7 ? Math.min(4, this.value(p) * .25) : 2; // most: how good a man they would let go to have him
     for (const t of clubs) {
       const ask = this.ask(p, t), deals = []; let need = ask - C.room(t);
-      if (need > 0) for (const x of L.roster(t).filter(q => C.salary(q) > s.cap * .03 && q.ovr < p.ovr - 3 && this.value(q, t) < 2 && !T.barred(q)).sort((a, b) => this.value(a, t) - this.value(b, t))) { const d = this.dump(x, t, deals); if (d) { deals.push(d); if ((need -= C.salary(x)) <= 0 || deals.length > 2) break; } }
+      if (need > 0) for (const x of L.roster(t).filter(q => C.salary(q) > s.cap * .03 && q.ovr < p.ovr - 3 && this.value(q, t) < most && !T.barred(q)).sort((a, b) => this.value(a, t) - this.value(b, t))) { const d = this.dump(x, t, deals); if (d) { deals.push(d); if ((need -= C.salary(x)) <= 0 || deals.length > 2) break; } }
       if (need > 0) continue; for (const d of deals) if (T.legal(d) && T.judge(d, 1).ok) T.make(d);
-      const fit = C.how(t, p, ask, this.years(p)); if (fit.way) { this.close(p, t, { pay: ask, years: this.years(p), opt: 'player' }, fit.way); return true; }
+      const fit = C.how(t, p, ask, this.years(p)); if (fit.way) { this.agree(p, t, { pay: ask, years: this.years(p), opt: 'player' }, fit.way); return true; }
     } return false;
   }
   // a trade that sends man x of club t, who is no great loss, to somebody with room for him, with as many first-round picks as that takes. deals: those it means to make as well
@@ -82,13 +82,15 @@ export class Market {
   // One day of free agency. The user's offers are in s.bids: { id: { pay, years, opt } }. Returns what the user has to settle.
   day() {
     const { L } = this, { s, dice, contracts } = L, clubs = dice.shuffle(s.teams.map(t => t.id).filter(t => t !== s.user || s.settings.gm)); let deals = 0;
+    // while stars are still to be had, a club with room for one keeps it. hopes: what each of them asks
+    const big = q => q.tid === -1 && !q.sheet && this.price(q) > s.cap * .16, hopes = s.day < 9 ? this.agents().filter(big) : [];
     for (const p of this.agents()) {
       if (p.tid !== -1) continue; const mine = s.bids[p.id]; if (p.sheet) continue; const wait = p.ovr >= 80 ? 2 : p.ovr >= 76 ? 1 : 0, ready = s.day >= wait && dice.chance(s.day > 9 ? .75 : p.ovr >= 80 ? .45 : .33); if (!ready) continue; // he hears everybody out first
-      let best = null; for (const t of clubs) { const b = this.bid(t, p); if (b && (b.pay >= this.ask(p, t) * .90 || s.day > 7 && p.cold > 4)) { b.v = this.appeal(p, b); if (!best || b.v > best.v) best = b; } }
+      let best = null; const lesser = hopes.length && !big(p); for (const t of clubs) { const b = this.bid(t, p); if (b && lesser && b.way.how === 'space' && p.rights !== t) { const room = contracts.room(t); if (hopes.some(q => { const ask = q.tid === -1 && !q.sheet ? this.price(q) * .95 : Infinity; return room >= ask && room - b.pay < ask; })) continue; } if (b && (b.pay >= this.ask(p, t) * .90 || s.day > 7 && p.cold > 4)) { b.v = this.appeal(p, b); if (!best || b.v > best.v) best = b; } }
       if (mine) { const look = this.weigh(p, s.user, mine), fit = contracts.how(s.user, p, mine.pay, mine.years); if (!fit.way) { delete s.bids[p.id]; L.news('mine', `Your offer to ${p.first} ${p.name} is off: ${fit.why.toLowerCase()}`, [s.user], [p.id]); } else { const v = this.appeal(p, { ...mine, t: s.user }); if (look.score >= .97 && (!best || v >= best.v * .985)) { this.agree(p, s.user, mine, fit.way); continue; } if (!best) continue; } }
       if (best) { this.agree(p, best.t, best, best.way); deals++; } else p.cold = (p.cold || 0) + 1; // nobody came near his price, so it falls
     }
-    for (const p of this.agents()) if (s.day >= 3 && !p.sheet && !p.rfa && !s.bids[p.id] && p.cold > 1 && this.price(p) > s.cap * .16) this.makeRoom(p); return deals;
+    for (const p of this.agents()) if (s.day >= (p.rfa ? 7 : 3) && !p.sheet && !s.bids[p.id] && p.cold > 1 && this.price(p) > s.cap * .16) this.makeRoom(p); return deals;
   }
   // He says yes. A restricted free agent's old club may match, and then he stays.
   agree(p, t, deal, way) {

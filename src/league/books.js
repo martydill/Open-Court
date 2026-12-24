@@ -6,6 +6,7 @@ const line = () => ({ gp: 0, gs: 0, ...blank() });
 // how good a season or a night was, from a box-score line
 export const worth = q => q.pts + q.reb * 1.05 + q.ast * 1.5 + q.stl * 2.4 + q.blk * 2 - q.tov * 1.4 - (q.fga - q.fgm) * .65 - (q.fta - q.ftm) * .45;
 export const per = (q, k) => q && q.gp ? q[k] / q.gp : 0;
+const many = (n, what) => `${n || 'no'} ${what}${n === 1 ? '' : 's'}`;
 export const pct = (m, a) => a ? m / a : 0;
 export class Books {
   constructor(L) { this.L = L; }
@@ -17,7 +18,7 @@ export class Books {
     for (const t of [g.h, g.a]) { const team = s.teams[t], w = (t === g.h) === won; team.hype += ((w ? 76 : 26) + (L.star(t) - 85) * 2.2 - team.hype) * .035; }
   }
   // career highs, and nights worth telling everybody about
-  best(p, q, g, i) { const { L } = this, hi = p.hi ||= {}; for (const k of ['pts', 'reb', 'ast']) if (q[k] > (hi[k] || 0)) hi[k] = q[k]; const ten = ['pts', 'reb', 'ast', 'stl', 'blk'].filter(k => q[k] >= 10).length; if (ten >= 3) p.td = (p.td || 0) + 1; if (q.pts >= 50 || ten >= 4) L.news('night', `${p.first} ${p.name} has ${q.pts} points, ${q.reb} rebounds and ${q.ast} assists against the ${L.clubs[i ? g.h : g.a].nick}.`, [p.tid], [p.id], 80); }
+  best(p, q, g, i) { const { L } = this, hi = p.hi ||= {}; for (const k of ['pts', 'reb', 'ast']) if (q[k] > (hi[k] || 0)) hi[k] = q[k]; const ten = ['pts', 'reb', 'ast', 'stl', 'blk'].filter(k => q[k] >= 10).length; if (ten >= 3) p.td = (p.td || 0) + 1; if (q.pts >= 50 || ten >= 4) L.news('night', `${p.first} ${p.name} has ${many(q.pts, 'point')}, ${many(q.reb, 'rebound')} and ${many(q.ast, 'assist')} against the ${L.clubs[i ? g.h : g.a].nick}.`, [p.tid], [p.id], 80); }
   // --------------------------------------------------------------- standings
   // conf: 0, 1 or null for the whole league. Best first: wins, then record in the conference, then points
   table(conf) { return this.L.s.teams.filter(t => conf == null || TEAMS[t.id].conf === conf).sort((a, b) => pct(b.w, b.w + b.l) - pct(a.w, a.w + a.l) || b.w - a.w || pct(b.cw, b.cw + b.cl) - pct(a.cw, a.cw + a.cl) || (b.pf - b.pa) - (a.pf - a.pa) || a.id - b.id); }
@@ -28,14 +29,16 @@ export class Books {
     return L.people.all.filter(p => p.tid >= 0 && S(p) && S(p).gp >= least && (!rate || S(p)[rate[1]] >= rate[2] * S(p).gp)).map(p => ({ p, v: rate ? pct(S(p)[rate[0]], S(p)[rate[1]]) : per(S(p), what) })).sort((a, b) => b.v - a.v).slice(0, n);
   }
   // --------------------------------------------------------------- awards
-  value(p) { const q = p.st, t = this.L.s.teams[p.tid]; if (!q || !t) return -99; const n = t.w + t.l || 1; return worth(q) / Math.max(q.gp, 1) * Math.min(1, q.gp / Math.max(1, n * .8)) + (t.w / n) * 13; }
+  // enough: the share of his club's games a man must have played to be judged on his numbers alone
+  value(p, enough = .8) { const q = p.st, t = this.L.s.teams[p.tid]; if (!q || !t) return -99; const n = t.w + t.l || 1; return worth(q) / Math.max(q.gp, 1) * Math.min(1, q.gp / Math.max(1, n * enough)) + (t.w / n) * 13; }
   guard(p) { const q = p.st, t = this.L.s.teams[p.tid]; if (!q || !q.gp) return -99; const n = t.w + t.l || 1; return (p.a.def - 70) * .8 + per(q, 'stl') * 4 + per(q, 'blk') * 3.4 + per(q, 'reb') * .35 + (113 - t.pa / n) * .5 - (q.gp < n * .72 ? 30 : 0); }
   // teams of five by place: two guards, two forwards and a center, best first
   fives(score, n, pool) { const l = pool.slice().sort((a, b) => score(b) - score(a)), out = []; for (let i = 0; i < n; i++) { const need = { g: 2, f: 2, c: 1 }, five = []; for (const p of l) { const k = p.pos < 2 ? 'g' : p.pos < 4 ? 'f' : 'c'; if (need[k] && !out.flat().includes(p.id)) { need[k]--; five.push(p.id); } if (five.length === 5) break; } out.push(five); } return out; }
-  allStars() { const { L } = this, { s } = L, out = []; for (const c of [0, 1]) { const pool = L.people.all.filter(p => p.tid >= 0 && TEAMS[p.tid].conf === c && p.st && p.st.gp > 20), [first] = this.fives(p => this.value(p), 1, pool), rest = pool.filter(p => !first.includes(p.id)).sort((a, b) => this.value(b) - this.value(a)).slice(0, 7).map(p => p.id); out.push([...first, ...rest]); } s.stars = out; for (const id of out.flat()) L.people.get(id).acc.push(`All-Star ${s.season + 1}`); L.news('award', 'The All-Star teams are named.', [], out.flat(), 90); const mine = out.flat().filter(id => L.people.get(id).tid === s.user); if (mine.length) L.news('mine', `${mine.map(id => L.people.get(id).name).join(' and ')} will play in the All-Star game.`, [s.user], mine); }
+  allStars() { const { L } = this, { s } = L, out = []; for (const c of [0, 1]) { const pool = L.people.all.filter(p => p.tid >= 0 && TEAMS[p.tid].conf === c && p.st && p.st.gp > 15), good = p => this.value(p, .55), [first] = this.fives(good, 1, pool), rest = pool.filter(p => !first.includes(p.id)).sort((a, b) => good(b) - good(a)).slice(0, 7).map(p => p.id); out.push([...first, ...rest]); } s.stars = out; for (const id of out.flat()) L.people.get(id).acc.push(`All-Star ${s.season + 1}`); L.news('award', 'The All-Star teams are named.', [], out.flat(), 90); const mine = out.flat().filter(id => L.people.get(id).tid === s.user); if (mine.length) L.news('mine', `${mine.map(id => L.people.get(id).name).join(' and ')} will play in the All-Star game.`, [s.user], mine); }
   awards() {
     const { L } = this, { s } = L, pool = L.people.all.filter(p => p.tid >= 0 && p.st && p.st.gp > 41), by = f => pool.slice().sort((a, b) => f(b) - f(a)), y = s.season + 1, give = (p, what) => { if (p) p.acc.push(`${what} ${y}`); return p ? p.id : null; }, last = p => p.hist.find(h => h.y === s.season - 1 && !h.po);
-    const prize = p => { const t = s.teams[p.tid]; return this.value(p) + t.w / (t.w + t.l || 1) * 16; }; // the best man of a good team
+    // the best man of a good team, though voters tire of giving it to the same one
+    const prize = p => { const t = s.teams[p.tid], had = p.acc.filter(a => /^MVP /.test(a) && +a.slice(4) > y - 4).length; return this.value(p) + t.w / (t.w + t.l || 1) * 16 - had * 2.5; };
     const better = p => { const h = last(p); return h && h.gp > 30 && p.exp > 1 ? worth(p.st) / p.st.gp - worth(h) / h.gp : -99; }, team = [...s.teams].sort((a, b) => (b.w - b.hope) - (a.w - a.hope))[0], sixth = pool.filter(p => p.st.gs < p.st.gp * .5), rook = pool.filter(p => p.exp === 0), A = {
       mvp: give(by(prize)[0], 'MVP'), dpoy: give(by(p => this.guard(p))[0], 'Defensive Player of the Year'), roy: give(rook.sort((a, b) => this.value(b) - this.value(a))[0], 'Rookie of the Year'), six: give(sixth.sort((a, b) => this.value(b) - this.value(a))[0], 'Sixth Man of the Year'), mip: give(by(better)[0] && better(by(better)[0]) > 0 ? by(better)[0] : null, 'Most Improved Player'), coach: team.id,
       nba: this.fives(p => this.value(p), 3, pool), def: this.fives(p => this.guard(p), 2, pool), race: by(prize).slice(0, 5).map(p => p.id) };

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { TEAMS } from '../../src/game/league.js';
 import { founders, strength } from '../../src/league/founders.js';
 import { play, side } from '../../src/league/quick.js';
-import { league, sum, year } from './helpers.js';
+import { league, season, sum, year } from './helpers.js';
 const sort = l => l.slice().sort((a, b) => a - b);
 describe('the clubs a league starts with', () => {
   const men = founders().flatMap(t => t), old = TEAMS.flatMap(t => t.roster);
@@ -36,4 +36,22 @@ describe('smaller things', () => {
     let mine = 0, all = 0; for (let i = 0; i < 40; i++) { const g = play(side(a.map(man)), side(five(1).map(man)), L.dice); for (const b of g.box[0]) { all += b.fga; if (b.id === a[0].id) mine += b.fga; } } assert.ok(mine / all < .36, `${mine / all}`);
   });
   test('a club with seven men or more out may have a man or two over the limit', () => { const L = league(9), t = 3; assert.equal(L.places(t), 15); L.roster(t).slice(0, 8).forEach(p => { p.inj = { days: 60, what: 'a knee' }; }); assert.ok(L.places(t) > 15 && L.places(t) <= 18); });
+});
+describe('a season’s numbers', () => {
+  const L = league(14, 3, { gm: true }), { s } = L, nights = [], enter = L.books.enter; L.books.enter = function (g, r) { for (const l of r.box) nights.push(...l); return enter.call(this, g, r); }; season(L);
+  const games = s.games.filter(g => g.hs != null && !g.po), men = L.people.all.filter(p => p.tid >= 0 && p.st && p.st.gp >= 50), per = (p, k) => p.st[k] / p.st.gp;
+  test('big nights come along, but not every night', () => {
+    const three = nights.filter(q => ['pts', 'reb', 'ast', 'stl', 'blk'].filter(k => q[k] >= 10).length > 2).length, out = nights.filter(q => q.pf >= 6).length, fifty = nights.filter(q => q.pts >= 50).length; assert.ok(three > 8 && three < 160, `${three} triple-doubles`); assert.ok(out < 330, `${out} fouled out`); assert.ok(fifty < 30, `${fifty} nights of fifty`); assert.ok(Math.max(...nights.map(q => q.reb)) < 40);
+  });
+  test('stars play the minutes stars play', () => { const l = men.map(p => per(p, 'min')).sort((a, b) => b - a); assert.ok(l[0] < 39.5, `${l[0]}`); assert.ok(l.filter(x => x >= 35).length < 45); assert.ok(L.people.all.filter(p => p.st && p.st.gp === 82).length < 40); });
+  test('some big men pass and some guards rebound', () => { const c = men.filter(p => p.pos === 4 && per(p, 'min') > 26), g = men.filter(p => p.pos === 0 && per(p, 'min') > 26); assert.ok(Math.max(...c.map(p => per(p, 'ast'))) > 3.5); assert.ok(Math.max(...g.map(p => per(p, 'reb'))) > 4.5); assert.ok(sum(g, p => per(p, 'ast')) / g.length > sum(c, p => per(p, 'ast')) / c.length * 1.7); });
+  test('a few games in a hundred go to overtime', () => { const k = games.filter(g => g.ot).length / games.length; assert.ok(k > .02 && k < .08, `${k}`); });
+  test('the standings spread out like real ones', () => { const w = s.teams.map(t => t.w), sd = Math.sqrt(sum(w, x => (x - 41) ** 2) / 30); assert.ok(sd > 8 && sd < 16, `${sd}`); });
+});
+describe('people', () => {
+  test('putting the roster right always leaves one that may play, however many are hurt', () => { for (let hurt = 0; hurt < 13; hurt++) { const L = league(10 + hurt, 2), t = 2; L.tidy(); L.open(); for (let i = 0; i < 3; i++) L.contracts.sign(L.market.agents()[0], t, { pay: 2000, years: 1 }, { how: 'min', raise: .05 }); L.roster(t).sort((a, b) => a.ovr - b.ovr).slice(0, hurt).forEach(p => { p.inj = { name: 'Broken hand', days: 40, was: 40, cost: 0, dtd: false, play: false }; }); L.rotation.dirty(t); L.tidy(); assert.equal(L.illegal(), '', `${hurt} hurt`); } });
+  test('nobody retires with a year still to be paid', () => { const L = league(3), p = L.roster(0)[0]; p.born = L.s.season - 38; p.con = { from: L.s.season, y: [20000, 20000], opt: null, optAt: 0, kind: 'std' }; for (let i = 0; i < 50; i++) assert.equal(L.people.retires(p), false); });
+  test('an unhappy star on a bad team asks out', () => { const L = league(3), p = L.roster(5).sort((a, b) => b.ovr - a.ovr)[0]; L.tidy(); L.open(); p.ovr = 86; const t = L.s.teams[5]; t.w = 4; t.l = 26; p.st = null; for (let i = 0; i < 30; i++) L.people.stir(); assert.ok(p.mor < 47, `${p.mor}`); for (let i = 0; i < 60 && !p.asked; i++) L.restless(); assert.ok(p.asked); });
+  test('a month out doesn’t cost the best man in the league his All-Star place', () => { const L = league(14, 3), { s } = L; season(L); const p = L.people.get(s.awards.mvp), n = s.teams[p.tid].w + s.teams[p.tid].l, k = .6 * n / p.st.gp; for (const x in p.st) p.st[x] *= k; p.acc = []; L.books.allStars(); assert.ok(s.stars.flat().includes(p.id)); });
+  test('news reads like English', () => { const L = league(3); assert.equal(L.medical.outFor({ days: 14 }), 'out about two weeks'); assert.equal(L.medical.outFor({ days: 8 }), 'out about a week'); const g = { h: 0, a: 1 }, p = L.roster(0)[0]; L.books.best(p, { pts: 51, reb: 1, ast: 0, stl: 0, blk: 0 }, g, 0); assert.match(L.s.news[0].text, /51 points, 1 rebound and no assists/); });
 });
