@@ -39,7 +39,8 @@ describe('clubs', () => {
   });
   test('ids match the array index, which saved line-ups depend on', () => TEAMS.forEach((t, i) => assert.equal(t.id, i)));
   test('names, abbreviations and arenas are unique', () => {
-    for (const f of [t => t.nick, t => t.city, t => t.abbr, t => t.arena.name]) assert.equal(new Set(TEAMS.map(f)).size, 30);
+    for (const f of [t => t.nick, t => t.abbr, t => t.arena.name]) assert.equal(new Set(TEAMS.map(f)).size, 30);
+    const cities = TEAMS.map(t => t.city); assert.deepEqual(cities.filter((c, i) => cities.indexOf(c) !== i), ['Los Angeles'], 'only Los Angeles has two clubs');
     for (const t of TEAMS) assert.match(t.abbr, /^[A-Z]{3}$/);
   });
   test('every coach has a known style', () => { for (const t of TEAMS) assert.ok(STYLE[t.coach.style], `${t.nick}: ${t.coach.style}`); });
