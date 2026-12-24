@@ -55,7 +55,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
      float hop=up*abs(sin(uT*6.5+iA.y*2.))*.10*step(.45,iT.y); vec3 w=c+(r*position.x+vec3(0.,position.y+1.10+hop,0.))*iA.w; vH=uv.y; vUp=up; vX=uv.x; vSd=iT.z; vL=vec3(iT.x); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
     fragmentShader: `uniform sampler2D map;uniform float uFl,uT,uClay,uDim;uniform vec3 uTm,uTa;varying vec2 vU;varying vec3 vL;varying float vH,vSd,vX,vUp;${NOISE}${PALETTE}
     void main(){vec4 c=texture2D(map,vU);float a=smoothstep(.25,.6,c.a);if(a<.3)discard;vec3 k=c.rgb*c.rgb*(1.25-.25*c.rgb);k=mix(k,vec3(dot(k,vec3(.33))),.16+uClay*.84);{ float gr=dot(k,vec3(.33)),bn=step(1.5,vSd),fk=fract(vSd*7.31),fan=step(.22,fk); float tee=smoothstep(.0,.015,vH-mix(.285,.385,vUp))*(1.-smoothstep(.0,.012,vH-mix(.482,.612,vUp)))*max(bn,fan); vec3 tc=vSd>3.||(bn<.5&&fk>.955)?uTa:bn>.5||fk>.60?uTm:cloth(fract(vSd*31.7)); tc*=min(1.,.30/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.012)*(.35+gr*3.2),tee*mix(.86,.96,bn)); } k*=mix(.35,1.12,smoothstep(.12,.72,vH));vec3 l=vL*mix(vec3(.80,.92,1.10),vec3(1.12,1.,.86),fract(vSd));
-     float tw=step(.9975,h11(vSd*917.+floor(uT*13.)))*uFl*smoothstep(.085,.0,length(vec2((vX-.5)*1.6,(vH-.47)*2.4))); gl_FragColor=vec4(k*l*uDim+tw*vec3(14.,16.,18.),a);}` });
+     float tw=step(.9996,h11(vSd*917.+floor(uT*13.)))*uFl*smoothstep(.085,.0,length(vec2((vX-.5)*1.6,(vH-.47)*2.4))); gl_FragColor=vec4(k*l*uDim+tw*vec3(14.,16.,18.),a);}` });
   const crowd = new THREE.Mesh(cg, crowdM); crowd.frustumCulled = false; scene.add(crowd); out.fans = tex.fans ? buildFans(scene, tex.fans, front, crowdU, R) : null; out.crowdU = crowdU; out.crowd = crowd; out.crowdCount = cg.instanceCount;
 
   // ---- LED boards: courtside and the ribbon between decks
