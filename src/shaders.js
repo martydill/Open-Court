@@ -29,11 +29,13 @@ const AO_FRAG = `
 #endif`;
 
 // Vertex side of the cloth: spread the swinging control points over the mesh and add folds that travel with them.
+// SWING: how far a point swings, from the control points kept behind the bones in the texture `bones`. n: added to the functions' names.
+const SWING = (bones, n = '') => `
+ vec3 clT${n}(int j){ int w=textureSize(${bones},0).x; j+=CL0; return texelFetch(${bones},ivec2(j%w,j/w),0).xyz; }
+ vec3 clD${n}(float th,float v){ int N=aCl.x>2.5?10:8, b=aCl.x>2.5?32:(aCl.x>1.5?16:0); float a=fract(th)*float(N),f=fract(a); int i=int(a)%N,k=(i+1)%N; f=f*f*(3.-2.*f);
+  return mix(clT${n}(b+i),clT${n}(b+k),f)*v*(2.-v)+mix(clT${n}(b+N+i),clT${n}(b+N+k),f)*.5*v*(v-1.); }`;
 const CLOTH = `
- attribute vec4 aCl;
- vec3 clT(int j){ int w=textureSize(boneTexture,0).x; j+=CL0; return texelFetch(boneTexture,ivec2(j%w,j/w),0).xyz; }
- vec3 clD(float th,float v){ int N=aCl.x>2.5?10:8, b=aCl.x>2.5?32:(aCl.x>1.5?16:0); float a=fract(th)*float(N),f=fract(a); int i=int(a)%N,k=(i+1)%N; f=f*f*(3.-2.*f);
-  return mix(clT(b+i),clT(b+k),f)*v*(2.-v)+mix(clT(b+N+i),clT(b+N+k),f)*.5*v*(v-1.); }
+ attribute vec4 aCl; ${SWING('boneTexture')}
  float clF(float th,float v,float s){ float q=th*6.28318; return aCl.x>2.5?(sin(q*9.+sin(q*2.+1.)*1.6+v*2.+s)*.6+sin(q*5.+2.-v*3.)*.5)*.0042*smoothstep(1.,2.,v):(sin(q*6.+sin(q*2.+1.3)*1.5+s)*.7+sin(q*4.-1.+v*1.2+s*.6)*.5)*.0068*smoothstep(.35,1.9,v); }`;
 export function patchDepth(m, CL0) {
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
@@ -372,15 +374,43 @@ export function patchCourt(m, u) {
 }
 
 export const FS_VERT = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
-export const BACK = `uniform mat4 uIV; uniform float uBg,uZc; float beyond(vec2 u,float d){ vec4 p=uIV*vec4(u*2.-1.,d*2.-1.,1.); vec3 w=p.xyz/p.w; float o=max(max(abs(w.x)-10.,abs(w.z-uZc)-17.2),w.y-7.5); return d>=.99999?1.:clamp(o/7.5,0.,1.); }`;
+export const BACK = `uniform mat4 uIV; uniform float uBg,uZc,uSteady; float beyond(vec2 u,float d){ vec4 p=uIV*vec4(u*2.-1.,d*2.-1.,1.); vec3 w=p.xyz/p.w; float o=max(max(abs(w.x)-10.,abs(w.z-uZc)-17.2),w.y-7.5); return d>=.99999?1.:clamp(o/7.5,0.,1.); }`;
 export const COC = `
 uniform float uNear,uFar,uFocus,uAper,uMaxC; 
 float lin(float d){return uNear*uFar/(uFar-d*(uFar-uNear));}
 float coc(float z){return clamp(uAper*(z-uFocus)/max(z,.05),-uMaxC,uMaxC);}
 `;
+// Temporal anti-aliasing, first half: how far each thing has moved, in shares of the picture, and how far away it is (0: nothing here). CL0: where the cloth's control points start in the bones' texture.
+export const MOTION_FRAG = `varying vec4 vNow,vOld;void main(){gl_FragColor=vec4((vOld.xy/vOld.w-vNow.xy/vNow.w)*.5,vNow.w,1.);}`;
+export function motionVert(kind, CL0) {
+  const cloth = kind === 'player', pose = (bones, n) => `mat4 bone${n}(float i){int w=textureSize(${bones},0).x,j=int(i+.5)*4;ivec2 a=ivec2(j%w,j/w);return mat4(texelFetch(${bones},a,0),texelFetch(${bones},a+ivec2(1,0),0),texelFetch(${bones},a+ivec2(2,0),0),texelFetch(${bones},a+ivec2(3,0),0));}
+  ${cloth ? SWING(bones, n) : ''}
+  vec4 pose${n}(){vec4 p=vec4(position,1.),r=vec4(0.);for(int i=0;i<4;i++)if(skinWeight[i]>0.)r+=bone${n}(skinIndex[i])*p*skinWeight[i];${cloth ? `if(aCl.x>.5)r.xyz+=clD${n}(aCl.y,aCl.z)*aCl.w;` : ''}return modelMatrix*vec4(r.xyz,1.);}`;
+  const stiff = `vec4 p=vec4(position${kind === 'hair' ? '+aT' : ''},1.),now=modelMatrix*p,old=uWas*p;`, boned = cloth || kind === 'coach';
+  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
+void main(){${boned ? 'vec4 now=pose1(),old=pose0();' : stiff}vNow=uNow*now;vOld=uOld*old;gl_Position=projectionMatrix*viewMatrix*now;}`;
+}
+// The second half: find where this bit of the picture was in the last one (tH) and blend the two. What was there counts only as far as it looks like something near here now, so nothing leaves a trail.
+// The steadied picture's alpha is how blurred each pixel should be, as in DOWN_FRAG: taken from the depth of a shifted frame, it would flicker round every edge.
+export const STEADY_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tV,tH;uniform vec2 px,uShift;uniform mat4 uBack;uniform float uFresh;${COC}${BACK}
+// brightness squeezed below 1, so that one glaring pixel doesn't outweigh the rest, as brightness and two colours
+vec3 squeeze(vec3 c){c=clamp(c,0.,60.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),c.r-c.b,dot(c,vec3(-.25,.5,-.25)));}
+vec3 release(vec3 c){float t=c.x-c.z;c=max(vec3(t+c.y*.5,c.x+c.z,t-c.y*.5),0.);return c/max(1.-max(c.r,max(c.g,c.b)),.016);}
+// the last picture between its pixels, without softening it
+vec3 before(vec2 u){vec2 at=u/px,c=floor(at-.5)+.5,f=at-c,a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),d=f*(.5+f*(2.-1.5*f)),e=f*f*(-.5+.5*f),m=b+d,p0=(c-1.)*px,p1=(c+d/m)*px,p2=(c+2.)*px;
+ vec4 s=vec4(texture2D(tH,p1).rgb,1.)*m.x*m.y+vec4(texture2D(tH,vec2(p1.x,p0.y)).rgb,1.)*m.x*a.y+vec4(texture2D(tH,vec2(p0.x,p1.y)).rgb,1.)*a.x*m.y+vec4(texture2D(tH,vec2(p2.x,p1.y)).rgb,1.)*e.x*m.y+vec4(texture2D(tH,vec2(p1.x,p2.y)).rgb,1.)*m.x*e.y;return s.rgb/s.a;}
+void main(){vec3 now=vec3(0.),mean=vec3(0.),sq=vec3(0.);float w=0.,front=1e9,blur=0.,b0=1e9,b1=-1e9;vec2 go=vec2(0.);
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),u=vUv+o*px,e=o-uShift;vec3 c=squeeze(texture2D(tC,u).rgb);mean+=c;sq+=c*c;float k=exp(-3.5*dot(e,e));now+=c*k;w+=k;
+  // the nearest thing around here decides which way to look, so edges move with whatever is in front
+  float d=texture2D(tD,u).r,z=lin(d);if(z<front){front=z;vec3 v=texture2D(tV,u).xyz;if(v.z>0.&&v.z>z-.15&&v.z<z+.06+z*.003)go=v.xy;else{vec4 p=uBack*vec4(vec3(u,d)*2.-1.,1.);go=p.xy/p.w*.5+.5-(u-uShift*px);}}
+   float q=uBg>0.?beyond(u,d):coc(z);b0=min(b0,q);b1=max(b1,q);if(x==0&&y==0)blur=q;}
+ now/=w;mean/=9.;vec2 u=vUv+go;float speed=min(length(go/px)*.25,1.);
+ if(uFresh<.5&&all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.)))){vec3 far=sqrt(max(sq/9.-mean*mean,0.))*mix(1.5,.8,speed)+1e-4,h=squeeze(before(u))-mean,r=abs(h/far);h=mean+h/max(1.,max(r.x,max(r.y,r.z)));
+  float same=1.-abs(now.x-h.x)/max(max(now.x,h.x),.1),k=mix(.05,.12,same*same)*(1.+2.*speed);now=mix(h,now,k);blur=mix(clamp(texture2D(tH,u).a,b0,b1),blur,k);}
+ gl_FragColor=vec4(release(now),blur);}`;
 export const DOWN_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px;${COC}${BACK}
 void main(){vec4 s=vec4(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*px;vec3 c=min(texture2D(tC,vUv+o).rgb,vec3(24.));float k=1./(1.+max(c.r,max(c.g,c.b)));s.rgb+=c*k;w+=k;}
- float zd=texture2D(tD,vUv).r;gl_FragColor=vec4(s.rgb/w,uBg>0.?beyond(vUv,zd):coc(lin(zd)));}`;
+ float zd=texture2D(tD,vUv).r;gl_FragColor=vec4(s.rgb/w,uSteady>0.?texture2D(tC,vUv+.5*px).a:uBg>0.?beyond(vUv,zd):coc(lin(zd)));}`;
 export const DOF_FRAG = `varying vec2 vUv;uniform sampler2D tC;uniform vec2 px;uniform float uMaxC;
 void main(){vec4 c0=texture2D(tC,vUv);vec3 a=c0.rgb;float w=1.;float cc=abs(c0.a);float r=.6;float mx=0.;
  for(int i=0;i<42;i++){float fi=float(i)+.5;float rad=sqrt(fi/42.);float th=fi*2.39996;vec2 o=vec2(cos(th),sin(th))*rad*uMaxC;vec4 s=texture2D(tC,vUv+o*px);
@@ -397,11 +427,11 @@ void main(){vec3 s=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){float w
 export const FINAL_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tDof,tB,tH;uniform vec2 px;uniform float uT,uExp,uGrain,uFlash,uDof;${COC}${BACK}${NOISE}
 vec3 aces(vec3 v){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
 void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
- vec3 s=texture2D(tC,vUv).rgb;vec3 n=vec3(0.);for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);n+=min(texture2D(tC,vUv+o*px).rgb,vec3(6.));}
- vec3 sh=max(s+clamp((s-n*.25)*.55,-.25*s-.02,.25*s+.02),0.);
- vec4 d=texture2D(tDof,vUv);float cz=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;cz+=abs(coc(lin(texture2D(tD,vUv+o).r)))*.25;}float fg=smoothstep(1.2,3.,d.a);float k=max(smoothstep(.55,1.9,cz),fg)*uDof;
+ vec4 s0=texture2D(tC,vUv);vec3 s=s0.rgb;vec3 n=vec3(0.);for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);n+=min(texture2D(tC,vUv+o*px).rgb,vec3(6.));}
+ float crisp=uSteady>0.?1.8:1.;vec3 sh=max(s+clamp((s-n*.25)*.55*crisp,-.25*crisp*s-.02,.25*crisp*s+.02),0.);
+ vec4 d=texture2D(tDof,vUv);float cz=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;cz+=abs(coc(lin(texture2D(tD,vUv+o).r)))*.25;}if(uSteady>0.)cz=abs(s0.a);float fg=smoothstep(1.2,3.,d.a);float k=max(smoothstep(.55,1.9,cz),fg)*uDof;
  vec3 dc=vec3(texture2D(tDof,vUv+ca).r,d.g,texture2D(tDof,vUv-ca).b);vec3 col=mix(sh,dc,k);
- if(uBg>0.){ float o=beyond(vUv,texture2D(tD,vUv).r); if(o>.03){ float r=uBg*sqrt(o); vec3 q=texture2D(tH,vUv).rgb*.6; float w=.6; for(int i=0;i<10;i++){ float a=float(i)*2.39996+.4,m=sqrt((float(i)+.7)/10.7)*r; vec4 t=texture2D(tH,vUv+vec2(cos(a),sin(a))*m*px); float g=smoothstep(.0,.55,t.a/o); float hi=max(t.r,max(t.g,t.b)); g*=1.+min(hi*.5,2.); q+=t.rgb*g; w+=g; } col=mix(col,q/w,smoothstep(.03,.14,o)); } }
+ if(uBg>0.){ float o=uSteady>0.?s0.a:beyond(vUv,texture2D(tD,vUv).r); if(o>.03){ float r=uBg*sqrt(o); vec3 q=texture2D(tH,vUv).rgb*.6; float w=.6; for(int i=0;i<10;i++){ float a=float(i)*2.39996+.4,m=sqrt((float(i)+.7)/10.7)*r; vec4 t=texture2D(tH,vUv+vec2(cos(a),sin(a))*m*px); float g=smoothstep(.0,.55,t.a/o); float hi=max(t.r,max(t.g,t.b)); g*=1.+min(hi*.5,2.); q+=t.rgb*g; w+=g; } col=mix(col,q/w,smoothstep(.03,.14,o)); } }
  col+=texture2D(tB,vUv).rgb*.052;col*=uExp*(1.+uFlash);
  col*=1.-smoothstep(.12,.62,r2)*.52;
  col=aces(col);
