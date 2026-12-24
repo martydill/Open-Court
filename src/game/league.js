@@ -1,6 +1,6 @@
 // The league: thirty original clubs. Plain data plus a seeded generator for rosters, so the game, the tests and the menus all see the same players.
 import { BUILD } from './builds.js';
-import { inches, measure, physique } from './physique.js';
+import { figure, frame, inches, measure, physique } from './physique.js';
 import { clamp } from '../math.js';
 export const CONF = ['Coast', 'Ridge'], DIVS = [['Bay', 'Lighthouse', 'Delta'], ['Alpine', 'Prairie', 'Canyon']], POS = ['PG', 'SG', 'SF', 'PF', 'C'], POSN = ['Point guard', 'Shooting guard', 'Small forward', 'Power forward', 'Center'];
 /* coach styles: pace, threes, pressure, offensive glass, driving; each -1 to 1 */
@@ -79,7 +79,7 @@ let s = 20261223; const R = () => (s = s * 16807 % 2147483647) / 2147483647, use
 // Real proportions. Arm span averages about 1.06 of height among professionals and tall men are longer in the leg; the rest follows from his weight.
 function human(p) {
   const { b, w = measure(p) } = p.look, s = p.s - 1, r = x => +x.toFixed(3); p.lb = w.lb; p.type = w.type;
-  p.look = { ...p.look, w, b: physique(p.s, w, { ...b, leg: r(1.008 + (b.leg - 1) + s * .22), arm: r(.978 + (b.arm - 1.01) * .62), hd: r(1 + (b.hd - 1) * .7) }) }; return p; }
+  p.look = { ...p.look, w, b: figure(physique(p.s, w, { ...b, leg: r(1.008 + (b.leg - 1) + s * .22), arm: r(.978 + (b.arm - 1.01) * .62), hd: r(1 + (b.hd - 1) * .7) }), frame(p.first + p.name), p.s, w.lb) }; return p; }
 // How he shoots. one: 0 rises, sets and lets go at the top, 1 goes up in a single motion and lets go on the way. hi: release height, out: how far
 // the ball is held from the body, side: off to the shooting side (all metres). dip: how far the ball drops first. kick: what the legs do in the air.
 const LEFT = new Set(['0-1', '15-3']);

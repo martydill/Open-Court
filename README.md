@@ -84,6 +84,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
 - `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, tucks the shirt in, closes two gaps in the neck and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.
+- All players are one mesh. `src/game/physique.js` works out each man's girths from his height, weight and body fat, then his frame from his name: sloping or square shoulders, a tapered or straight trunk, high or low calves, more muscle above or below the hips. `src/characters/flesh.js` holds those shapes and moves the mesh's points. Whatever his frame, his body still adds up to his listed weight, and the skeleton stays the same, so a game plays out the same.
 - `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches a side. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 
@@ -91,7 +92,9 @@ The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.
 
 ### Adding a move
 
-Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. Alley-oops are thrown from `src/game/lobs.js`.
+Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. The body is turned to face the rim, or away from it, whichever way the captured man was facing. Alley-oops are thrown from `src/game/lobs.js`.
+
+`src/animation/joints.js` holds what elbows, wrists, shoulders and knees can do. Whatever a pose asks for, the rig stops at those limits: an elbow moves to where the shoulder allows it, a hand that can't turn far enough slides round the ball, and a knee only bends along its own hinge. `test/joints.test.js` checks every dunk, layup and jump shot, and a stretch of a game.
 
 A move can reuse a clip the game already has, as the fadeaway does with the jump shot. To add a new one from motion capture:
 
