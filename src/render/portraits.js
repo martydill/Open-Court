@@ -1,0 +1,21 @@
+// Head-and-shoulders pictures of players for the office screens, taken with the game's own models, light and lens while no game is on.
+const SIZE = 192, KEEP = 420;
+export class Portraits {
+  constructor(app) { this.app = app; this.done = new Map(); this.queue = []; this.G = null; } // done: pictures by man and shirt
+  // the picture's address, or null; `then` is called once it is taken. team: the club whose shirt he wears
+  get(p, team, then) { const key = [p.id, team.id, p.num].join(), had = this.done.get(key); if (had) return had; this.queue.push({ key, p, team, then }); return null; }
+  forget() { this.queue.length = 0; }
+  // a studio: one man standing still under the lights at the middle of the court
+  open() { const { app } = this; app.newGame(); app.place(false); const G = this.G = app.G, p = G.p[0]; G.phase = 'dead'; G.pt = 1e9; G.p.forEach((q, i) => { q.act = null; q.off = i > 0; q.x = i ? 60 : 0; q.z = i ? 60 : 1; q.yaw = 0; }); G.ball.st = 'free'; G.ball.own = null; Object.assign(G.ball, { x: 0, y: .12, z: -12, vx: 0, vy: 0, vz: 0 }); app.stage.house(0); app.markers.hide(); for (const c of app.squad.coaches) c.mesh.visible = false; for (let i = 0; i < 40; i++) G.poseAll(1 / 60); p.off = false; }
+  close() { if (!this.G) return; for (const q of this.app.squad.players) q.key = ''; this.G = null; }
+  // one picture a frame, for people still on the page
+  step() {
+    const { app } = this; if (!this.queue.length || this.busy) return; if (!this.G || app.G !== this.G) this.open(); let job; do job = this.queue.shift(); while (job && !job.then.wanted()); if (!job) return; const had = this.done.get(job.key); if (had) { job.then(had); return; } const { faces } = app.squad, head = job.p.look.head;
+    if (!faces.ready(head)) { this.busy = true; faces.load(head).then(() => { this.busy = false; this.queue.unshift(job); }, () => { this.busy = false; }); return; } this.take(job);
+  }
+  take({ key, p, team, then }) {
+    const { app, G } = this, m = G.p[0], q = app.squad.players[0]; m.identify(p); m.rig.s = p.s; m.rig.shape(p.look.b); G.poseAll(1 / 60); G.poseAll(1 / 60); q.dress(p, team, 'home'); app.squad.sync(); app.squad.players.forEach((x, i) => { if (i) x.mesh.visible = false; });
+    const { cam } = app.director, h = m.rig.bone('Head', [0, 0, 0]), a = .34 * (p.id % 2 ? 1 : -1); cam.p.set(h[0] + Math.sin(a) * 1.32, h[1] + .07, h[2] + Math.cos(a) * 1.32); cam.t.set(h[0], h[1] - .012, h[2]); cam.fov = 25; cam.roll = 0; app.director.shallow(5); app.squad.faces.trim(new Set([p.look.head])); app.draw(1 / 60);
+    const src = app.renderer.domElement, c = document.createElement('canvas'), n = Math.min(src.width, src.height); c.width = c.height = SIZE; c.getContext('2d').drawImage(src, (src.width - n) / 2, (src.height - n) / 2, n, n, 0, 0, SIZE, SIZE); const url = c.toDataURL('image/jpeg', .86); this.done.set(key, url); if (this.done.size > KEEP) this.done.delete(this.done.keys().next().value); then(url);
+  }
+}

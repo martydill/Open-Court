@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS, STYLE, CONF, DIVS, POS, POSN, RATINGS, show, feet, lum, lin, shotStyle } from '../src/game/league.js';
 import { BUILD } from '../src/game/builds.js';
+import { TYPES } from '../src/game/physique.js';
 
 const PINNED = {
   1: [
@@ -141,6 +142,6 @@ describe('helpers', () => {
     for (const [k] of RATINGS) assert.equal(typeof show(p, k), 'number', k);
   });
   test('the hand-made builds are complete', () => {
-    for (const k in BUILD) for (const m of ['leg', 'arm', 'th', 'ca', 'ar', 'fa', 'ch', 'cz', 'wa', 'sh', 'nk', 'hd']) assert.ok(BUILD[k].b[m] > .7 && BUILD[k].b[m] < 1.3, `${k}.${m}`);
+    for (const k in BUILD) { const { b, w } = BUILD[k]; for (const m of ['leg', 'arm', 'hd']) assert.ok(b[m] > .7 && b[m] < 1.3, `${k}.${m}`); assert.ok(TYPES[w.type], k); assert.ok(w.lb > 150 && w.lb < 300 && w.fat > .05 && w.fat < .22 && Math.abs(w.frame) <= 1, k); }
   });
 });

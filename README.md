@@ -15,22 +15,35 @@ Opening `index.html` straight from disk won't work, because browsers block modul
 
 URL options: `?fps` shows the frame rate; `?test` skips the render loop and exposes the game's internals as `window.T`.
 
+## League mode
+
+Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
+
+- **A year** has a training camp, an 82-game season with a trade deadline and an All-Star break, a play-in and playoffs, awards, a draft with a lottery, contract options and three weeks of free agency.
+- **Money** follows a simplified version of the NBA's rules: a soft cap, luxury tax, two aprons, Bird rights, the mid-level and other exceptions, maximum and minimum salaries, restricted free agents, waivers and salary matching in trades.
+- **Your job**: the roster, starters and minutes, playing style, contracts, trades, scouting, training and injuries. The owner sets a goal each year and can let you go.
+- **Games you play** may be 3 to 48 minutes long. A short game counts as a full one: the winner stands, and the league works out a 48-minute score and box score that lean on what happened on the floor. A 48-minute game is entered as it was. Pause to simulate the rest.
+
+Leagues are saved in the browser (IndexedDB) after everything you do. Settings can export one to a file.
+
 ## Layout
 
 ```
 index.html            Page markup and the three.js import map
-styles/main.css       All styling
+styles/               main.css for the game and its menus, league.css for league mode
 src/
   main.js             Entry point: loads everything and runs the frame loop
   app/                The program: match flow, HUD, input, and what sounds and captions follow a play
   render/             Stage, lights, baskets, players, markers and the picture itself
   camera/             Camera angles and movement
   broadcast/          Replays, introductions, cutaways and on-screen graphics
+  league/             League mode without a page: contracts, trades, simulation, draft, the calendar
+  office/             League mode's screens
   ui.js               Menus: clubs, line-ups, substitutions
   audio.js            Synthesised sound
   shaders.js          Shared GLSL
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
-  game/               Rules, ball physics and AI; clubs, rosters and player builds
+  game/               Rules, ball physics and AI; clubs, rosters, and players' weights and builds
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
   characters/         Player and coach meshes
   venue/              Arena, practice gym and courtside fans
@@ -55,7 +68,10 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Game` in `src/game/game.js` keeps the clock, the score and the phases of play. The parts it is made of (`passing`, `shooting`, `defense`, `flight` and so on) each have a file of the same name; for example `G.fouls.pending` lives in `fouls.js`. Nothing in `src/game/` touches the page or three.js. It reports what happened as events in `G.ev`.
 - `App` in `src/app/app.js` owns the game being shown and the parts that show it, and `step()` runs one frame. `reactions.js` turns the game's events into sounds, captions and replays.
 
-The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay.
+- `Franchise` in `src/league/franchise.js` holds a league and moves it through the year. All of its state is plain data in `L.s`, which is what gets saved. The parts (`contracts`, `market`, `trades`, `medical` and so on) hold the rules of one area each, and like `src/game/`, nothing there touches the page. Money is in thousands of dollars.
+- `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
+
+The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay. A league has its own dice (`L.dice`), saved with it.
 
 ## Tests
 
@@ -67,7 +83,7 @@ npm run test:coverage         # the same, with a coverage table
 npm run test:update-replays   # record the replays again
 ```
 
-- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/app/` covers the parts of the program that don't need a page.
+- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/` covers the parts of the program that don't need a page.
 - `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone. If you meant to change how the game plays, record them again and check the diff.
 - Tests marked `todo` describe known bugs. They are reported but don't fail the run.
 
