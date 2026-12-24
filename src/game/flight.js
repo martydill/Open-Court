@@ -32,7 +32,7 @@ export class Flight {
   }
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {
-    const G = this.G, q = b.pass, r = q.to; q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
+    const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
     b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (this.intercepted(b, q)) return;
     const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.give(r, 'hold'); G.emit('catch', { x: r.x }); return; }
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
@@ -41,7 +41,7 @@ export class Flight {
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {
       if (e.team === q.from.team || q.tried.has(e.id) || e.act || e.stun > 0) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d >= .62 || b.y >= 2.15 || q.t <= .05) continue;
-      q.tried.add(e.id); const c = .34 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (e === G.ctrl ? 1.3 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
+      q.tried.add(e.id); const c = .34 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (e === G.ctrl ? 1.3 : 1) * (q.lob ? .3 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
     } return false;
   }
   // --------------------------------------------------------------- anybody's ball

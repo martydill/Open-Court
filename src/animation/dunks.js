@@ -17,15 +17,30 @@ export const DUNKS = {
   cradle: { rel: 1.0, hang: .6, say: n => `${n} rocks the cradle`, ball: [[.48, .10, -.06, .36, 45], [.63, -.20, -.36, .36, 55], [.72, .10, -.52, .34, 80], [.80, .54, -.24, .18, 70], [.86, .62, .20, .06, 35], [.93, .34, .56, -.02, 0]], lean: [[.42, .08], [.70, .20], [.88, -.22], [1.0, .30], [1.34, 0]], legs: [[.6, 0, 0], [.82, .30, 1.0], [1.01, .35, .50], [1.28, 0, 0]] },
   // up past his ear with one hand and back over his head
   reverse1: { rel: .97, stand: .52, spin: [.56, .92, 1], hang: .4, say: n => `One-handed reverse by ${n}`, ball: [[.56, .08, -.04, .36, 60], [.70, .22, .10, .32, 100], [.80, .26, .46, .22, 150], [.89, .16, .62, .04, 178]], lean: [[.55, 0], [.80, -.10], [.97, -.38], [1.12, -.20], [1.34, 0]], legs: [[.6, 0, 0], [.80, .30, 1.15], [.98, .10, .70], [1.28, 0, 0]] },
+  // under the raised thigh from one hand to the other, then up on the far side
+  between: { rel: 1.02, swap: .78, hang: .4, say: n => `${n} goes between the legs`, ball: [[.52, -.12, -.14, .36, 20], [.64, -.32, -.38, .22, 55], [.71, -.20, -.52, .06, 75], [.78, .14, -.54, -.02, 80], [.84, .42, -.36, .06, 70], [.90, .42, .12, .12, 30], [.96, .26, .56, .02, 0]], lean: [[.45, .06], [.76, .95], [.93, -.10], [1.02, .28], [1.34, 0]], legs: [[.50, 0, 0, 0, 0], [.70, -.1, .6, 1.9, .7], [.82, 0, .7, 1.8, .9], [1.02, .3, .5, .4, .5], [1.28, 0, 0, 0, 0]] },
+  // he throws it off the backboard, goes up after it and puts it back down. toss: when it leaves his hands; meet: when he has it again
+  glass: { rel: 1.02, t0: .06, toss: .14, meet: .92, hang: .6, sure: .95, say: n => `${n} off the backboard`, ball: [[.92, .34, .60, .04, -10], [.96, .28, .61, 0, -10]], lean: [[.55, 0], [.84, -.16], [1.02, .28], [1.34, 0]], legs: [[.6, 0, 0], [.84, -.1, 1.0], [1.03, .35, .5], [1.28, 0, 0]] },
+  // a teammate's lob, met in the air (see game/lobs.js)
+  alley: { rel: 1.0, lob: 1, t0: .16, meet: .86, hang: .7, sure: .92, say: (n, from) => from ? `Alley-oop! ${from} to ${n}` : `Alley-oop to ${n}`, ball: [[.86, .22, .54, .16, -20], [.91, .20, .60, .02, -10]], lean: [[.55, 0], [.82, -.20], [1.0, .28], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.2, 1.1], [1.0, .4, .55], [1.28, 0, 0]] },
+  alley2: { rel: 1.0, lob: 1, t0: .16, meet: .86, two: 1, hang: .7, sure: .94, say: (n, from) => from ? `Alley-oop! ${from} to ${n}` : `Alley-oop to ${n}`, ball: [[.86, 0, .54, .18, -20], [.91, 0, .60, -.02, -10]], lean: [[.55, 0], [.82, -.24], [1.0, .30], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.15, 1.0], [1.0, .45, .55], [1.28, 0, 0]] },
+  // arm straight up behind his head and held there
+  statue: { rel: 1.02, hang: .7, say: n => `${n}, Statue of Liberty`, ball: [[.52, .10, .04, .36, -10], [.66, .28, .44, .12, -10], [.76, .24, .60, -.16, -10], [.90, .22, .62, -.14, -10]], lean: [[.5, 0], [.70, -.12], [.90, -.26], [1.02, .32], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.25, 1.15], [1.03, .45, .55], [1.28, 0, 0]] },
+  // all the way round with the arm going the other way
+  mill360: { rel: 1.02, spin: [.50, .97, 2], hang: .3, say: n => `${n} with a 360 windmill`, ball: [[.46, .14, -.22, .34, -60], [.58, .34, -.48, .06, -165], [.69, .36, -.26, -.30, -255], [.80, .36, .20, -.32, -310], [.92, .22, .58, -.06, -362]], lean: [[.42, .08], [.70, 0], [.88, -.20], [1.02, .28], [1.34, 0]], legs: [[.6, 0, 0], [.82, .25, 1.05], [1.03, .35, .50], [1.28, 0, 0]] },
+  // up, down again as he turns, and back over his head
+  pump: { rel: 1.02, two: 1, stand: .56, spin: [.56, .94, 1], hang: .4, say: n => `${n} double-clutches it in reverse`, ball: [[.54, 0, .16, .36, -20], [.66, 0, .46, .26, -20], [.78, 0, -.14, .42, -40], [.87, 0, .30, .42, -60], [.95, 0, .60, .10, -90]], lean: [[.55, 0], [.68, -.10], [.80, .26], [.97, -.40], [1.14, -.20], [1.34, 0]], legs: [[.6, 0, 0], [.80, .90, 1.45], [.98, .15, .70], [1.28, 0, 0]] },
   stand: { base: 'shot', rel: .70, two: 1, t0: .04, air: .66, off: .41, land: .965, end: 1.2, arc: [.40, .99], say: n => `${n} with the power dunk`, ball: [[.06, 0, -.28, .36, 0], [.30, 0, -.20, .38, 0], [.45, 0, .40, .32, -10], [.58, 0, .58, -.02, -10]], lean: [[0, 0], [.25, .16], [.56, -.20], [.71, .28], [.95, 0]], legs: [[.4, 0, 0], [.58, -.05, .80], [.74, .35, .45], [.93, 0, 0]] }
 };
 // smooth curve through keys, component i
 export function curve(K, t, i) { const n = K.length; if (t <= K[0][0]) return K[0][i]; if (t >= K[n - 1][0]) return K[n - 1][i]; let k = 0; while (t > K[k + 1][0]) k++; const a = K[k], b = K[k + 1], h = b[0] - a[0], u = (t - a[0]) / h, tan = j => j <= 0 || j >= n - 1 ? 0 : (K[j + 1][i] - K[j - 1][i]) / (K[j + 1][0] - K[j - 1][0]), m0 = tan(k) * h, m1 = tan(k + 1) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[i] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[i] + (u3 - u2) * m1; }
-// which dunk fits: free = metres to the nearest defender, d = distance out, big = post player, jmp = how well he jumps
-const LONG = ['windmill', 'cradle', 'spin360'], BACK = ['reverse', 'reverse1'];
-export function chooseDunk(r, { free, d, big, stand, last, jmp = 99 }) {
+// which dunk fits: free = metres to the nearest defender, d = distance out, big = post player, jmp = how well he jumps, side = radians
+// off straight on. Lobs are not chosen here.
+const LONG = ['windmill', 'cradle', 'spin360', 'between', 'mill360', 'statue'], BACK = ['reverse', 'reverse1', 'pump'], LEAP = { spin360: 75, between: 78, mill360: 84 };
+export function chooseDunk(r, { free, d, big, stand, last, jmp = 99, side = 0 }) {
   if (stand) return 'stand';
-  const w = free < 1.35 ? { two: 4, one: 3, double: 2 } : free < 2.1 ? { one: 3, two: 3, tomahawk: 2.4, double: 2.2, reverse: .6, reverse1: .6 } : { tomahawk: 3, windmill: 3, cradle: 2.4, reverse: 2, reverse1: 2, spin360: 1.8, double: 1.8, two: 1.4, one: .8 };
-  const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; if (jmp < 75) delete w.spin360; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double']) delete w[n];
-  if (big) { cut(['two'], 1.8); cut(LONG, .5); cut(BACK, .6); } cut([last], .08); let t = 0; for (const k in w) t += w[k]; let x = r() * t; for (const k in w) if ((x -= w[k]) <= 0) return k; return 'two';
+  const w = free < 1.35 ? { two: 4, one: 3, double: 2 } : free < 2.1 ? { one: 3, two: 3, tomahawk: 2.4, double: 2.2, reverse: .6, reverse1: .6, pump: .5 } : { tomahawk: 3, windmill: 3, cradle: 2.2, statue: 2, reverse: 1.8, reverse1: 1.8, spin360: 1.8, between: 1.8, pump: 1.6, double: 1.6, two: 1.4, mill360: 1.2, one: .8 };
+  const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; for (const n in LEAP) if (jmp < LEAP[n]) delete w[n]; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double']) delete w[n];
+  if (free > 3.5 && d > 3.2 && d < 4.4 && side < .9) w.glass = 1.6; // nobody near him: time to throw it off the backboard
+  if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([last], .08); let t = 0; for (const k in w) t += w[k]; let x = r() * t; for (const k in w) if ((x -= w[k]) <= 0) return k; return 'two';
 }

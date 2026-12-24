@@ -5,7 +5,7 @@ import { curve } from '../animation/dunks.js';
 // height a man in the air reaches above his standing reach
 export function airY(a) { const m = moveOf(a); if (a.ft || !m) return 0; const [up, down] = a.name === 'shot' && a.arc || m.air, u = (a.t - up) / (down - up); return u > 0 && u < 1 ? 4 * u * (1 - u) * (m.air[2] + (a.name !== 'layup' && a.lift || 0)) : 0; }
 // lift added on top of the captured jump
-export function liftAt(a) { const q = a.arc || [.62, 1.40], u = clamp((a.t - q[0]) / (q[1] - q[0]), 0, 1); return (a.lift || 0) * 4 * u * (1 - u); }
+export function liftAt(a, t = a.t) { const q = a.arc || [.62, 1.40], u = clamp((t - q[0]) / (q[1] - q[0]), 0, 1); return (a.lift || 0) * 4 * u * (1 - u); }
 // where the legs and trunk are in the captured shot. On a free throw they rise onto the toes, stop short of the jump and settle again.
 export function legT(a) { const t = Math.max(0, a.t - a.ph); if (!a.ft) return t; const u = t < .26 ? t : .26 + .125 * (1 - Math.exp(-(t - .26) / .125)); return u - .05 * sm(a.rel + .10, a.end - .12, a.t); }
 export function shotLegs(a) { const t = a.t - a.ph, K = moveOf(a).legs; if (K) { const v = [1, 2, 3, 4].map(i => curve(K, t, i)); return a.hand ? [v[2], v[3], v[0], v[1]] : v; } const u = sm(.45, .62, t) * (1 - sm(.80, .95, t)) * a.f.amt, k = a.f.kick, A = k === 'tuck' ? [-.12, .62] : k === 'sweep' ? [.27, .14] : [.10, .10], B = k === 'split' ? [-.10, .50] : A, C = k === 'split' ? [.34, .22] : A; return (a.hand ? [...B, ...C] : [...C, ...B]).map(v => v * u); }

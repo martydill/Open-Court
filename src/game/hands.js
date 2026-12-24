@@ -11,7 +11,7 @@ export class Hands {
   place(f) {
     const G = this.G, { p, a, near, ball: b } = f, h = b.own;
     if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (b.st === 'hold' || b.st === 'pact') this.holding(f); else if (a) this.shooting(f); }
-    else if (a && a.name === 'pass') this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && a.done) this.onRim(f); else if (a && a.name === 'block' && a.both) this.rebounding(f);
+    else if (a && a.name === 'pass') this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.both) this.rebounding(f);
     else if (!a && !p.emo && b.st === 'pass' && b.pass.to === p && near < 4.5) this.catching(f); else if (!a && p.rt > 0 && h) this.swiping(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
     if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !p.emo && p.rt <= 0 && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
   }
@@ -37,13 +37,17 @@ export class Hands {
     if (a.dunk) this.dunking(f, bp);
   }
   // the arm reaches from the shoulder through the ball, and the palm turns over it on the way to the rim
-  dunking({ a, c, s, dv, H }, bp) {
-    const K = a.D.ball, end = K[K.length - 1][0], t = a.t, w = sm(K[0][0] - .13, K[0][0], t + (a.t0 > K[0][0] - .1 ? .1 : 0)), ph = curve(K, t, 4) * Math.PI / 180, u = clamp((t - end) / (a.rel - end), 0, 1), rim = a.back ? -2.1 : -.9, palm = ph * (1 - u) + (rim + Math.round((ph - rim) / (2 * Math.PI)) * 2 * Math.PI) * u, m = sm(-.3, .3, curve(K, t, 2));
-    for (const i of BOTH) if (a.two || i === a.hand) {
+  dunking({ p, a, c, s, dv, H }, at) {
+    const D = a.D, K = D.ball, end = K[K.length - 1][0], t = a.t, fly = D.meet && t < D.meet && (!D.toss || a.toss), w = fly ? Math.max(sm(D.meet - .34, D.meet - .10, t), D.toss ? 1 - sm(D.toss + .02, D.toss + .20, t) : 0) : D.toss && t < D.toss ? 0 : sm(K[0][0] - .13, K[0][0], t + (a.t0 > K[0][0] - .1 ? .1 : 0)), ph = curve(K, t, 4) * Math.PI / 180, u = clamp((t - end) / (a.rel - end), 0, 1), rim = a.back ? -2.1 : -.9, palm = ph * (1 - u) + (rim + Math.round((ph - rim) / (2 * Math.PI)) * 2 * Math.PI) * u, m = sm(-.3, .3, curve(K, t, 2));
+    const held = fly ? this.reachFor(at, a.sh, .74 * p.s) : at, wait = D.swap && t < D.swap ? this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw, D.swap).b : at; if (D.toss && !fly && t < D.toss) return;
+    for (const i of BOTH) if (a.two || i === a.hand || D.swap) {
+      const on = D.swap ? i === a.hand ? sm(D.swap - .22, D.swap - .02, t) : 1 - sm(D.swap + .01, D.swap + .16, t) : 1; if (on <= 0) continue; const bp = D.swap && i === a.hand ? wait : held; // the other hand is there before the ball is
       const g = sign(i), f = [bp[0] - a.sh[0] - c * g * .22, bp[1] - a.sh[1], bp[2] - a.sh[2] + s * g * .22], fl = Math.hypot(...f) || 1; for (let q = 0; q < 3; q++) f[q] /= fl; let n = a.two ? dv(-g * .80, .6 * Math.sin(palm), .6 * Math.cos(palm)) : dv(-g * .10, Math.sin(palm), Math.cos(palm)); const fd = n[0] * f[0] + n[1] * f[1] + n[2] * f[2]; n = n.map((v, q) => v - f[q] * fd); const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
-      H[i] = { p: [0, 1, 2].map(q => bp[q] - n[q] * .142 - f[q] * .085), f, n, w, pole: a.two ? [.8, .1 * m - .1, .25 * m] : [.35 + .3 * m, .35 * m - .1, .35 * m - .65 * (1 - m)], rate: 40 }; (a.lastH || (a.lastH = []))[i] = { p: [...H[i].p], f: [...f], n: [...n] };
+      H[i] = { p: [0, 1, 2].map(q => bp[q] - n[q] * .142 - f[q] * .085), f, n, w: w * on, arc: !!D.swap, pole: a.two ? [.8, .1 * m - .1, .25 * m] : [.35 + .3 * m, .35 * m - .1, .35 * m - .65 * (1 - m)], rate: 40 }; (a.lastH || (a.lastH = []))[i] = { p: [...H[i].p], f: [...f], n: [...n] };
     }
   }
+  // a ball still out of reach: as far toward it as the arm goes
+  reachFor(b, sh, l) { const d = [0, 1, 2].map(k => b[k] - sh[k]), m = Math.min(1, l / (Math.hypot(...d) || 1)); return sh.map((v, k) => v + d[k] * m); }
   // --------------------------------------------------------------- the ball has just gone
   afterPass({ p, a, W, dv, H }) { const k = 1 - sm(.22, .42, a.t); for (const i of BOTH) { const g = sign(i); H[i] = { p: W(g * .13, 1.30 * p.s, .66), f: dv(g * .12, -.05, 1), n: dv(g * .7, -.6, .2), w: k, pole: [.55, -.4, 0], rate: 20 }; } }
   followThrough(f) {

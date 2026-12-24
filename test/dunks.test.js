@@ -24,12 +24,14 @@ describe('chooseDunk', () => {
   test('from a standstill there is only the power dunk', () => assert.equal(chooseDunk(() => { throw new Error('no roll needed'); }, { stand: true }), 'stand'));
   test('in traffic he keeps it simple', () => assert.deepEqual(Object.keys(tally({ free: 1 })).sort(), ['double', 'one', 'two']));
   test('with some room more comes out, but no windmill', () => { const c = tally({ free: 2 }); assert.ok(c.tomahawk && c.reverse && !c.windmill); });
-  test('in the open everything is on, showpieces first', () => { const c = tally({ free: 2.2 }); assert.equal(Object.keys(c).length, 9); assert.ok(c.windmill > c.one); });
+  test('in the open everything is on, showpieces first', () => { const c = tally({ free: 2.2 }); assert.equal(Object.keys(c).length, 13); assert.ok(!c.glass); assert.ok(c.windmill > c.one); });
   test('close take-offs rule out the long ones', () => {
-    const m = tally({ d: 2.5 }); assert.ok(!m.windmill && !m.cradle && !m.spin360); assert.ok(m.reverse && m.reverse1);
-    const c = tally({ d: 2 }); assert.ok(!c.windmill && !c.reverse && !c.reverse1 && !c.double);
+    const m = tally({ d: 2.5 }); assert.ok(!m.windmill && !m.cradle && !m.spin360 && !m.between && !m.mill360 && !m.statue); assert.ok(m.reverse && m.reverse1 && m.pump);
+    const c = tally({ d: 2 }); assert.ok(!c.windmill && !c.reverse && !c.reverse1 && !c.pump && !c.double);
   });
-  test('only a good leaper turns all the way round', () => { assert.ok(tally({ jmp: 80 }).spin360); assert.ok(!tally({ jmp: 70 }).spin360); assert.ok(tally({ jmp: 70 }).cradle); });
+  test('only a good leaper turns all the way round', () => { assert.ok(tally({ jmp: 80 }).spin360); assert.ok(!tally({ jmp: 70 }).spin360); assert.ok(tally({ jmp: 70 }).cradle); assert.ok(tally({ jmp: 90 }).mill360 && !tally({ jmp: 80 }).mill360); assert.ok(tally({ jmp: 80 }).between && !tally({ jmp: 76 }).between); });
+  test('he only throws it off the glass all alone, from far enough out and not from the side', () => { const g = o => tally({ free: 5, d: 3.6, ...o }).glass; assert.ok(g({})); assert.ok(!g({ free: 3 })); assert.ok(!g({ d: 2.9 })); assert.ok(!g({ d: 4.6 })); assert.ok(!g({ side: 1.1 })); });
+  test('a lob is never a choice of his own', () => { const c = { ...tally({}), ...tally({ free: 1 }), ...tally({ free: 1.8 }), ...tally({ big: true }) }; for (const k in c) assert.ok(!DUNKS[k].lob, k); });
   test('big men prefer two hands', () => { const a = tally({}), b = tally({ big: true }); assert.ok(b.two > a.two && b.windmill < a.windmill && b.reverse < a.reverse); });
   test('he rarely repeats the last one', () => { const a = tally({}), b = tally({ last: 'tomahawk' }); assert.ok(b.tomahawk < a.tomahawk * .15); });
   test('every pick is a dunk that exists', () => { for (const free of [1, 2, 5]) for (const d of [1.8, 2.5, 4]) for (const k in tally({ free, d })) assert.ok(DUNKS[k], k); });
