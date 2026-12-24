@@ -1,0 +1,92 @@
+// What a man is worth: the salary he can command, and what a club would give for him in a trade. Also free agency and the waiver wire.
+import { clamp } from '../math.js';
+import { minimum, maximum, ROSTER } from './rules.js';
+// [overall, share of the cap]
+const PRICE = [[66, .0082], [71, .0125], [73, .019], [75, .032], [77, .053], [79, .083], [81, .122], [83, .168], [85, .222], [87, .285], [89, .345], [92, .42]];
+const share = v => { if (v <= PRICE[0][0]) return PRICE[0][1]; for (let i = 1; i < PRICE.length; i++) if (v <= PRICE[i][0]) { const [a, x] = PRICE[i - 1], [b, y] = PRICE[i]; return x + (y - x) * (v - a) / (b - a); } return PRICE[PRICE.length - 1][1]; };
+export class Market {
+  constructor(L) { this.L = L; }
+  // --------------------------------------------------------------- price
+  // the yearly salary an open market would give him: youth and promise add, age takes away
+  price(p) { const { s, people } = this.L, age = people.age(p), v = p.ovr - (s.tide || 0) + (age < 25 ? clamp(p.pot - p.ovr, 0, 10) * .22 : 0) - Math.max(0, age - 32) * .8 - (p.inj && p.inj.days > 120 ? 1.5 : 0); return Math.round(clamp(s.cap * share(v), minimum(p.exp, s.cap), maximum(p.exp, s.cap))); }
+  years(p) { const age = this.L.people.age(p); return age < 29 ? 4 : age < 32 ? 3 : age < 35 ? 2 : 1; }
+  // what he asks for now. In free agency the ask comes down as the days pass and offers don't come.
+  ask(p, t) {
+    const { s } = this.L, base = this.price(p), least = p.tid >= 0 ? minimum(p.exp + 1, s.cap) : this.L.contracts.least(p), late = p.tid >= 0 ? 1.05 : s.phase === 'fa' ? clamp(1.08 - s.day * .012, .7, 1.08) * .92 ** (p.cold || 0) : s.phase === 'pre' ? .6 : s.phase === 'reg' ? .5 : 1; let k = late;
+    if (t != null) { const own = p.rights === t || p.tid === t; k *= 1 - this.pull(p, t) * .10; if (own) k *= 1 - (p.mor - 60) * .0022; } const pay = base * k; return Math.round(clamp(pay < least * 1.12 ? least : pay, least, maximum(p.exp, s.cap)));
+  }
+  // how much he would like to play for a club, -1 to 1: winning, and minutes to be had
+  pull(p, t) { const { L } = this, win = (L.power(t) - L.averagePower()) / 5, rivals = L.roster(t).filter(q => q !== p && Math.abs(q.pos - p.pos) < 1 && q.ovr >= p.ovr).length, hype = (L.s.teams[t].hype - 50) / 120; return clamp(win * (L.people.age(p) > 30 ? .8 : .5) + hype + (rivals === 0 ? .25 : rivals === 1 ? 0 : -.35), -1, 1); }
+  // How an offer looks to him, 0 to 1 and beyond; at 1 he signs. Returns { score, why: [[text, good?]] }
+  weigh(p, t, { pay, years, opt }) {
+    const ask = this.ask(p, t), want = this.years(p), why = [], pull = this.pull(p, t); let score = pay / ask; why.push([pay >= ask * 1.03 ? 'Likes the money' : pay >= ask * .97 ? 'The money is about right' : 'Wants more money', pay >= ask * .97]); const least = this.L.contracts.least(p) * 1.2 >= ask;
+    if (!least) { const d = years - want; score -= d < 0 ? -d * (this.L.people.age(p) > 27 ? .035 : .015) : d > 1 && this.L.people.age(p) < 27 ? .03 : 0; if (d < 0) why.push([`Would like ${want} years`, false]); if (opt === 'player') { score += .035; why.push(['Likes the player option', true]); } if (opt === 'team') { score -= .05; why.push(['Dislikes the team option', false]); } }
+    if (pull > .3) why.push(['Wants to play here', true]); else if (pull < -.3) why.push(['Not keen on the club', false]); if (p.tid === t || p.rights === t) { if (p.mor > 72) why.push(['Happy here', true]); else if (p.mor < 40) { why.push(['Unhappy here', false]); score -= (40 - p.mor) * .006; } } return { score, why, ask };
+  }
+  // --------------------------------------------------------------- trade value: a very good player is worth far more than two good ones
+  talent(v) { return Math.exp((v - 76) / 4.4); }
+  // mode: 1 a club going for it now, 0 neither, -1 one building for later. null: what the league as a whole thinks
+  value(p, t = null) {
+    const { s, people, contracts } = this.L, mode = t == null ? 0 : this.mode(t), age = people.age(p), now = this.talent(p.ovr), best = age < 27 ? this.talent(p.ovr + (p.pot - p.ovr) * (age < 21 ? .52 : .66)) : now, keep = age < 27 ? 1.12 : clamp(1.12 - (age - 27) * .075, .28, 1.12), wNow = mode > 0 ? .68 : mode < 0 ? .30 : .5; let v = (now * wNow + best * (1 - wNow)) * (mode > 0 ? 1 - (1 - keep) * .45 : mode < 0 ? keep * keep : keep);
+    if (p.inj) v *= clamp(1 - p.inj.days / (mode > 0 ? 420 : 700), .4, 1); // and what his contract saves or wastes
+    const years = contracts.left(p), pay = p.con ? p.con.y.slice(Math.max(0, s.season - p.con.from)) : []; let gain = 0; pay.forEach((y, i) => { const fade = age + i > 30 ? 1 - (age + i - 30) * .11 : 1; gain += (this.price(p) * clamp(fade, .1, 1) * 1.04 ** i - y) / s.cap * .82 ** i; }); if (years) v += gain * (gain > 0 ? 9 : 11); if (years === 1 && mode < 0) v *= .82; if (p.asked) v *= .9; return v;
+  }
+  // a draft pick, by where it will probably fall
+  pick(k, t = null) {
+    const { s } = this.L, on = s.draft && s.draft.season === k.y && s.draft.order && s.draft.order.find(o => o.id === k.id), years = k.y - s.season, mode = t == null ? 0 : this.mode(t); let n; if (on) n = on.n; else { const rank = this.L.powerRank(k.from); n = 30.5 - rank; n = 15.5 + (n - 15.5) * [.95, .6, .35, .2][Math.min(3, years)] * (this.known(k) ? 1.05 : 1); n = clamp(n, 1, 30) + (k.r - 1) * 30; }
+    const v = k.r === 2 && !on ? .24 : n <= 30 ? .75 + 6.4 * Math.exp(-(n - 1) / 6.5) : .34 - (n - 30) * .006; return Math.max(.1, v) * (on ? 1 : .96 ** years) * (mode < 0 ? 1.18 : mode > 0 ? .85 : 1);
+  }
+  known(k) { const t = this.L.s.teams[k.from]; return k.y === this.L.s.season && t.w + t.l > 30; }
+  // is the club going for it, or rebuilding?
+  mode(t) { const memo = this.modes ||= {}, { s } = this.L, key = `${s.season}|${s.phase}|${Math.floor(s.day / 14)}`, had = memo[t]; if (had && had.key === key) return had.v; const rank = this.L.powerRank(t), team = s.teams[t], n = team.w + team.l, w = n > 20 ? team.w / n : null; let v = rank <= 11 ? 1 : rank >= 22 ? -1 : 0; if (w != null) { if (w > .6) v = 1; else if (w < .34) v = -1; else if (w > .45 && v < 0) v = 0; else if (w < .42 && v > 0) v = 0; } memo[t] = { key, v }; return v; }
+  // --------------------------------------------------------------- extensions: a new contract before the old one runs out
+  // why he can't have one, or ''
+  extendable(p) { const { s, contracts } = this.L, c = p.con; if (!c || contracts.left(p) !== 1 || c.from > s.season) return 'Only in the last year of a contract'; if (s.phase === 'fa') return 'Not until the season starts'; if (c.opt) return 'His option comes first'; if (!p.bird) return 'He has to finish a season with the club first'; return ''; }
+  extensionMax(p) { const { s, contracts } = this.L, top = maximum(p.exp + 1, s.cap); return p.con.rookie ? top : Math.round(Math.min(top, Math.max(contracts.salary(p) * 1.4, contracts.lines.average * 1.4))); }
+  extend(p, deal) {
+    const { L } = this, why = this.extendable(p); if (why) return { why }; if (deal.pay > this.extensionMax(p) + 1) return { why: 'That is over the most an extension may start at.' }; const look = this.weigh(p, p.tid, deal); if (look.score < 1) { p.mor = Math.max(0, p.mor - (look.score < .85 ? 5 : 1)); return { look }; }
+    const c = p.con, n = c.y.length; c.y.push(...L.contracts.spread(deal.pay, deal.years, .08)); Object.assign(c, { rookie: false, kind: 'ext', next: n, opt: deal.years > 1 ? deal.opt : null, optAt: n + deal.years - 1 }); p.mor = Math.min(100, p.mor + 10); L.news(p.tid === L.s.user ? 'mine' : 'sign', `${p.first} ${p.name} signs an extension with the ${L.clubs[p.tid].nick}: ${L.terms(deal)}.`, [p.tid], [p.id], p.ovr); return { done: true, look };
+  }
+  // --------------------------------------------------------------- waivers
+  // the first club, worst record first, that would take on a waived man's contract
+  claim(p) { const { L } = this, { s } = L, pay = L.contracts.salary(p); if (s.phase === 'fa' || s.phase === 'opts' || !p.con) return null; const good = this.price(p) >= pay * 1.05 && p.ovr >= 73; if (!good) return null; return L.standing(null).reverse().find(t => t.id !== p.tid && t.id !== s.user && L.roster(t.id).length < ROSTER.max && (L.contracts.room(t.id) >= pay || p.con.kind === 'min')) || null; }
+  // --------------------------------------------------------------- how the other clubs go about free agency
+  agents() { return this.L.people.all.filter(p => p.tid === -1).sort((a, b) => b.ovr - a.ovr); }
+  // the best this club would and could offer him, or null
+  bid(t, p) {
+    const { L } = this, { s } = L, { contracts } = L, men = L.roster(t); if (men.length >= (s.phase !== 'fa' ? ROSTER.max : p.ovr >= 77 ? 19 : s.day > 9 ? ROSTER.max : 12)) return null; // places are kept for good men first
+    const own = p.rights === t, mode = this.mode(t), same = men.filter(q => q.pos === p.pos).sort((a, b) => b.ovr - a.ovr), depth = same.filter(q => q.ovr >= p.ovr - 1).length, all = men.filter(q => q.ovr > p.ovr).length, age = L.people.age(p);
+    let k = 1 + (depth === 0 ? .12 : depth === 1 ? 0 : -.22) + (own ? .08 : 0) + (mode < 0 && age > 30 ? -.25 : mode > 0 && age > 28 ? .06 : 0) + (all > 8 ? -.15 : 0) + ((p.id * 31 + t * 17 + s.season * 7) % 21 - 10) / 100; const late = s.day > 7 && p.cold > 4, like = this.ask(p) * clamp(k, .5, 1.3), pay = contracts.payroll(t), l = contracts.lines, least = contracts.least(p); // each club has its own eye for him
+    if (like > least * 1.3 && pay + like > (own && p.ovr >= 83 ? l.apron2 * 1.1 : own && p.ovr >= 78 || mode > 0 ? l.apron2 : l.tax * 1.02)) return null; if (p.ovr < 70 && men.length >= 14 && p.pot < 76) return null;
+    const ways = contracts.ways(t, p).filter(w => !w.hard || pay + Math.min(w.max, like) <= Math.min(l[w.hard], contracts.ceiling(t))), order = ['min', 'bird', 'space', 'room', 'tmle', 'bae', 'mle'], able = ways.filter(w => w.max >= like * .82).sort((a, b) => order.indexOf(a.how) - order.indexOf(b.how))[0] || (late ? ways.sort((a, b) => b.max - a.max)[0] : null); if (!able) return null; // late in the summer he listens to anybody
+   
+    const amount = Math.round(clamp(like, least, able.max)), years = amount <= least * 1.05 ? 1 : Math.min(able.years, this.years(p)); return { t, pay: amount, years, opt: years > 2 && p.ovr > 82 ? 'player' : null, way: able };
+  }
+  // what the offer is worth to him: money first, then the club
+  appeal(p, b) { const total = b.pay * (1 + Math.min(b.years, 4) * .025); return total * (1 + this.pull(p, b.t) * .10 + (p.rights === b.t ? (p.mor - 55) * .002 : 0)); }
+  // One day of free agency. The user's offers are in s.bids: { id: { pay, years, opt } }. Returns what the user has to settle.
+  day() {
+    const { L } = this, { s, dice, contracts } = L, clubs = dice.shuffle(s.teams.map(t => t.id).filter(t => t !== s.user || s.settings.gm)); let deals = 0;
+    for (const p of this.agents()) {
+      if (p.tid !== -1) continue; const mine = s.bids[p.id]; if (p.sheet) continue; const wait = p.ovr >= 80 ? 2 : p.ovr >= 76 ? 1 : 0, ready = s.day >= wait && dice.chance(s.day > 9 ? .75 : p.ovr >= 80 ? .45 : .33); if (!ready) continue; // he hears everybody out first
+      let best = null; for (const t of clubs) { const b = this.bid(t, p); if (b && (b.pay >= this.ask(p, t) * .90 || s.day > 7 && p.cold > 4)) { b.v = this.appeal(p, b); if (!best || b.v > best.v) best = b; } }
+      if (mine) { const look = this.weigh(p, s.user, mine), fit = contracts.how(s.user, p, mine.pay, mine.years); if (!fit.way) { delete s.bids[p.id]; L.news('mine', `Your offer to ${p.first} ${p.name} is off: ${fit.why.toLowerCase()}`, [s.user], [p.id]); } else { const v = this.appeal(p, { ...mine, t: s.user }); if (look.score >= .97 && (!best || v >= best.v * .985)) { this.agree(p, s.user, mine, fit.way); continue; } if (!best) continue; } }
+      if (best) { this.agree(p, best.t, best, best.way); deals++; } else p.cold = (p.cold || 0) + 1; // nobody came near his price, so it falls
+    } return deals;
+  }
+  // He says yes. A restricted free agent's old club may match, and then he stays.
+  agree(p, t, deal, way) {
+    const { L } = this, { s, contracts } = L; if (p.rfa && p.rights !== t && p.rights != null) { const own = p.rights, ok = contracts.how(own, p, deal.pay, Math.min(deal.years, 4)); if (own === s.user) { p.sheet = { t, pay: deal.pay, years: deal.years, opt: deal.opt, day: s.day }; L.news('mine', `${p.first} ${p.name} has signed an offer sheet with the ${L.clubs[t].nick}. You have two days to match it.`, [t, own], [p.id]); return; }
+      if (ok.way && deal.pay <= this.price(p) * 1.12 && contracts.payroll(own) + deal.pay < contracts.lines.apron2 && L.roster(own).length < 17) { contracts.sign(p, own, deal, ok.way); delete s.bids[p.id]; L.news('sign', `The ${L.clubs[own].nick} match the ${L.clubs[t].nick}'s offer and keep ${p.first} ${p.name}.`, [own, t], [p.id]); return; } }
+    this.close(p, t, deal, way);
+  }
+  close(p, t, deal, way) { const { L } = this, { s } = L, had = s.bids[p.id], stays = p.rights === t; delete s.bids[p.id]; delete p.sheet; L.contracts.sign(p, t, deal, way); L.news(t === s.user || had ? 'mine' : 'sign', `${p.first} ${p.name} ${stays ? 'stays with' : 'signs with'} the ${L.clubs[t].nick}: ${L.terms(deal)}.${had && t !== s.user ? ' He turned you down.' : ''}`, [t], [p.id], p.ovr); }
+  // an offer sheet for the user's restricted free agent: match it or let him go
+  answer(p, match) { const { L } = this, { s, contracts } = L, o = p.sheet; if (!o) return { why: 'There is no offer to match.' }; if (match) { const fit = contracts.how(s.user, p, o.pay, Math.min(4, o.years)); if (!fit.way) return fit; this.close(p, s.user, o, fit.way); return {}; } const w = contracts.how(o.t, p, o.pay, o.years).way; if (w) this.close(p, o.t, o, w); else { delete p.sheet; p.rfa = false; } return {}; }
+  // --------------------------------------------------------------- keeping the other clubs' rosters legal
+  // the man a club would miss least
+  spare(t) { return this.L.roster(t).reduce((a, b) => this.worth(b) < this.worth(a) ? b : a); }
+  worth(p) { return this.talent(p.ovr) + (this.L.people.age(p) < 24 ? this.talent(p.pot) * .5 : 0) + this.L.contracts.salary(p) * this.L.contracts.left(p) / this.L.s.cap * 2; }
+  trim(t, max) { while (this.L.roster(t).length > max) this.L.contracts.waive(this.spare(t)); }
+  fill(t, min) { const { L } = this; for (let i = 0; L.roster(t).length < min && i < 20; i++) { const men = L.roster(t), l = this.agents().filter(p => !p.inj && !p.sheet && !L.s.bids[p.id]).slice(0, 40); if (!l.length) l.push(L.people.create(L.dice.int(5), 24 + L.dice.int(7), 67 + L.dice.int(4), 70)); const need = p => p.ovr - men.filter(q => q.pos === p.pos).length * 1.6, p = l.reduce((a, b) => need(b) > need(a) ? b : a); L.contracts.sign(p, t, { pay: L.contracts.least(p), years: 1 }, { how: 'min', raise: .05 }); L.news('sign', `The ${L.clubs[t].nick} sign ${p.first} ${p.name} for the minimum.`, [t], [p.id], p.ovr); } }
+}
