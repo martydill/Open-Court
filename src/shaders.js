@@ -327,7 +327,7 @@ export function patchBall(m, u) {
 }
 
 export const COURT_PARS = `
- uniform sampler2D uWood,uLogo,uArt,uRefl; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[33]; uniform float uBlobR[33]; uniform int uBlobN; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
+ uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[33]; uniform float uBlobR[33]; uniform int uBlobN; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
  float ln(float d,float w){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(w-a,w+a,abs(d));}
  float fill(float d){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(-a,a,d);}
  float bx(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}
@@ -366,8 +366,12 @@ export function patchCourt(m, u) {
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc); reflectedLight.indirectDiffuse*=pool; pool*=mix(1.,.07+.93*smoothstep(uSpot.z,uSpot.z*.72,length(vW.xz-uSpot.xy)),uSpot.w); reflectedLight.indirectDiffuse*=mix(1.,.35,uSpot.w); reflectedLight.directDiffuse*=mix(1.,occ,.60)*tight*pool*mix(1.,.76,smoothstep(.34,.66,dot(diffuseColor.rgb,vec3(.30,.55,.15)))); reflectedLight.directSpecular*=.42;
       { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
         vec2 n=vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5; vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w+n*.0032;
+        // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
+        // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
+        vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
         float lod=.15+1.5*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); vec3 r=vec3(0.); float wsum=0.;
         for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;wsum+=w;}
+        r=mix(r,far4.rgb*wsum,smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x));
         reflectedLight.indirectSpecular=r/wsum*F*uReflOn*mix(.40,1.,occ*tight); }`);
   };
   return m;
@@ -380,6 +384,50 @@ uniform float uNear,uFar,uFocus,uAper,uMaxC;
 float lin(float d){return uNear*uFar/(uFar-d*(uFar-uNear));}
 float coc(float z){return clamp(uAper*(z-uFocus)/max(z,.05),-uMaxC,uMaxC);}
 `;
+// The floor's reflection, spread out: tall and narrow, as lacquered boards spread it. uWay: one step, in shares of the picture. uLod: which of the reflection's smaller copies to read, so that no lamp falls between two steps. Alpha: how near what it shows is, as 1 less its depth (tD) on the first of the two passes.
+export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px,uWay;uniform float uLod,uFirst;
+void main(){vec4 s=vec4(0.);float w=0.;for(int i=-9;i<=9;i++){float x=float(i),k=exp(-x*x*.028)+.10*exp(-x*x*.006);vec2 u=vUv+x*uWay;vec4 c=textureLod(tC,u,uLod);if(uFirst>.5)c.a=1.-texture2D(tD,u).r;s+=vec4(min(c.rgb,vec3(3.4)),c.a)*k;w+=k;}gl_FragColor=s/w;}`;
+// Contact shading: how much of the light around it something close by takes from each spot, worked out from the depths of the finished picture, at half its size. It darkens where men press together, under a chin and between an arm and a chest.
+// Red: the light that is left. Green: how far off this is, so that nothing spreads over an edge. uSpan: a metre at a distance of a metre, in shares of the picture. uTurn: turns the pattern from frame to frame.
+export const SHADE_FRAG = `varying vec2 vUv;uniform sampler2D tD;uniform vec2 px,uSpan;uniform float uTurn;${COC}${BACK}
+const float R=.42; const int N=14;
+vec3 place(vec2 u,float d){vec4 p=uIV*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}
+vec3 spot(ivec2 i){return place((vec2(i)+.5)*px,texelFetch(tD,i,0).r);}
+void main(){ivec2 at=ivec2(gl_FragCoord.xy)*2,last=textureSize(tD,0)-1;vec2 u=(vec2(at)+.5)*px;float d=texelFetch(tD,at,0).r,z=lin(d),off=smoothstep(26.,38.,z);vec3 P=place(u,d);
+ float o=max(max(abs(P.x)-10.,abs(P.z-uZc)-17.2),P.y-7.5);off=max(off,clamp(o*.7,0.,1.));if(d>=.99999||off>=1.){gl_FragColor=vec4(1.,z,0.,1.);return;}
+ // which way the surface faces, from whichever neighbour on each side is on it too
+ vec3 a=spot(min(at+ivec2(1,0),last))-P,b=P-spot(max(at-ivec2(1,0),ivec2(0))),c=spot(min(at+ivec2(0,1),last))-P,e=P-spot(max(at-ivec2(0,1),ivec2(0)));vec3 n=cross(dot(a,a)<dot(b,b)?a:b,dot(c,c)<dot(e,e)?c:e);n/=max(length(n),1e-12);
+ float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uTurn),sum=0.;vec2 r=min(uSpan*R/z,vec2(.22));
+ for(int i=0;i<N;i++){float f=(float(i)+.5)/float(N),t=turn+float(i)*2.3999632;ivec2 q=clamp(ivec2((u+vec2(cos(t),sin(t))*f*r)/px),ivec2(0),last);vec3 v=spot(q)-P;float vv=dot(v,v),k=max(1.-vv/(R*R),0.);sum+=k*k*max(dot(v,n)-.012-.0009*z,0.)/sqrt(vv+1e-4);}
+ float left=clamp(1.-sum/float(N)*4.2,0.,1.);left*=sqrt(left); // deeper than the light alone would say, or the tone curve hides it
+ if(P.y<.03)left=mix(1.,left,.45); // the floor has soft dark spots of its own under everybody
+ gl_FragColor=vec4(mix(left,1.,off),z,0.,1.);}`;
+// smooth it along one direction, but not over an edge
+export const EVEN_FRAG = `uniform sampler2D tC;uniform vec2 px,uWay;
+void main(){ivec2 at=ivec2(gl_FragCoord.xy),go=ivec2(uWay),last=textureSize(tC,0)-1;vec2 c=texelFetch(tC,at,0).rg;float s=c.r,w=1.;for(int i=-4;i<=4;i++){if(i==0)continue;vec2 t=texelFetch(tC,clamp(at+go*i,ivec2(0),last),0).rg;float k=exp(-float(i*i)*.10)*max(0.,1.-abs(t.g-c.g)/(.04+.012*c.g));s+=t.r*k;w+=k;}gl_FragColor=vec4(s/w,c.g,0.,1.);}`;
+// Laying it over the picture. Needs tD, px (one pixel of the full picture) and COC. What shines by itself isn't darkened.
+export const SHADED = `uniform sampler2D tS;uniform float uShade;
+float shadeAt(vec2 u){if(uShade<=0.)return 1.;float z=lin(texture2D(tD,u).r),s=0.,w=0.;vec2 p=u/px*.5-.25,f=fract(p);ivec2 i=ivec2(floor(p)),last=textureSize(tS,0)-1;for(int k=0;k<4;k++){ivec2 o=ivec2(k&1,k>>1);vec2 t=texelFetch(tS,clamp(i+o,ivec2(0),last),0).rg,g=mix(1.-f,f,vec2(o));float q=(g.x*g.y+1e-3)/(.01+.004*z+abs(t.g-z));s+=t.r*q;w+=q;}return mix(1.,s/w,uShade);}
+vec3 shaded(vec3 c,float a){return c*mix(a,1.,smoothstep(4.,10.,max(c.r,max(c.g,c.b))));}
+`;
+// Motion blur. How far what is at u moves while the shutter is open, in pixels. tV: the moving things, from MOTION_FRAG; the camera's own movement covers the rest, as in STEADY_FRAG.
+const WENT = `uniform sampler2D tD,tV;uniform vec2 px,uShift;uniform mat4 uBack;uniform float uOpen,uMost;
+vec2 went(vec2 u,out float z){float d=texture2D(tD,u).r;z=lin(d);vec3 v=texture2D(tV,u).xyz;vec2 g;if(v.z>0.&&v.z>z-.15&&v.z<z+.06+z*.003)g=v.xy;else{vec4 p=uBack*vec4(vec3(u,d)*2.-1.,1.);g=p.xy/p.w*.5+.5-(u-uShift*px);}g*=uOpen/px;float l=length(g);return l>uMost?g*uMost/l:g;}`;
+// the fastest thing in each tile of TILE pixels, and then in each tile and those around it: how far to look for something that may blur over a pixel
+export const TILE = 32;
+export const FAST_FRAG = `${COC}${WENT}
+void main(){vec2 o=(gl_FragCoord.xy-.5)*${TILE}.,m=vec2(0.);float l=0.,z;for(int i=0;i<64;i++){vec2 g=went(min((o+vec2(i&7,i>>3)*4.+2.)*px,1.-.5*px),z);float k=dot(g,g);if(k>l){l=k;m=g;}}gl_FragColor=vec4(m,0.,1.);}`;
+export const FASTEST_FRAG = `uniform sampler2D tC;
+void main(){ivec2 at=ivec2(gl_FragCoord.xy),last=textureSize(tC,0)-1;vec2 m=vec2(0.);float l=-1.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=texelFetch(tC,clamp(at+ivec2(x,y),ivec2(0),last),0).rg;float k=dot(g,g);if(k>l){l=k;m=g;}}gl_FragColor=vec4(m,0.,1.);}`;
+// Each pixel gathers along the fastest movement near it. Something counts if it is in front and its own blur reaches here, or behind and this pixel's own blur uncovers it.
+export const SMEAR_FRAG = `varying vec2 vUv;uniform sampler2D tC,tF;${COC}${WENT}
+void main(){vec4 c=texture2D(tC,vUv);float dice=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec2 g=texelFetch(tF,clamp(ivec2(gl_FragCoord.xy/${TILE}.+(vec2(dice,fract(dice*7.13))-.5)*.5),ivec2(0),textureSize(tF,0)-1),0).rg;float l=length(g);if(l<.6){gl_FragColor=c;return;}dice=mix(.5,dice,smoothstep(10.,26.,l)); // thirteen looks are enough for a short way
+ 
+ // a pixel on the outline of something belongs to it, or its smooth edge would be lost
+ float z=1e9,own;vec2 me=vUv;for(int i=0;i<5;i++){vec2 u=vUv+(i==0?vec2(0.):vec2(i<3?i*2-3:0,i<3?0:i*2-7))*px;float d=lin(texture2D(tD,u).r);if(d<z-.05){z=d;me=u;}}own=max(length(went(me,z)),.5);float w=1./own;vec3 s=c.rgb*w;
+ for(int i=0;i<13;i++){if(i==6)continue;float t=(float(i)+dice)/13.-.5,far=abs(t)*l,q;vec2 u=clamp(vUv+g*t*px,.5*px,1.-.5*px);float m=max(length(went(u,q)),.5),soft=.03+.01*z,front=clamp(1.-(q-z)/soft,0.,1.),back=clamp(1.-(z-q)/soft,0.,1.);
+  float k=front*clamp(1.-far*2./m,0.,1.)/m*2.+back*clamp(1.-far*2./own,0.,1.)/own*2.;s+=texture2D(tC,u).rgb*k;w+=k;}
+ gl_FragColor=vec4(s/w,c.a);}`;
 // Temporal anti-aliasing, first half: how far each thing has moved, in shares of the picture, and how far away it is (0: nothing here). CL0: where the cloth's control points start in the bones' texture.
 export const MOTION_FRAG = `varying vec4 vNow,vOld;void main(){gl_FragColor=vec4((vOld.xy/vOld.w-vNow.xy/vNow.w)*.5,vNow.w,1.);}`;
 export function motionVert(kind, CL0) {
@@ -392,15 +440,15 @@ void main(){${boned ? 'vec4 now=pose1(),old=pose0();' : stiff}vNow=uNow*now;vOld
 }
 // The second half: find where this bit of the picture was in the last one (tH) and blend the two. What was there counts only as far as it looks like something near here now, so nothing leaves a trail.
 // The steadied picture's alpha is how blurred each pixel should be, as in DOWN_FRAG: taken from the depth of a shifted frame, it would flicker round every edge.
-export const STEADY_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tV,tH;uniform vec2 px,uShift;uniform mat4 uBack;uniform float uFresh;${COC}${BACK}
+export const STEADY_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tV,tH;uniform vec2 px,uShift;uniform mat4 uBack;uniform float uFresh;${COC}${BACK}${SHADED}
 // brightness squeezed below 1, so that one glaring pixel doesn't outweigh the rest, as brightness and two colours
 vec3 squeeze(vec3 c){c=clamp(c,0.,60.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),c.r-c.b,dot(c,vec3(-.25,.5,-.25)));}
 vec3 release(vec3 c){float t=c.x-c.z;c=max(vec3(t+c.y*.5,c.x+c.z,t-c.y*.5),0.);return c/max(1.-max(c.r,max(c.g,c.b)),.016);}
 // the last picture between its pixels, without softening it
 vec3 before(vec2 u){vec2 at=u/px,c=floor(at-.5)+.5,f=at-c,a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),d=f*(.5+f*(2.-1.5*f)),e=f*f*(-.5+.5*f),m=b+d,p0=(c-1.)*px,p1=(c+d/m)*px,p2=(c+2.)*px;
  vec4 s=vec4(texture2D(tH,p1).rgb,1.)*m.x*m.y+vec4(texture2D(tH,vec2(p1.x,p0.y)).rgb,1.)*m.x*a.y+vec4(texture2D(tH,vec2(p0.x,p1.y)).rgb,1.)*a.x*m.y+vec4(texture2D(tH,vec2(p2.x,p1.y)).rgb,1.)*e.x*m.y+vec4(texture2D(tH,vec2(p1.x,p2.y)).rgb,1.)*m.x*e.y;return s.rgb/s.a;}
-void main(){vec3 now=vec3(0.),mean=vec3(0.),sq=vec3(0.);float w=0.,front=1e9,blur=0.,b0=1e9,b1=-1e9;vec2 go=vec2(0.);
- for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),u=vUv+o*px,e=o-uShift;vec3 c=squeeze(texture2D(tC,u).rgb);mean+=c;sq+=c*c;float k=exp(-3.5*dot(e,e));now+=c*k;w+=k;
+void main(){vec3 now=vec3(0.),mean=vec3(0.),sq=vec3(0.);float w=0.,front=1e9,blur=0.,b0=1e9,b1=-1e9,dim=shadeAt(vUv);vec2 go=vec2(0.);
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),u=vUv+o*px,e=o-uShift;vec3 c=squeeze(shaded(texture2D(tC,u).rgb,dim));mean+=c;sq+=c*c;float k=exp(-3.5*dot(e,e));now+=c*k;w+=k;
   // the nearest thing around here decides which way to look, so edges move with whatever is in front
   float d=texture2D(tD,u).r,z=lin(d);if(z<front){front=z;vec3 v=texture2D(tV,u).xyz;if(v.z>0.&&v.z>z-.15&&v.z<z+.06+z*.003)go=v.xy;else{vec4 p=uBack*vec4(vec3(u,d)*2.-1.,1.);go=p.xy/p.w*.5+.5-(u-uShift*px);}}
    float q=uBg>0.?beyond(u,d):coc(z);b0=min(b0,q);b1=max(b1,q);if(x==0&&y==0)blur=q;}
@@ -408,9 +456,9 @@ void main(){vec3 now=vec3(0.),mean=vec3(0.),sq=vec3(0.);float w=0.,front=1e9,blu
  if(uFresh<.5&&all(greaterThan(u,vec2(0.)))&&all(lessThan(u,vec2(1.)))){vec3 far=sqrt(max(sq/9.-mean*mean,0.))*mix(1.5,.8,speed)+1e-4,h=squeeze(before(u))-mean,r=abs(h/far);h=mean+h/max(1.,max(r.x,max(r.y,r.z)));
   float same=1.-abs(now.x-h.x)/max(max(now.x,h.x),.1),k=mix(.05,.12,same*same)*(1.+2.*speed);now=mix(h,now,k);blur=mix(clamp(texture2D(tH,u).a,b0,b1),blur,k);}
  gl_FragColor=vec4(release(now),blur);}`;
-export const DOWN_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px;${COC}${BACK}
+export const DOWN_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px;${COC}${BACK}${SHADED}
 void main(){vec4 s=vec4(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*px;vec3 c=min(texture2D(tC,vUv+o).rgb,vec3(24.));float k=1./(1.+max(c.r,max(c.g,c.b)));s.rgb+=c*k;w+=k;}
- float zd=texture2D(tD,vUv).r;gl_FragColor=vec4(s.rgb/w,uSteady>0.?texture2D(tC,vUv+.5*px).a:uBg>0.?beyond(vUv,zd):coc(lin(zd)));}`;
+ float zd=texture2D(tD,vUv).r;gl_FragColor=vec4(shaded(s.rgb/w,shadeAt(vUv)),uSteady>0.?texture2D(tC,vUv+.5*px).a:uBg>0.?beyond(vUv,zd):coc(lin(zd)));}`;
 export const DOF_FRAG = `varying vec2 vUv;uniform sampler2D tC;uniform vec2 px;uniform float uMaxC;
 void main(){vec4 c0=texture2D(tC,vUv);vec3 a=c0.rgb;float w=1.;float cc=abs(c0.a);float r=.6;float mx=0.;
  for(int i=0;i<42;i++){float fi=float(i)+.5;float rad=sqrt(fi/42.);float th=fi*2.39996;vec2 o=vec2(cos(th),sin(th))*rad*uMaxC;vec4 s=texture2D(tC,vUv+o*px);
@@ -424,11 +472,12 @@ void main(){vec3 s=texture2D(tC,vUv).rgb*.25;for(int i=0;i<4;i++){vec2 o=vec2((i
  if(uFirst>.5){float l=max(s.r,max(s.g,s.b));s*=smoothstep(.8,2.6,l);s=min(s,vec3(14.));}gl_FragColor=vec4(s,1.);}`;
 export const BUP = `varying vec2 vUv;uniform sampler2D tC,tB;uniform vec2 px;uniform float uMix;
 void main(){vec3 s=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){float w=(2.-abs(float(x)))*(2.-abs(float(y)))/16.;s+=texture2D(tC,vUv+vec2(x,y)*px).rgb*w;}gl_FragColor=vec4(texture2D(tB,vUv).rgb+s*uMix,1.);}`;
-export const FINAL_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tDof,tB,tH;uniform vec2 px;uniform float uT,uExp,uGrain,uFlash,uDof;${COC}${BACK}${NOISE}
+export const FINAL_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tDof,tB,tH;uniform vec2 px;uniform float uT,uExp,uGrain,uFlash,uDof;${COC}${BACK}${SHADED}${NOISE}
 vec3 aces(vec3 v){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
 void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  vec4 s0=texture2D(tC,vUv);vec3 s=s0.rgb;vec3 n=vec3(0.);for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);n+=min(texture2D(tC,vUv+o*px).rgb,vec3(6.));}
  float crisp=uSteady>0.?1.8:1.;vec3 sh=max(s+clamp((s-n*.25)*.55*crisp,-.25*crisp*s-.02,.25*crisp*s+.02),0.);
+ sh=shaded(sh,shadeAt(vUv));
  vec4 d=texture2D(tDof,vUv);float cz=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;cz+=abs(coc(lin(texture2D(tD,vUv+o).r)))*.25;}if(uSteady>0.)cz=abs(s0.a);float fg=smoothstep(1.2,3.,d.a);float k=max(smoothstep(.55,1.9,cz),fg)*uDof;
  vec3 dc=vec3(texture2D(tDof,vUv+ca).r,d.g,texture2D(tDof,vUv-ca).b);vec3 col=mix(sh,dc,k);
  if(uBg>0.){ float o=uSteady>0.?s0.a:beyond(vUv,texture2D(tD,vUv).r); if(o>.03){ float r=uBg*sqrt(o); vec3 q=texture2D(tH,vUv).rgb*.6; float w=.6; for(int i=0;i<10;i++){ float a=float(i)*2.39996+.4,m=sqrt((float(i)+.7)/10.7)*r; vec4 t=texture2D(tH,vUv+vec2(cos(a),sin(a))*m*px); float g=smoothstep(.0,.55,t.a/o); float hi=max(t.r,max(t.g,t.b)); g*=1.+min(hi*.5,2.); q+=t.rgb*g; w+=g; } col=mix(col,q/w,smoothstep(.03,.14,o)); } }
