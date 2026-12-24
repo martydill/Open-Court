@@ -1,7 +1,6 @@
 // Dunk choreography. The legs and take-off are captured; the ball path, palm, body lean, leg shape, spin and hang are drawn here.
 // Times are seconds in the base clip. Ball keys are measured from the middle of the shoulders, in metres:
 // [time, out toward the dunking hand, up, forward, palm angle (0 forward, -90 down, -180 back, -270 up)]
-const clamp = (x, a, b) => x < a ? a : x > b ? b : x, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const DUNKS = {
   one: { rel: .93, say: n => `${n} throws it down`, ball: [[.58, .08, .10, .36, -40], [.73, .18, .46, .18, -20], [.84, .19, .58, -.02, -10]], lean: [[.55, 0], [.80, -.14], [.95, .20], [1.3, 0]], legs: [[.6, 0, 0], [.80, -.1, .75], [.98, .25, .45], [1.28, 0, 0]] },
   two: { rel: .93, two: 1, say: n => `${n} with two hands`, ball: [[.58, 0, .12, .36, -30], [.72, 0, .50, .16, -20], [.83, 0, .56, -.12, -10]], lean: [[.55, 0], [.82, -.28], [.95, .30], [1.3, 0]], legs: [[.6, 0, 0], [.82, -.15, .95], [.97, .45, .55], [1.28, 0, 0]] },

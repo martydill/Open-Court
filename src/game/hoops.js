@@ -1,0 +1,14 @@
+// Both baskets: rims that bend under a dunk, and when a ball last came through.
+import { clamp } from '../math.js';
+import { CT } from './court.js';
+export class Hoops {
+  // rim[0] and through[0] belong to the +z hoop, the others to the -z one
+  constructor() { this.rim = [0, 1].map(() => ({ a: 0, v: 0, load: 0 })); this.through = [-9, -9]; }
+  at(z) { return z > 0 ? 0 : 1; }
+  // a ball or a dunk came through at time t: the net moves
+  swish(k, t) { this.through[k] = t; }
+  // the rim is hinged at the backboard: a is how far the front has tipped down, in radians
+  step(dt) { for (const r of this.rim) { const w = 27, z = r.load ? .34 : .085; r.v += (w * w * (r.load * .165 - r.a) - 2 * z * w * r.v) * dt; r.a = clamp(r.a + r.v * dt, -.05, .40); if (!r.load && Math.abs(r.a) < 2e-4 && Math.abs(r.v) < .004) r.a = r.v = 0; r.load = 0; } }
+  // a point on the ring, seen from direction (ux,uz) toward the hoop, phi round to the player's left
+  rimAt(h, ux, uz, lx, lz, phi, o) { const R = CT.R + .009, c = Math.cos(phi), s = Math.sin(phi), sg = h > 0 ? 1 : -1, r = this.rim[this.at(h)], x = -R * (c * ux - s * lx), z = h - R * (c * uz - s * lz), q = (h + sg * .36 - z) * sg, ca = Math.cos(r.a), sa = Math.sin(r.a); o[0] = x; o[1] = 3.0 + (CT.RIM - 3.0) * ca - q * sa; o[2] = h + sg * .36 - sg * (q * ca + (CT.RIM - 3.0) * sa); return o; }
+}

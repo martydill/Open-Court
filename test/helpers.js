@@ -1,7 +1,8 @@
 // Shared set-up for the game tests. The simulation is plain maths, so it runs in Node exactly as it does in the browser.
 import { readFileSync } from 'node:fs';
 import { MoveLib } from '../src/animation/anim.js';
-import { Game, CT } from '../src/game/game.js';
+import { Game } from '../src/game/game.js';
+import { CT } from '../src/game/court.js';
 
 export { CT };
 export const DT = 1 / 60;
@@ -43,7 +44,7 @@ export function until(G, done, seconds = 10, each) {
 export function run(G, seconds) { for (let i = 0, n = Math.round(seconds / DT); i < n; i++) G.step(DT); return G; }
 // Only the ball moves.
 export function fly(G, done, seconds = 5) {
-  for (let i = 0; i < seconds / DT; i++) { if (done(G)) return G; G.t += DT; G.updateBall(DT); }
+  for (let i = 0; i < seconds / DT; i++) { if (done(G)) return G; G.t += DT; G.flight.step(DT); }
   if (done(G)) return G;
   throw new Error(`the ball never got there (at ${[G.ball.x, G.ball.y, G.ball.z].map(v => v.toFixed(2))})`);
 }

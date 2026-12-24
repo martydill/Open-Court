@@ -1,6 +1,7 @@
 // Head coaches on the touchline: suited figures on the players' skeleton, pacing, watching the ball and reacting to it.
 import * as THREE from 'three';
-import { Rig, unpack, clamp } from '../animation/anim.js';
+import { Rig, unpack } from '../animation/anim.js';
+import { clamp } from '../math.js';
 const b64 = (s, t) => unpack(s, [t]);
 export async function makeCoach(scene, lib, C, k, json, tex, zc, side) {
   const dir = `assets/coaches/${C.model}`, J = await json(`${dir}/model.json`), jobs = [tex(`${dir}/body.jpg`, 1), tex(C.head ? `assets/coaches/heads/${C.head}.jpg` : `${dir}/head.jpg`, 1), J.groups[2] && !C.head ? tex(`${dir}/opac.webp`, 1) : null], [tb, th, to] = await Promise.all(jobs);

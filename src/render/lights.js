@@ -1,0 +1,20 @@
+// The three lamps: a warm key, a cool one from behind, and a fill.
+import * as THREE from 'three';
+import { lin } from '../game/league.js';
+const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.userData.o = new THREE.Vector3(x, y, z); return l; };
+export class Lights {
+  constructor(scene, phone) {
+    this.key = lamp(0xfff1e0, 4.6, 7.5, 13, -5.5); this.back = lamp(0xdcebff, 5.2, -7.5, 12.5, 5.5); this.fill = lamp(0xeaf2ff, 1.7, -5, 9, -10); this.all = [this.key, this.back, this.fill]; this.odd = 0; // odd: which lamp's shadows are drawn when they take turns
+    for (const l of [this.key, this.back]) { l.castShadow = true; const m = phone ? 1536 : 2048, c = l.shadow.camera; l.shadow.mapSize.set(m, m); c.left = c.bottom = -9.5; c.right = c.top = 9.5; c.near = 1; c.far = 34; l.shadow.bias = -.0006; l.shadow.normalBias = .028; l.shadow.radius = 2.4; }
+    for (const l of this.all) scene.add(l, l.target); this.keyC = new THREE.Color(); this.backC = new THREE.Color();
+  }
+  // take on the home club's arena light
+  tint(hex) { const c = lin(hex), k = 1 / Math.max(...c); this.keyC.setRGB(...c.map(x => (x * k) ** .8)); this.backC.set(0xdcebff).lerp(this.keyC, .35); }
+  colour() { this.key.color.copy(this.keyC); this.back.color.copy(this.backC); }
+  setUp(gym) { this.key.intensity = gym ? 3.3 : 5.3; this.back.intensity = gym ? 2.9 : 6.2; this.fill.intensity = gym ? 1.1 : 1.3; if (gym) { this.key.color.set(0xfff4e2); this.back.color.set(0xdcebff); } else this.colour(); }
+  // the colour of the light along a player's edges
+  rim(k) { const { r, g, b } = this.backC; return [r, g, b].map(x => x * k); }
+  // shadows are only drawn near what the camera looks at
+  aim(x, z) { for (const l of this.all) { l.target.position.set(x, .9, z); l.position.copy(l.target.position).add(l.userData.o); l.target.updateMatrixWorld(); } }
+  takeTurns(on) { this.odd ^= 1; [this.key, this.back].forEach((l, k) => { l.shadow.autoUpdate = !on || this.odd === k; }); }
+}

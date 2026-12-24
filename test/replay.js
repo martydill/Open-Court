@@ -16,10 +16,10 @@ export const REPLAYS = {
 function hands() {
   let s = 99, held = 0; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
   return (G, i) => {
-    if (held && --held === 0) G.release('shoot');
+    if (held && --held === 0) G.controls.release('shoot');
     if (i % 15) return; const c = G.ctrl, own = G.ball.own === c, tx = own ? 0 : G.ball.x, tz = own ? G.hoop(0) : G.ball.z, l = Math.hypot(tx - c.x, tz - c.z) || 1;
-    G.inp = { x: (tx - c.x) / l * .8 + (r() - .5) * 1.2, z: (tz - c.z) / l * .8 + (r() - .5) * 1.2, sprint: r() < .5 };
-    const k = r(); if (G.phase === 'ft' ? k < .6 : k < .16) { G.press('shoot'); held = 28 + Math.floor(r() * 12); } else if (k < .26) G.press('pass'); else if (k < .42) G.press('move'); else if (k < .46) G.press('screen');
+    G.controls.stick = { x: (tx - c.x) / l * .8 + (r() - .5) * 1.2, z: (tz - c.z) / l * .8 + (r() - .5) * 1.2, sprint: r() < .5 };
+    const k = r(); if (G.phase === 'ft' ? k < .6 : k < .16) { G.controls.press('shoot'); held = 28 + Math.floor(r() * 12); } else if (k < .26) G.controls.press('pass'); else if (k < .42) G.controls.press('move'); else if (k < .46) G.controls.press('screen');
   };
 }
 
@@ -35,8 +35,8 @@ export function record({ opts, play, seconds = 900 }, check = () => { }) {
     if (act) act(G, i); G.step(DT); check(G);
     for (const e of G.ev) events[e.n] = (events[e.n] || 0) + 1; G.ev.length = 0; if (i % every === 0) moments.push(moment(G));
   }
-  const box = {}; for (const k in G.box) { const { pl, ...l } = G.box[k], s = Object.entries(l).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', '); if (s) box[`${k} ${pl.name}`] = s; }
-  return { over: G.over, score: G.score, per: G.per, ...(G.pr ? { practice: { ...G.pr, cur: undefined } } : {}), events: Object.fromEntries(Object.entries(events).sort()), box, moments: [...moments, moment(G)] };
+  const box = {}; for (const k in G.bench.box) { const { pl, ...l } = G.bench.box[k], s = Object.entries(l).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', '); if (s) box[`${k} ${pl.name}`] = s; }
+  return { over: G.over, score: G.score, per: G.per, ...(G.o.solo ? { practice: { ...G.practice.stats, cur: undefined } } : {}), events: Object.fromEntries(Object.entries(events).sort()), box, moments: [...moments, moment(G)] };
 }
 // what it looks like after a trip through the fixture file
 export const plain = r => JSON.parse(JSON.stringify(r));

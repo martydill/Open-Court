@@ -1,0 +1,6 @@
+// The court, in metres from centre court: x is left/right, z runs hoop to hoop.
+// X and Z are the sidelines and baselines, HZ the hoops, RIM and R the height and radius of the ring, B the radius of the ball.
+export const CT = { X: 7.62, Z: 14.325, HZ: 12.725, RIM: 3.048, R: .2286, B: .1195 };
+export const GRAVITY = 9.81;
+// offensive spots by position: [x, distance out from the hoop], and where to go when the ball is already there
+export const SPOTS = [[0, 8.0], [-6.2, 4.4], [6.75, .5], [5.2, 6.2], [-2.7, .6]], ALT = [[-3.6, 7.3], [6.2, 4.4], [-6.75, .5], [2.6, 4.4], [2.7, .6]];

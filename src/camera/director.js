@@ -1,0 +1,62 @@
+// Points the camera: following play, behind a free throw, round the winner or drifting past the menu.
+// Court z runs from -14.3 to 14.3, and the player always attacks +z, up the screen.
+import * as THREE from 'three';
+import { clamp, sm, mix, hyp } from '../math.js';
+import { Angles, VIEWS } from './angles.js';
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20.4, TURN = 2 * Math.PI; // X, Z: the edge of the seating bowl
+const near = (a, b) => Math.round((b - a) / TURN) * TURN; // whole turns that bring angle a within half a turn of b
+export class Director {
+  constructor(app) {
+    this.app = app; this.camera = app.stage.camera; this.angles = new Angles(app); this.cam = { p: v3(0, 6, -10), t: v3(0, 1, 0), fov: 42, f: 9, ap: 0, dof: 0 }; this.goal = { p: v3(), t: v3() }; // place, aim, lens, focus distance, aperture, and dof 1 for a shallow focus
+    this.snap = true; this.shake = 0; this.push = 0; this.pushTo = 0; // snap: jump there instead of easing. push: a short push-in after a big basket.
+    this.at = { yaw: 0, el: .4, d: 12, fov: 45, lead: 2, ty: 1, x: 0, z: 0 }; this.zoom = this.angles.play.zoom; this.line = { k: 0, spot: null, yaw: 0, el: 0, zoom: 1 }; // eased towards the chosen angle; line: the free-throw view, k 0 to 1 how much of it shows
+  }
+  get tall() { return this.camera.aspect < .85; }
+  ease(dt, rate) { return this.snap ? 1 : 1 - Math.exp(-dt * rate); }
+  reset() { this.cam.roll = 0; this.push = this.pushTo = 0; this.snap = true; }
+  // dragging: turn and tilt the chosen angle
+  orbit(dx, dy) { const v = this.angles.now, y = v.yaw - dx * .0065; v.yaw = Math.atan2(Math.sin(y), Math.cos(y)); if (v === this.angles.ft) this.line.yaw += near(this.line.yaw, v.yaw); v.el = clamp(v.el + dy * .0045, -.6, 1); }
+  // move the real camera
+  apply(time, dt) {
+    const { cam, camera } = this, zc = this.app.stage.zc, s = this.shake *= Math.exp(-dt * 7); camera.position.set(cam.p.x, cam.p.y + Math.sin(time * 61) * s * .05, cam.p.z + zc); camera.fov = cam.fov; camera.up.set(0, 1, 0); camera.lookAt(cam.t.x + Math.sin(time * 47) * s * .06, cam.t.y, cam.t.z + zc); if (cam.roll) camera.rotateZ(cam.roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
+  shallow(ap, f = this.cam.p.distanceTo(this.cam.t)) { this.cam.dof = 1; this.cam.ap = ap; this.cam.f = f; }
+  // --------------------------------------------------------------- during play
+  play(dt) {
+    const { G, demo } = this.app, F = G.phase === 'ft' && G.freeThrows.cur, own = F && !demo && this.angles.ft.n !== 'line', v = own ? this.angles.ft : this.angles.play, cut = this.snap; if (cut) this.zoom = v.zoom; // own: he chose another angle for free throws
+    this.follow(v, dt, own ? F : null); this.keepInBowl(); this.cam.fov = this.at.fov; this.cam.dof = 0; this.behindShooter(F, F && !own, cut, dt); this.push += (this.pushTo - this.push) * (1 - Math.exp(-dt * 7)); this.pushTo *= Math.exp(-dt * 1.5); this.cam.fov *= 1 - .13 * this.push;
+  }
+  follow(view, dt, F) {
+    const { G, demo } = this.app, { at, cam } = this, V = VIEWS[view.n][this.tall ? 1 : 2], b = G.ball, c = G.ctrl, o = b.own, m = V.me ? (o === c || !o ? .85 : .72) : o ? .25 : .35, bx = o ? o.x : b.x, bz = o ? o.z : b.z, q = this.ease(dt, 6), turn = this.ease(dt, 12);
+    let k = this.ease(dt, 4), x = clamp(mix(bx, c.x, m), -7.9, 7.9) * V.fx, z = clamp(mix(bz, c.z, V.me ? m : .2), -14, 14) * V.fz + (V.fw || 0) * (G.poss ? -1 : 1);
+    if (!demo && o !== c) { // the man you control always stays in the picture
+      const s = Math.sin(at.yaw), h = Math.cos(at.yaw), dx = c.x - x, dz = c.z - z, dep = dx * s + dz * h, lat = dx * h - dz * s, L = clamp(this.camera.aspect * (V.me ? 2.9 : 4.2), 1.5, V.me ? 4 : 6), e = Math.min(0, dep + (V.me ? -1 : .2)), l = lat - clamp(lat, -L, L); x += e * s + l * h; z += e * h - l * s; if (!this.snap && (e || l)) k = 1 - Math.exp(-dt * 7);
+    }
+    if (F && view.n === 'side') z += G.dir(F.p.team) * 1.3; // shooter and hoop both in the picture
+    at.x += (x - at.x) * k; at.z += (z - at.z) * k; const yaw = view.yaw + V.yaw; at.yaw += near(at.yaw, yaw); at.yaw += turn * (yaw - at.yaw); for (const n of ['d', 'fov', 'lead', 'ty']) at[n] += (V[n] - at[n]) * q; at.el += (clamp(V.el + view.el, .10, 1.35) - at.el) * turn; this.zoom += (view.zoom - this.zoom) * q; this.snap = false;
+    const s = Math.sin(at.yaw), h = Math.cos(at.yaw), d = at.d * this.zoom, g = Math.cos(at.el) * d, home = sm(-2, -13, at.z * h + at.x * s) * Math.abs(h), lead = at.lead - home * 1.5; cam.t.set(at.x + s * lead, at.ty, at.z + h * lead); cam.p.set(cam.t.x - s * g, at.ty + Math.sin(at.el) * d, cam.t.z - h * g);
+  }
+  // pull in at the edges and rise over the front rows
+  keepInBowl() { const p = this.cam.p, over = Math.max(0, Math.abs(p.x) - X) + Math.max(0, Math.abs(p.z) - Z); p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); const row = Math.max(0, Math.abs(p.x) - 10.6, Math.abs(p.z) - 17.7); p.y = Math.max(p.y + over * .35, row > 0 && !this.app.stage.inGym ? 1.95 + row * .50 : .5); }
+  // blend to the view over the shooter's shoulder, and back to play afterwards
+  behindShooter(F, on, cut, dt) {
+    const { cam, goal, line: L, tall } = this; L.k = on ? cut ? 1 : Math.min(1, L.k + dt * 3) : cut ? 0 : Math.max(0, L.k - dt * 1.5); if (F) L.spot = { d: this.app.G.dir(F.p.team), x: F.p.x, z: F.p.z }; if (!(L.k > 0 && L.spot)) return; const { d, x, z } = L.spot, k = sm(0, 1, L.k);
+    goal.p.set(x - d * (tall ? .70 : 1.5), tall ? 2.55 : 2.15, z - d * (tall ? 5.7 : 4.3)); goal.t.set(x * .5 + d * (tall ? .05 : .2), tall ? 1.45 : 1.85, z + d * 2.2); if (!this.app.demo) this.lookRound(L, cut, dt); cam.p.lerp(goal.p, k); cam.t.lerp(goal.t, k); cam.fov = mix(cam.fov, tall ? 70 : 50, k);
+  }
+  // turn the goal round the shooter by as much as the user has dragged
+  lookRound(L, cut, dt) {
+    const { p, t } = this.goal, want = this.angles.ft, { x, z } = L.spot, k = r => cut ? 1 : 1 - Math.exp(-dt * r); L.yaw += (want.yaw - L.yaw) * k(12); L.el += (want.el - L.el) * k(12); L.zoom += (want.zoom - L.zoom) * k(6);
+    const c = Math.cos(L.yaw), s = Math.sin(L.yaw); for (const v of [p, t]) { const a = v.x - x, b = v.z - z; v.x = x + a * c + b * s; v.z = z - a * s + b * c; }
+    const dx = p.x - x, dz = p.z - z, dy = p.y - 1.4, r = hyp(dx, dz), R = hyp(r, dy) * L.zoom, e = clamp(Math.atan2(dy, r) + L.el, -.10, 1.30), g = Math.cos(e) * R / r, away = Math.max(clamp((Math.abs(L.yaw) - .5) / 1.2, 0, 1), clamp(L.el / .9, 0, 1)); p.set(clamp(x + dx * g, -X, X), Math.max(.5, 1.4 + Math.sin(e) * R), clamp(z + dz * g, -Z, Z)); t.x = mix(t.x, x, away * .8); t.z = mix(t.z, z, away * .8); t.y = mix(t.y, 1.3, away); // from the side or above, aim at him instead of the hoop
+  }
+  // --------------------------------------------------------------- everything else
+  // behind the menu: courtside, drifting with the ball
+  drift(dt) {
+    const { cam, goal, tall } = this, b = this.app.G.ball, a = this.app.time * .05, z = clamp(b.z, -9, 9); goal.p.set(9.6 + Math.sin(a) * .6, 2.6 + Math.sin(a * 1.7) * .4, z * .55 + Math.cos(a) * 1.2); goal.t.set(clamp(b.x * .3, -2, 2), tall ? -1.5 : 1.5, z); cam.p.lerp(goal.p, this.ease(dt, 1.5)); cam.t.lerp(goal.t, this.ease(dt, 2.2)); this.snap = false;
+    cam.fov = tall ? 46 : 30; this.shallow(7, cam.p.distanceTo(v3(cam.t.x, 1, cam.t.z)));
+  }
+  // round the player of the game when it is over
+  winner(p, dt) { const { cam, goal, tall } = this, r = tall ? 4.6 : 4, a = p.yaw + Math.sin(this.app.time * .22) * .5; goal.t.set(p.x, 1.35, p.z); goal.p.set(p.x + Math.sin(a) * r, 1.25, p.z + Math.cos(a) * r); cam.p.lerp(goal.p, this.ease(dt, 3)); cam.t.lerp(goal.t, this.ease(dt, 4)); this.snap = false; cam.fov = tall ? 44 : 34; this.shallow(7); }
+  // a slow swing round one man's head at time t: from angle a at speed w, r metres away and y above, aiming d above, through lens f
+  portrait(p, t, { a, w, r, y, d, f = 30 }) { const { cam } = this, u = p.yaw + a + t * w, h = p.rig.bone('Head', [0, 0, 0]), R = r * (this.tall ? 1.25 : 1); cam.p.set(h[0] + Math.sin(u) * R, Math.max(.4, h[1] + y), h[2] + Math.cos(u) * R); cam.t.set(h[0], h[1] + d, h[2]); cam.fov = f; this.shallow(6); }
+}

@@ -1,0 +1,67 @@
+// The ball: in the hand, in a pass, or loose against rim, glass and floor.
+import { clamp, sm, mix, hyp } from '../math.js';
+import { CT, GRAVITY } from './court.js';
+import { airY, liftAt } from './jumps.js';
+export class Flight {
+  constructor(G) { this.G = G; }
+  integrate(s, dt, ghost) { // gravity, rim, glass, floor
+    const G = this.G, n = 4, h = dt / n, B = CT.B; for (let i = 0; i < n; i++) { s.vy -= GRAVITY * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; const sg = s.z > 0 ? 1 : -1, hz = sg * CT.HZ, dx = s.x, dz = s.z - hz, r = hyp(dx, dz);
+      if (s.y > 2.5 && s.y < 4.3 && r < 1.6) { // rim torus
+        const cr = CT.R + .009, k = r > 1e-5 ? cr / r : 0, nx = dx - dx * k, ny = s.y - CT.RIM, nz = dz - dz * k, d = r > 1e-5 ? hyp(nx, ny, nz) : 1, R = B + .009; if (d < R && d > 1e-5) { const ux = nx / d, uy = ny / d, uz = nz / d, vn = s.vx * ux + s.vy * uy + s.vz * uz; s.x += ux * (R - d); s.y += uy * (R - d); s.z += uz * (R - d); if (vn < 0) { const e = 1.50; s.vx -= e * vn * ux; s.vy -= e * vn * uy; s.vz -= e * vn * uz; s.vx *= .985; s.vz *= .985; if (!ghost && G.t - s.rimT > .07) { s.rimT = G.t; s.rc = G.t - (s.rl || -9) < .5 ? (s.rc || 0) + 1 : 0; s.rl = G.t; if (s.rc > 5) { s.vx += (G.rnd() - .5) * 2.4; s.vz -= Math.sign(s.z) * (1 + G.rnd()); s.vy += .8; s.rc = 0; } if (s.shot) s.shot.hit = true; if (-vn > .35) G.emit('rim', { v: -vn }); if (s.shot) G.sc = Math.max(G.sc, 14); } } }
+        const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) G.emit('glass'); } s.z = bz - sg * B; } } }
+      if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x }); } } }
+  step(dt) {
+    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; }
+    b.spin += (b.w || 0) * dt; if (b.st === 'pass') this.passed(b, dt); else this.loose(b, dt);
+  }
+  // --------------------------------------------------------------- in somebody's hands
+  carried(b, p, dt) {
+    b.px = b.x; b.py = b.y; b.pz = b.z; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (l, y, f) => { b.x = p.x + c * l + s * f; b.y = y; b.z = p.z - s * l + c * f; }; // l to his left, f in front of him
+    if (b.st === 'drib') this.G.dribble.step(p, dt, at); else if (b.st === 'hold' || b.st === 'pact') this.held(b, p, at); else if (b.st === 'act' && p.act) this.inAction(b, p, dt, at);
+    const v = hyp(b.x - b.px, b.z - b.pz) / dt; b.spin += clamp(v, 0, 12) * dt * (b.st === 'drib' ? 1.4 : .4);
+  }
+  held(b, p, at) {
+    const a = p.act, A = p.A, B = A.bp; if (a && a.name === 'pass') { const k = sm(0, a.rel, a.t), q = sm(0, .06, a.t); at(mix(B[0], -.04, q), mix(B[1], 1.26, q) * p.s, mix(B[2], .30, q) + .30 * k); return; }
+    const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y); b.x = p.x + (A.ox || 0) + c * B[0] + s * B[2]; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * B[2];
+  }
+  // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
+  inAction(b, p, dt, at) {
+    const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); if (b.py == null) return;
+    if (a.name === 'layup') { const k = 1 - sm(a.t0, a.t0 + .16, a.t); if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt * 2, k * .8); b.y = mix(b.y, b.py, k * .8); b.z = mix(b.z, b.pz + p.vz * dt * 2, k * .8); } }
+    else { const k = 1 - sm(0, .13, a.t); if (k > 0) { b.x = mix(b.x, b.px, k * .85); b.y = mix(b.y, b.py, k * .85); b.z = mix(b.z, b.pz, k * .85); } }
+  }
+  // --------------------------------------------------------------- on its way to a teammate
+  passed(b, dt) {
+    const G = this.G, q = b.pass, r = q.to; q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
+    b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (this.intercepted(b, q)) return;
+    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.give(r, 'hold'); G.emit('catch', { x: r.x }); return; }
+    if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
+  }
+  // each defender gets one try at a pass that comes within reach
+  intercepted(b, q) {
+    const G = this.G; for (const e of G.p) {
+      if (e.team === q.from.team || q.tried.has(e.id) || e.act || e.stun > 0) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d >= .62 || b.y >= 2.15 || q.t <= .05) continue;
+      q.tried.add(e.id); const c = .34 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (e === G.ctrl ? 1.3 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
+    } return false;
+  }
+  // --------------------------------------------------------------- anybody's ball
+  loose(b, dt) {
+    const G = this.G, y0 = b.y; this.integrate(b, dt, false); const sg = b.z > 0 ? 1 : -1; if (y0 > CT.RIM && b.y <= CT.RIM && hyp(b.x, b.z - sg * CT.HZ) < CT.R - .035) G.scoring.basket(sg);
+    if (b.net > 0) { b.net -= dt; const f = Math.exp(-9 * dt); b.vx *= f; b.vz *= f; b.x += (0 - b.x) * .04; if (b.vy < -2.6) b.vy += 24 * dt; } // held up by the net
+    if (b.y < 2.3 && b.vy < 0 && b.shot && !b.shot.done) { b.shot.done = true; if (G.clock <= 0) { G.finish(); return; } }
+    if (G.phase === 'live' || G.phase === 'made') { const p = this.nearestHands(b); if (p) { this.pickUp(b, p); return; } } this.outOfBounds();
+  }
+  // who can get a hand on it now, good rebounders first
+  nearestHands(b) {
+    const G = this.G; let best = null, bd = 9; for (const q of G.p) {
+      if (q.off || q.stun > .15 || (G.phase === 'made' && (q.team !== G.poss || b.y > 1.5 || G.mine(q))) || (q.act && q.act.name !== 'block')) continue; if (b.shot && b.shot.by === q && b.t < .55) continue; if (b.t < .16 && b.steal !== q) continue; if (b.shot && !b.shot.done && b.y > CT.RIM - .1 && hyp(b.x, Math.abs(b.z) - CT.HZ) < .5) continue;
+      const air = q.act ? airY(q.act) : 0, reach = 2.38 * q.s + air * 1.15, d = hyp(q.x - b.x, q.z - b.z), rk = G.phase === 'live' && b.shot && !b.shot.scored ? (q.a.reb - 65) / 100 : 0, rr = (b.y > 1.7 ? .62 : .58) * (1 + rk * .55);
+      if (d < rr && b.y < reach && !(b.shot && b.vy > .5 && b.y > 2.6)) { const v = d - (q.act ? .25 : 0) - (q === G.ctrl ? .10 : 0) - rk * .75; if (v < bd) { bd = v; best = q; } }
+    } return best;
+  }
+  pickUp(b, p) {
+    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && s.by && G.phase === 'live') { p.st.reb++; G.emit('rebound', { by: p.id, off: p.team === s.team }); if (p.team === s.team) G.sc = Math.max(G.sc, 14); }
+    p.act = null; b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
+  }
+  outOfBounds() { const G = this.G, b = G.ball; if (G.o.solo) { if (Math.abs(b.x) > 10.5) { b.x = Math.sign(b.x) * 10.5; b.vx *= -.55; } if (Math.abs(b.z) > 18.4) { b.z = Math.sign(b.z) * 18.4; b.vz *= -.55; } return; } if (G.phase === 'live' && b.st !== 'dead' && b.y < .3 && (Math.abs(b.x) > CT.X + .1 || Math.abs(b.z) > CT.Z + .1)) G.dead('Out of bounds', 1 - (b.last == null ? G.poss : b.last)); else if (Math.abs(b.x) > 10.3 || Math.abs(b.z) > 17.4) { b.vx *= -.4; b.vz *= -.4; b.x = clamp(b.x, -10.3, 10.3); b.z = clamp(b.z, -17.4, 17.4); if (G.phase === 'live') G.dead('Out of bounds', 1 - (b.last == null ? G.poss : b.last)); } }
+}

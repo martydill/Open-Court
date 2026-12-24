@@ -1,5 +1,6 @@
 // Thirty club emblems, drawn as vector shapes in a 200 x 200 box around the origin.
-const P = d => new Path2D(d), TAU = Math.PI * 2;
+import { TAU } from '../math.js';
+const P = d => new Path2D(d);
 const poly = p => P('M' + p.map(q => q.join(',')).join('L') + 'Z'), circ = (x, y, r) => { const p = new Path2D(); p.arc(x, y, r, 0, TAU); return p; }, ell = (x, y, a, b, t = 0) => { const p = new Path2D(); p.ellipse(x, y, a, b, t, 0, TAU); return p; };
 const mir = d => { const p = new Path2D(); const q = d instanceof Path2D ? d : P(d); p.addPath(q); p.addPath(q, new DOMMatrix([-1, 0, 0, 1, 0, 0])); return p; }, rot = (q, a, x = 0, y = 0) => { const p = new Path2D(); p.addPath(q, new DOMMatrix().translate(x, y).rotate(a)); return p; }, join = (...a) => { const p = new Path2D(); a.forEach(q => p.addPath(q)); return p; };
 // silhouette first with a double keyline, then the inside
