@@ -21,13 +21,13 @@ const PAGES = [['home', 'Home', home], ['roster', 'Roster', roster], ['rotation'
 const STAGE = { pre: 'Training camp', reg: 'Regular season', post: 'Playoffs', end: 'Season review', draft: 'Draft', opts: 'Contract options', fa: 'Free agency' };
 const LOOK_FOR = { injury: 'stopInjury', offer: 'stopOffer' }; // what the user may choose not to be stopped for
 export class Office {
-  constructor(app) { this.app = app; this.L = null; this.id = null; this.page = 'home'; this.view = {}; this.running = false; this.root = $('office'); $('league').onclick = () => this.enter(); $('simrest').onclick = () => this.simulateRest(); this.dialogs = []; document.addEventListener('visibilitychange', () => { if (document.hidden && this.saving) this.save(); }); }
+  constructor(app) { this.app = app; this.L = null; this.id = null; this.page = 'home'; this.view = {}; this.running = false; this.root = $('office'); $('league').onclick = () => this.enter(); $('simrest').onclick = () => this.simulateRest(); this.dialogs = []; }
   // --------------------------------------------------------------- in and out
   async enter() { const { app } = this; this.hush(); app.mode = 'office'; app.demo = true; app.match.show('office'); app.markers.hide(); if (this.L) { this.draw(); return; } await this.lobby(); }
-  leave() { this.save(); this.shut(); this.app.portraits.forget(); this.app.portraits.close(); this.L = null; this.root.replaceChildren(); this.app.match.menu(); }
+  leave() { this.save(); this.shut(); this.app.portraits.forget(); this.app.portraits.close(); this.L = null; document.querySelector('.note1')?.remove(); this.root.replaceChildren(); this.app.match.menu(); }
   // the leagues there are, and the way to a new one
   async lobby() {
-    let list = []; try { list = await saves.all(); } catch (e) { console.warn(e); } const card = r => { const t = TEAMS[r.head.user]; return h('div', { class: 'slot', ...tint(t) }, h('button', { type: 'button', class: 'pickup', onclick: () => this.load(r.id) }, logo(t, 64), h('span', null, h('b', null, `${t.city} ${t.nick}`), h('small', null, `${r.head.season}, ${r.head.stage}. ${r.head.record}`), h('small', null, `Saved ${new Date(r.at).toLocaleString()}`))), btn('Delete', async e => { if (e.target.dataset.sure) { await saves.remove(r.id); this.lobby(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Delete for good?'; } }, 'quiet')); };
+    let list = []; try { await this.writing; list = await saves.all(); } catch (e) { console.warn(e); } const card = r => { const t = TEAMS[r.head.user]; return h('div', { class: 'slot', ...tint(t) }, h('button', { type: 'button', class: 'pickup', onclick: () => this.load(r.id) }, logo(t, 64), h('span', null, h('b', null, `${t.city} ${t.nick}`), h('small', null, `${r.head.season}, ${r.head.stage}. ${r.head.record}`), h('small', null, `Saved ${new Date(r.at).toLocaleString()}`))), btn('Delete', async e => { if (e.target.dataset.sure) { await saves.remove(r.id); this.lobby(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Delete for good?'; } }, 'quiet')); };
     const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: e => this.bring(e.target.files[0]) }); this.root.replaceChildren(h('div', { class: 'lobby' }, h('header', null, h('h1', null, 'League'), btn('Main menu', () => this.leaveLobby(), 'quiet')), h('p', { class: 'lead' }, 'Take over a club and run it: the roster, the rotation, the salary cap, trades, the draft and free agency. Play your games on the floor or simulate them.'),
       list.length ? h('div', { class: 'slots' }, list.map(card)) : null, h('div', { class: 'row' }, btn('Start a new league', () => this.choose(), 'go'), btn('Load from a file', () => file.click()), file)));
   }
@@ -43,10 +43,15 @@ export class Office {
   async bring(f) { try { const s = JSON.parse(await f.text(), (k, v) => typeof v === 'string' ? v.replace(/[<>]/g, '') : v); if (!s.players || !s.teams || s.teams.length !== 30) throw new Error('not a league'); this.id = 'L' + Date.now().toString(36); this.L = new Franchise(s); this.page = 'home'; this.view = {}; this.changed(); } catch (e) { console.warn(e); this.say('That file is not a saved league.'); } }
   exportFile() { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(this.L.s)], { type: 'application/json' })), download: `loose-ball-${TEAMS[this.L.s.user].abbr}-${this.L.s.season}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   // --------------------------------------------------------------- saving
-  head() { const { L } = this, { s } = L, t = L.mine; return { user: s.user, season: seasonName(s.season), stage: STAGE[s.phase].toLowerCase(), record: `${t.w}-${t.l}` }; }
-  save() { clearTimeout(this.saving); this.saving = null; if (!this.L) return; const rec = { id: this.id, at: Date.now(), head: this.head(), state: this.L.s }; return saves.write(rec).then(() => { this.unsaved = false; }, e => { console.warn(e); if (!this.unsaved) this.say('This browser is not saving your league. Export it from Settings to keep it.'); this.unsaved = true; }); }
-  // something was done: show it, and save soon
-  changed() { this.draw(); clearTimeout(this.saving); this.saving = setTimeout(() => this.save(), 300); }
+  head(L) { const { s } = L, t = L.mine; return { user: s.user, season: seasonName(s.season), stage: STAGE[s.phase].toLowerCase(), record: `${t.w}-${t.l}` }; }
+  // One write at a time. What changes meanwhile waits in `due`, which outlasts leaving the league, and the promise covers it too.
+  save() {
+    if (this.L) this.due = { id: this.id, L: this.L }; if (this.writing || !this.due) return this.writing;
+    const put = async () => { while (this.due) { const { id, L } = this.due; this.due = null; try { await saves.write({ id, at: Date.now(), head: this.head(L), state: L.s }); this.unsaved = false; } catch (e) { console.warn(e); if (!this.unsaved) this.say('This browser is not saving your league. Export it from Settings to keep it.'); this.unsaved = true; } } };
+    return this.writing = put().finally(() => { this.writing = null; });
+  }
+  // something was done: keep it, and show it
+  changed() { this.save(); this.draw(); }
   // --------------------------------------------------------------- the frame
   go(page, view) { this.page = page; if (view) this.view[page] = { ...this.view[page], ...view }; this.shut(); this.draw(); this.root.querySelector('.main')?.scrollTo(0, 0); }
   // what this page remembers between drawings
