@@ -47,7 +47,7 @@ src/
   audio.js            Synthesised sound
   shaders.js          Shared GLSL
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
-  game/               Rules, ball physics and AI; clubs, rosters, and players' weights and builds
+  game/               Rules, ball physics and AI; clubs, rosters, and players' weights, builds and shoes
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
   characters/         Player and coach meshes
   venue/              Arena, baskets, practice gym and courtside fans
@@ -62,6 +62,7 @@ test/                 Tests for the game logic; see below
 scripts/build.js      Packs the game into one page, dist/index.html
 scripts/import-motion.js, scripts/motion/   Turn motion capture into clips; see "Adding a move"
 scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
+scripts/neck.py       Mends gaps at the back of the neck in the face textures
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
@@ -75,6 +76,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 
 - `Franchise` in `src/league/franchise.js` holds a league and moves it through the year. All of its state is plain data in `L.s`, which is what gets saved. The parts (`contracts`, `market`, `trades`, `medical` and so on) hold the rules of one area each, and like `src/game/`, nothing there touches the page. Money is in thousands of dollars.
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
+- Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 
 The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay. A league has its own dice (`L.dice`), saved with it.

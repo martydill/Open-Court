@@ -71,7 +71,7 @@ export class Game {
     this.give(this.p[t * 5], 'hold'); this.sc = 24; this.phase = 'live'; this.poss = t; this.ball.shot = null;
   }
   give(p, m = 'hold') {
-    const b = this.ball, old = this.poss; { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = b.x - p.x, dz = b.z - p.z; p.A.bp = [clamp(c * dx - s * dz, -.4, .4), clamp(b.y / p.s, .5, 1.9), clamp(s * dx + c * dz, .1, .5)]; }
+    const b = this.ball, old = this.poss; if (b.own !== p || b.st !== 'hold') { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = b.x - p.x, dz = b.z - p.z; p.A.bp = [clamp(c * dx - s * dz, -.4, .4), clamp(b.y / p.s, .5, 1.9), clamp(s * dx + c * dz, .1, .5)]; } // if he has it already it stays where it is in his hands, even when he has just been moved to the line
     b.last = p.team; if (this.phase === 'inb' && this.inbounds.cur && p !== this.inbounds.cur.p) this.playOn(); b.st = m; b.own = p; b.t = 0; b.vx = b.vy = b.vz = 0; b.pass = null; p.drp = 0; p.side = p.sd = p.pl.left ? 1 : -1; p.holdT = 0; p.think = .25 + this.rnd() * .2;
     if (old !== p.team) { this.plain(); this.poss = p.team; this.sc = 24; this.p.forEach(q => { q.cut = null; }); this.defense.noSteal = 1.1; } if (p.team === 0 && !(this.o.user && this.phase === 'made')) this.ctrl = p; this.ctrl.cool = 0;
   }
