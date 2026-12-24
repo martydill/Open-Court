@@ -42,7 +42,7 @@ export class Shooting {
   // how likely it is to go in; c is how well it is contested. The user's timing counts for a jump shot, and so does the computer's.
   chance(p, a, c, three) {
     const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.name === 'layup') return a.dunk ? a.D.sure ?? .985 : a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true) * (1 - .15 * tf);
-    const m = moveOf(a), aim = m.aim ?? 1; c *= m.guard ?? 1; let P = aim * this.odds(p, a.x, a.z, c) * (1 - .16 * tf); P *= 1 - clamp((a.sp - 1.5) * .07, 0, .28); let { e, good, tag } = G.controls.grade(a, G.D.win * (1 - .35 * c) * (1 - .35 * tf)); if (!a.user) return P * ((1.14 - e * 2) * (p.team ? G.D.sh : 1));
+    const m = moveOf(a), aim = m.aim ?? 1; c *= m.guard ?? 1; let P = aim * this.odds(p, a.x, a.z, !a.user && three ? c * .35 : c) * (1 - .16 * tf); P *= 1 - clamp((a.sp - 1.5) * .07, 0, .28); let { e, good, tag } = G.controls.grade(a, G.D.win * (1 - .35 * c) * (1 - .35 * tf)); if (!a.user) return P * ((1.14 - e * 2) * (p.team ? G.D.sh : 1));
     if (good === 2) P = Math.max(P * 1.75, (three ? .80 : .90) * aim) * (1 - .45 * c); else P *= good ? 1.18 : clamp(1 - (e - .08) * 3.4, .16, .85); if (c > .45) tag += ', contested'; else if (G.o.solo) tag += `, ${Math.round(hyp(a.x, h - a.z) * 3.281)} ft`; else if (c < .1) tag += ', wide open'; if (tf > .55) tag += ', tired'; G.controls.judge(a, good, tag); return P;
   }
   // which defender, if any, hits the shooter

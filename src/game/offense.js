@@ -23,9 +23,9 @@ export class Offense {
   // --------------------------------------------------------------- with the ball
   handler(p, dt) {
     const G = this.G, b = G.ball, t = p.team, d = G.dir(t), hz = G.hoop(t), o = G.out(p), op = G.spacing.openness(p); p.holdT = (p.holdT || 0) + dt; if (G.phase === 'made') G.phase = 'live'; const plan = G.tactics.plan(t);
-    p.think = (p.think || 0) - dt; if (o > 9 && G.phase === 'live' && Math.min(G.sc, G.clock) < .9 && !plan.keep && !p.act && !G.moves.busy(p)) { G.shooting.shoot(p); return null; } // from wherever he is, before it is too late
+    p.think = (p.think || 0) - dt; if (o > 9 && G.phase === 'live' && G.tactics.left < .9 && !plan.keep && !p.act && !G.moves.busy(p)) { G.shooting.shoot(p); return null; } // from wherever he is, before it is too late
     if (p.used) return this.stuck(p, op); const fooled = G.t - p.sold < .8; if (b.st === 'hold' && (p.holdT > .22 || fooled) && G.phase === 'live') { if (!fooled && this.closeout(p) && this.fake(p)) return null; b.st = 'drib'; p.drp = 0; if (fooled) p.drv = 1.6; } if (o > 13 && this.outlet(p)) return null;
-    if (o > 10.5) return G.ai.go(p, clamp(p.x * .7, -3, 3), hz - d * 8.6, { sprint: op > 2 && o > 13 || G.C[t][0] > .3 && o > 11.5 && p.en > .3 || plan.hurry || G.clock < 8, slow: 1 }); // bring it up the floor
+    if (o > 10.5) return G.ai.go(p, clamp(p.x * .7, -3, 3), hz - d * 8.6, { sprint: op > 2 && o > 13 || G.C[t][0] > .3 && o > 11.5 && p.en > .3 || plan.hurry || G.toGo < 8, slow: 1 }); // bring it up the floor
     const act = p.think < 0 && !p.act && !G.moves.busy(p) ? this.decide(p, op, plan) : undefined; if (act !== undefined) return act; const K = G.picks.cur; if (K && K.h === p) { const w = this.useScreen(p, K, dt); if (w) return w; }
     if (p.drv > 0) return this.drive(p, op, dt); p.drv = 0; const r = p.pr || [0, 8]; return G.ai.go(p, r[0] * d, hz - d * r[1], { slow: 2.2, stop: .5, face: [0, hz] });
   }
@@ -46,7 +46,9 @@ export class Offense {
     const up = G.lobs.target(p); if (up && G.rnd() < iq / 900) { G.passing.pass(p, up); return null; }
     const [mate, mv] = this.bestMate(p, plan); if (p.drv > 0 && dh > 2.6 && dh < 4.9 && clear < .22 && hyp(p.vx, p.vz) > 2 && G.rnd() < .34 * p.a.fin / 75) return shoot(); const K = G.picks.cur; if (K && K.h === p && K.st !== 'roll' && K.st !== 'pop') return K.st === 'go' ? { x: 0, z: 0, face: [0, G.hoop(p.team)], sprint: false } : null;
     if (mate && p.holdT > .55 && (mv > Math.max(ev + .12, th - .08) || (p.holdT > 3.2 && G.rnd() < .10 && S.laneRisk(p, mate) < .35))) { G.passing.pass(p, mate); return null; }
-    const eager = plan.hurry || plan.wait || this.numbers(p) ? 1 : clamp(.08 + (el - 6) * .08 + .12 * cs[0], .04, 1); let go = clear > .34 && dh < 10.5 ? (.16 + clear * .38) * (1 + .45 * cs[4]) * eager : 0; // early on he waits for something better than half a gap if (urgent && dh < 11) { if (dh > 8.6 && left > 1.6) go = 1; else return shoot(); } if (!p.drv && dh < 10 && p.holdT > .7 && G.rnd() < .085 * (1 + .7 * cs[4]) * (p.a.han / 75) * eager) { go = 1; if (op < 1.7) this.crossTo(p, .7); } if (go && G.rnd() < go) p.drv = 1.7;
+    // eager: early on he waits for something better than half a gap
+    const eager = plan.hurry || plan.wait || this.numbers(p) ? 1 : clamp(.05 + (el - 8) * .07 + .12 * cs[0], .04, 1); let go = clear > .34 && dh < 10.5 ? (.16 + clear * .38) * (1 + .45 * cs[4]) * eager : 0;
+    if (urgent && dh < 11) { if (dh > 8.6 && left > 1.6) go = 1; else return shoot(); } if (!p.drv && dh < 10 && p.holdT > .7 && G.rnd() < .085 * (1 + .7 * cs[4]) * (p.a.han / 75) * eager) { go = 1; if (op < 1.7) this.crossTo(p, .7); } if (go && G.rnd() < go) p.drv = 1.7;
     this.makeRoom(p, op, dh, el, eager); this.wander(p);
   }
   // a fast break: fewer than three of them are back
