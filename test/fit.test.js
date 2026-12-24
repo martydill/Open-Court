@@ -1,7 +1,8 @@
 // How the uniform sits on the body, the join at the neck, and the headband, all on the real player mesh.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { evenArmholes, fillGaps, match, nearest, neckline, openShade, openings, settle, shown, steadyNeck, tuckIn } from '../src/characters/fit.js';
+import { evenArmholes, fillGaps, match, nearest, neckline, openShade, openings, settle, shown, steadyNeck } from '../src/characters/fit.js';
+import { fitWaist } from '../src/characters/waist.js';
 import { BAND, hull, ring, slope } from '../src/characters/headband.js';
 import { Flesh, SHAPES } from '../src/characters/flesh.js';
 import { unpack } from '../src/animation/anim.js';
@@ -35,7 +36,7 @@ describe('the uniform', () => {
   });
   test('the bottom of the shirt is inside the shorts, at the height it was', () => {
     const m = mesh(), was = m.P.slice(), low = of(m, SHIRT).filter(v => was[v * 3 + 1] > 1.09 && was[v * 3 + 1] < 1.13), out = P => low.filter(v => off(m, P, at(P, v), [SHORTS]) > 0).length;
-    assert.ok(out(was) > low.length * .05); tuckIn(m.P, m.N, m.si, m.sw, m.ix, m.S[SHORTS], m.S[SHIRT]); assert.ok(out(m.P) < low.length * .02, `${out(m.P)} of ${low.length} outside`); for (const v of low) assert.equal(m.P[v * 3 + 1], was[v * 3 + 1]);
+    assert.ok(out(was) > low.length * .05); fitWaist(m.P, m.si, m.sw, m.ix, m.S[SHIRT], m.S[SHORTS]); assert.ok(out(m.P) < low.length * .02, `${out(m.P)} of ${low.length} outside`); for (const v of low) assert.equal(m.P[v * 3 + 1], was[v * 3 + 1]);
   });
   test('skin beside the collar is not dark', () => {
     const m = mesh(), hid = new Float32Array(m.P.length / 3); for (const v of of(m, SKIN)) if (m.ao[v] < 100 && m.P[v * 3 + 1] > 1.5) hid[v] = 1; const ao = openShade(m.P, m.ao, m.ix, m.S[SKIN], hid);

@@ -149,22 +149,22 @@ export function patchSurface(m, kind, u) {
   const CL0 = u.CL0, head = kind === 'head', uni = kind === 'uniform'; delete u.CL0; if (head) kind = 'skin';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
+    // Whatever is pushed out or in along the surface below goes by `normal`, not objectNormal: by begin_vertex that one has been turned with the player.
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       ${uni || kind === 'skin' ? SEAT_PARS : ''} attribute float aAO; uniform float uFat; varying float vAO; varying vec3 vRest; ${kind === 'skin' ? WEAR : ''} ${kind === 'skin' && !head ? 'attribute float aUn,aJoin; varying float vUn,vJoin;' : ''} ${head ? 'uniform sampler2D tEx; uniform int uEx;' : ''} ${uni ? 'varying float vFold;' : ''} ${kind === 'uniform' ? 'attribute float aEdge; varying float vEdge; uniform float uCut,uTrW;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      vAO=aAO; vRest=position; transformed+=objectNormal*uFat*(1.-smoothstep(1.50,1.66,position.y)); ${kind === 'uniform' ? 'vEdge=aEdge*.08; if(uCut==0.&&uSeat.z>0.){ float z=min(position.z,-.015); float k=uSeat.z*smoothstep(.98,.82,position.y); transformed.z+=(-.015-z)*.66*k; float x=abs(position.x); transformed.x+=sign(position.x)*max(0.,.10-x)*.35*k*smoothstep(.004,.02,x)*smoothstep(.82,.76,position.y); } transformed+=objectNormal*(.0028+(aEdge>.99&&uCut==0.?(uTrW<.02?.010:.0085)*smoothstep(.925,.95,uv.y):0.));' : ''}`);
+      vAO=aAO; vRest=position; transformed+=normal*uFat*(1.-smoothstep(1.50,1.66,position.y)); ${kind === 'uniform' ? 'vEdge=aEdge*.08; if(uCut==0.&&uSeat.z>0.){ float z=min(position.z,-.015); float k=uSeat.z*smoothstep(.98,.82,position.y); transformed.z+=(-.015-z)*.66*k; float x=abs(position.x); transformed.x+=sign(position.x)*max(0.,.10-x)*.35*k*smoothstep(.004,.02,x)*smoothstep(.82,.76,position.y); } transformed+=normal*(.0028+(aEdge>.99&&uCut==0.?.002*smoothstep(.925,.95,uv.y):0.));' : ''}`);
     if (head) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       vec3 exP=vec3(0.); if(uEx>0&&position.y>1.60&&position.z>.0){ int bw=textureSize(boneTexture,0).x; for(int i=0;i<uEx;i++){ int j=${CL0 - 4}+i/4; float w=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; if(w>.004){ ivec2 q=ivec2(gl_VertexID%2048,gl_VertexID/2048+i*6); exP+=w*texelFetch(tEx,q,0).xyz; objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz; } } objectNormal=normalize(objectNormal); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed+=exP;`);
     if (kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      { transformed-=objectNormal*.007*aUn; int sd=position.x>0.?0:1; if(position.y>1.05) transformed+=objectNormal*.0022*band(armT(position),uArm[sd],.004); else transformed+=objectNormal*.0025*band(position.y,uLeg[sd],.004); }`)
+      { transformed-=normal*.007*aUn; int sd=position.x>0.?0:1; if(position.y>1.05) transformed+=normal*.0022*band(armT(position),uArm[sd],.004); else transformed+=normal*.0025*band(position.y,uLeg[sd],.004); }`)
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth. Hardly at all on the shoulders, where the straps lie close: the far strap would show through
       .replace('#include <project_vertex>', `#include <project_vertex>
       { float k=aUn; vUn=aUn; vJoin=aJoin; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,mix(.045,.014,smoothstep(1.50,1.58,position.y))*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
     if (uni || kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
       ${SEATED}`);
-    // `normal`, not objectNormal: by now that one has been turned with the player
     if (kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHOE).replace('#include <begin_vertex>', `#include <begin_vertex>
       if(uMake.x>1.5) transformed+=normal*.0065*(1.-smoothstep(-.004,.022,position.y-highLine(position)));`);
     // the jersey is tucked in: near its hem it is drawn a little deeper than it is, so the waistband always covers it
