@@ -21,6 +21,8 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 
 **Ultra graphics**, on the main menu and the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
 
+**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
+
 ## League mode
 
 Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
@@ -109,7 +111,7 @@ npm run test:coverage         # the same, with a coverage table
 npm run test:update-replays   # record the replays again
 ```
 
-- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/` and `test/render/` cover the parts of the program that don't need a page.
+- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/`, `test/camera/` and `test/render/` cover the parts of the program that don't need a page.
 - `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone. If you meant to change how the game plays, record them again and check the diff.
 - Tests marked `todo` describe known bugs. They are reported but don't fail the run.
 
