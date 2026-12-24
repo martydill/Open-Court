@@ -30,4 +30,12 @@
 <section class="panel" id="endp" hidden><div class="in"><h2 id="eT"></h2><div id="eS"></div><div id="eB"></div><button class="go" id="again">Play again</button><button id="home">Menu</button></div></section>
 <div id="fps"></div>
 <div id="load"><h1>Loose Ball</h1><div class="track"><div id="bar"></div></div><p id="msg">Loading the players and arena</p></div>
-<script type="module" src="src/main.js"></script></body></html>
+<script>
+// runs when the code can't be loaded at all, so nothing in src/ is there to say so
+function loadFailed() {
+  const fromSource = location.protocol === 'file:' && !document.getElementById('assets/data/game.json');
+  document.getElementById('load').classList.add('err');
+  document.getElementById('msg').textContent = fromSource ? 'This is the source code, which only runs from a web server. To play by opening a file, download the game from the Releases page.' : 'The game could not load. Check your internet connection and reload.';
+}
+</script>
+<script type="module" src="src/main.js" onerror="loadFailed()"></script></body></html>

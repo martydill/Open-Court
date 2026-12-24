@@ -4,14 +4,18 @@ A 3D five-on-five basketball game that runs in the browser, built with [three.js
 
 ## Running it
 
-There is nothing to compile. Serve the repository root with any static file server and open it in a browser with WebGL 2:
+To just play, download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2.
+
+To work on the code, there is nothing to compile. Serve the repository root with any static file server and open it in a browser:
 
 ```sh
 python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Opening `index.html` straight from disk won't work, because browsers block modules and `fetch` on `file://`. three.js and the fonts load from CDNs, so you need to be online.
+Opening the repository's own `index.html` straight from disk won't work, because browsers block modules and `fetch` on `file://`. The build gets round that by putting everything in one page.
+
+Either way, three.js and the fonts load from CDNs, so you need to be online.
 
 URL options: `?fps` shows the frame rate; `?test` skips the render loop and exposes the game's internals as `window.T`.
 
@@ -42,7 +46,7 @@ assets/
   coaches/<model>/    One folder per coach model; coaches/heads/ has alternative heads
   crowd/              Fan meshes and crowd images
 test/                 Tests for the game logic; see below
-scripts/build.js      Copies the files the game needs into dist/
+scripts/build.js      Packs the game into one page, dist/index.html
 ```
 
 Asset paths in the code are relative to `index.html`, not to the module that loads them.
@@ -72,7 +76,7 @@ npm run test:update-replays   # record the replays again
 
 ## Builds and releases
 
-`npm run build` copies the files the game needs into `dist/`, which can go on any static file server.
+`npm run build` packs the styles, code and assets into a single `dist/index.html`. It runs when opened straight from disk, and can also go on any static file server.
 
 GitHub Actions runs the tests and the build on every pull request. Merging a pull request into `main` runs them again on the merged commit, then publishes a GitHub release with the build attached as a zip. Closing one without merging releases nothing.
 
