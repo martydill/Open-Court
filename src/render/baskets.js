@@ -1,5 +1,5 @@
 // Both baskets as they are drawn: nets that play recorded frames, and rims that bend under a dunker.
-import { buildNet } from '../venue/arena.js';
+import { buildNet } from '../venue/hoop.js';
 import { unpack } from '../animation/anim.js';
 import { clamp } from '../math.js';
 const SIZE = 324, SWISH = 7; // numbers in one frame of the net, and the frame where a ball comes through
@@ -11,9 +11,9 @@ export class Baskets {
   }
   get meshes() { return this.nets.map(n => n.mesh); }
   // take over the hoop of a newly built arena
-  attach({ hoop, glass }) {
-    if (this.copy) this.scene.remove(this.copy); const copy = this.copy = hoop.clone(true); copy.rotation.y = Math.PI; copy.position.z = 2 * this.zc; this.scene.add(copy); this.rims = [hoop, copy].map(h => h.children.find(o => o.name === 'rim')); this.boards = [[], []];
-    copy.children.forEach((c, i) => { const o = hoop.children[i], g = o.geometry; if (o.material && o !== glass && g.type !== 'TorusGeometry' && !(g.type === 'PlaneGeometry' && o.position.z < this.rimZ + .39 && o.position.y < 4.1)) { this.boards[0].push(o); this.boards[1].push(c); } });
+  attach({ hoop }) {
+    if (this.copy) this.scene.remove(this.copy); const copy = this.copy = hoop.clone(true); copy.rotation.y = Math.PI; copy.position.z = 2 * this.zc; this.scene.add(copy); this.rims = [hoop, copy].map(h => h.children.find(o => o.name === 'rim'));
+    [hoop, copy].forEach((h, k) => { this.boards[k] = h.children.filter(o => o.userData.behind); });
     for (const n of this.nets) n.f = -1; this.show(0, 0); this.show(1, 0);
   }
   // net k in frame f, hanging from the rim as it is tilted now

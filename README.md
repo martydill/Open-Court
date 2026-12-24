@@ -50,7 +50,7 @@ src/
   game/               Rules, ball physics and AI; clubs, rosters, and players' weights and builds
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
   characters/         Player and coach meshes
-  venue/              Arena, practice gym and courtside fans
+  venue/              Arena, baskets, practice gym and courtside fans
   art/                Canvas-painted logos, uniforms and courts
 assets/
   data/               Motion clips, player geometry and face shapes

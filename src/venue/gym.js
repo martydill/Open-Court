@@ -1,7 +1,8 @@
 // The practice gym: painted block walls, high windows, wall pads, folded bleachers and a ball rack, all made in code.
 // Walls are one-sided, so a camera that backs out of the room still sees in.
 import * as THREE from 'three';
-import { canvas, rng } from './arena.js';
+import { canvas } from '../art/canvas.js';
+import { dice } from '../math.js';
 import { logo } from '../art/logos.js';
 import { lum } from '../game/league.js';
 const GX = 11.6, GZ = 18.8, GH = 8.6;
@@ -9,7 +10,7 @@ const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SR
 const sh = (h, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(h.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
 export function buildGym(scene, zc, ballMat, team) {
   const TEAL = team.court.paint, ORG = lum(team.col[1]) < .7 ? team.col[1] : team.col[2], FONT = `"${team.kit.font}", Anton, Impact, sans-serif`;
-  const g = new THREE.Group(), over = new THREE.Group(), stands = new THREE.Group(), R = rng(31); g.position.z = zc; g.add(over, stands); scene.add(g);
+  const g = new THREE.Group(), over = new THREE.Group(), stands = new THREE.Group(), R = dice(31); g.position.z = zc; g.add(over, stands); scene.add(g);
   // ---- walls, drawn at 56 px per metre
   const S = 56, wall = (len, end, side) => tex(canvas(Math.round(len * S), Math.round(GH * S), (c, w, h) => {
     const Y = m => h - m * S; c.fillStyle = '#d3cdbf'; c.fillRect(0, 0, w, h); const bw = .4 * S, bh = .2 * S; for (let y = 0, i = 0; y < h; y += bh, i++) for (let x = (i % 2) * -bw / 2; x < w; x += bw) { const v = R(); c.fillStyle = v < .5 ? `rgba(70,62,48,${v * .11})` : `rgba(255,252,240,${(v - .5) * .20})`; c.fillRect(x, y, bw, bh); c.fillStyle = 'rgba(66,60,50,.20)'; c.fillRect(x, y, bw, 1.4); c.fillRect(x, y, 1.4, bh); }
