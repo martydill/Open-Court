@@ -40,8 +40,8 @@ export class Stage {
   stir(hype, time) { const U = this.arena.crowdU; U.uHype.value = hype; U.uT.value = time; U.uFl.value = .2 + hype * .6; } // the crowd; uFl: how bright its camera flashes are
   // hide what is in the camera's way and light what it looks at
   view(cam, ahead) { this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && cam.p.y < 7.6; if (this.inGym) this.gym.update(cam.p); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
-  // for the picture reflected in the floor: no floor and no fans
-  mirrored(fn) { const { fans, floor } = this.arena, far = fans ? fans.group.children : []; floor.visible = false; for (const o of far) o.visible = false; fn(); for (const o of far) o.visible = true; floor.visible = true; }
+  // for the picture reflected in the floor: no floor and no fans, but for those in the seats on the floor, and not even them on a phone
+  mirrored(fn) { const { fans, guests, floor } = this.arena, far = [fans, this.phone && guests].flatMap(f => f ? f.group.children : []); floor.visible = false; for (const o of far) o.visible = false; fn(); for (const o of far) o.visible = true; floor.visible = true; }
   // where a spot on the court is in the window, in pixels, and whether it is in front of the camera
   project(x, y, z) { const p = v3(x, y, z + this.zc).project(this.camera); return [(p.x * .5 + .5) * innerWidth, (-p.y * .5 + .5) * innerHeight, p.z < 1]; }
 }
