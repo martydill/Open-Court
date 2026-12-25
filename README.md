@@ -242,7 +242,7 @@ Left-handed versions are made when the game loads.
 The simulation runs without a browser, so the tests need only Node 22 or later. There is nothing to install.
 
 ```sh
-npm test                      # everything, in about 20 seconds
+npm test                      # everything, in about two minutes
 npm run test:coverage         # the same, with a coverage table
 npm run test:update-replays   # record the replays again
 ```

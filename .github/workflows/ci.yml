@@ -14,10 +14,15 @@ permissions:
   contents: read
 
 jobs:
+  # Whole games are slow to play, so the test files are shared out between three machines.
   test:
-    name: Test
+    name: Test (${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -25,7 +30,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm test
+      # Left to itself, node keeps one of the machine's two cores free.
+      - run: node --test --test-concurrency=2 --test-shard=${{ matrix.part }}/3 "test/**/*.test.js"
 
   build:
     name: Build
