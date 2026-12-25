@@ -11,6 +11,10 @@ const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
    hand(c, i): where hand i goes, 0 left and 1 right. c holds places on his body (see Sitter.places). p: the wrist, f: along the fingers, n: out of the palm, e: roughly where the elbow is, fold: fingers closed
    Lopsided poses are written with the left hand leading and are mirrored for half the men. */
 export const POSES = {
+  // on the floor with his knees up and a camera at his eye, one hand on it and the other under the lens
+  shoot: { back: [-.12, .10, .26, .36], nod: 0, eyes: 1, roll: 0, twist: 0, slide: 0, feet: [[.19, .50, 0, .20], [.20, .55, 0, .22]], open: .34, hand: (c, i) => i ? { p: c.face(-.085, -.075, .125), f: c.turnHead(.10, .22, .97), n: c.turnHead(.97, 0, -.10), e: c.thigh(1, .85, .16, .04), fold: .45 } : { p: c.face(.055, -.125, .20), f: c.turnHead(-.30, .20, .93), n: c.turnHead(-.05, .97, -.20), e: c.thigh(0, .85, .16, .04), fold: .35 } },
+  // the camera down between his knees while he waits
+  lower: { back: [.02, .22, .34, .40], nod: .1, eyes: 1, roll: 0, twist: 0, slide: 0, feet: [[.19, .50, 0, .20], [.20, .55, 0, .22]], open: .40, hand: (c, i) => i ? { p: c.knees(-.10, .035, -.09), f: c.dir(.10, -.34, .93), n: c.dir(.98, 0, -.10), e: c.thigh(1, .45, .10, .14), fold: .45 } : { p: c.knees(.055, -.02, -.02), f: c.dir(-.30, -.36, .88), n: c.dir(-.05, .93, .35), e: c.thigh(0, .45, .10, .14), fold: .35 } },
   // forearms on the knees, hands together, following the ball
   forward: { back: [.42, .60, .74, .84], nod: .1, eyes: 1, roll: .02, twist: 0, slide: .03, feet: [[.20, .43, 0, .22], [.21, .40, 0, .24]], open: .42, hand: (c, i) => ({ p: c.knees(sign(i) * .045, .035, .20 - i * .02), f: c.dir(-sign(i) * .52, -.42, .74), n: c.dir(-sign(i) * .80, -.10, -.55), e: c.thigh(i, .80, .11, .03), fold: .30 }) },
   // the same with one hand rubbing the other's knuckles, more upright

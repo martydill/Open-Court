@@ -5,7 +5,8 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { calm } from '../dom.js';
 import { Angles, VIEWS } from './angles.js';
 import { Film } from './film.js';
-const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20.4, TURN = 2 * Math.PI, SAFE = .88; // X, Z: the edge of the seating bowl. SAFE: how near the edge of the picture your man may be, where 1 is on it
+import { HX, HZ } from '../venue/bowl.js';
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20.4, TURN = 2 * Math.PI, SAFE = .88; // X, Z: how far back over the seats it may go. SAFE: how near the edge of the picture your man may be, where 1 is on it
 const near = (a, b) => Math.round((b - a) / TURN) * TURN; // whole turns that bring angle a within half a turn of b
 export class Director {
   constructor(app) {
@@ -52,7 +53,7 @@ export class Director {
     const least = tall > 0 ? high < Math.PI / 2 ? tall / Math.tan(high) : 0 : low < 0 ? tall / Math.tan(low) : 0, most = low > 0 ? tall / Math.tan(low) : Infinity, e = dep - clamp(dep, least, most), far = Math.max(1, dep - e), L = Math.max(1, (far * Math.cos(aim) + tall * Math.sin(aim)) * half * this.camera.aspect), l = lat - clamp(lat, -L, L); return [x + e * s + l * h, z + e * h - l * s]; // e, l: how far past the top or bottom and the side he is
   }
   // pull in at the edges and rise over the front rows
-  keepInBowl() { const p = this.cam.p, over = Math.max(0, Math.abs(p.x) - X) + Math.max(0, Math.abs(p.z) - Z); p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); const row = Math.max(0, Math.abs(p.x) - 10.6, Math.abs(p.z) - 17.7); p.y = Math.max(p.y + over * .35, row > 0 && !this.app.stage.inGym ? 1.95 + row * .50 : .5); }
+  keepInBowl() { const p = this.cam.p, over = Math.max(0, Math.abs(p.x) - X) + Math.max(0, Math.abs(p.z) - Z); p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); const row = Math.max(0, Math.abs(p.x) - HX, Math.abs(p.z) - HZ); p.y = Math.max(p.y + over * .35, row > 0 && !this.app.stage.inGym ? 1.95 + row * .50 : .5); }
   // blend to the view over the shooter's shoulder, and back to play afterwards
   behindShooter(F, on, cut, dt) {
     const { cam, goal, line: L, tall } = this; L.k = on ? cut ? 1 : Math.min(1, L.k + dt * 3) : cut ? 0 : Math.max(0, L.k - dt * 1.5); if (F) L.spot = { d: this.app.G.dir(F.p.team), x: F.p.x, z: F.p.z }; if (!(L.k > 0 && L.spot)) return; const { d, x, z } = L.spot, k = sm(0, 1, L.k);
@@ -67,7 +68,7 @@ export class Director {
   // --------------------------------------------------------------- everything else
   // behind the menu: courtside, drifting with the ball
   drift(dt) {
-    const { cam, goal, tall } = this, b = this.app.G.ball, a = this.app.time * .05, z = clamp(b.z, -9, 9); goal.p.set(9.6 + Math.sin(a) * .6, 2.6 + Math.sin(a * 1.7) * .4, z * .55 + Math.cos(a) * 1.2); goal.t.set(clamp(b.x * .3, -2, 2), tall ? -1.5 : 1.5, z); cam.p.lerp(goal.p, this.ease(dt, 1.5)); cam.t.lerp(goal.t, this.ease(dt, 2.2)); this.snap = false;
+    const { cam, goal, tall } = this, b = this.app.G.ball, a = this.app.time * .05, z = clamp(b.z, -9, 9); goal.p.set(9 + Math.sin(a) * .6, 2.6 + Math.sin(a * 1.7) * .4, z * .55 + Math.cos(a) * 1.2); goal.t.set(clamp(b.x * .3, -2, 2), tall ? -1.5 : 1.5, z); cam.p.lerp(goal.p, this.ease(dt, 1.5)); cam.t.lerp(goal.t, this.ease(dt, 2.2)); this.snap = false;
     cam.fov = tall ? 46 : 30; this.shallow(7, cam.p.distanceTo(v3(cam.t.x, 1, cam.t.z)));
   }
   // round the player of the game when it is over

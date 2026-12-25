@@ -1,6 +1,7 @@
 // The shape of the seating: rings with round corners, one behind another, and the straight lines that cut through them, for the stairs and the two tunnels.
 // Metres from the middle of the court. d: how far behind the boards. w: how far to the side of a line, to the right as you look at it from the floor.
-export const HX = 10.62, HZ = 17.725, ROUND = 2.2, SX = HX - ROUND, SZ = HZ - ROUND; // where the boards stand, the radius of their corners, and where the straight parts end
+import { ROW } from '../game/court.js';
+export const HX = ROW.x + 1.32, HZ = 17.725, ROUND = 2.2, SX = HX - ROUND, SZ = HZ - ROUND; // where the boards stand, the radius of their corners, and where the straight parts end
 export const STAIR = 1.15, ELBOW = .32, GAP = 1.6; // how wide the stairs are, the room left beside them, and half the opening behind each basket
 export const TUNNEL = { w: 2.8, h: 2.6, deep: 5 }; // deep: how far it goes on under the seats
 const R2 = Math.SQRT1_2, TURNS = 10;

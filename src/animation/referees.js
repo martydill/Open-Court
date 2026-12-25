@@ -1,8 +1,9 @@
 // What the three referees do: where each of them stands, when he runs, which signal he gives, and who has the ball while nobody is playing with it.
 // Plain logic, no three.js. They only watch: nothing here changes the game, and all the dice are their own, so it plays out the same with or without them.
 import { clamp, hyp, sm, wrap, dice } from '../math.js';
-import { CT } from '../game/court.js';
-export const RAIL = CT.X + .43, BASE = CT.Z + .67; // the lines they run along: outside the sidelines and behind the baselines, in front of the basket's base
+import { CT, PRESS } from '../game/court.js';
+export const RAIL = CT.X + .43, LINE = CT.X, BASE = CT.Z + .67; // the lines they run along: outside one sideline, on the other, where the coaches stand, and behind the baselines, in front of the basket's base
+const rail = side => side > 0 ? LINE : -RAIL;
 const WALK = 1.9, RUN = 6.1, BRAKE = 5.5, NEAR = .72, TAKE = .34; // m/s, m/s, m/s²; how close a player may come before the referee steps aside, in metres; seconds to pick the ball up
 const HOLD = { front: [0, 1.10, .35], hip: [-.33, 1.08, .04] }, TOSS = [0, 1.10, .62]; // where the ball is in his hands: to his left, up and in front of him
 const TOSSER = .68; // how far from the middle he stands to throw it up
@@ -36,21 +37,21 @@ export class Referees {
   // the ball goes the other way: whoever trailed the play is now ahead of it
   turnRound() { this.lead = this.trail.i; }
   spot(m, G) {
-    const b = G.ball, d = this.way, u = b.z * d, I = G.phase === 'inb' && G.inbounds.cur, role = this.role(m); let x = m.side * RAIL, z; // u: how far up the floor the ball is
+    const b = G.ball, d = this.way, u = b.z * d, I = G.phase === 'inb' && G.inbounds.cur, role = this.role(m); let x = rail(m.side), z; // u: how far up the floor the ball is
     if (role === 'lead') { x = m.side * (G.phase === 'ft' ? 4.3 : clamp(3.3 + (b.x * m.side) * .28, 3.3, 5.2)); z = d * BASE; } else z = d * (G.phase === 'ft' ? role === 'trail' ? 3.4 : 8.4 : role === 'trail' ? clamp(u - 3, -12.6, 3.1) : clamp(u + 2.2, -7.5, 8.3));
     if (I) { if (role === 'lead' ? I.k === 'base' && I.z * d > 0 : I.k === 'side' && I.x * m.side > 0) { const k = role === 'lead' ? 'x' : 'z', at = role === 'lead' ? x : z, off = at - I[k]; if (Math.abs(off) < 1.9) { const w = role === 'lead' ? m.side * Math.sign(m.side * I.x > 3.4 ? -1 : 1) : -d * (I.z * d < -9 ? -1 : 1); if (role === 'lead') x = I.x + w * 1.9; else z = I.z + w * 1.9; } } }
     return [x, z];
   }
   // where he wants to be now
   wish(m, G) {
-    const J = G.jumpBall.cur; if (G.phase === 'tip' && J) return m.i === 1 ? [TOSSER + (J.t > .1 ? Math.min(1.9, (J.t - .1) * 2.4) : 0), 0] : m.i === 0 ? [-RAIL, 1.5] : [RAIL, 4];
+    const J = G.jumpBall.cur; if (G.phase === 'tip' && J) return m.i === 1 ? [TOSSER + (J.t > .1 ? Math.min(1.9, (J.t - .1) * 2.4) : 0), 0] : m.i === 0 ? [-RAIL, 1.5] : [LINE, 4];
     if (this.ball && this.ball.m === m && !this.ball.has) return [G.ball.x + (m.x - G.ball.x) * .1, G.ball.z + (m.z - G.ball.z) * .1];
     if (G.over) return m.goal || [m.x, m.z]; if (G.phase === 'dead') return G.coaching.now != null || G.brk ? [[-1.0, -.2], [-2.7, -2.4], [-2.7, 2.4]][m.i] : [m.x, m.z]; return this.spot(m, G);
   }
   // Out of the way of the play: along the lines, round the corner, and only from inside straight to the nearest one
   route(m, [x, z]) {
     const side = Math.abs(z) < CT.Z, home = Math.abs(m.x) > CT.X - .2, back = Math.abs(m.z) > CT.Z - .2; if (side && Math.abs(x) < CT.X - .5) return [x, z]; // called to the middle of the floor
-    if (!side) return back && Math.sign(m.z) === Math.sign(z) ? [x, z] : home ? [Math.sign(m.x) * RAIL, z] : [m.side * RAIL, m.z + (z - m.z) * .4];
+    if (!side) return back && Math.sign(m.z) === Math.sign(z) ? [x, z] : home ? [rail(m.x), z] : [rail(m.side), m.z + (z - m.z) * .4];
     if (home && Math.sign(m.x) === Math.sign(x)) return [x, z]; return back ? [x, Math.sign(m.z) * BASE] : [x, m.z + (z - m.z) * .4];
   }
   // --------------------------------------------------------------- moving
@@ -62,7 +63,7 @@ export class Referees {
     const sp = hyp(m.vx, m.vz), b = G.ball, look = m.sig && m.sig.n === 'point' && m.sig.t > 0 ? [m.x - Math.sign(m.x) * 5, m.z + m.sig.way * 2] : G.phase === 'tip' ? [0, 0] : [b.x * .8, b.z], to = sp > 2.3 ? Math.atan2(m.vx, m.vz) : Math.atan2(look[0] - m.x, look[1] - m.z), e = wrap(to - m.yaw); if (sp > 2.3 || Math.abs(e) > (sp > .3 ? .05 : .35) || m.turning) { m.yaw = wrap(m.yaw + clamp(e, -5.5 * dt, 5.5 * dt)); m.turning = Math.abs(e) > .06; }
   }
   // not into the seats, the coaches or the base of the basket
-  keepClear(m) { m.x = clamp(m.x, -8.6, 8.35); m.z = clamp(m.z, -15.9, 15.9); if (Math.abs(m.x) < 1.1) m.z = clamp(m.z, -BASE - .1, BASE + .1); }
+  keepClear(m) { m.x = clamp(m.x, -8.3, 7.95); m.z = clamp(m.z, -PRESS.z + .15, PRESS.z - .15); if (Math.abs(m.x) < 1.1) m.z = clamp(m.z, -BASE - .1, BASE + .1); }
   // straight to their places, as the players are after a stoppage
   place(G) { this.ball = null; this.fresh = false; for (const m of this.men) m.sig = null; const J = G.phase === 'tip'; if (J) { this.clear(); this.fresh = false; this.men.forEach((m, i) => { m.side = i === 0 ? -1 : 1; }); this.lead = 2; } else this.roles(G, 0); for (const m of this.men) { m.goal = null; [m.x, m.z] = this.wish(m, G); m.goal = [m.x, m.z]; m.vx = m.vz = 0; m.still = true; m.pose = null; m.yaw = Math.atan2(G.ball.x * .6 - m.x, (J ? 0 : G.ball.z * .7) - m.z); } if (J) this.ball = { m: this.men[1], has: true, t: 1, at: null, toss: true }; }
   // in front of the scorer's table for the introductions, hands behind them

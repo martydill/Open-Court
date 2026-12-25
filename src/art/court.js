@@ -58,7 +58,7 @@ export function courtArt(team, px = 2048) {
   // lettering reads upright for someone looking at this basket
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink; const put = (t, x, y, h, max) => { g.save(); g.translate(x, y); g.scale(.01, .01); g.font = `${h * 100}px ${FT(team.kit.font)}`; const w = g.measureText(t).width; if (w > max * 100) g.scale(max * 100 / w, 1); g.fillText(t, 0, 0); g.restore(); };
   put(team.city.toUpperCase(), -4.55, -1.02, 1.05, 5.7); put(team.nick.toUpperCase(), 4.55, -1.02, 1.05, 5.7);
-  for (const e of [-1, 1]) { g.save(); g.translate(e * 8.55, 9.2); g.rotate(e * Math.PI / 2); g.globalAlpha = .92; put(e < 0 ? team.arena.name.toUpperCase() : team.words[0], 0, 0, .62, 6.6); g.restore(); logo(g, team, e * 8.6, 4.2, 1.15); }
+  for (const e of [-1, 1]) { g.save(); g.translate(e * 8.14, 9.2); g.rotate(e * Math.PI / 2); g.globalAlpha = .92; put(e < 0 ? team.arena.name.toUpperCase() : team.words[0], 0, 0, .52, 6); g.restore(); logo(g, team, e * 8.16, 4.2, .84); }
   return c;
 }
 export function centerArt(team, px = 1024) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); logo(g, team, px / 2, px / 2, px * .70); return c; }
