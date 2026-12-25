@@ -40,6 +40,6 @@ export class Zone {
   // Where the four without the ball stand: in the gaps. One at the top, one on each wing or in the corner when the ball comes his way, one at the free-throw line, and the center along the baseline on the side of the ball
   gaps(p, h) {
     const { G } = this, a = h.x * G.dir(p.team), o = G.out(h), s = a < -1 ? -1 : a > 1 ? 1 : p.x * G.dir(p.team) < 0 ? -1 : 1; if (p.role === 4) return [s * 3.1, .8]; if (p.role === 3) return h.role !== 4 && hyp(a, o - 4.9) < 2.4 ? [-s * 3.6, 3.2] : [clamp(a * .15, -1, 1), 4.9];
-    if (p.role === 0) return Math.abs(a) < 3 && o > 6.5 ? [a < 0 ? 3.4 : -3.4, 7.4] : [clamp(a * .15, -1, 1), 8.0]; const side = p.role === 1 ? -1 : 1, near = hyp(side * 5.9 - a, 5.2 - o); return near < 3.2 ? o < 3 ? [side * 5.4, 5.6] : [side * 6.75, .6] : [side * 5.9, 5.2];
+    if (p.role === 0) return Math.abs(a) < 3 && o > 6.5 ? [a < 0 ? 3.4 : -3.4, 7.4] : [clamp(a * .15, -1, 1), 8.0]; const side = p.role === 1 ? -1 : 1, near = hyp(side * 5.9 - a, 5.2 - o); return near < 3.2 ? o < 3 ? [side * 5.4, 5.6] : [side * 7.05, .6] : [side * 5.9, 5.2];
   }
 }

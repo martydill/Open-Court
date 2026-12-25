@@ -12,7 +12,7 @@ describe('the areas', () => {
 });
 describe('a game', () => {
   test('remembers every shot in the box score, and no others', () => {
-    for (const seed of [3, 9]) { const G = game({ seed, len: 120 }); for (let i = 0; i < 60 * 600 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over && G.chart.list.length > 10); for (const key in G.bench.box) { const b = G.bench.box[key], l = G.chart.list.filter(s => s.pl.key === key), n = f => l.filter(f).length; assert.deepEqual([l.length, n(s => s.made), n(s => s.pts === 3), n(s => s.pts === 3 && s.made)], [b.fga, b.fgm, b.tpa, b.tpm], b.pl.name); } }
+    for (const seed of [3, 9]) { const G = game({ seed, len: 200 }); for (let i = 0; i < 60 * 600 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over && G.chart.list.length > 10); for (const key in G.bench.box) { const b = G.bench.box[key], l = G.chart.list.filter(s => s.pl.key === key), n = f => l.filter(f).length; assert.deepEqual([l.length, n(s => s.made), n(s => s.pts === 3), n(s => s.pts === 3 && s.made)], [b.fga, b.fgm, b.tpa, b.tpm], b.pl.name); } }
   });
   test('has the same place for the same shot at either end', () => { const G = empty(), out = [0, 5].map(i => { const p = G.p[i], d = G.dir(p.team); return G.chart.take(p, -6 * d, d * (HOOP - 5), 3); }); for (const s of out) { assert.equal(s.x, 6); assert.ok(Math.abs(s.o - 5) < 1e-9); } assert.deepEqual(out.map(s => s.team), [0, 1]); });
   test('a layup counts from where the ball leaves his hand, not from where he took off', () => { const G = empty(), p = put(G.p[0], 0, HOOP - 3.5, { vz: 4 }); G.give(p, 'drib'); p.a.dunk = 0; G.shooting.layup(p); until(G, () => G.chart.list.length); const [s] = G.chart.list; assert.ok(Math.hypot(s.x, s.o) < 1.6, `${s.x} ${s.o}`); });
