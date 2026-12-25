@@ -70,7 +70,11 @@ export class Hands {
     }
   }
   // --------------------------------------------------------------- without the ball
-  rebounding({ p, a, W, dv, H, F }) { const k = sm(.08, .36, a.t) * (1 - sm(.62, .90, a.t)); for (const i of BOTH) { const g = sign(i); H[i] = { p: W(g * .16, (1.44 + .62) * p.s + airY(a), .24), f: dv(0, 1, .1), n: dv(-g * .5, .1, .85), w: k, pole: [.4, -.2, .5], rate: 20 }; F[i] = 1; } }
+  // straight up, and to the ball once it is near: to catch it, or to tip it back
+  rebounding({ p, a, W, dv, H, F, ball: b }) {
+    const k = sm(.08, .36, a.t) * (1 - sm(.62, .90, a.t)), up = (1.44 + .62) * p.s + airY(a), m = W(0, up, .24), to = b.st === 'free' && !b.own ? 1 - sm(.55, 1.15, Math.hypot(b.x - m[0], b.y - m[1], b.z - m[2])) : 0, side = dv(1, 0, 0);
+    for (const i of BOTH) { const g = sign(i), q = W(g * .16, up, .24), at = [b.x + side[0] * g * .12, b.y - .12, b.z + side[2] * g * .12]; H[i] = { p: q.map((v, j) => mix(v, at[j], to)), f: dv(0, 1, .1), n: dv(-g * .5, .1, .85), w: Math.max(k, to * sm(.08, .2, a.t) * (1 - sm(.7, .9, a.t))), pole: [.4, -.2, .5], rate: 20 + 25 * to }; F[i] = 1; }
+  }
   catching({ p, c, s, dv, near, H, F, ball: b }) { const x = b.x - p.x, z = b.z - p.z, l = hyp(x, z) || 1; for (const i of BOTH) { const g = sign(i); H[i] = { p: [p.x + x / l * .48 + c * g * .14, 1.30 * p.s, p.z + z / l * .48 - s * g * .14], f: dv(-g * .05, .75, .65), n: dv(-g * .45, -.1, .9), w: sm(4.5, 2.5, near), pole: [.55, -.5, 0], rate: 12 }; F[i] = 1; } }
   swiping({ p, vl, dv, H, ball: b }) { const i = vl > 0 ? 0 : 1, k = Math.sin(clamp(1 - p.rt / .38, 0, 1) * Math.PI), dx = b.x - p.x, dz = b.z - p.z, l = Math.max(.3, hyp(dx, dz)), r = Math.min(l, .78); H[i] = { p: [p.x + dx / l * r, clamp(b.y, .7, 1.25), p.z + dz / l * r], f: [dx / l, -.15, dz / l], n: dv(i ? .7 : -.7, .5, .2), w: k, pole: [.5, -.4, -.1], rate: 26 }; }
   // one hand low by the ball and the other out in the lane, or one up in a shooter's face

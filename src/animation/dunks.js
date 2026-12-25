@@ -26,6 +26,9 @@ export const DUNKS = {
   // a teammate's lob, met in the air (see game/lobs.js)
   alley: { rel: 1.0, lob: 1, t0: .16, meet: .86, hang: .7, sure: .92, say: (n, from) => from ? `Alley-oop! ${from} to ${n}` : `Alley-oop to ${n}`, ball: [[.86, .22, .54, .16, -20], [.91, .20, .60, .02, -10]], lean: [[.55, 0], [.82, -.20], [1.0, .28], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.2, 1.1], [1.0, .4, .55], [1.28, 0, 0]] },
   alley2: { rel: 1.0, lob: 1, t0: .16, meet: .86, two: 1, hang: .7, sure: .94, say: (n, from) => from ? `Alley-oop! ${from} to ${n}` : `Alley-oop to ${n}`, ball: [[.86, 0, .54, .18, -20], [.91, 0, .60, -.02, -10]], lean: [[.55, 0], [.82, -.24], [1.0, .30], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.15, 1.0], [1.0, .45, .55], [1.28, 0, 0]] },
+  // a miss, met over the rim (see game/putbacks.js)
+  putback: { rel: 1.0, lob: 1, t0: .3, meet: .86, hang: .7, sure: .94, say: n => `Putback dunk by ${n}`, ball: [[.86, .22, .54, .16, -20], [.91, .20, .60, .02, -10]], lean: [[.55, 0], [.82, -.20], [1.0, .28], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.2, 1.1], [1.0, .4, .55], [1.28, 0, 0]] },
+  putback2: { rel: 1.0, lob: 1, t0: .3, meet: .86, two: 1, hang: .7, sure: .96, say: n => `${n} slams home the miss`, ball: [[.86, 0, .54, .18, -20], [.91, 0, .60, -.02, -10]], lean: [[.55, 0], [.82, -.24], [1.0, .30], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.15, 1.0], [1.0, .45, .55], [1.28, 0, 0]] },
   // arm straight up behind his head and held there
   statue: { rel: 1.02, hang: .7, say: n => `${n}, Statue of Liberty`, ball: [[.52, .10, .04, .36, -10], [.66, .28, .44, .12, -10], [.76, .24, .66, -.14, -10], [.90, .22, .69, -.12, -10]], lean: [[.5, 0], [.70, -.12], [.90, -.26], [1.02, .32], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.25, 1.15], [1.03, .45, .55], [1.28, 0, 0]] },
   // all the way round with the arm going the other way

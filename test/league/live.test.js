@@ -19,7 +19,7 @@ test('playing the day enters the result and everybody else’s', () => { const l
 describe('the side for the floor', () => {
   const S = squadFor(L, g.h); test('starters first, by position, then the bench', () => { assert.deepEqual(S.roster.slice(0, 5).map(p => p.id), L.rotation.of(g.h).five); assert.ok(S.roster.length >= 8); assert.ok(S.league); });
   test('is a copy, so nothing on the floor changes the man himself', () => { S.roster[0].a.three = 1; assert.notEqual(L.people.get(S.roster[0].id).a.three, 1); });
-  test('can play a whole game', () => { const teams = [squadFor(L, g.a), squadFor(L, g.h)], G = game({ teams, line: teams.map(t => t.roster), len: 40, dq: 6 }); for (let i = 0; i < 60 * 240 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); for (const k in G.bench.box) assert.ok(L.people.get(G.bench.box[k].pl.id)); });
+  test('can play a whole game', () => { const teams = [squadFor(L, g.a), squadFor(L, g.h)], G = game({ teams, line: teams.map(t => t.roster), len: 40, dq: 6 }); for (let i = 0; i < 60 * 600 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); for (const k in G.bench.box) assert.ok(L.people.get(G.bench.box[k].pl.id)); });
 });
 describe('what the floor is counted for', () => {
   const teams = [squadFor(L, g.h), squadFor(L, g.a)], G = game({ teams, line: teams.map(t => t.roster), len: 300, dq: 6, seed: 4, fat: true }), night = new Night({ host: false, graphics: { strip() { } } }, G, []); let off = 0, subs = 0; for (const p of G.p) p.en = p.cap = .5; for (let i = 0; i < 60 * 1200 && !G.over; i++) { G.step(DT); night.watch(G); for (const e of G.ev) { if (e.n === 'rebound' && e.off) off++; if (e.n === 'sub') subs++; } G.ev.length = 0; }

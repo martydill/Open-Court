@@ -49,7 +49,7 @@ export class Flight {
     const G = this.G, y0 = b.y; this.integrate(b, dt, false); const sg = b.z > 0 ? 1 : -1; if (y0 > CT.RIM && b.y <= CT.RIM && hyp(b.x, b.z - sg * CT.HZ) < CT.R - .035) G.scoring.basket(sg);
     if (b.net > 0) { b.net -= dt; const f = Math.exp(-9 * dt); b.vx *= f; b.vz *= f; b.x += (0 - b.x) * .04; if (b.vy < -2.6) b.vy += 24 * dt; } // held up by the net
     if (b.y < 2.3 && b.vy < 0 && b.shot && !b.shot.done) { b.shot.done = true; if (G.toGo <= 0) { G.finish(); return; } }
-    if (G.phase === 'live' || G.phase === 'made') { const p = this.nearestHands(b); if (p) { this.pickUp(b, p); return; } } this.outOfBounds();
+    if (G.phase === 'live' || G.phase === 'made') { const p = this.nearestHands(b); if (p) { if (!G.putbacks.tip(p)) this.pickUp(b, p); return; } } this.outOfBounds();
   }
   // who can get a hand on it now, good rebounders first
   nearestHands(b) {

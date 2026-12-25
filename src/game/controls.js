@@ -24,7 +24,7 @@ export class Controls {
   attack(b, c) {
     if (b === 'pass') { this.passTo(this.G.passing.best(c)); return; } if (b === 'shoot' && this.wait(c, held => { this.attack(b, c); if (held != null && this.hold) this.letGo(held * this.hold.rate); })) return; const G = this.G; if (b === 'shoot') { if (c.act) return; G.shooting.shoot(c); if (c.act && c.act.name === 'shot') this.hold = c.act; } else if (b === 'move') this.trick(c); else if (b === 'screen' && G.phase === 'live') { if (G.picks.cur && G.picks.cur.h === c) G.picks.clear(); else G.picks.call(c); }
   }
-  defend(b, c) { if (b === 'shoot') this.G.defense.jump(c); else if (b === 'pass') this.swap(); else if (b === 'move') this.G.defense.reach(c); }
+  defend(b, c) { if (b === 'shoot') { if (!this.G.putbacks.dunk(c)) this.G.defense.jump(c); } else if (b === 'pass') this.swap(); else if (b === 'move') this.G.defense.reach(c); }
   release(b) { if (b === 'shoot') { this.held = false; if (this.later) this.later.held ??= this.G.t - this.later.t; } if (b === 'shoot' && this.hold) this.letGo(this.hold.t); }
   // how far into the shot he let go: a tap is a pump fake
   letGo(t) { const a = this.hold; this.hold = null; if (a.let == null && !(t < TAP && this.G.fakes.start(this.G.ball.own))) a.let = t; }

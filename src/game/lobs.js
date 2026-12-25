@@ -21,6 +21,6 @@ export class Lobs {
     const G = this.G, r = q.to, a = q.lob; if (r.act !== a || a.done) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; a.lost = true; return; } // knocked out of his jump
     const D = a.D, to = G.dunks.meeting(r, a), t = q.t += dt, T = q.T = t + Math.max(0, G.dunks.seconds(a, D.meet) - G.dunks.seconds(a, a.t)), u = t / T, vy = (to[1] - q.at[1]) / T + .5 * GRAVITY * T; b.vx = (to[0] - q.at[0]) / T; b.vz = (to[2] - q.at[2]) / T; b.vy = vy - GRAVITY * t; b.ax = [b.vz / 8, 0, -b.vx / 8];
     b.x = q.at[0] + (to[0] - q.at[0]) * u; b.y = q.at[1] + vy * t - .5 * GRAVITY * t * t; b.z = q.at[2] + (to[2] - q.at[2]) * u; a.sh = G.dunks.drawn(r, a, a.t, r.x, r.z, r.yaw).sh; if (G.flight.intercepted(b, q)) { a.lost = true; return; }
-    if (a.t >= D.meet) { b.st = 'act'; b.own = r; b.pass = null; b.t = 0; b.vx = b.vy = b.vz = 0; G.emit('catch', { x: r.x }); }
+    if (a.t >= D.meet) { b.st = 'act'; b.own = r; b.pass = null; b.t = 0; b.vx = b.vy = b.vz = 0; G.emit('catch', { x: r.x }); if (a.put) G.putbacks.credit(r); }
   }
 }
