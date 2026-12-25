@@ -21,12 +21,12 @@ export class Picture {
   }
   materials() {
     const { main, half, dof, dof2, up, stage } = this, val = value => ({ value }), pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: S.FS_VERT, fragmentShader, uniforms: { ...uniforms, px: val(new THREE.Vector2()) }, depthTest: false, depthWrite: false });
-    this.lens = { uNear: val(stage.camera.near), uFar: val(stage.camera.far), uFocus: val(5), uAper: val(8), uMaxC: val(9) }; this.back = { uIV: val(new THREE.Matrix4()), uBg: val(0), uZc: val(stage.zc), uSteady: val(0) }; const shared = { ...this.back, ...this.lens }, scene = { tC: val(main.texture), tD: val(main.depthTexture) }, dim = { tS: val(null), uShade: val(0) };
+    this.lens = { uNear: val(stage.camera.near), uFar: val(stage.camera.far), uFocus: val(5), uAper: val(8), uMaxC: val(9) }; this.back = { uIV: val(new THREE.Matrix4()), uBg: val(0), uZc: val(stage.zc), uSteady: val(0) }; const shared = { ...this.back, ...this.lens }, scene = { tC: val(main.texture), tD: val(main.depthTexture) }, dim = { tS: val(null), uShade: val(0), uHaze: val(new THREE.Vector4()) };
     const way = () => ({ tC: val(null), uWay: val(new THREE.Vector2()) }), went = () => ({ ...this.lens, tD: val(main.depthTexture), tV: val(null), uShift: val(null), uBack: val(null), uOpen, uMost }), uOpen = val(0), uMost = val(1);
     this.mat = {
       spread: pass(S.SPREAD_FRAG, { ...way(), tD: val(null), uLod: val(0), uFirst: val(0) }), shade: pass(S.SHADE_FRAG, { ...shared, tD: val(main.depthTexture), uSpan: val(new THREE.Vector2()), uTurn: val(0) }), even: pass(S.EVEN_FRAG, way()),
       fast: pass(S.FAST_FRAG, went()), fastest: pass(S.FASTEST_FRAG, { tC: val(null) }), smear: pass(S.SMEAR_FRAG, { ...went(), tC: val(null), tF: val(null) }),
-      steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), tS: val(null), uShade: val(0) }),
+      steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), tS: val(null), uShade: val(0), uHaze: val(new THREE.Vector4()) }),
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim }), blur: pass(S.DOF_FRAG, { tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(dof.texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
       final: pass(S.FINAL_FRAG, { ...scene, tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp: val(.86), uGrain: val(.022), uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
   }
@@ -45,7 +45,8 @@ export class Picture {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
     this.back.uBg.value = shallow || stage.inGym || this.level > 4 ? 0 : this.h * .0052 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
     R.info.reset(); this.reflect(camera); lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); })); this.gloss.spread(this.run); R.setRenderTarget(main); R.render(scene, camera);
-    // the shade is laid over the scene once, by the first pass that reads it
+    // the shade and the haze are laid over the scene once, by the first pass that reads it
+    mat.steady.uniforms.uHaze.value.set(...stage.air); mat.final.uniforms.uHaze.value.set(...(ultra ? [0, 0, 0, 0] : stage.air)); // the final pass shares its haze with the shrinking one
     const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
     let seen = main.texture; if (ultra) { seen = steady.blend(R, camera, this.run); if (this.trails) seen = this.smear.draw(this.run, seen, time, this.w, this.h); } mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen; this.finish(shallow); if (ultra) camera.updateProjectionMatrix();
   }

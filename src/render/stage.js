@@ -5,6 +5,7 @@ import { buildGym } from '../venue/gym.js';
 import { Lights } from './lights.js';
 import { Baskets } from './baskets.js';
 const SHADOWS = 31, GYM_SHINE = .25, v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const HAZE = .075, THICK = .045;
 export class Stage {
   // teams: yours and theirs. host: 0 or 1, whose building it is.
   constructor(renderer, { pack, tx, crowd, fans }, teams, host, phone) {
@@ -34,8 +35,10 @@ export class Stage {
   }
   // --------------------------------------------------------------- the introductions
   // turn the house lights down: 0 is full light, 1 is dark but for the spotlight
-  house(k) { this.court.uSpot.value.w = k; this.arena.crowdU.uDim.value = 1 - .72 * k; if (this.inGym) return; this.scene.environmentIntensity = .84 * (1 - .62 * k); this.skin.uRim.value.set(...this.lights.rim(2.3 + 2.2 * k)); this.lights.fill.intensity = 1.3 * (1 - .7 * k); }
+  house(k) { this.court.uSpot.value.w = k; this.arena.house(k); if (this.inGym) return; this.scene.environmentIntensity = .84 * (1 - .62 * k); this.skin.uRim.value.set(...this.lights.rim(2.3 + 2.2 * k)); this.lights.fill.intensity = 1.3 * (1 - .7 * k); }
   spotlight(x, z, r, k) { this.court.uSpot.value.set(x, z + this.zc, r, k); }
+  // the haze in the air: its colour, and how fast it thickens. None in the gym.
+  get air() { const { haze, crowdU } = this.arena; return this.inGym ? [0, 0, 0, 0] : [...haze.map(x => x * HAZE * crowdU.uDim.value), THICK]; }
   // --------------------------------------------------------------- every frame
   stir(hype, time) { const U = this.arena.crowdU; U.uHype.value = hype; U.uT.value = time; U.uFl.value = .2 + hype * .6; } // the crowd; uFl: how bright its camera flashes are
   // hide what is in the camera's way and light what it looks at
