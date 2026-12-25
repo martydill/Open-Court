@@ -2,9 +2,9 @@
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { CONF, LEAGUE, POS, TEAMS, rate, show } from '../../src/game/league.js';
+import { CONF, HEADS, LEAGUE, POS, TEAMS, rate, show } from '../../src/game/league.js';
 import { inches } from '../../src/game/physique.js';
-import { SIZE, rosters as R } from '../../src/game/rosters.js';
+import { SIZE, pale, rosters as R } from '../../src/game/rosters.js';
 import { LETTERS, clubs as C } from '../../src/game/clubs.js';
 import { apply, owner, read, write } from '../../src/game/leaguefile.js';
 import { league, season } from '../league/helpers.js';
@@ -16,6 +16,11 @@ const whole = () => file(Array.from({ length: 30 }, (_, i) => ({ city: `Town ${i
 afterEach(() => { C.reset(); R.reset(); assert.deepEqual(JSON.parse(json()), JSON.parse(START)); });
 
 describe('out and in again', () => {
+  test('the skin a file asks for decides the kind of face', () => {
+    const NAMES = Array.from({ length: 300 }, (_, i) => `Al${String.fromCharCode(97 + i % 26)} Qu${String.fromCharCode(97 + Math.floor(i / 26))}l`), faces = skin => new Set(read(file([], { freeAgents: NAMES.map(name => ({ name, look: { skin } })) })).free.map(p => p.look.head));
+    for (const [skin, kind] of [['light', 'light'], ['tan', 'light'], ['brown', 'brown'], ['dark', 'deep']]) assert.deepEqual([...faces(skin)].sort(), [...HEADS[kind]].sort(), skin);
+    assert.ok(!HEADS.light.includes('D3') && !pale('D3')); // D3 is the same scan as hero, painted darker
+  });
   test('a file brings back the league it was made from', () => { apply(read(JSON.parse(json()))); const once = json(); C.reset(); R.reset(); const p = read(JSON.parse(once)); assert.deepEqual(p.notes, []); apply(p); assert.equal(json(), once); });
   test('so does one of an edited league, with its logos and free agents', () => {
     bring(whole().teams, { name: 'Our League' }); R.release(TEAMS[4].roster[9]); const d = C.draft(5); d.logo = 'pic1'; d.kits.home[0] = '#abcdef'; C.save(5, d); const url = id => id === 'pic1' ? 'data:image/png;base64,AA' : null, a = JSON.parse(json(url)); assert.equal(a.teams[5].logo, url('pic1')); assert.equal(a.freeAgents.length, 1); C.reset(); R.reset();
