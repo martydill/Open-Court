@@ -21,6 +21,10 @@ describe('what a club makes of it', () => {
   test('nobody can climb by swapping back and forth', () => { // every deal a club accepts leaves it no worse off by its own reckoning
     for (const o of T.shop([best(u)[3].id])) { const j = T.judge(o.deal, 1); assert.ok(j.got >= j.gave); } });
 });
+test('the desk says whether they need a man where he plays', () => { // on this club, with n others at his position who are as good as he is
+  const l = league(2), t = 7, p = l.roster(u).reduce((a, b) => b.ovr > a.ovr ? b : a), notes = n => { l.roster(t).forEach((q, i) => { q.pos = i < n ? p.pos : (p.pos + 1) % 5; q.ovr = i < n ? 99 : 70; }); return l.trades.notes({ t: [u, t], men: [[p.id], []], picks: [[], []] }, 1); };
+  const [need] = notes(0), [enough] = notes(3); assert.match(need[0], new RegExp(`^They need an? .* like ${p.name}$`)); assert.equal(need[1], true); assert.match(enough[0], new RegExp(`^They have enough .*s without ${p.name}$`)); assert.equal(enough[1], false); assert.deepEqual(notes(1), [], 'one like him already is neither'); assert.deepEqual(l.trades.notes({ t: [u, t], men: [[p.id], []], picks: [[], []] }, 0), [], 'and nothing is said to the club that gives him');
+});
 test('a trade moves men and picks, and old offers for them lapse', () => {
   const l = league(2), t = l.trades, o = t.shop([l.roster(u).sort((a, b) => b.ovr - a.ovr)[2].id])[0], [mine] = o.deal.men[0], his = o.deal.men[1].slice(), k = o.deal.picks[1].slice(); l.s.offers = [{ id: 1, deal: o.deal, until: Infinity }]; t.make(o.deal); assert.equal(l.people.get(mine).tid, o.deal.t[1]); for (const id of his) { assert.equal(l.people.get(id).tid, u); assert.ok(l.mine.men.includes(id)); } for (const id of k) assert.equal(l.s.picks.find(x => x.id === id).own, u); assert.equal(l.s.offers.length, 0); assert.equal(l.s.news[0].kind, 'trade');
 });
