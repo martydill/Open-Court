@@ -32,8 +32,8 @@ function sizes(p) {
 const men = TEAMS.flatMap(t => t.roster).map(p => ({ p, z: sizes(p) })), avg = (l, k) => l.reduce((a, m) => a + m.z[k], 0) / l.length, each = f => { for (const { p, z } of men) f(z, `${p.first} ${p.name}, ${p.type}, ${p.lb} lb`, p); };
 
 test('arms are as thick as those of professionals', () => {
-  each((z, who) => { assert.ok(z.arm > 26 && z.arm < 48, `${who}: upper arm ${z.arm.toFixed(1)} cm round`); assert.ok(z.fore > 22.5 && z.fore < 39, `${who}: forearm ${z.fore.toFixed(1)} cm round`); });
-  const light = men.filter(m => m.p.lb < 175), heavy = men.filter(m => m.p.lb > 250); assert.ok(avg(light, 'arm') > 30, `${avg(light, 'arm')}`); assert.ok(avg(heavy, 'arm') > avg(light, 'arm') + 6);
+  each((z, who) => { assert.ok(z.arm > 29 && z.arm < 49, `${who}: upper arm ${z.arm.toFixed(1)} cm round`); assert.ok(z.fore > 24.5 && z.fore < 39, `${who}: forearm ${z.fore.toFixed(1)} cm round`); });
+  const light = men.filter(m => m.p.lb < 175), heavy = men.filter(m => m.p.lb > 250); assert.ok(avg(light, 'arm') > 33, `${avg(light, 'arm')}`); assert.ok(avg(heavy, 'arm') > avg(light, 'arm') + 6);
 });
 test('no arm is long and thin', () => each((z, who, p) => assert.ok(z.arm / (z.reach * p.s * 100) > .42, `${who}: ${(z.arm / (z.reach * p.s * 100)).toFixed(3)}`)));
 test('arms are about as long as each other for the height', () => { const m = avg(men, 'reach'); each((z, who) => assert.ok(Math.abs(z.reach / m - 1) < .025, `${who}: ${(z.reach / m).toFixed(3)}`)); });

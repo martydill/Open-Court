@@ -39,7 +39,7 @@ export function weigh(s, b) {
    mus: how far the muscles stand out, fat: how soft the middle is, cut: how clearly the muscles show through the skin. */
 export function physique(s, w, b) {
   const q = mass(s, w), m = (q.lean - LEAN0) / 3.5, f = (q.fat - FAT0) / 3, fr = w.frame, g = (muscle, fat, frame = 0) => 1 + muscle * m + fat * f + frame * fr, o = k => b[k] || 0;
-  const G = { th: g(.10, .05) + o('th'), ca: g(.09, .02) + o('ca'), ar: g(.10, .02) + o('ar'), fa: g(.07, .02) + o('fa'), ch: g(.07, .035, .025) + o('ch'), cz: g(.07, .06) + o('cz'), wa: g(.075, .045, -.01) - .04 + o('wa'), wz: g(.06, .11) - .02 + o('wa'), hp: g(.08, .06, -.012), nk: g(.12, .06) + o('nk') };
+  const G = { th: g(.10, .05) + o('th'), ca: g(.09, .02) + o('ca'), ar: g(.05, .01) + .035 + o('ar'), fa: g(.035, .01) + .03 + o('fa'), ch: g(.07, .035, .025) + o('ch'), cz: g(.07, .06) + o('cz'), wa: g(.075, .045, -.01) - .04 + o('wa'), wz: g(.06, .11) - .02 + o('wa'), hp: g(.08, .06, -.012), nk: g(.12, .06) + o('nk') };
   const B = { leg: b.leg, arm: b.arm, hd: b.hd, sh: g(.03, 0, .035) + o('sh'), mus: clamp(-.10 + .6 * m, -.85, .4), fat: clamp(f, -.4, 1.7), cut: clamp(.80 + .45 * m - 4 * (w.fat - .09), .12, 1), ...G };
   // the rest of the weight goes on, or comes off, all over, but less at the limbs, where it would show as muscle
   for (let i = 0; i < 12; i++) { const k = 1 + (w.lb / weigh(s, B) - 1) * .55; for (const n in G) B[n] *= /ar|fa|ca|nk/.test(n) ? Math.sqrt(k) : k; }
@@ -63,5 +63,5 @@ export function figure(b, f, s, lb) {
 }
 // A new body for a man in a league saved when bodies were worked out differently, from what doesn't change: his bones, height, weight and name.
 // Raise BODIES when they are again. Nobody's arms are longer than LONGEST.
-export const BODIES = 2, LONGEST = .995;
+export const BODIES = 3, LONGEST = .995;
 export function remake(p) { const { b, w = measure(p) } = p.look; return figure(physique(p.s, w, { leg: b.leg, arm: Math.min(b.arm, LONGEST), hd: b.hd }), frame(p.first + p.name), p.s, w.lb); }

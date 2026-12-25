@@ -21,10 +21,10 @@ describe('weight', () => {
 
 describe('body types', () => {
   test('the league has plenty of each', () => { for (const k in TYPES) { const n = everyone.filter(p => p.type === k).length; assert.ok(n >= 12 && n <= 110, `${k}: ${n}`); } });
-  test('most players are leaner than the model they are made from', () => assert.ok(avg(everyone, p => p.look.b.ar) < .96));
+  test('most players have flatter muscles than the model they are made from', () => assert.ok(avg(everyone, p => p.look.b.mus) < -.3));
   test('muscle goes with lean mass for the height', () => {
     const l = [...everyone].sort((a, b) => mass(a.s, a.look.w).lean - mass(b.s, b.look.w).lean), low = l.slice(0, 60), high = l.slice(-60);
-    assert.ok(avg(high, p => p.look.b.ar) > avg(low, p => p.look.b.ar) + .06); assert.ok(avg(high, p => p.look.b.mus) > avg(low, p => p.look.b.mus) + .4);
+    assert.ok(avg(high, p => p.look.b.ar) > avg(low, p => p.look.b.ar) + .015); assert.ok(avg(high, p => p.look.b.mus) > avg(low, p => p.look.b.mus) + .4);
   });
 });
 
