@@ -62,9 +62,15 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 
 The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie.
 
-**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, and five seconds to throw in.
+**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, five seconds to throw in, three seconds in the lane, and flagrant and technical fouls.
 
 **Goaltending** is touching a shot above the ring while it is on its way down to the basket. If a defender does it, the basket counts. If a teammate of the shooter does, it doesn't, and the other team gets the ball. Once the ball has hit the rim anybody may go for it. Your man touches whatever he jumps into, so don't go up late under a shot. Computer players get it wrong too, now and then.
+
+**Three seconds** is as long as anybody may stand in the painted lane while the ball is in that half. On offense it costs you the ball. A shot starts the count again, and the man with the ball is let off while he is on his way to the basket. On defense it is a technical foul, unless you are within reach of somebody you could be guarding or the ball is in the lane too. The game tells you when it is time to get out.
+
+**Flagrant fouls** are hard hits on a man going to the basket, so jumping into him at full speed is a risk. He shoots his free throws and his team keeps the ball. The worst ones, or a second one in the same game, get a player sent off.
+
+**Technical fouls** give the other team one shot, taken by its best shooter, and then play goes on from where it was. Hang on the rim for too long after a dunk with nobody under you and you get one. Computer players now and then get one for arguing. The second one gets a player sent off, but three seconds on defense doesn't count towards that.
 
 ## Rosters
 

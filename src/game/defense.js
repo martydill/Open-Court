@@ -34,7 +34,7 @@ export class Defense {
   // --------------------------------------------------------------- where to be: the first of these that applies. h: who has the ball
   think(p, h) {
     const G = this.G, o = 1 - p.team; h = h || G.p[o * 5]; const man = G.man(p), f = { h, man, on: man === h, hz: G.hoop(o), md: G.dh(man), hd: G.dh(h), sk: p.team ? G.D.def : 1 };
-    return this.stopClock(p, f) || this.closeOut(p, f) || this.double(p, f) || this.coverScreen(p, f) || this.followScreen(p, f) || this.boxOut(p, f) || this.takeCharge(p, f) || this.stayHome(p, f) || this.help(p, f) || this.stayWith(p, f);
+    return this.stopClock(p, f) || this.closeOut(p, f) || this.double(p, f) || this.coverScreen(p, f) || this.followScreen(p, f) || this.boxOut(p, f) || this.takeCharge(p, f) || G.lane.leave(p) || this.stayHome(p, f) || this.help(p, f) || this.stayWith(p, f);
   }
   // behind with the clock running out, the nearest man fouls whoever has the ball
   stopClock(p, { h }) {
