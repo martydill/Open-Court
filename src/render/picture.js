@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as S from '../shaders.js';
 import { clamp } from '../math.js';
-import { LEVELS, drawSize } from './quality.js';
+import { LEVELS, drawSize, steadied } from './quality.js';
 import { Steady } from './steady.js';
 import { Gloss } from './gloss.js';
 import { Shade } from './shade.js';
@@ -11,7 +11,7 @@ const target = o => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatTyp
 export class Picture {
   // squad, ball: what moves by itself
   constructor(renderer, stage, squad, ball, phone) {
-    this.renderer = renderer; this.stage = stage; this.phone = phone; this.level = phone ? 2 : 0; this.w = this.h = 0; this.ultra = false; // ultra: more pixels, steadied from frame to frame. Call resize() after changing it.
+    this.renderer = renderer; this.stage = stage; this.phone = phone; this.level = phone ? 2 : 0; this.w = this.h = 0; this.ultra = this.blends = false; // blends: whether the picture may be steadied from frame to frame. ultra: more pixels, always steadied. Call resize() after changing either.
     this.trails = true; // trails: whether Ultra blurs what moves fast
     this.main = target({ depthBuffer: true, samples: 4 }); this.main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); this.half = target(); this.dof = target(); this.dof2 = target(); this.down = times(6, () => target()); this.up = times(5, () => target());
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.under = new THREE.PerspectiveCamera(); this.bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1); this.materials(); this.steady = new Steady(squad, ball, target, this.mat.steady);
@@ -31,23 +31,24 @@ export class Picture {
       final: pass(S.FINAL_FRAG, { ...scene, tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp: val(.86), uGrain: val(.022), uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
   }
   get quality() { return LEVELS[this.level]; }
+  get steadied() { return steadied(this.quality, { steady: this.blends, ultra: this.ultra }); }
   set exposure(v) { this.mat.final.uniforms.uExp.value = v; }
   // one step better (-1) or worse (1). False when there is none.
   change(d) { if (!LEVELS[this.level + d]) return false; this.level += d; return true; }
   resize() {
     const w = innerWidth, h = innerHeight, { mirror } = this.quality, [W, H] = [this.w, this.h] = drawSize(w, h, devicePixelRatio, this.quality, this); this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
     this.main.setSize(W, H); this.gloss.resize(Math.ceil(W / mirror), Math.ceil(H / mirror)); this.shade.resize(...(this.quality.shade && !this.phone ? [W, H] : [4, 4])); this.smear.resize(...(this.ultra ? [W, H] : [4, 4])); for (const t of [this.half, this.dof, this.dof2]) t.setSize(W >> 1, H >> 1); this.down.forEach((t, i) => { const a = Math.max(2, W >> i + 1), b = Math.max(2, H >> i + 1); t.setSize(a, b); if (this.up[i]) this.up[i].setSize(a, b); });
-    this.stage.camera.aspect = w / h; this.lens.uMaxC.value = clamp(H / 95, 5, this.ultra ? 24 : 13); this.back.uSteady.value = this.ultra ? 1 : 0; this.steady.resize(...(this.ultra ? [W, H] : [4, 4]));
+    this.stage.camera.aspect = w / h; this.lens.uMaxC.value = clamp(H / 95, 5, this.ultra ? 24 : 13); this.back.uSteady.value = this.steadied ? 1 : 0; this.steady.resize(...(this.steadied ? [W, H] : [4, 4]));
   }
   // --------------------------------------------------------------- one frame
   // cam: what the camera director asks for. inMirror(fn) hides whatever shouldn't be reflected while fn draws.
   draw(cam, time, inMirror) {
-    const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
+    const { renderer: R, stage, mat, lens, quality, main, steady, ultra, steadied } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (steadied) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
     this.back.uBg.value = shallow || stage.inGym || this.level > 4 ? 0 : this.h * .0052 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
     R.info.reset(); this.reflect(camera); lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); })); this.gloss.spread(this.run); R.setRenderTarget(main); R.render(scene, camera);
     // the shade is laid over the scene once, by the first pass that reads it
-    const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
-    let seen = main.texture; if (ultra) { seen = steady.blend(R, camera, this.run); if (this.trails) seen = this.smear.draw(this.run, seen, time, this.w, this.h); } mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen; this.finish(shallow); if (ultra) camera.updateProjectionMatrix();
+    const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, steadied); mat.steady.uniforms.uShade.value = steadied ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = steadied ? 0 : dim;
+    let seen = main.texture; if (steadied) { seen = steady.blend(R, camera, this.run); if (ultra && this.trails) seen = this.smear.draw(this.run, seen, time, this.w, this.h); } mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen; this.finish(shallow); if (steadied) camera.updateProjectionMatrix();
   }
   // a camera as far below the floor as the real one is above it
   reflect(camera) {

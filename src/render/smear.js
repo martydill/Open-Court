@@ -1,4 +1,4 @@
-// Motion blur: whatever moves while the shutter is open is spread along its way. Part of Ultra, which already knows how far everything has moved; see steady.js.
+// Motion blur: whatever moves while the shutter is open is spread along its way. Part of Ultra. How far everything has moved comes from steadying the picture; see steady.js.
 import { TILE } from '../shaders.js';
 import { shutter } from './quality.js';
 const MOST = 1 / 32; // the longest blur, in heights of the picture
