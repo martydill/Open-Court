@@ -5,6 +5,7 @@ import { TEAMS } from '../../src/game/league.js';
 import { founders, strength } from '../../src/league/founders.js';
 import { play, side } from '../../src/league/quick.js';
 import { tally } from '../../src/league/books.js';
+import { gets } from '../../src/league/trades.js';
 import { league, season, sum, year } from './helpers.js';
 const sort = l => l.slice().sort((a, b) => a - b);
 describe('the clubs a league starts with', () => {
@@ -20,13 +21,13 @@ describe('the clubs a league starts with', () => {
 describe('six years of deals', () => {
   const L = league(8, 8, { gm: true }), { s } = L, C = L.contracts, M = L.market, T = L.trades, signed = [], traded = [], best = [];
   const sign = C.sign, make = T.make; C.sign = function (p, t, d, way) { const prime = L.people.age(p) < 34; signed.push({ at: `${s.season} ${s.phase} ${s.day}`, p: `${p.first} ${p.name} ${p.ovr}`, ovr: p.ovr, prime, worth: M.price(p) / s.cap, pay: d.pay / s.cap, years: d.years, how: way.how }); return sign.call(this, p, t, d, way); };
-  T.make = function (d) { traded.push({ at: `${s.season} ${s.phase}`, ok: this.legal(d), out: d.men.flat().map(id => L.people.get(id)).filter(p => p.inj && p.inj.days > 45).map(p => p.name), giver: this.judge(d, 1).ok, lost: d.men.map((l, i) => Math.max(0, ...l.map(id => M.value(L.people.get(id), d.t[i])))), got: d.men.map((l, i) => sum(l, id => M.value(L.people.get(id), d.t[i])) + sum(d.picks[i], id => M.pick(s.picks.find(k => k.id === id), d.t[1 - i]))) }); return make.call(this, d); };
+  T.make = function (d) { traded.push({ at: `${s.season} ${s.phase}`, ok: this.legal(d), out: d.men.flat().map(id => L.people.get(id)).filter(p => p.inj && p.inj.days > 45).map(p => p.name), giver: d.t.slice(1).every((_, i) => this.judge(d, i + 1).ok), lost: d.men.map((l, i) => Math.max(0, ...l.map(id => M.value(L.people.get(id), d.t[i])))), got: d.t.map((t, i) => { const g = gets(d, i); return sum(g.men, id => M.value(L.people.get(id), t)) + sum(g.picks, id => M.pick(this.pick(id), t, d.terms?.[id] ?? null, t)); }) }); return make.call(this, d); };
   let short = 0; for (let y = 0; y < 6; y++) { year(L, at => { if (at === 'draft') for (const t of s.teams) if (C.payroll(t.id) > C.ceiling(t.id) * 1.04) short++; }); best.push(sort(L.people.all.filter(p => p.tid >= 0).map(p => p.ovr)).reverse()); }
   test('plenty happened', () => { assert.ok(signed.length > 600, `${signed.length}`); assert.ok(traded.length > 60, `${traded.length}`); });
   test('no star in his prime plays for the minimum', () => { const l = signed.filter(x => x.ovr >= 84 && x.prime && x.how === 'min'); assert.deepEqual(l, []); });
   test('a star is paid like one, or signs for a single year and tries again', () => { const l = signed.filter(x => x.ovr >= 84 && x.prime), low = l.filter(x => x.pay < x.worth * .6); assert.ok(l.length > 25, `${l.length}`); assert.ok(low.length <= l.length * .05, JSON.stringify(low)); for (const x of low) assert.equal(x.years, 1, JSON.stringify(x)); });
   test('nobody ordinary is paid like a star', () => { assert.deepEqual(signed.filter(x => x.ovr < 78 && x.pay > .16), []); });
-  test('clubs trade by the rules, leave men out for months alone, and never give a good man away', () => { for (const x of traded) { assert.ok(x.ok, x.at); assert.deepEqual(x.out, [], x.at); for (const i of [0, 1]) if (x.lost[i] > 5) assert.ok(x.got[1 - i] > x.lost[i] * .4, JSON.stringify(x)); } });
+  test('clubs trade by the rules, leave men out for months alone, and never give a good man away', () => { for (const x of traded) { assert.ok(x.ok, x.at); assert.deepEqual(x.out, [], x.at); for (const i of x.lost.keys()) if (x.lost[i] > 5) assert.ok(x.got[i] > x.lost[i] * .4, JSON.stringify(x)); } });
   test('hard caps hold', () => assert.equal(short, 0));
   test('the best men stay about as good, year after year', () => { for (const l of best) { const top = sum(l.slice(0, 60), x => x) / 60, stars = l.filter(x => x >= 85).length; assert.ok(top > 82.5 && top < 87.5, `${top}`); assert.ok(stars > 12 && stars < 52, `${stars}`); } });
 });

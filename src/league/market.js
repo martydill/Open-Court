@@ -27,15 +27,29 @@ export class Market {
   // --------------------------------------------------------------- trade value: a very good player is worth far more than two good ones
   talent(v) { return Math.exp((v - 76) / 4.4); }
   // mode: 1 a club going for it now, 0 neither, -1 one building for later. null: what the league as a whole thinks
-  value(p, t = null) {
+  // con: the contract to judge him on, when it isn't the one he has
+  value(p, t = null, con = p.con) {
     const { s, people, contracts } = this.L, mode = t == null ? 0 : this.mode(t), age = people.age(p), now = this.talent(p.ovr), best = age < 27 ? this.talent(p.ovr + (p.pot - p.ovr) * (age < 21 ? .52 : .66)) : now, keep = age < 27 ? 1.12 : clamp(1.12 - (age - 27) * .075, .28, 1.12), wNow = mode > 0 ? .68 : mode < 0 ? .30 : .5; let v = (now * wNow + best * (1 - wNow)) * (mode > 0 ? 1 - (1 - keep) * .45 : mode < 0 ? keep * keep : keep);
     if (p.inj) v *= clamp(1 - p.inj.days / (mode > 0 ? 420 : 700), .4, 1); // and what his contract saves or wastes
-    const years = contracts.left(p), pay = p.con ? p.con.y.slice(Math.max(0, s.season - p.con.from)) : []; let gain = 0; pay.forEach((y, i) => { const fade = age + i > 30 ? 1 - (age + i - 30) * .11 : 1; gain += (this.price(p) * clamp(fade, .1, 1) * 1.04 ** i - y) / s.cap * .82 ** i; }); if (years) v += gain * (gain > 0 ? 9 : 11); if (years === 1 && mode < 0) v *= .82; if (p.asked) v *= .9; return v;
+    const pay = con ? con.y.slice(Math.max(0, s.season - con.from)) : [], years = pay.length; let gain = 0; pay.forEach((y, i) => { const fade = age + i > 30 ? 1 - (age + i - 30) * .11 : 1; gain += (this.price(p) * clamp(fade, .1, 1) * 1.04 ** i - y) / s.cap * .82 ** i; }); if (years) v += gain * (gain > 0 ? 9 : 11); if (years === 1 && mode < 0) v *= .82; if (p.asked) v *= .9; return v;
   }
-  // a draft pick, by where it will probably fall
-  pick(k, t = null) {
-    const { s } = this.L, on = s.draft && s.draft.season === k.y && s.draft.order && s.draft.order.find(o => o.id === k.id), years = k.y - s.season, mode = t == null ? 0 : this.mode(t); let n; if (on) n = on.n; else { const rank = this.L.powerRank(k.from); n = 30.5 - rank; n = 15.5 + (n - 15.5) * [.95, .6, .35, .2][Math.min(3, years)] * (this.known(k) ? 1.05 : 1); n = clamp(n, 1, 30) + (k.r - 1) * 30; }
-    const v = k.r === 2 && !on ? .24 : n <= 30 ? .75 + 6.4 * Math.exp(-(n - 1) / 6.5) : .34 - (n - 30) * .006; return Math.max(.1, v) * (on ? 1 : .96 ** years) * (mode < 0 ? 1.18 : mode > 0 ? .85 : 1);
+  // Good men who play where he does make him worth less to a club, and he is worth more where there is nobody. men: the roster as it would be. on: he is coming, not going. A star is welcome anywhere
+  fit(p, men, on, t) { const k = clamp((89 - p.ovr) / 10, .15, 1) * (p.ovr < 73 ? .4 : 1) * (this.mode(t) < 0 ? .6 : 1); let n = 0; for (const q of men) if (q !== p && q.pos === p.pos && q.ovr >= p.ovr - 1) n++; return on ? 1 + k * [.1, 0, -.12, -.2][Math.min(3, n)] : n ? 1 : 1 + k * .06; }
+  // the positions where a club has nobody good, and those where it has more than it can use
+  needs(t) { const n = [0, 0, 0, 0, 0]; for (const p of this.L.roster(t)) if (p.ovr >= 77) n[p.pos]++; return { short: [0, 1, 2, 3, 4].filter(i => !n[i]), full: [0, 1, 2, 3, 4].filter(i => n[i] > 2) }; }
+  // money, in the same terms: all a club may send in a season buys a second-round pick
+  cash(n) { return n / this.L.s.cap * 8; }
+  // A draft pick, by where it will probably fall. term: how many places are protected, or 'swap', when it is on offer on those terms to club u (see picks.js)
+  pick(k, t = null, term = null, u = null) {
+    const { s, picks } = this.L, mode = t == null ? 0 : this.mode(t), years = k.y - s.season, n = this.lands(k), on = picks.drawn(k), full = this.slot(k, n), prot = term ?? (k.own !== k.from ? k.prot : null); let v = full;
+    if (term === 'swap') { const own = picks.first(u, k.y), d = own ? full - this.slot(own, this.lands(own)) : 0, wide = .3 + .1 * years; v = own ? Math.min(full * .8, wide * Math.log(1 + Math.exp(d / wide))) : 0; } // it can only turn out well, and the further off the more it may
+    else if (prot && !on) { const next = picks.first(k.from, k.y + 1), out = 1 / (1 + Math.exp((prot + .5 - n) / (1.8 + 1.2 * years))); v = Math.min(full * .98, out * this.slot(k, Math.max(n, prot + 1)) + (1 - out) * (next ? this.slot(next, this.lands(next)) * .93 : 0)); }
+    return Math.max(.1, v) * (on ? 1 : .96 ** years) * (mode < 0 ? 1.18 : mode > 0 ? .85 : 1);
+  }
+  slot(k, n) { return k.r === 2 && !this.L.picks.drawn(k) ? .24 : n <= 30 ? .75 + 6.4 * Math.exp(-(n - 1) / 6.5) : .34 - (n - 30) * .006; }
+  // the number it will probably be, or is
+  lands(k) {
+    const { s } = this.L, on = this.L.picks.drawn(k) && s.draft.order.find(o => o.id === k.id), years = k.y - s.season; if (on) return on.n; let n; const rank = this.L.powerRank(k.from); n = 30.5 - rank; n = 15.5 + (n - 15.5) * [.95, .6, .35, .2][Math.min(3, years)] * (this.known(k) ? 1.05 : 1); return clamp(n, 1, 30) + (k.r - 1) * 30;
   }
   known(k) { const t = this.L.s.teams[k.from]; return k.y === this.L.s.season && t.w + t.l > 30; }
   // is the club going for it, or rebuilding?
@@ -79,16 +93,18 @@ export class Market {
   }
   // a trade that sends man x of club t, who is no great loss, to somebody with room for him, with as many first-round picks as that takes. deals: those it means to make as well
   dump(x, t, deals) {
-    const { L } = this, { s, contracts: C, trades: T } = L, sent = deals.flatMap(d => d.picks[0]), mine = T.picksOf(t).filter(k => k.r === 1 && !sent.includes(k.id)).slice(0, 5), legal = d => T.legal(d) && !T.stepien(t, [...sent, ...d.picks[0]], []);
+    const { L } = this, { s, contracts: C, trades: T } = L, sent = deals.flatMap(d => d.picks[0]), mine = T.loose(t).filter(k => k.r === 1 && !sent.includes(k.id)).slice(0, 5), legal = d => T.legal(d) && !T.stepien(t, [...sent, ...d.picks[0]], []);
     for (const { id: u } of s.teams) { if (u === t || u === s.user || deals.some(d => d.t[1] === u) || C.room(u) < C.salary(x) || L.roster(u).length > 16) continue; const back = T.picksOf(u).find(k => k.r === 2); if (!back) continue; const d = { t: [t, u], men: [[x.id], []], picks: [[], [back.id]] }; if (legal(d) && T.judge(d, 1).ok) return d; for (const k of mine) { d.picks[0].push(k.id); if (!legal(d)) d.picks[0].pop(); else if (T.judge(d, 1).ok) return d; else if (d.picks[0].length > 1) break; } } return null;
   }
+  // the days a man takes to hear everybody out before he signs anywhere
+  wait(p) { return p.ovr >= 80 ? 2 : p.ovr >= 76 ? 1 : 0; }
   // One day of free agency. The user's offers are in s.bids: { id: { pay, years, opt } }. Returns what the user has to settle.
   day() {
     const { L } = this, { s, dice, contracts } = L, clubs = dice.shuffle(s.teams.map(t => t.id).filter(t => t !== s.user || s.settings.gm)); let deals = 0;
     // while stars are still to be had, a club with room for one keeps it. hopes: what each of them asks
     const big = q => q.tid === -1 && !q.sheet && this.price(q) > s.cap * .16, hopes = s.day < 9 ? this.agents().filter(big) : [];
     for (const p of this.agents()) {
-      if (p.tid !== -1) continue; const mine = s.bids[p.id]; if (p.sheet) continue; const wait = p.ovr >= 80 ? 2 : p.ovr >= 76 ? 1 : 0, ready = s.day >= wait && dice.chance(s.day > 9 ? .75 : p.ovr >= 80 ? .45 : .33); if (!ready) continue; // he hears everybody out first
+      if (p.tid !== -1) continue; const mine = s.bids[p.id]; if (p.sheet) continue; const ready = s.day >= this.wait(p) && dice.chance(s.day > 9 ? .75 : p.ovr >= 80 ? .45 : .33); if (!ready) continue; // he hears everybody out first
       let best = null; const lesser = hopes.length && !big(p); for (const t of clubs) { const b = this.bid(t, p); if (b && lesser && b.way.how === 'space' && p.rights !== t) { const room = contracts.room(t); if (hopes.some(q => { const ask = q.tid === -1 && !q.sheet ? this.price(q) * .95 : Infinity; return room >= ask && room - b.pay < ask; })) continue; } if (b && (b.pay >= this.ask(p, t) * .90 || s.day > 7 && p.cold > 4)) { b.v = this.appeal(p, b); if (!best || b.v > best.v) best = b; } }
       if (mine) { const look = this.weigh(p, s.user, mine), fit = contracts.how(s.user, p, mine.pay, mine.years); if (!fit.way) { delete s.bids[p.id]; L.news('mine', `Your offer to ${p.first} ${p.name} is off: ${fit.why.toLowerCase()}`, [s.user], [p.id]); } else { const v = this.appeal(p, { ...mine, t: s.user }); if (look.score >= .97 && (!best || v >= best.v * .985)) { this.agree(p, s.user, mine, fit.way); continue; } if (!best) continue; } }
       if (best) { this.agree(p, best.t, best, best.way); deals++; } else p.cold = (p.cold || 0) + 1; // nobody came near his price, so it falls
