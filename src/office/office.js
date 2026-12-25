@@ -8,7 +8,7 @@ import { DEADLINE, STARS, DAYS, CUP, dayText, fullDate, seasonName } from '../le
 import { squadFor, omens } from '../league/live.js';
 import { Night } from '../app/night.js';
 import { saves } from '../app/saves.js';
-import { h, btn, tint, logo, full } from './parts.js';
+import { h, btn, tint, logo, full, portrait } from './parts.js';
 import { home } from './home.js';
 import { roster, rotation } from './squad.js';
 import { sheet } from './player.js';
@@ -116,14 +116,14 @@ export class Office {
   dialog(title, ...kids) { const d = h('dialog', { class: 'dlg', 'aria-label': title }, h('header', null, h('h2', null, title), btn('Close', () => d.close(), 'quiet', { 'data-back': true })), h('div', { class: 'in2' }, ...kids)); d.style.cssText = Object.entries(this.L ? tint(TEAMS[this.L.s.user]) : {}).map(x => x.join(':')).join(';'); d.onclose = () => { d.remove(); this.dialogs = this.dialogs.filter(x => x !== d); if (!this.dialogs.length && this.after) { const f = this.after; this.after = null; this.tell(f); } }; d.onclick = e => { if (e.target === d) d.close(); }; document.body.append(d); this.dialogs.push(d); d.showModal(); return d; }
   shut() { this.after = null; for (const d of this.dialogs.splice(0)) { d.onclose = null; d.close(); d.remove(); } }
   confirm(title, text, yes, fn, kind = 'go') { const d = this.dialog(title, h('p', null, text), h('div', { class: 'row' }, btn(yes, () => { d.close(); fn(); }, kind), btn('Cancel', () => d.close(), '', { 'data-start': true }))); }
-  say(text) { const e = h('div', { class: 'note1', role: 'status' }, text); document.querySelector('.note1')?.remove(); (this.dialogs[this.dialogs.length - 1] || document.body).append(e); setTimeout(() => e.remove(), 3600); }
+  say(text) { const e = h('div', { class: 'note1', role: 'status' }, text); document.querySelector('.note1')?.remove(); (this.dialogs.filter(d => d.open).pop() || document.body).append(e); setTimeout(() => e.remove(), 3600); }
   async busy(text) { if (text) this.root.replaceChildren(h('div', { class: 'veil solid', role: 'status' }, h('h2', null, text))); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 20))); }
   player(p) { if (p) sheet(this, this.L, p); }
   box(g) { boxScore(this, g); }
   deal(p) { negotiate(this, this.L, p); }
   club(t) { if (t === this.L.s.user) this.go('roster'); else club(this, this.L, t); }
   // --------------------------------------------------------------- small things many pages use
-  face(p, px = 40) { const t = TEAMS[p.tid >= 0 ? p.tid : p.lastTid ?? this.L.s.user], e = h('span', { class: 'face', style: `width:${px}px;height:${px}px`, 'aria-hidden': 'true', ...tint(t) }, h('em', { style: `font-size:${px * .42}px` }, p.num)), put = url => { e.replaceChildren(h('img', { src: url, alt: '' })); }; put.wanted = () => e.isConnected; const had = this.app.portraits.get(p, t, put); if (had) put(had); return e; }
+  face(p, px = 40) { return portrait(this.app, p, TEAMS[p.tid >= 0 ? p.tid : p.lastTid ?? this.L.s.user], px); }
   name(p, more) { return h('button', { type: 'button', class: 'nm1', onclick: () => this.player(p) }, this.face(p, 38), h('span', null, full(p), more != null ? h('small', null, more) : null)); }
   team(t, px = 26, text) { const T = TEAMS[t]; return h('button', { type: 'button', class: 'tm1', onclick: () => this.club(t) }, logo(T, px), h('span', null, text ?? T.nick)); }
 }

@@ -89,6 +89,17 @@ They work for the player you control too. **Leanings** are what a player likes t
 
 **Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
 
+## Rosters
+
+Press **Rosters** on the main menu, or **Edit roster** on a club's page, to change who plays where and what each player is like.
+
+- **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.
+- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest.
+- **New players**: **Create a player** makes one up for you to change.
+- **Taking it back**: undo the edits to one player, delete somebody you created, or reset all rosters.
+
+Single games, practice and every league you start from then on use these rosters. A league already under way keeps the players it has. Edits are saved in the browser.
+
 ## League mode
 
 Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
@@ -128,7 +139,7 @@ index.html            Page markup and the three.js import map
 styles/               main.css for the game and its menus, league.css for league mode, debug.css for the animation viewer
 src/
   main.js             Entry point: loads everything and runs the frame loop
-  app/                The program: match flow, HUD, input, and what sounds and captions follow a play
+  app/                The program: match flow, HUD, input, the roster editor, and what sounds and captions follow a play
   render/             Stage, lights, baskets, players, benches, markers and the picture itself
   camera/             Camera angles and movement
   broadcast/          Replays, introductions, cutaways and on-screen graphics
@@ -176,7 +187,8 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `src/league/stats.js` turns box scores into club totals, advanced figures and game logs. Each player’s season line also counts what his side did while he was on, so usage and the like stay right when he is traded. `src/league/records.js` keeps the records.
 - `Staff` in `src/league/staff.js` measures everybody who works for a club against the league's average, so coaches and staff move clubs up and down but leave scores, injuries and growth across the league as they were. `DO` holds what each skill is worth.
 - `Training` in `src/league/training.js` brings part of each year's growth or decline during the season, and `People.grow` brings the rest in the summer. If you give more to one, take it from the other. `Locker` in `src/league/locker.js` holds character, chemistry and promises. Character isn't saved: it is worked out from a player's number.
-- `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next. Exhibition games keep the rosters in `src/game/league.js`.
+- `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next, then puts the user's edits on top. Exhibition games use the rosters in `src/game/league.js` with those edits.
+- `rosters` in `src/game/rosters.js` changes the men and clubs in `TEAMS` in place and saves only what differs from the way they came. A player's body, skin, shoes, badges and leanings are worked out from his name, so a renamed man keeps the old one for that in `look.who`. `Editor` in `src/app/editor.js` draws the screens, with the building blocks in `src/office/parts.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
 - A head with pictures in `assets/heads/close/` also has finer skin, eyes and a softer hairline (`uFine` in the shaders). Phones don't load those pictures, so they keep the plainer look.
 - `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, closes the gaps in the neck and the face and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.

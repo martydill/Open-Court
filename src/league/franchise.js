@@ -8,7 +8,7 @@ import { Dice } from './dice.js';
 import { CAP, ROSTER, DAYS, DEADLINE, TRADEABLE, PLAYIN, CAMP, dateOf, money, minimum, maximum, rookieScale, seasonName } from './rules.js';
 import { schedule } from './schedule.js';
 import { People } from './people.js';
-import { founders } from './founders.js';
+import { founders, unsigned } from './founders.js';
 import { Contracts, until } from './contracts.js';
 import { Market } from './market.js';
 import { Trades } from './trades.js';
@@ -172,14 +172,15 @@ export class Franchise {
       // least: a star has been around for a while
       const col = t.col, add = (p, age, late) => { const least = p.ovr > 85 ? 3 : p.ovr > 82 ? 2 : p.ovr > 78 ? 1 : 0, exp = clamp(Math.max(age - 19 - dice.int(4), least), 0, 18); age = Math.max(age, 19 + least); Object.assign(p, { born: s.season - age, exp, pot: Math.round(age < 27 ? clamp(p.ovr + (27 - age) * dice.range(0, late ? 1.4 : .8), p.ovr, 97) : p.ovr), bird: Math.min(exp, 1 + dice.int(4)), gear: col.slice() }); this.move(p, t.id); this.firstDeal(p); };
       founders()[t.id].forEach((q, i) => { const { key, ...p } = q, young = i > 4 ? dice.chance(.36) : dice.chance(p.ovr < 81 ? .3 : .14); add(people.adopt({ ...p, gear: col.slice() }), young ? 20 + dice.int(4) : i > 4 ? 25 + dice.int(11) : clamp(Math.round(28.6 + dice.norm() * 3.8), 23, Math.round(37 - Math.max(0, p.ovr - 78) * .35))); });
-      for (let i = 0; i < 5; i++) { const young = i < 3, age = young ? 19 + dice.int(4) : 26 + dice.int(9), ovr = 71 - i * .8 + dice.norm() * 1.6; add(people.create(dice.int(5), age, ovr, ovr), age, true); }
+      for (let i = 0, n = ROSTER.max - founders()[t.id].length; i < n; i++) { const young = i < 3, age = young ? 19 + dice.int(4) : 26 + dice.int(9), ovr = 71 - i * .8 + dice.norm() * 1.6; add(people.create(dice.int(5), age, ovr, ovr), age, true); }
       // payrolls begin near the cap. A club with half its men on rookie contracts would be far under it, so the best of them have already signed their second ones
       const { contracts: C, market } = this, least = (1.02 + dice.next() * .12) * s.cap, most = 1.32 * s.cap, sum = () => C.payroll(t.id); for (const p of this.roster(t.id).filter(q => q.con.rookie && q.exp > 0).sort((a, b) => market.price(b) - market.price(a))) if (sum() * 1.2 < least) p.con = { from: s.season, y: C.spread(market.price(p), 2 + dice.int(3), .05), opt: null, optAt: 0, kind: 'std' };
       const free = this.roster(t.id).filter(p => !p.con.rookie && p.con.kind !== 'min'), goal = clamp(sum(), least, most) - sum(), base = free.reduce((a, p) => a + C.salary(p), 0); if (base) for (const p of free) p.con.y = p.con.y.map(y => Math.round(clamp(y * clamp(1 + goal / base, .7, 1.55), minimum(p.exp, s.cap), maximum(p.exp, s.cap) * 1.1)));
       // a poor club isn't a cheap one: its older men are still on the deals they got in better days, which end soon
       const goalLow = (.84 + dice.next() * .1) * s.cap; for (const p of this.roster(t.id).filter(q => !q.con.rookie && people.age(q) > 26).sort((a, b) => b.ovr - a.ovr).slice(0, 6)) { const gap = goalLow - sum(), was = C.salary(p); if (gap < s.cap * .01) break; const pay = Math.round(Math.min(was + gap, Math.max(was, s.cap * dice.range(.08, .16)), maximum(p.exp, s.cap))); if (pay > was) p.con = { from: s.season, y: C.spread(pay, 1 + dice.int(2), .05), opt: null, optAt: 0, kind: 'std' }; }
     }
-    for (let i = 0; i < 90; i++) this.spareMan(); for (let y = s.season + 1; y <= s.season + AHEAD; y++) this.makePicks(y); this.staff.found(); s.level0 = this.draft.level(); s.best0 = this.draft.best(); for (const t of s.teams) t.hype = clamp(50 + (this.power(t.id) - this.averagePower()) * 7, 20, 85); this.owner.newYear(); for (const p of people.all) if (p.tid >= 0) p.came = this.now() - (p.bird + dice.range(-.7, .3)) * 365 * 864e5; this.fresh(); this.locker.settle(1);
+    for (let i = 0; i < 90; i++) this.spareMan(); for (const { key, ...p } of unsigned()) { const age = 24 + dice.int(9); people.adopt(p, { born: s.season - age, exp: age - 21, pot: p.ovr }); }
+    for (let y = s.season + 1; y <= s.season + AHEAD; y++) this.makePicks(y); this.staff.found(); s.level0 = this.draft.level(); s.best0 = this.draft.best(); for (const t of s.teams) t.hype = clamp(50 + (this.power(t.id) - this.averagePower()) * 7, 20, 85); this.owner.newYear(); for (const p of people.all) if (p.tid >= 0) p.came = this.now() - (p.bird + dice.range(-.7, .3)) * 365 * 864e5; this.fresh(); this.locker.settle(1);
   }
   // the contracts everybody starts with
   firstDeal(p) {

@@ -2,8 +2,8 @@
 // are what he likes to do. Nothing here is saved. Both come from his ratings and his name, so a man in a league begun before this has them too, and they change as he does.
 import { clamp } from '../math.js';
 export const STRONG = .5, MOST = 3; // beyond STRONG a leaning is worth a name; how many badges a man can have
-// a number of his own for each k, -1 to 1, most near 0
-export const own = (p, k) => { let z = 17 + k * 7919; for (const c of `${p.first}${p.name}`) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); return r() + r() - 1; };
+// a number of his own for each k, -1 to 1, most near 0. look.who: the name he had before the user gave him another, which leaves how he plays alone
+export const own = (p, k) => { let z = 17 + k * 7919; for (const c of (p.look?.who || [p.first, p.name]).join('')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); return r() + r() - 1; };
 // needs: the rating it takes, and how much of it, give or take LUCK by man. Each one's work is done where it matters, by name: G.p[0].has.deadeye
 const LUCK = 4;
 export const BADGES = {
