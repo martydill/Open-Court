@@ -11,7 +11,7 @@ function scene() {
 }
 // at time t everything is where t says
 function record(rec, s, from, to) { const G = { t: 0, hoops: { rim: [{ a: 0 }, { a: 0 }] } }; for (let i = from; i <= to; i++) { G.t = i * DT; s.men.forEach(m => m.bm.fill(G.t * (m.k + 1))); s.ball.position.set(G.t, 2 * G.t, -G.t); s.ball.quaternion.set(Math.sin(G.t / 2), 0, 0, Math.cos(G.t / 2)); G.hoops.rim[0].a = G.t / 10; G.hoops.rim[1].a = -G.t / 10; rec.add(G); } }
-const recorder = () => { const s = scene(); return { s, rec: new Recorder(s.men, s.ball, s.baskets, s.sideline) }; };
+const recorder = () => { const s = scene(); return { s, rec: new Recorder(s.men, s.ball, s.baskets, [s.sideline]) }; };
 const showsTime = (s, t) => { near(s.men[0].bm[3], t); near(s.men[1].bm[0], 2 * t); near(s.ball.position.x, t); near(s.ball.position.y, 2 * t); near(s.ball.position.z, -t); near(s.ball.quaternion.x, Math.sin(t / 2)); near(s.ball.quaternion.w, Math.cos(t / 2)); near(s.baskets.tilt[0], t / 10); near(s.baskets.tilt[1], -t / 10); };
 
 describe('the recorder', () => {
@@ -24,7 +24,7 @@ describe('the recorder', () => {
 
 function start({ solo = false, demo = false } = {}) {
   clearPage(); el('rp').checked = true; const G = game(solo ? { solo: true } : {}), s = scene(), log = [], director = { cam: { p: new Vector3(), t: new Vector3(), roll: 0, fov: 0 }, tall: false, snap: false, shallow() { } };
-  const app = { G, demo, director, ball: s.ball, squad: { players: s.men, sideline: s.sideline }, stage: { baskets: s.baskets, zc: 0 }, markers: { hide() { } }, hud: { hideMeter() { } }, sync: () => log.push('sync'), graphics: { lower: (...a) => { app.bar = a; }, hideLower: () => { app.bar = null; }, hideStrip() { }, cancelWipe() { log.push('wipe off'); }, flash: () => log.push('flash'), wipe(t, fn) { log.push('wipe ' + t); app.under = fn; } } }; const R = app.replay = new Replay(app);
+  const app = { G, demo, director, ball: s.ball, squad: { players: s.men, sideline: s.sideline, officials: { remember() { }, recall() { } } }, stage: { baskets: s.baskets, zc: 0 }, markers: { hide() { } }, hud: { hideMeter() { } }, sync: () => log.push('sync'), graphics: { lower: (...a) => { app.bar = a; }, hideLower: () => { app.bar = null; }, hideStrip() { }, cancelWipe() { log.push('wipe off'); }, flash: () => log.push('flash'), wipe(t, fn) { log.push('wipe ' + t); app.under = fn; } } }; const R = app.replay = new Replay(app);
   return { app, G, R, log, by: G.p[2], dunk(o = {}) { G.t = 100; G.hoops.through[0] = 100; G.ball.shot = { by: G.p[2], x: 1, z: 11 }; R.consider({ team: 0, dunk: true, ...o }); }, wait(sec) { for (let i = 0; i < Math.round(sec * 60); i++) R.wait(DT); }, show(sec) { for (let i = 0; i < Math.round(sec * 60) && R.now; i++) R.step(DT); }, cover() { const fn = app.under; app.under = null; fn(); } };
 }
 

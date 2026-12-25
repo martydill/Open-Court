@@ -7,7 +7,7 @@ import { logo } from '../art/logos.js';
 import { canvas, ctex } from '../art/canvas.js';
 import { buildHoop } from './hoop.js';
 import { buildChairs } from './chairs.js';
-import { buildCourtside } from './courtside.js';
+import { behindBench, buildCourtside } from './courtside.js';
 import { lum, lin } from '../game/league.js';
 import { dice } from '../math.js';
 import { CONF, DIVS, LEAGUE } from '../game/league.js';
@@ -46,7 +46,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   // ---- crowd: instanced billboards playing captured sit / clap / cheer frames
   const R = dice(77), I = { p: [], a: [], t: [] };
   const front = []; const seat = (x, y, z, l, face) => { I.p.push(x, y, z, face); I.a.push(Math.floor(R() * 24), R() * 9, R(), .92 + R() * .16); const g = R(); I.t.push(l * (.8 + g * .45), R(), R()); };
-  rows.forEach((r, i) => { const n0 = Math.floor(ring(r.d + .3, 4)[1] / .56), [P] = ring(r.d + .3, n0); P.forEach((q, j) => { const s = Math.floor(j / n0 * 34) !== Math.floor(((j + 1.6) % n0) / n0 * 34); if (s || R() < .045) return; if (i < 5 && Math.abs(q[0]) < 1.5 && (q[1] > base || q[1] < 2 * zc - base)) return; const fall = reach(i); if (i < 2 && tex.fans) { const an = Math.atan2(q[0] / hx, (q[1] - zc) / hz); front.push([q[0] + (R() - .5) * .06, r.y - .02, q[1] + (R() - .5) * .06, Math.atan2(-q[2], -q[3]), fall, Math.floor((an / Math.PI + 1) * 5.999)]); return; } seat(q[0] + (R() - .5) * .1, r.y - .04, q[1] + (R() - .5) * .1, fall * 1.4, Math.atan2(q[2], q[3])); }); });
+  rows.forEach((r, i) => { const n0 = Math.floor(ring(r.d + .3, 4)[1] / .56), [P] = ring(r.d + .3, n0); P.forEach((q, j) => { const s = Math.floor(j / n0 * 34) !== Math.floor(((j + 1.6) % n0) / n0 * 34); if (s || R() < .045) return; if (i < 5 && Math.abs(q[0]) < 1.5 && (q[1] > base || q[1] < 2 * zc - base)) return; const fall = reach(i); if (i < 2 && tex.fans) { const an = Math.atan2(q[0] / hx, (q[1] - zc) / hz); front.push([q[0] + (R() - .5) * .06, r.y - .02, q[1] + (R() - .5) * .06, Math.atan2(-q[2], -q[3]), fall, Math.floor((an / Math.PI + 1) * 5.999), i ? 0 : behindBench(q[0], q[1] - zc, j)]); return; } seat(q[0] + (R() - .5) * .1, r.y - .04, q[1] + (R() - .5) * .1, fall * 1.4, Math.atan2(q[2], q[3])); }); });
   // team benches in front of the first row, on the side the camera sees. Who sits there is up to render/sideline.js
   out.bench = buildChairs(scene, zc, [{ team, e: 1 }, { team: away, e: -1 }], dice(41));
   const cg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1.6, 2.4); cg.index = pl.index; cg.attributes.position = pl.attributes.position; cg.attributes.uv = pl.attributes.uv; cg.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(I.p), 4)); cg.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(I.a), 4)); cg.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(I.t), 3)); cg.instanceCount = I.p.length / 4;
@@ -69,7 +69,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const band = (d, y0, y1, k, sc, skip) => { const [P] = ring(d, 160), p = [], u = [], ix = []; P.forEach((q, i) => { const n = P[(i + 1) % 160]; if (skip && skip(q)) return; const o = p.length / 3; p.push(q[0], y0, q[1], n[0], y0, n[1], n[0], y1, n[1], q[0], y1, q[1]); const a = i / 160, b = (i + 1) / 160; u.push(a, 0, b, 0, b, 1, a, 1); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, ledM(k, sc)); scene.add(m); return m; };
   band(-.05, .06, .86, 1.15, 3, q => (q[1] > base + 2.6 || q[1] < 2 * zc - base - 2.6) && Math.abs(q[0]) < 1.6); if (up) { if (shape === 'club') band(up.d - .56, up.y - .5, up.y + .7, 1.9, 3); else band(up.d - .56, up.y - 1.6 * (shape === 'steep' ? .95 : 1.6), up.y - .1 - (shape === 'steep' ? .35 : .9), 1.9, 3); } else band(last.d + .74, last.y + 1.2, last.y + 2.6, 1.7, 3);
   // ---- the scorer's table and the seats on the floor
-  const { arrow, fans: guests } = buildCourtside(scene, zc, { team, fans: tex.fans, crowdU, ledM, shade: 2.2, plain: phone }, dice(59)); out.arrow = arrow; out.guests = guests;
+  const { arrow, fans: guests } = buildCourtside(scene, zc, { team, fans: tex.fans, crowdU, ledM, shade: 2.2, plain: phone, bench: phone && out.bench.seats }, dice(59)); out.arrow = arrow; out.guests = guests;
 
   // ---- roof, truss and the lighting rig
   const fixtures = [], trussG = [], H = 17.5, box = (w, h, d, x, y, z, into = trussG, ry = 0, rz = 0) => { const b = new THREE.BoxGeometry(w, h, d); if (rz) b.rotateZ(rz); if (ry) b.rotateY(ry); b.translate(x, y, z); into.push(b); };

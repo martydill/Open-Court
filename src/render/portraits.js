@@ -6,7 +6,7 @@ export class Portraits {
   get(p, team, then) { const key = [p.id, team.id, team.rev, p.num].join(), had = this.done.get(key); if (had) return had; this.queue.push({ key, p, team, then }); return null; }
   forget() { this.queue.length = 0; }
   // a studio: one man standing still under the lights at the middle of the court
-  open() { const { app } = this; app.newGame(); app.place(false); const G = this.G = app.G, p = G.p[0]; G.phase = 'dead'; G.pt = 1e9; G.p.forEach((q, i) => { q.act = null; q.off = i > 0; q.x = i ? 60 : 0; q.z = i ? 60 : 1; q.yaw = 0; }); G.ball.st = 'free'; G.ball.own = null; Object.assign(G.ball, { x: 0, y: .12, z: -12, vx: 0, vy: 0, vz: 0 }); app.stage.house(0); app.markers.hide(); for (const c of app.squad.coaches) c.mesh.visible = false; app.squad.sideline.show(false); for (let i = 0; i < 40; i++) G.poseAll(1 / 60); p.off = false; }
+  open() { const { app } = this; app.newGame(); app.place(false); const G = this.G = app.G, p = G.p[0]; G.phase = 'dead'; G.pt = 1e9; G.p.forEach((q, i) => { q.act = null; q.off = i > 0; q.x = i ? 60 : 0; q.z = i ? 60 : 1; q.yaw = 0; }); G.ball.st = 'free'; G.ball.own = null; Object.assign(G.ball, { x: 0, y: .12, z: -12, vx: 0, vy: 0, vz: 0 }); app.stage.house(0); app.markers.hide(); for (const c of app.squad.coaches) c.mesh.visible = false; app.squad.sideline.show(false); app.squad.officials.show(false); for (let i = 0; i < 40; i++) G.poseAll(1 / 60); p.off = false; }
   close() { if (!this.G) return; for (const q of this.app.squad.players) q.key = ''; this.G = null; }
   // one picture a frame, for people still on the page
   step() {

@@ -6,7 +6,7 @@ import { Recorder } from './recorder.js';
 import { statLine } from './stars.js';
 export class Replay {
   // now: the replay on the screen { kind, team, side, v: which angle, t: time shown, a to b: the stretch, sp: speed, hit: when the ball went through }. next: one that waits { w: seconds, r }.
-  constructor(app) { this.app = app; this.recorder = new Recorder(app.squad.players, app.ball, app.stage.baskets, app.squad.sideline); this.now = null; this.next = null; }
+  constructor(app) { this.app = app; this.recorder = new Recorder(app.squad.players, app.ball, app.stage.baskets, [app.squad.sideline, app.squad.officials]); this.now = null; this.next = null; }
   clear() { this.now = this.next = null; this.recorder.clear(); }
   get busy() { return !!(this.now || this.next); }
   // is this basket worth another look? e is the game's score event.
