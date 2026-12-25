@@ -66,8 +66,8 @@ export class Sideline {
     if (!this.on) return; this.odd ^= 1; for (const c of this.crew) { const { S } = c, W = S.warmups.group; if (!c.pl || !c.ready) { S.mesh.visible = S.hair.visible = S.lash.visible = S.band.visible = W.visible = c.held.visible = false; continue; } const seen = this.seen(c, camera, frustum); S.mesh.visible = W.visible = seen; if (seen) this.draw(c, camera, fov, dt); else c.held.visible = false; S.place(dt, camera.position, fov); }
     for (const c of this.staff) { const seen = this.seen(c, camera, frustum); c.suit.mesh.visible = seen; c.held.visible = false; if (!seen) continue; c.suit.show(c.rig); if (c.rig.up < .05 && c.mind.post === 'notes' && c.rig.gw < .3 && c.rig.mixT > .5) this.board(c); }
   }
-  // in the picture, and not so close that he would fill it
-  seen(c, camera, frustum) { const i = c.rig.L.C.Spine1 * 3, P = c.rig.P; this.sphere.center.set(P[i], P[i + 1], P[i + 2] + this.zc); return this.sphere.center.distanceTo(camera.position) > 1.25 && frustum.intersectsSphere(this.sphere); }
+  // sitting in some pose, in the picture, and not so close that he would fill it. An assistant can arrive during a pause or a replay, when nobody is posed; he stays out of sight until the next sync.
+  seen(c, camera, frustum) { if (!c.rig.ran) return false; const i = c.rig.L.C.Spine1 * 3, P = c.rig.P; this.sphere.center.set(P[i], P[i + 1], P[i + 2] + this.zc); return this.sphere.center.distanceTo(camera.position) > 1.25 && frustum.intersectsSphere(this.sphere); }
   draw(c, camera, fov, dt) {
     const { S, rig, face } = c, far = this.sphere.center.distanceTo(camera.position) * fov / 45; S.detail(far > FAR ? 2 : this.phone || far > NEAR ? 1 : 0); rig.write(S.bm); S.seat.set(rig.seat.x, rig.seat.h, 1 - Math.min(1, rig.up * 4)); S.bm.set(face.w, S.x0); if (far < 16) S.cloth.step(S.cl, S.bm, dt, S.x0 + 16); else S.cl.on = false; S.sk.boneTexture.needsUpdate = true;
     const k = c.past ?? this.sip(c); c.held.visible = k >= 0; if (k >= 0) this.hold(c, k, rig.tip);

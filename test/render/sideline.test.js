@@ -1,0 +1,40 @@
+// The benches between two frames of the game: an assistant whose model arrives while nothing moves has no pose yet, and must wait for one before he is drawn.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { Reserve } from '../../src/animation/reserve.js';
+import { Sitter } from '../../src/animation/sitting.js';
+import { DT, game, lib } from '../helpers.js';
+
+// three.js comes from a CDN and assets.js needs a page. Stand-ins with just what the staff use do for both.
+const code = s => 'data:text/javascript,' + encodeURIComponent(s), THREE = code(`
+  export class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
+    normalize() { const l = Math.hypot(this.x, this.y, this.z) || 1; return this.set(this.x / l, this.y / l, this.z / l); }
+    crossVectors(a, b) { return this.set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x); }
+  }
+  export class Sphere { constructor(center, radius) { this.center = center; this.radius = radius; } }`), ASSETS = code('export const json = null, tex = null;');
+register(code(`export const resolve = (s, c, next) => s === 'three' ? { url: ${JSON.stringify(THREE)}, shortCircuit: true } : s.endsWith('/assets.js') ? { url: ${JSON.stringify(ASSETS)}, shortCircuit: true } : next(s, c);`));
+const { Sideline } = await import('../../src/render/sideline.js'), { Vector3, Sphere } = await import('three');
+
+const camera = { position: new Vector3(0, 2, 20) }, frustum = { intersectsSphere: () => true }; // everybody is in the picture
+// an arena with a game on and nobody on the benches yet
+function bench() {
+  const G = game(), seats = Array.from({ length: 22 }, (_, i) => ({ x: 9.9, z: (i < 11 ? 1 : -1) * (3.75 + i % 11 * .735), yaw: -Math.PI / 2, h: .485, e: 1 })), app = { host: 0, mode: 'play', demo: false, stage: { inGym: false, arena: { bench: { seats, leave() { } } } } };
+  const S = Object.assign(Object.create(Sideline.prototype), { app, zc: 0, max: 0, crew: [], staff: [], free: [new Set(), new Set()], queue: [], on: false, odd: 0, sphere: new Sphere(new Vector3(), 1.6) }); S.sync(G, DT); return { S, G };
+}
+// what hire() does once a model has loaded; he has his notes on his knees, the one thing that is placed by his pose
+function arrive(S, t = 0, i = 0) {
+  const mind = new Reserve(t, true, () => .5), c = { t, i, mind, shown: 0, rig: new Sitter(lib(), 1, null, S.chair(t, i)), suit: { mesh: { visible: false }, show() { c.shown++; } }, held: { visible: false, matrix: { makeBasis() { }, setPosition(...p) { this.at = p; } } } }; mind.sit('notes', .01); S.staff.push(c); return c;
+}
+const hidden = c => { assert.equal(c.suit.mesh.visible, false); assert.equal(c.held.visible, false); assert.equal(c.shown, 0); };
+const drawn = c => { assert.equal(c.suit.mesh.visible, true); assert.equal(c.held.visible, true); assert.equal(c.shown, 1); assert.ok(c.held.matrix.at.every(Number.isFinite)); };
+
+describe('an assistant who arrives late', () => {
+  test('is not drawn while the game is paused, nor are his notes', () => { const { S } = bench(), c = arrive(S); for (let i = 0; i < 3; i++) S.view(camera, 45, 0, frustum); hidden(c); });
+  test('is not drawn in a replay that began without him', () => { const { S } = bench(); S.remember(0); S.remember(1); const c = arrive(S); S.recall(0, 1, .5); S.view(camera, 45, DT, frustum); hidden(c); });
+  test('is drawn with his notes once he has a pose, even if no time has passed', () => { for (const dt of [0, DT]) { const { S, G } = bench(), c = arrive(S); S.view(camera, 45, 0, frustum); S.sync(G, dt); S.view(camera, 45, dt, frustum); drawn(c); } });
+  test('does not hide the one who was there before him', () => { const { S, G } = bench(), a = arrive(S); S.sync(G, DT); const b = arrive(S, 1); S.view(camera, 45, 0, frustum); drawn(a); hidden(b); });
+});
