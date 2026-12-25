@@ -1,6 +1,7 @@
 // Who guards whom, how closely, and what a defense does about a screen: what the coach of each team has decided. Defense and Picks carry it out.
+export const SHOOTS = 76; // three-point rating of a man the computer's coach won't leave alone
 export const SCREENS = ['', 'drop', 'switch', 'hedge'], SAID = { '': 'your team decides', drop: 'drop back', switch: 'switch', hedge: 'hedge' };
-const EDGE = 5, SHOOTS = 76, SHY = 60; // how much better a defender has to be before the computer's coach moves him; three-point ratings he crowds, and leaves room
+const EDGE = 5, SHY = 60; // how much better a defender has to be before he moves him, and the three-point rating below which a man is left room
 export class Matchups {
   // All three are for each team. men: by the key of an opponent, the key of the man told to guard him, for those who aren't with the man who plays their own position.
   // near: by the key of an opponent, 'tight' or 'loose', whoever guards him. screen: one of SCREENS, '' to leave it to the players
@@ -18,10 +19,10 @@ export class Matchups {
   play(t, q, how) { if (how) this.near[t][q.key] = how; else delete this.near[t][q.key]; }
   reset(t) { this.men[t] = {}; this.near[t] = {}; this.G.mm[t] = this.order(t); }
   get plain() { return !Object.keys(this.men[0]).length && !Object.keys(this.near[0]).length; } // has the user left everybody with his own man?
-  // how closely the other team means to guard him: 1 is tight, -1 gives him room
-  on(q) { return { tight: 1, loose: -1 }[this.near[1 - q.team][q.key]] || 0; }
+  // how closely the other team means to guard him: 1 is tight, -1 gives him room. In a zone nobody belongs to anybody
+  on(q) { return this.G.zone.on(1 - q.team) ? 0 : { tight: 1, loose: -1 }[this.near[1 - q.team][q.key]] || 0; }
   // the user goes through the ways to cover a screen while the other team has the ball
-  next() { const { G } = this; this.screen[0] = SCREENS[(SCREENS.indexOf(this.screen[0]) + 1) % SCREENS.length]; G.say(`Screens: ${SAID[this.screen[0]]}`); }
+  next() { const { G } = this; if (G.zone.on(0)) { G.say('In a zone nobody follows a screen'); return; } this.screen[0] = SCREENS[(SCREENS.indexOf(this.screen[0]) + 1) % SCREENS.length]; G.say(`Screens: ${SAID[this.screen[0]]}`); }
   // --------------------------------------------------------------- the computer's coach
   // At a break he puts a better defender on hot, the man who is hurting them, if he has one of about the size, and leaves room to those who can't shoot. Screens for a shooter are switched if both big men can guard somebody out there
   plan(t, hot) {

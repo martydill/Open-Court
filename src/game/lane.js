@@ -24,8 +24,8 @@ export class Lane {
   // the user has to be told
   warns(p) { return this.G.phase === 'live' && p.lane > 1.6; }
   // --------------------------------------------------------------- the computer's players
-  // how likely he is to lose count: a clever player less, and a defender more, since he has a man and the ball to watch as well
-  forgets(p) { return Math.max(.02, .25 - p.a.iq * .0024) * (p.team === this.G.poss ? 1 : 4); }
+  // how likely he is to lose count: a clever player less, and a defender more, since he has a man and the ball to watch as well. In a zone he stands there all the time and has learned to count
+  forgets(p) { return Math.max(.02, .25 - p.a.iq * .0024) * (p.team === this.G.poss ? 1 : this.G.zone.on(p.team) ? .4 : 4); }
   // Where to go when it is time to step out, by the shortest way. Null if there is no hurry, or he hasn't noticed
   leave(p) {
     const { G } = this, t = G.poss; if (!(p.lane > NOTICE)) return null; if (p.heed == null) p.heed = G.rnd() >= this.forgets(p); if (!p.heed) return null;

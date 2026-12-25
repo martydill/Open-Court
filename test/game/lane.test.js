@@ -39,7 +39,7 @@ describe('the count', () => {
   test('computer players step out in time', () => { for (const [i, x, o] of [[4, 1, 2], [4, 0, 1], [9, -.5, 1.5], [9, .3, 3.8]]) { const [G] = held(), q = put(G.p[i], x, HOOP - o); G.lane.forgets = () => 0; G.offense.offBall = G.defense.think = p => G.lane.leave(p) || stay(); run(G, 3.4); assert.equal(G.phase, 'live'); assert.equal(q.lane, 0, `${i} ${x} ${o}`); } });
   test('unless they lose track of it, which clever ones seldom do', () => {
     const [G] = held(), c = put(G.p[4], 1, HOOP - 2); G.lane.forgets = () => 1; G.offense.offBall = p => G.lane.leave(p) || stay(); run(G, 3.2); assert.equal(G.phase, 'dead');
-    const [H] = held(), f = iq => H.lane.forgets({ a: { iq } }); assert.ok(f(90) < f(60)); assert.ok(f(99) > 0); void c;
+    const [H] = held(), f = iq => H.lane.forgets({ team: 1 - H.poss, a: { iq } }), man = f(75); assert.ok(f(90) < f(60)); assert.ok(f(99) > 0); H.coaching.call(1 - H.poss, { guard: 'zone' }); assert.ok(f(75) < man, 'in a zone they count'); void c;
   });
   test('they make up their minds once', () => { const [G] = held(), c = put(G.p[4], 1, HOOP - 2); let n = 0; G.rnd = () => { n++; return .5; }; c.lane = 1.3; for (let i = 0; i < 5; i++) G.lane.leave(c); assert.equal(n, 1); });
   test('and a whistle wipes it', () => { const [G] = held(), c = put(G.p[4], 1, HOOP - 2); run(G, 2); G.dead('Out of bounds', 0); G.step(DT); assert.equal(c.lane, 0); });

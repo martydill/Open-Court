@@ -8,7 +8,7 @@ export class MatchPanel {
   // back: what Done does
   constructor(app) { this.app = app; this.back = null; $('muX').onclick = () => this.back(); $('muR').onclick = () => { app.G.matchups.reset(0); this.draw(); $('muX').focus({ preventScroll: true }); }; }
   open(back) { this.back = back; this.draw(); this.app.match.show('matchp'); $('matchp').scrollTop = 0; $('muX').focus({ preventScroll: true }); }
-  draw() { const { G } = this.app; $('muR').disabled = G.matchups.plain; $('muL').replaceChildren(...G.team(1).map(q => this.row(q))); }
+  draw() { const { G } = this.app; $('muR').disabled = G.matchups.plain; $('muN').textContent = G.zone.on(0) ? 'You are in a zone, where nobody has a man of his own. What you choose here counts when you leave it.' : ''; $('muL').replaceChildren(...G.team(1).map(q => this.row(q))); }
   // what is worth knowing about a man before you choose who guards him
   about(q) { return [`${POS[q.pl.pos]}, ${q.st.pts} points, three-point ${q.a.three}, finishing ${q.a.fin}`, ...described(q.pl).map(([name]) => name)].join(', '); }
   row(q) {

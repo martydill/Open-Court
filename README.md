@@ -57,7 +57,9 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 **Coaching** is open at any time, from the pause screen or in a timeout:
 
 - **Pace**: push the ball, or slow down and wait for a better shot.
-- **Defense**: pressure the ball all over the floor, protect the paint, or double their most dangerous player. Each leaves something else open.
+- **Defense**: pressure the ball all over the floor, protect the paint, play a 2-3 zone, or double their most dangerous player. Each leaves something else open.
+  - In the *2-3 zone* two men guard the front and three the baseline. Everybody covers an area that moves with the ball instead of following a man, and the ring on the floor shows where your player should be. It keeps teams away from the basket and gives up more threes, so it suits opponents who can't shoot. Screens and match-ups don't count while you play it.
+  - Against a zone, teammates you don't control stand in its gaps: around the arc, at the free-throw line and along the baseline.
 - **Screens**: what your team does when the man with the ball gets a screen. The Screen button changes it during play while the other team has the ball.
   - *Drop back*: the big man stays near the basket. It shuts the way to the basket better than anything else, and leaves the most room for whoever set the screen.
   - *Switch*: the two defenders trade men. Nobody is left open at first, but a guard often ends up on a big man. If your own player is one of the two, the game tells you whom you have now.
@@ -66,7 +68,7 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 - **Match-ups**: who guards each opponent, and how closely. *Tight* takes away his shot and makes him easier to drive past, and that defender helps less. *Give room* does the opposite, so it suits somebody who can't shoot. How closely doesn't change how you move your own player. Orders about somebody who sits down wait until he comes back.
 - **Next play for**: the ball goes to him, he is the one you control, and a teammate comes to screen for him. It lasts for one trip down the floor.
 
-The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie. Except on Rookie he also puts a better defender on whoever is hurting his team, guards a shooter tight, and gives room to those who can't shoot.
+The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie. Except on Rookie he also puts a better defender on whoever is hurting his team, guards a shooter tight, and gives room to those who can't shoot. If hardly any of the five on the floor can, or their threes haven't been falling, he may go to the zone, and the game tells you when he does.
 
 While you are on defense, the ring on the floor shows the man you are guarding.
 

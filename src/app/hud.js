@@ -37,8 +37,8 @@ export class Hud {
   }
   energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; const v = G.heat.of(c); this.put('enN', c.name + (v >= HOT ? ', hot' : v <= -HOT ? ', cold' : '')); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
   // looked up again every sixth frame, so it doesn't flicker
-  // without the ball it is the man he has to guard, which a switch or the coach may have changed
-  passTarget(G, on, guards) { if (guards) { this.mate = G.man(G.ctrl); this.app.markers.aim(this.mate); return; } if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
+  // without the ball it is the man he has to guard, which a switch or the coach may have changed, or in a zone the place where he should be
+  passTarget(G, on, guards) { if (guards) { this.mate = G.zone.on(0) && G.zone.at[G.ctrl.id] || G.man(G.ctrl); this.app.markers.aim(this.mate); return; } if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
   hint(G, vis) {
     const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? `Free throw ${F.i + 1} of ${F.n}. Hold Shoot` : `Free throw ${Math.min(F.n, F.i + (F.gone ? 0 : 1))} of ${F.n}`; }
     if (vis && G.phase === 'tip') return G.ctrl.act ? '' : 'Press Shoot to jump as the ball comes down';

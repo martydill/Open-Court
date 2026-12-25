@@ -13,11 +13,11 @@ export class Offense {
     const h = G.ball.own || (G.ball.pass && G.ball.pass.to) || p, spot = this.spotFor(p, h); return this.cut(p, dt, h, spot) || this.standAt(p, spot);
   }
   // his place on the floor, as metres across and out from the hoop. He gives room to h, who has the ball.
-  spotFor(p, h) { const G = this.G, hx = h.x * G.dir(p.team), ho = G.out(h, p.team), s = SPOTS[p.role]; if (h === p) return s; if (p.role === 0 && ho < 5) return [clamp(-hx * .5, -3.5, 3.5), 8.1]; return hyp(s[0] - hx, s[1] - ho) < 3.0 ? ALT[p.role] : s; }
+  spotFor(p, h) { const G = this.G; if (h !== p && G.zone.on(1 - p.team)) return G.zone.gaps(p, h); const hx = h.x * G.dir(p.team), ho = G.out(h, p.team), s = SPOTS[p.role]; if (h === p) return s; if (p.role === 0 && ho < 5) return [clamp(-hx * .5, -3.5, 3.5), 8.1]; return hyp(s[0] - hx, s[1] - ho) < 3.0 ? ALT[p.role] : s; }
   // now and then he runs to the basket and out the other side, but not while a play is being run for h
   cut(p, dt, h, spot) {
     const G = this.G, t = p.team, d = G.dir(t); if (p.cut) { const c = p.cut; c.t += dt; const [x, o] = c.path[c.i]; if (hyp(p.x - x * d, G.out(p) - o) < .8) c.i++; if (c.i < c.path.length && c.t <= 4.2) return G.ai.go(p, c.path[c.i][0] * d, G.hoop(t) - d * c.path[c.i][1], { sprint: true, slow: .4 }); p.cut = null; p.cutT = (3.5 + G.rnd() * 6) * (1.6 - p.a.iq / 125); return null; }
-    if (G.out(h, t) < 11.5 && G.out(p) < 9.5 && (p.cutT -= dt) < 0 && !G.mine(p) && !(h !== p && G.coaching.target(t) === h)) { const busy = G.team(t).some(q => q !== p && q.cut); if (!busy && p.role !== 4) { const s = p.x * d > 0 ? 1 : -1; p.cut = { t: 0, i: 0, path: G.rnd() < .65 ? [[s * 1.0, 1.2], [-s * 5.6, 1.0]] : [[s * 3.2, 5.2], spot] }; } else p.cutT = 1.5; } return null;
+    if (G.out(h, t) < 11.5 && G.out(p) < 9.5 && (p.cutT -= dt) < 0 && !G.mine(p) && !G.zone.on(1 - t) && !(h !== p && G.coaching.target(t) === h)) { const busy = G.team(t).some(q => q !== p && q.cut); if (!busy && p.role !== 4) { const s = p.x * d > 0 ? 1 : -1; p.cut = { t: 0, i: 0, path: G.rnd() < .65 ? [[s * 1.0, 1.2], [-s * 5.6, 1.0]] : [[s * 3.2, 5.2], spot] }; } else p.cutT = 1.5; } return null;
   }
   standAt(p, [sx, so]) { const G = this.G, d = G.dir(p.team), wide = sx + Math.sin(G.t * .7 + p.id) * .5, tx = (Math.abs(sx) > LANE.x && so < LANE.o ? Math.sign(sx) * Math.max(LANE.x + .15, Math.abs(wide)) : wide) * d, tz = G.hoop(p.team) - d * (so + Math.cos(G.t * .55 + p.id * 2) * .4), far = hyp(tx - p.x, tz - p.z); return G.ai.go(p, tx, tz, { sprint: far > 5.5, slow: 1.8, stop: .35, face: far < 2.6 ? [G.ball.x, G.ball.z] : null }); }
   // --------------------------------------------------------------- with the ball

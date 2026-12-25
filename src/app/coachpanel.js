@@ -1,7 +1,7 @@
 // The coaching panel: a timeout, and what the user tells his team. Opened from the pause screen, or by calling a timeout.
 import { $ } from '../dom.js';
 import { MatchPanel } from './matchpanel.js';
-const PACE = [['slow', 'Slow down'], ['', 'Our style'], ['push', 'Push it']], GUARD = [['', 'Our style'], ['press', 'Pressure'], ['paint', 'Protect the paint'], ['star', '']], SCREEN = [['', 'Our style'], ['drop', 'Drop back'], ['switch', 'Switch'], ['hedge', 'Hedge']];
+const PACE = [['slow', 'Slow down'], ['', 'Our style'], ['push', 'Push it']], GUARD = [['', 'Our style'], ['press', 'Pressure'], ['paint', 'Protect the paint'], ['zone', '2-3 zone'], ['star', '']], SCREEN = [['', 'Our style'], ['drop', 'Drop back'], ['switch', 'Switch'], ['hedge', 'Hedge']];
 export class CoachPanel {
   constructor(app) {
     this.app = app; this.called = false; // called: a timeout was just called, so Done goes back to the floor

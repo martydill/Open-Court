@@ -33,8 +33,8 @@ export class Defense {
   strip(p, h) { const G = this.G, b = G.ball, an = Math.atan2(p.x - b.x, p.z - b.z); p.st.stl++; b.st = 'free'; b.own = null; b.shot = null; b.t = 0; b.last = p.team; b.steal = p; b.vx = Math.sin(an) * 1.6 + p.vx * .8; b.vz = Math.cos(an) * 1.6 + p.vz * .8; b.vy = 1.4; h.stun = .5; G.emit('steal', { by: p.id }); G.say(`${p.name} with the steal`, p.team ? '' : 'big'); }
   // --------------------------------------------------------------- where to be: the first of these that applies. h: who has the ball
   think(p, h) {
-    const G = this.G, o = 1 - p.team; h = h || G.p[o * 5]; const man = G.man(p), f = { h, man, on: man === h, hz: G.hoop(o), md: G.dh(man), hd: G.dh(h), sk: p.team ? G.D.def : 1 };
-    return this.stopClock(p, f) || this.closeOut(p, f) || this.double(p, f) || this.coverScreen(p, f) || this.followScreen(p, f) || this.boxOut(p, f) || this.takeCharge(p, f) || G.lane.leave(p) || this.stayHome(p, f) || this.help(p, f) || this.stayWith(p, f);
+    const G = this.G, o = 1 - p.team; h = h || G.p[o * 5]; const man = G.man(p), f = { h, man, on: man === h, hz: G.hoop(o), md: G.dh(man), hd: G.dh(h), sk: p.team ? G.D.def : 1 }, zone = G.zone.on(p.team);
+    return this.stopClock(p, f) || this.closeOut(p, f) || this.double(p, f) || !zone && (this.coverScreen(p, f) || this.followScreen(p, f)) || this.boxOut(p, f) || this.takeCharge(p, f) || G.lane.leave(p) || this.stayHome(p, f) || this.help(p, f) || zone && G.zone.play(p, h) || this.stayWith(p, f);
   }
   // behind with the clock running out, the nearest man fouls whoever has the ball
   stopClock(p, { h }) {
