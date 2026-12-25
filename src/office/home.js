@@ -8,9 +8,11 @@ import { h, btn, section, empty, fact, meter, tint, logo, hurt, ovr, f1, full, t
 import { nth } from './office.js';
 import { decisions } from './market.js';
 import { seriesLine } from './season.js';
+import { chemistry } from './squad.js';
+import { VOWS } from '../league/locker.js';
 import { POSTS, KEYS, called } from '../league/staff.js';
 export function home(O, L) {
-  const { s } = L, now = { pre: camp, end: review, draft: summer, opts: options, fa: summer }[s.phase]; return h('div', { class: 'cols' }, h('div', { class: 'wide1' }, now ? now(O, L) : season(O, L), posts(O, L), news(O, L)), h('div', { class: 'thin' }, owner(O, L), s.phase === 'reg' || s.phase === 'post' ? [table(O, L), leaders(O, L)] : null, injuries(O, L)));
+  const { s } = L, now = { pre: camp, end: review, draft: summer, opts: options, fa: summer }[s.phase]; return h('div', { class: 'cols' }, h('div', { class: 'wide1' }, now ? now(O, L) : season(O, L), posts(O, L), news(O, L)), h('div', { class: 'thin' }, owner(O, L), room(O, L), s.phase === 'reg' || s.phase === 'post' ? [table(O, L), leaders(O, L)] : null, injuries(O, L)));
 }
 // --------------------------------------------------------------- the season
 function season(O, L) {
@@ -26,6 +28,10 @@ function leaders(O, L) { const post = L.s.phase === 'post', S = p => post ? p.po
 function injuries(O, L) { const l = L.roster(L.s.user).filter(p => p.inj); return section('Injuries', l.length ? l.sort((a, b) => b.inj.days - a.inj.days).map(p => h('div', { class: 'lead1' }, O.name(p, p.inj.name), hurt(p))) : empty('Everybody is fit.')); }
 export const trustWord = v => v >= 80 ? 'Delighted' : v >= 62 ? 'Pleased' : v >= 42 ? 'Patient' : v >= 26 ? 'Losing patience' : 'Your job is at risk';
 function owner(O, L) { const { s } = L; return section('The owner', s.goal ? h('p', { class: 'goal' }, h('small', null, 'This season’s goal'), s.goal.text) : null, h('div', { class: 'gauge' }, h('span', null, `${trustWord(s.trust)} (${s.trust} of 100)`), meter(s.trust / 100, s.trust < 26 ? 'bad' : s.trust < 42 ? 'warn' : ''))); }
+// how the men get on, who wants out and which promises are in danger
+function room(O, L) {
+  const men = L.roster(L.s.user), risk = men.filter(p => p.vow && L.locker.state(p) === 'risk'), out = men.filter(p => p.asked); return section('The locker room', chemistry(L), out.map(p => h('div', { class: 'lead1' }, O.name(p, 'Has asked for a trade'), tag('Wants out', 'warn'))), risk.map(p => h('div', { class: 'lead1' }, O.name(p, `${VOWS[p.vow.k].name}: ${VOWS[p.vow.k].far(p.vow).toLowerCase()}`), tag('Promise at risk', 'warn'))), btn('See the locker room', () => { O.state('roster').mode = 'room'; O.go('roster'); }, 'quiet'));
+}
 // staff to see to: empty posts, and in the summer contracts about to run out
 function posts(O, L) {
   const { s } = L, S = L.staff, none = S.empty(s.user), late = ['post', 'end', 'draft', 'opts'].includes(s.phase) ? KEYS.map(k => S.at(s.user, k)).filter(p => p && S.closing(p)) : []; if (!none.length && !late.length) return null;

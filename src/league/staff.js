@@ -58,8 +58,6 @@ export class Staff {
   guard(t) { return DO.def(this.gain(t, 'coach', 'def')); }
   edge(t, u) { return this.attack(t) - this.guard(u); }
   strange(t) { const c = this.at(t, 'coach'); return !!c && c.style !== this.L.s.teams[t].style; }
-  // on the floor: points of rating for shooting and for defending
-  floor(t) { return [this.attack(t), this.guard(t)].map(v => clamp(Math.round(v * 270), -2, 2)); }
   teach(t) { return clamp(DO.tell(this.gain(t, 'assistant', 'teach')) + DO.show(this.gain(t, 'coach', 'teach')), -.35, .35); }
   lead(t) { return DO.lead(this.gain(t, 'coach', 'lead')); }
   care(t) { return DO.care(this.gain(t, 'trainer', 'care')); }
