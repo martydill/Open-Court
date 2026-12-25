@@ -170,7 +170,7 @@ styles/               main.css for the game and its menus, league.css for league
 src/
   main.js             Entry point: loads everything and runs the frame loop
   app/                The program: match flow, HUD, input, the team and roster editor, league files, and what sounds and captions follow a play
-  render/             Stage, lights, baskets, players, benches, referees, markers and the picture itself
+  render/             Stage, lights, baskets, players, benches, referees, photographers, markers and the picture itself
   camera/             Camera angles and movement
   broadcast/          Replays, introductions, cutaways and on-screen graphics
   league/             League mode without a page: contracts, trades, simulation, draft, the calendar
@@ -183,7 +183,7 @@ src/
   game/               Rules, ball physics and AI; clubs, rosters, league files, and players' weights, builds and shoes
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
   characters/         Player and coach meshes, what men on the bench wear, and uniforms for referees and staff
-  venue/              Arena, baskets, bench chairs, the scorer's table, stairs and tunnels, practice gym and courtside fans
+  venue/              Arena, baskets, bench chairs, the scorer's table, stairs and tunnels, what lies about beside the court, practice gym and courtside fans
   art/                Canvas-painted logos, uniforms, courts and sponsors
 assets/
   data/               Motion clips, player geometry and face shapes
@@ -231,6 +231,8 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `src/characters/waist.js` fits the top of the shorts to the shirt when the mesh is loaded, and makes the two move together there, so the shirt stays tucked in on every build.
 - `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches and three trainers a side. A phone draws light figures from the crowd in place of the trainers. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
 - `src/animation/referees.js` decides where the three referees stand, when they run, which signals they give and who holds the ball while play is stopped. `animation/upright.js` turns that into a pose and `src/render/officials.js` draws them, with one of the staff standing by each bench. They only watch the game and have their own dice, so it plays out the same without them. `characters/uniform.js` makes their shirts and the staff's polos from one of the coach models.
+- `src/animation/press.js` decides what the people at the ends of the floor do: photographers sitting behind the baseline, a man with a television camera in each corner away from the benches, and four people with mops who wipe the lanes during timeouts and breaks. `src/render/press.js` draws them and what they hold; those at one end share their bodies and clothes with those at the other. A phone has fewer photographers and no mops. They have their own dice too, but a loose ball comes back off the photographers (`PRESS` in `game/court.js`).
+- `ROW.x` in `src/game/court.js` is how far from the middle the benches, the scorer's table and the front seats begin. The chairs, coaches, boards, stands and staff all go by it, so change that one number to move them; only the lettering on the apron (`art/court.js`) is placed on its own. Loose balls come back from it, so record the replays again afterwards. `venue/clutter.js` makes what lies about: cases, cables, the ball rack and the kit bags.
 - `src/venue/bowl.js` is the shape of the stands: the rings of seats, the lines the stairs run along and the two tunnels in the corners by the benches. `venue/stairs.js` builds the stairs, handrails, tunnels and their signs from it and says where the ushers stand, and `venue/arena.js` leaves those places free of seats. Every other stretch of the boards is a sponsor's, from the made-up companies in `src/art/sponsors.js`; each club has eight of them.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 - `src/debug/` is the animation viewer. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.

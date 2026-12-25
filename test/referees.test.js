@@ -1,10 +1,11 @@
 // The three referees: where they stand and run, that they keep out of everybody's way, what they do with the ball, and that the game doesn't notice them.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, RAIL, Referees } from '../src/animation/referees.js';
+import { BASE, LINE, RAIL, Referees } from '../src/animation/referees.js';
 import { hands, pose } from '../src/animation/upright.js';
 import { Rig } from '../src/animation/anim.js';
 import { CT, DT, game, lib } from './helpers.js';
+import { PRESS, ROW } from '../src/game/court.js';
 // plays a game with the referees watching it, as the program does; each(G, R) is called after every step
 function watch(o, sec, each = () => { }) { const G = game({ len: 180, tip: true, ...o }), R = new Referees(); for (let i = 0; i < sec * 60 && !G.over; i++) { G.step(DT); for (const e of G.ev) R.event(e.n, e, G); G.ev.length = 0; R.step(G, DT); each(G, R, i * DT); } return { G, R }; }
 const settle = (R, G, sec) => { for (let i = 0; i < sec * 60; i++) R.step(G, DT); };
@@ -12,13 +13,13 @@ const settle = (R, G, sec) => { for (let i = 0; i < sec * 60; i++) R.step(G, DT)
 function still(x, z, poss = 0) { const G = game(); G.phase = 'live'; G.poss = poss; G.p.forEach((p, i) => { p.x = -3 + i % 5 * 1.5; p.z = (poss ? -1 : 1) * (6 + (i > 4)); }); Object.assign(G.ball, { x, z, y: 1, own: G.p[poss * 5] }); return G; }
 
 describe('where they stand', () => {
-  test('one behind the baseline and one on each side, at the end that is attacked', () => { for (const poss of [0, 1]) { const d = poss ? -1 : 1, G = still(1, d * 7, poss), R = new Referees(); settle(R, G, 8); const L = R.men[R.lead], { trail, slot } = R; assert.ok(Math.abs(L.z - d * BASE) < .3, `${L.z}`); assert.ok(Math.abs(L.x) > 2.6 && Math.abs(L.x) < 6); for (const m of [trail, slot]) assert.ok(Math.abs(Math.abs(m.x) - RAIL) < .3); assert.ok(trail.x * slot.x < 0 && trail.x * L.x > 0); assert.ok(trail.z * d < slot.z * d && slot.z * d < 9.5); } });
+  test('one behind the baseline and one on each side, at the end that is attacked', () => { for (const poss of [0, 1]) { const d = poss ? -1 : 1, G = still(1, d * 7, poss), R = new Referees(); settle(R, G, 8); const L = R.men[R.lead], { trail, slot } = R; assert.ok(Math.abs(L.z - d * BASE) < .3, `${L.z}`); assert.ok(Math.abs(L.x) > 2.6 && Math.abs(L.x) < 6); for (const m of [trail, slot]) assert.ok(Math.abs(m.x - (m.x > 0 ? LINE : -RAIL)) < .3); assert.ok(trail.x * slot.x < 0 && trail.x * L.x > 0); assert.ok(trail.z * d < slot.z * d && slot.z * d < 9.5); } });
   test('the one behind the baseline goes over to the side the ball is on, and there is still one on each side', () => { const G = still(-4, 8), R = new Referees(); settle(R, G, 6); assert.ok(R.men[R.lead].x < 0); G.ball.x = 5; settle(R, G, 6); assert.ok(R.men[R.lead].x > 2.6); assert.ok(R.trail.x > 0 && R.slot.x < 0); });
   test('when the ball goes the other way, whoever trailed the play leads it', () => { const G = still(1, 7), R = new Referees(); settle(R, G, 6); const was = R.trail; G.poss = 1; G.ball.z = -7; settle(R, G, 6); assert.equal(R.men[R.lead], was); assert.ok(was.z < -CT.Z); });
 });
 
 describe('through whole games', () => {
-  const G = [1, 2, 3].map(seed => { const s = { inside: 0, live: 0, hit: 0, far: 0, fast: 0, out: 0, held: 0, loose: 0 }, was = [[], [], []]; watch({ seed }, 170, (G, R) => { R.men.forEach((m, i) => { assert.ok([m.x, m.z, m.yaw].every(Number.isFinite)); s.far = Math.max(s.far, Math.abs(m.x) - 8.6, Math.abs(m.z) - 15.9); if (was[i].length && !R.cut) s.fast = Math.max(s.fast, Math.hypot(m.vx, m.vz)); was[i] = [m.x, m.z]; if (G.phase === 'live') { s.live++; if (Math.abs(m.x) < CT.X - .6 && Math.abs(m.z) < CT.Z - .6) s.inside++; if (G.p.some(p => !p.off && Math.hypot(p.x - m.x, p.z - m.z) < .4)) s.hit++; } }); if (R.held(G) && !R.ball.toss) { s.held++; if (G.ball.own || G.phase !== 'dead' && !G.over) s.loose++; } }); return s; });
+  const G = [1, 2, 3].map(seed => { const s = { inside: 0, live: 0, hit: 0, far: 0, fast: 0, out: 0, held: 0, loose: 0 }, was = [[], [], []]; watch({ seed }, 170, (G, R) => { R.men.forEach((m, i) => { assert.ok([m.x, m.z, m.yaw].every(Number.isFinite)); s.far = Math.max(s.far, Math.abs(m.x) - ROW.x + .4, Math.abs(m.z) - PRESS.z + .15); if (was[i].length && !R.cut) s.fast = Math.max(s.fast, Math.hypot(m.vx, m.vz)); was[i] = [m.x, m.z]; if (G.phase === 'live') { s.live++; if (Math.abs(m.x) < CT.X - .6 && Math.abs(m.z) < CT.Z - .6) s.inside++; if (G.p.some(p => !p.off && Math.hypot(p.x - m.x, p.z - m.z) < .4)) s.hit++; } }); if (R.held(G) && !R.ball.toss) { s.held++; if (G.ball.own || G.phase !== 'dead' && !G.over) s.loose++; } }); return s; });
   test('they stay off the floor while the ball is in play, but for the one who throws it up', () => { for (const s of G) assert.ok(s.inside / s.live < .03, `${s.inside} of ${s.live}`); });
   test('nobody walks through them', () => { for (const s of G) assert.ok(s.hit / s.live < .004, `${s.hit} of ${s.live}`); });
   test('and they don’t walk into the seats, or run faster than a man can', () => { for (const s of G) { assert.ok(s.far <= 1e-9); assert.ok(s.fast < 8, `${s.fast}`); } });

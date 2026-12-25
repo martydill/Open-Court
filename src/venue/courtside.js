@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { bottle, cap, chairParts, merge, pad } from './chairs.js';
 import { buildFans, CREW, STAFF } from './fans.js';
 import { ROW } from '../game/court.js';
+import { HX } from './bowl.js';
 import { lin } from '../game/league.js';
-const PITCH = .62, SIDE = 9.98, END = 17.08; // from seat to seat, and from the middle of the court to the seats along the side and at the ends
-const LONG = 6.2, DEEP = .62, TOP = .74, DESK = 10.2, PLACES = 7; // the table: its length, depth and height, how far out the people behind it sit, and how many they are
+const PITCH = .62, SIDE = ROW.x + .68, END = 17.08; // from seat to seat, and from the middle of the court to the seats along the side and at the ends
+const LONG = 6.2, DEEP = .62, TOP = .74, DESK = ROW.x + .9, PLACES = 7; // the table: its length, depth and height, how far out the people behind it sit, and how many they are
 // Every seat as { x, z, yaw, part }, in metres from the middle of the court. part: which stretch of the row, for leaving out what the camera can't see
 export function places() {
   const out = []; for (let i = 0; i < 42; i++) { const z = (i - 20.5) * PITCH; if (Math.abs(Math.abs(z) - 4.65) > .35) out.push({ x: -SIDE, z, yaw: Math.PI / 2, part: z < -4.65 ? 0 : z < 4.65 ? 1 : 2 }); }
@@ -15,7 +16,7 @@ export const crew = () => Array.from({ length: PLACES }, (_, i) => ({ x: DESK, z
 // On a phone some of the bench's chairs, counted from half-way, have these light figures in them in place of the trainers of render/sideline.js
 export const HELPERS = [1, 7, 8, 9];
 // what somebody in the first row wears if he sits right behind a bench, with the staff and a few security men: x, z from the middle of the court, j: his seat. 0 for anybody else
-export const behindBench = (x, z, j) => x < 10.6 || Math.abs(z) < 3.4 || Math.abs(z) > 11.9 ? 0 : j % 4 === 3 ? CREW : STAFF[z > 0 ? 0 : 1];
+export const behindBench = (x, z, j) => x < HX - .02 || Math.abs(z) < 3.4 || Math.abs(z) > 11.9 ? 0 : j % 4 === 3 ? CREW : STAFF[z > 0 ? 0 : 1];
 const box = (w, h, d, x, y, z, turn = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (turn) g.rotateZ(turn); return g.translate(x, y, z); };
 // The table, facing the floor. ledM: makes the material of a lit board. Returns arrow(way): who gets the ball next, 1 for the team attacking the end with z above 0 and -1 for the other
 function buildTable(scene, zc, ledM, mat, rnd) {
@@ -37,7 +38,8 @@ export function buildCourtside(scene, zc, { team, fans, crowdU, ledM, shade, pla
   const at = (s, y = 0) => { o.position.set(s.x, y, s.z + zc); o.rotation.set(0, s.yaw, 0); o.updateMatrix(); return o.matrix; }, all = [...rows, ...desk]; for (let p = 0; p < 6; p++) { const l = all.filter(s => s.part === p); parts.forEach((q, k) => { const m = new THREE.InstancedMesh(q, looks[k], l.length); l.forEach((s, i) => { m.setMatrixAt(i, at(s)); if (!k) m.setColorAt(i, c.setRGB(r * .30 + .012, g * .30 + .012, b * .30 + .012)); }); m.castShadow = !plain; m.receiveShadow = true; scene.add(m); }); }
   for (const s of rows) if (rnd() < seated) people.push([s.x, .01, s.z + zc, s.yaw + (rnd() - .5) * .16, shade, s.part]); for (const s of desk) people.push([s.x, .01, s.z + zc, s.yaw + (rnd() - .5) * .10, shade * .9, s.part, CREW]);
   if (bench) for (const s of bench) if (HELPERS.includes(s.i)) people.push([s.x, .01, s.z + zc, s.yaw, shade * .9, 5, STAFF[s.e > 0 ? 0 : 1]]);
-  // drinks on the floor by the seats
+  // drinks on the floor by the seats: bottles, and paper cups under the chairs
   const mine = rows.filter(() => rnd() < .3), drink = [[bottle(), mat(.28, { transparent: true, opacity: .86, color: 0xb9c4cc })], [cap(), mat(.5, { color: 0xe8e8e8 })]].map(([q, m]) => { const k = new THREE.InstancedMesh(q, m, mine.length); scene.add(k); return k; }); mine.forEach(s => { const i = mine.indexOf(s), a = Math.sin(s.yaw), e = Math.cos(s.yaw), m = at({ x: s.x + a * .22 + e * .30, z: s.z + e * .22 - a * .30, yaw: rnd() * 6 }); for (const k of drink) k.setMatrixAt(i, m); });
+  const sips = rows.filter(s => !mine.includes(s) && rnd() < .45), tub = new THREE.CylinderGeometry(.045, .032, .13, 10), cups = new THREE.InstancedMesh(tub, mat(.7), sips.length); sips.forEach((s, i) => { const a = Math.sin(s.yaw), e = Math.cos(s.yaw), w = rnd() < .5 ? -1 : 1; cups.setMatrixAt(i, at({ x: s.x + a * .16 + e * .26 * w, z: s.z + e * .16 - a * .26 * w, yaw: 0 }, .065)); if (rnd() < .5) c.setRGB(.60, .59, .56); else c.setRGB(.42, .025, .025); cups.setColorAt(i, c); }); scene.add(cups);
   return { arrow, fans: fans ? buildFans(scene, fans, people, crowdU, rnd) : null };
 }

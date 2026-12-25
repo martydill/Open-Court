@@ -8,8 +8,10 @@ import { canvas, ctex } from '../art/canvas.js';
 import { buildHoop } from './hoop.js';
 import { buildChairs } from './chairs.js';
 import { behindBench, buildCourtside } from './courtside.js';
-import { cutRows, edge, seatAt } from './bowl.js';
+import { cutRows, edge, HX, HZ, seatAt } from './bowl.js';
 import { buildStairs, ushers } from './stairs.js';
+import { buildClutter } from './clutter.js';
+import { CUSHION, Press } from '../animation/press.js';
 import { paintSponsor, sponsorsOf } from '../art/sponsors.js';
 import { lum, lin } from '../game/league.js';
 import { dice } from '../math.js';
@@ -28,7 +30,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 42), floorM); floor.rotation.x = -Math.PI / 2; floor.position.z = zc; floor.receiveShadow = true; world.add(floor); out.floor = floor;
 
   // ---- bowl: rounded-rectangle rings extruded into rows
-  const hx = 7.62 + 3.0, hz = 14.325 + 3.4;
+  const hx = HX, hz = HZ;
   const ring = (d, n) => { const r = 2.2 + d, X = hx + d, Z = hz + d, sx = X - r, sz = Z - r, q = Math.PI * r / 2, L = 4 * (sx + sz) + 4 * q, P = []; for (let i = 0; i < n; i++) { let s = i / n * L, x, z, nx, nz; const segs = [[2 * sz, 0], [q, 1], [2 * sx, 2], [q, 3], [2 * sz, 4], [q, 5], [2 * sx, 6], [q, 7]]; let k = 0; while (s > segs[k][0] && k < 7) { s -= segs[k][0]; k++; } const a = s / r;
       if (k == 0) { x = X; z = -sz + s; nx = 1; nz = 0; } else if (k == 1) { nx = Math.cos(a); nz = Math.sin(a); x = sx + r * nx; z = sz + r * nz; } else if (k == 2) { x = sx - s; z = Z; nx = 0; nz = 1; } else if (k == 3) { nx = -Math.sin(a); nz = Math.cos(a); x = -sx + r * nx; z = sz + r * nz; } else if (k == 4) { x = -X; z = sz - s; nx = -1; nz = 0; } else if (k == 5) { nx = -Math.cos(a); nz = -Math.sin(a); x = -sx + r * nx; z = -sz + r * nz; } else if (k == 6) { x = -sx + s; z = -Z; nx = 0; nz = -1; } else { nx = Math.sin(a); nz = -Math.cos(a); x = sx + r * nx; z = -sz + r * nz; } P.push([x, z + zc, nx, nz]); } return [P, L]; };
   const rows = [], shape = A0.shape, deck = (n, d0, y0, dd, dy, u, curve = .004) => { for (let i = 0; i < n; i++) rows.push({ d: d0 + i * dd, y: y0 + i * dy + i * i * curve, u }); return rows[rows.length - 1]; }; let top, cut;
@@ -75,7 +77,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const band = (d, y0, y1, k, sc, map, gaps) => { const P = edge(d), p = [], u = [], ix = []; P.forEach((q, i) => { const n = P[(i + 1) % P.length]; if (gaps && q[3]) return; const o = p.length / 3; p.push(q[0], y0, q[1] + zc, n[0], y0, n[1] + zc, n[0], y1, n[1] + zc, q[0], y1, q[1] + zc); const a = q[2] / P.around, b = (n[2] || P.around) / P.around; u.push(a, 0, b, 0, b, 1, a, 1); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); scene.add(new THREE.Mesh(g, ledM(k, sc, map))); };
   band(-.05, .06, .86, 1.15, 3, led, true); if (up) { if (shape === 'club') band(up.d - .56, up.y - .5, up.y + .7, 1.9, 3, high); else band(up.d - .56, up.y - 1.6 * (shape === 'steep' ? .95 : 1.6), up.y - .1 - (shape === 'steep' ? .35 : .9), 1.9, 3, high); } else band(last.d + .74, last.y + 1.2, last.y + 2.6, 1.7, 3, high);
   // ---- the scorer's table and the seats on the floor
-  const { arrow, fans: guests } = buildCourtside(scene, zc, { team, fans: tex.fans, crowdU, ledM, shade: 2.2, plain: phone, bench: phone && out.bench.seats }, dice(59)); out.arrow = arrow; out.guests = guests;
+  const { arrow, fans: guests } = buildCourtside(scene, zc, { team, fans: tex.fans, crowdU, ledM, shade: 2.2, plain: phone, bench: phone && out.bench.seats }, dice(59)); out.arrow = arrow; out.guests = guests; buildClutter(scene, zc, { team, away, sits: new Press(phone).men.filter(m => m.kind === 'photo'), cushion: CUSHION, plain: phone }, dice(83));
 
   // ---- roof, truss and the lighting rig
   const fixtures = [], trussG = [], H = 17.5, box = (w, h, d, x, y, z, into = trussG, ry = 0, rz = 0) => { const b = new THREE.BoxGeometry(w, h, d); if (rz) b.rotateZ(rz); if (ry) b.rotateY(ry); b.translate(x, y, z); into.push(b); };

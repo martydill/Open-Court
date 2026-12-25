@@ -5,8 +5,9 @@ const GRIP = [.142, .085], sign = i => i ? -1 : 1, unit = v => { const l = Math.
 // how much of a signal shows at time t of it
 const shown = s => s.t < 0 ? 0 : sm(0, .22, s.t) * (1 - sm(s.len - .3, s.len, s.t));
 /* Both hands, for rig.update. m: { x, z, yaw, pose, sig: { n, t, len, way } } as in referees.js; ball: where the ball in his hands is, or null; hip: 0 to 1, how far it is from both hands to one hip, his right;
-   up: he holds an arm up for as long as this lasts */
-export function hands(rig, m, { ball = null, hip = 0, up = false } = {}) {
+   up: he holds an arm up for as long as this lasts; tool(c, i): where hand i goes if he has something to work with, c being the places of idles.js */
+export function hands(rig, m, { ball = null, hip = 0, up = false, tool = null } = {}) {
+  if (tool) { const at = places(rig, m); return [0, 1].map(i => { const h = tool(at, i); return h && { w: 1, rate: 16, ...h }; }); }
   const c = Math.cos(m.yaw), s = Math.sin(m.yaw), W = (l, y, f) => [m.x + c * l + s * f, y, m.z - s * l + c * f], dv = (l, y, f) => [c * l + s * f, y, -s * l + c * f], H = [null, null], g = m.sig, k = g ? shown(g) : 0, high = (i, w) => { H[i] = { p: W(sign(i) * .20, 1.93, .06), f: dv(sign(i) * .04, 1, .05), n: dv(0, -.05, 1), w, pole: [.7, -.2, -.1], rate: 11 }; };
   if (ball) {
     for (const i of [0, 1]) { const q = sign(i), lone = i ? 0 : hip, n = unit(dv(-q * (i ? 1 - hip * .1 : 1), .25 * (1 - hip) + .3 * hip * i, .05)), f = unit(dv(i ? -hip * -.15 : 0, .10 - .80 * hip * i, 1 - .3 * hip * i)); H[i] = { p: ball.map((v, j) => v - n[j] * GRIP[0] - f[j] * GRIP[1]), f, n, on: GRIP, w: 1 - lone, pole: [.6, -.5 + .3 * hip * i, -.35 - .4 * hip * i], rate: 14 }; } return H;
