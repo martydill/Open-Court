@@ -32,6 +32,7 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 | Pass; switch player on defense | E or K | A |
 | Dribble move; steal on defense | Q or L | B |
 | Call for a screen; post up near the basket; choose how to cover screens on defense | F or I | LB |
+| Call a play | R or U | LT |
 | Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
@@ -66,9 +67,22 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
   - *Hedge*: the big man jumps out at the ball until his teammate has caught up. The man with the ball gets the least room, but there is less in the way if he gets past.
   - *Our style*: the players decide each time, and never trade your own man.
 - **Match-ups**: who guards each opponent, and how closely. *Tight* takes away his shot and makes him easier to drive past, and that defender helps less. *Give room* does the opposite, so it suits somebody who can't shoot. How closely doesn't change how you move your own player. Orders about somebody who sits down wait until he comes back.
-- **Next play for**: the ball goes to him, he is the one you control, and a teammate comes to screen for him. It lasts for one trip down the floor.
+- **Next play**: opens the playbook, with a drawing of each play. Choose one, and whom it is for, or leave that to your team. Without a play, the man you choose gets the ball and a teammate comes to screen for him. It lasts for one trip down the floor.
 
 The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie. Except on Rookie he also puts a better defender on whoever is hurting his team, guards a shooter tight, and gives room to those who can't shoot. If hardly any of the five on the floor can, or their threes haven't been falling, he may go to the zone, and the game tells you when he does.
+
+**Set plays** can be called during play too. Press Play (R, the left trigger or the button on a touch screen) for the one you ran last, and again for the next one. It starts a moment later, once you have the ball in front of the defense. A yellow ring shows where to take the ball, the line above your player says what to do, and Pass finds the man the play is for. Press Play again to call it off, or just do something else. There are six:
+
+| Play | What happens |
+| --- | --- |
+| Pick and pop | A big man who can shoot screens for the ball, then steps out for a three |
+| Off a screen | A shooter runs off a screen near the basket and out to the wing |
+| Give and go | You throw it in to a big man, cut past him, and get it back at the rim |
+| Post up | Your strongest scorer gets the ball with his back to the basket |
+| Back-door lob | A screen behind his man sends a high jumper to the rim for an alley-oop |
+| Beat the zone | The ball goes to the wing and into the middle, then out to whoever a zone left alone |
+
+The man guarding the screener may see a play coming and leave his own man to stop it, so look for the one he left. Clever defenders do that more often, and everybody does if you keep calling the same play. The computer's teams run these plays too, the ones that suit their players and some coaches more than others.
 
 While you are on defense, the ring on the floor shows the man you are guarding.
 

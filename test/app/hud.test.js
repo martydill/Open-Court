@@ -2,12 +2,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, clearPage } from '../page.js';
-import { empty, game, put, run } from '../helpers.js';
+import { empty, game, put, run, until } from '../helpers.js';
 const { Hud } = await import('../../src/app/hud.js');
 
 // board: what the building's screens were last told, and how often the big one was painted. marks: the ring under him, the arrow over him and the man a pass would find
 function show(G, { demo = false, playing = true, host = 0 } = {}) {
-  clearPage(); const board = { painted: 0 }, marks = {}, app = { G, demo, playing, host, time: 0, markers: { over: (p, on) => { marks.over = on; }, under: (p, on, e, low) => { Object.assign(marks, { energy: e, low }); }, aim: p => { marks.mate = p; } }, stage: { project: () => [500, 300, true], arena: { clock: (...a) => { board.clock = a; }, board: (...a) => { board.painted++; board.big = a; }, arrow: way => { board.arrow = way; } } } }; app.hud = new Hud(app); app.hud.update(); return { app, G, hud: app.hud, board, marks, again() { app.hud.update(); } };
+  clearPage(); const board = { painted: 0 }, marks = {}, app = { G, demo, playing, host, time: 0, markers: { over: (p, on) => { marks.over = on; }, under: (p, on, e, low) => { Object.assign(marks, { energy: e, low }); }, aim: p => { marks.mate = p; }, place: q => { marks.goal = q; } }, stage: { project: () => [500, 300, true], arena: { clock: (...a) => { board.clock = a; }, board: (...a) => { board.painted++; board.big = a; }, arrow: way => { board.arrow = way; } } } }; app.hud = new Hud(app); app.hud.update(); return { app, G, hud: app.hud, board, marks, again() { app.hud.update(); } };
 }
 const text = id => el(id).textContent, words = () => ['bS', 'bP', 'bM'].map(id => el(id).firstChild.textContent);
 const mine = (o = {}) => { const G = empty({ user: true, ...o }), p = put(G.p[0], 0, 4); G.poss = 0; G.phase = 'live'; G.give(p, 'drib'); return G; };
@@ -63,3 +63,9 @@ describe('the meter', () => {
 });
 
 test('practice counts makes, threes and the streak', () => { const G = game({ user: true, solo: true }), { board, again } = show(G); assert.deepEqual(['pm', 'pp', 'pt', 'ps'].map(text), ['0/0', '0%', '0/0', '0']); Object.assign(G.practice.stats, { a: 3, m: 2, ta: 2, tm: 1, streak: 2 }); again(); assert.deepEqual(['pm', 'pp', 'pt', 'ps'].map(text), ['2/3', '67%', '1/2', '2']); assert.deepEqual(board.clock, ['2', 'STREAK']); });
+
+describe('a set play', () => {
+  const called = () => { const G = game({ user: true, seed: 5, len: 600 }); G.setup(0, 'top'); G.p[0].x = 3; G.plays.last = 'pin'; G.controls.press('play'); return G; };
+  test('marks where to take the ball and says what to do, and the button calls it off', () => { const G = called(); let s = show(G); assert.equal(el('bL').textContent, 'Play'); assert.ok(!el('bL').hidden); assert.equal(s.marks.goal, null); until(G, G => G.plays.cur, 3); s = show(G); assert.deepEqual(s.marks.goal, G.plays.spot); assert.equal(el('ib').textContent, 'Take the ball to the marked place'); assert.equal(el('bL').textContent, 'Call off'); G.controls.press('play'); s = show(G); assert.equal(s.marks.goal, null); assert.equal(el('ib').textContent, ''); assert.equal(el('bL').textContent, 'Play'); });
+  test('has no button on defense or in practice', () => { const G = called(); G.give(G.p[5], 'drib'); const { marks } = show(G); assert.ok(el('bL').hidden); assert.equal(marks.goal, null); show(game({ user: true, solo: true })); assert.ok(el('bL').hidden); });
+});

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { game, empty, put, run, until, names, HOOP, DT, dist } from '../helpers.js';
 
 // the user's team, or the computer's, with the ball out front and everybody in his place
-const start = (o = {}) => { const G = game(o); run(G, .5); G.ev.length = 0; return G; };
+const start = (o = {}) => { const G = game(o); G.plays.choose = () => { }; run(G, .5); // no set plays: they have tests of their own
+  G.ev.length = 0; return G; };
 const mine = (o = {}) => { const G = game({ user: true, ...o }); run(G, .5); G.ev.length = 0; return G; };
 
 describe('timeouts', () => {
@@ -69,5 +70,5 @@ describe("the computer's coach", () => {
   test('a basket at the other end ends the run', () => { const G = mine(), C = G.coaching; G.score[0] = 7; C.step(); G.score[1] = 2; C.step(); G.score[0] = 9; C.step(); assert.deepEqual(C.runs, [2, 0]); });
   test('behind at the end, he moves the ball up; ahead, he plays on', () => { for (const [score, want] of [[[10, 8], 1], [[8, 10], null]]) { const G = mine(); G.per = 4; G.clock = 14; G.score = score; G.coaching.seen = score.slice(); const p = put(G.p[5], 0, 10); G.give(p, 'hold'); run(G, .8); assert.equal(G.coaching.now, want); if (want) assert.ok(G.next.s.z < 0); } });
   test('sends two men at whoever is scoring everything, except on Rookie', () => { for (const [diff, guard] of [['Pro', 'star'], ['Rookie', '']]) { const G = mine({ diff }); G.p[0].st.pts = 12; G.score[0] = 14; G.coaching.adjust(1); assert.equal(G.coaching.calls[1].guard, guard); } });
-  test('never speaks for the user', () => { const G = mine(), C = G.coaching; G.score[1] = 12; C.seen = [0, 12]; C.runs = [0, 12]; G.dead('Out of bounds', 0); run(G, 1.3); assert.equal(C.now, null); G.per = 4; C.step(); assert.deepEqual(C.calls[0], { pace: '', guard: '', on: null, play: null }); });
+  test('never speaks for the user', () => { const G = mine(), C = G.coaching; G.score[1] = 12; C.seen = [0, 12]; C.runs = [0, 12]; G.dead('Out of bounds', 0); run(G, 1.3); assert.equal(C.now, null); G.per = 4; C.step(); assert.deepEqual(C.calls[0], { pace: '', guard: '', on: null, play: null, set: '' }); });
 });

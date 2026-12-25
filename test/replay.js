@@ -7,7 +7,7 @@ const club = nick => TEAMS.find(t => t.nick === nick);
 export const REPLAYS = {
   'computer game': { opts: { seed: 5, len: 60 } },
   'three minutes with substitutions': { opts: { seed: 11, len: 180, diff: 'All-Star', teams: [club('Scorpions'), club('Orcas')] } },
-  'overtime': { opts: { seed: 2, len: 60, diff: 'Rookie', tip: true } }, // with jump balls; when recording again, check that this seed still ends level after regulation
+  'overtime': { opts: { seed: 1, len: 60, diff: 'Rookie', tip: true } }, // with jump balls; when recording again, check that this seed still ends level after regulation
   'user game': { opts: { seed: 8, len: 60, user: true, teams: [club('Couriers'), club('Goats')] }, play: hands },
   'practice': { opts: { seed: 3, user: true, solo: true }, play: hands, seconds: 45 }
 };
@@ -19,7 +19,7 @@ function hands() {
     if (held && --held === 0) G.controls.release('shoot');
     if (i % 15) return; const c = G.ctrl, own = G.ball.own === c, tx = own ? 0 : G.ball.x, tz = own ? G.hoop(0) : G.ball.z, l = Math.hypot(tx - c.x, tz - c.z) || 1;
     G.controls.stick = { x: (tx - c.x) / l * .8 + (r() - .5) * 1.2, z: (tz - c.z) / l * .8 + (r() - .5) * 1.2, sprint: r() < .5 };
-    const k = r(); if (G.phase === 'ft' ? k < .6 : k < .16) { G.controls.press('shoot'); held = 28 + Math.floor(r() * 12); } else if (k < .26) G.controls.press('pass'); else if (k < .42) G.controls.press('move'); else if (k < .46) G.controls.press('screen');
+    const k = r(); if (G.phase === 'ft' ? k < .6 : k < .16) { G.controls.press('shoot'); held = 28 + Math.floor(r() * 12); } else if (k < .26) G.controls.press('pass'); else if (k < .42) G.controls.press('move'); else if (k < .46) G.controls.press('screen'); else if (k < .49) G.controls.press('play');
   };
 }
 

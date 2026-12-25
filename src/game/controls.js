@@ -14,7 +14,7 @@ export class Controls {
   showMeter() { const G = this.G, h = this.hold, p = G.ctrl; if (h) this.meter = { t: h.t, v: clamp(h.t / .576, 0, 1.3), w: .032 * G.D.win * zone(p, h) * (1 - .35 * G.fatigue.tired(p)) / .576, w2: .08 * G.D.win / .576, p }; }
   // --------------------------------------------------------------- buttons
   press(b) {
-    const G = this.G, c = G.ctrl, own = G.ball.own === c; if (G.coaching.now != null) { G.coaching.skip(); return; } if (b === 'shoot') this.held = true; if (G.phase === 'tip') { if (b === 'shoot') G.jumpBall.jump(c); return; } if (G.phase === 'ft') { if (b === 'shoot') this.freeThrow(); return; } if (G.o.solo && b === 'pass') { if (!own) G.practice.ballBack(); else if (!c.act) G.practice.nextSpot(); return; }
+    const G = this.G, c = G.ctrl, own = G.ball.own === c; if (G.coaching.now != null) { G.coaching.skip(); return; } if (b === 'play') { if (G.phase !== 'end') G.plays.press(); return; } if (b === 'shoot') this.held = true; if (G.phase === 'tip') { if (b === 'shoot') G.jumpBall.jump(c); return; } if (G.phase === 'ft') { if (b === 'shoot') this.freeThrow(); return; } if (G.o.solo && b === 'pass') { if (!own) G.practice.ballBack(); else if (!c.act) G.practice.nextSpot(); return; }
     if (!G.playing || !c || c.stun > 0 || b === 'pass' && G.inbounds.callFor(null)) return; if (own) this.attack(b, c); else this.defend(b, c);
   }
   freeThrow() { const G = this.G, { p, t } = G.freeThrows.cur; if (G.mine(p) && G.ball.own === p && !p.act && t > .3) { G.freeThrows.shoot(p); this.hold = p.act; } }
