@@ -68,7 +68,7 @@ export class App {
   // a slow frame is played as several short steps
   eachStep(dt, fn) { if (!(dt > 0)) return; const n = Math.ceil(dt / STEP); for (let i = 0; i < n; i++) fn(dt / n); }
   film(dt) { const { G, director, demo } = this; if (demo) director.drift(dt); else if (G.over && (this.finale || !this.reactions.waiting)) { const { team, p } = playerOfTheGame(G); director.winner(p || G.p[team * 5], dt); } else { if (director.snap) director.cam.roll = 0; director.play(dt); this.cutaway.step(dt); } }
-  sync() { this.squad.sync(); this.ball.follow(this.G.ball); }
+  sync() { this.squad.sync(); this.ball.follow(this.G.ball); this.ball.mesh.visible = !this.G.jumpBall.waiting; }
   draw(dt) {
     const { stage, squad, ball, markers, director: { cam }, picture, reactions: { hype }, time } = this, again = !!this.replay.now; if (!again) squad.shade(ball); this.director.apply(time, dt); stage.view(cam, again ? 0 : .5); squad.view(stage.camera, cam.fov, dt); crowd(hype); stage.stir(hype, time); ball.faceTo(stage.camera);
     const far = picture.quality.mirror > 2 || !again && cam.p.distanceTo(cam.t) > 6; picture.draw(cam, time, fn => markers.without(() => far ? squad.bald(fn) : fn()));

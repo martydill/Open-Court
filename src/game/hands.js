@@ -12,7 +12,7 @@ export class Hands {
   place(f) {
     const G = this.G, { p, a, near, ball: b } = f, h = b.own;
     if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (b.st === 'hold' || b.st === 'pact') this.holding(f); else if (a) this.shooting(f); }
-    else if (a && (a.name === 'pass' || a.out != null)) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.both) this.rebounding(f);
+    else if (a && (a.name === 'pass' || a.out != null)) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && (a.both || a.one != null)) this.rebounding(f);
     else if (!a && !p.emo && b.st === 'pass' && b.pass.to === p && near < 4.5) this.catching(f); else if (!a && p.rt > 0 && h) this.swiping(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
     if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !p.emo && p.rt <= 0 && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
   }
@@ -70,10 +70,10 @@ export class Hands {
     }
   }
   // --------------------------------------------------------------- without the ball
-  // straight up, and to the ball once it is near: to catch it, or to tip it back
+  // straight up, and to the ball once it is near: to catch it, or to tip it back. Only one hand (a.one) for a jump ball or a late swat, with its fingertips
   rebounding({ p, a, W, dv, H, F, ball: b }) {
     const k = sm(.08, .36, a.t) * (1 - sm(.62, .90, a.t)), up = (1.44 + .62) * p.s + airY(a), m = W(0, up, .24), to = b.st === 'free' && !b.own ? 1 - sm(.55, 1.15, Math.hypot(b.x - m[0], b.y - m[1], b.z - m[2])) : 0, side = dv(1, 0, 0);
-    for (const i of BOTH) { const g = sign(i), q = W(g * .16, up, .24), at = [b.x + side[0] * g * .12, b.y - .12, b.z + side[2] * g * .12]; H[i] = { p: q.map((v, j) => mix(v, at[j], to)), f: dv(0, 1, .1), n: dv(-g * .5, .1, .85), w: Math.max(k, to * sm(.08, .2, a.t) * (1 - sm(.7, .9, a.t))), pole: [.4, -.2, .5], rate: 20 + 25 * to }; F[i] = 1; }
+    for (const i of a.one != null ? [a.one] : BOTH) { const g = a.one != null ? 0 : sign(i), q = W(sign(i) * .16, up, .24), at = [b.x + side[0] * g * .12, b.y - (g ? .12 : .24), b.z + side[2] * g * .12]; H[i] = { p: q.map((v, j) => mix(v, at[j], to)), f: dv(0, 1, .1), n: dv(-g * .5, .1, .85), w: Math.max(k, to * sm(.08, .2, a.t) * (1 - sm(.7, .9, a.t))), pole: [.4, -.2, .5], rate: 20 + 25 * to }; F[i] = 1; }
   }
   catching({ p, c, s, dv, near, H, F, ball: b }) { const x = b.x - p.x, z = b.z - p.z, l = hyp(x, z) || 1; for (const i of BOTH) { const g = sign(i); H[i] = { p: [p.x + x / l * .48 + c * g * .14, 1.30 * p.s, p.z + z / l * .48 - s * g * .14], f: dv(-g * .05, .75, .65), n: dv(-g * .45, -.1, .9), w: sm(4.5, 2.5, near), pole: [.55, -.5, 0], rate: 12 }; F[i] = 1; } }
   swiping({ p, vl, dv, H, ball: b }) { const i = vl > 0 ? 0 : 1, k = Math.sin(clamp(1 - p.rt / .38, 0, 1) * Math.PI), dx = b.x - p.x, dz = b.z - p.z, l = Math.max(.3, hyp(dx, dz)), r = Math.min(l, .78); H[i] = { p: [p.x + dx / l * r, clamp(b.y, .7, 1.25), p.z + dz / l * r], f: [dx / l, -.15, dz / l], n: dv(i ? .7 : -.7, .5, .2), w: k, pole: [.5, -.4, -.1], rate: 26 }; }

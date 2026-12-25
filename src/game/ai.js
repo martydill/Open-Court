@@ -19,7 +19,7 @@ export class AI {
   meet(p) { const b = this.G.ball, T = Math.max(.01, b.pass.T - b.pass.t), x = b.x + b.vx * T, z = b.z + b.vz * T; return this.go(p, x, z, { slow: .5, stop: .1, sprint: hyp(x - p.x, z - p.z) > 1.5, face: [b.x, b.z] }); }
   // nobody has it: the closest few go after it, the rest take their places
   loose(p, dt, user) {
-    const G = this.G, b = G.ball, t = p.team, made = G.phase === 'made', L = this.land(), miss = b.shot && !b.shot.done, d = hyp(L.x - p.x, L.z - p.z); if (made && t !== G.poss) return G.defense.think(p, null);
+    const G = this.G, b = G.ball, t = p.team, made = G.phase === 'made', late = G.goaltending.late; if (late && late.q === p) return this.go(p, late.x, late.z, { slow: .5, stop: .25, face: [b.x, b.z] }); const L = this.land(), miss = b.shot && !b.shot.done, d = hyp(L.x - p.x, L.z - p.z); if (made && t !== G.poss) return G.defense.think(p, null);
     const ahead = this.ahead(p, L, d), few = miss ? (t === b.shot.team ? 2 + (G.C[t][3] > .45) - (G.C[t][3] < -.35) : 3) : 2; if (ahead < few && !(miss && b.vy > 0 && b.t < .45)) {
       if (b.shot && !p.act && d < 1.0 && p.jc <= 0 && b.y > 2.35 && b.y < 3.5 && b.vy < 0 && b.t > .5 && G.rnd() < dt * 9 * (p.a.reb / 65) && !user) G.defense.jump(p); return this.go(p, L.x * (ahead === 0 ? 1 : .9), L.z, { sprint: d > 1.4, slow: .7, face: d < 2.6 ? [b.x, b.z] : null, stop: .12 });
     }
