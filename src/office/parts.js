@@ -35,6 +35,10 @@ export function table(cols, rows, { by = null, state = {}, row = null, label = '
     box.replaceChildren(h('table', { 'aria-label': label }, h('thead', null, h('tr', null, cols.map((k, i) => h('th', { class: `${k.n ? 'n ' : ''}${k.w || ''}`, scope: 'col', 'aria-sort': i === state.by ? state.up ? 'ascending' : 'descending' : null }, k.v ? h('button', { type: 'button', title: k.tip || null, onclick: () => { state.up = state.by === i ? !state.up : false; state.by = i; draw(); } }, k.t) : k.t)))), h('tbody', null, list.map((r, i) => { const e = h('tr', row ? row(r, i) : null, cols.map(k => { const v = k.c ? k.c(r, i) : k.v(r); return h('td', { class: `${k.n ? 'n ' : ''}${k.w || ''}` }, typeof v === 'number' ? String(v) : v); })); return e; }))));
   }; if (at != null) state.by = at; draw(); return box;
 }
+// A man's picture in a club's home shirt. His number stands in until it has been taken
+export function portrait(app, p, team, px) {
+  const e = h('span', { class: 'face', style: `width:${px}px;height:${px}px`, 'aria-hidden': 'true', ...tint(team) }, h('em', { style: `font-size:${px * .42}px` }, p.num)), put = url => { e.replaceChildren(h('img', { src: url, alt: '' })); }; put.wanted = () => e.isConnected; const had = app.portraits.get(p, team, put); if (had) put(had); return e;
+}
 // what is wrong with a man, in a word
 export const hurt = p => p.inj && tag(p.inj.dtd ? p.inj.play ? 'Playing hurt' : 'Day to day' : `Out ${p.inj.days > 13 ? Math.round(p.inj.days / 7) + ' wk' : Math.ceil(p.inj.days) + ' d'}`, p.inj.days > DTD ? 'bad' : 'warn');
 export const place = p => POS[p.pos];

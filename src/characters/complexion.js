@@ -1,9 +1,9 @@
-// What a man's own skin is like, on top of the bumps of the head he shares with others: pores, lines, pits and scars. Always the same for the same man, whichever club he plays for.
+// What a man's own skin is like, on top of the bumps of the head he shares with others: pores, lines, pits and scars. Always the same for the same man, whichever club he plays for. look.who: the name he had before the user gave him another.
 import { clamp } from '../math.js';
 const SCARS = [[.15, .60, 1.2, .034], [.21, .40, .5, .050], [.05, .165, .2, .036], [.09, .71, -.5, .044], [.15, .36, -.9, .036]]; // through an eyebrow, on a cheekbone, the chin, the forehead and the cheek: x, y, slant, length
 // Every amount is about 0 to 1 unless it says otherwise. The shader that presses them into the skin is SKIN_FRAG in shaders.js.
 export function complexion(p) {
-  let z = 17; for (const c of `${p.first} ${p.name}`) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647, some = (k, lo = .35) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }; r(); r();
+  let z = 17; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647, some = (k, lo = .35) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }; r(); r();
   const wear = r() ** 1.5, line = k => clamp(wear * .75 + r() * .55 - k, 0, 1); // the lines of a face come together
   const skin = {
     seed: r() * 90, // moves every pattern along

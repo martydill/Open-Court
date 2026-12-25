@@ -27,6 +27,10 @@ export function measure(p) {
   const like = LIKELY[p.arch] || {}, odds = Object.entries(TYPES).map(([k, t]) => [k, t.odds[p.pos] * (like[k] ?? 1)]); let u = r() * odds.reduce((a, o) => a + o[1], 0), type = 'Athletic'; for (const [k, w] of odds) { if (u < w) { type = k; break; } u -= w; }
   const t = TYPES[type], fat = clamp(t.fat + n() * .02, .055, .21), lean = LEAN[p.pos] + t.lean + n() * .7, h = metres(p.s); return { type, fat: +fat.toFixed(3), frame: +clamp(n() * 1.8, -1, 1).toFixed(2), lb: Math.round(lean / (1 - fat) * h * h * LB) };
 }
+// The weight that goes with a body type at his height and position, and the least and most a man of that height can weigh and still look like a man
+export const typical = (p, type) => { const t = TYPES[type]; return Math.round((LEAN[p.pos] + t.lean) / (1 - t.fat) * metres(p.s) ** 2 * LB); };
+export const heft = s => [20, 31].map(q => Math.round(q * metres(s) ** 2 * LB));
+export const scale = tall => +((tall + 1) / 78.8).toFixed(4); // the other way round from inches()
 // Lean and fat mass in kilograms per square metre of height
 export const mass = (s, { lb, fat }) => { const q = lb / LB / metres(s) ** 2; return { lean: q * (1 - fat), fat: q * fat }; };
 // What a body weighs, in pounds, from the size of its parts
@@ -64,4 +68,4 @@ export function figure(b, f, s, lb) {
 // A new body for a man in a league saved when bodies were worked out differently, from what doesn't change: his bones, height, weight and name.
 // Raise BODIES when they are again. Nobody's arms are longer than LONGEST.
 export const BODIES = 3, LONGEST = .995;
-export function remake(p) { const { b, w = measure(p) } = p.look; return figure(physique(p.s, w, { leg: b.leg, arm: Math.min(b.arm, LONGEST), hd: b.hd }), frame(p.first + p.name), p.s, w.lb); }
+export function remake(p) { const { b, w = measure(p) } = p.look; return figure(physique(p.s, w, { leg: b.leg, arm: Math.min(b.arm, LONGEST), hd: b.hd }), frame((p.look.who || [p.first, p.name]).join('')), p.s, w.lb); }
