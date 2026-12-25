@@ -25,10 +25,12 @@ export const LOTTERY = [140, 140, 140, 125, 105, 90, 75, 60, 45, 30, 20, 15, 10,
 // --------------------------------------------------------------- the calendar: day 0 is opening night, a Tuesday in late October
 const DAY = 864e5, utc = (y, m, d) => Date.UTC(y, m, d);
 export const DAYS = 174, DEADLINE = 107, TRADEABLE = 56, STARS = 115, BREAK = 6, PLAYIN = 175, PLAYOFFS = 179;
+// Camp opens CAMP days before the season, with preseason games on these days and the ones after them. The League Cup has five Fridays and three nights with nothing else on
+export const CAMP = 20, PRESEASON = [-15, -12, -9, -6], CUP = { nights: [10, 17, 24, 31, 38], quarters: 49, semis: 53, final: 56 };
 export function opening(season) { let t = utc(season, 9, 19); while (new Date(t).getUTCDay() !== 2) t += DAY; return t; }
-// phase: where the league is in its year. day counts within the season, and from 1 July in free agency.
+// phase: where the league is in its year. day counts within the season, back from it in camp, and from 1 July in free agency.
 export function dateOf({ season, phase, day }) {
-  return phase === 'pre' ? utc(season, 9, 12) : phase === 'end' ? utc(season + 1, 5, 21) : phase === 'draft' ? utc(season + 1, 5, 25) : phase === 'opts' ? utc(season + 1, 5, 29) : phase === 'fa' ? utc(season, 6, 1 + day) : opening(season) + day * DAY;
+  return phase === 'pre' && day >= 0 ? utc(season, 9, 12) : phase === 'end' ? utc(season + 1, 5, 21) : phase === 'draft' ? utc(season + 1, 5, 25) : phase === 'opts' ? utc(season + 1, 5, 29) : phase === 'fa' ? utc(season, 6, 1 + day) : opening(season) + day * DAY;
 }
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), WEEK = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ');
 export const dayText = t => { const d = new Date(t); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };

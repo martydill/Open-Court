@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { empty, put, run, HOOP, DT, rolls } from './helpers.js';
+import { empty, game, put, run, HOOP, DT, rolls } from './helpers.js';
 
 const ctx = (G, p, sp = 0) => G.acting.context(p, sp, G.acting.nearest(p)[0]);
 
@@ -67,4 +67,10 @@ describe('gestures', () => {
     }
   });
   test('acting has its own dice, so looks never change results', () => { const G = empty(); let used = 0; G.rnd = () => { used++; return .5; }; for (const p of G.p) G.acting.update(p, DT); assert.equal(used, 0); });
+});
+
+test('nobody stands as if he held a ball unless he has it', () => {
+  const G = game({ seed: 6, len: 60 }), seen = new Set(); let n = 0;
+  for (let i = 0; i < 60 / DT && !G.over; i++) { G.step(DT); for (const p of G.p) if (p !== G.ball.own && G.picks.cur?.by !== p) { n++; for (const k in p.mode) { seen.add(k); assert.doesNotMatch(k, /^(ready|holdB|d[bl])/, `${p.name}, ${p.A.ctx}`); } } }
+  assert.ok(n > 1000); for (const k of ['idle', 'idle2', 'stance']) assert.ok(seen.has(k), k);
 });

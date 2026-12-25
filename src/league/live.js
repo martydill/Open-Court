@@ -10,9 +10,11 @@ export function squadFor(L, t) {
 // able: points of rating that the coach, and how well the men get on, add to shooting and to defending
 const SHOOT = ['three', 'mid', 'fin'], GUARD = ['def', 'blk'];
 function tonight(p, able) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.5, 1), a = { ...p.a }; if (d) for (const k in a) if (k !== 'dunk') a[k] = k === 'spd' ? a[k] + d * .02 : clamp(Math.round(a[k] + d), 25, 99); for (const [i, l] of [SHOOT, GUARD].entries()) if (able[i]) for (const k of l) a[k] = clamp(a[k] + able[i], 25, 99); return { ...p, a, id: p.id }; }
+// who plays, and for how long
+const plans = (L, g, t) => g.pre ? L.rotation.trial(t) : L.rotation.of(t);
 // both sides for the simulation
 export function sidesFor(L, g, live) {
-  const make = (t, i) => { const plan = L.rotation.of(t), men = Object.entries(plan.min).filter(([, m]) => m > 0).map(([id, min]) => { const p = L.people.get(id), k = plan.five.indexOf(p.id); return { p, min, slot: k < 0 ? null : k, ...(live ? live.lean[p.id] : null) }; }); return side(men, L.style(t), L.staff.edge(t, i ? g.h : g.a) + L.locker.lift(t) - L.locker.lift(i ? g.h : g.a) + (live ? live.edge * (i ? -1 : 1) : 0)); }; return [make(g.h, 0), make(g.a, 1)];
+  const make = (t, i) => { const plan = plans(L, g, t), men = Object.entries(plan.min).filter(([, m]) => m > 0).map(([id, min]) => { const p = L.people.get(id), k = plan.five.indexOf(p.id); return { p, min, slot: k < 0 ? null : k, ...(live ? live.lean[p.id] : null) }; }); return side(men, L.style(t), L.staff.edge(t, i ? g.h : g.a) + L.locker.lift(t) - L.locker.lift(i ? g.h : g.a) + (live ? live.edge * (i ? -1 : 1) : 0)); }; return [make(g.h, 0), make(g.a, 1)];
 }
 export const simulate = (L, g, live) => play(...sidesFor(L, g, live), L.dice, { big: !!g.po });
 // live: { score: [home, away], box: { id: line }, len: seconds the whole game lasts, share: how much of it was played, 0 to 1 }.
@@ -29,4 +31,4 @@ function asPlayed(L, g, live) {
   const five = [g.h, g.a].map(t => L.rotation.of(t).five), box = [g.h, g.a].map((t, i) => Object.entries(live.box).filter(([id]) => L.people.get(id).tid === t).map(([id, r]) => { const orb = r.orb ?? Math.round(r.reb * .24), min = r.min ?? 0; return { id: +id, gs: five[i].includes(+id) ? 1 : 0, ...blank(), ...Object.fromEntries(Object.keys(blank()).filter(k => r[k] != null).map(k => [k, r[k]])), orb, min }; }).filter(q => q.min > 0)); return { score: live.score.slice(), ot: live.ot || 0, quarters: live.quarters || [], box };
 }
 // Who will be hurt tonight and when, decided before the ball goes up so it can happen on the floor: [{ id, at, injury }], at from 0 to 1.
-export function omens(L, g) { const out = []; for (const t of [g.h, g.a]) { const { min } = L.rotation.of(t); for (const id in min) { const p = L.people.get(id); if (min[id] > 0 && L.dice.chance(L.medical.risk(p, min[id]))) out.push({ id: p.id, at: L.dice.range(.05, .95), injury: L.medical.draw(L.dice) }); } } return out; }
+export function omens(L, g) { const out = []; for (const t of [g.h, g.a]) { const { min } = plans(L, g, t); for (const id in min) { const p = L.people.get(id); if (min[id] > 0 && L.dice.chance(L.medical.risk(p, min[id]) * (g.pre ? .5 : 1))) out.push({ id: p.id, at: L.dice.range(.05, .95), injury: L.medical.draw(L.dice) }); } } return out; }
