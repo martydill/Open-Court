@@ -1,0 +1,37 @@
+// From the menu to the game and back: pausing, substitutions, loading and the results.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { el, clearPage } from '../page.js';
+import { game } from '../helpers.js';
+const { Match } = await import('../../src/app/match.js'), { TEAMS } = await import('../../src/game/league.js');
+
+function start({ mode = 'play', load = async () => { } } = {}) {
+  clearPage(); globalThis.requestAnimationFrame = fn => setTimeout(fn, 0); const G = game({ user: true }), log = [], app = { G, mode, choice: { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {} }, teams: G.T, isOpen: true, booked: null, finale: false, onresume: () => log.push('resumed'), openArena: say => { log.push('load'); return load(say); }, input: { clear: () => log.push('let go') }, graphics: { hideLower() { } }, director: { snap: false }, squad: { dressSoon: i => log.push('dress ' + i), players: [], faces: { ready: () => true } }, office: { fullTime: () => log.push('office') } }; app.fixture = app.choice; app.match = new Match(app); return { app, G, M: app.match, log };
+}
+const shown = () => ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'ctlp', 'office'].filter(id => !el(id).hidden);
+
+describe('panels', () => { test('only one shows at a time, and the score only behind those that leave room for it', () => { const { M } = start(); for (const [p, hud] of [['menu', false], ['pausep', true], ['coachp', true], ['subp', false], ['endp', false]]) { M.show(p); assert.deepEqual(shown(), [p]); assert.equal(!el('hud').hidden, hud, p); } M.show(null); assert.deepEqual(shown(), []); assert.ok(!el('hud').hidden); }); });
+
+describe('pausing', () => {
+  test('lets go of every button, and resuming goes on', () => { const { app, M, log } = start(); M.pause(); assert.equal(app.mode, 'pause'); assert.deepEqual(shown(), ['pausep']); assert.deepEqual(log, ['let go']); assert.equal(document.activeElement, el('resume')); M.resume(); assert.equal(app.mode, 'play'); assert.deepEqual(shown(), []); assert.equal(log.at(-1), 'resumed'); });
+  test('only a game that is being played can be paused', () => { for (const mode of ['menu', 'intro', 'end', 'office']) { const { app, M } = start({ mode }); M.pause(); assert.equal(app.mode, mode); } const { app, G, M } = start(); G.over = true; M.pause(); assert.equal(app.mode, 'play'); });
+});
+
+describe('substitutions by the user', () => {
+  test('happen at once, and are dressed once', () => { const { G, M, log } = start(), pl = G.bench.pool[0][6]; G.ev.length = 0; M.substitute(G.p[2], pl); assert.equal(G.p[2].pl, pl); assert.deepEqual(log, ['dress 2']); assert.ok(!G.ev.some(e => e.n === 'sub'), 'or he would be dressed again'); });
+  test('of a man who can’t come on do nothing', () => { const { G, M, log } = start(), pl = G.bench.pool[0][6], was = G.p[2].pl; G.bench.out.add(pl.key); M.substitute(G.p[2], pl); M.substitute(G.p[2], G.p[3].pl); assert.equal(G.p[2].pl, was); assert.deepEqual(log, []); });
+});
+
+describe('loading a match-up', () => {
+  test('a second press while it loads does nothing', async () => { let done; const { M, log } = start({ load: () => new Promise(r => { done = r; }) }), one = M.prepare(false); assert.equal(await M.prepare(false), false); done(); assert.equal(await one, true); assert.deepEqual(log, ['load']); assert.equal(M.busy, false); });
+  test('that fails says so, and can be tried again', async t => { t.mock.method(console, 'error', () => { }); let ok = false; const { M } = start({ load: async () => { if (!ok) throw new Error('503'); } }), one = M.prepare(false); await new Promise(r => setTimeout(r, 20)); assert.match(el('wT').textContent, /did not load/); assert.equal(await one, false); assert.ok(el('wait').hidden); ok = true; assert.equal(await M.prepare(false), true); });
+  test('says who plays whom, or nothing in practice', async () => { const { M } = start(); await M.prepare(false); for (const t of [TEAMS[0], TEAMS[15]]) assert.ok(el('wS').textContent.includes(`${t.city} ${t.nick}`)); assert.equal(el('wL').children.length, 2); await M.prepare(true); assert.equal(el('wS').textContent, ''); assert.equal(el('wL').children.length, 1); });
+});
+
+describe('the results', () => {
+  test('name the winner, and list each club’s men by points, bench and all', () => {
+    const { app, G, M } = start(), sub = G.bench.pool[0][7]; G.score = [70, 81]; G.p[1].st.pts = 20; Object.assign(G.bench.line(sub), { pts: 25, fgm: 9, fga: 14 }); G.p[6].st.pts = 33; M.results(); assert.equal(app.mode, 'end'); assert.deepEqual(shown(), ['endp']); assert.equal(el('eT').textContent, `${G.T[1].nick} win`); assert.equal(el('eS').textContent, '70 to 81');
+    const [mine, theirs] = el('eB').innerHTML.split('</table>'), names = h => [...h.matchAll(/<\/i>([^<]*)<\/th><td>(\d+)/g)].map(m => [m[1], +m[2]]); assert.deepEqual(names(mine).slice(0, 2), [[sub.name, 25], [G.p[1].name, 20]]); assert.equal(names(mine).length, 6); assert.match(mine, /<td>9\/14<\/td>/); assert.deepEqual(names(theirs)[0], [G.p[6].name, 33]);
+  });
+  test('of a league game go to the office instead', () => { const { app, M, log } = start(); app.booked = {}; M.results(); assert.deepEqual(log, ['office']); assert.equal(app.mode, 'play'); });
+});

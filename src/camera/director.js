@@ -5,7 +5,7 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { calm } from '../dom.js';
 import { Angles, VIEWS } from './angles.js';
 import { Film } from './film.js';
-const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20.4, TURN = 2 * Math.PI; // X, Z: the edge of the seating bowl
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20.4, TURN = 2 * Math.PI, SAFE = .88; // X, Z: the edge of the seating bowl. SAFE: how near the edge of the picture your man may be, where 1 is on it
 const near = (a, b) => Math.round((b - a) / TURN) * TURN; // whole turns that bring angle a within half a turn of b
 export class Director {
   constructor(app) {
@@ -39,9 +39,17 @@ export class Director {
     if (!demo && !V.film && o !== c) { // the man you control always stays in the picture
       const s = Math.sin(at.yaw), h = Math.cos(at.yaw), dx = c.x - x, dz = c.z - z, dep = dx * s + dz * h, lat = dx * h - dz * s, L = clamp(this.camera.aspect * (V.me ? 2.9 : 4.2), 1.5, V.me ? 4 : 6), e = Math.min(0, dep + (V.me ? -1 : .2)), l = lat - clamp(lat, -L, L); x += e * s + l * h; z += e * h - l * s; if (!this.snap && (e || l)) k = 1 - Math.exp(-dt * 7);
     }
+    if (!demo && !V.film && !F) { const was = [x, z]; for (let i = 0; i < 3; i++) [x, z] = this.inSight(c, x, z, V, view); if (!this.snap && (x !== was[0] || z !== was[1])) k = 1 - Math.exp(-dt * 7); }
     if (F && view.n === 'side') z += G.dir(F.p.team) * 1.3; // shooter and hoop both in the picture
     at.x += (x - at.x) * k; at.z += (z - at.z) * k; const f = film.now, yaw = view.yaw + V.yaw + f.swing; at.yaw += near(at.yaw, yaw); at.yaw += turn * (yaw - at.yaw); for (const n of ['d', 'fov', 'lead', 'ty']) at[n] += (V[n] - at[n]) * q; at.el += (clamp(V.el + view.el, .10, 1.35) - at.el) * turn; this.zoom += (view.zoom - this.zoom) * q; this.snap = false;
     const s = Math.sin(at.yaw), h = Math.cos(at.yaw), d = at.d * this.zoom + f.back, el = Math.min(at.el + f.rise, 1.35), g = Math.cos(el) * d, [hx, hy] = film.hand(this.app.time), home = sm(-2, -13, at.z * h + at.x * s) * Math.abs(h), lead = at.lead - home * 1.5, ax = at.x + s * lead - h * f.shoulder, az = at.z + h * lead + s * f.shoulder, ty = at.ty + f.lift; cam.t.set(ax + h * hx, ty + hy, az - s * hx); cam.p.set(ax - s * g, at.ty + f.lift * .5 + Math.sin(el) * d, az - h * g);
+  }
+  // The place to aim from, moved only as far as it takes to have him in the picture: x, z if he is in it already
+  inSight(c, x, z, V, view) {
+    const s = Math.sin(this.at.yaw), h = Math.cos(this.at.yaw), el = clamp(V.el + view.el, .10, 1.35), d = V.d * view.zoom, up = Math.sin(el) * d, lead = V.lead - sm(-2, -13, z * h + x * s) * Math.abs(h) * 1.5;
+    const room = (at, way, edge) => (edge + at * Math.sign(way)) / Math.max(Math.abs(way), 1e-6), g = Math.min(Math.cos(el) * d, room(x + s * lead, s, X), room(z + h * lead, h, Z)), aim = Math.atan2(up, g); // g: how far behind the aim the camera stands, or as far as the edge of the bowl lets it
+    const dx = c.x - x, dz = c.z - z, dep = g - lead + dx * s + dz * h, lat = dx * h - dz * s, tall = V.ty + up - 1, half = Math.tan(V.fov * Math.PI / 360) * SAFE, low = aim - Math.atan(half), high = aim + Math.atan(half); // dep, lat: how far in front of the camera he is and to the side. low, high: how steeply it looks down at the top of the picture and at the bottom
+    const least = tall > 0 ? high < Math.PI / 2 ? tall / Math.tan(high) : 0 : low < 0 ? tall / Math.tan(low) : 0, most = low > 0 ? tall / Math.tan(low) : Infinity, e = dep - clamp(dep, least, most), far = Math.max(1, dep - e), L = Math.max(1, (far * Math.cos(aim) + tall * Math.sin(aim)) * half * this.camera.aspect), l = lat - clamp(lat, -L, L); return [x + e * s + l * h, z + e * h - l * s]; // e, l: how far past the top or bottom and the side he is
   }
   // pull in at the edges and rise over the front rows
   keepInBowl() { const p = this.cam.p, over = Math.max(0, Math.abs(p.x) - X) + Math.max(0, Math.abs(p.z) - Z); p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); const row = Math.max(0, Math.abs(p.x) - 10.6, Math.abs(p.z) - 17.7); p.y = Math.max(p.y + over * .35, row > 0 && !this.app.stage.inGym ? 1.95 + row * .50 : .5); }

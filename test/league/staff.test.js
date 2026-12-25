@@ -42,3 +42,9 @@ describe('over the years', () => {
   test('records and titles are kept', () => { assert.equal(sum(S.all.filter(p => p.post === 'coach'), p => p.titles) <= 3, true); assert.ok(bosses.size > 0 && [...bosses].every(Boolean)); assert.ok(S.all.length < 200); });
   test('the front office fills the posts when it is asked to', () => { s.settings.gm = true; season(L); while (s.phase === 'post') L.playDay(); if (s.fired) s.fired = false; L.toDraft(); L.draft.run(true); L.toOptions(); L.toFreeAgency(); assert.deepEqual(S.empty(u), []); });
 });
+describe('what the office says about them', () => {
+  const L = league(4), S = L.staff, says = (post, v) => { const p = S.free(post)[0]; for (const k in p.r) p.r[k] = v; return S.worth(post, p); };
+  test('good people show as good and poor ones as poor, in the words that fit', () => { for (const post of KEYS) { const good = says(post, 95), poor = says(post, 40); assert.deepEqual(good.map(l => l[0]), poor.map(l => l[0])); for (const l of good) assert.ok(l[2] > 0, `${post}: ${l}`); for (const l of poor) assert.ok(l[2] < 0, `${post}: ${l}`); } });
+  test('a good trainer means fewer injuries and quicker recovery, a good coach more points and fewer against', () => { const [hurt, mend] = says('trainer', 95), [off, def] = says('coach', 95), [errors, trips] = says('scout', 95); assert.match(hurt[1], /^-\d+%$/); assert.match(mend[1], /^\+\d+%$/); assert.match(off[1], /^\+\d+\.\d$/); assert.match(def[1], /^-\d+\.\d$/); assert.match(errors[1], /^-\d+%$/); assert.ok(+trips[1] > 24); });
+  test('with nobody in the post it says what is lost', () => { for (const post of KEYS) for (const l of S.worth(post, null)) assert.ok(l[2] < 0, `${post}: ${l}`); });
+});
