@@ -99,6 +99,8 @@ Words to choose from:
 | `weight` | Pounds, or `100 kg` |
 | `build` | `Slight`, `Lean`, `Athletic`, `Strong`, `Stocky`, `Heavy`. Without it, the weight decides |
 | `age`, `potential` | Used when a league begins. Age is 19 to 42 |
+| `experience` | How many seasons he has played before this one. Used when a league begins, and it sets the least and the most he may earn |
+| `contract` | See below. Used when a league begins |
 | `shoots` | `"left"` or `"right"` |
 | `style` | How he plays. Each position has its own styles, as in the player editor |
 | `overall` | 30 to 99. Ratings that aren't given are moved up or down until his overall is right |
@@ -107,6 +109,14 @@ Words to choose from:
 | `dunks` | `true` or `false` |
 | `look` | See below |
 | `body`, `shot` | Fine details of his build and shooting form. Export a player to see them |
+
+`contract` has `salaries`, one for each season he has left, starting with the one the league begins in. They are in dollars, and a number under 1000 is in millions. A contract can have up to 6 seasons:
+
+```json
+"contract": { "salaries": [21500000, 23200000, 24900000], "option": "player" }
+```
+
+`option` is `"player"` or `"team"` if one of them can end it early. It covers the last season, or more of them with `optionYears`. `"rookie": true` is for a first-round pick's first contract, of up to 4 seasons, which decides whether his club can match other offers when it ends. Players without a contract here get one from the league, and free agents don't need one. The league's salary cap is $165 million in the first season.
 
 `look` has `skin` (`"light"`, `"tan"`, `"brown"` or `"dark"`), `hair` (`{ "cut": "fade", "color": "#1f1916" }`, or `null` for none), `headband` (a color), `arms` and `legs` (left and right: `"sleeve"`, `"wristband"`, `"elbow pad"`; `"knee sleeve"`, `"calf sleeve"`, `"tights"`), and `shoes` (three colors). Cuts are `crop`, `fade`, `twist`, `top`, `fro`, `braids` and `swept`. `face` picks one of the game's faces; export a player to see the name of his.
 

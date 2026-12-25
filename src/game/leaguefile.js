@@ -2,7 +2,7 @@
 // read() is forgiving. What a file leaves out is kept or made up, what it gets wrong is left out, and `notes` say so in words. It changes nothing; apply() does.
 import { BALD, CONF, DIVS, HEADS, LEAGUE, NEUTRAL, POS, POSN, STYLES, TEAMS, kits, lin, lum, newcomer, rate, show } from './league.js';
 import { TYPES, heft, inches, remake, scale, typical } from './physique.js';
-import { ARMS, FACES, HAIR, LEGS, RANGE, SIZE, TALL, check, number, rosters, setPosition, setRating, setTendency, tidy, tints, wear, wearing } from './rosters.js';
+import { ARMS, FACES, HAIR, LEGS, RANGE, SIZE, TALL, check, number, rosters, setPosition, setDeal, setRating, setTendency, tidy, tints, wear, wearing } from './rosters.js';
 import { CHOICES, LETTERS, LONG, ROOM, clubs, colour, hex, place, seats, short, sound, title } from './clubs.js';
 import { CUTS, FINISHES, PANELS, SOLES } from './shoes.js';
 import { clamp, dice } from '../math.js';
@@ -16,14 +16,14 @@ const SKIN = { light: ['light', .98], tan: ['light', .84], brown: ['brown', .90]
 const SHOT = { one: [0, 1], hi: [-.1, .08], out: [-.06, .12], side: [-.05, .05], flare: [-1, 1], dip: [0, 1], tempo: [.95, 1.07], arc: [-2.3, 2.3], hold: [.8, 1.2], amt: [.4, 1] }, KICKS = ['still', 'tuck', 'sweep', 'split']; // how he shoots: see form() in league.js
 const KNOWN = {
   file: ['format', 'version', 'name', 'conferences', 'teams', 'freeAgents'], team: ['city', 'nickname', 'abbreviation', 'conference', 'division', 'colors', 'logo', 'emblem', 'slogans', 'arena', 'court', 'uniform', 'coach', 'players'], arena: ['name', 'shape', 'roof', 'scoreboard', 'seats', 'light'], court: ['wood', 'paint', 'apron', 'pattern'], uniform: ['cut', 'font', ...Object.keys(SETS)], coach: ['name', 'style', 'look'],
-  player: ['first', 'last', 'name', 'number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'shoots', 'overall', 'ratings', 'tendencies', 'dunks', 'look', 'body', 'shot'], look: ['face', 'skin', 'hair', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']
+  player: ['first', 'last', 'name', 'number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'experience', 'contract', 'shoots', 'overall', 'ratings', 'tendencies', 'dunks', 'look', 'body', 'shot'], look: ['face', 'skin', 'hair', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']
 };
 // ----------------------------------------------------------------- writing
 const worn = (names, all, l) => (l || [null, null]).map(x => x ? { wear: Object.keys(names).find(k => names[k] === wearing(all, x)), color: hex(x[2]) } : null);
 function writeMan(p) {
   const { look: l } = p, a = Object.fromEntries(Object.entries(RATES).map(([n, k]) => [n, k === 'spd' ? fix((p.a.spd - 5.6) * 42 + 55, 2) : p.a[k]]));
   return {
-    first: p.first, last: p.name, number: p.num, position: POS[p.pos], style: p.arch, height: fix(inches(p.s)), weight: p.lb, build: p.type, ...(p.age ? { age: p.age } : {}), ...(p.pot ? { potential: p.pot } : {}), shoots: p.left ? 'left' : 'right', ratings: a, ...(p.lean ? { tendencies: Object.fromEntries(Object.entries(LEANS).filter(([, k]) => p.lean[k] != null).map(([n, k]) => [n, p.lean[k]])) } : {}), dunks: !!p.a.dunk,
+    first: p.first, last: p.name, number: p.num, position: POS[p.pos], style: p.arch, height: fix(inches(p.s)), weight: p.lb, build: p.type, ...(p.age ? { age: p.age } : {}), ...(p.pot ? { potential: p.pot } : {}), ...(p.been != null ? { experience: p.been } : {}), ...(p.deal ? { contract: { salaries: p.deal.y.map(v => v * 1000), ...(p.deal.opt ? { option: p.deal.opt } : {}), ...(p.deal.last ? { optionYears: p.deal.last } : {}), ...(p.deal.rookie ? { rookie: true } : {}) } } : {}), shoots: p.left ? 'left' : 'right', ratings: a, ...(p.lean ? { tendencies: Object.fromEntries(Object.entries(LEANS).filter(([, k]) => p.lean[k] != null).map(([n, k]) => [n, p.lean[k]])) } : {}), dunks: !!p.a.dunk,
     look: { face: l.head, skin: fix(l.tint), hair: l.hair ? { cut: l.hair[0], length: fix(l.hair[1] * 1000, 1), color: hex(l.hair[2]) } : null, headband: l.band ? hex(l.band) : null, arms: worn(ARM, ARMS, l.arm), legs: worn(LEG, LEGS, l.leg), shoes: l.shoe.map(hex), ...(l.kicks ? { shoeModel: l.kicks } : {}), socks: l.sock, mood: l.mood, ...(l.h2 ? { blend: [l.h2, l.mix] } : {}), ...(l.who ? { seed: l.who } : {}) },
     body: { legs: l.b.leg, arms: l.b.arm, head: l.b.hd, fat: l.w.fat, frame: l.w.frame }, shot: p.form
   };
@@ -61,13 +61,15 @@ function dressed(p, x, roll, tone) {
   look.shoe = look.shoe.map((c, i) => { const v = colour(list(x.shoes)[i]); return v ? lin(v) : c; }); if ([CUTS, PANELS, SOLES, FINISHES].every((l, i) => l.includes(list(x.shoeModel)[i]))) look.kicks = x.shoeModel.slice(0, 4); if (real(x.socks)) look.sock = clamp(+x.socks, .15, .4); if (real(x.mood)) look.mood = clamp(+x.mood, .5, 1.6);
   if (FACES.includes(list(x.blend)[0]) && real(x.blend[1])) { look.h2 = x.blend[0]; look.mix = clamp(+x.blend[1], 0, .6); } const [a, b] = list(x.seed).map(s => tidy(s)); if (a && b && (a !== p.first || b !== p.name)) look.who = [a, b];
 }
+// a salary in thousands of dollars: 12500000, "$12,500,000", or 12.5 for millions, as nobody plays for less than a thousand dollars
+const thousands = v => { const n = parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return n < 1000 ? n * 1000 : n / 1000; };
 // x: what the file says. i: his place on the roster. col: his club's colours. made: counts what had to be made up. The same words always give the same man
 function readMan(x, i, col, made) {
   const who = named(x); if (!who) return null; const roll = dice(seed(who.join(' '))), tall = tallness(x.height); let pos = post(x.position, tall ?? 78); if (pos == null) { pos = i % 5; made.position++; }
   const p = newcomer(roll, 'file', pos + (i < 5 ? 0 : 5), 79, col), { look } = p, body = object(x.body) ? x.body : {}, num = (k, was, lo, hi) => real(body[k]) ? clamp(+body[k], lo, hi) : was; [p.first, p.name] = who; p.num = number(x.number); setPosition(p, pos); const style = STYLES[pos].find(s => flat(s) === flat(x.style)); if (style) p.arch = style;
   if (tall) p.s = scale(clamp(tall, TALL[0] - .5, TALL[1] + .5)); else made.height++; const lb = pounds(x.weight), like = t => Math.abs(typical(p, t) - lb), type = Object.keys(TYPES).find(t => flat(t) === flat(x.build)) || (lb ? Object.keys(TYPES).sort((a, b) => like(a) - like(b))[0] : p.type);
   p.type = type; p.lb = Math.round(clamp(lb ?? typical(p, type), ...heft(p.s))); look.w = { type, lb: p.lb, fat: num('fat', TYPES[type].fat, .05, .22), frame: num('frame', look.w.frame, -1, 1) }; look.b = { ...look.b, leg: num('legs', look.b.leg, .9, 1.12), arm: num('arms', look.b.arm, .9, 1.1), hd: num('head', look.b.hd, .88, 1.12) };
-  const tone = lum(col[0]) < .75 ? col[0] : col[1]; dressed(p, object(x.look) ? x.look : {}, roll, tone); look.b = remake(p); if (/^(left|right)/i.test(x.shoots)) p.left = /^l/i.test(x.shoots); if (real(x.age)) p.age = +x.age; if (real(x.potential)) p.pot = +x.potential;
+  const tone = lum(col[0]) < .75 ? col[0] : col[1]; dressed(p, object(x.look) ? x.look : {}, roll, tone); look.b = remake(p); if (/^(left|right)/i.test(x.shoots)) p.left = /^l/i.test(x.shoots); if (real(x.age)) p.age = +x.age; if (real(x.potential)) p.pot = +x.potential; if (real(x.experience)) p.been = +x.experience; if (object(x.contract)) setDeal(p, { y: list(x.contract.salaries).map(thousands), opt: flat(x.contract.option), last: x.contract.optionYears, rookie: x.contract.rookie });
   // the ratings he was given, and the rest moved up or down together until his overall is right
   const given = object(x.ratings) ? x.ratings : {}, set = new Set(); for (const [n, k] of Object.entries(RATES)) if (real(given[n])) { setRating(p, k, k === 'spd' ? clamp(+given[n], 40, RANGE[1]) : clamp(Math.round(given[n]), ...RANGE)); set.add(k); } if (!set.size && !real(x.overall)) made.ratings++;
   if (real(x.overall)) for (let n = 0; n < 90; n++) { const by = Math.sign(Math.round(clamp(+x.overall, 30, 99)) - rate(p)); if (!by) break; for (const k of Object.values(RATES)) if (!set.has(k)) setRating(p, k, clamp(show(p, k) + by, k === 'spd' ? 40 : RANGE[0], RANGE[1])); }

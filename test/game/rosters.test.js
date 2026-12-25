@@ -3,7 +3,7 @@ import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS, five, rate, show, feet, lin } from '../../src/game/league.js';
 import { TYPES, heft, inches } from '../../src/game/physique.js';
-import { FACES, SIZE, TALL, number, rosters as R, setFace, setPosition, setRating, setTendency, shape, tidy, tints } from '../../src/game/rosters.js';
+import { FACES, SIZE, TALL, number, rosters as R, setFace, setPosition, setDeal, setRating, setTendency, shape, tidy, tints } from '../../src/game/rosters.js';
 import { complexion } from '../../src/characters/complexion.js';
 import { shoes } from '../../src/game/shoes.js';
 import { badges, described, leanings } from '../../src/game/traits.js';
@@ -66,6 +66,10 @@ describe('editing a man', () => {
     const p = TEAMS[3].roster[1], own = leanings(p); edit(p, d => { setTendency(d, 'three', 140); setTendency(d, 'drive', 12.4); }); assert.deepEqual(p.lean, { three: 100, drive: 12 }); assert.equal(leanings(p).three, 1); assert.equal(leanings(p).post, own.post); assert.ok(R.edited(p) && !R.rated(p));
     const kept = JSON.parse(JSON.stringify(R.pack())); R.reset(); assert.equal(p.lean, undefined); assert.ok(R.load(kept)); assert.deepEqual(p.lean, { three: 100, drive: 12 });
     edit(p, d => { setTendency(d, 'three', null); setTendency(d, 'drive', null); }); assert.ok(!('lean' in p) || p.lean === undefined); assert.ok(!R.edited(p)); assert.deepEqual(leanings(p), own); R.reset();
+  });
+  test('a contract is kept with him when he moves, and goes when it is taken back', () => {
+    const p = TEAMS[3].roster[1]; edit(p, d => { setDeal(d, { y: [12000.4, 12600], opt: 'player', rookie: false }); d.been = 0; }); assert.deepEqual(p.deal, { y: [12000, 12600], opt: 'player' }); assert.equal(p.been, 0); assert.ok(R.edited(p)); assert.equal(R.trade(p, TEAMS[5].roster[1]), ''); assert.deepEqual(p.deal.y, [12000, 12600]); assert.equal(R.club(p), 5); R.reset();
+    edit(p, d => setDeal(d, { y: [9000] })); const kept = JSON.parse(JSON.stringify(R.pack())); R.reset(); assert.equal(p.deal, undefined); assert.ok(R.load(kept)); assert.deepEqual(p.deal, { y: [9000] }); edit(p, d => setDeal(d, null)); assert.ok(!R.edited(p)); R.reset();
   });
   test('every face can be painted as dark as he is', () => { const d = R.draft(TEAMS[0].roster[1]); for (const f of FACES) { setFace(d, f); const [lo, hi] = tints(f); assert.ok(d.look.tint >= lo && d.look.tint <= hi); } });
   test('names and numbers are kept clean', () => {

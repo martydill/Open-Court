@@ -11,7 +11,8 @@ export const HAIR = { crop: [.004, .014], fade: [.004, .018], twist: [.022, .044
 export const ARMS = { bare: ['Bare'], sleeve: ['Sleeve', .145, .575], wrist: ['Wristband', .535, .592], pad: ['Elbow pad', .245, .395] }, LEGS = { bare: ['Bare'], knee: ['Knee sleeves', .45, .665], calf: ['Calf sleeves', .17, .50], tights: ['Tights', .17, .72] };
 export const wearing = (o, x) => x ? Object.keys(o).slice(1).sort((a, b) => Math.hypot(o[a][1] - x[0], o[a][2] - x[1]) - Math.hypot(o[b][1] - x[0], o[b][2] - x[1]))[0] : 'bare', wear = (o, k, c) => k === 'bare' ? null : [o[k][1], o[k][2], c];
 // age, pot: how old he is and how good he may become in a league, if the user has said so. lean: his tendencies, those the user has set
-const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left', 'age', 'pot', 'lean'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
+// been: how many seasons he has played before this one. deal: the contract he has when a league begins, { y: [thousands of dollars, season by season from this one], opt: 'player' | 'team', last: how many of the last seasons the option covers, if not one, rookie: true on a first-round pick's first contract }
+const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left', 'age', 'pot', 'lean', 'been', 'deal'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
 const copy = x => structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), differ = (keys, a, b) => Object.fromEntries(keys.filter(k => !same(a[k], b[k])).map(k => [k, a[k] ?? null]));
 // Names end up on shirts and in the page's markup, so only letters, spaces, hyphens, full stops and apostrophes are let through
 export const tidy = (s, most = 20) => [...String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{M} .'’-]/gu, '').replace(/\s+/g, ' ').trimStart()].slice(0, most).join('');
@@ -35,6 +36,13 @@ export function setFace(d, head) { d.look.head = head; d.look.tint = clamp(d.loo
 // v: 0 to 100, or null to leave it to his ratings again
 export function setTendency(d, k, v) { d.lean = { ...d.lean, [k]: v }; leans(d); }
 function leans(p) { const l = Object.keys(TENDENCIES).filter(k => p.lean?.[k] != null && Number.isFinite(+p.lean[k])).map(k => [k, clamp(Math.round(+p.lean[k]), 0, 100)]); if (l.length) p.lean = Object.fromEntries(l); else delete p.lean; }
+export const BEEN = [0, 23], LONGEST = 6, PAY = [1, 200000];
+// deal: as above, or null to leave it to the league
+export function setDeal(d, deal) { d.deal = deal; deals(d); }
+function deals(p) {
+  const { y, opt, last, rookie } = p.deal || {}, all = Array.isArray(y) ? y.map(Number) : [], end = all.findIndex(v => !(v > 0 && v < Infinity)), pay = all.slice(0, end < 0 ? LONGEST : Math.min(end, LONGEST)).map(v => clamp(Math.round(v), ...PAY)), n = clamp(Math.round(+last || 1), 1, Math.max(1, pay.length - 1));
+  if (pay.length) p.deal = { y: pay, ...(pay.length > 1 && ['player', 'team'].includes(opt) ? { opt, ...(n > 1 ? { last: n } : {}) } : {}), ...(rookie === true && pay.length <= 4 ? { rookie } : {}) }; else delete p.deal;
+}
 // ----------------------------------------------------------------- everybody
 export class Rosters {
   // first: every man as he came, by key. men: the same men now, and any made up. free: men without a club. made: how many have been made up, which gives the next his key. turn: goes up with every change
@@ -112,7 +120,7 @@ export class Rosters {
 }
 // what the rest of the game takes for granted about a man
 export function check(p) {
-  for (const [k, lo, hi] of [['age', ...AGES], ['pot', ...RANGE]]) if (p[k] == null) delete p[k]; else p[k] = clamp(Math.round(+p[k] || 0), lo, hi); leans(p);
+  for (const [k, lo, hi] of [['age', ...AGES], ['pot', ...RANGE], ['been', ...BEEN]]) if (p[k] == null) delete p[k]; else p[k] = clamp(Math.round(+p[k] || 0), lo, hi); leans(p); deals(p);
   for (const k of ['first', 'name']) p[k] = tidy(p[k]); p.num = number(p.num); if (!p.first || !p.name || !p.num || !POS[p.pos] || !TYPES[p.type] || !FACES.includes(p.look.head) || p.look.hair && !HAIR[p.look.hair[0]] || !(p.s > .85 && p.s < 1.2) || !(p.lb > 100 && p.lb < 400)) throw new Error(`${p.key} is not a player`);
   if (!STYLES[p.pos].includes(p.arch)) p.arch = STYLES[p.pos][0]; for (const [k] of RATINGS) { const v = show(p, k); if (!Number.isFinite(v)) throw new Error(`${p.key}: ${k}`); if (k !== 'spd') p.a[k] = clamp(Math.round(v), ...RANGE); } return p;
 }
