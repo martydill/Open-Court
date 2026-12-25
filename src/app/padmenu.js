@@ -1,5 +1,5 @@
 // Getting round the menus with a gamepad. It works with whatever is on the page: the stick moves to the nearest control in that direction, so a new screen needs nothing
-// but data-back on the button that leaves it, data-tabs on a row of tabs, and data-start on the safe answer to a question about something that can't be undone. While a game is on, input.js reads the gamepad instead.
+// but data-back on the button that leaves it, data-tabs on a row of tabs, data-look on a screen that uses the right stick for something else, and data-start on the safe answer to a question about something that can't be undone. While a game is on, input.js reads the gamepad instead.
 import { $ } from '../dom.js';
 import { MENU, gamepad } from './bindings.js';
 const WAIT = .36, AGAIN = .10, SETTLE = .3; // seconds a direction is held before it repeats, between repeats, and before a new screen takes a press
@@ -55,7 +55,7 @@ export class PadMenu {
     const can = e => { const s = getComputedStyle(e), n = y ? ['scrollTop', 'scrollHeight', 'clientHeight', s.overflowY] : ['scrollLeft', 'scrollWidth', 'clientWidth', s.overflowX], most = e[n[1]] - e[n[2]]; return /auto|scroll/.test(n[3]) && most > 1 && ((y || x) > 0 ? e[n[0]] < most - 1 : e[n[0]] > 0); };
     for (let e = f; e && root.contains(e); e = e.parentElement) if (can(e)) return e; return [root, ...root.querySelectorAll('.main,.lobby')].find(can) || null;
   }
-  scroll(root, f, x, y, dt) { if (this.list) return; for (const [a, b] of [[x, 0], [0, y]]) { const v = a || b; if (Math.abs(v) < .25) continue; const s = this.scroller(root, f, a, b); if (s) s.scrollBy(a * Math.abs(a) * 1500 * dt, b * Math.abs(b) * 1500 * dt); } }
+  scroll(root, f, x, y, dt) { if (this.list || root.matches('[data-look]')) return; for (const [a, b] of [[x, 0], [0, y]]) { const v = a || b; if (Math.abs(v) < .25) continue; const s = this.scroller(root, f, a, b); if (s) s.scrollBy(a * Math.abs(a) * 1500 * dt, b * Math.abs(b) * 1500 * dt); } }
   // --------------------------------------------------------------- buttons
   // A drop-down list can't be opened from here, so it is changed in place: press, move, press again
   choose(e) { if (e.tagName !== 'SELECT') { e.click(); return; } if (!this.list) { this.list = { e, was: e.selectedIndex }; e.classList.add('held'); return; } const { was } = this.list; this.list = null; e.classList.remove('held'); if (e.selectedIndex !== was) e.dispatchEvent(new Event('change', { bubbles: true })); }
