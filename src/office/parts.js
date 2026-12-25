@@ -16,6 +16,7 @@ export const tint = t => { const d = deep(t); return { '--k': d, '--i': ink(d) }
 export const logo = (t, px) => badge(t, px);
 export const full = p => `${p.first} ${p.name}`, short = p => `${p.first[0]}. ${p.name}`;
 export const f1 = v => v.toFixed(1), pc = v => (v * 100).toFixed(1), signed = v => (v > 0 ? '+' : '') + v;
+export const plus = v => (v > .049 ? '+' : '') + v.toFixed(1).replace('-0.0', '0.0'); // the same with one decimal, always
 export const tier = v => v >= 87 ? 'q5' : v >= 82 ? 'q4' : v >= 77 ? 'q3' : v >= 72 ? 'q2' : 'q1';
 export const ovr = v => h('b', { class: 'ovr ' + tier(v) }, String(v));
 export const section = (title, ...kids) => h('section', { class: 'box' }, title && h('h3', null, title), ...kids);
@@ -27,10 +28,10 @@ export const fact = (label, value, note) => h('div', { class: 'fact' }, h('small
 // buttons of which one is chosen: [[value, label]]
 export const seg = (items, value, pick, label) => h('div', { class: 'seg', role: 'group', 'aria-label': label }, items.map(([v, t, off]) => h('button', { type: 'button', 'aria-pressed': String(v === value), disabled: !!off, onclick: () => pick(v) }, t)));
 export const select = (items, value, pick, label) => h('select', { 'aria-label': label, onchange: e => pick(items[e.target.selectedIndex][0]) }, items.map(([v, t]) => { const o = h('option', null, t); o.selected = v === value; return o; }));
-// A table. cols: [{ t: heading, v: row => what to sort by, c: row => what to show, n: a number, w: css class, d: 1 when small is first }]. Pressing a heading sorts by it.
-export function table(cols, rows, { by = null, state = {}, row = null, label = '', cls = '' } = {}) {
+// A table. cols: [{ t: heading, v: row => what to sort by, c: row => what to show, n: a number, w: css class, d: 1 when small is first }]. Pressing a heading sorts by it. most: how many rows to show at the most
+export function table(cols, rows, { by = null, state = {}, row = null, label = '', cls = '', most = Infinity } = {}) {
   const box = h('div', { class: 'tbl ' + cls }), at = state.by === undefined ? state.by = by : state.by, draw = () => {
-    const c = cols[state.by], list = c && c.v ? rows.slice().sort((a, b) => { const x = c.v(a), y = c.v(b); return (typeof x === 'string' ? x.localeCompare(y) : y - x) * (state.up ? -1 : 1); }) : rows;
+    const c = cols[state.by], list = c && c.v ? rows.slice().sort((a, b) => { const x = c.v(a), y = c.v(b); return (typeof x === 'string' ? x.localeCompare(y) : y - x) * (state.up ? -1 : 1); }).slice(0, most) : rows.slice(0, most);
     box.replaceChildren(h('table', { 'aria-label': label }, h('thead', null, h('tr', null, cols.map((k, i) => h('th', { class: `${k.n ? 'n ' : ''}${k.w || ''}`, scope: 'col', 'aria-sort': i === state.by ? state.up ? 'ascending' : 'descending' : null }, k.v ? h('button', { type: 'button', title: k.tip || null, onclick: () => { state.up = state.by === i ? !state.up : false; state.by = i; draw(); } }, k.t) : k.t)))), h('tbody', null, list.map((r, i) => { const e = h('tr', row ? row(r, i) : null, cols.map(k => { const v = k.c ? k.c(r, i) : k.v(r); return h('td', { class: `${k.n ? 'n ' : ''}${k.w || ''}` }, typeof v === 'number' ? String(v) : v); })); return e; }))));
   }; if (at != null) state.by = at; draw(); return box;
 }
