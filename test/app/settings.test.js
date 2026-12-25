@@ -2,7 +2,7 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { storage } from '../page.js';
-const { store, loadChoice } = await import('../../src/app/settings.js');
+const { store, loadChoice, loadOptions } = await import('../../src/app/settings.js');
 beforeEach(() => { storage.kept.clear(); globalThis.localStorage = storage; });
 
 describe('one value', () => {
@@ -17,4 +17,11 @@ describe('the match-up on the menu', () => {
   test('what was chosen last time is still chosen', () => { store('league', { me: 7, op: 3, home: false, line: { 7: [1, 0, 2] } }); const c = loadChoice(); assert.deepEqual([c.me, c.op, c.home, c.line], [7, 3, false, { 7: [1, 0, 2] }]); assert.deepEqual(c.kit, { me: 'auto', op: 'auto' }, 'and what is missing is filled in'); });
   test('a fresh start leaves it alone', () => { store('league', { me: 7, op: 3 }); assert.equal(loadChoice(true).me, 0); assert.equal(store('league').me, 7); });
   test('nobody plays himself, or a club there isn’t', () => { for (const [saved, me, op] of [[{ me: 20, op: 20 }, 20, 5], [{ me: 4, op: 99 }, 4, 19], [{ me: 99, op: 3 }, 0, 3], [{ me: -1, op: 0 }, 0, 15], [{ me: 15 }, 15, 0]]) { store('league', saved); const c = loadChoice(); assert.deepEqual([c.me, c.op], [me, op]); } });
+});
+
+describe('how games are played', () => {
+  const first = { diff: 'Pro', len: 180, sound: true, replays: true, fatigue: true, subs: true };
+  test('on a first visit', () => assert.deepEqual(loadOptions(), first));
+  test('is as it was left', () => { const o = { diff: 'Rookie', len: 300, sound: false, replays: false, fatigue: false, subs: false }; store('options', o); assert.deepEqual(loadOptions(), o); assert.deepEqual(loadOptions(true), first, 'except on a fresh start'); });
+  test('what is missing or makes no sense is as on a first visit', () => { store('options', { diff: 'Legend', len: '300', sound: 0, subs: false }); assert.deepEqual(loadOptions(), { ...first, subs: false }); });
 });
