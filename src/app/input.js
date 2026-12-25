@@ -22,6 +22,8 @@ export class Input {
     const g = gamepad(); if (!g) return v; const x = g.axes[0] || 0, y = -(g.axes[1] || 0), rx = g.axes[2] || 0, ry = g.axes[3] || 0, down = i => !!(g.buttons[i] && g.buttons[i].value > .4); if (hyp(x, y) > .18) { v = { x, y, run: v.run }; this.last = 'pad'; } if (PAD.sprint.some(down)) v = { ...v, run: true }; if (hyp(rx, ry) > .2) this.app.director.orbit(rx * 7, ry * 7);
     for (const n of [...PLAY, 'pause', 'camera', 'timeout']) { const d = PAD[n].some(down); if (d === !!this.pad[n]) continue; this.pad[n] = d; this.last = 'pad'; if (n === 'pause') { if (d) this.app.match.pause(); } else if (n === 'camera') { if (d) this.app.director.angles.next(); } else if (n === 'timeout') { if (d) this.timeout(); } else if (d) this.act(n); else this.controls.release(n); } return v;
   }
+  // gamepad buttons that went down in a menu or a replay: the game hears nothing of them until they come up
+  hold(down) { for (const n in PAD) if (PAD[n].some(i => down.has(i))) this.pad[n] = true; }
   // --------------------------------------------------------------- keyboard and buttons
   listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (n) this.controls.release(n); }); addEventListener('blur', () => this.clear()); }
   keyDown(e) {
