@@ -1,0 +1,50 @@
+// League files on their way in and out: choosing them, finding the logos that go with them, and showing what a file would change before anything does. What is in a file is up to game/leaguefile.js.
+import { LEAGUE, TEAMS } from '../game/league.js';
+import { apply, owner, read, write } from '../game/leaguefile.js';
+import { clubs as C } from '../game/clubs.js';
+import { btn, fill, h, logo } from '../office/parts.js';
+import { logos } from './logostore.js';
+const PICTURE = /\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i, HUGE = 60e6, bare = s => String(s).replace(/^.*[\\/]/, '').toLowerCase(), count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`, both = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
+const picture = f => f.type.startsWith('image/') || PICTURE.test(f.name), slug = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export class Transfer {
+  constructor(editor) { this.editor = editor; this.app = editor.app; }
+  get dialogs() { return this.app.office; }
+  // --------------------------------------------------------------- out
+  export() {
+    const { t } = this.editor, club = TEAMS[t], line = (name, note, only, file) => h('button', { type: 'button', class: 'line', onclick: () => { d.close(); this.save(only, file); } }, h('b', null, name), h('span', null, note));
+    const d = this.dialogs.dialog('Export', h('p', { class: 'note' }, 'You get a file that anybody can import into the game. It has the teams, their players and any logo pictures you added.'), h('div', { class: 'lines' }, line('The whole league', 'All 30 teams and the free agents', null, slug(LEAGUE.name) || 'loose-ball-league'), club ? line(`Only the ${club.nick}`, 'The team and its players', t, slug(`${club.city} ${club.nick}`) || 'team') : null));
+  }
+  save(only, name) {
+    const { line } = this.app.choice; this.editor.settle(...Object.keys(line).map(Number)); this.editor.keep(); // the file has the line-ups as the user set them
+    const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(write(logos.url, only), null, 1)], { type: 'application/json' })), download: `${name}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); const lost = TEAMS.filter(t => (only == null || t.id === only) && t.logo && !logos.url(t.logo)); if (lost.length) this.dialogs.say(`Without the ${count(lost.length, 'logo')} that could not be opened.`);
+  }
+  // --------------------------------------------------------------- in
+  choose() {
+    const file = h('input', { type: 'file', multiple: true, accept: '.json,application/json,image/*,.svg', hidden: true, onchange: e => { const l = [...e.target.files]; if (l.length) { d.close(); this.bring(l); } } });
+    const d = this.dialogs.dialog('Import', h('p', null, 'Choose a league file. It can have one team or all thirty, with players and logos.'), h('p', { class: 'note' }, 'If the logos are separate pictures, choose them together with the file. You can also choose only pictures: each goes to the team it is named after, by nickname or short name.'), h('p', { class: 'note' }, 'You will see what changes before anything does.'), h('div', { class: 'row' }, btn('Choose files', () => file.click(), 'go'), file));
+  }
+  async bring(files) {
+    const sheets = files.filter(f => !picture(f)), pics = files.filter(picture), say = h('p', { role: 'status' }, 'Reading the file'); if (sheets.length > 1) { this.dialogs.say('Choose one league file at a time.'); return; } const d = this.dialogs.dialog('Import', say);
+    try {
+      let plan; if (sheets.length) { if (sheets[0].size > HUGE) throw new Error('That file is too big.'); let x; try { x = JSON.parse(await sheets[0].text()); } catch (e) { throw new Error('That is not a league file.'); } plan = read(x, Math.max(0, this.editor.t)); } else plan = { clubs: this.owners(pics, TEAMS).map(t => ({ t: t.id, d: C.draft(t.id), logo: null, men: null })), free: null, notes: [], names: null };
+      await this.draw(plan, pics, (n, all) => { say.textContent = `Getting the logos: ${n} of ${all}`; }); if (!d.isConnected) return; d.close(); this.preview(plan); // closed while it was reading: he has changed his mind
+    } catch (e) { console.warn(e); if (d.isConnected) fill(say, e instanceof TypeError ? 'That file could not be read.' : e.message); }
+  }
+  owners(pics, l) { return [...new Set(pics.map(f => owner(f.name, l)).filter(Boolean))]; }
+  // Find every club's picture: in the file, on the net, or among those chosen with it
+  async draw(plan, pics, tell) {
+    const { clubs: l, notes } = plan, left = new Set(pics), jobs = [], missing = [], failed = []; for (const c of l) { const web = /^(https:|data:image\/)/i.test(c.logo || ''), f = !web && c.logo && pics.find(f => bare(f.name) === bare(c.logo)); if (f) left.delete(f); if (web || f) jobs.push([c, () => web ? logos.fetch(c.logo) : logos.take(f)]); else c.want = c.logo; }
+    for (const f of [...left]) { const d = owner(f.name, l.filter(c => !jobs.some(([o]) => o === c)).map(c => c.d)), c = d && l.find(c => c.d === d); if (c) { left.delete(f); jobs.push([c, () => logos.take(f)]); c.want = null; } } for (const c of l) if (c.want) missing.push(c.d.nick);
+    let n = 0; tell(0, jobs.length); await Promise.all(jobs.map(async ([c, get]) => { try { c.d.logo = await get(); c.drawn = true; } catch (e) { console.warn(e); failed.push(c.d.nick); } tell(++n, jobs.length); }));
+    if (missing.length) notes.push(`No picture found for the ${both(missing)}. Choose the logo files together with the league file.`); if (failed.length) notes.push(`The logo could not be opened for the ${both(failed)}. If it is on a website, that site may not let other pages use it: save the picture and choose it together with the file.`); if (left.size) notes.push(`${left.size === 1 ? 'This picture belongs' : 'These pictures belong'} to no team in the ${plan.names ? 'file' : 'league'}: ${both([...left].slice(0, 8).map(f => f.name))}.`);
+  }
+  // what is in the file, and whether to go ahead
+  preview(plan) {
+    const { clubs: l, free, notes, names } = plan, men = l.reduce((n, c) => n + (c.men?.length || 0), 0), pics = l.filter(c => c.drawn).length, squads = l.filter(c => c.men).length, what = [names && l.length ? count(l.length, 'team') : null, men ? count(men, 'player') : null, free?.length ? count(free.length, 'free agent') : null, pics ? count(pics, 'logo') : null].filter(Boolean);
+    const warn = !names ? 'Everything else about these teams stays as it is.' : !l.length ? free ? 'The free agents take the place of those you have.' : 'Only the names of the league, its conferences and divisions change.' : `${l.length === TEAMS.length ? 'This replaces every team' : `This replaces ${count(l.length, 'team')}`}${squads ? ` and the players of ${squads === l.length ? l.length === 1 ? 'that team' : 'those teams' : count(squads, 'team')}` : ''}${free ? ', and the free agents' : ''}. Export the league first if you want to keep what you have.`;
+    if (!names && !pics) { this.dialogs.dialog('Import', h('p', null, 'There is nothing to import.'), h('ul', { class: 'notes' }, notes.map(n => h('li', null, n)))); return; }
+    const go = () => { d.close(); const { choice } = this.app; if (names) apply(plan); else for (const c of l) C.save(c.t, c.d); for (const c of l) if (c.men) delete choice.line[c.t]; const { editor } = this; editor.man = null; editor.swap = false; if (l.length === 1) editor.t = l[0].t; editor.keep(); editor.draw(); this.dialogs.say(`Imported ${both(what) || 'the league'}.`); };
+    const d = this.dialogs.dialog(names?.name && l.length > 1 ? `Import ${names.name}` : 'Import', h('p', null, `${both(what) || 'The league’s names'} in ${names ? 'the file' : 'the pictures'}.`), l.length ? h('div', { class: 'gr got' }, l.map(c => h('div', { class: 'tm' }, logo({ ...TEAMS[c.t], ...c.d }, 54), h('span', null, h('small', null, c.d.city), c.d.nick)))) : null, notes.length ? h('details', { open: notes.length < 9 }, h('summary', null, `${count(notes.length, 'thing')} to know`), h('ul', { class: 'notes' }, notes.map(n => h('li', null, n)))) : null, h('p', null, warn),
+      h('div', { class: 'foot' }, h('div', { class: 'row' }, btn('Import', go, 'go'), names && l.length ? btn('Export the league first', () => this.save(null, `${slug(LEAGUE.name) || 'loose-ball-league'}-before`)) : null, btn('Cancel', () => d.close())))); d.classList.add('broad');
+  }
+}

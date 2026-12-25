@@ -6,6 +6,7 @@ import { founders, strength } from '../league/founders.js';
 import { Franchise, SUMMER } from '../league/franchise.js';
 import { DEADLINE, STARS, DAYS, CUP, dayText, fullDate, seasonName } from '../league/rules.js';
 import { squadFor, omens } from '../league/live.js';
+import { FORMAT } from '../game/leaguefile.js';
 import { Night } from '../app/night.js';
 import { saves } from '../app/saves.js';
 import { h, btn, tint, logo, full, portrait } from './parts.js';
@@ -42,7 +43,7 @@ export class Office {
   }
   async found(t) { await this.busy('Drawing up contracts'); this.id = 'L' + Date.now().toString(36); this.L = Franchise.create({ user: t }); this.page = 'home'; this.view = {}; this.L.news('mine', `Welcome to ${TEAMS[t].city}. ${this.L.owner.goal().text} and the owner will be happy.`, [t]); this.changed(); }
   async load(id) { await this.busy('Opening your league'); try { const r = await saves.read(id); this.id = id; this.L = new Franchise(r.state); this.page = 'home'; this.view = {}; this.draw(); } catch (e) { console.error(e); this.say('That league could not be opened.'); this.lobby(); } }
-  async bring(f) { try { const s = JSON.parse(await f.text(), (k, v) => typeof v === 'string' ? v.replace(/[<>]/g, '') : v); if (!s.players || !s.teams || s.teams.length !== 30) throw new Error('not a league'); this.id = 'L' + Date.now().toString(36); this.L = new Franchise(s); this.page = 'home'; this.view = {}; this.changed(); } catch (e) { console.warn(e); this.say('That file is not a saved league.'); } }
+  async bring(f) { try { const s = JSON.parse(await f.text(), (k, v) => typeof v === 'string' ? v.replace(/[<>]/g, '') : v); if (s?.format === FORMAT) { this.say('That file has teams and players, not a saved league. Import it from Edit on the main menu.'); return; } if (!s.players || !s.teams || s.teams.length !== 30) throw new Error('not a league'); this.id = 'L' + Date.now().toString(36); this.L = new Franchise(s); this.page = 'home'; this.view = {}; this.changed(); } catch (e) { console.warn(e); this.say('That file is not a saved league.'); } }
   exportFile() { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(this.L.s)], { type: 'application/json' })), download: `loose-ball-${TEAMS[this.L.s.user].abbr}-${this.L.s.season}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   // --------------------------------------------------------------- saving
   head(L) { const { s } = L, t = L.mine; return { user: s.user, season: seasonName(s.season), stage: STAGE[s.phase].toLowerCase(), record: `${t.w}-${t.l}` }; }
@@ -59,7 +60,7 @@ export class Office {
   // what this page remembers between drawings
   state(page = this.page) { return this.view[page] ||= {}; }
   draw() {
-    const { L, app } = this; if (!L) return; const { s } = L, t = TEAMS[s.user], team = L.mine, main = this.root.querySelector('.main'), top = main && this.drawn === this.page ? main.scrollTop : 0, across = this.root.querySelector('nav')?.scrollLeft || 0, waiting = { trade: s.offers.length, market: L.market.agents().filter(p => p.sheet).length, staff: L.staff.empty(s.user).length }; app.portraits.forget(); const page = PAGES.find(p => p[0] === this.page), conf = L.standing(t.conf).findIndex(x => x.id === s.user) + 1; if (s.fired) { this.root.replaceChildren(this.dismissed()); return; }
+    const { L, app } = this; if (!L) return; const { s } = L, t = TEAMS[s.user], team = L.mine, main = this.root.querySelector('.main'), top = main && this.drawn === this.page ? main.scrollTop : 0, across = this.root.querySelector('nav')?.scrollLeft || 0, waiting = { trade: s.offers.length, market: L.market.agents().filter(p => p.sheet).length, staff: L.staff.empty(s.user).length }; app.portraits.forget(); const page = PAGES.find(p => p[0] === this.page), conf = L.standing(L.clubs[s.user].conf).findIndex(x => x.id === s.user) + 1; if (s.fired) { this.root.replaceChildren(this.dismissed()); return; }
     this.root.replaceChildren(h('div', { class: 'desk', ...tint(t) }, h('aside', { class: 'side' }, h('div', { class: 'who' }, logo(t, 58), h('div', null, h('small', null, t.city), h('b', null, t.nick), h('span', null, `${team.w}-${team.l}${team.w + team.l ? `. ${conf}${nth(conf)} place` : ''}`))), h('nav', { 'aria-label': 'Office' }, PAGES.map(([id, name]) => h('button', { type: 'button', 'aria-current': id === this.page ? 'page' : null, onclick: () => this.go(id) }, name, waiting[id] ? h('i', null, String(waiting[id])) : null)))),
       h('div', { class: 'body' }, h('header', { class: 'top' }, h('div', null, h('b', null, fullDate(L.now())), h('span', null, `${seasonName(s.season)}. ${STAGE[s.phase]}`)), h('div', { class: 'acts' }, this.actions())), h('main', { class: 'main' }, page[2](this, L)))));
     this.root.querySelector('.main').scrollTop = top; this.root.querySelector('nav').scrollLeft = across; this.drawn = this.page; if (!top) this.root.querySelector('nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

@@ -97,16 +97,22 @@ They work for the player you control too. **Leanings** are what a player likes t
 
 **Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
 
-## Rosters
+## Editing teams and players
 
-Press **Rosters** on the main menu, or **Edit roster** on a club's page, to change who plays where and what each player is like.
+Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
+
+- **A team**: its city, nickname, short name, colors, logo, uniforms, court, arena, coach and crowd signs. A logo can be your own picture, one of the emblems in the game, or the team's letters.
+- **The league**: its name, its conferences and divisions, and which teams play in them.
 
 - **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.
-- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest.
+- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest. You can also set his age and potential for league mode.
 - **New players**: **Create a player** makes one up for you to change.
-- **Taking it back**: undo the edits to one player, delete somebody you created, or reset all rosters.
+- **Import and export**: a league file holds teams, players and logos, one team or all thirty. You see what a file would change before it does. [docs/league-files.md](docs/league-files.md) describes the format, so you can make your own.
+- **Taking it back**: undo the edits to one team or player, delete somebody you created, or reset the teams, the rosters or both.
 
-Single games, practice and every league you start from then on use these rosters. A league already under way keeps the players it has. Edits are saved in the browser.
+Single games, practice and every league you start from then on use these teams and players. A league already under way shows the new names, colors and logos but keeps its players, and new divisions begin with its next season. Edits and logos are saved in the browser.
+
+The game comes with made-up teams only. Real teams, players and logos aren't part of this repository and shouldn't be added to it: keep them in a league file of your own.
 
 ## League mode
 
@@ -147,7 +153,7 @@ index.html            Page markup and the three.js import map
 styles/               main.css for the game and its menus, league.css for league mode, debug.css for the animation viewer
 src/
   main.js             Entry point: loads everything and runs the frame loop
-  app/                The program: match flow, HUD, input, the roster editor, and what sounds and captions follow a play
+  app/                The program: match flow, HUD, input, the team and roster editor, league files, and what sounds and captions follow a play
   render/             Stage, lights, baskets, players, benches, markers and the picture itself
   camera/             Camera angles and movement
   broadcast/          Replays, introductions, cutaways and on-screen graphics
@@ -158,7 +164,7 @@ src/
   audio.js            Synthesised sound
   shaders.js          Shared GLSL
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
-  game/               Rules, ball physics and AI; clubs, rosters, and players' weights, builds and shoes
+  game/               Rules, ball physics and AI; clubs, rosters, league files, and players' weights, builds and shoes
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
   characters/         Player and coach meshes, and what men on the bench wear
   venue/              Arena, baskets, bench chairs, practice gym and courtside fans
@@ -170,6 +176,7 @@ assets/
   coaches/<model>/    One folder per coach model; coaches/heads/ has alternative heads
   crowd/              Fan meshes and crowd images
 test/                 Tests for the game logic; see below
+docs/league-files.md  The format of league files
 scripts/build.js      Packs the game into one page, dist/index.html
 scripts/import-motion.js, scripts/motion/   Turn motion capture into clips; see "Adding a move"
 scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
@@ -197,6 +204,10 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Training` in `src/league/training.js` brings part of each year's growth or decline during the season, and `People.grow` brings the rest in the summer. If you give more to one, take it from the other. `Locker` in `src/league/locker.js` holds character, chemistry and promises. Character isn't saved: it is worked out from a player's number.
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next, then puts the user's edits on top. Exhibition games use the rosters in `src/game/league.js` with those edits.
 - `rosters` in `src/game/rosters.js` changes the men and clubs in `TEAMS` in place and saves only what differs from the way they came. A player's body, skin, shoes, badges and leanings are worked out from his name, so a renamed man keeps the old one for that in `look.who`. `Editor` in `src/app/editor.js` draws the screens, with the building blocks in `src/office/parts.js`.
+- `clubs` in `src/game/clubs.js` does the same for the clubs and the league's names, and `src/app/clubeditor.js` draws those screens. Each change raises the club's `rev`, which tells whatever keeps pictures of it to make them again. Load the clubs before the rosters, because players wear their club's colors.
+- `src/game/leaguefile.js` turns the league into a file and back, without a page. `read()` changes nothing: it returns a plan with notes on what was left out or made up, and `apply()` carries it out. `src/app/transfer.js` picks the files, finds the logos and shows the plan. Players from a file are made-up players to `rosters`; the ones they replace are set aside in `rosters.cut` until a reset.
+- A club's `logo` is only the id of a picture. The pictures are in a database of their own in the browser (`src/app/logostore.js`) and, while the game runs, in `pictures` in `src/art/logos.js`.
+- A league keeps its own list of who plays in which division in `L.s.map`, so use `L.clubs`, not `TEAMS`, for a club's `conf` and `div` in `src/league/` and `src/office/`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
 - A head with pictures in `assets/heads/close/` also has finer skin, eyes and a softer hairline (`uFine` in the shaders). Phones don't load those pictures, so they keep the plainer look.
 - `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, closes the gaps in the neck and the face and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.

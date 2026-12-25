@@ -1,5 +1,5 @@
 // All-Star weekend: the Rising Stars on Friday, the three-point and dunk contests on Saturday and the All-Star game on Sunday.
-import { TEAMS, CONF } from '../game/league.js';
+import { CONF } from '../game/league.js';
 import { clamp } from '../math.js';
 import { STARS } from './rules.js';
 import { worth, per } from './books.js';
@@ -20,7 +20,7 @@ export class Weekend {
   }
   // somebody goes in place of every All-Star who won't be fit in time, and is an All-Star as well
   replace() {
-    const { L } = this, { s } = L; for (const c of [0, 1]) for (const id of s.stars[c].slice()) { const p = L.people.get(id); if (!p || !p.inj || p.inj.days <= 3) continue; const q = this.pool.filter(x => TEAMS[x.tid].conf === c && !s.stars[c].includes(x.id)).sort((a, b) => L.books.value(b, .55) - L.books.value(a, .55))[0]; if (!q) continue; this.now.out.push(id); s.stars[c].push(q.id); this.give(q, 'All-Star'); L.news(q.tid === s.user || p.tid === s.user ? 'mine' : 'award', `${q.first} ${q.name} replaces the injured ${p.first} ${p.name} in the All-Star game.`, [q.tid], [q.id], 70); }
+    const { L } = this, { s } = L; for (const c of [0, 1]) for (const id of s.stars[c].slice()) { const p = L.people.get(id); if (!p || !p.inj || p.inj.days <= 3) continue; const q = this.pool.filter(x => L.clubs[x.tid].conf === c && !s.stars[c].includes(x.id)).sort((a, b) => L.books.value(b, .55) - L.books.value(a, .55))[0]; if (!q) continue; this.now.out.push(id); s.stars[c].push(q.id); this.give(q, 'All-Star'); L.news(q.tid === s.user || p.tid === s.user ? 'mine' : 'award', `${q.first} ${q.name} replaces the injured ${p.first} ${p.name} in the All-Star game.`, [q.tid], [q.id], 70); }
   }
   give(p, what) { p.acc.push(`${what} ${this.L.s.season + 1}`); }
   tell(p, text, weight) { this.L.news(p.tid === this.L.s.user ? 'mine' : 'award', text, [p.tid], [p.id], weight); }
@@ -32,7 +32,7 @@ export class Weekend {
   }
   // rookies against men in their second year
   rising() { const { L } = this, of = n => { const l = this.pool.filter(p => p.exp === n).sort((a, b) => L.books.value(b, .55) - L.books.value(a, .55)).slice(0, 10), five = bestFive(l).map(id => L.people.get(id)); return [...five, ...l.filter(p => !five.includes(p))]; }, a = of(0), b = of(1); if (a.length < 8 || b.length < 8) return; const x = this.now.rising = this.match(a, b, 24, .05), p = L.people.get(x.mvp); this.give(p, 'Rising Stars MVP'); this.tell(p, `The ${x.score[0] > x.score[1] ? 'rookies' : 'second-year men'} win the Rising Stars game ${Math.max(...x.score)}-${Math.min(...x.score)}. ${p.first} ${p.name} is the MVP with ${x.line.pts} points.`, 72); }
-  allStar() { const { L } = this, { s } = L, team = c => s.stars[c].map(id => L.people.get(id)).filter(p => p && !(p.inj && p.inj.days > 3)), x = this.now.game = this.match(team(0), team(1), 25, .085), p = L.people.get(x.mvp); this.give(p, 'All-Star Game MVP'); this.tell(p, `The ${CONF[x.score[0] > x.score[1] ? 0 : 1]} wins the All-Star game ${Math.max(...x.score)}-${Math.min(...x.score)}. ${p.first} ${p.name} is the MVP with ${x.line.pts} points.`, 94); }
+  allStar() { const { L } = this, { s } = L, team = c => s.stars[c].map(id => L.people.get(id)).filter(p => p && !(p.inj && p.inj.days > 3)), x = this.now.game = this.match(team(0), team(1), 25, .085), p = L.people.get(x.mvp); this.give(p, 'All-Star Game MVP'); this.tell(p, `The ${CONF[x.score[0] > x.score[1] ? 0 : 1]} Conference wins the All-Star game ${Math.max(...x.score)}-${Math.min(...x.score)}. ${p.first} ${p.name} is the MVP with ${x.line.pts} points.`, 94); }
   // --------------------------------------------------------------- the contests
   // Five racks of five. The last ball of a rack counts two, on his favourite rack they all do, and two from further out count three: 40 in all
   racks(p, form) { const { dice } = this.L, hit = less => dice.chance(clamp(.53 + (p.a.three - 86) * .011 + form - less, .25, .86)); let n = 0; for (let r = 0; r < 5; r++) for (let i = 0; i < 5; i++) if (hit(0)) n += r === 4 || i === 4 ? 2 : 1; for (let i = 0; i < 2; i++) if (hit(.08)) n += 3; return n; }
@@ -47,5 +47,5 @@ export class Weekend {
     const one = p => { const free = DUNKS.filter(x => !did.get(p.id).includes(x)), k = dice.weighted(free, x => 2 + x[1]), tries = dice.chance(.72) ? 1 : 2; did.get(p.id).push(k); return [k[0], clamp(Math.round(44.5 + (p.a.jmp - 88) * .16 + k[1] + dice.norm() * 1.7 - (tries - 1) * 2.5), 34, 50)]; }, round = l => l.map(p => { const d = [one(p), one(p)]; return { id: p.id, d, n: d[0][1] + d[1][1], x: dice.next() }; }).sort((a, b) => b.n - a.n || b.x - a.x).map(({ id, d, n }) => ({ id, d, n })), by = id => men.find(p => p.id === id);
     const first = round(men); let last; do last = round(first.slice(0, 2).map(r => by(r.id))); while (last[0].n === last[1].n && did.get(last[0].id).length < 8); const p = by(last[0].id), top = last[0].d.reduce((a, b) => b[1] > a[1] ? b : a); this.now.dunk = { first, last, won: p.id }; this.give(p, 'Dunk Contest winner'); this.tell(p, `${p.first} ${p.name} wins the Dunk Contest. The judges give him ${top[1]} for ${top[0]}.`, 80);
   }
-  word() { const { L } = this, { game: x } = this.now, p = L.people.get(x.mvp); return `The ${CONF[x.score[0] > x.score[1] ? 0 : 1]} wins the All-Star game ${Math.max(...x.score)}-${Math.min(...x.score)}, and ${p.first} ${p.name} is the MVP.`; }
+  word() { const { L } = this, { game: x } = this.now, p = L.people.get(x.mvp); return `The ${CONF[x.score[0] > x.score[1] ? 0 : 1]} Conference wins the All-Star game ${Math.max(...x.score)}-${Math.min(...x.score)}, and ${p.first} ${p.name} is the MVP.`; }
 }
