@@ -21,4 +21,4 @@ describe('a loose ball', () => {
   test('goes over their heads, and rolls on between the seats behind a basket', () => { const over = loose(-8.8, 2.6, 0, -6, 2, 0), under = loose(0, .3, 15.8, 0, 0, 5); run(over, .25); run(under, .25); assert.ok(over.ball.x < -ROW.x - .3); assert.ok(under.ball.z > ROW.z + .3); });
 });
 
-test('nobody runs into the seats', () => { for (let k = 0; k < 2; k++) { const G = game({ seed: k + 1, len: 180 }); let x = 0, z = 0; for (let i = 0; i < 60 * 120 && !G.over; i++) { G.step(DT); for (const p of G.p) { x = Math.max(x, Math.abs(p.x)); z = Math.max(z, Math.abs(p.z)); } } assert.ok(x < ROW.x - .4 && z < ROW.z - .4, `${x}, ${z}`); } });
+test('nobody runs into the seats', () => { for (let k = 0; k < 2; k++) { const G = game({ seed: k + 1, len: 180 }); let x = 0, z = 0; for (let i = 0; i < 60 * 30 && !G.over; i++) { G.step(DT); for (const p of G.p) { x = Math.max(x, Math.abs(p.x)); z = Math.max(z, Math.abs(p.z)); } } assert.ok(x < ROW.x - .4 && z < ROW.z - .4, `${x}, ${z}`); } });

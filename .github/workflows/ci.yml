@@ -17,7 +17,8 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The tests play whole games: 5 to 8 minutes, and over 10 on a slow runner.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
