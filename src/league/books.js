@@ -24,6 +24,7 @@ export class Books {
     const { L } = this, { s } = L, post = !!g.po; Object.assign(g, { hs: r.score[0], as: r.score[1], ot: r.ot || 0 }); if (r.live) g.live = r.live; if (g.h === s.user || g.a === s.user || post) { g.box = r.box; g.q = r.quarters; } const won = g.hs > g.as;
     if (!post) for (const [t, o, w, home, f, a] of [[s.teams[g.h], g.a, won, true, g.hs, g.as], [s.teams[g.a], g.h, !won, false, g.as, g.hs]]) { const k = w ? 'w' : 'l', same = TEAMS[t.id].conf === TEAMS[o].conf; t[k]++; t[(home ? 'h' : 'a') + k]++; if (same) { t['c' + k]++; if (TEAMS[t.id].div === TEAMS[o].div) t['d' + k]++; } t.pf += f; t.pa += a; t.run = w ? Math.max(1, t.run + 1) : Math.min(-1, t.run - 1); L.staff.result(t.id, w); t.ten.push(w ? 1 : 0); if (t.ten.length > 10) t.ten.shift(); }
     const top = [null, null]; r.box.forEach((l, i) => l.forEach(q => { const p = L.people.get(q.id), into = p[post ? 'po' : 'st'] ||= line(); into.gp++; into.gs += q.gs; for (const k of STATS) into[k] += q[k]; if (!post) this.best(p, q, g, i); if (!top[i] || worth(q) > worth(top[i])) top[i] = q; L.medical.tire(p, q.min); })); g.top = top.map(q => q && { id: q.id, pts: q.pts, reb: q.reb, ast: q.ast });
+    if (!post && (g.h === s.user || g.a === s.user)) L.locker.night(r.box[g.h === s.user ? 0 : 1]);
     for (const t of [g.h, g.a]) { const team = s.teams[t], w = (t === g.h) === won; team.hype += ((w ? 76 : 26) + (L.star(t) - 85) * 2.2 - team.hype) * .035; }
   }
   // career highs, and nights worth telling everybody about
