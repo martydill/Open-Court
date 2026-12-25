@@ -1,6 +1,7 @@
 // Whole years: the playoffs, the draft, the summer and what has to stay true through all of it.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { weigh } from '../../src/game/physique.js';
 import { Franchise } from '../../src/league/franchise.js';
 import { ROSTER, DAYS } from '../../src/league/rules.js';
 import { league, season, playoffs, year, summer, days, started, sum } from './helpers.js';
@@ -21,7 +22,11 @@ describe('one year', () => {
   });
 });
 test('the same seed gives the same league', () => { const a = days(started(21), s => s.day >= 40), b = days(started(21), s => s.day >= 40); assert.equal(JSON.stringify(a.s), JSON.stringify(b.s)); assert.ok(a.s.day < DAYS); });
-test('men in a league saved before they had frames are given them', () => { const s = JSON.parse(JSON.stringify(started(21).s)), men = Object.values(s.players), own = men.map(p => p.look.b.slope); for (const p of men) for (const k of ['slope', 'taper', 'calf', 'top']) delete p.look.b[k]; new Franchise(s); assert.deepEqual(men.map(p => p.look.b.slope), own); assert.ok(men.every(p => Number.isFinite(p.look.b.ar))); });
+test('men in a league saved with older bodies are given new ones of the same weight', () => {
+  const s = JSON.parse(JSON.stringify(started(21).s)), men = Object.values(s.players), own = men.map(p => p.look.b.slope); delete s.bodies; for (const p of men) { for (const k of ['slope', 'taper', 'calf', 'top']) delete p.look.b[k]; p.look.b.ar = .7; p.look.b.arm = 1.02; }
+  new Franchise(s); assert.deepEqual(men.map(p => p.look.b.slope), own); for (const p of men) { const b = p.look.b; assert.ok(b.ar > .8 && b.arm < 1, p.name); assert.ok(Math.abs(weigh(p.s, b) - p.lb) < 1, p.name); }
+  men[0].look.b.ar = .9; new Franchise(s); assert.equal(men[0].look.b.ar, .9, 'only once');
+});
 test('a saved league plays on after it is loaded', () => { const a = days(started(21), s => s.day >= 60), text = JSON.stringify(a.s), b = new Franchise(JSON.parse(text)); assert.equal(JSON.stringify(b.s), text); assert.deepEqual(b.standing(0).map(t => t.id), a.standing(0).map(t => t.id)); assert.equal(b.nextGame().i, a.nextGame().i); days(b, s => s.day >= 90); whole(b, 'after loading'); });
 test('the user hears about his own men, and options wait for him', () => { const L = league(12); playoffs(season(L)); L.toDraft(); L.draft.run(true); L.toOptions(); for (const o of L.s.todo) { assert.equal(L.people.get(o.id).tid, L.s.user); o.take = false; } const ids = L.s.todo.filter(o => o.kind === 'option').map(o => o.id); L.toFreeAgency(); for (const id of ids) assert.equal(L.people.get(id).tid, -1); });
 test('an offer in free agency is answered', () => { const L = league(12); playoffs(season(L)); L.toDraft(); L.draft.run(true); L.toOptions(); L.toFreeAgency(); const p = L.market.agents().filter(q => !q.rfa && q.rights !== L.s.user && q.ovr < 76).at(0), pay = L.contracts.least(p); for (const q of L.roster(L.s.user).slice(0, 10)) L.move(q, 9); L.s.bids[p.id] = { pay: Math.max(pay, Math.round(L.market.price(p) * 1.4)), years: 3, opt: null }; for (let i = 0; i < 12 && L.s.bids[p.id]; i++) L.summerDay(); assert.equal(p.tid, L.s.user); });

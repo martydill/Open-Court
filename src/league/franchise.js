@@ -2,7 +2,7 @@
 // pre (camp) -> reg (the season) -> post (playoffs) -> end (the season in review) -> draft -> opts (options) -> fa (free agency) -> pre again.
 // The rules of each area live in the parts it is made of: L.contracts, L.market, L.trades and so on.
 import { TEAMS, STYLE } from '../game/league.js';
-import { figure, frame } from '../game/physique.js';
+import { BODIES, remake } from '../game/physique.js';
 import { clamp } from '../math.js';
 import { Dice } from './dice.js';
 import { CAP, ROSTER, DAYS, DEADLINE, TRADEABLE, STARS, PLAYIN, dateOf, money, minimum, maximum, rookieScale, seasonName } from './rules.js';
@@ -29,7 +29,7 @@ export const VERSION = 1, FIRST = 2026, AHEAD = 7, SUMMER = 21; // SUMMER: days 
 const WEIGHT = [36, 35, 33, 31, 29, 25, 19, 15, 11, 6].map(m => m / 240);
 export class Franchise {
   constructor(state) {
-    for (const p of Object.values(state.players)) if (!('slope' in p.look.b)) p.look.b = figure(p.look.b, frame(p.first + p.name), p.s, p.lb); // saved before men had frames of their own
+    if (state.bodies !== BODIES) { for (const p of Object.values(state.players)) p.look.b = remake(p); state.bodies = BODIES; } // saved with bodies of an older kind
     this.s = state; this.clubs = TEAMS; this.dice = new Dice(state); this.flags = []; this.ranks = null; // flags: things the user should hear about before more days go by
     this.people = new People(this); this.contracts = new Contracts(this); this.market = new Market(this); this.trades = new Trades(this); this.picks = new Picks(this); this.medical = new Medical(this); this.rotation = new Rotation(this); this.books = new Books(this); this.stats = new Stats(this); this.records = new Records(this); this.playoffs = new Playoffs(this); this.draft = new Draft(this); this.owner = new Owner(this); this.staff = new Staff(this); this.locker = new Locker(this); this.training = new Training(this); this.reindex(); if (!state.staff && state.teams[0].men.length) this.staff.found(); // saved before clubs had staff
     if (state.teams[0].men.length && state.teams[0].chem == null) this.locker.settle(1); // or before anybody asked how men get on
@@ -155,7 +155,7 @@ export class Franchise {
   takeOver(t) { const { s } = this; this.locker.start(s.user); s.user = t; s.fired = false; s.trust = 55; s.offers = []; s.bids = {}; s.goal = this.owner.goal(); this.news('mine', `You take charge of the ${this.clubs[t].city} ${this.clubs[t].nick}.`, [t]); }
   // --------------------------------------------------------------- a new league
   static create({ user = 0, seed = Math.floor(Math.random() * 2 ** 31), name = '', settings = {} } = {}) {
-    const s = { v: VERSION, name, rng: seed | 0, nextId: 1, season: FIRST, phase: 'pre', day: 0, user, cap: CAP, players: {}, teams: TEAMS.map(t => ({ id: t.id, men: [], plan: null, style: t.coach.style, dead: [], used: {}, usedSpace: false, hard: null, hype: 50, books: { gate: 0 }, ...record() })), picks: [], games: [], news: [], offers: [], bids: {}, todo: [], history: [], legends: [], records: empty(FIRST), playoffs: null, awards: null, stars: null, report: null, draft: null, trust: 60, goal: null, level0: 0, settings: { len: 300, diff: 'Pro', fat: true, auto: true, stopInjury: true, stopOffer: true, ...settings } }, L = new Franchise(s); L.founding(); return L;
+    const s = { v: VERSION, bodies: BODIES, name, rng: seed | 0, nextId: 1, season: FIRST, phase: 'pre', day: 0, user, cap: CAP, players: {}, teams: TEAMS.map(t => ({ id: t.id, men: [], plan: null, style: t.coach.style, dead: [], used: {}, usedSpace: false, hard: null, hype: 50, books: { gate: 0 }, ...record() })), picks: [], games: [], news: [], offers: [], bids: {}, todo: [], history: [], legends: [], records: empty(FIRST), playoffs: null, awards: null, stars: null, report: null, draft: null, trust: 60, goal: null, level0: 0, settings: { len: 300, diff: 'Pro', fat: true, auto: true, stopInjury: true, stopOffer: true, ...settings } }, L = new Franchise(s); L.founding(); return L;
   }
   founding() {
     const { s, dice, people } = this; for (const t of TEAMS) {
