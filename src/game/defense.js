@@ -55,8 +55,10 @@ export class Defense {
   // he guards the screener: step out at the ball handler, or drop back
   coverScreen(p, { hz }) {
     const G = this.G, K = G.picks.cur; if (!(K && K.h.team !== p.team && K.cov && K.big === p && G.ball.own === K.h && !G.mine(p) && (K.st === 'set' || K.t < 1.0))) return null; const [ux, uz, lx, lz] = G.picks.axes(K), q = K.h;
-    if (K.cov === 'hedge' && (K.st === 'set' || K.t < .55)) return G.ai.go(p, q.x + ux * .95 + lx * 1.15, q.z + uz * .95 + lz * 1.15, { sprint: true, slow: .5, face: [q.x, q.z] }); if (K.cov === 'drop') return G.ai.go(p, q.x * .5 + lx * .4, mix(q.z, hz, .50), { sprint: K.st !== 'set', slow: .8, face: [q.x, q.z] }); return null;
+    if (K.cov === 'hedge' && !this.recovered(K, q, hz)) { const side = K.st === 'set' ? 1.15 : .25, lead = K.st === 'set' ? 0 : .22; return G.ai.go(p, q.x + ux * 1.05 + lx * side + q.vx * lead, q.z + uz * 1.05 + lz * side + q.vz * lead, { sprint: true, slow: .4, face: [q.x, q.z] }); } if (K.cov === 'drop') return G.ai.go(p, q.x * .5 + lx * .4, mix(q.z, hz, .50), { sprint: K.st !== 'set', slow: .8, face: [q.x, q.z] }); return null;
   }
+  // is the man who was screened between the ball and the basket again? Until then the one who jumped out stays in front of it
+  recovered(K, q, hz) { const { G } = this, e = K.on; return K.st !== 'set' && K.t > .2 && hyp(e.x - q.x, e.z - q.z) < 1.5 && hyp(e.x, hz - e.z) < G.dh(q) - .3; }
   // he is the one being screened: over it or under it
   followScreen(p) {
     const G = this.G, K = G.picks.cur; if (!(K && K.h.team !== p.team && K.on === p && G.ball.own === K.h && !G.mine(p) && (K.st === 'set' || K.t < .75))) return null; const [ux, uz, lx, lz] = G.picks.axes(K), q = K.h, sx = K.st === 'set' ? K.x : K.by.x, sz = K.st === 'set' ? K.z : K.by.z, use = (q.x - K.x) * lx + (q.z - K.z) * lz, me = (p.x - K.x) * lx + (p.z - K.z) * lz;

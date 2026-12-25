@@ -59,9 +59,9 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 - **Pace**: push the ball, or slow down and wait for a better shot.
 - **Defense**: pressure the ball all over the floor, protect the paint, or double their most dangerous player. Each leaves something else open.
 - **Screens**: what your team does when the man with the ball gets a screen. The Screen button changes it during play while the other team has the ball.
-  - *Drop back*: the big man stays near the basket. It guards against the drive and leaves room for a jump shot.
-  - *Switch*: the two defenders trade men. Nobody is left open, but a guard may end up on a center. If your own player is one of the two, the game tells you whom you have now.
-  - *Hedge*: the big man jumps out at the ball for a moment, and his own man may get open.
+  - *Drop back*: the big man stays near the basket. It shuts the way to the basket better than anything else, and leaves the most room for whoever set the screen.
+  - *Switch*: the two defenders trade men. Nobody is left open at first, but a guard often ends up on a big man. If your own player is one of the two, the game tells you whom you have now.
+  - *Hedge*: the big man jumps out at the ball until his teammate has caught up. The man with the ball gets the least room, but there is less in the way if he gets past.
   - *Our style*: the players decide each time, and never trade your own man.
 - **Match-ups**: who guards each opponent, and how closely. *Tight* takes away his shot and makes him easier to drive past, and that defender helps less. *Give room* does the opposite, so it suits somebody who can't shoot. How closely doesn't change how you move your own player. Orders about somebody who sits down wait until he comes back.
 - **Next play for**: the ball goes to him, he is the one you control, and a teammate comes to screen for him. It lasts for one trip down the floor.

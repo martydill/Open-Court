@@ -23,10 +23,10 @@ export class Matchups {
   // the user goes through the ways to cover a screen while the other team has the ball
   next() { const { G } = this; this.screen[0] = SCREENS[(SCREENS.indexOf(this.screen[0]) + 1) % SCREENS.length]; G.say(`Screens: ${SAID[this.screen[0]]}`); }
   // --------------------------------------------------------------- the computer's coach
-  // At a break he puts a better defender on hot, the man who is hurting them, if he has one of about the size, and leaves room to those who can't shoot
+  // At a break he puts a better defender on hot, the man who is hurting them, if he has one of about the size, and leaves room to those who can't shoot. Screens for a shooter are switched if both big men can guard somebody out there
   plan(t, hot) {
     const { G } = this; this.reset(t); this.screen[t] = ''; for (const q of G.team(1 - t)) if (q.a.three < SHY && q.role < 4) this.play(t, q, 'loose'); if (!hot) return;
     const now = G.guard(hot), best = G.team(t).filter(p => Math.abs(p.role - hot.role) < 2).reduce((a, p) => p.a.def > a.a.def ? p : a, now); if (best.a.def >= now.a.def + EDGE) this.assign(t, hot, best);
-    if (hot.a.three >= SHOOTS) { this.play(t, hot, 'tight'); this.screen[t] = 'hedge'; } else if (hot.role < 2) this.screen[t] = 'drop';
+    if (hot.a.three >= SHOOTS) { this.play(t, hot, 'tight'); this.screen[t] = G.team(t).every(p => p.role < 3 || p.a.def > 62) ? 'switch' : 'hedge'; } else if (hot.role < 2) this.screen[t] = 'drop';
   }
 }
