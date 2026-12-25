@@ -72,6 +72,23 @@ The computer's coach does the same. He stops the game after eight points in a ro
 
 **Technical fouls** give the other team one shot, taken by its best shooter, and then play goes on from where it was. Hang on the rim for too long after a dunk with nobody under you and you get one. Computer players now and then get one for arguing. The second one gets a player sent off, but three seconds on defense doesn't count towards that.
 
+**Badges** are things a player does better than his ratings say. There are eight, and nobody has more than three:
+
+| Badge | What it does |
+| --- | --- |
+| Deadeye | Shoots threes from deeper, and a hand in his face bothers him less |
+| Shot maker | Hits two-point jump shots with a man on him |
+| Acrobat | Finishes layups and floaters in traffic |
+| Ankle breaker | Defenders fall for his dribble moves more often |
+| Needle threader | His passes are hard to pick off |
+| Pickpocket | Takes the ball off dribblers and out of passing lanes |
+| Rim wall | Blocks more of the shots he goes up for |
+| Glass cleaner | Gets his hands on rebounds others can't reach |
+
+They work for the player you control too. **Leanings** are what a player likes to do when the computer plays him: take threes, attack the rim, post up, or make his own shot with stepbacks and fadeaways. Two players with the same ratings can lean different ways. Both are on a player's card in the menus and in league mode, where a prospect has to be watched twice before you know them. They follow from his ratings, so he can earn a badge as he improves and lose it as he fades. In a simulated league game only the liking for threes counts.
+
+**Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
+
 ## League mode
 
 Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.

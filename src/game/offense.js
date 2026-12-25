@@ -33,13 +33,13 @@ export class Offense {
   outlet(p) {
     const G = this.G; if (!(p.role > 1 && p.holdT > .45 && p.think < 0)) return false; p.think = .3; const risk = q => G.spacing.laneRisk(p, q), q = G.team(p.team).filter(q => q.role < 2).sort((a, c) => risk(a) - risk(c))[0]; if (!(risk(q) < .5 && hyp(q.x - p.x, q.z - p.z) < 14)) return false; G.passing.pass(p, q); return true;
   }
-  // points he thinks a shot from where he stands is worth. He misjudges it a little, a clever player less
-  worth(p, op, plan) { const G = this.G; return (1 + (p.mis || 0) * (105 - p.a.iq) / 100 * .42) * G.shooting.odds(p, p.x, p.z, clamp(1.15 - op / 1.9, 0, .9)) * this.val(p, p.x, p.z) * (G.is3(p.x, p.z, p.team) ? plan.three : plan.two) * (1 - .25 * G.fatigue.tired(p)); }
-  // the least he will settle for. A team is choosy with a fresh clock, less so as it runs down
-  least(p, left) { const cs = this.G.C[p.team], gone = 24 - left; return PATIENCE - (this.G.coaching.pushing(p.team) ? .17 : 0) - .05 * cs[0] - gone * (.012 + .006 * cs[0]) - Math.max(0, gone - 8) * .045; }
+  // points he thinks a shot from where he stands is worth, more for a three and less for a two if he is fond of threes. He misjudges it a little, a clever player less
+  worth(p, op, plan) { const G = this.G; return (1 + (p.mis || 0) * (105 - p.a.iq) / 100 * .42) * G.shooting.odds(p, p.x, p.z, clamp(1.15 - op / 1.9, 0, .9)) * this.val(p, p.x, p.z) * (G.is3(p.x, p.z, p.team) ? plan.three * (.99 + .14 * p.leans.three) : plan.two * (1 - .07 * p.leans.three)) * (1 - .25 * G.fatigue.tired(p)); }
+  // the least he will settle for, less when he is hot. A team is choosy with a fresh clock, less so as it runs down
+  least(p, left) { const cs = this.G.C[p.team], gone = 24 - left; return PATIENCE - (this.G.coaching.pushing(p.team) ? .17 : 0) - .08 * Math.max(0, this.G.heat.of(p)) - .05 * cs[0] - gone * (.012 + .006 * cs[0]) - Math.max(0, gone - 8) * .045; }
   // A few times a second: shoot, pass, call for a screen, drive or make a move. Undefined means carry on as he was; anything else is where to go.
   decide(p, op, plan = this.G.tactics.plan(p.team)) {
-    const G = this.G, S = G.spacing, iq = p.a.iq, cs = G.C[p.team], dh = G.dh(p), left = G.tactics.left, el = 24 - left, shoot = () => { G.shooting.shoot(p); return null; }; p.mis = G.gs(); p.think = .16 + G.rnd() * .2 + (80 - iq) * .0022;
+    const G = this.G, S = G.spacing, iq = p.a.iq, cs = G.C[p.team], dh = G.dh(p), left = G.tactics.left, el = 24 - left, keen = 1 + .8 * p.leans.drive, shoot = () => { G.shooting.shoot(p); return null; }; p.mis = G.gs(); p.think = .16 + G.rnd() * .2 + (80 - iq) * .0022;
     const star = G.coaching.target(p.team); if (star && star !== p && !plan.keep && this.feed(p, star)) return null;
     if (plan.keep || plan.wait && left > plan.wait) return this.stall(p, op, dh, plan); if (G.post.feed(p)) return null;
     const urgent = left < (plan.wait ? 3.2 : 5), ev = this.worth(p, op, plan), th = urgent ? .25 : this.least(p, left) - (plan.hurry ? .25 : 0) - (star === p ? .1 : 0), clear = S.lane(p); if (p.lane > 2) return shoot();
@@ -48,9 +48,9 @@ export class Offense {
     const [mate, mv] = this.bestMate(p, plan); if (p.drv > 0 && dh > 2.6 && dh < 4.9 && clear < .22 && hyp(p.vx, p.vz) > 2 && G.rnd() < .34 * p.a.fin / 75) return shoot(); const K = G.picks.cur; if (K && K.h === p && K.st !== 'roll' && K.st !== 'pop') return K.st === 'go' ? { x: 0, z: 0, face: [0, G.hoop(p.team)], sprint: false } : null;
     if (mate && p.holdT > .55 && (mv > Math.max(ev + .12, th - .08) || (p.holdT > 3.2 && G.rnd() < .10 && S.laneRisk(p, mate) < .35))) { G.passing.pass(p, mate); return null; }
     // eager: early on he waits for something better than half a gap
-    const eager = plan.hurry || plan.wait || star === p || this.numbers(p) ? 1 : clamp(.05 + (el - 8) * .07 + .12 * cs[0], G.coaching.pushing(p.team) ? .6 : .04, 1); let go = clear > .34 && dh < 10.5 ? (.16 + clear * .38) * (1 + .45 * cs[4]) * eager : 0;
-    if (urgent && dh < 11) { if (dh > 8.6 && left > 1.6) go = 1; else return shoot(); } if (!p.drv && dh < 10 && p.holdT > .7 && G.rnd() < .085 * (1 + .7 * cs[4]) * (p.a.han / 75) * eager) { go = 1; if (op < 1.7) this.crossTo(p, .7); } if (go && G.rnd() < go) p.drv = 1.7;
-    if (!p.drv && G.post.wants(p, plan)) { G.post.start(p); return null; } if (!p.drv && el > 5 && el < 17 && dh > 5.5 && !plan.hurry && !plan.wait) G.post.look(p); this.makeRoom(p, op, dh, el, eager); this.wander(p);
+    const eager = plan.hurry || plan.wait || star === p || this.numbers(p) ? 1 : clamp(.05 + (el - 8) * .07 + .12 * cs[0], G.coaching.pushing(p.team) ? .6 : .04, 1); let go = clear > .34 && dh < 10.5 ? (.16 + clear * .38) * (1 + .45 * cs[4]) * eager * keen : 0;
+    if (urgent && dh < 11) { if (dh > 8.6 && left > 1.6) go = 1; else return shoot(); } if (!p.drv && dh < 10 && p.holdT > .7 && G.rnd() < .085 * (1 + .7 * cs[4]) * (p.a.han / 75) * eager * keen) { go = 1; if (op < 1.7) this.crossTo(p, .7); } if (go && G.rnd() < go) p.drv = 1.7;
+    if (!p.drv && G.post.wants(p, plan)) { G.post.start(p); return null; } if (!p.drv && el > 5 && el < 17 && dh > 5.5 && !plan.hurry && !plan.wait) G.post.look(p); this.makeRoom(p, op, dh, el, eager * keen); this.wander(p);
   }
   // the play is for somebody else: get him the ball while there is time to run it
   feed(p, star) { const G = this.G; if (p.drv > 0 || p.holdT < .4 || G.tactics.left < 4 || G.out(star) > 10.5 || G.spacing.laneRisk(p, star) > .4) return false; G.passing.pass(p, star); return true; }
@@ -89,7 +89,7 @@ export class Offense {
   // a screen, a stepback or a crossover
   makeRoom(p, op, dh, el, eager = 1) {
     const G = this.G, idle = () => !p.drv && !G.picks.cur; if (idle() && el > 5 && el < 18 && dh > 5.8 && dh < 10.2 && p.holdT > .6 && G.rnd() < .13 * (1.1 - .5 * G.C[p.team][4]) * (p.a.iq / 75)) G.picks.call(p);
-    else if (idle() && op < 1.6 && dh > 5 && dh < 8.4 && p.a.three > 70 && G.rnd() < .07) { G.moves.stepback(p); p.think = .30; } else if (idle() && op < 1.6 && dh < 10 && G.rnd() < .15) { this.crossTo(p, .5); if (G.rnd() < .7 * eager) p.drv = 1.5; }
+    else if (idle() && op < 1.6 && dh > 5 && dh < 8.4 && p.a.three > 70 && G.rnd() < .07 * (1 + p.leans.step)) { G.moves.stepback(p); p.think = .30; } else if (idle() && op < 1.6 && dh < 10 && G.rnd() < .15) { this.crossTo(p, .5); if (G.rnd() < .7 * eager) p.drv = 1.5; }
   }
   crossTo(p, z) { const G = this.G; p.want = { x: G.rnd() < .5 ? 1 : -1, z: G.dir(p.team) * z }; G.moves.cross(p); }
   // waits for the screen, runs off it, then turns the corner. Nothing once he is past it.

@@ -41,7 +41,7 @@ export class Flight {
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {
       if (e.team === q.from.team || q.tried.has(e.id) || e.act || e.stun > 0) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d >= .62 || b.y >= 2.15 || q.t <= .05) continue;
-      q.tried.add(e.id); const c = .24 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
+      q.tried.add(e.id); const c = .24 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : 1) * (q.from.has.threader ? .6 : 1) * (e.has.pickpocket ? 1.25 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
     } return false;
   }
   // --------------------------------------------------------------- anybody's ball
@@ -55,7 +55,7 @@ export class Flight {
   nearestHands(b) {
     const G = this.G; let best = null, bd = 9; for (const q of G.p) {
       if (q.off || q.stun > .15 || (G.phase === 'made' && (q.team !== G.poss || b.y > 1.5 || G.mine(q))) || (q.act && q.act.name !== 'block')) continue; if (b.shot && b.shot.by === q && b.t < .55) continue; if (b.t < .16 && b.steal !== q) continue; if (b.shot && !b.shot.done && b.y > CT.RIM - .1 && hyp(b.x, Math.abs(b.z) - CT.HZ) < .5) continue;
-      const air = q.act ? airY(q.act) : 0, reach = 2.38 * q.s + air * 1.15, d = hyp(q.x - b.x, q.z - b.z), rk = G.phase === 'live' && b.shot && !b.shot.scored ? (q.a.reb - 65) / 100 : 0, rr = (b.y > 1.7 ? .62 : .58) * (1 + rk * .55);
+      const air = q.act ? airY(q.act) : 0, reach = 2.38 * q.s + air * 1.15, d = hyp(q.x - b.x, q.z - b.z), rk = G.phase === 'live' && b.shot && !b.shot.scored ? (q.a.reb - 65) / 100 + (q.has.glass ? .12 : 0) : 0, rr = (b.y > 1.7 ? .62 : .58) * (1 + rk * .55);
       if (d < rr && b.y < reach && !(b.shot && b.vy > .5 && b.y > 2.6)) { const v = d - (q.act ? .25 : 0) - (q === G.ctrl ? .10 : 0) - rk * .75; if (v < bd) { bd = v; best = q; } }
     } return best;
   }
