@@ -46,6 +46,8 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 
 **When a teammate misses**, press Shoot to jump for the rebound. Let go and your player brings the ball down; keep holding and, if he gets a hand on it near the rim, he tips it back up. If he can dunk, is close with nobody in his way, and you press just as the ball comes off the rim, he goes up and dunks it. The computer's players do all of this too.
 
+**The jump ball** starts every game, and any overtime. You play the man who jumps: press Shoot as the ball comes down, so that he is at the top of his jump when it gets to him. Height helps, but good timing beats it. If you don't press anything he jumps by himself, a little late.
+
 **Quarters** end when the clock says so, or when a shot already on its way comes down. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, overtime lasts a minute.
 
 **Near the end** the computer plays the score and the clock. It runs the clock down when it leads, holds for the last shot when it is close, looks for threes when only a three will do, and fouls on purpose when it can't afford to wait. From the second foul of that last stretch, every foul means free throws. It also holds for the last shot of the other quarters.
@@ -60,7 +62,9 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 
 The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie.
 
-**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, and five seconds to throw in.
+**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, and five seconds to throw in.
+
+**Goaltending** is touching a shot above the ring while it is on its way down to the basket. If a defender does it, the basket counts. If a teammate of the shooter does, it doesn't, and the other team gets the ball. Once the ball has hit the rim anybody may go for it. Your man touches whatever he jumps into, so don't go up late under a shot. Computer players get it wrong too, now and then.
 
 ## League mode
 

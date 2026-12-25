@@ -35,7 +35,7 @@ export class Match {
   }
   async practice(who = 0) { this.soundOn(); if (!await this.prepare(true)) return; const { app } = this; app.place(true); app.marks.clear(); document.body.classList.add('solo'); this.begin({ solo: true, who, len: 1e9, ret: $('br').checked }); this.showWho(); }
   begin(o) {
-    const { app } = this; app.newGame({ user: true, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
+    const { app } = this; app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
   }
   loadFaces() { for (const k of this.heads(10)) this.app.squad.faces.load(k); }
   // --------------------------------------------------------------- practice
