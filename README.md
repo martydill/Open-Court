@@ -17,7 +17,7 @@ Opening the repository's own `index.html` straight from disk won't work, because
 
 Either way, three.js and the fonts load from CDNs, so you need to be online.
 
-URL options: `?fps` shows the frame rate; `?test` skips the render loop and exposes the game's internals as `window.T`.
+URL options: `?fps` shows the frame rate; `?debug` adds the [animation viewer](#animation-viewer) to the main menu; `?test` skips the render loop and exposes the game's internals as `window.T`.
 
 **Ultra graphics**, on the main menu and the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
 
@@ -151,7 +151,7 @@ Leagues are saved in the browser (IndexedDB) after everything you do. Settings c
 
 ## Animation viewer
 
-**Animation viewer**, under Debug on the main menu, shows any player from any team doing anything the game can animate: running, dribbling, shots, layups, every dunk, post play, defense, stances, tricks with the ball, and the captured clips by themselves. Drag the slider to scrub, or go frame by frame. **Mirrored** does it with the other hand.
+**Animation viewer**, under Debug on the main menu once `?debug` is added to the address, shows any player from any team doing anything the game can animate: running, dribbling, shots, layups, every dunk, post play, defense, stances, tricks with the ball, and the captured clips by themselves. Drag the slider to scrub, or go frame by frame. **Mirrored** does it with the other hand.
 
 | | Mouse and keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |

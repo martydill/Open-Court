@@ -13,7 +13,7 @@ const buttons = (how, device, id) => spell(how, device, id).filter(([, b]) => b)
 
 function program(mode = 'play') {
   const log = [], app = { mode, skip: () => false, G: { controls: { stick: {}, press: n => log.push(n), release: n => log.push('-' + n) } }, director: { at: { yaw: Math.PI }, angles: { next: () => log.push('camera') }, orbit() { } }, match: { shown: null, pause: () => log.push('pause'), resume: () => log.push('resume'), show(p) { this.shown = p; }, coach: { timeout: () => log.push('timeout') } } };
-  app.input = new Input(app, made()); app.match.guide = new Guide(app); return { app, log, key: (code, o) => { heard.keydown({ code, preventDefault() { }, ...o }); }, up: code => heard.keyup({ code }) };
+  app.office = { dialogs: [] }; app.input = new Input(app, made()); app.match.guide = new Guide(app); return { app, log, key: (code, o) => { heard.keydown({ code, preventDefault() { }, ...o }); }, up: code => heard.keyup({ code }) };
 }
 
 describe('the bindings', () => {

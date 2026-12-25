@@ -12,7 +12,7 @@ function start({ mode = 'play', yaw = 0, mates = [] } = {}) {
     mode, skips: false, skip() { if (app.skips) log.push('skip'); return app.skips; }, replay: { now: null }, intro: { end: () => log.push('intro over') }, stage: { project: x => mates[x] },
     G: { ctrl: team[0], team: () => team, controls: { stick: {}, press: n => log.push(n), release: n => log.push('-' + n), tapPass: q => log.push(`to ${team.indexOf(q)}`) } },
     director: { at: { yaw }, orbit: (x, y) => log.push(['orbit', x, y]), angles: { next: () => log.push('angle'), zoomBy: k => log.push(['zoom', k]), save: () => log.push('saved') } },
-    match: { pause: () => log.push('pause'), resume: () => log.push('resume'), guide: { from: null, close: () => log.push('guide closed') }, coach: { timeout: () => log.push('timeout') } }
+    match: { pause: () => log.push('pause'), resume: () => log.push('resume'), guide: { from: null, close: () => log.push('guide closed') }, coach: { timeout: () => log.push('timeout') } }, office: { dialogs: [] }
   };
   const canvas = new Element('canvas'), own = globalThis.addEventListener; program = { heard: {} }; globalThis.addEventListener = (n, fn) => { program.heard[n] = fn; }; const input = app.input = new Input(app, canvas); globalThis.addEventListener = own;
   const finger = (n, x, y, o = {}) => canvas.fire('pointer' + n, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, ...o }), key = (code, o) => press('keydown', { code, ...o }), up = code => press('keyup', { code });
@@ -54,6 +54,7 @@ describe('buttons and keys', () => {
 
 describe('Escape', () => {
   test('pauses, goes on, and closes the controls page first', () => { const p = start(); p.key('Escape'); assert.deepEqual(p.log, ['pause']); p.app.mode = 'pause'; p.key('Escape'); assert.deepEqual(p.log, ['pause', 'resume']); p.app.match.guide.from = 'pausep'; p.key('Escape'); assert.deepEqual(p.log.slice(2), ['guide closed']); });
+  test('leaves a question about quitting to close itself, and the game paused', () => { const p = start({ mode: 'pause' }); p.app.office.dialogs.push({}); p.key('Escape'); assert.deepEqual(p.log, []); p.app.office.dialogs.pop(); p.key('Escape'); assert.deepEqual(p.log, ['resume']); });
   test('does nothing in the main menu, and nothing else works there or in a pause', () => { const p = start({ mode: 'menu' }); for (const c of ['Escape', 'Space', 'KeyC', 'KeyT']) p.key(c); p.app.mode = 'pause'; for (const c of ['Space', 'KeyC', 'KeyT', 'KeyP']) p.key(c); p.finger('down', 200, 300); p.finger('move', 200, 200); assert.deepEqual(p.log, []); assert.equal(p.input.stick.id, null); });
   test('and any other key ends the introductions, unless it was already down', () => { const p = start({ mode: 'intro' }); p.key('KeyX', { repeat: true }); assert.deepEqual(p.log, []); p.key('KeyX'); assert.deepEqual(p.log, ['intro over']); });
 });
