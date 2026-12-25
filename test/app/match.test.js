@@ -1,12 +1,12 @@
 // From the menu to the game and back: pausing, substitutions, loading and the results.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { el, clearPage } from '../page.js';
+import { el, clearPage, storage, Element } from '../page.js';
 import { game } from '../helpers.js';
 const { Match } = await import('../../src/app/match.js'), { TEAMS } = await import('../../src/game/league.js');
 
 function start({ mode = 'play', load = async () => { } } = {}) {
-  clearPage(); globalThis.requestAnimationFrame = fn => setTimeout(fn, 0); const G = game({ user: true }), log = [], app = { G, mode, choice: { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {} }, teams: G.T, isOpen: true, booked: null, finale: false, onresume: () => log.push('resumed'), openArena: say => { log.push('load'); return load(say); }, input: { clear: () => log.push('let go') }, graphics: { hideLower() { } }, director: { snap: false }, squad: { dressSoon: i => log.push('dress ' + i), players: [], faces: { ready: () => true } }, office: { fullTime: () => log.push('office') } }; app.fixture = app.choice; app.match = new Match(app); return { app, G, M: app.match, log };
+  clearPage(); globalThis.requestAnimationFrame = fn => setTimeout(fn, 0); const G = game({ user: true }), log = [], app = { G, mode, choice: { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {} }, teams: G.T, isOpen: true, booked: null, finale: false, onresume: () => log.push('resumed'), openArena: say => { log.push('load'); return load(say); }, input: { clear: () => log.push('let go') }, graphics: { hideLower() { } }, director: { snap: false }, squad: { dressSoon: i => log.push('dress ' + i), players: [], faces: { ready: () => true } }, office: { fullTime: () => log.push('office'), abandon: () => log.push('abandon'), confirm: (title, text, yes, fn) => { log.push(title); app.yes = fn; } } }; app.fixture = app.choice; app.match = new Match(app); return { app, G, M: app.match, log };
 }
 const shown = () => ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'shotp', 'ctlp', 'office'].filter(id => !el(id).hidden);
 
@@ -34,4 +34,24 @@ describe('the results', () => {
     const [mine, theirs] = el('eB').innerHTML.split('</table>'), names = h => [...h.matchAll(/<\/i>([^<]*)<\/th><td>(\d+)/g)].map(m => [m[1], +m[2]]); assert.deepEqual(names(mine).slice(0, 2), [[sub.name, 25], [G.p[1].name, 20]]); assert.equal(names(mine).length, 6); assert.match(mine, /<td>9\/14<\/td>/); assert.deepEqual(names(theirs)[0], [G.p[6].name, 33]);
   });
   test('of a league game go to the office instead', () => { const { app, M, log } = start(); app.booked = {}; M.results(); assert.deepEqual(log, ['office']); assert.equal(app.mode, 'play'); });
+});
+
+describe('quitting', () => {
+  const quit = more => { const p = start({ mode: 'pause' }); Object.assign(p.app, more); p.M.menu = () => p.log.push('menu'); p.M.quit(); return p; };
+  test('a game asks first, and only a yes ends it', () => { const { app, log } = quit(); assert.deepEqual(log, ['Quit this game?']); assert.equal(app.mode, 'pause'); app.yes(); assert.equal(log.at(-1), 'menu'); });
+  test('a league game asks too, and goes back to the office', () => { const { app, log } = quit({ booked: {} }); assert.deepEqual(log, ['Leave this game?']); app.yes(); assert.equal(log.at(-1), 'abandon'); });
+  test('practice has nothing to lose', () => { const { log } = quit({ G: { o: { solo: true } } }); assert.deepEqual(log, ['menu']); });
+});
+
+describe('the choices on the menu', () => {
+  // the buttons and boxes as the page has them, listened to
+  function menu() {
+    const p = start({ mode: 'menu' }), row = (id, l) => el(id).append(...l.map(v => { const b = new Element('button'); b.dataset.v = v; return b; })); row('diff', ['Rookie', 'Pro', 'All-Star']); row('len', ['60', '180', '300']); for (const id of ['ug', 'ug2']) el(id).parentNode = new Element();
+    Object.assign(p.app, { picture: {}, director: { angles: { show() { } } } }); p.M.menus.cards = () => { }; p.M.listen(); const on = id => el(id).children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v), tick = (id, v) => { el(id).checked = v; el(id).onchange({ target: el(id) }); }; return { ...p, on, tick };
+  }
+  const boxes = () => ['sd', 'sd2', 'rp', 'rp2', 'ft', 'as'].map(id => el(id).checked);
+  test('are there again on the next visit', () => {
+    storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['180'], Array(6).fill(true)]); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('ft', false); a.tick('as', false);
+    const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['300'], Array(6).fill(false)]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 300); storage.kept.clear();
+  });
 });

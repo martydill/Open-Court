@@ -7,7 +7,7 @@ const shown = s => s.t < 0 ? 0 : sm(0, .22, s.t) * (1 - sm(s.len - .3, s.len, s.
 /* Both hands, for rig.update. m: { x, z, yaw, pose, sig: { n, t, len, way } } as in referees.js; ball: where the ball in his hands is, or null; hip: 0 to 1, how far it is from both hands to one hip, his right;
    up: he holds an arm up for as long as this lasts; tool(c, i): where hand i goes if he has something to work with, c being the places of idles.js */
 export function hands(rig, m, { ball = null, hip = 0, up = false, tool = null } = {}) {
-  if (tool) { const at = places(rig, m); return [0, 1].map(i => { const h = tool(at, i); return h && { w: 1, rate: 16, ...h }; }); }
+  if (tool) { const at = places(rig, m, true); return [0, 1].map(i => { const h = tool(at, i); return h && { w: 1, rate: 16, ...h }; }); }
   const c = Math.cos(m.yaw), s = Math.sin(m.yaw), W = (l, y, f) => [m.x + c * l + s * f, y, m.z - s * l + c * f], dv = (l, y, f) => [c * l + s * f, y, -s * l + c * f], H = [null, null], g = m.sig, k = g ? shown(g) : 0, high = (i, w) => { H[i] = { p: W(sign(i) * .20, 1.93, .06), f: dv(sign(i) * .04, 1, .05), n: dv(0, -.05, 1), w, pole: [.7, -.2, -.1], rate: 11 }; };
   if (ball) {
     for (const i of [0, 1]) { const q = sign(i), lone = i ? 0 : hip, n = unit(dv(-q * (i ? 1 - hip * .1 : 1), .25 * (1 - hip) + .3 * hip * i, .05)), f = unit(dv(i ? -hip * -.15 : 0, .10 - .80 * hip * i, 1 - .3 * hip * i)); H[i] = { p: ball.map((v, j) => v - n[j] * GRIP[0] - f[j] * GRIP[1]), f, n, on: GRIP, w: 1 - lone, pole: [.6, -.5 + .3 * hip * i, -.35 - .4 * hip * i], rate: 14 }; } return H;
@@ -23,5 +23,5 @@ export function hands(rig, m, { ball = null, hip = 0, up = false, tool = null } 
 // Everything rig.update needs. look: what he watches; stroll: how much of his walk is an amble, 0 to 1; gest: a captured gesture { clip, t, len }
 export function pose(rig, m, dt, { look, stroll = 0, gest = null, ...more }) {
   const c = Math.cos(m.yaw), s = Math.sin(m.yaw), vf = s * m.vx + c * m.vz, vl = c * m.vx - s * m.vz, P = m.pose, S = P && STANDS[P.n], sp = Math.hypot(vf, vl), [wide, ahead, out] = S ? S.feet : [];
-  return rig.update({ x: m.x, z: m.z, yaw: m.yaw, vf, vl, mode: S && S.base || (m.i % 2 ? 'idle2' : 'idle'), base: S && sp < .3 ? { wide, stag: P.side ? -ahead : ahead, out } : null, gest, stroll, look, lookW: .9, pitch: sp > 4.6 ? .08 : 0, hands: hands(rig, m, more) }, dt);
+  const H = hands(rig, m, more); return rig.update({ x: m.x, z: m.z, yaw: m.yaw, vf, vl, mode: S && S.base || (m.i % 2 ? 'idle2' : 'idle'), base: S && sp < .3 ? { wide, stag: P.side ? -ahead : ahead, out } : null, gest, stroll, look, lookW: .9, round: S && S.round ? S.round * into(P) : 0, pitch: sp > 4.6 ? .08 : 0, hands: H, grip: H.map(h => h && h.fold ? h.fold * (h.w ?? 1) : 0) }, dt);
 }

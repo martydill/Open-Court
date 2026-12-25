@@ -1,8 +1,8 @@
-// The animation viewer, in the Debug section of the main menu: any player doing anything the game can animate, in the practice gym, to be played, slowed down and
+// The animation viewer, in the Debug section that ?debug adds to the main menu: any player doing anything the game can animate, in the practice gym, to be played, slowed down and
 // scrubbed through. How he moves depends on what came before (springs, blends, feet that stay where they were put), so a pose can't be worked out for one moment
 // alone. Each animation is therefore played through once as soon as it is chosen, and every frame kept.
 import * as THREE from 'three';
-import { $ } from '../dom.js';
+import { $, query } from '../dom.js';
 import { clamp, mix } from '../math.js';
 import { TEAMS } from '../game/league.js';
 import { Face } from '../animation/face.js';
@@ -74,7 +74,7 @@ export class Viewer {
   // which part of the picture the controls leave free: beside the list and above the bar, or only above the bar on a narrow screen
   measure() { if (this.app.mode !== 'viewer') return; const s = $('avS').getBoundingClientRect(), b = $('avB').getBoundingClientRect(), W = innerWidth, H = innerHeight, side = s.width < W * .7; this.free = [side ? s.right / W : 0, 0, 1, clamp(b.top / H, .2, 1)]; }
   listen() {
-    const e = $('viewer'), { orbit, fingers } = this; if (!e) return; $('avO').onclick = () => this.open(); $('avX').onclick = () => this.close(); $('avP').onclick = () => this.play(!this.playing); $('avF').onclick = () => this.nudge(1); $('avE').onclick = () => this.nudge(-1); $('avZ').onclick = () => orbit.reset(); $('avR').oninput = () => this.seek(+$('avR').value);
+    const e = $('viewer'), { orbit, fingers } = this; if (!e) return; for (const id of ['avH', 'avO']) $(id).hidden = !query.has('debug'); $('avO').onclick = () => this.open(); $('avX').onclick = () => this.close(); $('avP').onclick = () => this.play(!this.playing); $('avF').onclick = () => this.nudge(1); $('avE').onclick = () => this.nudge(-1); $('avZ').onclick = () => orbit.reset(); $('avR').oninput = () => this.seek(+$('avR').value);
     $('avT').onchange = () => { this.team = +$('avT').value; this.who = 0; this.men(); this.shoot(); }; $('avW').onchange = () => { this.who = +$('avW').value; this.shoot(); }; $('avM').onchange = () => { this.mirror = $('avM').checked; this.shoot(); }; const speeds = [...$('avV').children]; for (const b of speeds) b.onclick = () => { this.speed = +b.dataset.v; for (const c of speeds) c.setAttribute('aria-pressed', c === b); };
     addEventListener('resize', () => this.measure()); new ResizeObserver(() => this.measure()).observe($('avB')); const mine = v => v.target === e; // the picture behind the controls, not the controls
     e.addEventListener('pointerdown', () => { this.mouse = true; }, true); for (const n of ['click', 'change']) e.addEventListener(n, v => { if (this.mouse && v.isTrusted && !v.target.matches('select') === (n === 'click')) v.target.blur(); }); // used with the mouse, a control doesn't keep the keyboard, so that Space still plays

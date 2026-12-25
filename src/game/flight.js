@@ -59,8 +59,9 @@ export class Flight {
       if (d < rr && b.y < reach && !(b.shot && b.vy > .5 && b.y > 2.6)) { const v = d - (q.act ? .25 : 0) - (q === G.ctrl ? .10 : 0) - rk * .75; if (v < bd) { bd = v; best = q; } }
     } return best;
   }
+  // after a foul on the shot the whistle has gone, and there is nothing to rebound
   pickUp(b, p) {
-    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && s.by && G.phase === 'live') { p.st.reb++; G.emit('rebound', { by: p.id, off: p.team === s.team }); if (p.team === s.team) G.sc = Math.max(G.sc, 14); }
+    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && s.by && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.emit('rebound', { by: p.id, off: p.team === s.team }); if (p.team === s.team) G.sc = Math.max(G.sc, 14); }
     p.act = null; b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
   }
   // somebody in the front row, a photographer or the scorer's table sends a ball back that is no higher than they are
