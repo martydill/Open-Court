@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { TEAMS } from '../../src/game/league.js';
 import { founders, strength } from '../../src/league/founders.js';
 import { play, side } from '../../src/league/quick.js';
+import { tally } from '../../src/league/books.js';
 import { league, season, sum, year } from './helpers.js';
 const sort = l => l.slice().sort((a, b) => a - b);
 describe('the clubs a league starts with', () => {
@@ -74,6 +75,12 @@ describe('clubs making room for a star', () => {
 });
 describe('the vote', () => {
   test('a high scorer on a good team goes before a man who only passes', () => { const L = league(3), { s } = L, [a, b] = L.roster(0), line = o => ({ gp: 50, min: 1700, pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, orb: 0, reb: 200, ast: 200, stl: 50, blk: 20, tov: 120, pf: 100, pm: 0, ...o }); s.teams[0].w = 40; s.teams[0].l = 15; a.ovr = b.ovr = 82; a.st = line({ pts: 1400, fgm: 500, fga: 1060 }); b.st = line({ pts: 470, fgm: 190, fga: 470, ast: 575 }); assert.ok(L.books.value(a) > L.books.value(b) + 5); });
+});
+describe('the Hall of Fame', () => {
+  const done = o => ({ name: 'A Man', pos: 1, y: 2030, t: 0, gp: 900, pts: 9000, reb: 3000, ast: 2000, acc: [], ...o }), stars = n => Array.from({ length: n }, (_, i) => `All-Star ${2020 + i}`);
+  test('honours are counted by name', () => assert.deepEqual(tally(['MVP 2030', 'All-Star 2030', 'All-Star 2031']), { MVP: ['2030'], 'All-Star': ['2030', '2031'] }));
+  test('greats go in and good players don’t, the latest first', () => { const L = league(3); L.s.legends = [done({ name: 'Early', y: 2030, pts: 24000, acc: [...stars(9), 'MVP 2028'] }), done({ name: 'Solid', pts: 16000 }), done({ name: 'Ring', acc: ['Champion 2028', 'Champion 2029', 'Champion 2030'] }), done({ name: 'Late', y: 2033, pts: 22000, acc: [...stars(8), 'All-League first team 2029'] })]; assert.deepEqual(L.books.hall().map(x => x.name), ['Late', 'Early']); });
+  test('the news says so when he retires', () => { const L = league(3), p = L.roster(0)[0]; p.acc = [...stars(10), 'MVP 2027', 'MVP 2028']; p.hist = [{ y: 2025, t: 0, o: 90, gp: 800, pts: 20000, reb: 5000, ast: 4000 }]; L.retire(p); assert.match(L.s.news[0].text, /goes into the Hall of Fame/); assert.equal(L.books.hall()[0].name, `${p.first} ${p.name}`); });
 });
 describe('keeping a star', () => {
   // a summer day with one star out of contract and his club free to pay him
