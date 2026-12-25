@@ -31,13 +31,13 @@ export class People {
     p.look = { ...l, band: swap(l.band), arm: (l.arm || []).map(x => x && [x[0], x[1], swap(x[2])]), leg: (l.leg || []).map(x => x && [x[0], x[1], swap(x[2])]), shoe: l.shoe.map(swap) }; p.gear = col.slice();
   }
   // --------------------------------------------------------------- a year older
-  // called once a summer. share: how much of the season he played, 0 to 1. lean: points held back from (or given to) good men, so that
+  // called once a summer. Those who teach at his club make it go faster or slower. share: how much of the season he played, 0 to 1. lean: points held back from (or given to) good men, so that
   // a rating means the same after many years
   grow(p, share = .4, lean = 0) {
-    const { dice } = this.L, age = this.age(p), was = p.ovr, before = { ...p.a }, wobble = dice.norm(); let d;
-    if (age <= 26) { const k = (PEAK.find(([a]) => a >= age) || PEAK[7])[1]; p.pot = clamp(p.pot + dice.norm() * (age < 23 ? 2.2 : 1.2) + (share - .35) * 1.2 - Math.max(0, p.pot - 86) * .11, 45, 97); d = (p.pot - p.ovr) * k * (.7 + share * .7) + wobble * 1.05; } else { d = (FADE[Math.min(39, age)] ?? 0) + wobble * 1.0 + (age < 31 ? (p.pot - p.ovr) * .12 : 0); }
+    const { dice } = this.L, taught = 1 + (p.tid >= 0 ? this.L.staff.teach(p.tid) : 0), age = this.age(p), was = p.ovr, before = { ...p.a }, wobble = dice.norm(); let d;
+    if (age <= 26) { const k = (PEAK.find(([a]) => a >= age) || PEAK[7])[1]; p.pot = clamp(p.pot + dice.norm() * (age < 23 ? 2.2 : 1.2) + (share - .35) * 1.2 - Math.max(0, p.pot - 86) * .11, 45, 97); d = (p.pot - p.ovr) * k * (.7 + share * .7) * (p.pot > p.ovr ? taught : 1) + wobble * 1.05; } else { d = (FADE[Math.min(39, age)] ?? 0) + wobble * 1.0 + (age < 31 ? (p.pot - p.ovr) * .12 : 0); }
     d -= lean * clamp((p.ovr - 72) / 10, 0, 1); if (d > 0) d *= clamp((101 - p.ovr) / 16, .25, 1); // the last few points are the hardest
-    const want = clamp(p.ovr + d, 40, 98); for (const k of KEYS) { let n = d + dice.norm() * 1.6; if (BODY.includes(k)) n -= Math.max(0, age - 28) * .35; if (CRAFT.includes(k)) n += age > 28 ? .6 : 0; if (FOCUS[p.focus][1].includes(k)) n += age < 29 ? 2.2 : 1.1; bump(p, k, n); }
+    const want = clamp(p.ovr + d, 40, 98); for (const k of KEYS) { let n = d + dice.norm() * 1.6; if (BODY.includes(k)) n -= Math.max(0, age - 28) * .35; if (CRAFT.includes(k)) n += age > 28 ? .6 : 0; if (FOCUS[p.focus][1].includes(k)) n += (age < 29 ? 2.2 : 1.1) * taught; bump(p, k, n); }
     settle(p); tune(p, want); if (age > 26) p.pot = Math.max(p.ovr, Math.round(p.pot - 1)); p.pot = Math.round(Math.max(p.pot, p.ovr)); p.was = { ovr: was, a: before }; return p.ovr - was;
   }
   // what a bad injury leaves behind: points of speed and jumping
@@ -51,7 +51,7 @@ export class People {
     const { s } = this.L, t = s.teams[p.tid]; if (!t) return []; const n = t.w + t.l, l = [], st = p.st; if (n > 7) { const w = (t.w / n - .5) * 60 * (p.ovr >= 83 && t.w < t.l ? 1.7 : 1); // the best take losing hardest
       l.push([w > 5 ? 'Winning' : w < -5 ? 'Losing' : 'Middling results', w]); }
     if (st && st.gp > 4 && !p.inj) { const m = st.min / st.gp - this.expects(p); l.push([m < -4 ? 'Wants more minutes' : m > 3 ? 'Happy with his role' : 'Role is about right', clamp(m * 2.2, -38, 14)]); }
-    if (p.con) { const pay = this.L.contracts.salary(p) - this.L.market.price(p); if (!p.con.rookie && !p.con.next) l.push([pay < -4000 ? 'Feels underpaid' : 'Paid fairly', clamp(pay / 700, -14, 5)]); } if (p.asked) l.push(['Asked for a trade', -12]); return l;
+    if (p.con) { const pay = this.L.contracts.salary(p) - this.L.market.price(p); if (!p.con.rookie && !p.con.next) l.push([pay < -4000 ? 'Feels underpaid' : 'Paid fairly', clamp(pay / 700, -14, 5)]); } const c = this.L.staff.at(p.tid, 'coach'), lead = this.L.staff.lead(p.tid); if (c && Math.abs(lead) > 1) l.push([lead > 0 ? 'Likes playing for the coach' : 'Doesn’t get on with the coach', lead]); if (p.asked) l.push(['Asked for a trade', -12]); return l;
   }
   stir() { for (const p of this.all) if (p.tid >= 0) { const aim = clamp(62 + this.mood(p).reduce((a, m) => a + m[1], 0), 0, 100); p.mor += (aim - p.mor) * .16; } }
 }

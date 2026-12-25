@@ -17,6 +17,6 @@ export class Owner {
   newYear() { for (const t of this.L.s.teams) t.books = { gate: 0 }; }
   gate(g) { const t = this.L.s.teams[g.h]; t.books.gate += (900 + t.hype * 24) * this.L.s.cap / 165000 * (g.po ? 1.6 + this.L.playoffs.series(g.po).r * .35 : 1); }
   finances(t) {
-    const { L } = this, { s } = L, team = s.teams[t], k = s.cap / 165000, done = s.phase === 'reg' ? s.day / DAYS : s.phase === 'pre' || s.phase === 'fa' ? 0 : 1, league = 142000 * k * done, sponsors = (18000 + team.hype * 420) * k * done, payroll = L.contracts.payroll(t), wages = payroll * done, tax = L.contracts.tax(t), costs = 62000 * k * done, income = league + sponsors + team.books.gate, spend = wages + costs + (done === 1 ? tax : 0); return { gate: team.books.gate, league, sponsors, wages, costs, tax, payroll, income, spend, profit: income - spend, done };
+    const { L } = this, { s } = L, team = s.teams[t], k = s.cap / 165000, done = s.phase === 'reg' ? s.day / DAYS : s.phase === 'pre' || s.phase === 'fa' ? 0 : 1, league = 142000 * k * done, sponsors = (18000 + team.hype * 420) * k * done, payroll = L.contracts.payroll(t), wages = payroll * done, tax = L.contracts.tax(t), costs = 53000 * k * done, staff = L.staff.wages(t, s.season) * done, income = league + sponsors + team.books.gate, spend = wages + staff + costs + (done === 1 ? tax : 0); return { gate: team.books.gate, league, sponsors, wages, staff, costs, tax, payroll, income, spend, profit: income - spend, done };
   }
 }

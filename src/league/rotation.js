@@ -9,13 +9,20 @@ export function bestFive(list, value = p => p.ovr) {
   for (let m = 0; m < size; m++) { const k = bits[m]; if (best[m] < -1e8) continue; if (k === 5) { if (best[m] > sum) { sum = best[m]; top = m; } continue; } for (let i = 0; i < n; i++) if (!(m >> i & 1)) { const v = best[m] + value(men[i]) - misfit(men[i].pos, k), to = m | 1 << i; if (v > best[to]) { best[to] = v; from[to] = i; } } }
   const five = Array(5); for (let k = 4; k >= 0; k--) { const i = from[top]; five[k] = men[i].id; top &= ~(1 << i); } return five;
 }
+// the share of his minutes a tired man is spared: nothing after a day or two off, an eighth on most second nights in a row, a quarter when he is worn out
+export const ease = p => clamp(((p.tir || 0) - 6) * .016, 0, .28);
 export class Rotation {
   constructor(L) { this.L = L; this.memo = new Map(); }
   dirty(t) { this.memo.delete(t); }
   // men who can play tonight. Someone doubtful plays only if told to.
   fit(t) { return this.L.roster(t).filter(p => !p.inj || p.inj.dtd && p.inj.play); }
   // { five: ids by position, bench: ids in order, min: minutes by id }, always adding up to 240
-  of(t, playoffs = this.L.s.phase === 'post') { const team = this.L.s.teams[t], key = `${playoffs}`, had = this.memo.get(t); if (had && had.key === key) return had.plan; const plan = team.plan ? this.repair(t, team.plan) : this.auto(t, playoffs); this.memo.set(t, { key, plan }); return plan; }
+  of(t, playoffs = this.L.s.phase === 'post') {
+    const { L } = this, { s } = L, team = s.teams[t], key = `${playoffs}`; let had = this.memo.get(t); if (!had || had.key !== key) this.memo.set(t, had = { key, plan: team.plan ? this.repair(t, team.plan) : this.auto(t, playoffs), day: null, tonight: null });
+    if (team.plan || playoffs) return had.plan; if (had.day !== s.day) { had.day = s.day; had.tonight = { ...had.plan, min: this.spare(had.plan.min, L.staff.rest(t)) }; } return had.tonight; // the user's own minutes are left alone, and in the playoffs nobody is spared
+  }
+  // A coach gives tired men less to do tonight, and the fresh ones make it up. rest: how much this one believes in it, 1 being usual
+  spare(min, rest = 1) { return even(Object.fromEntries(Object.entries(min).map(([id, m]) => [id, m * (1 - ease(this.L.people.get(id)) * rest)]))); }
   auto(t, playoffs) {
     const men = this.fit(t), value = p => p.ovr + (p.mor - 60) * .012, five = bestFive(men, value), by = id => men.find(p => p.id === id), first = five.slice().sort((a, b) => value(by(b)) - value(by(a))), table = playoffs ? PLAYOFF : MINUTES, min = {}, bench = []; let rest = men.filter(p => !five.includes(p.id));
     // the bench: the best men, but not three in a row for the same place
