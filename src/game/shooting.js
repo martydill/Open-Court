@@ -60,6 +60,6 @@ export class Shooting {
   // send it on an arc through (tx, rim height, tz), or straight down for a dunk
   throwAt(p, a, tx, tz) {
     const G = this.G, b = G.ball, dx = tx - b.x, dz = tz - b.z, D = Math.max(.12, hyp(dx, dz)), dy = CT.RIM - b.y; b.ax = [dz / D, 0, -dx / D]; b.w = -14; if (a.dunk) { b.x = 0; b.z = G.hoop(p.team); b.y = CT.RIM + .09; b.vx = b.vz = 0; b.vy = -7.6; b.shot.make = true; G.emit('dunk', { by: p.id }); return; }
-    let el = (a.name === 'layup' ? 72 : clamp(60 - D * 1.25, 49, 58) + (a.f ? a.f.arc : 0)) * Math.PI / 180, den; do { den = 2 * Math.cos(el) ** 2 * (D * Math.tan(el) - dy); el += .03; } while (den < .02 && el < 1.52); const v = Math.sqrt(GRAVITY * D * D / Math.max(den, .02)); el -= .03; b.vx = dx / D * v * Math.cos(el); b.vz = dz / D * v * Math.cos(el); b.vy = v * Math.sin(el); G.emit('shot', { by: p.id });
+    let el = (a.name === 'tip' ? 78 : a.name === 'layup' ? 72 : clamp(60 - D * 1.25, 49, 58) + (a.f ? a.f.arc : 0)) * Math.PI / 180, den; do { den = 2 * Math.cos(el) ** 2 * (D * Math.tan(el) - dy); el += .03; } while (den < .02 && el < 1.52); const v = Math.sqrt(GRAVITY * D * D / Math.max(den, .02)); el -= .03; b.vx = dx / D * v * Math.cos(el); b.vz = dz / D * v * Math.cos(el); b.vy = v * Math.sin(el); G.emit('shot', { by: p.id });
   }
 }

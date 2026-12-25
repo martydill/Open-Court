@@ -33,6 +33,8 @@ export const MOVES = {
   layup: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : d > 2.6 ? .30 : .52, guard: .85 },
   euro: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : .20, guard: .58, when: { d: [1.7, 5.4] }, say: n => `Euro step by ${n}` },
   float: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: () => .42, guard: .30, block: .4, knee: .55, when: { d: [2.5, 5.6] }, say: n => `Floater by ${n}` },
+  // a miss tapped back in, see game/putbacks.js
+  tip: { say: n => `${n} tips it in` },
   block: { clip: 'block', air: [.21, .73, .40] },
   // --------------------------------------------------------------- off the dribble
   // cost: energy. bite: how near a defender has to be, how likely he is to fall for it, and the least and most seconds it holds him.

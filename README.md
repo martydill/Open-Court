@@ -25,6 +25,8 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 
 **With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
 
+**When a teammate misses**, press Shoot to jump for the rebound. Let go and your player brings the ball down; keep holding and, if he gets a hand on it near the rim, he tips it back up. If he can dunk, is close with nobody in his way, and you press just as the ball comes off the rim, he goes up and dunks it. The computer's players do all of this too.
+
 **Quarters** end when the clock says so, or when a shot already on its way comes down. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, overtime lasts a minute.
 
 **Near the end** the computer plays the score and the clock. It runs the clock down when it leads, holds for the last shot when it is close, looks for threes when only a three will do, and fouls on purpose when it can't afford to wait. From the second foul of that last stretch, every foul means free throws. It also holds for the last shot of the other quarters.
@@ -113,7 +115,7 @@ The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.
 
 ### Adding a move
 
-Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. The body is turned to face the rim, or away from it, whichever way the captured man was facing. Alley-oops are thrown from `src/game/lobs.js`, and pump fakes, which reuse the start of the jump shot, are in `fakes.js`.
+Every move with the ball, apart from dunks, is an entry in `src/animation/moves.js`: the clip it plays, its timing, when a player can use it, and what it does to the shot, the defender and the ball. The comments there explain each field. Dunks have their own table in `dunks.js`. They are drawn as key poses on a captured jump, so a new one needs no motion capture. The body is turned to face the rim, or away from it, whichever way the captured man was facing. Alley-oops are thrown from `src/game/lobs.js`, tip-ins and putback dunks are in `putbacks.js`, and pump fakes, which reuse the start of the jump shot, are in `fakes.js`.
 
 `src/animation/joints.js` holds what elbows, wrists, shoulders and knees can do. Whatever a pose asks for, the rig stops at those limits: an elbow moves to where the shoulder allows it, a hand that can't turn far enough slides round the ball, and a knee only bends along its own hinge. `test/joints.test.js` checks every dunk, layup and jump shot, and a stretch of a game.
 
