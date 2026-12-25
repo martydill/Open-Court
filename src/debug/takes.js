@@ -90,7 +90,7 @@ const DEFENDING = [
 // --------------------------------------------------------------- waiting about
 const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
 const STANDING = [
-  ...all(STANDS, { folded: 'Arms folded', behind: 'Hands behind his back', front: 'Hands in front', hips: 'Hands on his hips', one: 'One hand on his hip', neck: 'Loosen his neck', bob: 'Nod to the music' }).map(([k, n]) => strike('Standing about', 'stand-' + k, n, k, false)),
+  ...all(STANDS, { folded: 'Arms folded', tight: 'Arms folded tight, fists closed', low: 'Arms folded low', chin: 'Hand to his chin', behind: 'Hands behind his back', front: 'Hands in front', hips: 'Hands on his hips', one: 'One hand on his hip', neck: 'Loosen his neck', bob: 'Nod to the music' }).map(([k, n]) => strike('Standing about', 'stand-' + k, n, k, false)),
   take('Standing about', 'knees', 'Hands on his knees', { loop: [1.3, 3], lead: 2.5 }, S => { S.free(); S.dead(); S.G.fatigue.tired = () => 1; }), plays('Standing about', 'call', 'Call for the ball', 'call'), plays('Standing about', 'point', 'Point', 'point')
 ];
 const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin it on a finger', palm: 'Palm it', tuck: 'Tuck it under an arm' }).map(([k, n]) => strike('Tricks with the ball', 'trick-' + k, n, k, true));

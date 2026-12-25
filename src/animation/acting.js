@@ -11,7 +11,7 @@ const PLAY = {
   offReady: { gap: [1.1, 4], g: [['call', 3], ['look1', .6], ['look2', .6], ['shakearms', .6], ['nothing', 1.6]] },
   offIdle: { gap: [2.5, 7], g: [['hips', 2], ['look1', 1.4], ['look2', 1.4], ['shakearms', 1], ['face', .8], ['dust', .7], ['call', 1]] },
   help: { gap: [2, 5.5], g: [['point', 3], ['look1', 1], ['look2', 1], ['nothing', 1.5]] },
-  dead: { gap: [.8, 4.5], g: [['hips', 2.6], ['one', 1.6], ['folded', 1.8], ['behind', 1.2], ['front', .8], ['neck', .7], ['stretch', 1], ['shakearms', 1.2], ['shakeleg', 1.2], ['face', 1], ['scratch', .7], ['dust', 1], ['look1', 1], ['look2', 1], ['clap', .5]] },
+  dead: { gap: [.8, 4.5], g: [['hips', 2.6], ['one', 1.6], ['folded', .7], ['tight', .3], ['low', .5], ['chin', .3], ['behind', 1.2], ['front', .8], ['neck', .7], ['stretch', 1], ['shakearms', 1.2], ['shakeleg', 1.2], ['face', 1], ['scratch', .7], ['dust', 1], ['look1', 1], ['look2', 1], ['clap', .5]] },
   wait: { gap: [2.5, 6.5], g: [['hips', 1.6], ['shakearms', 1.4], ['shakeleg', 1], ['clap2', 1], ['look2', .8], ['stretch', .5], ['one', 1.2], ['neck', .7]] },
   // with the ball, at a stoppage long enough for it
   deadHold: { gap: [.4, 1.6], g: [['juggle', 3], ['palm', 2.4], ['finger', 1.2], ['tuck', 2]] }

@@ -111,6 +111,8 @@ export class Rig {
     if (s.jolt && (Math.abs(s.jolt[0]) > .004 || Math.abs(s.jolt[1]) > .004)) { const j = Math.hypot(s.jolt[0], s.jolt[1]); ax[0] = s.jolt[1] / j; ax[1] = 0; ax[2] = -s.jolt[0] / j; for (const [b, k] of [['Pelvis', .28], ['Spine', .5], ['Spine1', .8], ['Spine2', 1], ['Neck', .75], ['Head', .5], ['L Clavicle', 1], ['R Clavicle', 1], ['L UpperArm', .8], ['R UpperArm', .8], ['L Forearm', .8], ['R Forearm', .8], ['L Hand', .8], ['R Hand', .8]]) { axm(ax, j * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
     // shoulders ride up toward the ears when reaching or hanging
     this.shr = (this.shr || 0) + ((s.shrug || 0) - (this.shr || 0)) * (1 - Math.exp(-dt * 12)); if (this.shr > .01) { ax[0] = Math.sin(s.yaw); ax[1] = 0; ax[2] = Math.cos(s.yaw); axm(ax, .42 * this.shr, tm); mm(tm, 0, G, C['L Clavicle'] * 9, G, C['L Clavicle'] * 9); axm(ax, -.42 * this.shr, tm); mm(tm, 0, G, C['R Clavicle'] * 9, G, C['R Clavicle'] * 9); }
+    // shoulders drawn forward round the chest when his arms are folded over it, in radians
+    this.rnd = (this.rnd || 0) + ((s.round || 0) - (this.rnd || 0)) * (1 - Math.exp(-dt * 12)); if (this.rnd > .004) for (const [i, q] of [[0, 'L Clavicle'], [1, 'R Clavicle']]) { const o = C.Spine2 * 9; ax[0] = G[o + 1]; ax[1] = G[o + 4]; ax[2] = G[o + 7]; axm(ax, i ? this.rnd : -this.rnd, tm); mm(tm, 0, G, C[q] * 9, G, C[q] * 9); }
     // leg shape and whole-body swing for dunks
     if (s.legs && this.aw > .01) this.bendLegs(s.legs, this.aw); if (s.tilt) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, s.tilt, tm); for (let i = 0; i < L.n; i++) mm(tm, 0, G, i * 9, G, i * 9); }
     if (s.look) this.gaze(s, dt); this.bowHead(s, dt);

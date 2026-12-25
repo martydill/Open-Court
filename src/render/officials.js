@@ -8,7 +8,7 @@ import { ROW } from '../game/court.js';
 import { Company } from './company.js';
 import { json, tex } from '../assets.js';
 import { clamp, dice, mix, wrap } from '../math.js';
-const POST = { x: ROW.x + .40, z: 13.42 }, WAYS = ['folded', 'behind', 'front', 'hips', 'folded']; // POST: where the man by the bench stands
+const POST = { x: ROW.x + .40, z: 13.42 }, WAYS = ['folded', 'behind', 'front', 'hips', 'low']; // POST: where the man by the bench stands. WAYS: his hands don't close, so no fists
 export class Officials extends Company {
   // men: the figures, { suit, rig, ref: which referee, or -1, me: where he is and what he is doing, look: what he watches }
   constructor(app, phone) { super(app, phone); Object.assign(this, { crew: new Referees(), G: null, gone: null, from: null, r: dice(23) }); this.o = [0, 0, 0]; }
