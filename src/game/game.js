@@ -32,6 +32,8 @@ import { Fakes } from './fakes.js';
 import { Post } from './post.js';
 import { Tactics } from './tactics.js';
 import { Halfcourt } from './halfcourt.js';
+import { Lane } from './lane.js';
+import { Misconduct } from './misconduct.js';
 import { Coaching } from './coaching.js';
 import { JumpBall } from './jumpball.js';
 import { Goaltending } from './goaltending.js';
@@ -53,9 +55,9 @@ export class Game {
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
     this.movement = new Movement(this); this.contact = new Contact(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this);
     this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
-    this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this);
+    this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this); this.lane = new Lane(this); this.misconduct = new Misconduct(this);
     this.p = []; this.bench.starters.forEach((l, team) => l.forEach((pl, role) => { const p = new Player(this.p.length, team, role, pl, lib, this.rnd); p.st = this.bench.line(pl); this.p.push(p); }));
-    this.ctrl = this.p[0]; this.plain(); this.acting = new Acting(this); if (this.o.solo) this.practice.start(this.o.who || 0); else this.tipoff();
+    this.lane.clear(); this.ctrl = this.p[0]; this.plain(); this.acting = new Acting(this); if (this.o.solo) this.practice.start(this.o.who || 0); else this.tipoff();
   }
   // five rolls added up: a bell curve round 0
   gs() { let u = 0; for (let i = 0; i < 5; i++) u += this.rnd(); return (u - 2.5) * 1.55; }
@@ -115,7 +117,7 @@ export class Game {
     if (this.o.solo) this.practice.step(dt); else if (live && !this.over) this.runClocks(dt);
     if (this.phase === 'dead' && (this.pt -= dt) <= 0 && this.next) this.resume(); if (this.phase === 'made' && (this.pt += dt) > 5) this.inbounds.setup(this.poss, this.inbounds.spot(2.3, this.hoop(1 - this.poss) * 1.1), 24);
     this.bench.rest(dt); if (this.phase === 'ft') this.freeThrows.step(dt); if (this.fouls.pending) this.fouls.settle();
-    this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.coaching.step(); this.poseAll(dt); this.controls.showMeter();
+    this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.lane.step(dt); this.coaching.step(); this.misconduct.step(); this.poseAll(dt); this.controls.showMeter();
   }
   runClocks(dt) {
     const b = this.ball, was = this.toGo; if (this.phase === 'live' && !(b.shot && b.shot.ft)) this.clock = Math.max(this.after, this.clock - dt); if (was > 0 && this.toGo <= 0) this.emit('buzzer');
@@ -123,7 +125,7 @@ export class Game {
     if (this.toGo <= 0 && !(b.shot && b.st === 'free' && b.t < 3 && b.y > .3 && !b.shot.done) && b.st !== 'act') this.finish();
   }
   // the stoppage is over: free throws, or substitutions and a throw-in
-  resume() { const n = this.next; this.next = null; this.coaching.resume(); if (n.ft) this.freeThrows.setup(n.ft); else if (this.toGo <= 0) { this.finish(); return; } else { this.bench.rotate(this.brk); this.brk = false; if (n.tip) this.jumpBall.start(); else this.inbounds.setup(n.t, n.s, n.sc); } this.emit('cut'); }
+  resume() { const n = this.next; this.next = null; this.coaching.resume(); if (n.ft) { this.bench.helpOff(); this.freeThrows.setup(n.ft); } else if (this.toGo <= 0) { this.finish(); return; } else { this.bench.rotate(this.brk); this.brk = false; if (n.tip) this.jumpBall.start(); else this.inbounds.setup(n.t, n.s, n.sc); } this.emit('cut'); }
   poseAll(dt) { for (const p of this.p) if (!p.off) this.posing.step(p, dt); }
   // nobody plays: everyone stands where he was put, breathing, and the ball stays with whoever holds it
   idle(dt) { this.t += dt; this.dt = dt; for (const p of this.p) if (!p.off) { if (p.team === 0) this.acting.still(p); p.vx = p.vz = 0; } this.flight.step(dt); this.poseAll(dt); this.ev.length = 0; }

@@ -1,6 +1,6 @@
 // Decisions with the ball, and spacing and cuts without it.
 import { clamp, hyp } from '../math.js';
-import { SPOTS, ALT } from './court.js';
+import { SPOTS, ALT, LANE } from './court.js';
 const PATIENCE = 1.42; // the points a shot has to promise with 24 seconds left
 export class Offense {
   constructor(G) { this.G = G; }
@@ -8,7 +8,7 @@ export class Offense {
   val(p, x, z) { const G = this.G; return G.is3(x, z, p.team) ? 3 * (1 + .13 * G.C[p.team][1]) : 2 * (1 - .05 * G.C[p.team][1]); }
   // --------------------------------------------------------------- without the ball
   offBall(p, dt) {
-    const G = this.G, I = G.inbounds.cur; if (G.picks.cur && G.picks.cur.by === p && G.phase === 'live') return G.picks.screener(p); if (G.post.seal && G.post.seal.by === p) return G.post.spot(p);
+    const G = this.G, I = G.inbounds.cur, away = G.lane.leave(p); if (away) return away; if (G.picks.cur && G.picks.cur.by === p && G.phase === 'live') return G.picks.screener(p); if (G.post.seal && G.post.seal.by === p) return G.post.spot(p);
     if (G.phase === 'inb' && I && I.p.team === p.team && I.p !== p) { const [x, z] = G.inbounds.target(p), f = hyp(x - p.x, z - p.z); return G.ai.go(p, x, z, { sprint: f > 4, slow: .8, stop: .15, face: f < 3 ? [G.ball.x, G.ball.z] : null }); }
     const h = G.ball.own || (G.ball.pass && G.ball.pass.to) || p, spot = this.spotFor(p, h); return this.cut(p, dt, h, spot) || this.standAt(p, spot);
   }
@@ -19,7 +19,7 @@ export class Offense {
     const G = this.G, t = p.team, d = G.dir(t); if (p.cut) { const c = p.cut; c.t += dt; const [x, o] = c.path[c.i]; if (hyp(p.x - x * d, G.out(p) - o) < .8) c.i++; if (c.i < c.path.length && c.t <= 4.2) return G.ai.go(p, c.path[c.i][0] * d, G.hoop(t) - d * c.path[c.i][1], { sprint: true, slow: .4 }); p.cut = null; p.cutT = (3.5 + G.rnd() * 6) * (1.6 - p.a.iq / 125); return null; }
     if (G.out(h, t) < 11.5 && G.out(p) < 9.5 && (p.cutT -= dt) < 0 && !G.mine(p) && !(h !== p && G.coaching.target(t) === h)) { const busy = G.team(t).some(q => q !== p && q.cut); if (!busy && p.role !== 4) { const s = p.x * d > 0 ? 1 : -1; p.cut = { t: 0, i: 0, path: G.rnd() < .65 ? [[s * 1.0, 1.2], [-s * 5.6, 1.0]] : [[s * 3.2, 5.2], spot] }; } else p.cutT = 1.5; } return null;
   }
-  standAt(p, [sx, so]) { const G = this.G, d = G.dir(p.team), tx = (sx + Math.sin(G.t * .7 + p.id) * .5) * d, tz = G.hoop(p.team) - d * (so + Math.cos(G.t * .55 + p.id * 2) * .4), far = hyp(tx - p.x, tz - p.z); return G.ai.go(p, tx, tz, { sprint: far > 5.5, slow: 1.8, stop: .35, face: far < 2.6 ? [G.ball.x, G.ball.z] : null }); }
+  standAt(p, [sx, so]) { const G = this.G, d = G.dir(p.team), wide = sx + Math.sin(G.t * .7 + p.id) * .5, tx = (Math.abs(sx) > LANE.x && so < LANE.o ? Math.sign(sx) * Math.max(LANE.x + .15, Math.abs(wide)) : wide) * d, tz = G.hoop(p.team) - d * (so + Math.cos(G.t * .55 + p.id * 2) * .4), far = hyp(tx - p.x, tz - p.z); return G.ai.go(p, tx, tz, { sprint: far > 5.5, slow: 1.8, stop: .35, face: far < 2.6 ? [G.ball.x, G.ball.z] : null }); }
   // --------------------------------------------------------------- with the ball
   handler(p, dt) {
     const G = this.G, b = G.ball, t = p.team, d = G.dir(t), hz = G.hoop(t), o = G.out(p), op = G.spacing.openness(p); p.holdT = (p.holdT || 0) + dt; if (G.phase === 'made') G.phase = 'live'; const plan = G.tactics.plan(t);
@@ -42,7 +42,7 @@ export class Offense {
     const G = this.G, S = G.spacing, iq = p.a.iq, cs = G.C[p.team], dh = G.dh(p), left = G.tactics.left, el = 24 - left, shoot = () => { G.shooting.shoot(p); return null; }; p.mis = G.gs(); p.think = .16 + G.rnd() * .2 + (80 - iq) * .0022;
     const star = G.coaching.target(p.team); if (star && star !== p && !plan.keep && this.feed(p, star)) return null;
     if (plan.keep || plan.wait && left > plan.wait) return this.stall(p, op, dh, plan); if (G.post.feed(p)) return null;
-    const urgent = left < (plan.wait ? 3.2 : 5), ev = this.worth(p, op, plan), th = urgent ? .25 : this.least(p, left) - (plan.hurry ? .25 : 0) - (star === p ? .1 : 0), clear = S.lane(p);
+    const urgent = left < (plan.wait ? 3.2 : 5), ev = this.worth(p, op, plan), th = urgent ? .25 : this.least(p, left) - (plan.hurry ? .25 : 0) - (star === p ? .1 : 0), clear = S.lane(p); if (p.lane > 2) return shoot();
     if (dh < 2.3 || dh < 3.7 && (clear > .16 || p.drv > 0 && G.rnd() < .4)) return shoot(); if (dh < 9.6 && ev * (p.team ? G.D.ai : 1) > th + G.rnd() * .14 && (el > 1.6 || op > 2.4)) return !urgent && this.fake(p, op) ? null : shoot();
     const up = G.lobs.target(p); if (up && G.rnd() < iq / 900) { G.passing.pass(p, up); return null; }
     const [mate, mv] = this.bestMate(p, plan); if (p.drv > 0 && dh > 2.6 && dh < 4.9 && clear < .22 && hyp(p.vx, p.vz) > 2 && G.rnd() < .34 * p.a.fin / 75) return shoot(); const K = G.picks.cur; if (K && K.h === p && K.st !== 'roll' && K.st !== 'pop') return K.st === 'go' ? { x: 0, z: 0, face: [0, G.hoop(p.team)], sprint: false } : null;
@@ -74,7 +74,7 @@ export class Offense {
   // he has picked up his dribble: shoot if it is any good, or find somebody
   stuck(p, op) {
     const G = this.G, face = { x: 0, z: 0, face: [0, G.hoop(p.team)], sprint: false }; if (p.think > 0 || p.act || G.phase !== 'live') return face; p.think = .12; const plan = G.tactics.plan(p.team), left = G.tactics.left, dh = G.dh(p), risk = q => G.spacing.laneRisk(p, q);
-    if (!plan.keep && dh < 9.6 && (G.t - p.sold < .8 || this.worth(p, op, plan) > this.least(p, left) - .1 || left < 3 || p.holdT > 2.6)) { G.shooting.shoot(p); return null; }
+    if (!plan.keep && dh < 9.6 && (G.t - p.sold < .8 || this.worth(p, op, plan) > this.least(p, left) - .1 || left < 3 || p.holdT > 2.6 || p.lane > 2)) { G.shooting.shoot(p); return null; }
     const [mate, mv] = this.bestMate(p, plan), q = mate && risk(mate) < .4 && mv > .6 ? mate : G.team(p.team).filter(q => q !== p && G.out(q) < 11.5).sort((a, b) => risk(a) - risk(b))[0]; if (q && (risk(q) < .5 || p.holdT > 2)) { G.passing.pass(p, q); return null; } return face;
   }
   // halfway into a shot or a layup the way is shut and somebody else is open

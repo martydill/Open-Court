@@ -51,7 +51,7 @@ export class Post {
   wants(p, plan) { const { G } = this; if (plan.hurry || plan.keep || plan.wait || G.tactics.left < 6 || G.tactics.left > 19.5 || !this.can(p) || G.spacing.lane(p) > .5 || !this.behind(p, 1.9)) return false; return G.rnd() < clamp(this.edge(p) * 1.1, 0, .5); }
   play(p, dt, op, plan) {
     const { G } = this, q = p.post, d = G.dh(p), [x, z] = this.axes(p), on = { x, z, sprint: false, face: null }; if ((q.think -= dt) > 0) return on; q.think = .16; const shoot = () => { G.shooting.shoot(p); return null; }, left = G.tactics.left;
-    if (d < 1.5 || d < 2.6 && G.spacing.lane(p) > .5 || left < 1.6) return shoot(); const [mate, mv] = G.offense.bestMate(p, plan), two = G.team(1 - p.team).filter(e => hyp(e.x - p.x, e.z - p.z) < 1.8).length > 1; if (mate && G.spacing.laneRisk(p, mate) < .45 && mv > (two ? .85 : 1.25) && G.rnd() < p.a.iq / (two ? 110 : 260)) { G.passing.pass(p, mate); return null; }
+    if (d < 1.5 || d < 2.6 && G.spacing.lane(p) > .5 || left < 1.6 || p.lane > 2) return shoot(); const [mate, mv] = G.offense.bestMate(p, plan), two = G.team(1 - p.team).filter(e => hyp(e.x - p.x, e.z - p.z) < 1.8).length > 1; if (mate && G.spacing.laneRisk(p, mate) < .45 && mv > (two ? .85 : 1.25) && G.rnd() < p.a.iq / (two ? 110 : 260)) { G.passing.pass(p, mate); return null; }
     if (q.t < q.wait && left > 3) return on; const go = d < 4.4 && G.rnd() < .34 + .3 * this.edge(p); if (go) { this.drop(p, this.room(p)); p.drv = 1.2; return on; }
     if (d < 4.2 || p.a.mid > 70 && d < 5.6) { G.shooting.shoot(p); if (left > 4 && p.act && p.act.name === 'shot' && G.rnd() < .2 * p.a.iq / 75) G.fakes.start(p); return null; } if (q.t > q.wait + 1.8 || left < 4) { this.end(p); if (mate && left > 2) { G.passing.pass(p, mate); return null; } return shoot(); } return on;
   }
@@ -62,7 +62,7 @@ export class Post {
     if (l && G.rnd() < clamp(l[1] * .4, 0, .15)) { const by = l[0], s = by.x * G.dir(by.team); this.seal = { by, side: Math.abs(s) > .8 ? Math.sign(s) : G.rnd() < .5 ? 1 : -1, t: 0, set: false }; }
   }
   // to the block, then he holds his man off and shows a hand
-  spot(p) { const { G } = this, S = this.seal, d = G.dir(p.team), x = S.side * 2.5 * d, z = G.hoop(p.team) - d * 2.4, f = hyp(x - p.x, z - p.z); if (!S.set && f < .6) { S.set = true; G.acting.begin(p, 'call', 1.6); } return G.ai.go(p, x, z, { sprint: f > 2.5, slow: .8, stop: .2, face: f < 2 ? [G.ball.x, G.ball.z] : null }); }
+  spot(p) { const { G } = this, S = this.seal, d = G.dir(p.team), x = S.side * 2.75 * d, z = G.hoop(p.team) - d * 2.4, f = hyp(x - p.x, z - p.z); if (!S.set && f < .6) { S.set = true; G.acting.begin(p, 'call', 1.6); } return G.ai.go(p, x, z, { sprint: f > 2.5, slow: .8, stop: .2, face: f < 2 ? [G.ball.x, G.ball.z] : null }); }
   // Nobody in the way of a pass from h to q. The man on q's back is no trouble as long as he stays there
   clear(h, q) { const { G } = this, x = h.x - q.x, z = h.z - q.z, l = hyp(x, z) || 1; return G.team(1 - q.team).every(e => { const a = e.x - q.x, b = e.z - q.z, k = (a * x + b * z) / l; return k < .3 || k > l - .3 || Math.abs(a * z - b * x) / l > .55 + .25 * k / l; }); }
   // the pass in, once he is there and nobody is in front of him
