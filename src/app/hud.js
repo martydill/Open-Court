@@ -34,17 +34,19 @@ export class Hud {
   buttons(G, c, own, solo) {
     const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = solo ? own ? ['Shoot', 'Spot', 'Move'] : ['Jump', 'Ball', 'Move'] : attack ? ['Shoot', 'Pass', 'Move'] : ['Jump', 'Switch', 'Steal']; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = words[i]; });
     const post = own && (!!c.post || G.post.can(c)), guards = !solo && G.poss === 1 && G.playing && !own, screen = own && G.phase === 'live' && (post || !solo) || guards, called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); this.put('bR', guards ? 'Screens' : post ? 'Post up' : 'Screen'); if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
+    const book = !solo && attack && G.playing, on = !!G.plays.running(0); if (this.changed('book', book)) $('bL').hidden = !book; this.put('bL', on ? 'Call off' : 'Play');
   }
   energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; const v = G.heat.of(c); this.put('enN', c.name + (v >= HOT ? ', hot' : v <= -HOT ? ', cold' : '')); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
   // looked up again every sixth frame, so it doesn't flicker
-  // without the ball it is the man he has to guard, which a switch or the coach may have changed
-  passTarget(G, on, guards) { if (guards) { this.mate = G.man(G.ctrl); this.app.markers.aim(this.mate); return; } if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
+  // without the ball it is the man he has to guard, which a switch or the coach may have changed, or in a zone the place where he should be
+  passTarget(G, on, guards) { if (guards) { this.mate = G.zone.on(0) && G.zone.at[G.ctrl.id] || G.man(G.ctrl); this.app.markers.aim(this.mate); this.app.markers.place(null); return; } this.app.markers.place(on ? G.plays.spot : null); if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
   hint(G, vis) {
     const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? `Free throw ${F.i + 1} of ${F.n}. Hold Shoot` : `Free throw ${Math.min(F.n, F.i + (F.gone ? 0 : 1))} of ${F.n}`; }
     if (vis && G.phase === 'tip') return G.ctrl.act ? '' : 'Press Shoot to jump as the ball comes down';
     if (vis && G.coaching.now != null) return 'Press Shoot to play on';
     if (vis && G.phase === 'live' && G.ball.own === G.ctrl && G.ctrl.used && !G.ctrl.act) return 'No dribble left. Shoot or pass';
     if (vis && G.lane.warns(G.ctrl)) return 'Get out of the lane';
+    const play = vis && !G.o.solo && G.plays.hint; if (play) return play;
     return I && I.p.team === 0 && vis && I.ready && G.ball.own === I.p && !I.p.act ? 'Press Pass to call for the ball' : '';
   }
   // --------------------------------------------------------------- the release meter

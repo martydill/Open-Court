@@ -2,7 +2,7 @@
 import { $ } from '../dom.js';
 import { hyp } from '../math.js';
 import { KEYS, PAD, PLAY, gamepad } from './bindings.js';
-const playKey = code => PLAY.find(n => KEYS[n].includes(code)), BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen']];
+const playKey = code => PLAY.find(n => KEYS[n].includes(code)), BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']];
 const REACH = 46, RUN = 1.12; // pixels from the middle of the stick to its edge, and how far past it counts as running
 const capture = (e, id) => { try { e.setPointerCapture(id); } catch (x) { } };
 export class Input {

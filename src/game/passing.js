@@ -6,11 +6,12 @@ export class Passing {
   constructor(G) { this.G = G; this.last = null; }
   // the teammate a pass would go to now: whoever is nearest the way the stick points, or with the stick at rest whoever is best placed.
   // When it points, being open or near only decides between men in much the same direction.
+  // In a set play it is the man who gets it next, unless he clearly points at somebody else. While he runs to his own place the stick says nothing about the pass
   best(c) {
     const G = this.G, i = G.controls.stick, m = hyp(i.x, i.z); let best = null, bs = -1e9;
     for (const q of G.team(c.team)) {
-      if (q === c || q.ob) continue; const dx = q.x - c.x, dz = q.z - c.z, d = hyp(dx, dz) || 1; let s = G.spacing.openness(q) * .8 - Math.abs(d - 6) * .06 - G.spacing.laneRisk(c, q) * 1.6; if (G.lobs.open(c, q)) s += 1.5; if (G.coaching.target(c.team) === q) s += 1;
-      if (m > .25) s = s * .3 - 6 * Math.acos(clamp((dx * i.x + dz * i.z) / (d * m), -1, 1)); else s += (G.dh(c) > G.dh(q) ? .4 : 0) - (G.halfcourt.front && q.z * G.dir(c.team) < 0 ? 9 : 0); if (s > bs) { bs = s; best = q; }
+      if (q === c || q.ob) continue; const dx = q.x - c.x, dz = q.z - c.z, d = hyp(dx, dz) || 1; let s = G.spacing.openness(q) * .8 - Math.abs(d - 6) * .06 - G.spacing.laneRisk(c, q) * 1.6; if (G.lobs.open(c, q)) s += 1.5; if (G.coaching.target(c.team) === q) s += 1; const next = G.plays.next(c.team) === q;
+      if (m > .25) s = s * .3 - 6 * Math.acos(clamp((dx * i.x + dz * i.z) / (d * m), -1, 1)) + (next ? G.plays.spot ? 20 : 3.6 : 0); else s += (next ? 5 : 0) + (G.dh(c) > G.dh(q) ? .4 : 0) - (G.halfcourt.front && q.z * G.dir(c.team) < 0 ? 9 : 0); if (s > bs) { bs = s; best = q; }
     } return best;
   }
   pass(p, q) { const G = this.G; if (!q || G.ball.own !== p || p.act || G.phase === 'inb' && G.inbounds.cur.p === p && !G.inbounds.cur.ready) return; p.sp = p.bk = p.hs = null; const b = G.ball, d = hyp(q.x - p.x, q.z - p.z); p.act = { name: 'pass', t: 0, rate: 1, rel: .13, end: .42, to: q, d, yaw: Math.atan2(q.x - p.x, q.z - p.z), overlay: true }; b.st = 'pact'; q.catchT = 1.2; }

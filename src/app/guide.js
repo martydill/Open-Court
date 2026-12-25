@@ -6,7 +6,7 @@ export const DEVICES = [['keys', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Tou
 // A third entry names the only devices the line is for.
 export const GUIDE = [
   ['Buttons', [
-    ['Run', '{run}'], ['Sprint', '{sprint*}'], ['Shoot, jump', '{shoot*}'], ['Pass, switch player', '{pass*}'], ['Dribble move, steal', '{move*}'], ['Screen, post up', '{screen*}'],
+    ['Run', '{run}'], ['Sprint', '{sprint*}'], ['Shoot, jump', '{shoot*}'], ['Pass, switch player', '{pass*}'], ['Dribble move, steal', '{move*}'], ['Screen, post up', '{screen*}'], ['Call a play', '{play*}'],
     ['Turn the camera', '{look}'], ['Zoom', 'Mouse wheel', ['keys']], ['Camera angle', '{camera*}'], ['Timeout', '{timeout*}'], ['Pause', '{pause*}']
   ]],
   ['Shooting', [
@@ -20,6 +20,9 @@ export const GUIDE = [
   ['Dribbling', [
     ['Crossover', '{move}'], ['Behind the back', '{move} while sprinting to one side, if he can handle the ball'], ['Hesitation', '{move}, running straight at the hoop'], ['Stepback', '{move}, pushing away from the hoop'],
     ['Spin', '{move} twice, quickly'], ['Call for a screen', '{screen}, and again to send him away']
+  ]],
+  ['Set plays', [
+    ['Call the play you ran last', '{play}'], ['Another play', '{play} again, before it starts'], ['Call it off', '{play|Call off} while it is running'], ['See them all', 'Coaching, on the pause screen']
   ]],
   ['Close to the hoop, with a man on you', [
     ['Post up', '{screen|Post up}'], ['Back him down', 'Push toward the hoop'], ['Hook shot', '{shoot}'], ['Turnaround', '{shoot}, pushing away from the hoop'], ['Drop step', '{move}, pushing to the side'],
@@ -38,7 +41,7 @@ export const GUIDE = [
 const WORDS = {
   keys: { run: `${['up', 'left', 'down', 'right'].map(k => keyName(KEYS[k][0])).join(' ')} or the arrow keys`, look: 'Drag with the mouse' }, pad: { run: 'Left stick', look: 'Right stick' },
   touch: { run: 'Drag on the left', sprint: 'drag farther', look: 'Drag on the right', camera: 'The camera button', timeout: 'Coaching, on the pause screen', pause: 'The pause button' }
-}, TAPS = { shoot: ['Shoot', 'Jump'], pass: ['Pass', 'Switch'], move: ['Move', 'Steal'], screen: ['Screen', 'Post up'] };
+}, TAPS = { shoot: ['Shoot', 'Jump'], pass: ['Pass', 'Switch'], move: ['Move', 'Steal'], screen: ['Screen', 'Post up'], play: ['Play'] };
 // the buttons for something on a device, as [name, is it a button]
 function named(device, what, all, says, id) {
   const word = WORDS[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? says ? [says] : TAPS[what] : device === 'pad' ? (PAD[what] || MENU[what]).map(i => padName(i, id)) : KEYS[what].map(keyName);

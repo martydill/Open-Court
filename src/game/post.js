@@ -58,7 +58,7 @@ export class Post {
   // --------------------------------------------------------------- asking for the ball down there
   // h has the ball out front: is there somebody worth throwing it in to?
   look(h) {
-    const { G } = this; if (this.seal || G.picks.cur || G.coaching.target(h.team)) return; const l = G.team(h.team).filter(q => q !== h && !q.act && !q.off && !q.cut && q.role > 1 && G.out(q) < 9 && !G.mine(q)).map(q => [q, this.edge(q) + .12 * q.leans.post]).sort((a, b) => b[1] - a[1])[0];
+    const { G } = this; if (this.seal || G.picks.cur || G.coaching.target(h.team) || G.plays.on(h.team)) return; const l = G.team(h.team).filter(q => q !== h && !q.act && !q.off && !q.cut && q.role > 1 && G.out(q) < 9 && !G.mine(q)).map(q => [q, this.edge(q) + .12 * q.leans.post]).sort((a, b) => b[1] - a[1])[0];
     if (l && G.rnd() < clamp(l[1] * .4, 0, .15)) { const by = l[0], s = by.x * G.dir(by.team); this.seal = { by, side: Math.abs(s) > .8 ? Math.sign(s) : G.rnd() < .5 ? 1 : -1, t: 0, set: false }; }
   }
   // to the block, then he holds his man off and shows a hand
@@ -68,10 +68,10 @@ export class Post {
   // the pass in, once he is there and nobody is in front of him
   feed(h) { const { G } = this, S = this.seal; if (!S || !S.set || S.by.team !== h.team || h.drv > 0 || h.holdT < .3 || !this.clear(h, S.by)) return false; G.passing.pass(h, S.by); return true; }
   // --------------------------------------------------------------- help
-  // the man who leaves his own to double him, if anybody does. Decided once, when he has been at it for a while
+  // the man who leaves his own to double him, if anybody does. Decided once, when he has been at it for a while, and likelier when they have seen the play for him before
   helper(h) {
     const { G } = this, q = h.post; if (!q) return null; if (this.trap && this.trap.h === h) return this.trap.by; if (q.t < .8 || G.dh(h) > 4.5) return null;
-    const t = 1 - h.team, e = G.guard(h), l = G.team(t).filter(p => p !== e && !p.off && !G.mine(p)).sort((a, b) => hyp(a.x - h.x, a.z - h.z) - hyp(b.x - h.x, b.z - h.z)); this.trap = { h, by: G.rnd() < clamp(.12 + this.edge(h, e) * .8, 0, .5) ? l[0] : null }; return this.trap.by;
+    const t = 1 - h.team, e = G.guard(h), l = G.team(t).filter(p => p !== e && !p.off && !G.mine(p)).sort((a, b) => hyp(a.x - h.x, a.z - h.z) - hyp(b.x - h.x, b.z - h.z)); this.trap = { h, by: G.rnd() < clamp(.12 + this.edge(h, e) * .8 + G.plays.again(h.team, 'post') * .14, 0, .75) ? l[0] : null }; return this.trap.by;
   }
 }
 // The arm of a hook shot, measured from the shoulder: [time, how far round the arm is in degrees from straight out to his side, with 90 straight up,
