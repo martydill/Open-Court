@@ -26,7 +26,7 @@ export const GUIDE = [
     ['Fake, step through', 'Tap {shoot}, then press again if he jumps'], ['Get out of it', '{screen|Post up} or {sprint}']
   ]],
   ['Without the ball', [
-    ['Switch player', '{pass|Switch}'], ['Steal', '{move|Steal}'], ['Block or rebound', '{shoot|Jump}'], ['Jump ball', '{shoot|Jump} as it comes down'], ['Tip-in', 'Hold {shoot|Jump} under your own basket'], ['Putback dunk', '{shoot|Jump} just as a miss comes off the rim']
+    ['Switch player', '{pass|Switch}'], ['Steal', '{move|Steal}'], ['Drop back, switch or hedge on screens', '{screen|Screens}'], ['Block or rebound', '{shoot|Jump}'], ['Jump ball', '{shoot|Jump} as it comes down'], ['Tip-in', 'Hold {shoot|Jump} under your own basket'], ['Putback dunk', '{shoot|Jump} just as a miss comes off the rim']
   ]],
   ['Practice', [['Next spot', '{pass|Spot}'], ['Get the ball back', '{pass|Ball}']]],
   ['Menus', [

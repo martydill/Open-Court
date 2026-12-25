@@ -55,8 +55,10 @@ export class Defense {
   // he guards the screener: step out at the ball handler, or drop back
   coverScreen(p, { hz }) {
     const G = this.G, K = G.picks.cur; if (!(K && K.h.team !== p.team && K.cov && K.big === p && G.ball.own === K.h && !G.mine(p) && (K.st === 'set' || K.t < 1.0))) return null; const [ux, uz, lx, lz] = G.picks.axes(K), q = K.h;
-    if (K.cov === 'hedge' && (K.st === 'set' || K.t < .55)) return G.ai.go(p, q.x + ux * .95 + lx * 1.15, q.z + uz * .95 + lz * 1.15, { sprint: true, slow: .5, face: [q.x, q.z] }); if (K.cov === 'drop') return G.ai.go(p, q.x * .5 + lx * .4, mix(q.z, hz, .50), { sprint: K.st !== 'set', slow: .8, face: [q.x, q.z] }); return null;
+    if (K.cov === 'hedge' && !this.recovered(K, q, hz)) { const side = K.st === 'set' ? 1.15 : .25, lead = K.st === 'set' ? 0 : .22; return G.ai.go(p, q.x + ux * 1.05 + lx * side + q.vx * lead, q.z + uz * 1.05 + lz * side + q.vz * lead, { sprint: true, slow: .4, face: [q.x, q.z] }); } if (K.cov === 'drop') return G.ai.go(p, q.x * .5 + lx * .4, mix(q.z, hz, .50), { sprint: K.st !== 'set', slow: .8, face: [q.x, q.z] }); return null;
   }
+  // is the man who was screened between the ball and the basket again? Until then the one who jumped out stays in front of it
+  recovered(K, q, hz) { const { G } = this, e = K.on; return K.st !== 'set' && K.t > .2 && hyp(e.x - q.x, e.z - q.z) < 1.5 && hyp(e.x, hz - e.z) < G.dh(q) - .3; }
   // he is the one being screened: over it or under it
   followScreen(p) {
     const G = this.G, K = G.picks.cur; if (!(K && K.h.team !== p.team && K.on === p && G.ball.own === K.h && !G.mine(p) && (K.st === 'set' || K.t < .75))) return null; const [ux, uz, lx, lz] = G.picks.axes(K), q = K.h, sx = K.st === 'set' ? K.x : K.by.x, sz = K.st === 'set' ? K.z : K.by.z, use = (q.x - K.x) * lx + (q.z - K.z) * lz, me = (p.x - K.x) * lx + (p.z - K.z) * lz;
@@ -76,15 +78,15 @@ export class Defense {
   // is the ball handler loose near the paint? nearest free defender helps
   help(p, { h, on, hd, hz }) {
     const G = this.G; if (on || !(hd < 6.4 && G.ball.st !== 'hold')) return null; const g = G.guard(h); if (!(hyp(0 - g.x, hz - g.z) > hd + .15 || g.stun > .2)) return null;
-    let best = null, bd = 9; for (const q of G.team(p.team)) { if (q === g) continue; const d = hyp(q.x - h.x * .5, q.z - mix(h.z, hz, .5)); if (d < bd) { bd = d; best = q; } } return best === p ? G.ai.go(p, h.x * .55, mix(h.z, hz, .45), { sprint: true, slow: .6, face: [h.x, h.z] }) : null;
+    let best = null, bd = 9; for (const q of G.team(p.team)) { if (q === g) continue; const d = hyp(q.x - h.x * .5, q.z - mix(h.z, hz, .5)) + G.matchups.on(G.man(q)) * 1.2; if (d < bd) { bd = d; best = q; } } return best === p ? G.ai.go(p, h.x * .55, mix(h.z, hz, .45), { sprint: true, slow: .6, face: [h.x, h.z] }) : null;
   }
-  // stay between his man and the basket: close on the ball, sagging off it
+  // Stay between his man and the basket: close on the ball, sagging off it. Told to guard him tight he is on him everywhere, and told to give him room he waits for the drive
   stayWith(p, { h, man, on, md, hz, sk }) {
-    const G = this.G, b = G.ball, t = p.team, arc = G.tactics.guardArc(t) && md > 6.4, safe = G.tactics.late && G.tactics.lead(t) > 0 ? .3 : 1, k = on ? -.02 : .1, lx = man.vx * k, lz = man.vz * k; let x, z;
+    const G = this.G, b = G.ball, t = p.team, arc = G.tactics.guardArc(t) && md > 6.4, safe = G.tactics.late && G.tactics.lead(t) > 0 ? .3 : 1, k = on ? -.02 : .1, near = G.matchups.on(man), room = near < 0 && md > 5.6, lx = man.vx * k, lz = man.vz * k; let x, z;
     if (on) {
-      const pr = G.C[t][2], gap = h.post ? .60 : md > 9.6 ? 3.0 - 1.5 * Math.max(0, pr) : (md > 7.6 ? 1.45 : 1.12) * (1 - .08 * pr) * (arc ? .8 : 1); x = man.x + lx + (0 - man.x) / (md || 1) * gap; z = man.z + lz + (hz - man.z) / (md || 1) * gap; if (G.out(man) > (pr > .8 ? 30 : pr > .4 ? 17 : 12)) { const k = 10.2 / md; x = man.x * k; z = hz - (hz - man.z) * k; }
-      if (md < 9 && !G.mine(p) && b.st === 'drib' && G.rnd() < .085 * (1 + .55 * pr) * G.dt * sk * safe * (h.cr ? 4 : 1) && hyp(p.x - b.x, p.z - b.z) < 1.1) this.reach(p);
-    } else { const bs = hyp(man.x - h.x, man.z - h.z), sag = clamp(.16 + (bs - 4) * .045, .12, .42) * (md > 5 ? 1 : .8) * (arc ? .5 : 1); x = man.x + lx + (0 - man.x) * sag + (h.x - man.x) * .07; z = man.z + lz + (hz - man.z) * sag + (h.z - man.z) * .05; }
+      const pr = G.C[t][2], gap = h.post ? .60 : md > 9.6 ? 3.0 - 1.5 * Math.max(0, pr) : (md > 7.6 ? 1.45 : 1.12) * (1 - .08 * pr) * (arc ? .8 : 1) * (near > 0 ? .74 : 1) + (room ? .9 : 0); x = man.x + lx + (0 - man.x) / (md || 1) * gap; z = man.z + lz + (hz - man.z) / (md || 1) * gap; if (G.out(man) > (pr > .8 ? 30 : pr > .4 ? 17 : 12)) { const k = 10.2 / md; x = man.x * k; z = hz - (hz - man.z) * k; }
+      if (md < 9 && !G.mine(p) && b.st === 'drib' && G.rnd() < .085 * (1 + .55 * pr) * G.dt * sk * safe * (h.cr ? 4 : 1) * (near > 0 ? 1.3 : 1) && hyp(p.x - b.x, p.z - b.z) < 1.1) this.reach(p);
+    } else { const bs = hyp(man.x - h.x, man.z - h.z), sag = clamp(.16 + (bs - 4) * .045, .12, .42) * (md > 5 ? 1 : .8) * (arc ? .5 : 1) * (near > 0 ? .4 : room ? 1.6 : 1); x = man.x + lx + (0 - man.x) * sag + (h.x - man.x) * .07; z = man.z + lz + (hz - man.z) * sag + (h.z - man.z) * .05; }
     const far = hyp(x - p.x, z - p.z); return G.ai.go(p, x, z, { sprint: far > 1.5, slow: .8, stop: .14, face: far < 3 ? (on ? [h.x, h.z] : [mix(man.x, b.x, .55), mix(man.z, b.z, .55)]) : null });
   }
 }
