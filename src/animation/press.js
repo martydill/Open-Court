@@ -7,20 +7,22 @@ export const SITS = PRESS.z + .47, CUSHION = .10; // how far from the middle of 
 const TV = { x: -(ROW.x - .15), z: CT.Z + 1.05 }, HOME = { x: 1.28, z: 16.75 }, OUT = 15; // where the television man stands, and those with the mops, beside the base of the basket. OUT: they go straight out as far as this before they turn
 const HURRY = 4, WIPE = 1.7, STRIP = [[1.1, 13.2], [1.1, 9.3], [1.75, 9.3], [1.75, 13.2]]; // m/s, m/s, and the way a mop goes: metres from the middle, and from half-way
 export class Press {
-  // men: { kind: 'photo', 'tv' or 'mop', e: which end, 1 or -1, x, z, yaw }. A photographer also has up: whether the camera is at his eye; a man with a mop has busy: whether it is on the floor
+  // men: { kind: 'photo', 'tv' or 'mop', e: which end, 1 or -1, x, z, yaw }. A photographer also has up: whether the camera is at his eye, pops: seconds until his flash goes off, and flash: how bright it is, 0 to 1; a man with a mop has busy: whether it is on the floor
   constructor(phone, seed = 31) {
     const r = this.r = dice(seed); this.men = []; for (const e of [1, -1]) {
-      (phone ? FEW : SPOTS).forEach((x, i) => { const yaw = e > 0 ? Math.PI : 0; this.men.push({ kind: 'photo', i, e, x: x * e, z: e * SITS, yaw: wrap(yaw + Math.atan2(-x * e * -e, 9) * .45), turn: 0, up: false, wait: r() * 2, lead: 0 }); });
+      (phone ? FEW : SPOTS).forEach((x, i) => { const yaw = e > 0 ? Math.PI : 0; this.men.push({ kind: 'photo', i, e, x: x * e, z: e * SITS, yaw: wrap(yaw + Math.atan2(-x * e * -e, 9) * .45), turn: 0, up: false, wait: r() * 2, pops: [], flash: 0 }); });
       this.men.push({ kind: 'tv', i: 4, e, x: TV.x, z: e * TV.z, yaw: Math.atan2(-TV.x, -e * TV.z), vx: 0, vz: 0, pose: null });
       if (!phone) for (const s of [-1, 1]) this.men.push({ kind: 'mop', i: 5 + (s > 0), e, s, x: s * HOME.x, z: e * HOME.z, yaw: e > 0 ? Math.PI : 0, vx: 0, vz: 0, pose: null, busy: 0, at: -1 });
     } this.cut = true;
   }
-  event(n) { if (n === 'cut') this.cut = true; }
+  // at a dunk the photographers at that end fire their flashes, some of them twice
+  event(n) { if (n === 'cut') this.cut = true; if (n === 'dunk') for (const m of this.men) if (m.kind === 'photo' && m.up) { m.pops.push(.02 + this.r() * .35); if (this.r() < .6) m.pops.push(.55 + this.r() * .5); } }
   // time to wipe the floor: a timeout or the break between two quarters
   static mopping(G) { return !G.over && G.phase === 'dead' && (G.coaching.now != null || !!G.brk); }
   step(G, dt) { const wipe = Press.mopping(G); for (const m of this.men) if (m.kind === 'photo') this.shoot(m, G, dt); else if (m.kind === 'tv') this.film(m, G, dt); else this.mop(m, G, dt, wipe); this.cut = false; }
   // the camera comes up when the ball is at his end, a little later for some than for others
   shoot(m, G, dt) {
+    m.flash = m.flash < .02 ? 0 : m.flash * Math.exp(-dt * 20); m.pops = m.pops.map(t => t - dt).filter(t => { if (t > 0) return true; m.flash = 1; return false; });
     const b = G.ball, want = b.z * m.e > (m.up ? 1 : 3) && G.phase !== 'dead' && G.phase !== 'tip' && !G.over; if (want !== m.up) { if ((m.wait -= dt) < 0) { m.up = want; m.wait = .1 + this.r() * (want ? .8 : 2.5); } } else if (m.wait < .1) m.wait = .1 + this.r();
     const e = clamp(wrap(Math.atan2(b.x - m.x, b.z - m.z) - m.yaw) / .5, -1.3, 1.3); m.turn += (e - m.turn) * (1 - Math.exp(-dt * 3.2));
   }

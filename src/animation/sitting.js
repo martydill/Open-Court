@@ -11,6 +11,8 @@ const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
    hand(c, i): where hand i goes, 0 left and 1 right. c holds places on his body (see Sitter.places). p: the wrist, f: along the fingers, n: out of the palm, e: roughly where the elbow is, fold: fingers closed
    Lopsided poses are written with the left hand leading and are mirrored for half the men. */
 export const POSES = {
+  // on the floor with his back to the scorer's table, wrists over his knees, waiting to go in
+  floor: { back: [-.20, .02, .16, .24], nod: .02, eyes: 1, roll: .02, twist: 0, slide: .02, feet: [[.21, .50, 0, .22], [.23, .44, 0, .24]], open: .36, hand: (c, i) => ({ p: c.thigh(i, .97, .095, -.03), f: c.dir(-sign(i) * .42, -.60, .68), n: c.dir(-sign(i) * .20, -.72, -.62), e: c.thigh(i, .52, .24, .07), fold: .22 }) },
   // on the floor with his knees up and a camera at his eye, one hand on it and the other under the lens
   shoot: { back: [-.12, .10, .26, .36], nod: 0, eyes: 1, roll: 0, twist: 0, slide: 0, feet: [[.19, .50, 0, .20], [.20, .55, 0, .22]], open: .34, hand: (c, i) => i ? { p: c.face(-.085, -.075, .125), f: c.turnHead(.10, .22, .97), n: c.turnHead(.97, 0, -.10), e: c.thigh(1, .85, .16, .04), fold: .45 } : { p: c.face(.055, -.125, .20), f: c.turnHead(-.30, .20, .93), n: c.turnHead(-.05, .97, -.20), e: c.thigh(0, .85, .16, .04), fold: .35 } },
   // the camera down between his knees while he waits
@@ -38,6 +40,8 @@ export const POSES = {
 const ONE = {
   drink: (c, i, t) => ({ p: c.face(sign(i) * .070, -.085, .175), f: c.turnHead(-sign(i) * .92, .16, .10), n: c.turnHead(-sign(i) * .30, -.10, -.94), e: c.out(i, .26, -.10, .20), fold: .55, w: sm(.04, .24, t) * (1 - sm(.80, .97, t)), tip: sm(.26, .40, t) * (1 - sm(.68, .80, t)) }),
   wipe: (c, i, t) => ({ p: c.face(sign(i) * (.075 + .025 * Math.sin(t * 26)), -.115 + .045 * Math.cos(t * 13), .140), f: c.turnHead(-sign(i) * .50, .80, .12), n: c.turnHead(-sign(i) * .20, .05, -.97), e: c.out(i, .20, -.20, .18), fold: .30, w: sm(.05, .25, t) * (1 - sm(.78, .96, t)), tip: 0 }),
+  // a towel swung round overhead
+  wave: (c, i, t) => { const a = t * Math.PI * 2 * 5.5 * -sign(i), x = Math.cos(a), z = Math.sin(a); return { p: c.out(i, .08 + .18 * x, .43, .06 + .18 * z), f: c.dir(sign(i) * (.12 + .42 * x), .86, .10 + .42 * z), n: c.dir(-sign(i) * .25, -.15, .95), e: c.out(i, .26, .16, .10), fold: .92, w: sm(.0, .12, t) * (1 - sm(.88, 1, t)), tip: 0 }; },
   head: (c, i, t) => ({ p: c.face(sign(i) * .125, .085, -.015), f: c.turnHead(-sign(i) * .80, .52, -.10), n: c.turnHead(-sign(i) * .60, -.75, 0), e: c.out(i, .30, .10, .10), fold: .12, w: sm(.03, .16, t) * (1 - sm(.84, .98, t)), tip: 0 })
 };
 export const TRICKS = Object.keys(ONE);
