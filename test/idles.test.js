@@ -28,14 +28,14 @@ describe('stances', () => {
     const [G, p] = still(BODIES.heaviest); G.acting.strike(p, 'folded', 0, 0); go(G, 2); for (const q of SIDES) assert.ok(bone(p, `${q} Hand`)[2] > bone(p, 'Spine2')[2] + .15);
     G.acting.strike(p, 'behind', 0, 0); go(G, 2); for (const q of SIDES) assert.ok(bone(p, `${q} Hand`)[2] < bone(p, 'Pelvis')[2] - .12);
   });
-  test('crossed arms rest on each other: each forearm crosses the other, clear of his ribs, and the hand on top is on the other arm', () => {
+  test('crossed arms rest on each other: one forearm above the other, clear of his ribs, the hand on top at the other arm and the lower one tucked in at the top elbow', () => {
     const line = (p, a, b) => { const d = sub(b, a), t = Math.max(0, Math.min(1, sub(p, a).reduce((s, v, i) => s + v * d[i], 0) / len(d) ** 2)); return len(sub(p, a.map((v, i) => v + d[i] * t))); };
-    for (const n of ['folded', 'tight', 'low']) for (const [who, pl] of Object.entries(BODIES)) for (const side of [0, 1]) {
+    for (const n of ['folded', 'held', 'low']) for (const [who, pl] of Object.entries(BODIES)) for (const side of [0, 1]) {
       const [G, p] = still(pl), tag = `${n}, ${who}, ${side ? 'right' : 'left'} on top`; G.acting.strike(p, n, 0, side); go(G, 2.5); const [top, low] = side ? ['R', 'L'] : ['L', 'R'], g = side ? -1 : 1, S = p.s, at = b => bone(p, b);
-      const palm = at(`${top} Hand`).map((v, k) => v + p.rig.G[p.rig.L.C[`${top} Hand`] * 9 + k * 3] * p.rig.L.arm[side].hd[0] * .08 * S + p.rig.G[p.rig.L.C[`${top} Hand`] * 9 + k * 3 + 1] * p.rig.L.arm[side].hd[1] * .08 * S + p.rig.G[p.rig.L.C[`${top} Hand`] * 9 + k * 3 + 2] * p.rig.L.arm[side].hd[2] * .08 * S);
+      const palmOf = q => { const o = p.rig.L.C[`${q} Hand`] * 9, d = p.rig.L.arm[q === 'L' ? 0 : 1].hd; return at(`${q} Hand`).map((v, k) => v + (p.rig.G[o + k * 3] * d[0] + p.rig.G[o + k * 3 + 1] * d[1] + p.rig.G[o + k * 3 + 2] * d[2]) * .08 * S); }, palm = palmOf(top);
       const d = Math.min(line(palm, at(`${low} UpperArm`), at(`${low} Forearm`)), line(palm, at(`${low} Forearm`), at(`${low} Hand`))); assert.ok(d < .105 * S, `${tag}: the hand on top is ${(d * 100).toFixed(1)} cm from the bone of the other arm`);
-      assert.ok(at(`${top} Hand`)[0] * g < at(`${low} Hand`)[0] * g + .03, `${tag}: they do not cross`); assert.ok(at(`${top} Hand`)[2] > at(`${low} Hand`)[2], `${tag}: the wrong one is on top`);
-      for (const q of SIDES) { const e = at(`${q} Forearm`), c = at('Spine2'); assert.ok(Math.hypot((e[0] - c[0]) / .172 / p.rig.broad.chest, (e[2] - c[2]) / .172 / p.rig.broad.deep) > 1.2 * S, `${tag}: ${q} elbow is in his ribs`); }
+      assert.ok(at(`${top} Hand`)[0] * g < at(`${low} Hand`)[0] * g + .03, `${tag}: they do not cross`); assert.ok(at(`${top} Hand`)[1] > at(`${low} Hand`)[1] + .01 * S, `${tag}: the wrong one is on top`); const under = palmOf(low); assert.ok(under[2] < palm[2] + .02 * S && Math.min(line(under, at(`${top} UpperArm`), at(`${top} Forearm`)), line(under, at(`${top} Forearm`), at(`${top} Hand`))) < .11 * S, `${tag}: the lower hand is not tucked in`);
+      for (const q of SIDES) { const o = p.rig.L.C.Spine2 * 9, d = sub(at(`${q} Forearm`), at('Spine2')), [x, z] = [0, 2].map(k => (p.rig.G[o + k] * d[0] + p.rig.G[o + 3 + k] * d[1] + p.rig.G[o + 6 + k] * d[2]) / S), r = Math.hypot(x / p.rig.broad.chest, z / p.rig.broad.deep); assert.ok(r > .206, `${tag}: ${q} elbow is in his ribs, ${r.toFixed(3)} from the middle`); }
     }
   });
   test('the hand at his chin goes with his head, and the other one with the elbow it holds up', () => {
@@ -78,7 +78,7 @@ describe('when', () => {
   test('hands go to his hips even if he has never reached for a steal', () => { const [G, p] = still(BODIES.tallest); assert.equal(p.rt, undefined); G.acting.strike(p, 'hips', 0, 0); go(G, 1); assert.ok(p.rig.ik[0] > .9 && p.rig.ik[1] > .9); });
   test('men do these at a stoppage by themselves, with and without the ball, but never the one you control', () => {
     const G = empty({ user: true }), seen = new Set(); G.phase = 'dead'; G.pt = 1e9; G.give(G.p[7], 'hold'); for (const p of G.p) p.A.log = []; go(G, 0); for (let i = 0; i < 90 / DT; i++) { G.step(DT); G.ev.length = 0; if (G.ctrl.A.g) assert.fail('he did something by himself'); }
-    for (const p of G.p) for (const [, , n] of p.A.log) seen.add(n); assert.ok(['folded', 'tight', 'low', 'chin'].some(n => seen.has(n)), 'arms folded'); for (const n of ['behind', 'one', 'hips', 'juggle']) assert.ok(seen.has(n), n);
+    for (const p of G.p) for (const [, , n] of p.A.log) seen.add(n); assert.ok(['folded', 'held', 'low', 'chin'].some(n => seen.has(n)), 'arms folded'); for (const n of ['behind', 'one', 'hips', 'juggle']) assert.ok(seen.has(n), n);
   });
 });
 test('a man too tired to stand up straight drops what he was doing and puts his hands on his knees', () => { const [G, p] = still(men[0]); go(G, .5); G.acting.strike(p, 'hips', 0, 1); go(G, 1); assert.ok(p.A.g); G.fatigue.tired = () => 1; go(G, 1); assert.ok(p.rest); assert.equal(p.A.g, null); sound(p, 'tired'); });

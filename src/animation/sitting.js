@@ -1,7 +1,7 @@
 // A man on a chair: hips on the seat, feet on the floor, hands wherever the pose wants them, and getting up out of it and back down again.
 // Clapping, pointing and the rest are the captured clips, carried on whatever the trunk is doing. Plain maths only, like anim.js.
 import { Rig, kit } from './anim.js';
-import { STANDS } from './idles.js';
+import { STANDS, swell } from './idles.js';
 import { clamp, mix, sm } from '../math.js';
 const { V, M3, nz, mv, mm, mT, q2m, axm, fr } = kit, SIDES = ['L', 'R'], sign = i => i ? -1 : 1;
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
@@ -64,7 +64,7 @@ export class Sitter extends Rig {
   places() {
     const { P, G, s: S, L } = this, C = L.C, H = L.H, W = this.Y, O = this.seat, up = this.up, on = (b, x, y, z) => { const v = mv(G, C[b] * 9, [x, y, z], [0, 0, 0]), i = C[b] * 3; return [P[i] + v[0] * S, P[i + 1] + v[1] * S, P[i + 2] + v[2] * S]; }, dir = (x, y, z) => mv(W, 0, [x, y, z], [0, 0, 0]), bone = n => { const i = C[n] * 3; return [P[i], P[i + 1], P[i + 2]]; };
     const knee = SIDES.map(q => bone(q + ' Calf')), hip = SIDES.map(q => bone(q + ' Thigh')), girth = 1 + ((this.girth || 1) - 1) * .7, add = (a, x, y, z) => { const d = dir(x, y, z); return [a[0] + d[0] * S, a[1] + d[1] * S, a[2] + d[2] * S]; };
-    return { dir, up, at: (x, y, z) => { const d = dir(x, 0, z); return [O.x + d[0], y, O.z + d[2]]; }, thigh: (i, t, h, x) => add(lerp3(hip[i], knee[i], t), sign(i) * x, h * girth, 0), knees: (x, y, z) => add(lerp3(knee[0], knee[1], .5), x, y, z), chest: (x, y, z) => { const h = (L.like || L).H.Spine2, k = L.size || 1; return on('Spine2', (x - h[0]) * this.broad.chest * k, (y - h[1]) * k, (z - h[2]) * this.broad.deep * k); }, turn: (x, y, z) => mv(G, C.Spine2 * 9, [x, y, z], [0, 0, 0]),
+    return { dir, up, at: (x, y, z) => { const d = dir(x, 0, z); return [O.x + d[0], y, O.z + d[2]]; }, thigh: (i, t, h, x) => add(lerp3(hip[i], knee[i], t), sign(i) * x, h * girth, 0), knees: (x, y, z) => add(lerp3(knee[0], knee[1], .5), x, y, z), chest: (x, y, z) => { const h = (L.like || L).H.Spine2, k = L.size || 1; return on('Spine2', (x - h[0]) * this.broad.chest * k, (y - h[1]) * k, (z - h[2] + swell(this.broad, y)) * k); }, turn: (x, y, z) => mv(G, C.Spine2 * 9, [x, y, z], [0, 0, 0]),
       face: (x, y, z) => on('Head', x, y + .095, z + .035), turnHead: (x, y, z) => mv(G, C.Head * 9, [x, y, z], [0, 0, 0]), out: (i, x, y, z) => { const a = bone(SIDES[i] + ' UpperArm'); return add(a, sign(i) * x, y, z); } };
   }
   /* s: { stand 0..1 how far up he is, hop: metres off the floor, gest: { clip, t, len } | null, trick: { n, hand, t, len } | null, look: [x, y, z], eyes: 0..1 overrides the pose's own, puff: 0..1 out of breath,

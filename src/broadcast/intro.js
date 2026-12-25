@@ -4,7 +4,7 @@ import { POSN } from '../game/league.js';
 import { clamp, mix } from '../math.js';
 const SHOTS = [2.9, 2.7, 2.9, 2.7], X = [0, -.86, .86, -1.66, 1.66], Z = [0, .8, .8, 1.5, 1.5]; // how long each shot lasts, and where the five stand
 // How they stand while they are introduced, and what a man with the ball does with it. Each has the camera to himself once, so the two stars never do the same. FOLD: the ways to fold his arms that leave his face free, one of which stands in for 'folded'.
-const STAND = ['folded', 'behind', 'hips', 'front', 'one', 'bob', 'neck'], FOLD = ['folded', 'tight', 'low'], TRICK = ['juggle', 'finger', 'palm', 'tuck'];
+const STAND = ['folded', 'behind', 'hips', 'front', 'one', 'bob', 'neck'], FOLD = ['folded', 'held', 'low'], TRICK = ['juggle', 'finger', 'palm', 'tuck'];
 const shuffled = l => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const fold = n => n === 'folded' ? FOLD[Math.floor(Math.random() * FOLD.length)] : n;
 export class Intro {
