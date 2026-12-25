@@ -1,6 +1,7 @@
 // The user's own changes to the men in league.js: those who have moved, been edited or been made up, and those without a club.
 // The clubs and their men are changed where they stand, so everything that shows or plays them sees the changes. What is saved is only how they differ from the originals.
 import { TEAMS, HEADS, NEUTRAL, POS, RATINGS, STYLES, five, newcomer, quick, rate, regear, show } from './league.js';
+import { TENDENCIES } from './traits.js';
 import { BODIES, TYPES, heft, inches, remake, scale, typical } from './physique.js';
 import { clamp } from '../math.js';
 export const SIZE = { least: 8, most: 15 }, TALL = [69, 90], RANGE = [25, 99], AGES = [19, 42], JUMP = 56, FACES = Object.values(HEADS).flat(); // TALL: inches. JUMP: how well a man has to jump to dunk at all. AGES: how old the user can say he is
@@ -9,8 +10,8 @@ export const HAIR = { crop: [.004, .014], fade: [.004, .018], twist: [.022, .044
 // What he can wear, as metres from the shoulder or above the floor
 export const ARMS = { bare: ['Bare'], sleeve: ['Sleeve', .145, .575], wrist: ['Wristband', .535, .592], pad: ['Elbow pad', .245, .395] }, LEGS = { bare: ['Bare'], knee: ['Knee sleeves', .45, .665], calf: ['Calf sleeves', .17, .50], tights: ['Tights', .17, .72] };
 export const wearing = (o, x) => x ? Object.keys(o).slice(1).sort((a, b) => Math.hypot(o[a][1] - x[0], o[a][2] - x[1]) - Math.hypot(o[b][1] - x[0], o[b][2] - x[1]))[0] : 'bare', wear = (o, k, c) => k === 'bare' ? null : [o[k][1], o[k][2], c];
-// age, pot: how old he is and how good he may become in a league, if the user has said so
-const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left', 'age', 'pot'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
+// age, pot: how old he is and how good he may become in a league, if the user has said so. lean: his tendencies, those the user has set
+const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left', 'age', 'pot', 'lean'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
 const copy = x => structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), differ = (keys, a, b) => Object.fromEntries(keys.filter(k => !same(a[k], b[k])).map(k => [k, a[k] ?? null]));
 // Names end up on shirts and in the page's markup, so only letters, spaces, hyphens, full stops and apostrophes are let through
 export const tidy = (s, most = 20) => [...String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{M} .'’-]/gu, '').replace(/\s+/g, ' ').trimStart()].slice(0, most).join('');
@@ -31,6 +32,9 @@ export function shape(d, from, { tall, lb, type }) {
 export function setRating(d, k, v) { if (show(d, k) !== v) d.a[k] = k === 'spd' ? quick(v) : v; if (d.a.jmp < JUMP) d.a.dunk = 0; d.ovr = rate(d); }
 export function setPosition(d, pos) { d.pos = pos; if (!STYLES[pos].includes(d.arch)) d.arch = STYLES[pos][0]; d.ovr = rate(d); }
 export function setFace(d, head) { d.look.head = head; d.look.tint = clamp(d.look.tint, ...tints(head)); }
+// v: 0 to 100, or null to leave it to his ratings again
+export function setTendency(d, k, v) { d.lean = { ...d.lean, [k]: v }; leans(d); }
+function leans(p) { const l = Object.keys(TENDENCIES).filter(k => p.lean?.[k] != null && Number.isFinite(+p.lean[k])).map(k => [k, clamp(Math.round(+p.lean[k]), 0, 100)]); if (l.length) p.lean = Object.fromEntries(l); else delete p.lean; }
 // ----------------------------------------------------------------- everybody
 export class Rosters {
   // first: every man as he came, by key. men: the same men now, and any made up. free: men without a club. made: how many have been made up, which gives the next his key. turn: goes up with every change
@@ -108,7 +112,7 @@ export class Rosters {
 }
 // what the rest of the game takes for granted about a man
 export function check(p) {
-  for (const [k, lo, hi] of [['age', ...AGES], ['pot', ...RANGE]]) if (p[k] == null) delete p[k]; else p[k] = clamp(Math.round(+p[k] || 0), lo, hi);
+  for (const [k, lo, hi] of [['age', ...AGES], ['pot', ...RANGE]]) if (p[k] == null) delete p[k]; else p[k] = clamp(Math.round(+p[k] || 0), lo, hi); leans(p);
   for (const k of ['first', 'name']) p[k] = tidy(p[k]); p.num = number(p.num); if (!p.first || !p.name || !p.num || !POS[p.pos] || !TYPES[p.type] || !FACES.includes(p.look.head) || p.look.hair && !HAIR[p.look.hair[0]] || !(p.s > .85 && p.s < 1.2) || !(p.lb > 100 && p.lb < 400)) throw new Error(`${p.key} is not a player`);
   if (!STYLES[p.pos].includes(p.arch)) p.arch = STYLES[p.pos][0]; for (const [k] of RATINGS) { const v = show(p, k); if (!Number.isFinite(v)) throw new Error(`${p.key}: ${k}`); if (k !== 'spd') p.a[k] = clamp(Math.round(v), ...RANGE); } return p;
 }

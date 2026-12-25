@@ -1,5 +1,5 @@
 // What makes one man play differently from another with the same ratings: his badges, which are things he does better than his ratings say, and his leanings, which
-// are what he likes to do. Nothing here is saved. Both come from his ratings and his name, so a man in a league begun before this has them too, and they change as he does.
+// are what he likes to do. Both come from his ratings and his name, so a man in a league begun before this has them too, and they change as he does. Only leanings that the user or a league file has set are saved, in p.lean, and those stay as they are.
 import { clamp } from '../math.js';
 export const STRONG = .5, MOST = 3; // beyond STRONG a leaning is worth a name; how many badges a man can have
 // a number of his own for each k, -1 to 1, most near 0. look.who: the name he had before the user gave him another, which leaves how he plays alone
@@ -27,10 +27,12 @@ export const LEANINGS = {
   post: [22, ['Posts up', 'Likes to turn his back near the basket'], null],
   step: [23, ['Makes his own shot', 'Steps back and fades away to get room'], null]
 };
-// how much of each he has, -1 to 1: partly what he is good at for his position, partly the man himself
+// what the user sees and p.lean holds: 0 to 100, and 50 for a man who leans neither way
+export const TENDENCIES = { three: 'Shoots threes', drive: 'Drives', post: 'Posts up', step: 'Steps back' }, percent = v => Math.round(50 + v * 50);
+// how much of each he has, -1 to 1: partly what he is good at for his position, partly the man himself, unless it has been set
 export function leanings(p) {
   const { a } = p, [t, m, f, h] = USUAL[p.pos], out = {}, set = (k, skill, can) => { const v = clamp(skill * .6 + own(p, LEANINGS[k][0]) * .8, -1, 1); out[k] = can ? v : Math.min(v, 0); }; // nobody is fond of what he can't do
-  set('three', ((a.three - t) - (a.fin - f) * .5) / 14, a.three >= 66); set('drive', ((a.fin - f) + (a.han - h) * .5 - (a.three - t) * .5) / 14, a.han >= 45); set('post', ((a.fin - f) + (p.pos - 2.5) * 5) / 14, p.pos > 1); set('step', ((a.mid - m) + (a.han - h) * .5) / 14, a.mid >= 72 && a.han >= 66); return out;
+  set('three', ((a.three - t) - (a.fin - f) * .5) / 14, a.three >= 66); set('drive', ((a.fin - f) + (a.han - h) * .5 - (a.three - t) * .5) / 14, a.han >= 45); set('post', ((a.fin - f) + (p.pos - 2.5) * 5) / 14, p.pos > 1); set('step', ((a.mid - m) + (a.han - h) * .5) / 14, a.mid >= 72 && a.han >= 66); for (const k in out) if (p.lean?.[k] != null) out[k] = p.lean[k] / 50 - 1; return out;
 }
 // both, as the game on the floor uses them: { deadeye: true, ... } and { three: .3, ... }. base: his real ratings, if those he plays with tonight are others
 export const traits = p => { const q = p.base ? { ...p, a: p.base } : p; return { has: Object.fromEntries(badges(q).map(k => [k, true])), leans: leanings(q) }; };
