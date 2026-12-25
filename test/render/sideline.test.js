@@ -22,8 +22,8 @@ const { Sideline } = await import('../../src/render/sideline.js'), { Vector3, Sp
 const camera = { position: new Vector3(0, 2, 20) }, frustum = { intersectsSphere: () => true }; // everybody is in the picture
 // an arena with a game on and nobody on the benches yet
 function bench() {
-  const G = game(), seats = Array.from({ length: 22 }, (_, i) => ({ x: 9.9, z: (i < 11 ? 1 : -1) * (3.75 + i % 11 * .735), yaw: -Math.PI / 2, h: .485, e: 1 })), app = { host: 0, mode: 'play', demo: false, stage: { inGym: false, arena: { bench: { seats, leave() { } } } } };
-  const S = Object.assign(Object.create(Sideline.prototype), { app, zc: 0, max: 0, crew: [], staff: [], free: [new Set(), new Set()], queue: [], on: false, odd: 0, sphere: new Sphere(new Vector3(), 1.6) }); S.sync(G, DT); return { S, G };
+  const G = game(), seats = Array.from({ length: 22 }, (_, i) => ({ x: 9.9, z: (i < 11 ? 1 : -1) * (3.75 + i % 11 * .735), yaw: -Math.PI / 2, h: .485, e: 1 })), app = { host: 0, mode: 'play', demo: false, squad: { coaches: [], officials: { crew: { men: [] } } }, stage: { inGym: false, arena: { bench: { seats, leave() { } } } } };
+  const S = Object.assign(Object.create(Sideline.prototype), { app, zc: 0, max: 0, crew: [], staff: [], free: [new Set(), new Set()], queue: [], towels: { meshes: [], hide() { }, begin() { }, end() { } }, on: false, odd: 0, sphere: new Sphere(new Vector3(), 1.6) }); S.sync(G, DT); return { S, G };
 }
 // what hire() does once a model has loaded; he has his notes on his knees, the one thing that is placed by his pose
 function arrive(S, t = 0, i = 0) {
@@ -41,4 +41,18 @@ describe('an assistant who arrives late', () => {
   test('is not drawn in a replay that began without him', () => { const { S } = bench(); S.remember(0); S.remember(1); const c = arrive(S); S.recall(0, 1, .5); S.view(camera, 45, DT, frustum); hidden(c); });
   test('is drawn with his notes once he has a pose, even if no time has passed', () => { for (const dt of [0, DT]) { const { S, G } = bench(), c = arrive(S); S.view(camera, 45, 0, frustum); S.sync(G, dt); S.view(camera, 45, dt, frustum); drawn(c); } });
   test('does not hide the one who was there before him', () => { const { S, G } = bench(), a = arrive(S); S.sync(G, DT); const b = arrive(S, 1); S.view(camera, 45, 0, frustum); drawn(a); hidden(b); });
+});
+
+describe('a change', () => {
+  // a game with one reserve of team 0 on the bench, whom the coach wants to bring on
+  const change = () => {
+    const { S, G } = bench(), pl = G.bench.pool[0].find(p => !G.bench.on(p)), chair = S.chair(0, 3), c = { S: { warmups: { wear() { } }, wet: { value: 0 } }, pl, t: 0, i: 3, ready: true, wear: { top: true, cloth: true }, mind: new Reserve(0, false, () => .4), rig: new Sitter(lib(), pl.s, pl.look.b, chair), man: { A: {} }, face: { update() { } } }; S.app.teams = G.T; S.crew.push(c); S.who = S.stamp(G); G.phase = 'live'; let want = true; G.bench.due = t => t === 0 && want ? [pl] : []; const at = () => c.rig.bone('Pelvis', [0, 0, 0]), run = (sec, see = () => { }) => { for (let t = 0; t < sec; t += DT) { S.sync(G, DT); see(at()); } };
+    return { S, G, c, chair, at, run, off: () => { want = false; } };
+  };
+  test('he walks to the table without a jump, sits on the floor, and gets up when the ball is dead', () => {
+    const { G, c, at, run } = change(); run(.4); let was = at(), far = 0; run(12, p => { far = Math.max(far, Math.hypot(...p.map((v, k) => v - was[k]))); was = p; }); assert.ok(far < .06, `${far}`); assert.ok(c.trip.done && at()[1] < .4 && Math.abs(at()[2]) < 2, at().join()); assert.equal(c.wear.top, false); G.phase = 'dead'; run(1.3); assert.ok(at()[1] > .8 && c.rig.up === 1);
+  });
+  test('he goes back to his chair if the coach thinks better of it', () => { const { c, chair, at, run, off } = change(); run(12); off(); run(16); assert.equal(c.trip, null); const [x, , z] = at(); assert.ok(Math.hypot(x - chair.x, z - chair.z) < .3); });
+  test('a cut finds him in his place', () => { const { S, G, c, run } = change(); run(2); assert.ok(c.trip.afoot); S.event('cut', { n: 'cut' }); assert.ok(c.trip.done); S.sync(G, DT); assert.ok(Math.abs(c.trip.me.z) < 2); });
+  test('nobody goes anywhere behind the menu', () => { const { S, c, run } = change(); S.app.demo = true; run(3); assert.ok(!c.trip); });
 });

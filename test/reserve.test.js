@@ -32,6 +32,8 @@ describe('a dunk', () => {
   test('they do not all jump up at the same moment', () => { const at = bench().map(m => { m.event('score', e); let t = 0; run(m, 2, {}, m => { if (!m.want && !m.stand) t += DT; }); return t.toFixed(2); }); assert.ok(new Set(at).size > 10); });
   test('leaves the other bench seated', () => { const l = bench(40, 1); for (const m of l) { m.event('score', e); run(m, 2); } assert.equal(up(l), 0); });
   test('hardly moves an assistant coach', () => { const l = bench(40, 0, true); for (const m of l) { m.event('score', e); run(m, 1.5); } assert.ok(up(l) < 20); });
+  test('and the men with towels swing them over their heads, on their feet', () => { const l = bench(); let n = 0; for (const m of l) { m.towel = true; m.event('score', e); let on = 0; run(m, 7, {}, m => { if (m.trick && m.trick.n === 'wave') { on++; assert.ok(m.stand > .7 && m.glad); } }); if (on) n++; assert.ok(on * DT < 3.2); } assert.ok(n > 25, `${n} of 40`); });
+  test('nobody waves a towel he hasn\u2019t got, or at a free throw', () => { for (const [towel, d] of [[false, e], [true, { team: 0, pts: 1, ft: true }]]) for (const m of bench()) { m.towel = towel; m.event('score', d); run(m, 4, {}, m => assert.ok(!m.trick || m.trick.n !== 'wave')); } });
   test('keeps everybody down while the camera is behind them', () => { for (const m of bench()) { m.event('score', e); run(m, 3, { calm: true }, () => assert.equal(m.stand, 0)); } });
 });
 test('a three in the air brings men to the edge of the chair, and then back', () => {

@@ -28,6 +28,10 @@ describe('the photographers', () => {
   });
 });
 
+describe('flashes', () => {
+  test('go off at a dunk, at that end only, and are over quickly', () => { const G = game({ seed: 3 }), P = new Press(false); G.phase = 'live'; G.ball.z = 9; for (let i = 0; i < 360; i++) P.step(G, DT); assert.ok(of(P, 'photo').every(m => m.flash === 0)); P.event('dunk'); const lit = new Set(); let t = 0; for (let i = 0; i < 90; i++) { P.step(G, DT); for (const m of of(P, 'photo')) if (m.flash) { lit.add(m); t = i * DT; } } assert.equal(lit.size, 4); assert.ok([...lit].every(m => m.e === 1)); assert.ok(t < 1.4, `${t}`); });
+});
+
 describe('the mops', () => {
   const stop = () => { const G = game({ seed: 4 }); G.phase = 'dead'; G.brk = { q: 1 }; G.p.forEach((p, i) => { p.x = 6; p.z = i < 5 ? 5.6 : -5.6; }); return G; }, step = (P, G, s, see = () => { }) => { for (let i = 0; i < s * 60; i++) { P.step(G, DT); see(); } };
   test('come out in a break, wipe the lane, and are back beside the basket before long', () => { const G = stop(), P = new Press(false), men = of(P, 'mop'), home = men.map(m => [m.x, m.z]); let wet = 0, fast = 0; step(P, G, 4, () => { for (const m of men) { fast = Math.max(fast, Math.hypot(m.vx, m.vz)); if (m.busy > .8) { wet++; assert.ok(Math.abs(m.x) < 2.6 && Math.abs(m.z) < CT.Z); } } }); assert.ok(wet > 200, `${wet}`); assert.ok(fast < 6, `${fast}`); G.brk = null; G.phase = 'live'; step(P, G, 5); men.forEach((m, i) => assert.ok(Math.hypot(m.x - home[i][0], m.z - home[i][1]) < .15, `${m.x}, ${m.z}`)); });
