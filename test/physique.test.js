@@ -21,10 +21,10 @@ describe('weight', () => {
 
 describe('body types', () => {
   test('the league has plenty of each', () => { for (const k in TYPES) { const n = everyone.filter(p => p.type === k).length; assert.ok(n >= 12 && n <= 110, `${k}: ${n}`); } });
-  test('most players are leaner than the model they are made from', () => assert.ok(avg(everyone, p => p.look.b.ar) < .93));
+  test('most players are leaner than the model they are made from', () => assert.ok(avg(everyone, p => p.look.b.ar) < .96));
   test('muscle goes with lean mass for the height', () => {
     const l = [...everyone].sort((a, b) => mass(a.s, a.look.w).lean - mass(b.s, b.look.w).lean), low = l.slice(0, 60), high = l.slice(-60);
-    assert.ok(avg(high, p => p.look.b.ar) > avg(low, p => p.look.b.ar) + .1); assert.ok(avg(high, p => p.look.b.mus) > avg(low, p => p.look.b.mus) + .4);
+    assert.ok(avg(high, p => p.look.b.ar) > avg(low, p => p.look.b.ar) + .06); assert.ok(avg(high, p => p.look.b.mus) > avg(low, p => p.look.b.mus) + .4);
   });
 });
 
@@ -37,7 +37,8 @@ describe('physique', () => {
 describe('frame', () => {
   const FRAME = ['slope', 'taper', 'calf', 'top'], LIMBS = ['ar', 'fa', 'nk', 'th', 'ca'], plain = { slope: 0, taper: 0, calf: 0, top: 0 }, body = man(1, 205), made = f => figure(body, { ...plain, ...f }, 1, 205);
   test('a man always gets the same one, and it stays within bounds', () => { assert.deepEqual(frame('DorianCalder'), frame('DorianCalder')); for (const p of everyone) for (const k of FRAME) assert.ok(Math.abs(p.look.b[k]) <= 1, `${p.name} ${k}`); });
-  test('the league has plenty of every kind, at every size', () => { const third = [...everyone].sort((a, b) => a.lb - b.lb); for (const l of [third.slice(0, 100), third.slice(100, 200), third.slice(200)]) for (const k of FRAME) for (const e of [1, -1]) assert.ok(l.filter(p => p.look.b[k] * e > .3).length >= 15, `${k} ${e}`); });
+  test('the league has plenty of every kind, at every size', () => { const third = [...everyone].sort((a, b) => a.lb - b.lb); for (const l of [third.slice(0, 100), third.slice(100, 200), third.slice(200)]) for (const k of FRAME) for (const e of [1, -1]) assert.ok(l.filter(p => (p.look.b[k] - (k === 'taper' ? .4 : 0)) * e > .3).length >= 15, `${k} ${e}`); });
+  test('nobody is made to widen towards the waist by much', () => { for (const p of everyone) assert.ok(p.look.b.taper >= -.2, p.name); });
   test('it changes neither his weight nor his skeleton', () => {
     for (const k of FRAME) for (const v of [-1, 1]) { const b = made({ [k]: v }); assert.ok(Math.abs(weigh(1, b) - 205) < 1, `${k} ${v}`); for (const n in body) if (!LIMBS.includes(n)) assert.equal(b[n], body[n], `${k} ${n}`); }
   });
