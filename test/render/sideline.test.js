@@ -32,6 +32,10 @@ function arrive(S, t = 0, i = 0) {
 const hidden = c => { assert.equal(c.suit.mesh.visible, false); assert.equal(c.held.visible, false); assert.equal(c.shown, 0); };
 const drawn = c => { assert.equal(c.suit.mesh.visible, true); assert.equal(c.held.visible, true); assert.equal(c.shown, 1); assert.ok(c.held.matrix.at.every(Number.isFinite)); };
 
+test('a trainer gives his chair up when a club has players enough to need it', () => {
+  for (const [n, off] of [[5, false], [8, true]]) { const { S, G } = bench(), t = arrive(S, 0, 8), a = arrive(S, 0, 0); t.mind.coach = 'staff'; Object.assign(S, { max: 8, phone: false, place(c, k, i, pl) { Object.assign(c, { t: k, i, pl }); }, enlist() { const c = { pl: null }; S.crew.push(c); return c; } }); const five = G.bench.pool[0].filter(p => G.bench.on(p)), rest = G.bench.pool[0].filter(p => !G.bench.on(p)), more = Array.from({ length: n }, (_, i) => rest[i] || { ...rest[0] }); G.bench.pool[0] = [...five, ...more]; S.seat(G); assert.equal(t.off, off, `${n} reserves`); assert.equal(a.off, false); const at = [...S.crew.filter(c => c.pl && c.t === 0), ...S.staff.filter(c => !c.off)].map(c => c.i); assert.equal(new Set(at).size, at.length); }
+});
+
 describe('an assistant who arrives late', () => {
   test('is not drawn while the game is paused, nor are his notes', () => { const { S } = bench(), c = arrive(S); for (let i = 0; i < 3; i++) S.view(camera, 45, 0, frustum); hidden(c); });
   test('is not drawn in a replay that began without him', () => { const { S } = bench(); S.remember(0); S.remember(1); const c = arrive(S); S.recall(0, 1, .5); S.view(camera, 45, DT, frustum); hidden(c); });

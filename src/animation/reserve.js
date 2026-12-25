@@ -4,9 +4,9 @@ import { clamp, sm } from '../math.js';
 const pick = (r, l) => l[Math.floor(r() * l.length) % l.length];
 // how long each captured gesture is worth playing, in seconds
 const LEN = { clap: 2.2, clap2: 2.4, pump: 2.0, arms: 2.4, wave: 2.0, deny: 2.0, angry: 2.0, face: 2.6, scratch: 2.6, cheer1: 1.7, cheer2: 1.7 };
-export const POSTURES = { player: ['forward', 'forward', 'ready', 'back', 'folded', 'chin', 'sprawl'], spent: ['spent', 'spent', 'forward', 'back'], coach: ['notes', 'notes', 'ready', 'folded', 'chin'] };
+export const POSTURES = { player: ['forward', 'forward', 'ready', 'back', 'folded', 'chin', 'sprawl'], spent: ['spent', 'spent', 'forward', 'back'], coach: ['notes', 'notes', 'ready', 'folded', 'chin'], staff: ['forward', 'ready', 'folded', 'back', 'chin'] };
 export class Reserve {
-  // team: 0 or 1; coach: an assistant, who keeps his seat for most things; r: dice
+  // team: 0 or 1; coach: an assistant, who keeps his seat for most things, or 'staff' for one of the trainers; r: dice
   constructor(team, coach = false, r = Math.random) { Object.assign(this, { team, coach, r }); this.reset(); }
   // somebody new in the chair. en: how much energy he has left, 0 to 1; near: how the men beside him sit
   reset(en = 1, near = []) { const { r } = this; this.en = this.was = en; this.stand = 0; this.want = 0; this.hold = 0; this.hop = 0; this.hopT = r() * 6; this.gest = null; this.trick = null; this.todo = []; this.talk = 0; this.talkTo = 0; this.chat = 0; this.jig = [0, 0]; this.jigT = 0; this.jigK = 0; this.wait = 1.5 + r() * 6; this.post = ''; this.lead = 0; this.sec = 0; this.final = 0; this.idle = 6 + r() * 14; this.look = null; this.edge = ''; this.amp = 0; this.hopTo = 0; this.gestUp = null; this.choose(true, undefined, near); }
@@ -17,7 +17,7 @@ export class Reserve {
   sit(name, sec = 1.1) { if (name === this.post) return; this.post = name; this.lead = this.r() < .5 ? 0 : 1; this.sec = sec; }
   // another way to sit. next: which neighbouring chairs are empty, [left, right]; near: how the men beside him sit, which he won't copy
   choose(first, next = [false, false], near = []) {
-    const { r } = this; this.wait = 7 + r() * 13; const spent = !this.coach && this.tired > .3 && r() < this.tired + .2, all = POSTURES[this.coach ? 'coach' : spent ? 'spent' : 'player'], ok = all.filter(n => n !== this.post && !near.includes(n) && (n !== 'sprawl' || next[0] || next[1])), n = pick(r, ok.length ? ok : all.filter(n => n !== 'sprawl')); this.sit(n, first ? .01 : .9 + r() * .8); if (n === 'sprawl') this.lead = next[0] && (!next[1] || r() < .5) ? 0 : 1;
+    const { r } = this; this.wait = 7 + r() * 13; const spent = !this.coach && this.tired > .3 && r() < this.tired + .2, all = POSTURES[this.coach ? this.coach === 'staff' ? 'staff' : 'coach' : spent ? 'spent' : 'player'], ok = all.filter(n => n !== this.post && !near.includes(n) && (n !== 'sprawl' || next[0] || next[1])), n = pick(r, ok.length ? ok : all.filter(n => n !== 'sprawl')); this.sit(n, first ? .01 : .9 + r() * .8); if (n === 'sprawl') this.lead = next[0] && (!next[1] || r() < .5) ? 0 : 1;
   }
   // on his feet for `sec` seconds; up: how fast he rises
   rise(sec, clip, hop = 0) { this.want = 1; this.hold = Math.max(this.hold, sec); this.hopTo = hop; if (clip) this.gestUp = clip; this.trick = null; }

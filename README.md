@@ -121,7 +121,7 @@ Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
 - **The league**: its name, its conferences and divisions, and which teams play in them.
 
 - **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.
-- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest. You can also set his age and potential for league mode.
+- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
 - **New players**: **Create a player** makes one up for you to change.
 - **Import and export**: a league file holds teams, players and logos, one team or all thirty. You see what a file would change before it does. [docs/league-files.md](docs/league-files.md) describes the format, so you can make your own.
 - **Taking it back**: undo the edits to one team or player, delete somebody you created, or reset the teams, the rosters or both.
@@ -170,7 +170,7 @@ styles/               main.css for the game and its menus, league.css for league
 src/
   main.js             Entry point: loads everything and runs the frame loop
   app/                The program: match flow, HUD, input, the team and roster editor, league files, and what sounds and captions follow a play
-  render/             Stage, lights, baskets, players, benches, markers and the picture itself
+  render/             Stage, lights, baskets, players, benches, referees, markers and the picture itself
   camera/             Camera angles and movement
   broadcast/          Replays, introductions, cutaways and on-screen graphics
   league/             League mode without a page: contracts, trades, simulation, draft, the calendar
@@ -182,7 +182,7 @@ src/
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
   game/               Rules, ball physics and AI; clubs, rosters, league files, and players' weights, builds and shoes
   animation/          Body, face, dunk and cloth motion (plain maths, no three.js)
-  characters/         Player and coach meshes, and what men on the bench wear
+  characters/         Player and coach meshes, what men on the bench wear, and uniforms for referees and staff
   venue/              Arena, baskets, bench chairs, the scorer's table, practice gym and courtside fans
   art/                Canvas-painted logos, uniforms and courts
 assets/
@@ -229,7 +229,8 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, closes the gaps in the neck and the face and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.
 - All players are one mesh. `src/game/physique.js` works out each man's girths from his height, weight and body fat, then his frame from his name: sloping or square shoulders, a tapered or nearly straight trunk, high or low calves, more muscle above or below the hips. `src/characters/flesh.js` holds those shapes and moves the mesh's points. `test/proportions.test.js` measures the finished bodies in centimetres, arms and trunks above all; if you change how bodies are worked out, raise `BODIES` so that saved leagues get the new ones. Whatever his frame, his body still adds up to his listed weight, and the skeleton stays the same, so a game plays out the same.
 - `src/characters/waist.js` fits the top of the shorts to the shirt when the mesh is loaded, and makes the two move together there, so the shirt stays tucked in on every build.
-- `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches a side. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
+- `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches and three trainers a side. A phone draws light figures from the crowd in place of the trainers. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
+- `src/animation/referees.js` decides where the three referees stand, when they run, which signals they give and who holds the ball while play is stopped. `animation/upright.js` turns that into a pose and `src/render/officials.js` draws them, with one of the staff standing by each bench. They only watch the game and have their own dice, so it plays out the same without them. `characters/uniform.js` makes their shirts and the staff's polos from one of the coach models.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
 - `src/debug/` is the animation viewer. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 

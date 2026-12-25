@@ -93,7 +93,7 @@ describe('throw-ins', () => {
 describe('holding the ball while play is stopped', () => {
   test('both hands stay on it after a whistle, on the way to a throw-in and before a free throw', () => {
     const seen = {};
-    for (const seed of [22, 23]) {
+    for (let seed = 22; seed < 24 || seed < 32 && Object.keys(seen).length < 3; seed++) { // two games, and more if one of the three moments hasn't come up yet
       const G = game({ seed, len: 60 }); let who = null, since = 0;
       for (let i = 0; !G.over && i < 300 / DT; i++) {
         G.step(DT); G.ev.length = 0; const b = G.ball, p = b.own; if (p !== who || b.st !== 'hold') { who = p; since = 0; } since += DT; /* since: how long he has held it, not dribbled it */ if (!p || b.st !== 'hold' || p.act || since < .6 || p.A.play) continue;
