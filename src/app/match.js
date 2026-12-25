@@ -5,11 +5,12 @@ import { sound, hit, isOn } from '../audio.js';
 import { badge, menus } from '../ui.js';
 import { store } from './settings.js';
 import { CoachPanel } from './coachpanel.js';
-const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'office'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'office'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+import { Guide } from './guide.js';
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'ctlp', 'office'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'ctlp', 'office'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
     this.app = app; this.busy = false; this.opts = { diff: 'Pro', len: 180 }; // busy: a match-up is loading
-    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), sub: (p, pl) => this.substitute(p, pl) }); this.coach = new CoachPanel(app);
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), sub: (p, pl) => this.substitute(p, pl) }); this.coach = new CoachPanel(app); this.guide = new Guide(app);
   }
   roster(t) { const c = this.app.teams[t]; return c.league ? c.roster : this.menus.roster(c); }
   // the first n men of each club: their faces
