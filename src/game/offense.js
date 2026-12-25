@@ -14,10 +14,10 @@ export class Offense {
   }
   // his place on the floor, as metres across and out from the hoop. He gives room to h, who has the ball.
   spotFor(p, h) { const G = this.G, hx = h.x * G.dir(p.team), ho = G.out(h, p.team), s = SPOTS[p.role]; if (h === p) return s; if (p.role === 0 && ho < 5) return [clamp(-hx * .5, -3.5, 3.5), 8.1]; return hyp(s[0] - hx, s[1] - ho) < 3.0 ? ALT[p.role] : s; }
-  // now and then he runs to the basket and out the other side
+  // now and then he runs to the basket and out the other side, but not while a play is being run for h
   cut(p, dt, h, spot) {
     const G = this.G, t = p.team, d = G.dir(t); if (p.cut) { const c = p.cut; c.t += dt; const [x, o] = c.path[c.i]; if (hyp(p.x - x * d, G.out(p) - o) < .8) c.i++; if (c.i < c.path.length && c.t <= 4.2) return G.ai.go(p, c.path[c.i][0] * d, G.hoop(t) - d * c.path[c.i][1], { sprint: true, slow: .4 }); p.cut = null; p.cutT = (3.5 + G.rnd() * 6) * (1.6 - p.a.iq / 125); return null; }
-    if (G.out(h, t) < 11.5 && G.out(p) < 9.5 && (p.cutT -= dt) < 0 && !G.mine(p)) { const busy = G.team(t).some(q => q !== p && q.cut); if (!busy && p.role !== 4) { const s = p.x * d > 0 ? 1 : -1; p.cut = { t: 0, i: 0, path: G.rnd() < .65 ? [[s * 1.0, 1.2], [-s * 5.6, 1.0]] : [[s * 3.2, 5.2], spot] }; } else p.cutT = 1.5; } return null;
+    if (G.out(h, t) < 11.5 && G.out(p) < 9.5 && (p.cutT -= dt) < 0 && !G.mine(p) && !(h !== p && G.coaching.target(t) === h)) { const busy = G.team(t).some(q => q !== p && q.cut); if (!busy && p.role !== 4) { const s = p.x * d > 0 ? 1 : -1; p.cut = { t: 0, i: 0, path: G.rnd() < .65 ? [[s * 1.0, 1.2], [-s * 5.6, 1.0]] : [[s * 3.2, 5.2], spot] }; } else p.cutT = 1.5; } return null;
   }
   standAt(p, [sx, so]) { const G = this.G, d = G.dir(p.team), tx = (sx + Math.sin(G.t * .7 + p.id) * .5) * d, tz = G.hoop(p.team) - d * (so + Math.cos(G.t * .55 + p.id * 2) * .4), far = hyp(tx - p.x, tz - p.z); return G.ai.go(p, tx, tz, { sprint: far > 5.5, slow: 1.8, stop: .35, face: far < 2.6 ? [G.ball.x, G.ball.z] : null }); }
   // --------------------------------------------------------------- with the ball
@@ -36,21 +36,24 @@ export class Offense {
   // points he thinks a shot from where he stands is worth. He misjudges it a little, a clever player less
   worth(p, op, plan) { const G = this.G; return (1 + (p.mis || 0) * (105 - p.a.iq) / 100 * .42) * G.shooting.odds(p, p.x, p.z, clamp(1.15 - op / 1.9, 0, .9)) * this.val(p, p.x, p.z) * (G.is3(p.x, p.z, p.team) ? plan.three : plan.two) * (1 - .25 * G.fatigue.tired(p)); }
   // the least he will settle for. A team is choosy with a fresh clock, less so as it runs down
-  least(p, left) { const cs = this.G.C[p.team], gone = 24 - left; return PATIENCE - .05 * cs[0] - gone * (.012 + .006 * cs[0]) - Math.max(0, gone - 8) * .045; }
+  least(p, left) { const cs = this.G.C[p.team], gone = 24 - left; return PATIENCE - (this.G.coaching.pushing(p.team) ? .17 : 0) - .05 * cs[0] - gone * (.012 + .006 * cs[0]) - Math.max(0, gone - 8) * .045; }
   // A few times a second: shoot, pass, call for a screen, drive or make a move. Undefined means carry on as he was; anything else is where to go.
   decide(p, op, plan = this.G.tactics.plan(p.team)) {
     const G = this.G, S = G.spacing, iq = p.a.iq, cs = G.C[p.team], dh = G.dh(p), left = G.tactics.left, el = 24 - left, shoot = () => { G.shooting.shoot(p); return null; }; p.mis = G.gs(); p.think = .16 + G.rnd() * .2 + (80 - iq) * .0022;
+    const star = G.coaching.target(p.team); if (star && star !== p && !plan.keep && this.feed(p, star)) return null;
     if (plan.keep || plan.wait && left > plan.wait) return this.stall(p, op, dh, plan);
-    const urgent = left < (plan.wait ? 3.2 : 5), ev = this.worth(p, op, plan), th = urgent ? .25 : this.least(p, left) - (plan.hurry ? .25 : 0), clear = S.lane(p);
+    const urgent = left < (plan.wait ? 3.2 : 5), ev = this.worth(p, op, plan), th = urgent ? .25 : this.least(p, left) - (plan.hurry ? .25 : 0) - (star === p ? .1 : 0), clear = S.lane(p);
     if (dh < 2.3 || dh < 3.7 && (clear > .16 || p.drv > 0 && G.rnd() < .4)) return shoot(); if (dh < 9.6 && ev * (p.team ? G.D.ai : 1) > th + G.rnd() * .14 && (el > 1.6 || op > 2.4)) return !urgent && this.fake(p, op) ? null : shoot();
     const up = G.lobs.target(p); if (up && G.rnd() < iq / 900) { G.passing.pass(p, up); return null; }
     const [mate, mv] = this.bestMate(p, plan); if (p.drv > 0 && dh > 2.6 && dh < 4.9 && clear < .22 && hyp(p.vx, p.vz) > 2 && G.rnd() < .34 * p.a.fin / 75) return shoot(); const K = G.picks.cur; if (K && K.h === p && K.st !== 'roll' && K.st !== 'pop') return K.st === 'go' ? { x: 0, z: 0, face: [0, G.hoop(p.team)], sprint: false } : null;
     if (mate && p.holdT > .55 && (mv > Math.max(ev + .12, th - .08) || (p.holdT > 3.2 && G.rnd() < .10 && S.laneRisk(p, mate) < .35))) { G.passing.pass(p, mate); return null; }
     // eager: early on he waits for something better than half a gap
-    const eager = plan.hurry || plan.wait || this.numbers(p) ? 1 : clamp(.05 + (el - 8) * .07 + .12 * cs[0], .04, 1); let go = clear > .34 && dh < 10.5 ? (.16 + clear * .38) * (1 + .45 * cs[4]) * eager : 0;
+    const eager = plan.hurry || plan.wait || star === p || this.numbers(p) ? 1 : clamp(.05 + (el - 8) * .07 + .12 * cs[0], G.coaching.pushing(p.team) ? .6 : .04, 1); let go = clear > .34 && dh < 10.5 ? (.16 + clear * .38) * (1 + .45 * cs[4]) * eager : 0;
     if (urgent && dh < 11) { if (dh > 8.6 && left > 1.6) go = 1; else return shoot(); } if (!p.drv && dh < 10 && p.holdT > .7 && G.rnd() < .085 * (1 + .7 * cs[4]) * (p.a.han / 75) * eager) { go = 1; if (op < 1.7) this.crossTo(p, .7); } if (go && G.rnd() < go) p.drv = 1.7;
     this.makeRoom(p, op, dh, el, eager); this.wander(p);
   }
+  // the play is for somebody else: get him the ball while there is time to run it
+  feed(p, star) { const G = this.G; if (p.drv > 0 || p.holdT < .4 || G.tactics.left < 4 || G.out(star) > 10.5 || G.spacing.laneRisk(p, star) > .4) return false; G.passing.pass(p, star); return true; }
   // a fast break: fewer than three of them are back
   numbers(p) { const G = this.G; return G.team(1 - p.team).filter(e => G.dh(e, p.team) < G.dh(p) + .5).length < 3; }
   // somewhere else out front to dribble to

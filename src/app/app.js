@@ -48,7 +48,7 @@ export class App {
   get isOpen() { return this.opened === this.matchUp; }
   // --------------------------------------------------------------- the game
   demoGame() { return this.makeGame({ user: false, len: 1e9 }); }
-  makeGame(o) { return new Game(this.lib, { line: [this.match.roster(0), this.match.roster(1)], teams: this.teams, ...o }); }
+  makeGame(o) { return new Game(this.lib, { line: [this.match.roster(0), this.match.roster(1)], teams: this.teams, host: this.host, ...o }); }
   // Switch to another game, with nothing left over from the last. Without options it plays itself.
   newGame(o) { this.G = o ? this.makeGame(o) : this.demoGame(); this.squad.dressAll(); this.reactions.clear(); this.replay.clear(); this.cutaway.clear(); this.finale = false; this.director.reset(); this.graphics.hideLower(); this.graphics.hideStrip(); $('hud').classList.remove('rep', 'cine', 'fin'); this.hud.reset(); }
   // --------------------------------------------------------------- the place

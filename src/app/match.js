@@ -4,11 +4,12 @@ import { TEAMS } from '../game/league.js';
 import { sound, hit, isOn } from '../audio.js';
 import { badge, menus } from '../ui.js';
 import { store } from './settings.js';
-const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'office'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'office'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+import { CoachPanel } from './coachpanel.js';
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'office'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'office'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
     this.app = app; this.busy = false; this.opts = { diff: 'Pro', len: 180 }; // busy: a match-up is loading
-    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), sub: (p, pl) => this.substitute(p, pl) });
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), sub: (p, pl) => this.substitute(p, pl) }); this.coach = new CoachPanel(app);
   }
   roster(t) { const c = this.app.teams[t]; return c.league ? c.roster : this.menus.roster(c); }
   // the first n men of each club: their faces
@@ -44,6 +45,8 @@ export class Match {
   // --------------------------------------------------------------- pausing and finishing
   pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
   resume() { this.app.mode = 'play'; this.app.onresume(); this.show(null); }
+  // from: the panel to go back to
+  subs(from) { this.menus.clear(); this.menus.subs(this.app.G); $('sbX').onclick = () => { if (from === 'coachp') this.coach.draw(); this.show(from); }; this.show('subp'); }
   menu() { const { app } = this; app.booked = app.night = null; document.body.classList.remove('career'); app.place(false); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }
   results() {
     const { app } = this, { G, teams } = app, won = G.score[0] > G.score[1]; if (app.booked) { app.office.fullTime(); return; } if (!app.finale) app.director.snap = true; app.mode = 'end'; app.graphics.hideLower(); $('hud').classList.remove('cine', 'fin'); $('eT').textContent = `${teams[won ? 0 : 1].nick} win`; $('eS').textContent = G.score.join(' to ');
@@ -53,7 +56,7 @@ export class Match {
   listen() {
     const { app } = this, { angles } = app.director, both = (a, b, fn) => { $(a).onchange = $(b).onchange = e => { $(a).checked = $(b).checked = e.target.checked; if (fn) fn(e.target.checked); }; }, choose = (id, k, value) => buttons(id).forEach(b => { b.onclick = () => { this.opts[k] = value(b); press(id, c => c === b); }; });
     choose('diff', 'diff', b => b.dataset.v); choose('len', 'len', b => +b.dataset.v); buttons('cams').forEach(b => { b.onclick = () => angles.set(b.dataset.v, true); }); $('zm').oninput = e => angles.zoomTo(2 - e.target.value); $('cv').onclick = () => { angles.next(); $('cv').blur(); }; angles.show();
-    buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => { this.menus.clear(); this.menus.subs(app.G); this.show('subp'); }; $('sbX').onclick = () => this.show('pausep'); this.menus.cards();
+    buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => this.subs('pausep'); this.menus.cards();
     $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => { if (app.booked) app.office.abandon(); else this.menu(); }; $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', on => { if (app.mode !== 'menu') try { sound(on); } catch (e) { } }); both('rp', 'rp2');
     both('ug', 'ug2', on => app.setUltra(on)); for (const id of ['ug', 'ug2']) { $(id).checked = app.picture.ultra; $(id).parentNode.hidden = !app.desktop; }
     if (touch) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); if (isOn()) sound(false); } else if ($('sd').checked && !app.demo) sound(true); });

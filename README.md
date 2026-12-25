@@ -29,6 +29,16 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 
 **Near the end** the computer plays the score and the clock. It runs the clock down when it leads, holds for the last shot when it is close, looks for threes when only a three will do, and fouls on purpose when it can't afford to wait. From the second foul of that last stretch, every foul means free throws. It also holds for the last shot of the other quarters.
 
+**Timeouts** stop the clock, let everybody catch his breath and give you time to change things. Press T, View or Back on a gamepad, or go through Coaching on the pause screen. You need the ball, or a stoppage. Each team has one in a one-minute game, two in three minutes, three in five and seven in 48; overtime brings new ones. The marks under the score show how many are left. Near the end of the game, a timeout in your own half moves the ball up into the front court.
+
+**Coaching** is open at any time, from the pause screen or in a timeout:
+
+- **Pace**: push the ball, or slow down and wait for a better shot.
+- **Defense**: pressure the ball all over the floor, protect the paint, or double their most dangerous player. Each leaves something else open.
+- **Next play for**: the ball goes to him, he is the one you control, and a teammate comes to screen for him. It lasts for one trip down the floor.
+
+The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie.
+
 **Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, and five seconds to throw in.
 
 ## League mode

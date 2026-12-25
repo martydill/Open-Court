@@ -25,7 +25,7 @@ export class Hud {
   quarter(G) { const over = G.per - G.quarters; return over > 0 ? over > 1 ? `OT${over}` : 'OT' : (G.quarters === 4 ? 'Q' : 'H') + G.per; }
   score(G) {
     [['sa', 'bh'], ['sb', 'bv']].forEach(([id, bar], i) => { const first = this.shown[id] == null, v = String(G.score[i]); if (this.shown[id] === v) return; this.put(id, v); if (first || calm) return; $(id).animate([{ transform: 'translateY(90%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,1.5,.4,1)' }); $(bar).animate([{ filter: 'brightness(2.4)' }, { filter: 'none' }], { duration: 900, easing: 'ease-out' }); });
-    const [clock, shot] = this.clocks(G), live = G.phase === 'live'; $('hud').classList.toggle('low5', G.toGo <= 10 && live); this.put('per', this.quarter(G)); this.put('clk', clock); this.put('sc', shot); $('sc').classList.toggle('low', G.sc <= 5 && live);
+    const [clock, shot] = this.clocks(G), live = G.phase === 'live'; $('hud').classList.toggle('low5', G.toGo <= 10 && live); ['tA', 'tB'].forEach((id, i) => { const n = G.coaching.left[i]; if (this.changed(id, n)) { $(id).style.setProperty('--n', n); $(id).hidden = !n; } }); this.put('per', this.quarter(G)); this.put('clk', clock); this.put('sc', shot); $('sc').classList.toggle('low', G.sc <= 5 && live);
   }
   message(m) { if (!this.changed('msg', m || null)) return; const e = $('toast'); if (m) e.textContent = m.txt; e.className = m ? 'on ' + m.k : ''; }
   // --------------------------------------------------------------- the player you control
@@ -39,6 +39,7 @@ export class Hud {
   passTarget(G, on) { if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
   hint(G, vis) {
     const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? `Free throw ${F.i + 1} of ${F.n}. Hold Shoot` : `Free throw ${Math.min(F.n, F.i + (F.gone ? 0 : 1))} of ${F.n}`; }
+    if (vis && G.coaching.now != null) return 'Press Shoot to play on';
     if (vis && G.phase === 'live' && G.ball.own === G.ctrl && G.ctrl.used && !G.ctrl.act) return 'No dribble left. Shoot or pass';
     return I && I.p.team === 0 && vis && I.ready && G.ball.own === I.p && !I.p.act ? 'Press Pass to call for the ball' : '';
   }

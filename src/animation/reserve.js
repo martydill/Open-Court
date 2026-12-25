@@ -29,6 +29,7 @@ export class Reserve {
       else if (!e.ft && r() < (big ? .6 : .22)) this.soon(late + .3, () => { if (r() < .35 && big && !coach) this.trick = { n: 'head', hand: 2, t: 0, len: 2.4 }; else this.play(pick(r, ['deny', 'face', 'deny'])); }); }
     else if (n === 'block' || n === 'steal') { if (mine) this.soon(late, () => n === 'block' && r() < .5 && !coach ? this.rise(1.8 + r() * 1.4, pick(r, ['pump', 'arms', 'cheer2']), .05) : r() < .7 && this.play(pick(r, ['clap', 'pump']))); }
     else if (n === 'whistle') { if (r() < .16) this.soon(late, () => this.play(pick(r, ['arms', 'deny', 'angry']))); }
+    else if (n === 'timeout') this.soon(late, () => this.rise(2.4 + r(), 'clap'));
     else if (n === 'buzzer') { if (r() < .6) this.soon(late, () => this.rise(3 + r() * 3, 'clap')); }
     else if (n === 'end') { const won = e.win === this.team; this.soon(late, () => { this.final = won ? 1 : -1; if (won) this.rise(1e9, 'cheer1', .14); else this.sit(r() < .6 ? 'spent' : 'chin', 1.6); }); }
   }

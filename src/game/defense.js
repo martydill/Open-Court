@@ -34,7 +34,7 @@ export class Defense {
   // --------------------------------------------------------------- where to be: the first of these that applies. h: who has the ball
   think(p, h) {
     const G = this.G, o = 1 - p.team; h = h || G.p[o * 5]; const man = G.man(p), f = { h, man, on: man === h, hz: G.hoop(o), md: G.dh(man), hd: G.dh(h), sk: p.team ? G.D.def : 1 };
-    return this.stopClock(p, f) || this.closeOut(p, f) || this.coverScreen(p, f) || this.followScreen(p, f) || this.boxOut(p, f) || this.takeCharge(p, f) || this.help(p, f) || this.stayWith(p, f);
+    return this.stopClock(p, f) || this.closeOut(p, f) || this.double(p, f) || this.coverScreen(p, f) || this.followScreen(p, f) || this.boxOut(p, f) || this.takeCharge(p, f) || this.stayHome(p, f) || this.help(p, f) || this.stayWith(p, f);
   }
   // behind with the clock running out, the nearest man fouls whoever has the ball
   stopClock(p, { h }) {
@@ -46,6 +46,11 @@ export class Defense {
     const G = this.G, a = h.act; if (!(a && (a.name === 'shot' || a.name === 'layup') && G.ball.own === h)) { p.rx = null; return null; } const d = hyp(h.x - p.x, h.z - p.z); if (!(d < 2.4 && !p.act && p.stun <= 0)) return null;
     if (p.rx == null) p.rx = (.10 + G.rnd() * .26 / sk) * (1.55 - p.a.iq / 140); p.rx -= G.dt; const lead = (a.rel - a.t) / a.rate; if (p.rx < 0 && d < 1.75 && lead < .30 && lead > .02 && !a.fake && !G.mine(p) && G.rnd() < 18 * G.dt * sk) this.jump(p);
     return G.ai.go(p, h.x + (0 - h.x) / hd * .95, h.z + (hz - h.z) / hd * .95, { sprint: G.rnd() < .5, slow: .5, face: [h.x, h.z] });
+  }
+  // told to double the man with the ball: he comes at him from the side his own man is on
+  double(p, { h, man, hz, sk }) {
+    const G = this.G, b = G.ball; if (G.phase !== 'live' || G.coaching.doubler(h) !== p) return null; const x = -h.x, z = hz - h.z, l = hyp(x, z) || 1, ux = x / l, uz = z / l, s = (man.x - h.x) * uz - (man.z - h.z) * ux < 0 ? -1 : 1;
+    if (b.st === 'drib' && G.rnd() < .085 * G.dt * sk && hyp(p.x - b.x, p.z - b.z) < 1.1) this.reach(p); return G.ai.go(p, h.x + ux * .45 + uz * s * .85, h.z + uz * .45 - ux * s * .85, { sprint: hyp(p.x - h.x, p.z - h.z) > 2, slow: .6, stop: .08, face: [h.x, h.z] });
   }
   // he guards the screener: step out at the ball handler, or drop back
   coverScreen(p, { hz }) {
@@ -66,6 +71,8 @@ export class Defense {
     const x = p.x - h.x, z = p.z - h.z, l = hyp(x, z) || 1, ahead = (x * h.vx + z * h.vz) / (v || 1), wide = Math.abs(x * h.vz - z * h.vx) / (v || 1); if (v < 3 || ahead < 1.1 || l > 3 || wide > .55 || G.dh(p, h.team) < 1.5 || G.dh(p, h.team) > 7 || p.plT > 0) return null;
     p.plT = 2.5; if (G.rnd() >= p.a.iq / 380) return null; p.plant = .8; return face;
   }
+  // told to protect the paint: one man leaves a poor shooter and waits in front of the basket, on the side the ball is
+  stayHome(p, { h, hz }) { const G = this.G; if (G.tactics.guardArc(p.team) || G.dh(h) > 11 || G.coaching.keeper(h) !== p) return null; const l = G.dh(h) || 1, k = Math.min(1.7, l * .45) / l; return G.ai.go(p, h.x * k, hz - (hz - h.z) * k, { sprint: hyp(p.x - h.x * k, p.z - hz) > 3, slow: .6, stop: .1, face: [h.x, h.z] }); }
   // is the ball handler loose near the paint? nearest free defender helps
   help(p, { h, on, hd, hz }) {
     const G = this.G; if (on || !(hd < 6.4 && G.ball.st !== 'hold')) return null; const g = G.guard(h); if (!(hyp(0 - g.x, hz - g.z) > hd + .15 || g.stun > .2)) return null;

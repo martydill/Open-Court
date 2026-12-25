@@ -9,7 +9,7 @@ export class Passing {
   best(c) {
     const G = this.G, i = G.controls.stick, m = hyp(i.x, i.z); let best = null, bs = -1e9;
     for (const q of G.team(c.team)) {
-      if (q === c || q.ob) continue; const dx = q.x - c.x, dz = q.z - c.z, d = hyp(dx, dz) || 1; let s = G.spacing.openness(q) * .8 - Math.abs(d - 6) * .06 - G.spacing.laneRisk(c, q) * 1.6; if (G.lobs.open(c, q)) s += 1.5;
+      if (q === c || q.ob) continue; const dx = q.x - c.x, dz = q.z - c.z, d = hyp(dx, dz) || 1; let s = G.spacing.openness(q) * .8 - Math.abs(d - 6) * .06 - G.spacing.laneRisk(c, q) * 1.6; if (G.lobs.open(c, q)) s += 1.5; if (G.coaching.target(c.team) === q) s += 1;
       if (m > .25) s = s * .3 - 6 * Math.acos(clamp((dx * i.x + dz * i.z) / (d * m), -1, 1)); else s += (G.dh(c) > G.dh(q) ? .4 : 0) - (G.halfcourt.front && q.z * G.dir(c.team) < 0 ? 9 : 0); if (s > bs) { bs = s; best = q; }
     } return best;
   }
