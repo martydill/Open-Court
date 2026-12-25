@@ -89,10 +89,10 @@ describe('standing still for the introductions', () => {
       });
     }
   });
-  test('whoever holds the ball has both hands on it', () => {
+  test('whoever holds the ball has both hands on it, unless he is playing with it', () => {
     for (let i = 0; i < 10; i++) {
       const G = game(), p = G.p[i]; G.phase = 'dead'; G.pt = 1e9; G.p.forEach((q, j) => put(q, j * 2 - 9, q.team ? 6 : -6, { yaw: q.team ? Math.PI : 0, vx: 0, vz: 0 })); G.give(p, 'hold');
-      for (let k = 0; k < 360; k++) { G.idle(DT); if (k < 60) continue; for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z); assert.ok(d < .18, `${p.name}'s ${n} is ${d.toFixed(2)} m from the middle of the ball`); } }
+      for (let k = 0; k < 360; k++) { G.acting.still(p); G.idle(DT); if (k < 60) continue; for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z); assert.ok(d < .18, `${p.name}'s ${n} is ${d.toFixed(2)} m from the middle of the ball`); } }
     }
   });
 });
