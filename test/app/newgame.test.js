@@ -1,4 +1,4 @@
-// Changing to another game: nothing that was on its way in the old one may turn up in the new one.
+// Changing to another game or another match-up: nothing that was on its way in the old one may turn up in the new one, and the building is always the right one.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
@@ -19,3 +19,14 @@ describe('a wipe on its way over the screen', () => {
   test('can start a new game itself, as the one after the introductions does', () => { const app = program(), o = { user: true }; app.graphics.wiping = { t: .2, fn: () => app.newGame(o) }; second(app); assert.equal(app.G.o, o); assert.equal(app.graphics.wiping, null); });
   test('still does its work when the game stays the same', () => { const app = program(); let shown = 0; app.graphics.wiping = { t: .2, fn: () => { shown++; } }; second(app); assert.equal(shown, 1); });
 });
+
+// a program in the building of the first match-up. built: whose arena stands; coached: whose coaches are there; faces: what loading the faces comes to
+async function building() {
+  const choice = { me: 0, op: 1, home: true, kit: { me: 'auto', op: 'auto' } }, at = { built: 0, coached: null, times: 0, faces: async () => { } }; const app = Object.assign(Object.create(App.prototype), { opened: '', booked: null, choice, match: { heads: () => ['a01'], nameBars() { } }, place() { }, stage: { rebuild(t, h) { at.built = t[h].id; at.times++; } }, squad: { faces: { load: () => at.faces() }, hireCoaches: async (lib, t, h) => { at.coached = t[h].id; } } }); await app.openArena(null); return { app, at, choice };
+}
+const lost = async () => { throw new Error('503'); };
+describe('a match-up that does not load', () => {
+  test('and then the old one again: back in its own building', async () => { const { app, at, choice } = await building(); choice.me = 5; at.faces = lost; await assert.rejects(app.openArena(null), /503/); assert.equal(at.built, 5); assert.equal(app.isOpen, false); choice.me = 0; assert.equal(app.isOpen, false); at.faces = async () => { }; await app.openArena(null); assert.equal(at.built, 0); assert.equal(at.coached, 0); assert.ok(app.isOpen); });
+  test('and then the same one again: its building and its coaches', async () => { const { app, at, choice } = await building(); choice.me = 5; at.faces = lost; await assert.rejects(app.openArena(null), /503/); at.faces = async () => { }; await app.openArena(null); assert.equal(at.built, 5); assert.equal(at.coached, 5); assert.ok(app.isOpen); });
+});
+test('the arena is only built again for another match-up', async () => { const { app, at, choice } = await building(); assert.equal(at.times, 0); await app.openArena(null); assert.equal(at.times, 0); choice.op = 2; await app.openArena(null); await app.openArena(null); assert.equal(at.times, 1); });

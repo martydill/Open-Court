@@ -29,7 +29,7 @@ const STEP = .0185; // the longest step the game takes at once, in seconds
 export class App {
   // mode: menu, intro, play, pause, end or office (running a club; the court isn't drawn, only the men's pictures). demo: the game behind the menu, which nobody controls. finale: the player of the game is on the screen.
   constructor(renderer, assets, choice) {
-    const phone = Math.min(screen.width, screen.height) < 600; this.renderer = renderer; this.lib = new MoveLib(assets.pack); this.choice = choice; this.mode = 'menu'; this.demo = true; this.finale = false; this.time = 0; this.booked = null; this.night = null; this.opened = ''; // night: follows a league game for the books
+    const phone = Math.min(screen.width, screen.height) < 600; this.renderer = renderer; this.lib = new MoveLib(assets.pack); this.choice = choice; this.mode = 'menu'; this.demo = true; this.finale = false; this.time = 0; this.booked = null; this.night = null; this.opened = ''; // night: follows a league game for the books; opened: the match-up everything is there for, 'none' while it changes and after one that did not load, or empty before the first
     this.onresume = () => { };
     this.teams = [TEAMS[choice.me], TEAMS[choice.op]]; this.kits = ['home', 'away']; this.host = choice.home ? 0 : 1; const stage = this.stage = new Stage(renderer, assets, this.teams, this.host, phone), { scene, skin, zc } = stage;
     this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone); this.ball = new BallMesh(scene, assets.tx.wood, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()];
@@ -55,7 +55,7 @@ export class App {
   // everything that belongs to a match-up: building, floor, uniforms, faces, coaches. say(text) reports progress when it will take a while.
   async openArena(say) {
     const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]], host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen; await Promise.all(teams.map(loadFont)); this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
-    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say('Building ' + teams[host].arena.name); this.stage.rebuild(teams, host); this.place(false); } if (say) await say('Suiting up'); await Promise.all(faces); if (moved || first) await squad.hireCoaches(this.lib, teams, host); this.opened = matchUp; this.match.nameBars();
+    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say('Building ' + teams[host].arena.name); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(false); } if (say) await say('Suiting up'); await Promise.all(faces); if (moved || first) await squad.hireCoaches(this.lib, teams, host); this.opened = matchUp; this.match.nameBars();
   }
   // the practice gym, or the arena
   place(gym) { this.stage.enter(gym, this.ball.mesh.material, this.teams[0]); this.picture.exposure = gym ? .98 : .86; this.marks.show(gym && $('mk').checked); room(gym); this.hud.resetBoard(); }
