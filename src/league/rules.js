@@ -2,7 +2,7 @@
 import { clamp } from '../math.js';
 export const CAP = 165000, ROSTER = { min: 14, max: 15, camp: 21, dress: 8 }, GAMES = 82;
 // everything below is a share of the cap, so it all grows with it
-const SHARE = { tax: 1.215, apron1: 1.267, apron2: 1.344, floor: .9, mle: .0912, tmle: .0368, room: .0568, bae: .0332, average: .083 };
+const SHARE = { tax: 1.215, apron1: 1.267, apron2: 1.344, floor: .9, mle: .0912, tmle: .0368, room: .0568, bae: .0332, average: .083, cash: .0464 };
 export const limits = cap => ({ cap, ...Object.fromEntries(Object.entries(SHARE).map(([k, v]) => [k, Math.round(cap * v)])) });
 const MIN = [.0082, .0132, .0148, .0154, .0159, .0172, .0186, .0199, .0212, .0214, .0235];
 export const minimum = (exp, cap) => Math.round(MIN[Math.min(10, exp)] * cap);

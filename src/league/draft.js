@@ -26,7 +26,7 @@ export class Draft {
   // --------------------------------------------------------------- the lottery. Fourteen clubs out of the playoffs draw for the first four picks
   lottery() {
     const { L, d } = this, { s, dice } = L, ups = L.books.table(null).reverse().map(t => t.id), made = new Set(L.playoffs.po.series.filter(x => x.r === 1).flatMap(x => [x.hi, x.lo])), out = ups.filter(t => !made.has(t)), top = []; while (top.length < 4) { const t = dice.weighted(out, x => top.includes(x) ? 0 : LOTTERY[out.indexOf(x)]); if (!top.includes(t)) top.push(t); }
-    const first = [...top, ...out.filter(t => !top.includes(t)), ...ups.filter(t => made.has(t))]; d.slots = out.map((t, i) => ({ t, was: i + 1, now: first.indexOf(t) + 1 })); const pick = (t, r) => s.picks.find(k => k.y === d.season && k.r === r && k.from === t); d.order = [...first.map(t => pick(t, 1)), ...ups.map(t => pick(t, 2))].map((k, i) => ({ id: k.id, n: i + 1 })); d.at = 0;
+    const first = [...top, ...out.filter(t => !top.includes(t)), ...ups.filter(t => made.has(t))]; d.slots = out.map((t, i) => ({ t, was: i + 1, now: first.indexOf(t) + 1 })); const pick = (t, r) => s.picks.find(k => k.y === d.season && k.r === r && k.from === t); d.order = [...first.map(t => pick(t, 1)), ...ups.map(t => pick(t, 2))].map((k, i) => ({ id: k.id, n: i + 1 })); d.at = 0; L.picks.settle(d.order);
   }
   get now() { const { d } = this, o = d.order && d.order[d.at]; return o ? { ...o, k: this.L.s.picks.find(k => k.id === o.id) } : null; }
   get done() { return !!this.d.order && this.d.at >= this.d.order.length; }
@@ -36,7 +36,7 @@ export class Draft {
   choose() { const o = this.now, t = o.k.own; return this.take(this.prospects().reduce((a, b) => this.rate(b, t) > this.rate(a, t) ? b : a)); }
   take(p) {
     const { L, d } = this, { s } = L, o = this.now, t = o.k.own, y = d.season, first = o.n <= 30, pay = first ? rookieScale(o.n, s.cap) : [0, 1].map(i => minimum(i, s.cap)); o.k.used = true; p.exp = 0; p.draft = { y, n: o.n, t }; p.con = { from: y, y: pay, opt: first ? 'team' : null, optAt: first ? 2 : 1, rookie: first, kind: first ? 'rookie' : 'min' }; p.fog = null; p.bird = 0; L.move(p, t); d.log.push({ n: o.n, t, id: p.id, via: o.k.from }); d.at++;
-    if (o.n <= 5 || t === s.user) L.news(t === s.user ? 'mine' : 'draft', `With pick ${o.n} the ${L.clubs[t].nick} take ${p.first} ${p.name}.`, [t], [p.id], 85); return p;
+    if (o.n <= 5 || t === s.user) L.news(t === s.user ? 'mine' : 'draft', `With pick ${o.n} the ${L.clubs[t].nick} take ${p.first} ${p.name}.`, [t], [p.id], 85); s.offers = s.offers.filter(x => L.trades.valid(x.deal)); if (!this.done) L.trades.clock(); return p;
   }
   // everything up to the user's next pick, or to the end
   run(all) { while (!this.done && (all || this.now.k.own !== this.L.s.user)) this.choose(); return !this.done; }
