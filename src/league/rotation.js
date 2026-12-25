@@ -21,6 +21,8 @@ export class Rotation {
     const { L } = this, { s } = L, team = s.teams[t], key = `${playoffs}`; let had = this.memo.get(t); if (!had || had.key !== key) this.memo.set(t, had = { key, plan: team.plan ? this.repair(t, team.plan) : this.auto(t, playoffs), day: null, tonight: null });
     if (team.plan || playoffs) return had.plan; if (had.day !== s.day) { had.day = s.day; had.tonight = { ...had.plan, min: this.spare(had.plan.min, L.staff.rest(t)) }; } return had.tonight; // the user's own minutes are left alone, and in the playoffs nobody is spared
   }
+  // In preseason everybody gets a game: { five, bench, min } with the minutes spread over as many as fifteen men
+  trial(t) { const { five, bench } = this.of(t, false), min = {}; [...five, ...bench].forEach((id, i) => { min[id] = i < 5 ? 21 : i < 10 ? 17 : i < 15 ? 13 : 0; }); return { five, bench, min: even(min) }; }
   // A coach gives tired men less to do tonight, and the fresh ones make it up. rest: how much this one believes in it, 1 being usual
   spare(min, rest = 1) { return even(Object.fromEntries(Object.entries(min).map(([id, m]) => [id, m * (1 - ease(this.L.people.get(id)) * rest)]))); }
   auto(t, playoffs) {

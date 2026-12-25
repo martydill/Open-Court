@@ -13,7 +13,7 @@ function whole(L, when) {
 describe('one year', () => {
   const L = league(11), parts = []; season(L);
   test('every club played 82 and the wins add up', () => { for (const t of L.s.teams) { assert.equal(t.w + t.l, 82); assert.equal(t.hw + t.hl, 41); } assert.equal(sum(L.s.teams, t => t.w), 1230); assert.equal(sum(L.s.teams, t => t.pf), sum(L.s.teams, t => t.pa)); whole(L, 'April'); });
-  test('awards and All-Stars', () => { const A = L.s.awards; assert.ok(L.people.get(A.mvp).acc.some(x => x.startsWith('MVP'))); assert.equal(new Set(A.nba.flat()).size, 15); assert.deepEqual(L.s.stars.map(l => l.length), [12, 12]); });
+  test('awards and All-Stars', () => { const A = L.s.awards; assert.ok(L.people.get(A.mvp).acc.some(x => x.startsWith('MVP'))); assert.equal(new Set(A.nba.flat()).size, 15); assert.equal(L.s.stars.flat().length, 24 + L.s.weekend.out.length); });
   test('leaders are in order, and nobody averages the impossible', () => { const l = L.books.leaders('pts', 10); for (let i = 1; i < 10; i++) assert.ok(l[i - 1].v >= l[i].v); assert.ok(l[0].v > 26 && l[0].v < 40, `${l[0].v}`); });
   test('the playoffs end with one champion after four rounds', () => { playoffs(L); const po = L.s.playoffs; assert.equal(L.s.phase, 'end'); assert.deepEqual([0, 1, 2, 3, 4].map(r => po.series.filter(x => x.r === r).length), [6, 8, 4, 2, 1]); for (const x of po.series) { assert.equal(Math.max(...x.w), x.need); assert.ok(x.won === x.hi || x.won === x.lo); } assert.equal(L.playoffs.reached(po.champion), 5); assert.equal(L.s.history.length, 1); assert.ok(L.s.review.lines.length); });
   test('the draft, the options and the summer', () => {
