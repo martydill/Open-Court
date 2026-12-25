@@ -31,7 +31,8 @@ export class Controls {
   swap() { const G = this.G, h = G.ball.own, c = G.ctrl; if (h && h.team === 0) return; const bx = h ? h.x : G.ball.x, bz = h ? h.z : G.ball.z, l = G.team(0).filter(p => p !== c).sort((a, b) => hyp(a.x - bx, a.z - bz) - hyp(b.x - bx, b.z - bz)); const near = hyp(c.x - bx, c.z - bz); G.ctrl = hyp(l[0].x - bx, l[0].z - bz) < near ? l[0] : l[c._sw = ((c._sw || 0) + 1) % 2]; G.emit('switch'); }
   tapPass(q) { if (!this.G.inbounds.callFor(q)) this.passTo(q); }
   // the man is chosen when the button goes down, even if the ball can't leave until a move is over
-  passTo(q) { const G = this.G, c = G.ctrl; if (q && q.team === 0 && q !== c && G.fakes.passOut(c, q)) return; if (G.ball.own === c && !c.act && q && q.team === 0 && q !== c && G.phase !== 'dead' && !this.wait(c, () => G.passing.pass(c, q))) G.passing.pass(c, q); }
+  // Only while play is on: at the free-throw line there is nobody to take it back to the shooter
+  passTo(q) { const G = this.G, c = G.ctrl; if (!G.playing || q && q.off) return; if (q && q.team === 0 && q !== c && G.fakes.passOut(c, q)) return; if (G.ball.own === c && !c.act && q && q.team === 0 && q !== c && !this.wait(c, () => G.passing.pass(c, q))) G.passing.pass(c, q); }
   // Which move comes out depends on the stick: back is a stepback, ahead at speed is a hesitation, two quick taps spin, with his back to the basket it is a drop step, anything else crosses over
   trick(c) { const G = this.G, i = this.stick, m = hyp(i.x, i.z), h = G.hoop(c.team), d = G.dh(c) || 1, f = m ? (i.x * -c.x + i.z * (h - c.z)) / (d * m) : 0, twice = G.t - (c.tapT ?? -9) < .34; if (c.post) { G.post.dropTo(c); return; } c.tapT = G.t; if (twice && !c.sp && !c.bk) { c.tapT = -9; G.moves.spin(c); return; } if (m > .4 && f < -.42) { G.moves.stepback(c); return; } if (m > .4 && f > .72 && hyp(c.vx, c.vz) > 2.6) { G.moves.hesitate(c); return; } G.moves.cross(c); }
 }
