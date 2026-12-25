@@ -13,7 +13,7 @@ export class Putbacks {
   tip(p) {
     const { G } = this, b = G.ball, h = G.hoop(p.team), a = p.act, r = hyp(b.x, b.z - h); if (!a || a.name !== 'block' || !this.loose(p) || b.y < HIGH || r > 1.6 || r < CT.R + .12 || !this.wants(p, a)) return false;
     const { c } = G.defense.contest(p); this.credit(p); if (G.defense.blocks(p, { name: 'layup' }, false)) return true; const aim = G.shooting.aim(p, G.rnd() < this.odds(p, c)); p.st.fga++; a.tipped = true;
-    Object.assign(b, { st: 'free', own: null, t: 0, last: p.team, shot: { by: p, pts: 2, team: p.team, make: aim.make, dunk: false, kind: 'tip', d: r, con: c, x: p.x, z: p.z } }); G.shooting.throwAt(p, { name: 'tip' }, aim.x, h + aim.z); return true;
+    Object.assign(b, { st: 'free', own: null, t: 0, last: p.team, shot: { by: p, line: p.st, pts: 2, team: p.team, make: aim.make, dunk: false, kind: 'tip', d: r, con: c, x: p.x, z: p.z } }); G.shooting.throwAt(p, { name: 'tip' }, aim.x, h + aim.z); return true;
   }
   odds(p, c) { const { G } = this; return clamp((.30 + p.a.fin / 100 * .22 + p.a.reb / 100 * .08 - .25 * c) * (p.team || !G.o.user ? G.D.sh : 1), .1, .75); }
   // The user keeps Shoot down. The others make up their minds once a jump: sooner with somebody on them, and always when there is no time for anything else

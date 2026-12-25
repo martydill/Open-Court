@@ -49,10 +49,11 @@ export class Shooting {
     p.act = { name: 'layup', kind: sp && sp.k, eu: sp && sp.k === 'euro' ? sp.side : 0, ea: ang, clip, hand: left ? 0 : 1, two: false, t: T0, t0: T0, rate: m.rate, rel, end: m.end, land: m.land, yaw: ang, x: p.x, z: p.z, ex: aim[0] - (fl ? 0 : ox), ez: aim[1] - (fl ? 0 : oz), dunk: false, done: false, fade: .10, lift: .06 + hop(p) * .7, d: G.dh(p), user: G.mine(p), let: 0 }; G.ball.st = 'act'; G.emit('squeak', { x: p.x }); if (sp && sp.k === 'euro') { G.contact.jolt(p, Math.cos(ang) * sp.side, -Math.sin(ang) * sp.side, 2.4); const e = sp.fr; if (e && !e.act && G.rnd() < .50 * G.moves.guile(p) / e.a.def * (G.mine(e) ? .6 : 1)) e.stun = Math.max(e.stun, .26 + G.rnd() * .2); }
   }
   // --------------------------------------------------------------- the ball leaves the shooter's hand
+  // line: where it goes in the box score, even if somebody else has come on in his place before it lands
   launch(p) {
     const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team); let P = this.chance(p, a, k.c, three); if (G.defense.blocks(p, a, three)) return;
     const foul = G.o.solo ? null : this.fouledBy(p, a, three); if (foul && !a.dunk) P *= .42; const aim = this.aim(p, G.rnd() < clamp(P, .02, .985)), h = G.hoop(p.team), b = G.ball;
-    b.st = 'free'; b.own = null; b.t = 0; b.shot = { by: p, pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (foul) G.fouls.onShot(foul, p, b.shot); p.st.fga++; if (three) p.st.tpa++; this.throwAt(p, a, aim.x, h + aim.z);
+    b.st = 'free'; b.own = null; b.t = 0; b.shot = { by: p, line: p.st, pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (foul) G.fouls.onShot(foul, p, b.shot); p.st.fga++; if (three) p.st.tpa++; this.throwAt(p, a, aim.x, h + aim.z);
   }
   // how likely it is to go in; c is how well it is contested. The user's timing counts for a jump shot, and so does the computer's.
   chance(p, a, c, three) {
