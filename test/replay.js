@@ -7,7 +7,7 @@ const club = nick => TEAMS.find(t => t.nick === nick);
 export const REPLAYS = {
   'computer game': { opts: { seed: 5, len: 60 } },
   'three minutes with substitutions': { opts: { seed: 11, len: 180, diff: 'All-Star', teams: [club('Scorpions'), club('Orcas')] } },
-  'overtime': { opts: { seed: 40, len: 60, diff: 'Rookie', tip: true } }, // with jump balls; when recording again, check that this seed still ends level after regulation
+  'overtime': { opts: { seed: 43, len: 60, diff: 'Rookie', tip: true } }, // with jump balls; when recording again, check that this seed still ends level after regulation
   'user game': { opts: { seed: 8, len: 60, user: true, teams: [club('Couriers'), club('Goats')] }, play: hands },
   'practice': { opts: { seed: 3, user: true, solo: true }, play: hands, seconds: 45 }
 };

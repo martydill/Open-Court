@@ -42,6 +42,7 @@ export class Hud {
     if (vis && G.phase === 'tip') return G.ctrl.act ? '' : 'Press Shoot to jump as the ball comes down';
     if (vis && G.coaching.now != null) return 'Press Shoot to play on';
     if (vis && G.phase === 'live' && G.ball.own === G.ctrl && G.ctrl.used && !G.ctrl.act) return 'No dribble left. Shoot or pass';
+    if (vis && G.lane.warns(G.ctrl)) return 'Get out of the lane';
     return I && I.p.team === 0 && vis && I.ready && G.ball.own === I.p && !I.p.act ? 'Press Pass to call for the ball' : '';
   }
   // --------------------------------------------------------------- the release meter
