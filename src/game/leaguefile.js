@@ -15,7 +15,7 @@ const SETS = { home: 'home', away: 'away', alternate: 'alt' }, PARTS = ['shirt',
 const SKIN = { light: ['light', .98], tan: ['light', .84], brown: ['brown', .90], dark: ['deep', .80] }; // for whoever doesn't want to choose a face: a kind of head, and how dark it is painted
 const SHOT = { one: [0, 1], hi: [-.1, .08], out: [-.06, .12], side: [-.05, .05], flare: [-1, 1], dip: [0, 1], tempo: [.95, 1.07], arc: [-2.3, 2.3], hold: [.8, 1.2], amt: [.4, 1] }, KICKS = ['still', 'tuck', 'sweep', 'split']; // how he shoots: see form() in league.js
 const KNOWN = {
-  file: ['format', 'version', 'name', 'conferences', 'teams', 'freeAgents'], team: ['city', 'nickname', 'abbreviation', 'conference', 'division', 'colors', 'logo', 'emblem', 'slogans', 'arena', 'court', 'uniform', 'coach', 'players'], arena: ['name', 'shape', 'roof', 'scoreboard', 'seats', 'light'], court: ['wood', 'paint', 'apron', 'pattern'], uniform: ['cut', 'font', ...Object.keys(SETS)], coach: ['name', 'style', 'look'],
+  file: ['format', 'version', 'name', 'conferences', 'teams', 'freeAgents'], team: ['city', 'nickname', 'abbreviation', 'conference', 'division', 'colors', 'logo', 'emblem', 'slogans', 'arena', 'court', 'uniform', 'coach', 'players', 'waived'], arena: ['name', 'shape', 'roof', 'scoreboard', 'seats', 'light'], court: ['wood', 'paint', 'apron', 'pattern'], uniform: ['cut', 'font', ...Object.keys(SETS)], coach: ['name', 'style', 'look'],
   player: ['first', 'last', 'name', 'number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'experience', 'contract', 'shoots', 'overall', 'ratings', 'tendencies', 'dunks', 'look', 'body', 'shot'], look: ['face', 'skin', 'hair', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']
 };
 // ----------------------------------------------------------------- writing
@@ -33,7 +33,7 @@ function writeClub(t, picture) {
   return {
     city: t.city, nickname: t.nick, abbreviation: t.abbr, conference: CONF[t.conf], division: DIVS[t.conf][t.div], colors: t.col, ...(t.logo && picture(t.logo) ? { logo: picture(t.logo) } : {}), emblem: t.emblem === LETTERS ? 'letters' : clubs.first[t.emblem].nick, slogans: t.words,
     arena: { name: a.name, shape: a.shape, roof: a.roof, scoreboard: a.board, seats: a.seat, light: a.light }, court: { wood: c.wood, paint: c.paint, apron: c.apron, pattern: c.art }, uniform: { cut: kit.cut, font: kit.font, ...(usual ? {} : Object.fromEntries(Object.entries(SETS).map(([n, k]) => [n, Object.fromEntries(PARTS.map((x, i) => [x, t.kits[k][i]]))]))) },
-    coach: { name: coach.name, style: coach.style, look: [coach.model, coach.head].filter(Boolean).join('/') }, players: t.roster.map(writeMan)
+    coach: { name: coach.name, style: coach.style, look: [coach.model, coach.head].filter(Boolean).join('/') }, players: t.roster.map(writeMan), ...(t.owed ? { waived: t.owed.map(o => ({ name: o.name, salaries: o.y.map(v => v * 1000) })) } : {})
   };
 }
 // picture(name): a logo's address as text. only: one club, rather than all of them
@@ -91,6 +91,8 @@ function readClub(x, t, say) {
   d.court = { wood: one('wood', c.wood, d.court.wood, 'the wood'), paint: tone(c.paint, d.court.paint, 'the paint'), apron: tone(c.apron, d.court.apron, 'the apron'), art: one('art', c.pattern, d.court.art, 'the floor pattern') }; d.kit = { cut: one('cut', u.cut, d.kit.cut, 'the uniform cut'), font: one('font', u.font, d.kit.font, 'the font') };
   if (usual || other || list(x.colors).length) d.kits = kits(d.col); for (const [n, k] of Object.entries(SETS)) if (object(u[n])) d.kits[k] = PARTS.map((q, i) => tone(u[n][q], d.kits[k][i], `the ${n} uniform’s ${q}`));
   const [model, head = ''] = String(o.look ?? '').split('/'), looks = CHOICES.looks.find(l => l[0] === model && l[1] === head) || [d.coach.model, d.coach.head]; d.coach = { name: text(o.name, 'coach', d.coach.name), model: looks[0], head: looks[1], style: one('style', o.style, d.coach.style, 'the coaching style') };
+  // what is owed to waived men goes with the roster, so a file that brings a new one without a word about it means nothing is owed
+  if (Array.isArray(x.waived)) d.owed = x.waived.filter(object).map(o => ({ name: o.name ?? [o.first, o.last].filter(Boolean).join(' '), y: list(o.salaries).map(thousands) })); else if (other || list(x.players).length) d.owed = undefined;
   const e = clubs.first.findIndex(f => flat(f.nick) === flat(x.emblem)); if (flat(x.emblem) === 'letters') d.emblem = LETTERS; else if (e >= 0) d.emblem = e; else if (x.emblem != null) say(`the emblem “${title(x.emblem, 20)}”`); return sound(d);
 }
 // ----------------------------------------------------------------- reading a file
