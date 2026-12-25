@@ -76,6 +76,7 @@ There are always two conferences of three divisions with five teams each. If a f
 | `uniform` | `cut`, `font`, and `home`, `away` and `alternate`, each with the colors `shirt`, `panels`, `trim`, `lettering` and `outline` |
 | `coach` | `name`, `style`, `look` |
 | `players` | 8 to 15, the five starters first. Extra players become free agents, and a short list is filled up. Without it, the team keeps the players it has |
+| `waived` | Players the team has let go but still pays, such as `[{ "name": "Ode Farrow", "salaries": [9000000, 9000000, 4500000] }]`, with one salary for each season from the one the league begins in, up to 10. It counts on the payroll when a league begins. Without it, a team that gets new `players` owes nobody |
 
 Words to choose from:
 

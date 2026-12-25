@@ -117,7 +117,7 @@ They work for the player you control too. **Leanings** are what a player likes t
 
 Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
 
-- **A team**: its city, nickname, short name, colors, logo, uniforms, court, arena, coach and crowd signs. A logo can be your own picture, one of the emblems in the game, or the team's letters.
+- **A team**: its city, nickname, short name, colors, logo, uniforms, court, arena, coach, crowd signs, and what it still owes players it has waived, for league mode. A logo can be your own picture, one of the emblems in the game, or the team's letters.
 - **The league**: its name, its conferences and divisions, and which teams play in them.
 
 - **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.

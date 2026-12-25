@@ -30,6 +30,13 @@ describe('out and in again', () => {
     const a = at({ contract: { salaries: [10e6, 10.5e6, 11e6], option: 'team', optionYears: 2, rookie: true } }); assert.equal(a.exp, 1); assert.ok(a.con.rookie); assert.equal(a.con.optAt, 1); assert.equal(a.bird, 1); assert.ok(a.draft.n >= 1 && a.draft.n <= 30);
     const b = at({ experience: 3, contract: { salaries: [11e6, 36e6, 38.9e6] } }); assert.equal(b.con.kind, 'ext'); assert.equal(b.con.next, 1); assert.equal(b.con.rookie, false);
   });
+  test('money for waived men goes in and out, and onto the payroll', () => {
+    const team = more => { const p = bring([{ city: 'Port', nickname: 'Testers', ...more }]); return { p, t: TEAMS.find(t => t.nick === 'Testers') }; }, players = Array.from({ length: 8 }, (_, k) => ({ name: `Bix ${'ABCDEFGH'[k]}`, contract: { salaries: [10e6] } }));
+    const { p, t } = team({ players, waived: [{ name: 'Ode Farrow', salaries: [9000000, '4.5'] }, { first: 'Una', last: 'Pell', salaries: [1e6] }, { name: 'Nobody' }, 7, null] }); assert.deepEqual(p.notes.filter(n => /understood/.test(n)), []); assert.deepEqual(t.owed, [{ name: 'Ode Farrow', y: [9000, 4500] }, { name: 'Una Pell', y: [1000] }]);
+    const out = write().teams; assert.deepEqual(out.find(o => o.nickname === 'Testers').waived, [{ name: 'Ode Farrow', salaries: [9000000, 4500000] }, { name: 'Una Pell', salaries: [1000000] }]); assert.equal(out.filter(o => 'waived' in o).length, 1);
+    const L = league(), C1 = L.contracts, men = L.roster(t.id).reduce((a, q) => a + C1.salary(q), 0); assert.equal(C1.payroll(t.id) - men, 10000); assert.equal(C1.dead(t.id, L.s.season + 1), 4500); assert.equal(C1.dead(t.id, L.s.season + 2), 0); season(L); assert.equal(C1.dead(t.id), 10000);
+    team({ arena: { name: 'Hall' } }); assert.ok(t.owed); team({ players }); assert.equal(t.owed, undefined);
+  });
   test('a contract that makes no sense is left to the league', () => {
     for (const c of [null, 5, 'x', [1], {}, { salaries: [] }, { salaries: 'lots' }, { salaries: [0] }, { salaries: ['x', 5e6] }, { salaries: [-3] }]) assert.equal(man({ contract: c }).deal, undefined, JSON.stringify(c));
     assert.deepEqual(man({ contract: { salaries: [5e6], option: 'player' } }).deal, { y: [5000] }); assert.deepEqual(man({ contract: { salaries: [9e9, 1, null, 4], option: 'both', optionYears: 40, rookie: 'yes' } }).deal, { y: [200000, 1000] }); assert.deepEqual(man({ contract: { salaries: [5, 5, 5], option: 'team', optionYears: 40 } }).deal, { y: [5000, 5000, 5000], opt: 'team', last: 2 }); assert.equal(man({ contract: { salaries: Array(9).fill(5) } }).deal.y.length, 6); assert.equal(man({ experience: -4 }).been, 0);
