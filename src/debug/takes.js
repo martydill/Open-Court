@@ -1,0 +1,192 @@
+// Every animation in the game, each as something one man can do by himself on an empty court, for the animation viewer.
+// The poses come out of the game itself: a take is a real game of one with a script for its player, so what it shows is what a game shows.
+// Plain maths, no page and no three.js.
+import { TEAMS } from '../game/league.js';
+import { Game } from '../game/game.js';
+import { CT, GRAVITY } from '../game/court.js';
+import { DUNKS } from '../animation/dunks.js';
+import { MOVES } from '../animation/moves.js';
+import { STANDS, TRICKS, LONG } from '../animation/idles.js';
+export const STEP = 1 / 60; // seconds between two frames of a take
+const LONGEST = 12; // seconds: a take that is not over by then is stopped
+const FAR = 90; // where the others are put, out of everybody's way
+/* A take is made of
+   id, group, name: name is what the list says
+   ball: he has one, or there is one about
+   loop: it goes round and round: [the fewest seconds of it, the most]. The rest run once, from start to finish
+   lead: seconds played before the first frame, so that a run is under way or a stance taken up
+   play(S): sets the stage S (see Take, below) and says what happens when */
+const take = (group, id, name, more, play) => ({ group, id, name, ball: false, loop: null, lead: .5, ...more, play });
+const title = s => s.replace(/([a-z])(\d)/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+const all = (table, names) => Object.keys(table).map(k => [k, names[k] || title(k)]); // what has no name here goes by its key, so nothing new is ever left out
+// --------------------------------------------------------------- on the move
+const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5], more.face); });
+const MOVING = [
+  gait('stroll', 'Stroll', 1.1, [0, 1], { context: 'dead' }), gait('walk', 'Walk', 1.4), gait('walk2', 'Walk, second style', 1.4, [0, 1], { sty: { walk2: 1 } }),
+  gait('jog', 'Jog', 3.1), gait('jog2', 'Jog, second style', 3.1, [0, 1], { sty: { jog2: 1 } }), gait('sprint', 'Sprint', p => p.a.spd, [0, 1], { from: -11, most: 1.9 }),
+  gait('back', 'Backpedal', 2.8, [0, -1], { from: 6, face: [0, FAR] }), gait('left', 'Shuffle to his left', 2.8, [1, 0], { face: [0, FAR] }), gait('right', 'Shuffle to his right', 2.8, [-1, 0], { face: [0, FAR] }),
+  take('Moving', 'turn', 'Turn round on the spot', {}, S => { S.context('wait'); S.after(.2, () => { S.want.face = [S.p.x, S.p.z - 5]; }); S.after(1.6, () => S.over()); }),
+  take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); })
+];
+// --------------------------------------------------------------- with a live dribble
+const dribble = (id, name, speed, more = {}) => take('Dribbling', id, name, { ball: true, loop: [1, more.most || 3.2], lead: 1.2 }, S => { S.drib(); if (more.guarded) S.foe(0, 1.7); if (speed) S.run([0, 1], typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5]); });
+// a move from the table, on the run at so many metres a second, with somebody in front of him if it is meant to beat a man
+const beat = (id, name, speed, go, more = {}) => take('Dribbling', id, name, { ball: true, lead: 1 }, S => { S.drib(); if (more.guarded) S.foe(0, 1.6); if (speed) S.run([0, 1], speed, [0, 0]); S.after(.45, () => go(S)); S.after(.45 + (more.last || 1.2), () => S.over()); });
+const change = (S, k) => { S.G.moves.cross(S.p); if (S.p.cr) Object.assign(S.p.cr, { k, d: MOVES[k].d }); };
+const DRIBBLING = [
+  dribble('drib', 'Dribble', 0), dribble('drib-guarded', 'Dribble, guarded', 0, { guarded: true }), dribble('drib-walk', 'Dribble at a walk', 1.5), dribble('drib-jog', 'Dribble at a jog', 3.4), dribble('drib-sprint', 'Dribble at a sprint', p => p.a.spd * .9, { from: -11, most: 2 }),
+  beat('cross', 'Crossover', 0, S => change(S, 'cross'), { guarded: true }), beat('cross-run', 'Crossover on the run', 3.4, S => change(S, 'cross')), beat('behind', 'Behind the back', 3, S => change(S, 'behind')),
+  beat('switch', 'Change of hands', 0, S => { const { p } = S; p.cr = { t: 0, d: MOVES.switch.d, a: p.sd, b: -p.sd, k: 'switch' }; }), beat('spin', 'Spin move', 3.6, S => S.G.moves.spin(S.p)),
+  beat('hesitate', 'Hesitation', 4, S => S.G.moves.hesitate(S.p)), beat('stepback', 'Stepback', 2.4, S => { S.G.moves.stepback(S.p); S.halt(); })
+];
+// --------------------------------------------------------------- jump shots
+const shot = (id, name, d, go, more = {}) => take('Shots', id, name, { ball: true, ...more }, S => { S.at(0, CT.HZ - d); S.scores(); go(S); });
+const shoots = (S, kind) => { const { G, p } = S; G.controls.stick.z = kind === 'fade' ? -1 : 0; G.shooting.shoot(p); G.controls.stick.z = 0; };
+const SHOTS = [
+  shot('jumper', 'Jump shot', 5.6, S => { S.after(.4, () => shoots(S)); S.lands(.8); }), shot('three', 'Three-pointer', 7.6, S => { S.after(.4, () => shoots(S)); S.lands(1); }),
+  shot('pullup', 'Pull-up off the dribble', 7.4, S => { S.drib(); S.run([0, 1], 3.2, [0, CT.HZ - 10]); S.after(.5, () => { shoots(S); S.halt(); }); S.lands(.8); }, { lead: .8 }), shot('fade', 'Fadeaway', 4.6, S => { S.after(.4, () => shoots(S, 'fade')); S.lands(.8); }),
+  shot('hook', 'Hook shot', 3, S => { S.drib(); S.G.post.start(S.p); S.want.z = .4; S.G.defense.contest = () => ({ c: .5, who: null }); S.after(.9, () => shoots(S, 'hook')); S.lands(.8); }, { lead: .8 }),
+  shot('stepback-shot', 'Stepback jump shot', 6, S => { S.drib(); S.run([0, 1], 2.4, [0, CT.HZ - 8]); S.after(.4, () => { S.G.moves.stepback(S.p); S.halt(); }); S.after(.4 + MOVES.stepback.d, () => shoots(S)); S.lands(.8); }, { lead: .8 }),
+  shot('pump', 'Pump fake', 5.6, S => { S.after(.4, () => { shoots(S); S.G.fakes.start(S.p); }); S.lands(.7); }),
+  shot('free', 'Free throw', 4.5, S => { const { G, p } = S; S.after(.5, () => { G.freeThrows.cur = { p, n: 1, i: 0, t: 0, gone: 0 }; G.phase = 'ft'; G.rnd = () => .01; G.freeThrows.shoot(p); }); S.lands(1.5); })
+];
+// --------------------------------------------------------------- layups
+const layup = (id, name, d, go, more = {}) => take('Layups', id, name, { ball: true, lead: 1, ...more }, S => { S.scores(); S.drive(more.speed || 4.6, d, more.x || 0); S.near(d, () => { S.G.shooting.layup(S.p, go(S)); S.halt(); }); S.lands(1); });
+const LAYUPS = [
+  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? -1 : 1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), layup('under', 'Up and under', 2.6, () => ({ k: 'under' }), { speed: 1.6 })
+];
+// --------------------------------------------------------------- dunks: every one in the table
+const NAMES = { one: 'One hand', two: 'Two hands', reverse: 'Reverse, two hands', double: 'Double clutch', spin360: '360', cradle: 'Rock the cradle', reverse1: 'Reverse, one hand', between: 'Between the legs', glass: 'Off the backboard', alley: 'Alley-oop, one hand', alley2: 'Alley-oop, two hands', putback: 'Putback, one hand', putback2: 'Putback, two hands', statue: 'Statue of Liberty', mill360: '360 windmill', pump: 'Double clutch reverse', stand: 'Power dunk, standing' };
+const dunk = (id, name, style, hang) => take('Dunks', id, name, { ball: true, lead: 1 }, S => {
+  const { G, p } = S, D = DUNKS[style]; S.scores(); G.o.dunk = style; if (hang) G.controls.held = true; S.lands(.9);
+  if (D.stand === undefined && D.base === 'shot') { S.at(0, CT.HZ - 1.5); S.after(.4, () => G.dunks.start(p, true)); return; }
+  if (!D.lob) { S.drive(5.2, 3.5); S.near(3.5, () => { G.dunks.start(p, false); S.halt(); }); return; }
+  S.drive(4.6, 3.3, 0, false); S.lose(); S.near(3.3, () => { if (style.startsWith('putback')) S.miss(style); else S.lob(style); S.halt(); });
+});
+const DUNKING = [...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), dunk('hang-one', 'One hand, hanging on the rim', 'one', true), dunk('hang-two', 'Two hands, hanging on the rim', 'two', true)];
+// --------------------------------------------------------------- with his back to the basket
+const POSTING = [
+  take('Post', 'post', 'Backing him down', { ball: true, loop: [1.2, 3], lead: 1 }, S => { const { G, p } = S; S.at(0, CT.HZ - 6.2); S.drib(); S.foe(0, 1); G.post.start(p); S.want.z = 1; }),
+  ...[['drop-in', 'Drop step across', 1], ['drop-out', 'Drop step the other way', -1]].map(([id, name, g]) => take('Post', id, name, { ball: true, lead: 1 }, S => { const { G, p } = S; S.at(0, CT.HZ - 4.6); S.drib(); G.post.start(p); S.want.z = .35; S.after(.5, () => G.post.drop(p, S.left ? -g : g)); S.after(1.9, () => S.over()); }))
+];
+// --------------------------------------------------------------- the ball in his hands
+const hold = (id, name, pose, more = {}) => take('Handling the ball', id, name, { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.context(more.context || 'openHold'); S.pose(more.base || 'ready', pose); });
+const plays = (group, id, name, n, more = {}) => take(group, id, name, { ball: !!more.ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.context(more.context || (more.ball ? 'openHold' : 'offIdle')); S.pose(more.ball ? 'ready' : 'idle', more.pose || 'low'); let len = 0; S.after(.25, () => { G.acting.begin(p, n + (more.sided && S.left ? '~' : ''), more.len); if (p.A.g) p.A.g.side = S.left ? 0 : 1; len = p.A.g ? p.A.g.len : 0; }); S.after(.3, () => S.after(len + .4, () => S.over())); });
+const HANDLING = [
+  hold('hold', 'Hold it low', 'low'), hold('hold-chest', 'Hold it at the chest', 'chest'), take('Handling the ball', 'hold-hip', 'Hold it on one hip', { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.context('openHold'); S.pose('ready', S.left ? 'hip' : 'hip~'); }), take('Handling the ball', 'threat', 'Triple threat', { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.foe(0, 1.6); S.pose('ready', S.left ? 'triple' : 'triple~'); }),
+  take('Handling the ball', 'pass', 'Pass', { ball: true }, S => { const { G, p } = S, q = S.mate(0, 7); S.after(.4, () => G.passing.pass(p, q)); S.after(1.4, () => S.over()); }), take('Handling the ball', 'catch', 'Catch', { ball: true }, S => { S.away(0, 1.35, 7.5); S.after(.3, () => S.G.practice.ballBack()); S.when(() => S.G.ball.own === S.p, () => S.after(.9, () => S.over())); }),
+  ...[['fake', 'Ball fake'], ['fake2', 'Ball fake, second style'], ['jab', 'Jab step']].map(([n, name]) => plays('Handling the ball', n, name, n, { ball: true, sided: true, context: 'guardHold', pose: 'triple' })), plays('Handling the ball', 'sweep', 'Rip through', 'sweep', { ball: true, context: 'guardHold', pose: 'triple' }), plays('Handling the ball', 'pivot', 'Pivot', 'pivot', { ball: true, sided: true, context: 'guardHold', pose: 'triple' }),
+  plays('Handling the ball', 'twirl', 'Turn it over in his hands', 'twirl', { ball: true }), plays('Handling the ball', 'toss', 'Toss it to himself', 'toss', { ball: true })
+];
+// --------------------------------------------------------------- defense and rebounds
+const guards = (id, name, way, speed) => take('Defense and rebounds', id, name, { loop: [1, 3], lead: 1 }, S => { S.context('onBall'); S.pose('stance'); if (speed) S.run(way, speed, [way[0] * -3, way[1] * -3], [0, FAR]); S.holder(way[0] < 0 ? -.35 : .35, 1.5); }); // the ball is plainly to one side of him: that hand is the low one, and right in front of him he would keep changing his mind
+const DEFENDING = [
+  guards('guard', 'Guarding the ball', [0, 0], 0), guards('guard-left', 'Slide to his left', [1, 0], 2.6), guards('guard-right', 'Slide to his right', [-1, 0], 2.6), guards('guard-back', 'Give ground', [0, -1], 2.4),
+  take('Defense and rebounds', 'reach', 'Reach for a steal', { lead: 1 }, S => { S.context('onBall'); S.pose('stance'); S.holder(0, 1.3); S.G.defense.steal = p => { p.rhit = true; }; S.after(.3, () => S.G.defense.reach(S.p)); S.after(1.3, () => S.over()); }),
+  take('Defense and rebounds', 'block', 'Block', { lead: 1 }, S => { S.context('onBall'); S.pose('stance'); S.holder(0, 1.3); S.after(.3, () => S.G.defense.jump(S.p)); S.lands(.6); }),
+  take('Defense and rebounds', 'rebound', 'Rebound', { ball: true }, S => { S.at(0, CT.HZ - 1.6); S.context('loose'); S.drop(0, .15, .82); S.after(.4, () => S.G.defense.jump(S.p)); S.lands(.8); }),
+  take('Defense and rebounds', 'tip', 'Tip-in', { ball: true }, S => { S.at(0, CT.HZ - 1.1); S.context('loose'); S.scores(); S.clear = false; S.when(() => S.p.act && S.p.act.tipped, () => { S.clear = true; }); S.open(); S.drop(.1, .38, .72); S.after(.4, () => { S.G.defense.jump(S.p); S.G.controls.held = true; }); S.lands(.9); })
+];
+// --------------------------------------------------------------- waiting about
+const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
+const STANDING = [
+  ...all(STANDS, { folded: 'Arms folded', behind: 'Hands behind his back', front: 'Hands in front', hips: 'Hands on his hips', one: 'One hand on his hip', neck: 'Loosen his neck', bob: 'Nod to the music' }).map(([k, n]) => strike('Standing about', 'stand-' + k, n, k, false)),
+  take('Standing about', 'knees', 'Hands on his knees', { loop: [1.3, 3], lead: 2.5 }, S => { S.free(); S.dead(); S.G.fatigue.tired = () => 1; }), plays('Standing about', 'call', 'Call for the ball', 'call'), plays('Standing about', 'point', 'Point', 'point')
+];
+const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin it on a finger', palm: 'Palm it', tuck: 'Tuck it under an arm' }).map(([k, n]) => strike('Tricks with the ball', 'trick-' + k, n, k, true));
+// --------------------------------------------------------------- the captured clips, just as they are
+const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal', run: 'Run', walk2: 'Walk 2', jog2: 'Jog 2', idle: 'Stand', idle2: 'Stand, weight on one leg', stance: 'Defensive stance', ready: 'Ready with the ball', holdB: 'Hold the ball', dribA: 'Dribble A', dribB: 'Dribble B', dbA: 'Open dribble A', dbB: 'Open dribble B', dlA: 'Low dribble A', dlB: 'Low dribble B', dbM: 'Dribble on the move', behind: 'Behind the back', cheer1: 'Cheer 1', cheer2: 'Cheer 2', sad: 'Hang his head', fake: 'Fake 1', fake2: 'Fake 2', stretch: 'Stretch', shakearms: 'Shake out his arms', shakeleg: 'Shake out a leg', face: 'Wipe his face', scratch: 'Scratch', dust: 'Dust off his hands', look1: 'Look round 1', look2: 'Look round 2', clap: 'Clap 1', clap2: 'Clap 2', pump: 'Fist pump', arms: 'Raise his arms', wave: 'Wave', deny: 'Shake his head', angry: 'Angry' };
+const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
+const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
+// everything there is, in the order of the list
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...DEFENDING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
+export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
+
+// One performance: the stage, the man on it and his script.
+export class Take {
+  // man: a roster entry. mirror: with his other hand, and to the other side
+  constructor(lib, man, item, mirror = false) {
+    this.item = item; this.left = !!man.left !== !!mirror; this.t = -item.lead; this.ended = false; this.cues = []; this.want = { x: 0, z: 0, face: null, sprint: true }; this.speed = 5; this.clip = null;
+    const pl = { ...man, left: this.left, a: { ...man.a, mid: Math.max(man.a.mid, 75), dunk: true } }, five = l => l.filter(q => q.key !== man.key).slice(0, 4); // a man who can't dunk is shown how it would look
+    const G = this.G = new Game(lib, { solo: true, who: 0, user: true, ret: false, len: 1e9, seed: 1, line: [[pl, ...five(TEAMS[0].roster)], TEAMS[1].roster.filter(q => q.key !== man.key).slice(0, 5)] }), p = this.p = G.p[0];
+    G.acting.r = () => .5; p.rig.phase = 0; p.rig.idleT = 0; p.A.seed = .3; p.A.dv = p.A.dvT = .5; p.sty = { walk2: 0, jog2: 0 }; // no dice: a take is the same every time
+    G.movement.wish = q => q === p ? { ...this.want } : { x: 0, z: 0, face: [p.x, p.z], sprint: false }; const top = G.movement.topSpeed; G.movement.topSpeed = (q, ...a) => q === p && !q.post ? q.act ? 0 : this.speed * (q.bk ? 1.4 : 1) : top.call(G.movement, q, ...a);
+    if (!item.ball) this.lose(); item.play(this);
+  }
+  // which clip the animator is in, and where
+  get note() { const { act } = this.p.rig; return act ? `${act.name} ${act.t.toFixed(2)}` : ''; }
+  // is there a ball to be seen?
+  get seen() { return this.item.ball && !this.hidden && !(this.G.ball.own && this.G.ball.own !== this.p); }
+  // the next frame
+  step() {
+    const { G } = this; this.t += STEP; for (const c of this.cues.splice(0)) if (c.test()) c.go(); else this.cues.push(c); if (this.clip) this.roll(); else G.step(STEP); G.ev.length = 0; if (this.clear) G.flight.nearestHands = () => null;
+    if (this.t > LONGEST) this.ended = true;
+  }
+  // --------------------------------------------------------------- the script
+  when(test, go) { this.cues.push({ test, go }); }
+  after(s, go) { const t = Math.max(0, this.t) + s; this.when(() => this.t >= t - STEP / 2, go); } // seconds from now, or from the first frame if that is still to come
+  over() { this.ended = true; }
+  // over once he has done what he set out to do and s seconds more have gone by
+  lands(s) { const { p } = this; this.when(() => p.act, () => this.when(() => !p.act, () => this.after(s, () => this.over()))); }
+  near(d, go) { this.when(() => this.G.dh(this.p) <= d, go); }
+  // --------------------------------------------------------------- the man
+  at(x, z, yaw = 0) { const { p, G } = this; Object.assign(p, { x, z, yaw, vx: 0, vz: 0 }); if (G.ball.own === p) G.give(p, 'hold'); }
+  // off he goes, already at speed: way is a direction on the court, from a place on it, facing the way he goes or a point
+  run(way, speed, [x, z], face = null) { const { p } = this; this.at(x, z, face ? 0 : Math.atan2(way[0], way[1])); this.speed = speed; Object.assign(this.want, { x: way[0], z: way[1], face }); p.vx = way[0] * speed; p.vz = way[1] * speed; }
+  // at the basket, to be d metres from it half a second after the first frame; x: how far to his side he comes from
+  drive(speed, d, x = 0, drib = true) { const far = d + speed * (.5 + this.item.lead), a = Math.atan2(x, 1.4) * (this.left ? 1 : -1); if (drib) this.drib(); this.run([-Math.sin(a), Math.cos(a)], speed, [Math.sin(a) * far, CT.HZ - Math.cos(a) * far]); }
+  halt() { this.want.x = this.want.z = 0; this.want.face = null; }
+  sty(s) { Object.assign(this.p.sty, s); }
+  // the situation he thinks he is in, as in acting.js, and how he stands and holds the ball in it
+  context(c) { this.G.acting.context = () => c; }
+  pose(base, hold) { const { A } = this.p; A.ctx = this.G.acting.context(this.p, 0, 9); A.since = 0; A.base = base + (this.left && base !== 'idle' ? '~' : ''); if (hold) A.pose = hold; A.baseT = 1e9; }
+  // the game's little movements are not for the man the user plays, so for those nobody plays him
+  free() { this.G.o.user = false; this.G.acting.habits = () => null; this.p.A.next = 1e9; }
+  dead() { const { G } = this; G.phase = 'dead'; G.pt = 1e9; G.next = null; }
+  // --------------------------------------------------------------- the others, whom nobody sees
+  // somebody guarding him, l to his left and f in front of him; he stays with him
+  foe(l, f) { const { G, p } = this, e = G.p[5]; e.off = false; Object.assign(e, { x: p.x + l, z: p.z + f, vx: 0, vz: 0, yaw: Math.PI }); return e; }
+  // somebody with the ball for him to guard, always the same way off
+  holder(l, f) { const { G, p } = this, e = G.p[5]; G.o.solo = true; G.give(e, 'hold'); G.poss = 1; const go = G.movement.step; G.movement.step = (q, dt) => { go.call(G.movement, q, dt); Object.assign(e, { x: p.x + l, z: p.z + f, yaw: Math.PI }); }; }
+  mate(l, f) { const { G, p } = this, q = G.p[1]; Object.assign(q, { x: p.x + l, z: p.z + f, yaw: Math.PI }); return q; }
+  // --------------------------------------------------------------- the ball
+  drib() { this.G.ball.st = 'drib'; this.p.drp = 0; }
+  loose(more) { const b = this.G.ball; Object.assign(b, { st: 'free', own: null, pass: null, shot: null, vx: 0, vy: 0, vz: 0, t: 1, w: 0 }, more); return b; }
+  // out of the game, somewhere ahead of him where it draws his eyes
+  lose() { this.hidden = true; this.loose({ x: 0, y: 1.6, z: FAR }); const { G } = this; G.flight.step = dt => { if (G.ball.own) G.flight.carried(G.ball, G.ball.own, dt); }; }
+  away(l, y, f) { const { p } = this; this.loose({ x: p.x + l, y, z: p.z + f }); }
+  // whatever goes up goes in, and nobody picks it up after
+  scores() { const { G } = this, { aim } = G.shooting; G.shooting.aim = p => aim.call(G.shooting, p, true); G.shooting.chance = () => 1; this.clear = true; }
+  // it comes down to him from the rim: over the spot l to his left and f in front of him after T seconds, just in reach of a man who jumps
+  drop(l, f, T) { const { G, p } = this, y = 2.75 * p.s, x = p.x + l, z = p.z + f; this.hidden = true; this.loose({ x: 0, y: 5, z: CT.HZ - .5 }); G.flight.step = () => { }; this.after(0, () => { delete G.flight.step; this.hidden = false; this.loose({ x: 0, y: 3.35, z: CT.HZ - .42, t: .2 }); const b = G.ball; Object.assign(b, { vx: (x - b.x) / T, vz: (z - b.z) / T, vy: (y - b.y) / T + .5 * GRAVITY * T }); if (this.missed) b.shot = { by: G.p[1], pts: 2, team: 0, hit: true, x, z }; }); }
+  // a real miss, in a game that lets him put it back
+  open() { this.G.o.solo = false; this.missed = true; }
+  lobbed(a, T, at) { const { G, p } = this, b = this.loose({ x: at[0], y: at[1], z: at[2] }); Object.assign(b, { st: 'pass', t: 0, w: 7, last: 0, pass: { from: G.p[1], to: p, T, t: 0, tried: new Set(), y: 3, lob: a, at } }); p.catchT = T + .4; delete G.flight.step; this.hidden = false; }
+  // up for a teammate's lob, thrown from the wing as he takes off
+  lob(style) { const { G, p } = this; G.dunks.start(p, false, style); const a = p.act; a.from = G.p[1]; this.lobbed(a, G.dunks.seconds(a, a.D.meet), [this.left ? -4.2 : 4.2, 1.9, CT.HZ - 5]); }
+  // up for a miss that has just come off the front of the rim
+  miss(style) { const { G, p } = this; G.dunks.start(p, false, style); const a = p.act; G.putbacks.credit = () => { }; a.put = true; this.lobbed(a, G.dunks.seconds(a, a.D.meet), [0, CT.RIM + .2, CT.HZ - .4]); }
+  // --------------------------------------------------------------- a clip by itself
+  raw(name, way) {
+    const { p, G } = this, L = G.L, side = this.left && L.clips[name + '~'] ? name + '~' : name, C = L.clips[side], v = C.stride ? C.stride * p.s * p.rig.leg / C.dur : 0; this.clip = { name: side, C, v, way }; this.at(way[0] * -3, way[1] * -3); if (!v) this.at(0, 0); if (L.ball[side]) this.loose();
+  }
+  roll() {
+    const { p, G, clip: { name, C, v, way } } = this, t = this.t + (C.loop ? this.item.lead : 0); if (!C.loop && this.t >= C.dur - STEP) this.ended = true; G.t += STEP; p.x += way[0] * v * STEP; p.z += way[1] * v * STEP; p.vx = way[0] * v; p.vz = way[1] * v;
+    const at = C.loop ? (t + C.dur) % C.dur : Math.min(Math.max(0, t), C.dur); p.rig.update({ x: p.x, z: p.z, yaw: p.yaw, vf: v * way[1], vl: v * way[0], mode: 'idle', act: { name, t: at, fade: .001 }, lift: 0 }, STEP);
+    if (G.L.ball[name]) { const b = G.L.ballAt(name, at, [0, 0, 0]), r = C.loop ? [0, 0, 0] : G.L.root(name, at, [0, 0, 0]); Object.assign(G.ball, { x: p.x + (b[0] - r[0]) * p.s, y: b[1] * p.s, z: p.z + (b[2] - r[2]) * p.s }); }
+  }
+}
+
+// The frames of a take from its first to its last. look(take) is asked for something to keep of each, and is called during the lead too, so that what trails behind him is already moving.
+// A loop ends where he is most nearly back in the pose he began in.
+export function record(t, look = () => null) {
+  while (t.t < -STEP / 2) { t.step(); if (t.t < -STEP / 2) look(t); } const { loop } = t.item, frames = [look(t)], poses = loop && [pose(t)], most = loop && Math.round(loop[1] / STEP) + 1; while (!t.ended && !(loop && frames.length > most)) { t.step(); frames.push(look(t)); if (loop) poses.push(pose(t)); }
+  if (loop) frames.length = seam(poses, Math.round(loop[0] / STEP)); return frames;
+}
+// where his joints and the ball are, measured from the spot he is on
+function pose({ p, seen, G: { ball: b } }) { const { P } = p.rig, l = Float32Array.from(P); for (let i = 0; i < l.length; i += 3) { l[i] -= p.x; l[i + 2] -= p.z; } return seen ? [...l, b.x - p.x, b.y, b.z - p.z] : l; }
+// the frame from least on that is most like the first, going by two frames in a row, so that he is moving the same way too
+export function seam(poses, least) {
+  const far = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return s; }; let best = poses.length - 1, d = Infinity;
+  for (let k = Math.max(1, least); k < poses.length - 1; k++) { const e = far(poses[k], poses[0]) + far(poses[k + 1], poses[1]); if (e < d - 1e-9) { d = e; best = k; } } return best;
+}
