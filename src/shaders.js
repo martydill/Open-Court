@@ -363,7 +363,14 @@ export const COURT_PARS = `
   L=max(L,ln(r-1.22,w)*step(1.6,p.y)); L=max(L,ln(abs(p.x)-1.22,w)*step(p.y,1.6)*step(1.22,p.y));
   for(int i=0;i<4;i++){float yy=2.13+(i>0?.30:0.)+float(i)*.91-(i>0?.30:0.);L=max(L,(1.-step(.05,abs(p.y-yy)*(i==0?.33:1.)))*step(2.44,abs(p.x))*step(abs(p.x),2.62));}
   return vec2(L,fill(key));}
+ // No two boards lie quite level or are lacquered quite alike. xy: how this one leans, z: how glossy it is, each from -1 to 1. u: a place in the wood picture, which is BOARDS boards wide.
+ // A board is told from the next one along by its shade. Neighbours mix over a pixel's width, and it all fades before the boards get too narrow to draw, or it would flicker.
+ const float BOARDS=60.;
+ vec3 board(float i,float y){float a=6.2832*fract(sin(mod(i,BOARDS)*12.9898)*43758.5453)+26.*textureLod(uWood,vec2((i+.5)/BOARDS,y),4.).g;return vec3(sin(a),cos(a*1.7),sin(a*2.3+1.));}
+ vec3 boards(vec2 u){float x=u.x*BOARDS,i=floor(x),f=x-i-.5,w=fwidth(x);return mix(board(i,u.y),board(i+(f<0.?-1.:1.),u.y),clamp(.5-(.5-abs(f))/max(w,1e-4),0.,.5))*(1.-smoothstep(.3,.75,w));}
 `;
+// The brightest a reflection may be, before it is spread out and after. The lamps in the roof are far brighter: they would show as solid white patches.
+const LAMP = '8.', SHINE = '6.';
 export function patchCourt(m, u) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -382,7 +389,7 @@ export function patchCourt(m, u) {
       vec4 lg=texture2D(uLogo,vec2(-q.x,q.y)/7.2+.5); if(abs(q.y)<3.55&&abs(q.x)<3.55) col=mix(col,lg.rgb*(.75+.3*lum)*.92,lg.a);
             col=mix(col,white,L);
       diffuseColor.rgb=mix(col,vec3(.13),uClay);`)
-      .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; float roughnessFactor=.17+.20*scuff;`)
+      .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; vec3 bd=boards(wuv); scuff=clamp(scuff-.16*bd.z,0.,1.); float roughnessFactor=.17+.20*scuff;`)
       .replace('#include <aomap_fragment>', `
       float occ=1.; float tight=1.; for(int i=0;i<33;i++){if(i>=uBlobN)break;vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc); reflectedLight.indirectDiffuse*=pool; pool*=mix(1.,.07+.93*smoothstep(uSpot.z,uSpot.z*.72,length(vW.xz-uSpot.xy)),uSpot.w); reflectedLight.indirectDiffuse*=mix(1.,.35,uSpot.w); reflectedLight.directDiffuse*=mix(1.,occ,.60)*tight*pool*mix(1.,.76,smoothstep(.34,.66,dot(diffuseColor.rgb,vec3(.30,.55,.15)))); reflectedLight.directSpecular*=.42;
@@ -391,9 +398,11 @@ export function patchCourt(m, u) {
         // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
         // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
         vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
+        // each board leans its own way, which moves what is far above the floor and leaves a shoe where it stands
+        uv+=bd.xy*vec2(.0035,.008)*min(away.x,away.y); far4=texture2D(uSoft,uv);
         float lod=.15+1.5*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); vec3 r=vec3(0.); float wsum=0.;
-        for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;wsum+=w;}
-        r=mix(r,far4.rgb*wsum,smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x));
+        for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(${SHINE}))*w;wsum+=w;}
+        r=mix(r,far4.rgb*wsum,smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x))*(1.+.22*bd.z);
         reflectedLight.indirectSpecular=r/wsum*F*uReflOn*mix(.40,1.,occ*tight); }`);
   };
   return m;
@@ -408,7 +417,7 @@ float coc(float z){return clamp(uAper*(z-uFocus)/max(z,.05),-uMaxC,uMaxC);}
 `;
 // The floor's reflection, spread out: tall and narrow, as lacquered boards spread it. uWay: one step, in shares of the picture. uLod: which of the reflection's smaller copies to read, so that no lamp falls between two steps. Alpha: how near what it shows is, as 1 less its depth (tD) on the first of the two passes.
 export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px,uWay;uniform float uLod,uFirst;
-void main(){vec4 s=vec4(0.);float w=0.;for(int i=-9;i<=9;i++){float x=float(i),k=exp(-x*x*.028)+.10*exp(-x*x*.006);vec2 u=vUv+x*uWay;vec4 c=textureLod(tC,u,uLod);if(uFirst>.5)c.a=1.-texture2D(tD,u).r;s+=vec4(min(c.rgb,vec3(3.4)),c.a)*k;w+=k;}gl_FragColor=s/w;}`;
+void main(){vec4 s=vec4(0.);float w=0.;for(int i=-9;i<=9;i++){float x=float(i),k=exp(-x*x*.028)+.10*exp(-x*x*.006);vec2 u=vUv+x*uWay;vec4 c=textureLod(tC,u,uLod);if(uFirst>.5)c.a=1.-texture2D(tD,u).r;s+=vec4(min(c.rgb,vec3(${LAMP})),c.a)*k;w+=k;}gl_FragColor=s/w;}`;
 // Contact shading: how much of the light around it something close by takes from each spot, worked out from the depths of the finished picture, at half its size. It darkens where men press together, under a chin and between an arm and a chest.
 // Red: the light that is left. Green: how far off this is, so that nothing spreads over an edge. uSpan: a metre at a distance of a metre, in shares of the picture. uTurn: turns the pattern from frame to frame.
 export const SHADE_FRAG = `varying vec2 vUv;uniform sampler2D tD;uniform vec2 px,uSpan;uniform float uTurn;${COC}${BACK}
