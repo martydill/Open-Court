@@ -44,7 +44,9 @@ export class Coaching {
   // pushing, they settle for less and go at the first gap; see also Tactics.plan, where slowing down is
   pushing(t) { return this.calls[t].pace === 'push'; }
   // protecting the paint: who stays by the basket while h has the ball. Whoever's own man is the poorest shooter, leaving out their center, who is there already
-  keeper(h) { const { G } = this, t = 1 - h.team; return this.calls[t].guard !== 'paint' ? null : G.team(t).filter(p => G.man(p) !== h && G.man(p).role !== 4 && !G.mine(p)).reduce((a, p) => !a || G.man(p).a.three < G.man(a).a.three ? p : a, null); }
+  keeper(h) { const { G } = this, t = 1 - h.team; return this.calls[t].guard !== 'paint' ? null : G.team(t).filter(p => G.man(p) !== h && G.man(p).role !== 4 && !G.mine(p)).reduce((a, p) => !a || this.shoots(G.man(p)) < this.shoots(G.man(a)) ? p : a, null); }
+  // how much it matters to stay with him: his three-point shooting, and what was said about him
+  shoots(q) { return q.a.three + 40 * this.G.matchups.on(q); }
   // --------------------------------------------------------------- a play for one man
   // him, while his team has the ball and the play is still on
   target(t) { return this.G.poss === t ? this.named(t) : null; }
@@ -59,7 +61,7 @@ export class Coaching {
   // the man who leaves his own to help guard h. The nearest, unless his man is a shooter, and he stays with it until h gives the ball up
   doubler(h) {
     const { G } = this, t = 1 - h.team, c = this.calls[t]; if (c.guard !== 'star' || c.on !== h.key || G.ball.own !== h || G.out(h) > 9.5) { if (this.trap && this.trap.h.team === h.team) this.trap = null; return null; } if (this.trap && this.trap.h === h) return this.trap.by;
-    const cost = p => { const m = G.man(p); return Math.hypot(p.x - h.x, p.z - h.z) + Math.max(0, m.a.three - 60) * .06; }, by = G.team(t).filter(p => p !== G.guard(h) && !G.mine(p) && !p.off).sort((a, b) => cost(a) - cost(b))[0]; this.trap = { h, by }; return by;
+    const cost = p => { const m = G.man(p); return Math.hypot(p.x - h.x, p.z - h.z) + Math.max(0, this.shoots(m) - 60) * .06; }, by = G.team(t).filter(p => p !== G.guard(h) && !G.mine(p) && !p.off).sort((a, b) => cost(a) - cost(b))[0]; this.trap = { h, by }; return by;
   }
   // --------------------------------------------------------------- the computer's coach
   // after a run against them, or to set up the last shot. He keeps one back for that
@@ -70,7 +72,7 @@ export class Coaching {
   // at a break he looks at the score, and at who is hurting them
   adjust(t) {
     const { G } = this, lead = G.tactics.lead(t), last = G.per >= G.quarters, s = this.star(1 - t), hot = G.o.diff !== 'Rookie' && s.st.pts >= 8 && s.st.pts >= G.score[1 - t] * .4;
-    this.call(t, { pace: last && lead > 5 ? 'slow' : last && lead < -5 ? 'push' : '', guard: hot ? 'star' : last && lead < -5 ? 'press' : '' }); if (last && G.tactics.late) this.call(t, { play: this.star(t).key });
+    this.call(t, { pace: last && lead > 5 ? 'slow' : last && lead < -5 ? 'push' : '', guard: hot ? 'star' : last && lead < -5 ? 'press' : '' }); if (G.o.diff !== 'Rookie') G.matchups.plan(t, hot ? s : null); if (last && G.tactics.late) this.call(t, { play: this.star(t).key });
   }
   // --------------------------------------------------------------- every step
   step() {

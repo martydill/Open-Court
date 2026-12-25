@@ -31,7 +31,7 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 | Shoot; jump on defense | Space or J | X |
 | Pass; switch player on defense | E or K | A |
 | Dribble move; steal on defense | Q or L | B |
-| Call for a screen; post up near the basket | F or I | LB |
+| Call for a screen; post up near the basket; choose how to cover screens on defense | F or I | LB |
 | Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
@@ -58,9 +58,17 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 
 - **Pace**: push the ball, or slow down and wait for a better shot.
 - **Defense**: pressure the ball all over the floor, protect the paint, or double their most dangerous player. Each leaves something else open.
+- **Screens**: what your team does when the man with the ball gets a screen. The Screen button changes it during play while the other team has the ball.
+  - *Drop back*: the big man stays near the basket. It guards against the drive and leaves room for a jump shot.
+  - *Switch*: the two defenders trade men. Nobody is left open, but a guard may end up on a center. If your own player is one of the two, the game tells you whom you have now.
+  - *Hedge*: the big man jumps out at the ball for a moment, and his own man may get open.
+  - *Our style*: the players decide each time, and never trade your own man.
+- **Match-ups**: who guards each opponent, and how closely. *Tight* takes away his shot and makes him easier to drive past, and that defender helps less. *Give room* does the opposite, so it suits somebody who can't shoot. How closely doesn't change how you move your own player. Orders about somebody who sits down wait until he comes back.
 - **Next play for**: the ball goes to him, he is the one you control, and a teammate comes to screen for him. It lasts for one trip down the floor.
 
-The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie.
+The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie. Except on Rookie he also puts a better defender on whoever is hurting his team, guards a shooter tight, and gives room to those who can't shoot.
+
+While you are on defense, the ring on the floor shows the man you are guarding.
 
 **Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, five seconds to throw in, three seconds in the lane, and flagrant and technical fouls.
 

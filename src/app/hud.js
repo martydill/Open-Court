@@ -13,7 +13,7 @@ export class Hud {
   changed(k, v) { if (this.shown[k] === v) return false; this.shown[k] = v; return true; }
   update() {
     const { G, demo, playing: vis } = this.app, solo = !!G.o.solo, c = G.ctrl, own = G.ball.own === c; if (solo) this.practice(G.practice.stats); else this.scoreboard(G); if (demo) return;
-    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && (!c.act || G.fakes.canPass(c)) && !solo && G.phase !== 'ft'); this.put('ib', this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
+    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && (!c.act || G.fakes.canPass(c)) && !solo && G.phase !== 'ft', vis && !solo && G.poss === 1 && G.phase === 'live' && !!(G.ball.own || G.ball.pass)); this.put('ib', this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
   }
   // --------------------------------------------------------------- score and clock
   practice(R) { const { arena } = this.app.stage; this.put('pm', `${R.m}/${R.a}`); this.put('pp', percent(R.m, R.a)); this.put('pt', `${R.tm}/${R.ta}`); this.put('ps', String(R.streak)); const k = 's' + R.streak + '|' + R.m; if (k !== this.board) { this.board = k; arena.clock(String(R.streak), 'STREAK'); } }
@@ -33,11 +33,12 @@ export class Hud {
   // the touch buttons say what they would do now
   buttons(G, c, own, solo) {
     const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = solo ? own ? ['Shoot', 'Spot', 'Move'] : ['Jump', 'Ball', 'Move'] : attack ? ['Shoot', 'Pass', 'Move'] : ['Jump', 'Switch', 'Steal']; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = words[i]; });
-    const post = own && (!!c.post || G.post.can(c)), screen = own && G.phase === 'live' && (post || !solo), called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); if (this.changed('post', post)) $('bR').textContent = post ? 'Post up' : 'Screen'; if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
+    const post = own && (!!c.post || G.post.can(c)), guards = !solo && G.poss === 1 && G.playing && !own, screen = own && G.phase === 'live' && (post || !solo) || guards, called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); this.put('bR', guards ? 'Screens' : post ? 'Post up' : 'Screen'); if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
   }
   energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; const v = G.heat.of(c); this.put('enN', c.name + (v >= HOT ? ', hot' : v <= -HOT ? ', cold' : '')); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
   // looked up again every sixth frame, so it doesn't flicker
-  passTarget(G, on) { if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
+  // without the ball it is the man he has to guard, which a switch or the coach may have changed
+  passTarget(G, on, guards) { if (guards) { this.mate = G.man(G.ctrl); this.app.markers.aim(this.mate); return; } if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
   hint(G, vis) {
     const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? `Free throw ${F.i + 1} of ${F.n}. Hold Shoot` : `Free throw ${Math.min(F.n, F.i + (F.gone ? 0 : 1))} of ${F.n}`; }
     if (vis && G.phase === 'tip') return G.ctrl.act ? '' : 'Press Shoot to jump as the ball comes down';

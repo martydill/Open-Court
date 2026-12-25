@@ -33,6 +33,7 @@ describe('the touch buttons', () => {
   });
   test('are others in practice', () => { const G = game({ user: true, solo: true }), { again } = show(G); assert.deepEqual(words(), ['Shoot', 'Spot', 'Move']); assert.ok(el('bR').hidden); Object.assign(G.ball, { own: null, st: 'free' }); again(); assert.deepEqual(words(), ['Jump', 'Ball', 'Move']); });
   test('the screen button stays lit while somebody is coming to screen', () => { const G = mine(), { again } = show(G); assert.ok(!el('bR').classes.has('dn')); G.controls.press('screen'); assert.ok(G.picks.cur); again(); assert.ok(el('bR').classes.has('dn')); G.picks.clear(); again(); assert.ok(!el('bR').classes.has('dn')); });
+  test('on defense the same button is for screens, and your own man has the ring', () => { const G = mine(), { again, marks } = show(G); assert.equal(text('bR'), 'Screen'); G.give(put(G.p[6], 0, -5), 'drib'); G.ctrl = G.p[1]; again(); assert.equal(text('bR'), 'Screens'); assert.ok(!el('bR').hidden); assert.equal(marks.mate, G.p[6]); G.matchups.assign(0, G.p[8], G.p[1]); again(); assert.equal(marks.mate, G.p[8]); G.phase = 'dead'; again(); assert.equal(marks.mate, null); assert.ok(el('bR').hidden); });
   test('close to the hoop with a man on him it posts up', () => { const G = mine(); put(G.p[0], 0, 9); put(G.p[5], 0, 9.8); show(G); assert.equal(G.post.can(G.p[0]), true); assert.equal(text('bR'), 'Post up'); });
 });
 

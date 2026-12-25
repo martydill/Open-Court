@@ -13,6 +13,6 @@ export class Picks {
     if (P.st === 'set') { const g = G.guard(h); return { x: 0, z: 0, face: [g.x, g.z] }; }
     if (P.st === 'roll') return G.ai.go(p, lx * .9 * (G.dh(p) > 3 ? 1 : .4), hz - d * 1.0, { sprint: true, slow: .5, stop: .3 });
     const r = 7.65, a = Math.atan2(p.x, (hz - p.z) * d), k = clamp(a, -1.1, 1.1); return G.ai.go(p, Math.sin(k) * r, hz - d * Math.cos(k) * r, { sprint: true, slow: .7, stop: .25, face: [h.x, h.z] }); }
-  // the defense answers: sag back, jump out at the ball, or trade men
-  cover(P) { const G = this.G, t = 1 - P.h.team, a = G.guard(P.h), b = G.guard(P.by), u = G.o.user && (a === G.ctrl || b === G.ctrl), pr = G.C[t][2], r = G.rnd(); P.cov = r < .24 + .25 * Math.max(0, pr) ? 'hedge' : !u && r < .56 && b.a.def > 62 ? 'switch' : 'drop'; P.big = b; P.on = a; P.way = G.rnd() < (P.h.a.three - 40) / 60 ? 'over' : 'under'; if (P.cov === 'switch') { const m = G.mm[t], i = a.role, j = b.role; [m[i], m[j]] = [m[j], m[i]]; } }
+  // the defense answers: sag back, jump out at the ball, or trade men. The coach may have said which; if not, they trade only when the user isn't one of them
+  cover(P) { const G = this.G, t = 1 - P.h.team, a = G.guard(P.h), b = G.guard(P.by), u = G.o.user && (a === G.ctrl || b === G.ctrl), pr = G.C[t][2], r = G.rnd(), near = G.matchups.on(P.h); P.cov = G.matchups.screen[t] || (r < .24 + .25 * Math.max(0, pr) ? 'hedge' : !u && r < .56 && b.a.def > 62 ? 'switch' : 'drop'); P.big = b; P.on = a; P.way = G.rnd() < (P.h.a.three - 40) / 60 + near ? 'over' : 'under'; if (P.cov === 'switch') { const m = G.mm[t], i = a.role, j = b.role; [m[i], m[j]] = [m[j], m[i]]; if (u) G.say(`Switch, you have ${G.man(G.ctrl).name}`); } }
 }
