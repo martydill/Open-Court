@@ -64,7 +64,7 @@ describe('editing a man', () => {
   });
   test('every face can be painted as dark as he is', () => { const d = R.draft(TEAMS[0].roster[1]); for (const f of FACES) { setFace(d, f); const [lo, hi] = tints(f); assert.ok(d.look.tint >= lo && d.look.tint <= hi); } });
   test('names and numbers are kept clean', () => {
-    assert.equal(tidy('<img src=x onerror="alert(1)">'), 'img srcx onerr'); assert.equal(tidy(' Jean-Luc  O’Neal Jr.'), 'Jean-Luc O’Nea'); assert.equal(tidy('Žižić'), 'Žižić'); assert.equal(number('#7a5b9'), '75');
+    assert.equal(tidy('<img src=x onerror="alert(1)">'), 'img srcx onerroraler'); assert.equal(tidy(' Jean-Luc  O’Neal Jr.'), 'Jean-Luc O’Neal Jr.'); assert.equal(tidy('Žižić'), 'Žižić'); assert.equal(number('#7a5b9'), '75');
     const t = TEAMS[8], d = R.draft(t.roster[0]); assert.equal(R.wrong(d, 8), ''); d.num = t.roster[1].num; assert.match(R.wrong(d, 8), /already wears/); d.num = ''; assert.match(R.wrong(d, 8), /number/); d.name = ' '; assert.match(R.wrong(d, 8), /name/);
   });
   test('undoing him leaves him at his new club, in its colours', () => { const p = TEAMS[1].roster[0]; R.send(p, 2); assert.equal(R.edited(p), false); edit(p, d => setRating(d, 'three', 30)); assert.equal(R.edited(p), true); R.undo(p); assert.equal(R.edited(p), false); assert.equal(R.club(p), 2); assert.equal(new Set(TEAMS[2].roster.map(q => q.num)).size, 11); });

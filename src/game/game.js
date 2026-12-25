@@ -36,6 +36,7 @@ import { Lane } from './lane.js';
 import { Misconduct } from './misconduct.js';
 import { Heat } from './heat.js';
 import { Coaching } from './coaching.js';
+import { Matchups } from './matchups.js';
 import { JumpBall } from './jumpball.js';
 import { Goaltending } from './goaltending.js';
 import { Flight } from './flight.js';
@@ -56,7 +57,7 @@ export class Game {
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
     this.movement = new Movement(this); this.contact = new Contact(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this);
     this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
-    this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this); this.lane = new Lane(this); this.misconduct = new Misconduct(this); this.heat = new Heat(this);
+    this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.matchups = new Matchups(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this); this.lane = new Lane(this); this.misconduct = new Misconduct(this); this.heat = new Heat(this);
     this.p = []; this.bench.starters.forEach((l, team) => l.forEach((pl, role) => { const p = new Player(this.p.length, team, role, pl, lib, this.rnd); p.st = this.bench.line(pl); this.p.push(p); }));
     this.lane.clear(); this.ctrl = this.p[0]; this.plain(); this.acting = new Acting(this); if (this.o.solo) this.practice.start(this.o.who || 0); else this.tipoff();
   }
@@ -75,14 +76,15 @@ export class Game {
   // mm: for each team, which opposing position each man guards
   guard(h) { const t = 1 - h.team; return this.p[t * 5 + this.mm[t].indexOf(h.role)]; }
   man(p) { return this.p[(1 - p.team) * 5 + this.mm[p.team][p.role]]; }
-  plain() { this.mm = [[0, 1, 2, 3, 4], [0, 1, 2, 3, 4]]; this.picks.clear(); }
+  // everybody back to the man the coach gave him, after any switches
+  plain() { this.mm = [0, 1].map(t => this.matchups.order(t)); this.picks.clear(); }
   // --------------------------------------------------------------- possession
   // live or about to be: players may move. Phases are tip (jump ball), live, made (just scored), inb (throw-in), dead, ft (free throws) and end.
   get playing() { return this.phase === 'live' || this.phase === 'made' || this.phase === 'inb'; }
   tipoff() { if (this.o.tip) { this.jumpBall.start(); return; } this.first = this.rnd() < .5 || this.o.user ? 0 : 1; this.setup(this.first, 'top'); }
   setup(t, where) { // place everyone for a fresh possession
     this.plain(); const d = this.dir(t); this.inbounds.cur = null; for (const p of this.p) { p.halt(); const [sx, so] = SPOTS[p.role]; if (p.team === t) { p.x = sx * d; p.z = d * (CT.HZ - so) - (where === 'top' ? d * 2.2 * (p.role === 0) : 0); } }
-    for (const p of this.p) { if (p.team !== t) { const m = this.p[t * 5 + p.role]; p.x = m.x * .72; p.z = mix(m.z, this.hoop(t), .28); } p.yaw = Math.atan2(-p.x, this.hoop(t) - p.z); if (p.team !== t) p.yaw += Math.PI; }
+    for (const p of this.p) { if (p.team !== t) { const m = this.man(p); p.x = m.x * .72; p.z = mix(m.z, this.hoop(t), .28); } p.yaw = Math.atan2(-p.x, this.hoop(t) - p.z); if (p.team !== t) p.yaw += Math.PI; }
     this.give(this.p[t * 5], 'hold'); this.sc = 24; this.phase = 'live'; this.poss = t; this.ball.shot = null;
   }
   give(p, m = 'hold') {

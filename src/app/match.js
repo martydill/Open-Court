@@ -6,7 +6,7 @@ import { badge, menus } from '../ui.js';
 import { store } from './settings.js';
 import { CoachPanel } from './coachpanel.js';
 import { Guide } from './guide.js';
-const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'ctlp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'ctlp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'ctlp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'ctlp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
     this.app = app; this.busy = false; this.opts = { diff: 'Pro', len: 180 }; // busy: a match-up is loading

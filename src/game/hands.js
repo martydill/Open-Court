@@ -90,7 +90,7 @@ export class Hands {
     const G = this.G, { p, ag, c, s, W, dv } = f; if (ag.clip) f.H = [null, null]; const H = f.H, k = sm(0, .18, ag.t / ag.len) * (1 - sm(.86, 1, ag.t / ag.len));
     if (STANDS[ag.n]) this.standing(f, STANDS[ag.n]);
     else if (ag.n === 'call') { const i = p.A.who && c * (p.A.who.x - p.x) - s * (p.A.who.z - p.z) > 0 ? 1 : 0, g = sign(i); H[i] = { p: W(g * .30, (1.93 + Math.sin(ag.t * 9) * .03) * p.s, .20 + Math.sin(ag.t * 9) * .03), f: dv(0, 1, .12), n: dv(-g * .15, -.1, 1), w: k, pole: [.6, -.2, .1], rate: 9 }; }
-    else if (ag.n === 'point') { const m = G.p[(1 - p.team) * 5 + p.role], dx = m.x - p.x, dz = m.z - p.z, l = hyp(dx, dz) || 1, i = c * dx - s * dz > 0 ? 0 : 1; H[i] = { p: [p.x + dx / l * .62, 1.34 * p.s, p.z + dz / l * .62], f: [dx / l, .05, dz / l], n: dv(0, -1, .1), w: k, pole: [.5, -.5, -.1], rate: 8 }; }
+    else if (ag.n === 'point') { const m = G.man(p), dx = m.x - p.x, dz = m.z - p.z, l = hyp(dx, dz) || 1, i = c * dx - s * dz > 0 ? 0 : 1; H[i] = { p: [p.x + dx / l * .62, 1.34 * p.s, p.z + dz / l * .62], f: [dx / l, .05, dz / l], n: dv(0, -1, .1), w: k, pole: [.5, -.5, -.1], rate: 8 }; }
   }
   // arms folded, behind him, on his hips: see animation/idles.js
   standing({ p, ag, H, GR }, S) {
