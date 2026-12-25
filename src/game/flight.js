@@ -28,7 +28,7 @@ export class Flight {
   inAction(b, p, dt, at) {
     const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); if (b.py == null) return;
     if (a.name === 'layup') { const k = 1 - sm(a.t0, a.t0 + .16, a.t); if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt * 2, k * .8); b.y = mix(b.y, b.py, k * .8); b.z = mix(b.z, b.pz + p.vz * dt * 2, k * .8); } }
-    else { const k = 1 - sm(0, .13, a.t); if (k > 0) { b.x = mix(b.x, b.px, k * .85); b.y = mix(b.y, b.py, k * .85); b.z = mix(b.z, b.pz, k * .85); } }
+    else { const k = 1 - sm(0, a.post ? .26 : .13, a.t); if (k > 0) { b.x = mix(b.x, b.px, k * .85); b.y = mix(b.y, b.py, k * .85); b.z = mix(b.z, b.pz, k * .85); } }
   }
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {

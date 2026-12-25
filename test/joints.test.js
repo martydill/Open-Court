@@ -35,6 +35,12 @@ describe('joints', () => {
     for (const x of [-1.5, 0, 1.5]) for (const kind of [null, { k: 'euro', side: 1, fr: null }, { k: 'float', side: 1, fr: null }]) { const [G, p] = attack(3.6, x); p.vz = 4; G.shooting.layup(p, kind); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `${kind ? kind.k : 'layup'} at ${a.t.toFixed(2)}`); }); }
     const [G, p] = attack(6); G.shooting.shoot(p); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `jump shot at ${a.t.toFixed(2)}`); });
   });
+  test('nor in the post: backing in, a hook with either hand, or a drop step', () => {
+    for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) for (const end of ['hook', 'drop']) {
+      const [G, p] = attack(3.2, x); G.rnd = () => .99; p.pl = { ...p.pl, left }; put(G.p[5], x * .8, HOOP - 2.5); assert.ok(G.post.start(p)); p.post.wait = 9; let n = 0; const tag = () => `${end}${left ? ' left' : ''} from ${x} after ${(n++ * DT).toFixed(2)}`; until(G, () => n > 45, 2, () => sound(p, tag())); assert.ok(p.post);
+      if (end === 'hook') { G.shooting.shoot(p); p.act.kind = 'hook'; const a = p.act; until(G, () => p.act !== a, 3, () => { if (p.act === a) sound(p, tag()); }); } else { G.post.drop(p, x > 0 ? -1 : 1); until(G, () => !p.sp, 2, () => sound(p, tag())); }
+    }
+  });
   test('nor, all but a few blended frames, anywhere in a game', () => {
     const G = game({ seed: 3, len: 60 }); let n = 0, bad = 0; for (let i = 0; i < 3000; i++) { G.step(DT); for (const p of G.p) for (const j of joints(p)) { n++; if (j.side > 22 || j.knee > 140) bad++; assert.ok(j.elbow < FOLD * DEG + 1 && j.wrist < 78, `player ${p.id} at ${G.t.toFixed(2)}: elbow ${j.elbow.toFixed(0)}, wrist ${j.wrist.toFixed(0)}`); } } assert.ok(bad / n < .01, `${(bad / n * 100).toFixed(1)}% of legs`);
   });

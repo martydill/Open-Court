@@ -32,7 +32,7 @@ export class Hud {
   // the touch buttons say what they would do now
   buttons(G, c, own, solo) {
     const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && !(h && h.team), words = solo ? own ? ['Shoot', 'Spot', 'Move'] : ['Jump', 'Ball', 'Move'] : attack ? ['Shoot', 'Pass', 'Move'] : ['Jump', 'Switch', 'Steal']; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = words[i]; });
-    const screen = !solo && own && G.phase === 'live', called = !!(G.picks.cur && G.picks.cur.h === c); if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
+    const post = own && (!!c.post || G.post.can(c)), screen = own && G.phase === 'live' && (post || !solo), called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); if (this.changed('post', post)) $('bR').textContent = post ? 'Post up' : 'Screen'; if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
   }
   energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; this.put('enN', c.name); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
   // looked up again every sixth frame, so it doesn't flicker

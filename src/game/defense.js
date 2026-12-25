@@ -28,7 +28,7 @@ export class Defense {
   }
   stealOdds(p, h) {
     const G = this.G, b = G.ball; let c = (b.st === 'hold' ? .08 : .16) * (p.a.def / h.a.han) * 1.05 * (p.team ? G.D.def : 1); for (const m of [h.cr && MOVES[h.cr.k || 'cross'], h.sp && MOVES.spin, h.bk && MOVES.stepback]) if (m) c = c * m.steal[0] + m.steal[1]; c *= 1 + .4 * G.fatigue.tired(h); if (b.st === 'drib' && b.y < .62) c += .08; if (G.mine(p)) c *= 1.7;
-    if (Math.cos(wrap(Math.atan2(p.x - h.x, p.z - h.z) - h.yaw)) < -.3) c *= .8; return c; // from behind is harder
+    if (Math.cos(wrap(Math.atan2(p.x - h.x, p.z - h.z) - h.yaw)) < -.3) c *= h.post ? .45 : .8; return c; // from behind is harder
   }
   strip(p, h) { const G = this.G, b = G.ball, an = Math.atan2(p.x - b.x, p.z - b.z); p.st.stl++; b.st = 'free'; b.own = null; b.shot = null; b.t = 0; b.last = p.team; b.steal = p; b.vx = Math.sin(an) * 1.6 + p.vx * .8; b.vz = Math.cos(an) * 1.6 + p.vz * .8; b.vy = 1.4; h.stun = .5; G.emit('steal', { by: p.id }); G.say(`${p.name} with the steal`, p.team ? '' : 'big'); }
   // --------------------------------------------------------------- where to be: the first of these that applies. h: who has the ball
@@ -47,9 +47,9 @@ export class Defense {
     if (p.rx == null) p.rx = (.10 + G.rnd() * .26 / sk) * (1.55 - p.a.iq / 140); p.rx -= G.dt; const lead = (a.rel - a.t) / a.rate; if (p.rx < 0 && d < 1.75 && lead < .30 && lead > .02 && !a.fake && !G.mine(p) && G.rnd() < 18 * G.dt * sk) this.jump(p);
     return G.ai.go(p, h.x + (0 - h.x) / hd * .95, h.z + (hz - h.z) / hd * .95, { sprint: G.rnd() < .5, slow: .5, face: [h.x, h.z] });
   }
-  // told to double the man with the ball: he comes at him from the side his own man is on
+  // told to double the man with the ball, or helping on one posting up: he comes at him from the side his own man is on
   double(p, { h, man, hz, sk }) {
-    const G = this.G, b = G.ball; if (G.phase !== 'live' || G.coaching.doubler(h) !== p) return null; const x = -h.x, z = hz - h.z, l = hyp(x, z) || 1, ux = x / l, uz = z / l, s = (man.x - h.x) * uz - (man.z - h.z) * ux < 0 ? -1 : 1;
+    const G = this.G, b = G.ball; if (G.phase !== 'live' || G.coaching.doubler(h) !== p && G.post.helper(h) !== p) return null; const x = -h.x, z = hz - h.z, l = hyp(x, z) || 1, ux = x / l, uz = z / l, s = (man.x - h.x) * uz - (man.z - h.z) * ux < 0 ? -1 : 1;
     if (b.st === 'drib' && G.rnd() < .085 * G.dt * sk && hyp(p.x - b.x, p.z - b.z) < 1.1) this.reach(p); return G.ai.go(p, h.x + ux * .45 + uz * s * .85, h.z + uz * .45 - ux * s * .85, { sprint: hyp(p.x - h.x, p.z - h.z) > 2, slow: .6, stop: .08, face: [h.x, h.z] });
   }
   // he guards the screener: step out at the ball handler, or drop back
@@ -82,7 +82,7 @@ export class Defense {
   stayWith(p, { h, man, on, md, hz, sk }) {
     const G = this.G, b = G.ball, t = p.team, arc = G.tactics.guardArc(t) && md > 6.4, safe = G.tactics.late && G.tactics.lead(t) > 0 ? .3 : 1, k = on ? -.02 : .1, lx = man.vx * k, lz = man.vz * k; let x, z;
     if (on) {
-      const pr = G.C[t][2], gap = md > 9.6 ? 3.0 - 1.5 * Math.max(0, pr) : (md > 7.6 ? 1.45 : 1.12) * (1 - .08 * pr) * (arc ? .8 : 1); x = man.x + lx + (0 - man.x) / (md || 1) * gap; z = man.z + lz + (hz - man.z) / (md || 1) * gap; if (G.out(man) > (pr > .8 ? 30 : pr > .4 ? 17 : 12)) { const k = 10.2 / md; x = man.x * k; z = hz - (hz - man.z) * k; }
+      const pr = G.C[t][2], gap = h.post ? .60 : md > 9.6 ? 3.0 - 1.5 * Math.max(0, pr) : (md > 7.6 ? 1.45 : 1.12) * (1 - .08 * pr) * (arc ? .8 : 1); x = man.x + lx + (0 - man.x) / (md || 1) * gap; z = man.z + lz + (hz - man.z) / (md || 1) * gap; if (G.out(man) > (pr > .8 ? 30 : pr > .4 ? 17 : 12)) { const k = 10.2 / md; x = man.x * k; z = hz - (hz - man.z) * k; }
       if (md < 9 && !G.mine(p) && b.st === 'drib' && G.rnd() < .085 * (1 + .55 * pr) * G.dt * sk * safe * (h.cr ? 4 : 1) && hyp(p.x - b.x, p.z - b.z) < 1.1) this.reach(p);
     } else { const bs = hyp(man.x - h.x, man.z - h.z), sag = clamp(.16 + (bs - 4) * .045, .12, .42) * (md > 5 ? 1 : .8) * (arc ? .5 : 1); x = man.x + lx + (0 - man.x) * sag + (h.x - man.x) * .07; z = man.z + lz + (hz - man.z) * sag + (h.z - man.z) * .05; }
     const far = hyp(x - p.x, z - p.z); return G.ai.go(p, x, z, { sprint: far > 1.5, slow: .8, stop: .14, face: far < 3 ? (on ? [h.x, h.z] : [mix(man.x, b.x, .55), mix(man.z, b.z, .55)]) : null });
