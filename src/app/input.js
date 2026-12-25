@@ -1,11 +1,12 @@
 // Touch stick and buttons, keyboard, mouse and gamepad.
 import { $ } from '../dom.js';
 import { hyp } from '../math.js';
-const KEYS = { Space: 'shoot', KeyJ: 'shoot', KeyK: 'pass', KeyE: 'pass', KeyL: 'move', KeyQ: 'move', KeyI: 'screen', KeyF: 'screen' }, PAD = [[2, 'shoot'], [0, 'pass'], [1, 'move'], [4, 'screen'], [9, 'pause'], [3, 'camera'], [8, 'timeout']], BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen']];
+import { KEYS, PAD, PLAY, gamepad } from './bindings.js';
+const playKey = code => PLAY.find(n => KEYS[n].includes(code)), BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen']];
 const REACH = 46, RUN = 1.12; // pixels from the middle of the stick to its edge, and how far past it counts as running
 const capture = (e, id) => { try { e.setPointerCapture(id); } catch (x) { } };
 export class Input {
-  constructor(app, canvas) { this.app = app; this.canvas = canvas; this.keys = new Set(); this.pad = {}; this.stick = { id: null, x: 0, y: 0, ox: 0, oy: 0, t: 0, mv: 0 }; this.look = { id: null, x: 0, y: 0, mv: 0 }; this.listenKeys(); this.listenButtons(); this.listenCanvas(); } // stick and look: the finger on each, where it went down and how far it has moved
+  constructor(app, canvas) { this.app = app; this.canvas = canvas; this.keys = new Set(); this.pad = {}; this.last = null; this.stick = { id: null, x: 0, y: 0, ox: 0, oy: 0, t: 0, mv: 0 }; this.look = { id: null, x: 0, y: 0, mv: 0 }; this.listenKeys(); this.listenButtons(); this.listenCanvas(); } // last: what he played with last, as in guide.js. stick and look: the finger on each, where it went down and how far it has moved
   get controls() { return this.app.G.controls; }
   clear() { this.controls.release('shoot'); this.keys.clear(); }
   // the first press of anything skips what is showing
@@ -16,24 +17,24 @@ export class Input {
     let v = this.touch(); v = this.arrows() || v; v = this.gamepad(v); const l = Math.max(1, hyp(v.x, v.y)), x = v.x / l, y = v.y / l, { yaw } = this.app.director.at, s = Math.sin(yaw), c = Math.cos(yaw); Object.assign(this.controls.stick, { x: s * y - c * x, z: c * y + s * x, sprint: v.run });
   }
   touch() { const { id, x, y } = this.stick; return id == null ? { x: 0, y: 0, run: false } : { x, y, run: hyp(x, y) > RUN }; }
-  arrows() { const k = (...a) => a.some(c => this.keys.has(c)) ? 1 : 0, x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'); if (!x && !y) return null; const l = hyp(x, y); return { x: x / l, y: y / l, run: !!k('ShiftLeft', 'ShiftRight') }; }
+  arrows() { const k = n => KEYS[n].some(c => this.keys.has(c)) ? 1 : 0, x = k('right') - k('left'), y = k('up') - k('down'); if (!x && !y) return null; const l = hyp(x, y); return { x: x / l, y: y / l, run: !!k('sprint') }; }
   gamepad(v) {
-    const g = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; if (!g) return v; const x = g.axes[0] || 0, y = -(g.axes[1] || 0), rx = g.axes[2] || 0, ry = g.axes[3] || 0, down = i => !!(g.buttons[i] && g.buttons[i].value > .4); if (hyp(x, y) > .18) v = { x, y, run: v.run }; if (down(7) || down(5)) v = { ...v, run: true }; if (hyp(rx, ry) > .2) this.app.director.orbit(rx * 7, ry * 7);
-    for (const [i, n] of PAD) { const d = down(i); if (d === !!this.pad[i]) continue; this.pad[i] = d; if (n === 'pause') { if (d) this.app.match.pause(); } else if (n === 'camera') { if (d) this.app.director.angles.next(); } else if (n === 'timeout') { if (d) this.timeout(); } else if (d) this.act(n); else this.controls.release(n); } return v;
+    const g = gamepad(); if (!g) return v; const x = g.axes[0] || 0, y = -(g.axes[1] || 0), rx = g.axes[2] || 0, ry = g.axes[3] || 0, down = i => !!(g.buttons[i] && g.buttons[i].value > .4); if (hyp(x, y) > .18) { v = { x, y, run: v.run }; this.last = 'pad'; } if (PAD.sprint.some(down)) v = { ...v, run: true }; if (hyp(rx, ry) > .2) this.app.director.orbit(rx * 7, ry * 7);
+    for (const n of [...PLAY, 'pause', 'camera', 'timeout']) { const d = PAD[n].some(down); if (d === !!this.pad[n]) continue; this.pad[n] = d; this.last = 'pad'; if (n === 'pause') { if (d) this.app.match.pause(); } else if (n === 'camera') { if (d) this.app.director.angles.next(); } else if (n === 'timeout') { if (d) this.timeout(); } else if (d) this.act(n); else this.controls.release(n); } return v;
   }
   // --------------------------------------------------------------- keyboard and buttons
-  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); if (KEYS[e.code]) this.controls.release(KEYS[e.code]); }); addEventListener('blur', () => this.clear()); }
+  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (n) this.controls.release(n); }); addEventListener('blur', () => this.clear()); }
   keyDown(e) {
-    const { app } = this, { mode, match } = app; if (mode === 'intro') { if (!e.repeat) app.intro.end(); e.preventDefault(); return; } if (mode !== 'play') { if (e.code === 'Escape' && mode === 'pause') match.resume(); return; }
-    if (e.code === 'Escape' || e.code === 'KeyP') { match.pause(); return; } if (e.code === 'KeyC' && !e.repeat) { app.director.angles.next(); return; } if (e.code === 'KeyT' && !e.repeat) { this.timeout(); return; } if (/^Arrow|^Space$/.test(e.code)) e.preventDefault(); this.keys.add(e.code); if (!e.repeat && KEYS[e.code]) this.act(KEYS[e.code]);
+    const { app } = this, { mode, match } = app; if (mode === 'intro') { if (!e.repeat) app.intro.end(); e.preventDefault(); return; } if (mode !== 'play') { if (e.code === 'Escape') { if (match.guide.from) match.guide.close(); else if (mode === 'pause') match.resume(); } return; } const n = playKey(e.code), is = k => KEYS[k].includes(e.code); this.last = 'keys';
+    if (is('pause')) { match.pause(); return; } if (is('camera') && !e.repeat) { app.director.angles.next(); return; } if (is('timeout') && !e.repeat) { this.timeout(); return; } if (/^Arrow|^Space$/.test(e.code)) e.preventDefault(); this.keys.add(e.code); if (!e.repeat && n) this.act(n);
   }
-  listenButtons() { for (const [id, n] of BUTTONS) { const b = $(id), up = () => { b.classList.remove('dn'); this.controls.release(n); }; b.addEventListener('pointerdown', e => { e.preventDefault(); capture(b, e.pointerId); b.classList.add('dn'); this.act(n); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); } }
+  listenButtons() { for (const [id, n] of BUTTONS) { const b = $(id), up = () => { b.classList.remove('dn'); this.controls.release(n); }; b.addEventListener('pointerdown', e => { e.preventDefault(); capture(b, e.pointerId); b.classList.add('dn'); this.last = 'touch'; this.act(n); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); } }
   // --------------------------------------------------------------- the picture itself: the left side is a stick, the rest turns the camera, and a tap passes
   listenCanvas() {
     const c = this.canvas; c.addEventListener('pointerdown', e => this.fingerDown(e)); c.addEventListener('pointermove', e => this.fingerMove(e)); for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => this.fingerUp(e)); c.addEventListener('wheel', e => { if (this.app.mode !== 'play') return; e.preventDefault(); this.app.director.angles.zoomBy(Math.exp(e.deltaY * .0008)); }, { passive: false });
   }
   fingerDown(e) {
-    const { stick, look } = this, mouse = e.pointerType === 'mouse', at = { id: e.pointerId, mv: 0 }; if (this.app.skip() || this.app.mode !== 'play') return; if (!mouse) document.body.classList.add('touch'); stick.t = performance.now();
+    const { stick, look } = this, mouse = e.pointerType === 'mouse', at = { id: e.pointerId, mv: 0 }; if (this.app.skip() || this.app.mode !== 'play') return; if (!mouse) { document.body.classList.add('touch'); this.last = 'touch'; } stick.t = performance.now();
     if (!mouse && stick.id == null && e.clientX < innerWidth * .62) { capture(this.canvas, e.pointerId); Object.assign(stick, at, { ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); $('stick').classList.add('on'); this.drawStick(); } else if (mouse || look.id == null) { capture(this.canvas, e.pointerId); Object.assign(look, at, { x: e.clientX, y: e.clientY }); }
   }
   fingerMove(e) {

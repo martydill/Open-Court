@@ -23,6 +23,21 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 
 **Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
 
+**Controls**, on the main menu and the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
+
+| | Keyboard | Gamepad |
+| --- | --- | --- |
+| Run, sprint | W A S D or the arrow keys, Shift | Left stick, RT or RB |
+| Shoot; jump on defense | Space or J | X |
+| Pass; switch player on defense | E or K | A |
+| Dribble move; steal on defense | Q or L | B |
+| Call for a screen; post up near the basket | F or I | LB |
+| Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
+| Timeout | T | View or Back |
+| Pause | Esc or P | Menu or Start |
+
+On a touch screen, drag on the left to run and on the right to turn the camera, and tap a teammate to pass to him. The buttons say what they would do at that moment.
+
 **With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
 
 **Close to the basket** with a defender on you, the Screen button (F, or the left bumper) turns into Post up. Your player turns his back and leans on his man: push toward the hoop to back him down, which a big player does to a small one far more easily than the other way round. From there Shoot is a hook shot, or a turnaround if you pull the stick away from the hoop; Move is a drop step past him, to the side you push; and a tap of Shoot is a fake, with a second press to step through if he jumps. Press Post up again, or sprint, to get out of it. The computer throws the ball in to its big men when they have the better of their defender, and may send a second man at whoever is posting up, which leaves somebody open.
@@ -104,6 +119,7 @@ Asset paths in the code are relative to `index.html`, not to the module that loa
 Both halves of the code are built the same way: a small coordinator, and parts that each own their own state and are reached through it.
 
 - `Game` in `src/game/game.js` keeps the clock, the score and the phases of play. The parts it is made of (`passing`, `shooting`, `defense`, `flight` and so on) each have a file of the same name; for example `G.fouls.pending` lives in `fouls.js`. Nothing in `src/game/` touches the page or three.js. It reports what happened as events in `G.ev`.
+- Keys and gamepad buttons are listed in `src/app/bindings.js`. The controls page is drawn from that list and from the lines in `guide.js`, so a new button or move needs a line there.
 - `App` in `src/app/app.js` owns the game being shown and the parts that show it, and `step()` runs one frame. `reactions.js` turns the game's events into sounds, captions and replays.
 
 - `Picture` in `src/render/picture.js` draws a frame, and `quality.js` says at what size. With Ultra on, `steady.js` shifts the camera a fraction of a pixel each frame and blends the result into the last picture. To find where each thing was, it needs to know how far it has moved: `motion.js` works that out for the players, hair, coaches, benches and ball, and the camera's own movement covers the rest. Anything new that moves by itself and isn't added there will look a little softer. `smear.js` uses the same movement for motion blur.
