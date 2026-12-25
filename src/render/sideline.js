@@ -1,17 +1,19 @@
-// Everybody sitting on the two benches: the men who aren't on the floor, two assistant coaches a side, and what they hold.
+// Everybody sitting on the two benches: the men who aren't on the floor, two assistant coaches and three of the staff a side, and what they hold.
 // Who sits follows the game's own rosters, so the man who has just come off is the man you see with a towel round his neck.
 import * as THREE from 'three';
 import { Face } from '../animation/face.js';
 import { Sitter } from '../animation/sitting.js';
 import { Reserve } from '../animation/reserve.js';
 import { makeSuit } from '../characters/bench.js';
+import { LOOKS, MODEL, polo } from '../characters/uniform.js';
 import { bottle, cap, CHAIRS } from '../venue/chairs.js';
+import { HELPERS } from '../venue/courtside.js';
 import { FaceCache } from './faces.js';
 import { TEAMS, lin } from '../game/league.js';
 import { FRAMES } from '../broadcast/recorder.js';
 import { json, tex } from '../assets.js';
 import { dice } from '../math.js';
-const ORDER = [2, 3, 4, 6, 7, 5, 8, 9, 10], NEAR = 5, FAR = 9; // ORDER: which chairs fill first; the two nearest half-way belong to the assistants. NEAR, FAR: metres, at a 45 degree lens, within which a man is drawn in full detail and beyond which in the least
+const ORDER = [2, 3, 4, 6, 7, 5, 8, 9, 10], LAST = [9, 8, 10], NEAR = 5, FAR = 9; // ORDER: which chairs fill first; the two nearest half-way belong to the assistants. LAST: those the staff take, unless there are players enough for them. NEAR, FAR: metres, at a 45 degree lens, within which a man is drawn in full detail and beyond which in the least
 class SeatFace extends Face { target() { return this.p.mind.look; } }
 export class Sideline {
   constructor(app, make, phone) {
@@ -25,16 +27,16 @@ export class Sideline {
   half(t) { return t === this.app.host ? 0 : 1; }
   chair(t, i) { return this.app.stage.arena.bench.seats[this.half(t) * CHAIRS + i]; }
   // --------------------------------------------------------------- who sits where
-  // assistants are borrowed from the other clubs' coaches, so no two on a bench look alike
+  // assistants are borrowed from the other clubs' coaches, so no two on a bench look alike. The trainers beyond the players wear the club's polo; on a phone there are people from the crowd in their place, see venue/courtside.js
   async hire(lib, teams) {
-    for (const c of this.staff.splice(0)) { c.suit.dispose(); this.app.stage.scene.remove(c.held); } const job = this.job = {}, list = []; for (const t of [0, 1]) { const r = dice(teams[t].id * 97 + 11), used = new Set([teams[t].coach.model]); for (let i = 0; i < (this.phone ? 1 : 2); i++) { let c; for (let n = 0; n < 40; n++) { c = TEAMS[Math.floor(r() * TEAMS.length)].coach; if (!used.has(c.model)) break; } used.add(c.model); list.push([t, i, c]); } }
-    await Promise.all(list.map(async ([t, i, c]) => { try { const suit = await makeSuit(this.app.stage.scene, lib, c, json, tex, this.zc); if (this.job !== job) { suit.dispose(); return; } const mind = new Reserve(t, true), rig = suit.fit(new Sitter(suit.bones, 1, null, this.chair(t, i))); this.staff.push({ t, i, suit, mind, rig, held: this.prop('board') }); } catch (e) { console.warn(e); } })); this.G = null;
+    for (const c of this.staff.splice(0)) { c.suit.dispose(); this.app.stage.scene.remove(c.held); } const now = this.job = {}, list = []; for (const t of [0, 1]) { const r = dice(teams[t].id * 97 + 11), used = new Set([teams[t].coach.model]); for (let i = 0; i < (this.phone ? 1 : 2); i++) { let c; for (let n = 0; n < 40; n++) { c = TEAMS[Math.floor(r() * TEAMS.length)].coach; if (!used.has(c.model)) break; } used.add(c.model); list.push([t, i, c]); } if (!this.phone) for (const [k, i] of LAST.entries()) { const [head, tone] = LOOKS[Math.floor(r() * 3) + k * 3]; list.push([t, i, { model: MODEL, head, wear: polo(teams[t], tone, 512) }, 'staff']); } }
+    await Promise.all(list.map(async ([t, i, c, job = true]) => { try { const suit = await makeSuit(this.app.stage.scene, lib, c, json, tex, this.zc); if (this.job !== now) { suit.dispose(); return; } const mind = new Reserve(t, job), rig = suit.fit(new Sitter(suit.bones, 1, null, this.chair(t, i))); this.staff.push({ t, i, suit, mind, rig, held: this.prop('board') }); } catch (e) { console.warn(e); } })); this.G = null;
   }
   // somebody has gone in or come out: he takes the chair of the man who went in
   seat(G) {
     const fresh = G !== this.G; if (fresh) { this.G = G; for (const c of this.crew) c.pl = null; } const sits = [0, 1].map(t => G.bench.pool[t].filter(pl => !G.bench.on(pl)).slice(0, this.max)); for (const c of this.crew) if (c.pl && !sits[c.t].includes(c.pl)) c.pl = null;
     for (const t of [0, 1]) for (const pl of sits[t]) if (!this.crew.some(c => c.pl === pl)) { const taken = new Set(this.crew.filter(c => c.pl && c.t === t).map(c => c.i)), i = ORDER.find(i => !taken.has(i)), c = this.crew.find(c => !c.pl) || this.enlist(); this.place(c, t, i, pl, G, fresh); }
-    this.free = [0, 1].map(t => { const e = new Set(Array.from({ length: CHAIRS }, (_, i) => i)); for (const c of this.crew) if (c.pl && c.t === t) e.delete(c.i); for (const c of this.staff) if (c.t === t) e.delete(c.i); this.app.stage.arena.bench.leave(this.half(t), e); return e; }); this.who = this.stamp(G);
+    for (const c of this.staff) c.off = c.mind.coach === 'staff' && ORDER.indexOf(c.i) < sits[c.t].length; this.free = [0, 1].map(t => { const e = new Set(Array.from({ length: CHAIRS }, (_, i) => i)); if (this.phone) for (const i of HELPERS) e.delete(i); for (const c of this.crew) if (c.pl && c.t === t) e.delete(c.i); for (const c of this.staff) if (c.t === t && !c.off) e.delete(c.i); this.app.stage.arena.bench.leave(this.half(t), e); return e; }); this.who = this.stamp(G);
   }
   stamp(G) { return G.p.map(p => p.key).join() + this.staff.length; }
   enlist() { const S = this.make(this.faces.get, true), c = { S, pl: null, t: 0, i: 0, mind: new Reserve(0), rig: null, face: null, man: null, held: this.prop('bottle'), tape: null, past: null, ready: false }; this.crew.push(c); return c; }
@@ -43,7 +45,7 @@ export class Sideline {
     c.wear = { top: came ? false : r() < .82, long: r() < .45, cloth: came || r() < .34, length: 1.16 + r() * .10 }; c.man = { rig: c.rig, mind: c.mind, act: null, vx: 0, vz: 0, stun: 0, pl, s: pl.s, team: t, en, wet: .1, emo: null, A: {} }; c.face = new SeatFace(c.man, pl.look.mood); this.dressSoon(c);
   }
   // the people in the chairs next to one
-  beside(t, i) { return [...this.crew, ...this.staff].filter(q => (q.suit || q.pl) && q.t === t && Math.abs(q.i - i) === 1); }
+  beside(t, i) { return [...this.crew, ...this.staff].filter(q => (q.suit ? !q.off : q.pl) && q.t === t && Math.abs(q.i - i) === 1); }
   dressSoon(c) { if (!this.queue.includes(c)) this.queue.push(c); }
   dressAll() { for (const c of this.crew) if (c.pl) this.dressSoon(c); }
   // one man a frame, as on the floor
@@ -53,9 +55,9 @@ export class Sideline {
   show(on) { this.on = on; if (on) return; for (const m of this.meshes()) m.visible = false; }
   sync(G, dt) {
     const open = !this.app.stage.inGym && !G.o.solo && this.app.mode !== 'office'; this.show(open); if (!open) return; if (G !== this.G || this.who !== this.stamp(G)) this.seat(G); if (this.queue.length) this.dressNext();
-    const b = G.ball, ball = [b.x, Math.min(3.4, b.y), b.z], calm = this.app.demo, by = !b.own && b.shot && b.t < 1.3 ? b.shot : null, head = (t, i) => { const o = this.crew.find(c => c.pl && c.t === t && c.i === i) || this.staff.find(c => c.t === t && c.i === i); return o && o.rig.up < .1 ? o.rig.bone('Head', [0, 0, 0]).map((v, k) => k === 1 ? v + .1 : v) : null; };
+    const b = G.ball, ball = [b.x, Math.min(3.4, b.y), b.z], calm = this.app.demo, by = !b.own && b.shot && b.t < 1.3 ? b.shot : null, head = (t, i) => { const o = this.crew.find(c => c.pl && c.t === t && c.i === i) || this.staff.find(c => !c.off && c.t === t && c.i === i); return o && o.rig.up < .1 ? o.rig.bone('Head', [0, 0, 0]).map((v, k) => k === 1 ? v + .1 : v) : null; };
     for (const c of [...this.crew, ...this.staff]) {
-      c.past = null; if (!c.suit && !c.pl) continue; const e = this.chair(c.t, c.i).e, l = c.i + e, r = c.i - e; // facing the floor, his left is towards the end with the higher z
+      c.past = null; if (c.suit ? c.off : !c.pl) continue; const e = this.chair(c.t, c.i).e, l = c.i + e, r = c.i - e; // facing the floor, his left is towards the end with the higher z
       const empty = i => i >= 0 && i < CHAIRS && this.free[c.t].has(i), three = !!(by && by.pts === 3 && by.by && by.by.team === c.t); if (c.pl) { const en = G.bench.energy(c.pl); c.mind.en = c.man.en = en; } if (!(dt > 0) && c.rig.ran) continue; c.rig.ran = true;
       const m = c.mind.think(dt, { ball, faces: [head(c.t, l), head(c.t, r)], next: [empty(l), empty(r)], near: this.beside(c.t, c.i).map(q => q.mind.post), shot: three, calm }); c.rig.settle(m.post, m.lead, m.sec); c.rig.pose(m.doing, dt || 1 / 60);
       if (c.pl) { c.man.A.g = m.glad ? { n: 'clap', t: 0 } : m.low ? { n: 'deny', t: 0 } : null; c.face.update({ ball: b, phase: 'dead', o: G.o, p: G.p, wet: G.wet || (G.wet = {}) }, dt); c.S.wet.value = c.man.wet; }
@@ -64,7 +66,7 @@ export class Sideline {
   // put the poses on the models, for whoever can be seen. camera: three's own; focus: what the lamps' shadows follow
   view(camera, fov, dt, frustum) {
     if (!this.on) return; this.odd ^= 1; for (const c of this.crew) { const { S } = c, W = S.warmups.group; if (!c.pl || !c.ready) { S.mesh.visible = S.hair.visible = S.lash.visible = S.band.visible = W.visible = c.held.visible = false; continue; } const seen = this.seen(c, camera, frustum); S.mesh.visible = W.visible = seen; if (seen) this.draw(c, camera, fov, dt); else c.held.visible = false; S.place(dt, camera.position, fov); }
-    for (const c of this.staff) { const seen = this.seen(c, camera, frustum); c.suit.mesh.visible = seen; c.held.visible = false; if (!seen) continue; c.suit.show(c.rig); if (c.rig.up < .05 && c.mind.post === 'notes' && c.rig.gw < .3 && c.rig.mixT > .5) this.board(c); }
+    for (const c of this.staff) { const seen = !c.off && this.seen(c, camera, frustum); c.suit.mesh.visible = seen; c.held.visible = false; if (!seen) continue; c.suit.show(c.rig); if (c.rig.up < .05 && c.mind.post === 'notes' && c.rig.gw < .3 && c.rig.mixT > .5) this.board(c); }
   }
   // sitting in some pose, in the picture, and not so close that he would fill it. An assistant can arrive during a pause or a replay, when nobody is posed; he stays out of sight until the next sync.
   seen(c, camera, frustum) { if (!c.rig.ran) return false; const i = c.rig.L.C.Spine1 * 3, P = c.rig.P; this.sphere.center.set(P[i], P[i + 1], P[i + 2] + this.zc); return this.sphere.center.distanceTo(camera.position) > 1.25 && frustum.intersectsSphere(this.sphere); }

@@ -353,7 +353,7 @@ export function patchBall(m, u) {
 }
 
 export const COURT_PARS = `
- uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[33]; uniform float uBlobR[33]; uniform int uBlobN; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
+ uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34]; uniform int uBlobN; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
  float ln(float d,float w){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(w-a,w+a,abs(d));}
  float fill(float d){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(-a,a,d);}
  float bx(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}
@@ -388,7 +388,7 @@ export function patchCourt(m, u) {
       diffuseColor.rgb=mix(col,vec3(.13),uClay);`)
       .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; float roughnessFactor=.17+.20*scuff;`)
       .replace('#include <aomap_fragment>', `
-      float occ=1.; float tight=1.; for(int i=0;i<33;i++){if(i>=uBlobN)break;vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}
+      float occ=1.; float tight=1.; for(int i=0;i<34;i++){if(i>=uBlobN)break;vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc); reflectedLight.indirectDiffuse*=pool; pool*=mix(1.,.07+.93*smoothstep(uSpot.z,uSpot.z*.72,length(vW.xz-uSpot.xy)),uSpot.w); reflectedLight.indirectDiffuse*=mix(1.,.35,uSpot.w); reflectedLight.directDiffuse*=mix(1.,occ,.60)*tight*pool*mix(1.,.76,smoothstep(.34,.66,dot(diffuseColor.rgb,vec3(.30,.55,.15)))); reflectedLight.directSpecular*=.42;
       { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
         vec2 n=vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5; vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w+n*.0032;

@@ -1,4 +1,4 @@
-// The ten players and two coaches you see, and the benches (see sideline.js). They follow whichever game the app is showing.
+// The ten players and two coaches you see, the benches (see sideline.js) and the referees (see officials.js). They follow whichever game the app is showing.
 import * as THREE from 'three';
 import { playerMaker } from '../characters/players.js';
 import { makeCoach } from '../characters/bench.js';
@@ -8,12 +8,13 @@ import { clamp } from '../math.js';
 import { FaceCache } from './faces.js';
 import { SkinPress } from './skinpress.js';
 import { Sideline } from './sideline.js';
+import { Officials } from './officials.js';
 export class Squad {
   constructor(app, { pack, tx }, phone) {
-    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get)); this.sideline = new Sideline(app, make, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
+    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get)); this.sideline = new Sideline(app, make, phone); this.officials = new Officials(app, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 2.4); this.o = [0, 0, 0];
   }
-  meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash, p.band]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes()]; }
+  meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash, p.band]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes(), ...this.officials.meshes()]; }
   shells(k) { for (const p of this.players) p.shells(k); this.sideline.shells(k); }
   // --------------------------------------------------------------- clothes and faces
   // Players are dressed one at a time so a change of line-up never stalls a frame for long.
@@ -22,26 +23,26 @@ export class Squad {
   // everybody on the floor; in practice your five, since you can change places with any of them
   dressAll() { const { G } = this.app; this.queue.length = 0; G.p.forEach((p, i) => { if (G.o.solo ? i < 5 : !p.off) this.dress(i); }); this.sideline.dressAll(); }
   async hireCoaches(lib, teams, host) {
-    for (const c of this.coaches.splice(0)) c.dispose(); const l = await Promise.all([0, 1].map(k => makeCoach(this.app.stage.scene, lib, teams[k].coach, k, json, tex, this.zc, k === host ? 1 : -1).catch(e => { console.warn(e); return null; }))); this.coaches.push(...l.filter(Boolean)); this.sideline.hire(lib, teams);
+    for (const c of this.coaches.splice(0)) c.dispose(); const l = await Promise.all([0, 1].map(k => makeCoach(this.app.stage.scene, lib, teams[k].coach, k, json, tex, this.zc, k === host ? 1 : -1).catch(e => { console.warn(e); return null; }))); this.coaches.push(...l.filter(Boolean)); this.sideline.hire(lib, teams); this.officials.hire(lib, teams, host);
   }
   // --------------------------------------------------------------- every frame
   // copy the poses from the game
   sync() {
     const { G, stage } = this.app, S = this.seen, dt = G === S.G ? clamp(G.t - S.t, 0, .2) : 0; if (G !== S.G) { S.G = G; for (const q of this.players) q.cl.on = false; } S.t = G.t; if (this.queue.length) this.dress(this.queue.shift());
     for (const c of this.coaches) { c.mesh.visible = !stage.inGym; if (!stage.inGym) c.update(dt, G.ball); }
-    this.sideline.sync(G, dt);
+    this.sideline.sync(G, dt); this.officials.sync(G, dt);
     G.p.forEach((p, i) => { if (p.off) return; const q = this.players[i]; if (!p.face) p.face = new Face(p, q.mood); if (dt > 0) p.face.update(G, dt); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); q.wet.value = p.wet || 0; q.cloth.step(q.cl, q.bm, dt, q.x0 + 16); q.sk.boneTexture.needsUpdate = true; });
   }
-  // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips
+  // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips, and one under each referee
   shade(ball) {
     const B = this.app.stage.court.uBlob.value, o = this.o; B[0].copy(ball.position); this.app.G.p.forEach((p, i) => {
       const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; } feet.forEach((b, k) => { p.rig.bone(k ? 'R Toe0' : 'L Toe0', o); b.set(o[0], o[1] + .05, o[2] + this.zc); }); p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc);
-    });
+    }); this.officials.shade(B, 31);
   }
   // skip whoever is out of the picture, and settle the hair of the rest
   view(camera, fov, dt) {
     const P = this.app.G.p; this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); this.players.forEach((q, i) => { if (P[i].off) { q.mesh.visible = false; return; } const m = q.bm; this.sphere.center.set(m[12] + m[4], m[13] + m[5], m[14] + m[6] + this.zc); q.mesh.visible = !!q.key && this.frustum.intersectsSphere(this.sphere); });
-    this.players.forEach((q, i) => { if (P[i].off) q.hair.visible = q.lash.visible = q.band.visible = false; else q.place(dt, camera.position, fov); }); this.sideline.view(camera, fov, dt, this.frustum);
+    this.players.forEach((q, i) => { if (P[i].off) q.hair.visible = q.lash.visible = q.band.visible = false; else q.place(dt, camera.position, fov); }); this.sideline.view(camera, fov, dt, this.frustum); this.officials.view(camera, this.frustum);
   }
   bald(fn) { const v = this.players.map(p => p.hair.visible); for (const p of this.players) p.hair.visible = false; this.sideline.bald(fn); this.players.forEach((p, i) => { p.hair.visible = v[i]; }); } // hair is left out of distant reflections
 }
