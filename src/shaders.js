@@ -281,20 +281,26 @@ let THREE_CHUNK; export const setChunks = c => { THREE_CHUNK = c; c.shadowmap_pa
 // First look towards the lamp for whatever is in the way, then blur by how far off it is. shadowRadius is the width of the lamp:
 // how far a shadow's edge spreads across the shadow map for each unit of depth behind what casts it.
 // It takes the place of three's getShadow and reads plain depths, so the renderer's shadow map type has to be BasicShadowMap.
+// Nothing here fades its shadows, so shadowIntensity carries something else: how far the pattern of looks is turned, 0 to 1. Lights.grain() sets it.
+// BARE: for a surface that casts no shadow itself. It can't shade itself by mistake, so it needs no gap between a thing and its shadow.
 const SOFT_SHADOW = `
 #define SHADOW_SEEK 14
 #define SHADOW_TAPS 20
 #define SHADOW_REACH .1
 float softShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
-  vec3 p=shadowCoord.xyz/shadowCoord.w; p.z+=shadowBias; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.) return 1.;
-  float phi=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2831853,c=cos(phi),s=sin(phi); mat2 turn=mat2(c,s,-s,c);
+  vec3 p=shadowCoord.xyz/shadowCoord.w;
+#ifndef BARE
+  p.z+=shadowBias;
+#endif
+  if(p.x<0.||p.x>1.||p.y<0.||p.y>1.||p.z>1.) return 1.;
+  float phi=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))+shadowIntensity)*6.2831853,c=cos(phi),s=sin(phi); mat2 turn=mat2(c,s,-s,c);
   const mat2 GOLD=mat2(-.7373688,.6754903,-.6754903,-.7373688); vec2 d=vec2(1.,0.); float least=3./shadowMapSize.x,reach=max(shadowRadius*SHADOW_REACH,least),sum=0.,n=0.;
   // something off to the side only counts if it is high enough for its blur to reach here, so a curved arm doesn't shade itself
   for(int i=0;i<SHADOW_SEEK;i++){ float r=reach*(float(i)+.25)/float(SHADOW_SEEK),h=p.z-texture2D(shadowMap,p.xy+turn*d*r).r; if(h>0.&&max(h*shadowRadius,least)>r){ sum+=h; n+=1.; } d=GOLD*d; }
   if(n<.5) return 1.;
   float wide=clamp(sum/n*shadowRadius,least,reach),lit=0.; d=vec2(1.,0.);
   for(int i=0;i<SHADOW_TAPS;i++){ lit+=step(p.z,texture2D(shadowMap,p.xy+turn*d*wide*sqrt((float(i)+.5)/float(SHADOW_TAPS))).r); d=GOLD*d; }
-  return mix(1.,lit/float(SHADOW_TAPS),shadowIntensity);
+  return lit/float(SHADOW_TAPS);
 }
 #define getShadow softShadow
 `;
@@ -367,8 +373,8 @@ export const COURT_PARS = `
 export function patchCourt(m, u) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${COURT_PARS}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;').replace('#include <shadowmap_vertex>', THREE_CHUNK.shadowmap_vertex.replaceAll('directionalLightShadows[ i ].shadowNormalBias', '0.')); // the other half of BARE
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n#define BARE\n${NOISE}${COURT_PARS}`)
       .replace('#include <map_fragment>', `
       float base=uRimZ+1.6; float zc=base-14.325; vec2 q=vec2(vW.x,vW.z-zc); float sgn=q.y>0.?1.:-1.; vec2 p=vec2(q.x*sgn,14.325-abs(q.y));
       vec2 wuv=vW.xz/3.42; vec3 wood=texture2D(uWood,wuv).rgb; vec3 wl=textureLod(uWood,wuv,6.).rgb;
