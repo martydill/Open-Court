@@ -36,6 +36,8 @@ URL options: `?fps` shows the frame rate; `?test` skips the render loop and expo
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
 
+In the menus and in league mode, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
+
 On a touch screen, drag on the left to run and on the right to turn the camera, and tap a teammate to pass to him. The buttons say what they would do at that moment.
 
 **With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
@@ -123,6 +125,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 
 - `Game` in `src/game/game.js` keeps the clock, the score and the phases of play. The parts it is made of (`passing`, `shooting`, `defense`, `flight` and so on) each have a file of the same name; for example `G.fouls.pending` lives in `fouls.js`. Nothing in `src/game/` touches the page or three.js. It reports what happened as events in `G.ev`.
 - Keys and gamepad buttons are listed in `src/app/bindings.js`. The controls page is drawn from that list and from the lines in `guide.js`, so a new button or move needs a line there.
+- `PadMenu` in `src/app/padmenu.js` takes a gamepad round every menu, by looking at where the buttons are on the page. A new screen works without doing anything, as long as it uses real buttons and lists and marks the one that leaves it with `data-back`.
 - `App` in `src/app/app.js` owns the game being shown and the parts that show it, and `step()` runs one frame. `reactions.js` turns the game's events into sounds, captions and replays.
 
 - `Picture` in `src/render/picture.js` draws a frame, and `quality.js` says at what size. With Ultra on, `steady.js` shifts the camera a fraction of a pixel each frame and blends the result into the last picture. To find where each thing was, it needs to know how far it has moved: `motion.js` works that out for the players, hair, coaches, benches and ball, and the camera's own movement covers the rest. Anything new that moves by itself and isn't added there will look a little softer. `smear.js` uses the same movement for motion blur.

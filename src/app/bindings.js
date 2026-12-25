@@ -5,6 +5,8 @@ export const KEYS = {
   shoot: ['Space', 'KeyJ'], pass: ['KeyE', 'KeyK'], move: ['KeyQ', 'KeyL'], screen: ['KeyF', 'KeyI'], camera: ['KeyC'], timeout: ['KeyT'], pause: ['Escape', 'KeyP']
 };
 export const PAD = { sprint: [7, 5], shoot: [2], pass: [0], move: [1], screen: [4], camera: [3], timeout: [8], pause: [9] };
+// the same buttons in the menus, see padmenu.js
+export const MENU = { up: [12], down: [13], left: [14], right: [15], choose: [0], back: [1], before: [4], after: [5], main: [9] };
 // what a button does while playing goes to the game; the rest is for the program
 export const PLAY = ['shoot', 'pass', 'move', 'screen'];
 const KEY_NAMES = { ShiftLeft: 'Shift', ShiftRight: 'Shift', Escape: 'Esc' }, XBOX = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu'], SONY = ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options'];

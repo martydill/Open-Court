@@ -1,6 +1,6 @@
 // The controls page: what every button does, on a keyboard, a gamepad or a touch screen. Opened from the menu and from the pause screen.
 import { $, touch } from '../dom.js';
-import { KEYS, PAD, gamepad, keyName, padName } from './bindings.js';
+import { KEYS, MENU, PAD, gamepad, keyName, padName } from './bindings.js';
 export const DEVICES = [['keys', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Touch']];
 // Each line is what he does and how. {shoot} is that button, {shoot*} is all there are for it, and {shoot|Jump} is one whose button on a touch screen says something else just then.
 // A third entry names the only devices the line is for.
@@ -28,7 +28,11 @@ export const GUIDE = [
   ['Without the ball', [
     ['Switch player', '{pass|Switch}'], ['Steal', '{move|Steal}'], ['Block or rebound', '{shoot|Jump}'], ['Tip-in', 'Hold {shoot|Jump} under your own basket'], ['Putback dunk', '{shoot|Jump} just as a miss comes off the rim']
   ]],
-  ['Practice', [['Next spot', '{pass|Spot}'], ['Get the ball back', '{pass|Ball}']]]
+  ['Practice', [['Next spot', '{pass|Spot}'], ['Get the ball back', '{pass|Ball}']]],
+  ['Menus', [
+    ['Move around', 'Left stick or D-pad'], ['Choose', '{choose}'], ['Back', '{back}'], ['Next page', '{before} or {after}'], ['Scroll', 'Right stick'], ['Change a slider', 'Left or right'],
+    ['Change a list', '{choose}, up or down, then {choose} again'], ['Resume', '{main}'], ['Skip a replay', 'Any button']
+  ].map(l => [...l, ['pad']])]
 ];
 // how each device does what isn't a plain button, and the words on the touch buttons. Those in TAPS are drawn as buttons
 const WORDS = {
@@ -37,7 +41,7 @@ const WORDS = {
 }, TAPS = { shoot: ['Shoot', 'Jump'], pass: ['Pass', 'Switch'], move: ['Move', 'Steal'], screen: ['Screen', 'Post up'] };
 // the buttons for something on a device, as [name, is it a button]
 function named(device, what, all, says, id) {
-  const word = WORDS[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? says ? [says] : TAPS[what] : device === 'pad' ? PAD[what].map(i => padName(i, id)) : KEYS[what].map(keyName);
+  const word = WORDS[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? says ? [says] : TAPS[what] : device === 'pad' ? (PAD[what] || MENU[what]).map(i => padName(i, id)) : KEYS[what].map(keyName);
   l = [...new Set(l)]; return (all ? l : l.slice(0, 1)).map(n => [n, true]);
 }
 // a line of the guide in pieces, each [text, is it a button]
@@ -45,6 +49,7 @@ export function spell(line, device, id = '') {
   return line.split(/(\{[^}]+\})/).filter(Boolean).flatMap(s => { const m = s.match(/^\{(\w+)(\*)?(?:\|(.+))?\}$/); return m ? named(device, m[1], !!m[2], m[3], id).flatMap((n, i) => i ? [[' or ', false], n] : [n]) : [[s, false]]; });
 }
 export const linesFor = (lines, device) => lines.filter(([, , only]) => !only || only.includes(device));
+export const pageFor = device => GUIDE.map(([title, lines]) => [title, linesFor(lines, device)]).filter(([, lines]) => lines.length);
 const el = (tag, ...kids) => { const e = document.createElement(tag); e.append(...kids); return e; };
 export class Guide {
   // from: the panel to go back to while the page is open
@@ -57,6 +62,6 @@ export class Guide {
   close() { const { from } = this; this.from = null; this.app.match.show(from); $(from === 'menu' ? 'ctM' : 'ctP').focus({ preventScroll: true }); }
   draw(device) {
     const id = (gamepad() || {}).id; for (const b of $('ctD').children) b.setAttribute('aria-pressed', b.dataset.v === device);
-    $('ctL').replaceChildren(...GUIDE.map(([title, lines]) => el('section', el('h3', title), el('dl', ...linesFor(lines, device).flatMap(([what, how]) => [el('dt', what), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))])))));
+    $('ctL').replaceChildren(...pageFor(device).map(([title, lines]) => el('section', el('h3', title), el('dl', ...lines.flatMap(([what, how]) => [el('dt', what), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))])))));
   }
 }
