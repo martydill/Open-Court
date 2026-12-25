@@ -30,7 +30,7 @@ describe('odds', () => {
     assert.ok(at(8, 0, { three: 95 }) > at(8)); assert.equal(at(8, 0, { mid: 95, fin: 95 }), at(8)); assert.ok(at(5, 0, { mid: 95 }) > at(5)); assert.equal(at(5, 0, { three: 95, fin: 95 }), at(5)); assert.ok(at(1, 0, { fin: 95 }, true) > at(1, 0, {}, true)); assert.equal(at(1, 0, { mid: 95 }, true), at(1, 0, {}, true));
   });
   test('an open layup beats an open jumper, which beats an open three', () => assert.ok(at(1, 0, {}, true) > at(4) && at(4) > at(8)));
-  test('are never certain either way', () => { assert.equal(at(25, 1), .02); assert.ok(at(1, 0, { fin: 200 }, true) <= .97); });
+  test('are never certain either way', () => { assert.equal(at(25, 1, { three: 60 }), .02); assert.ok(at(1, 0, { fin: 200 }, true) <= .97); });
   test('stay believable: a good shooter makes roughly 40-50% of open threes', () => { const p = at(7.4, 0, { three: 85 }); assert.ok(p > .38 && p < .52, String(p)); });
 });
 

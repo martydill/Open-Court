@@ -34,6 +34,7 @@ import { Tactics } from './tactics.js';
 import { Halfcourt } from './halfcourt.js';
 import { Lane } from './lane.js';
 import { Misconduct } from './misconduct.js';
+import { Heat } from './heat.js';
 import { Coaching } from './coaching.js';
 import { JumpBall } from './jumpball.js';
 import { Goaltending } from './goaltending.js';
@@ -55,7 +56,7 @@ export class Game {
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
     this.movement = new Movement(this); this.contact = new Contact(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this);
     this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
-    this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this); this.lane = new Lane(this); this.misconduct = new Misconduct(this);
+    this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this); this.lane = new Lane(this); this.misconduct = new Misconduct(this); this.heat = new Heat(this);
     this.p = []; this.bench.starters.forEach((l, team) => l.forEach((pl, role) => { const p = new Player(this.p.length, team, role, pl, lib, this.rnd); p.st = this.bench.line(pl); this.p.push(p); }));
     this.lane.clear(); this.ctrl = this.p[0]; this.plain(); this.acting = new Acting(this); if (this.o.solo) this.practice.start(this.o.who || 0); else this.tipoff();
   }
@@ -109,7 +110,7 @@ export class Game {
   // whoever had the ball first starts the last quarter too; the other team starts the ones between
   quarterEnd(s) {
     const b = this.ball, k = ++this.per, half = k === this.quarters / 2 + 1; if (b.st === 'pass') { b.st = 'free'; b.pass = null; b.t = 0; }
-    this.dead(half ? 'Halftime' : `End of the ${['1st', '2nd', '3rd'][k - 2]} quarter`, k === 4 ? this.first : 1 - this.first, { x: 7, z: 0 }); this.pt = 2.4; this.brk = true; this.bench.recover(half); if (s) this.say(`${s.by.name} beats the buzzer`, 'big');
+    this.dead(half ? 'Halftime' : `End of the ${['1st', '2nd', '3rd'][k - 2]} quarter`, k === 4 ? this.first : 1 - this.first, { x: 7, z: 0 }); this.pt = 2.4; this.brk = true; this.bench.recover(half); this.heat.cool(); if (s) this.say(`${s.by.name} beats the buzzer`, 'big');
   }
   // --------------------------------------------------------------- one 1/60 s step
   step(dt) {
@@ -117,7 +118,7 @@ export class Game {
     if (this.o.solo) this.practice.step(dt); else if (live && !this.over) this.runClocks(dt);
     if (this.phase === 'dead' && (this.pt -= dt) <= 0 && this.next) this.resume(); if (this.phase === 'made' && (this.pt += dt) > 5) this.inbounds.setup(this.poss, this.inbounds.spot(2.3, this.hoop(1 - this.poss) * 1.1), 24);
     this.bench.rest(dt); if (this.phase === 'ft') this.freeThrows.step(dt); if (this.fouls.pending) this.fouls.settle();
-    this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.lane.step(dt); this.coaching.step(); this.misconduct.step(); this.poseAll(dt); this.controls.showMeter();
+    this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.heat.step(dt); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.lane.step(dt); this.coaching.step(); this.misconduct.step(); this.poseAll(dt); this.controls.showMeter();
   }
   runClocks(dt) {
     const b = this.ball, was = this.toGo; if (this.phase === 'live' && !(b.shot && b.shot.ft)) this.clock = Math.max(this.after, this.clock - dt); if (was > 0 && this.toGo <= 0) this.emit('buzzer');

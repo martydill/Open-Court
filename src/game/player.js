@@ -1,4 +1,5 @@
 // One of the ten places on the floor. A substitution puts another man (`pl`, a roster entry) into the same place.
+import { traits } from './traits.js';
 import { Rig } from '../animation/anim.js';
 export class Player {
   constructor(id, team, role, pl, lib, rnd) {
@@ -9,7 +10,7 @@ export class Player {
     this.post = null; this.posted = -9; // his back is to the basket, see post.js, and when that last ended
   }
   // everything that belongs to the man rather than the place
-  identify(pl) { this.pl = pl; this.key = pl.key; this.num = pl.num; this.name = pl.name; this.s = pl.s; this.a = pl.a; }
+  identify(pl) { this.pl = pl; this.key = pl.key; this.num = pl.num; this.name = pl.name; this.s = pl.s; this.a = pl.a; Object.assign(this, traits(pl)); } // has and leans: his badges and leanings
   // a different man comes in, as rested as `fuel` says
   become(pl, fuel) { this.identify(pl); this.en = fuel.en; this.cap = Math.max(fuel.cap, fuel.en); this.wind = false; this.rig.s = pl.s; this.rig.shape(pl.look.b); }
   // drop whatever he was doing and stand still

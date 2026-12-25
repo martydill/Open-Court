@@ -6,6 +6,7 @@ import { TYPES, heft, inches } from '../../src/game/physique.js';
 import { FACES, SIZE, TALL, number, rosters as R, setFace, setPosition, setRating, shape, tidy, tints } from '../../src/game/rosters.js';
 import { complexion } from '../../src/characters/complexion.js';
 import { shoes } from '../../src/game/shoes.js';
+import { badges, described } from '../../src/game/traits.js';
 import { founders, strength, unsigned } from '../../src/league/founders.js';
 import { Franchise } from '../../src/league/franchise.js';
 import { events, game, run } from '../helpers.js';
@@ -56,6 +57,10 @@ describe('editing a man', () => {
   test('a new name leaves his skin, his shoes and his body alone', () => {
     const p = TEAMS[12].roster[2], was = [complexion(p), shoes(p), p.look.b], name = p.name; edit(p, d => { d.first = 'Zed'; d.name = 'Quill'; }); assert.deepEqual([complexion(p), shoes(p), p.look.b], was); edit(p, (d, from) => shape(d, from, { lb: d.lb + 10 })); assert.equal(p.look.b.slope, was[2].slope);
     R.undo(p); assert.equal(p.name, name); assert.ok(plain() === START);
+  });
+  test('a new name leaves how he plays alone, and new ratings change it', () => {
+    for (const { roster } of TEAMS) for (const p of roster) { const was = described(p); edit(p, d => { d.first = 'Zed'; d.name = 'Quill'; }); assert.deepEqual(described(p), was); } R.reset();
+    const p = TEAMS[12].roster[2]; edit(p, d => setRating(d, 'three', 99)); assert.ok(badges(p).includes('deadeye')); edit(p, d => setRating(d, 'three', 60)); assert.ok(!badges(p).includes('deadeye'));
   });
   test('every face can be painted as dark as he is', () => { const d = R.draft(TEAMS[0].roster[1]); for (const f of FACES) { setFace(d, f); const [lo, hi] = tints(f); assert.ok(d.look.tint >= lo && d.look.tint <= hi); } });
   test('names and numbers are kept clean', () => {

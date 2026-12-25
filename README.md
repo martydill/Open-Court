@@ -72,6 +72,23 @@ The computer's coach does the same. He stops the game after eight points in a ro
 
 **Technical fouls** give the other team one shot, taken by its best shooter, and then play goes on from where it was. Hang on the rim for too long after a dunk with nobody under you and you get one. Computer players now and then get one for arguing. The second one gets a player sent off, but three seconds on defense doesn't count towards that.
 
+**Badges** are things a player does better than his ratings say. There are eight, and nobody has more than three:
+
+| Badge | What it does |
+| --- | --- |
+| Deadeye | Shoots threes from deeper, and a hand in his face bothers him less |
+| Shot maker | Hits two-point jump shots with a man on him |
+| Acrobat | Finishes layups and floaters in traffic |
+| Ankle breaker | Defenders fall for his dribble moves more often |
+| Needle threader | His passes are hard to pick off |
+| Pickpocket | Takes the ball off dribblers and out of passing lanes |
+| Rim wall | Blocks more of the shots he goes up for |
+| Glass cleaner | Gets his hands on rebounds others can't reach |
+
+They work for the player you control too. **Leanings** are what a player likes to do when the computer plays him: take threes, attack the rim, post up, or make his own shot with stepbacks and fadeaways. Two players with the same ratings can lean different ways. Both are on a player's card in the menus and in league mode, where a prospect has to be watched twice before you know them. They follow from his ratings, so he can earn a badge as he improves and lose it as he fades. In a simulated league game only the liking for threes counts.
+
+**Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
+
 ## Rosters
 
 Press **Rosters** on the main menu, or **Edit roster** on a club's page, to change who plays where and what each player is like.
@@ -157,7 +174,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `Staff` in `src/league/staff.js` measures everybody who works for a club against the league's average, so coaches and staff move clubs up and down but leave scores, injuries and growth across the league as they were. `DO` holds what each skill is worth.
 - `Training` in `src/league/training.js` brings part of each year's growth or decline during the season, and `People.grow` brings the rest in the summer. If you give more to one, take it from the other. `Locker` in `src/league/locker.js` holds character, chemistry and promises. Character isn't saved: it is worked out from a player's number.
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next, then puts the user's edits on top. Exhibition games use the rosters in `src/game/league.js` with those edits.
-- `rosters` in `src/game/rosters.js` changes the men and clubs in `TEAMS` in place and saves only what differs from the way they came. A player's body, skin and shoes are worked out from his name, so a renamed man keeps the old one for that in `look.who`. `Editor` in `src/app/editor.js` draws the screens, with the building blocks in `src/office/parts.js`.
+- `rosters` in `src/game/rosters.js` changes the men and clubs in `TEAMS` in place and saves only what differs from the way they came. A player's body, skin, shoes, badges and leanings are worked out from his name, so a renamed man keeps the old one for that in `look.who`. `Editor` in `src/app/editor.js` draws the screens, with the building blocks in `src/office/parts.js`.
 - Several players can share a head, but not its skin. `src/characters/complexion.js` works out each man's pores, lines, pits and scars from his name, and `src/render/skinpress.js` presses them into the head's bump texture when he is dressed. Phones skip this and use one plain bump texture for everybody.
 - A head with pictures in `assets/heads/close/` also has finer skin, eyes and a softer hairline (`uFine` in the shaders). Phones don't load those pictures, so they keep the plainer look.
 - `src/characters/fit.js` puts right, once at loading, what is wrong with the shared player mesh: it lays the shoulder straps on the skin, evens out the armholes, closes the gaps in the neck and the face and matches the neck to the head. `src/characters/headband.js` shapes a headband round each man's own head.

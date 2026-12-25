@@ -9,7 +9,8 @@
 //   say    the announcer's line
 //
 // Situations. jumper: d metres to the hoop, con how well he is contested (0 to 1), mid his rating, back how far the stick points away
-// from the hoop (-1 to 1), post 1 if his back is to it. change: near metres to a defender, speed, han his rating, sprint.
+// from the hoop (-1 to 1), post 1 if his back is to it, fond how much he likes to
+// make his own shot (-1 to 1). change: near metres to a defender, speed, han his rating, sprint.
 export const MOVES = {
   // --------------------------------------------------------------- jump shots
   // rel the release, land and end; air is take-off, landing and the height of the jump in the clip. two and one run the arms' clock
@@ -22,7 +23,7 @@ export const MOVES = {
   // drift: [metres a second, seconds from and to]. lean: [time, radians forward]. legs: [time, thigh and knee on the shooting side, then the
   // other]. guard: how much of the contest counts. block: how easily it is blocked. aim: what it costs in accuracy
   fade: {
-    slot: 'jumper', clip: 'shot', rel: .636, land: .97, end: 1.30, air: [.40, .97, .34], when: { d: [1.9, 6.8], mid: 68 }, ask: c => c.back > .5, odds: c => (c.con > .3 ? (c.con - .15) * 1.6 : c.back > .4 ? .45 : .04) * (c.mid - 50) / 30,
+    slot: 'jumper', clip: 'shot', rel: .636, land: .97, end: 1.30, air: [.40, .97, .34], when: { d: [1.9, 6.8], mid: 68 }, ask: c => c.back > .5, odds: c => (c.con > .3 ? (c.con - .15) * 1.6 : c.back > .4 ? .45 : .04) * (c.mid - 50) / 30 * (1 + .7 * (c.fond || 0)),
     two: [[0, 0], [.22, .22], [.38, .42], [.54, .55], [.636, .636]], one: [[0, 0], [.20, .17], [.34, .255], [.46, .345], [.55, .46], [.60, .56], [.636, .636]],
     drift: [1.55, .30, 1.0], lean: [[0, 0], [.20, .06], [.44, -.34], [.70, -.36], [.98, -.06], [1.2, 0]], legs: [[.36, 0, 0, 0, 0], [.60, .80, .95, .22, .16], [.76, .62, .70, .26, .20], [.94, .08, .10, .02, .06], [1.1, 0, 0, 0, 0]],
     guard: .80, block: .55, aim: .90, say: n => `Fadeaway by ${n}`
