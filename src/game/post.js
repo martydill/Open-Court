@@ -48,7 +48,7 @@ export class Post {
   dropTo(p) { const i = this.G.controls.stick, m = hyp(i.x, i.z), [, , lx, lz] = this.axes(p), l = m > .3 ? (i.x * lx + i.z * lz) / m : 0; this.drop(p, Math.abs(l) > .35 ? Math.sign(l) : this.room(p)); }
   // --------------------------------------------------------------- the computer with the ball
   // is it worth turning his back? Asked each time he thinks
-  wants(p, plan) { const { G } = this; if (plan.hurry || plan.keep || plan.wait || G.tactics.left < 6 || G.tactics.left > 19.5 || !this.can(p) || G.spacing.lane(p) > .5 || !this.behind(p, 1.9)) return false; return G.rnd() < clamp(this.edge(p) * 1.1, 0, .5); }
+  wants(p, plan) { const { G } = this; if (plan.hurry || plan.keep || plan.wait || G.tactics.left < 6 || G.tactics.left > 19.5 || !this.can(p) || G.spacing.lane(p) > .5 || !this.behind(p, 1.9)) return false; return G.rnd() < clamp(this.edge(p) * 1.1 * (1 + .8 * p.leans.post), 0, .5); }
   play(p, dt, op, plan) {
     const { G } = this, q = p.post, d = G.dh(p), [x, z] = this.axes(p), on = { x, z, sprint: false, face: null }; if ((q.think -= dt) > 0) return on; q.think = .16; const shoot = () => { G.shooting.shoot(p); return null; }, left = G.tactics.left;
     if (d < 1.5 || d < 2.6 && G.spacing.lane(p) > .5 || left < 1.6 || p.lane > 2) return shoot(); const [mate, mv] = G.offense.bestMate(p, plan), two = G.team(1 - p.team).filter(e => hyp(e.x - p.x, e.z - p.z) < 1.8).length > 1; if (mate && G.spacing.laneRisk(p, mate) < .45 && mv > (two ? .85 : 1.25) && G.rnd() < p.a.iq / (two ? 110 : 260)) { G.passing.pass(p, mate); return null; }
@@ -58,7 +58,7 @@ export class Post {
   // --------------------------------------------------------------- asking for the ball down there
   // h has the ball out front: is there somebody worth throwing it in to?
   look(h) {
-    const { G } = this; if (this.seal || G.picks.cur || G.coaching.target(h.team)) return; const l = G.team(h.team).filter(q => q !== h && !q.act && !q.off && !q.cut && q.role > 1 && G.out(q) < 9 && !G.mine(q)).map(q => [q, this.edge(q)]).sort((a, b) => b[1] - a[1])[0];
+    const { G } = this; if (this.seal || G.picks.cur || G.coaching.target(h.team)) return; const l = G.team(h.team).filter(q => q !== h && !q.act && !q.off && !q.cut && q.role > 1 && G.out(q) < 9 && !G.mine(q)).map(q => [q, this.edge(q) + .12 * q.leans.post]).sort((a, b) => b[1] - a[1])[0];
     if (l && G.rnd() < clamp(l[1] * .4, 0, .15)) { const by = l[0], s = by.x * G.dir(by.team); this.seal = { by, side: Math.abs(s) > .8 ? Math.sign(s) : G.rnd() < .5 ? 1 : -1, t: 0, set: false }; }
   }
   // to the block, then he holds his man off and shows a hand

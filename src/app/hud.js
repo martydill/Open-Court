@@ -2,6 +2,7 @@
 import { $, calm } from '../dom.js';
 import { hit } from '../audio.js';
 import { clamp } from '../math.js';
+import { HOT } from '../game/heat.js';
 const NAMES = ['bad', 'ok', 'good'], percent = (m, a) => a ? Math.round(m / a * 100) + '%' : '0%'; // how well a shot was timed
 const clockText = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s >= 10 ? '0:' + Math.floor(s) : s.toFixed(1);
 export class Hud {
@@ -34,7 +35,7 @@ export class Hud {
     const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = solo ? own ? ['Shoot', 'Spot', 'Move'] : ['Jump', 'Ball', 'Move'] : attack ? ['Shoot', 'Pass', 'Move'] : ['Jump', 'Switch', 'Steal']; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = words[i]; });
     const post = own && (!!c.post || G.post.can(c)), screen = own && G.phase === 'live' && (post || !solo), called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); if (this.changed('post', post)) $('bR').textContent = post ? 'Post up' : 'Screen'; if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
   }
-  energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; this.put('enN', c.name); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
+  energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; const v = G.heat.of(c); this.put('enN', c.name + (v >= HOT ? ', hot' : v <= -HOT ? ', cold' : '')); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
   // looked up again every sixth frame, so it doesn't flicker
   passTarget(G, on) { if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
   hint(G, vis) {
