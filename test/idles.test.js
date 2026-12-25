@@ -64,3 +64,4 @@ describe('when', () => {
     for (const p of G.p) for (const [, , n] of p.A.log) seen.add(n); for (const n of ['folded', 'behind', 'one', 'hips', 'juggle']) assert.ok(seen.has(n), n);
   });
 });
+test('a man too tired to stand up straight drops what he was doing and puts his hands on his knees', () => { const [G, p] = still(men[0]); go(G, .5); G.acting.strike(p, 'hips', 0, 1); go(G, 1); assert.ok(p.A.g); G.fatigue.tired = () => 1; go(G, 1); assert.ok(p.rest); assert.equal(p.A.g, null); sound(p, 'tired'); });

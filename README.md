@@ -119,11 +119,24 @@ Press **League** on the main menu to take over one of the thirty clubs and run i
 
 Leagues are saved in the browser (IndexedDB) after everything you do. Settings can export one to a file.
 
+## Animation viewer
+
+**Animation viewer**, under Debug on the main menu, shows any player from any team doing anything the game can animate: running, dribbling, shots, layups, every dunk, post play, defense, stances, tricks with the ball, and the captured clips by themselves. Drag the slider to scrub, or go frame by frame. **Mirrored** does it with the other hand.
+
+| | Mouse and keyboard | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Turn the camera | Drag | Right stick | Drag |
+| Zoom | Wheel | RT and LT | Pinch |
+| Play or pause | Space | Play button | Play button |
+| One frame back or forward | Left and Right, or , and . | −1 and +1 buttons | −1 and +1 buttons |
+| Reset the camera | Double-click | Reset camera button | Reset camera button |
+| Leave | Esc | B | Back button |
+
 ## Layout
 
 ```
 index.html            Page markup and the three.js import map
-styles/               main.css for the game and its menus, league.css for league mode
+styles/               main.css for the game and its menus, league.css for league mode, debug.css for the animation viewer
 src/
   main.js             Entry point: loads everything and runs the frame loop
   app/                The program: match flow, HUD, input, the roster editor, and what sounds and captions follow a play
@@ -132,6 +145,7 @@ src/
   broadcast/          Replays, introductions, cutaways and on-screen graphics
   league/             League mode without a page: contracts, trades, simulation, draft, the calendar
   office/             League mode's screens
+  debug/              The animation viewer
   ui.js               Menus: clubs, line-ups, substitutions
   audio.js            Synthesised sound
   shaders.js          Shared GLSL
@@ -182,6 +196,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `src/characters/waist.js` fits the top of the shorts to the shirt when the mesh is loaded, and makes the two move together there, so the shirt stays tucked in on every build.
 - `src/render/sideline.js` seats everybody who isn't on the floor on the two benches, with two assistant coaches a side. `animation/reserve.js` decides how each of them sits and what he does when something happens in the game, and `animation/sitting.js` bends his body to it. The benches only watch: they have their own dice, so a game plays out the same with or without them.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
+- `src/debug/` is the animation viewer. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 
 The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay. A league has its own dice (`L.dice`), saved with it.
 
