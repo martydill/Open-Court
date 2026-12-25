@@ -8,6 +8,7 @@ const path = (g, pts, close) => { g.beginPath(); pts.forEach((p, i) => i ? g.lin
 const C = 14.325, rnd = s => () => (s = s * 16807 % 2147483647) / 2147483647, R10 = (n, f) => { for (let i = 0; i < n; i++) f(i); };
 // metres: x across the floor, y from the baseline to centre court. s(alpha) = darker wood, t(alpha) = club colour ghosted into the wood
 const ART = {
+  plain() { },
   swell(g, s, t) { for (let k = 0; k < 7; k++) { k % 2 ? s(.20) : t(.30); const y = 7.2 + k * 1.25, p = []; for (let x = -8; x <= 8.01; x += .2) p.push([x, y + Math.sin(x * .9 + k * .9) * .55]); const q = []; for (let x = 8; x >= -8.01; x -= .2) q.push([x, y + .55 + Math.sin(x * .9 + k * .9 + .5) * .5]); fill(g, [...p, ...q]); } },
   rays(g, s, t) { for (let i = 0; i < 36; i += 2) { i % 4 ? s(.16) : t(.24, 1); const a = i * TAU / 72 * 2, b = a + TAU / 72 * 1.1; fill(g, [[0, C], [Math.cos(a) * 24, C - Math.sin(a) * 24], [Math.cos(b) * 24, C - Math.sin(b) * 24]]); } },
   gusts(g, s, t) { for (let i = 0; i < 11; i++) { i % 3 ? s(.20) : t(.34); g.lineCap = 'round'; const y = 1 + i * 1.22, x = (i * 37 % 7) - 6; g.lineWidth = .34; g.beginPath(); g.moveTo(x - 4, y); g.bezierCurveTo(x, y - .6, x + 3, y + .8, x + 7, y); g.arc(x + 7, y - .62, .62, Math.PI / 2, -Math.PI * .9, true); g.stroke(); } },

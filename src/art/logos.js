@@ -1,4 +1,5 @@
-// Thirty club emblems, drawn as vector shapes in a 200 x 200 box around the origin.
+// Thirty club emblems, drawn as vector shapes in a 200 x 200 box around the origin, and the pictures the user has given clubs in their place.
+import { lum } from '../game/league.js';
 import { TAU } from '../math.js';
 const P = d => new Path2D(d);
 const poly = p => P('M' + p.map(q => q.join(',')).join('L') + 'Z'), circ = (x, y, r) => { const p = new Path2D(); p.arc(x, y, r, 0, TAU); return p; }, ell = (x, y, a, b, t = 0) => { const p = new Path2D(); p.ellipse(x, y, a, b, t, 0, TAU); return p; };
@@ -69,4 +70,15 @@ const L = [
   (g, a, b, c) => { base(g, P('M-98,50C-70,34 -52,66 -26,52C0,38 18,68 44,52C66,40 80,58 98,50L98,74C80,86 62,68 40,80C16,92 -4,70 -30,80C-54,90 -74,66 -98,76Z'), INK, c, b); const o = P('M-92,14C-86,-34 -40,-64 6,-54C8,-78 18,-96 38,-102C34,-82 38,-62 46,-44C70,-30 86,-8 90,18C98,14 106,16 110,24C98,30 92,40 88,56C78,48 70,46 58,48C70,40 72,30 68,18C48,4 24,8 6,22C-20,42 -66,46 -92,14Z'); base(g, o, W, a === '#0d1217' ? '#10161c' : a, c); F(g, P('M-88,18C-70,24 -44,18 -26,8C-14,2 4,4 12,14C-14,36 -64,40 -88,18Z'), W); F(g, ell(-46, -16, 17, 9, -.35), W); F(g, circ(-70, -2, 4.4), c); F(g, P('M34,-24C52,-20 64,-8 70,8C56,2 40,-4 26,-4C32,-10 34,-16 34,-24Z'), 'rgba(255,255,255,.30)'); base(g, P('M-22,18C-24,38 -12,54 6,58C10,42 6,26 -2,14Z'), W, '#10161c'); }
 ];
 function star(x, y, n, R, r, a = 0) { const p = []; for (let i = 0; i < n * 2; i++) { const t = a - Math.PI / 2 + i * Math.PI / n, q = i % 2 ? r : R; p.push([x + Math.cos(t) * q, y + Math.sin(t) * q]); } return poly(p); }
-export function logo(g, team, x, y, size) { g.save(); g.translate(x, y); g.scale(size / 216, size / 216); L[team.id](g, ...team.col); g.restore(); }
+// The user's own pictures, by the name a club's `logo` has: { url, image }. They come from the browser's database (app/logostore.js) or a league file and are never part of the game.
+export const pictures = new Map();
+// a club without an emblem of its own: its letters in a ring
+function letters(g, team) {
+  const [a, b, c] = team.col, gap = q => Math.abs(lum(q) - lum(a)), ink = [b, c, W, INK].find(q => gap(q) > .25) || (lum(a) > .3 ? INK : W); base(g, circ(0, 0, 90), INK, a, ink); S(g, circ(0, 0, 76), ink, 5);
+  g.font = `${team.abbr.length > 3 ? 62 : 78}px Anton, Impact, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink; g.fillText(team.abbr, 0, 4, 128);
+}
+const BOX = 208; // how much of the 216 a picture may fill
+export function logo(g, team, x, y, size) {
+  g.save(); g.translate(x, y); g.scale(size / 216, size / 216); const pic = team.logo && pictures.get(team.logo);
+  if (pic) { const { width: w, height: h } = pic.image, k = BOX / Math.max(w, h); g.imageSmoothingQuality = 'high'; g.drawImage(pic.image, -w * k / 2, -h * k / 2, w * k, h * k); } else if (L[team.emblem]) L[team.emblem](g, ...team.col); else letters(g, team); g.restore();
+}
