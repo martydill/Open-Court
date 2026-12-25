@@ -19,7 +19,7 @@ export class Hud {
   practice(R) { const { arena } = this.app.stage; this.put('pm', `${R.m}/${R.a}`); this.put('pp', percent(R.m, R.a)); this.put('pt', `${R.tm}/${R.ta}`); this.put('ps', String(R.streak)); const k = 's' + R.streak + '|' + R.m; if (k !== this.board) { this.board = k; arena.clock(String(R.streak), 'STREAK'); } }
   // the screens in the building; the big one is slow to paint, so once a second is enough
   scoreboard(G) {
-    const { stage: { arena }, host } = this.app, [clock, shot] = this.clocks(G), score = G.score.join(), k = score + clock + shot; if (k === this.board) return; this.board = k; arena.clock(shot, clock);
+    const { stage: { arena }, host } = this.app, [clock, shot] = this.clocks(G), score = G.score.join(), k = score + clock + shot; if (k === this.board) return; this.board = k; arena.clock(shot, clock); const next = G.per > 2 ? G.first : 1 - G.first; arena.arrow(G.jumpBall.waiting ? 0 : G.dir(next)); // on the scorer's table: whoever starts the next quarter
     const sec = this.changed('boardSec', Math.floor(G.toGo)), pts = this.changed('boardPts', score); if (sec || pts) arena.board(String(G.score[host]), String(G.score[1 - host]), `${this.quarter(G)}  ${clock}`);
   }
   clocks(G) { return [G.o.len > 1e6 ? '3:00' : clockText(G.toGo), String(Math.ceil(G.sc))]; }
