@@ -3,10 +3,10 @@ import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS, five, rate, show, feet, lin } from '../../src/game/league.js';
 import { TYPES, heft, inches } from '../../src/game/physique.js';
-import { FACES, SIZE, TALL, number, rosters as R, setFace, setPosition, setRating, shape, tidy, tints } from '../../src/game/rosters.js';
+import { FACES, SIZE, TALL, number, rosters as R, setFace, setPosition, setRating, setTendency, shape, tidy, tints } from '../../src/game/rosters.js';
 import { complexion } from '../../src/characters/complexion.js';
 import { shoes } from '../../src/game/shoes.js';
-import { badges, described } from '../../src/game/traits.js';
+import { badges, described, leanings } from '../../src/game/traits.js';
 import { founders, strength, unsigned } from '../../src/league/founders.js';
 import { Franchise } from '../../src/league/franchise.js';
 import { events, game, run } from '../helpers.js';
@@ -61,6 +61,11 @@ describe('editing a man', () => {
   test('a new name leaves how he plays alone, and new ratings change it', () => {
     for (const { roster } of TEAMS) for (const p of roster) { const was = described(p); edit(p, d => { d.first = 'Zed'; d.name = 'Quill'; }); assert.deepEqual(described(p), was); } R.reset();
     const p = TEAMS[12].roster[2]; edit(p, d => setRating(d, 'three', 99)); assert.ok(badges(p).includes('deadeye')); edit(p, d => setRating(d, 'three', 60)); assert.ok(!badges(p).includes('deadeye'));
+  });
+  test('tendencies are kept, cleaned and given back to his ratings', () => {
+    const p = TEAMS[3].roster[1], own = leanings(p); edit(p, d => { setTendency(d, 'three', 140); setTendency(d, 'drive', 12.4); }); assert.deepEqual(p.lean, { three: 100, drive: 12 }); assert.equal(leanings(p).three, 1); assert.equal(leanings(p).post, own.post); assert.ok(R.edited(p) && !R.rated(p));
+    const kept = JSON.parse(JSON.stringify(R.pack())); R.reset(); assert.equal(p.lean, undefined); assert.ok(R.load(kept)); assert.deepEqual(p.lean, { three: 100, drive: 12 });
+    edit(p, d => { setTendency(d, 'three', null); setTendency(d, 'drive', null); }); assert.ok(!('lean' in p) || p.lean === undefined); assert.ok(!R.edited(p)); assert.deepEqual(leanings(p), own); R.reset();
   });
   test('every face can be painted as dark as he is', () => { const d = R.draft(TEAMS[0].roster[1]); for (const f of FACES) { setFace(d, f); const [lo, hi] = tints(f); assert.ok(d.look.tint >= lo && d.look.tint <= hi); } });
   test('names and numbers are kept clean', () => {
