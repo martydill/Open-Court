@@ -1,6 +1,6 @@
 // The League Cup, played inside the season: six groups of five on five Fridays, then quarterfinals, semifinals and a final in December.
 // Every game but the final is also one of a club's 82, so for the knockout rounds a game the two clubs still have to play is brought forward.
-import { TEAMS, CONF } from '../game/league.js';
+import { CONF } from '../game/league.js';
 import { CUP } from './rules.js';
 import { worth } from './books.js';
 export const CUPROUNDS = [, 'Group stage', 'Quarterfinals', 'Semifinals', 'Final'], FINAL = 4;
@@ -9,7 +9,7 @@ export class Cup {
   constructor(L) { this.L = L; }
   // three groups in each conference. The clubs are drawn from pots of three, so that the strong ones are kept apart
   draw() {
-    const { L } = this, { s } = L, groups = [0, 1].flatMap(c => { const l = TEAMS.filter(t => t.conf === c).map(t => t.id).sort((a, b) => L.powerRank(a) - L.powerRank(b)), g = ['A', 'B', 'C'].map(n => ({ name: `${CONF[c]} ${n}`, conf: c, clubs: [] })); for (let i = 0; i < 15; i += 3) L.dice.shuffle(l.slice(i, i + 3)).forEach((t, k) => g[k].clubs.push(t)); return g; });
+    const { L } = this, { s } = L, groups = [0, 1].flatMap(c => { const l = L.clubs.filter(t => t.conf === c).map(t => t.id).sort((a, b) => L.powerRank(a) - L.powerRank(b)), g = ['A', 'B', 'C'].map(n => ({ name: `${CONF[c]} ${n}`, conf: c, clubs: [] })); for (let i = 0; i < 15; i += 3) L.dice.shuffle(l.slice(i, i + 3)).forEach((t, k) => g[k].clubs.push(t)); return g; });
     s.cup = { groups, ties: [], champ: null, second: null, mvp: null }; return groups;
   }
   group(t) { return this.L.s.cup.groups.find(g => g.clubs.includes(t)); }

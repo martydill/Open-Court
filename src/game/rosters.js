@@ -1,15 +1,19 @@
-// The user's own changes to the clubs in league.js: men who have moved, been edited or been made up, and those without a club.
+// The user's own changes to the men in league.js: those who have moved, been edited or been made up, and those without a club.
 // The clubs and their men are changed where they stand, so everything that shows or plays them sees the changes. What is saved is only how they differ from the originals.
 import { TEAMS, HEADS, NEUTRAL, POS, RATINGS, STYLES, five, newcomer, quick, rate, regear, show } from './league.js';
 import { BODIES, TYPES, heft, inches, remake, scale, typical } from './physique.js';
 import { clamp } from '../math.js';
-export const SIZE = { least: 8, most: 15 }, TALL = [69, 90], RANGE = [25, 99], JUMP = 56, FACES = Object.values(HEADS).flat(); // TALL: inches. JUMP: how well a man has to jump to dunk at all
+export const SIZE = { least: 8, most: 15 }, TALL = [69, 90], RANGE = [25, 99], AGES = [19, 42], JUMP = 56, FACES = Object.values(HEADS).flat(); // TALL: inches. JUMP: how well a man has to jump to dunk at all. AGES: how old the user can say he is
 // How long each cut can be, in metres
 export const HAIR = { crop: [.004, .014], fade: [.004, .018], twist: [.022, .044], top: [.026, .048], fro: [.030, .064], braids: [.012, .012], swept: [.018, .034] };
-const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
+// What he can wear, as metres from the shoulder or above the floor
+export const ARMS = { bare: ['Bare'], sleeve: ['Sleeve', .145, .575], wrist: ['Wristband', .535, .592], pad: ['Elbow pad', .245, .395] }, LEGS = { bare: ['Bare'], knee: ['Knee sleeves', .45, .665], calf: ['Calf sleeves', .17, .50], tights: ['Tights', .17, .72] };
+export const wearing = (o, x) => x ? Object.keys(o).slice(1).sort((a, b) => Math.hypot(o[a][1] - x[0], o[a][2] - x[1]) - Math.hypot(o[b][1] - x[0], o[b][2] - x[1]))[0] : 'bare', wear = (o, k, c) => k === 'bare' ? null : [o[k][1], o[k][2], c];
+// age, pot: how old he is and how good he may become in a league, if the user has said so
+const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left', 'age', 'pot'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
 const copy = x => structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), differ = (keys, a, b) => Object.fromEntries(keys.filter(k => !same(a[k], b[k])).map(k => [k, a[k] ?? null]));
 // Names end up on shirts and in the page's markup, so only letters, spaces, hyphens, full stops and apostrophes are let through
-export const tidy = (s, most = 14) => [...String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{M} .'’-]/gu, '').replace(/\s+/g, ' ').trimStart()].slice(0, most).join('');
+export const tidy = (s, most = 20) => [...String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{M} .'’-]/gu, '').replace(/\s+/g, ' ').trimStart()].slice(0, most).join('');
 export const number = s => String(s ?? '').replace(/\D/g, '').slice(0, 2);
 export const pale = head => HEADS.light.includes(head) || HEADS.east.includes(head), tints = head => pale(head) ? [.80, 1.06] : [.40, 1.32]; // how dark and how light a head can be painted
 let stamp = 0; const touch = p => { p.rev = ++stamp; p.ovr = rate(p); return p; }; // rev: tells the models that he has to be dressed again
@@ -30,12 +34,14 @@ export function setFace(d, head) { d.look.head = head; d.look.tint = clamp(d.loo
 // ----------------------------------------------------------------- everybody
 export class Rosters {
   // first: every man as he came, by key. men: the same men now, and any made up. free: men without a club. made: how many have been made up, which gives the next his key. turn: goes up with every change
-  constructor() { this.home = TEAMS.map(t => t.roster.map(p => p.key)); this.men = new Map(TEAMS.flatMap(t => t.roster).map(p => [p.key, p])); this.first = new Map([...this.men].map(([k, p]) => [k, copy(p)])); this.free = []; this.made = 0; this.turn = 0; }
+  // cut: keys of men who came with the game but aren't in the league any more, because a league file brought others. shades: each club's colours as the men in `first` wear them, and birth: how they looked in the clubs' first colours
+  constructor() { this.home = TEAMS.map(t => t.roster.map(p => p.key)); this.men = new Map(TEAMS.flatMap(t => t.roster).map(p => [p.key, p])); this.first = new Map([...this.men].map(([k, p]) => [k, copy(p)])); this.birth = new Map([...this.first].map(([k, p]) => [k, copy(p.look)])); this.shades = TEAMS.map(t => t.col); this.cut = new Set(); this.free = []; this.made = 0; this.turn = 0; }
   club(p) { return TEAMS.findIndex(t => t.roster.includes(p)); }
   origin(p) { return this.first.get(p.key) || null; }
   // the colours he is wearing: his club's, or those of the last one he had
-  colours(p) { const t = p.wears !== undefined ? p.wears : this.first.has(p.key) ? +p.key.split('-')[0] : null; return t == null ? NEUTRAL : TEAMS[t].col; }
-  get changed() { return this.free.length > 0 || TEAMS.some((t, i) => !same(t.roster.map(p => p.key), this.home[i])) || [...this.first].some(([k, b]) => this.difference(this.men.get(k), b)); }
+  dress(p) { return p.wears !== undefined ? p.wears : this.first.has(p.key) ? +p.key.split('-')[0] : null; }
+  colours(p) { const t = this.dress(p); return t == null ? NEUTRAL : TEAMS[t].col; }
+  get changed() { return this.free.length + this.cut.size > 0 || TEAMS.some((t, i) => !same(t.roster.map(p => p.key), this.home[i])) || [...this.first].some(([k, b]) => this.difference(this.men.get(k), b)); }
   // whether somebody's ratings or position were set by the user
   rated(p) { const b = this.origin(p); return !b || p.pos !== b.pos || !same(p.a, b.a); }
   // whether there is anything to undo for him. A number or colours that came with a move don't count
@@ -56,6 +62,11 @@ export class Rosters {
   // to another club, or to one from the free agents
   send(p, t) { const why = this.join(t) || this.leave(p); if (why) return why; const from = this.pull(p); TEAMS[t].roster = [...TEAMS[t].roster, p]; this.suit(p, t); this.done(from, t); return ''; }
   release(p) { const why = this.leave(p); if (why) return why; const t = this.club(p); if (t < 0) return ''; p.wears = t; this.pull(p); this.free = [...this.free, p]; this.done(t); return ''; }
+  // A club has changed its colours, so what its men wear changes too, and so does what they came in: it isn't an edit to any of them. home: back to its first colours, where some wear a shade that isn't quite the club's
+  recolour(t, col) {
+    const team = TEAMS[t], was = team.col, home = same(col, this.shades[t]), own = this.home[t], gear = l => GEAR.map(k => l[k]), usual = new Set(own.filter(k => same(gear(this.men.get(k).look), gear(this.first.get(k).look)))); team.col = col; for (const k of own) { const b = this.first.get(k); b.look = { ...b.look, ...Object.fromEntries(Object.entries(home ? copy(this.birth.get(k)) : regear(copy(this.birth.get(k)), this.shades[t], col)).filter(([n]) => GEAR.includes(n))) }; }
+    for (const p of this.men.values()) if (+(this.dress(p) ?? -1) === t) { p.look = usual.has(p.key) ? { ...p.look, ...copy(Object.fromEntries(GEAR.map(k => [k, this.first.get(p.key).look[k]]))) } : regear(p.look, was, col); touch(p); }
+  }
   // one man for another, each into the other's place
   trade(p, q) { const a = this.club(p), b = this.club(q); if (a === b) return ''; for (const [t, x, y] of [[a, p, q], [b, q, p]]) if (t < 0) this.free = this.free.map(z => z === x ? y : z); else TEAMS[t].roster = TEAMS[t].roster.map(z => z === x ? y : z); for (const [t, x] of [[a, q], [b, p]]) if (t >= 0) this.suit(x, t); this.done(a, b); return ''; }
   // two men of one club change places in its line-up
@@ -70,28 +81,34 @@ export class Rosters {
   create(t, pos, r = Math.random) { const names = new Set([...this.men.values()].map(p => p.first + ' ' + p.name)), p = newcomer(r, 'n' + ++this.made, pos + 5, 74, t < 0 ? NEUTRAL : TEAMS[t].col, (f, n) => names.has(f + ' ' + n)); p.wears = t < 0 ? null : t; if (t >= 0) this.suit(p, t); return p; }
   add(p, t) { const why = t < 0 ? '' : this.join(t); if (why) return why; this.men.set(p.key, p); if (t < 0) this.free = [...this.free, p]; else TEAMS[t].roster = [...TEAMS[t].roster, p]; touch(p); this.done(t); return ''; }
   // only somebody the user made up can go for good
-  remove(p) { const why = this.origin(p) ? 'Only players you created can be deleted.' : this.leave(p); if (why) return why; const t = this.pull(p); this.men.delete(p.key); this.done(t); return ''; }
+  remove(p) { const why = this.origin(p) ? 'Only players you created or imported can be deleted.' : this.leave(p); if (why) return why; const t = this.pull(p); this.men.delete(p.key); this.done(t); return ''; }
+  // A club gets these men in place of all it had, and `free` those who are without a club. The ones who came with the game are kept out of the way until a reset; the others are gone
+  replace(t, men) {
+    const was = t < 0 ? this.free : TEAMS[t].roster; for (const p of was) if (this.origin(p)) this.cut.add(p.key); else this.men.delete(p.key); for (const p of men) { p.key = 'n' + ++this.made; p.wears = t < 0 ? null : t; this.men.set(p.key, touch(p)); }
+    if (t < 0) this.free = men; else TEAMS[t].roster = men; this.done(t);
+  }
   // --------------------------------------------------------------- saving and loading
   difference(p, b) { const o = differ(PLAIN, p, b), a = differ(Object.keys(b.a), p.a, b.a), look = differ([...LOOK, ...GEAR], p.look, b.look); if (Object.keys(a).length) o.a = a; if (Object.keys(look).length) o.look = look; if (p.look.w.fat !== b.look.w.fat) o.fat = p.look.w.fat; return Object.keys(o).length ? o : null; }
   pack() {
     if (!this.changed) return null; const men = {}, clubs = {}, made = {}; for (const [k, p] of this.men) { const b = this.first.get(k), d = b && this.difference(p, b); if (d) men[k] = d; else if (!b) { const { rev, ...m } = p; made[k] = m; } }
-    TEAMS.forEach((t, i) => { const l = t.roster.map(p => p.key); if (!same(l, this.home[i])) clubs[i] = l; }); return copy({ v: 1, bodies: BODIES, count: this.made, men, made, clubs, free: this.free.map(p => [p.key, p.wears ?? null]) });
+    TEAMS.forEach((t, i) => { const l = t.roster.map(p => p.key); if (!same(l, this.home[i])) clubs[i] = l; }); return copy({ v: 1, bodies: BODIES, count: this.made, men, made, clubs, free: this.free.map(p => [p.key, p.wears ?? null]), cut: [...this.cut] });
   }
   // everything as it came
-  reset() { const men = this.men; this.men = new Map([...this.first].map(([k, b]) => { const p = men.get(k); for (const n of [...PLAIN, 'a', 'look', 'form', 'ovr']) p[n] = copy(b[n]); delete p.wears; p.rev = ++stamp; return [k, p]; })); TEAMS.forEach((t, i) => { t.roster = this.home[i].map(k => this.men.get(k)); }); this.free = []; this.made = 0; this.done(...TEAMS.keys()); }
+  reset() { const men = this.men; this.men = new Map([...this.first].map(([k, b]) => { const p = men.get(k); for (const n of [...PLAIN, 'a', 'look', 'form', 'ovr']) p[n] = copy(b[n]); delete p.wears; p.rev = ++stamp; return [k, p]; })); TEAMS.forEach((t, i) => { t.roster = this.home[i].map(k => this.men.get(k)); }); this.free = []; this.cut.clear(); this.made = 0; this.done(...TEAMS.keys()); }
   // Back to what pack() gave. False, and everything as it came, when that can't be read
   load(d) {
     this.reset(); if (!d) return true; try {
       if (d.v !== 1) throw new Error('unknown kind of roster file'); for (const [k, o] of Object.entries(d.men || {})) if (this.first.has(k)) this.alter(this.men.get(k), this.first.get(k), o);
       for (const [k, m] of Object.entries(d.made || {})) { const p = check(copy(m)); p.key = k; if (d.bodies !== BODIES) p.look.b = remake(p); this.men.set(k, touch(p)); } this.made = Math.max(0, d.count | 0, ...Object.keys(d.made || {}).map(k => parseInt(k.slice(1)) || 0));
-      const left = new Set(this.men.keys()), take = l => l.filter(k => left.delete(k)).map(k => this.men.get(k)), lists = {}; for (const [i, l] of Object.entries(d.clubs || {})) lists[i] = take(l); TEAMS.forEach((t, i) => { t.roster = lists[i] || take(this.home[i]); for (const p of t.roster) p.wears = i; if (t.roster.length < SIZE.least || t.roster.length > SIZE.most) throw new Error(`${t.nick}: ${t.roster.length} players`); });
+      this.cut = new Set((d.cut || []).filter(k => this.first.has(k))); const left = new Set([...this.men.keys()].filter(k => !this.cut.has(k))), take = l => l.filter(k => left.delete(k)).map(k => this.men.get(k)), lists = {}; for (const [i, l] of Object.entries(d.clubs || {})) lists[i] = take(l); TEAMS.forEach((t, i) => { t.roster = lists[i] || take(this.home[i]); for (const p of t.roster) p.wears = i; if (t.roster.length < SIZE.least || t.roster.length > SIZE.most) throw new Error(`${t.nick}: ${t.roster.length} players`); });
       const last = new Map(d.free || []); this.free = take([...last.keys(), ...left]); for (const p of this.free) if (last.has(p.key)) p.wears = last.get(p.key); this.done(...TEAMS.keys()); return true;
     } catch (e) { console.warn(e); this.reset(); return false; }
   }
   alter(p, b, o) { const { a, look, fat, ...rest } = o, w = { ...b.look.w, lb: rest.lb ?? b.lb, type: rest.type ?? b.type, fat: fat ?? b.look.w.fat }; Object.assign(p, copy(rest)); p.a = { ...b.a, ...a }; p.look = { ...copy(b.look), ...copy(look || {}), w }; if (!p.look.who) delete p.look.who; check(p); p.look.b = body(p, b); touch(p); }
 }
 // what the rest of the game takes for granted about a man
-function check(p) {
+export function check(p) {
+  for (const [k, lo, hi] of [['age', ...AGES], ['pot', ...RANGE]]) if (p[k] == null) delete p[k]; else p[k] = clamp(Math.round(+p[k] || 0), lo, hi);
   for (const k of ['first', 'name']) p[k] = tidy(p[k]); p.num = number(p.num); if (!p.first || !p.name || !p.num || !POS[p.pos] || !TYPES[p.type] || !FACES.includes(p.look.head) || p.look.hair && !HAIR[p.look.hair[0]] || !(p.s > .85 && p.s < 1.2) || !(p.lb > 100 && p.lb < 400)) throw new Error(`${p.key} is not a player`);
   if (!STYLES[p.pos].includes(p.arch)) p.arch = STYLES[p.pos][0]; for (const [k] of RATINGS) { const v = show(p, k); if (!Number.isFinite(v)) throw new Error(`${p.key}: ${k}`); if (k !== 'spd') p.a[k] = clamp(Math.round(v), ...RANGE); } return p;
 }

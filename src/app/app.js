@@ -24,9 +24,11 @@ import { PadMenu } from './padmenu.js';
 import { Reactions } from './reactions.js';
 import { Office } from '../office/office.js';
 import { Editor } from './editor.js';
+import { clubs } from '../game/clubs.js';
 import { rosters } from '../game/rosters.js';
 import { Portraits } from '../render/portraits.js';
 import { Viewer } from '../debug/viewer.js';
+import { logos } from './logostore.js';
 import { loadChoice, store } from './settings.js';
 import { pickKits } from './uniforms.js';
 const STEP = .0185; // the longest step the game takes at once, in seconds
@@ -40,7 +42,7 @@ export class App {
     this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.reactions = new Reactions(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.padMenu = new PadMenu(this); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this);
     addEventListener('resize', () => this.resize()); this.resize(); this.match.listen();
   }
-  static async create(renderer, assets) { if (!TEST) rosters.load(store('rosters')); const choice = loadChoice(TEST); await Promise.all([choice.me, choice.op].map(i => loadFont(TEAMS[i]))); const app = new App(renderer, assets, choice); await app.openArena(null); app.squad.dressAll(); app.squad.faces.trim(new Set()); return app; }
+  static async create(renderer, assets) { if (!TEST) { clubs.load(store('clubs')); rosters.load(store('rosters')); await logos.load(); } const choice = loadChoice(TEST); await Promise.all([choice.me, choice.op].map(i => loadFont(TEAMS[i]))); const app = new App(renderer, assets, choice); await app.openArena(null); app.squad.dressAll(); app.squad.faces.trim(new Set()); return app; }
   resize() { this.picture.resize(); this.squad.shells(this.picture.quality.hair); }
   setUltra(on) { store('ultra', on); this.picture.ultra = on; this.pace.reset(); this.resize(); }
   // --------------------------------------------------------------- what is being shown
@@ -48,7 +50,7 @@ export class App {
   get broadcast() { return $('rp').checked && !calm; } // replays, cutaways and introductions
   get wantsIntro() { return this.broadcast && (!TEST || query.has('intro')); }
   get fixture() { return this.booked || this.choice; } // booked: a league game, { me, op, home, kit, teams: the two sides with tonight's rosters }; otherwise the match-up on the menu
-  get matchUp() { const { me, op, home, id } = this.fixture; return [me, op, home, id].join(); }
+  get matchUp() { const { me, op, home, id } = this.fixture; return [me, op, home, id, TEAMS[me].rev, TEAMS[op].rev].join(); } // rev: a club that has been edited needs its building and uniforms made again
   get isOpen() { return this.opened === this.matchUp; }
   // --------------------------------------------------------------- the game
   demoGame() { return this.makeGame({ user: false, len: 1e9 }); }

@@ -32,6 +32,8 @@ export class People {
   suitUp(p, t) {
     const L = this.L, worn = new Set(L.roster(t).filter(q => q !== p).map(q => q.num)); if (worn.has(p.num)) p.num = L.dice.pick(NUMBERS.filter(n => !worn.has(n))); const { col } = L.clubs[t]; p.look = regear(p.look, p.gear || NEUTRAL, col); p.gear = col.slice();
   }
+  // everybody in his club's colours, when the user has changed them since the league was last open
+  redress() { for (const p of this.all) { const col = p.tid >= 0 && p.gear && this.L.clubs[p.tid].col; if (col && col.join() !== p.gear.join()) { p.look = regear(p.look, p.gear, col); p.gear = col.slice(); } } }
   // --------------------------------------------------------------- a year older
   // called once a summer, for what the season didn't bring (see training.js). share: how much of the season he played, 0 to 1. lean: points held back from (or given to) good men, so that
   // a rating means the same after many years
