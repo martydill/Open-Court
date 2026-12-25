@@ -7,7 +7,7 @@ export class Movement {
   step(p, dt) {
     const G = this.G, own = G.ball.own === p; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) return; }
     G.fatigue.step(p, dt); if (G.phase === 'inb' && G.inbounds.cur.p === p) { G.inbounds.step(p, dt); return; }
-    const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
+    const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.post) w = G.post.back(p, w, dt); if (p.sp && p.sp.half != null) w = G.post.round(p); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
     const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; this.accelerate(p, w, this.topSpeed(p, w, own, slow), dt);
     p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, own && user); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, own);
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
@@ -31,7 +31,7 @@ export class Movement {
     let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } if (p.hu > 0) k *= .38; return k;
   }
   topSpeed(p, w, own, slow) {
-    const G = this.G; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
+    const G = this.G; if (p.post) return p.post.top * slow; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
     if (w.face && !own) { const d = hyp(p.vx, p.vz); if (d > .4) { const fy = Math.atan2(w.face[0] - p.x, w.face[1] - p.z), c = (Math.sin(fy) * p.vx + Math.cos(fy) * p.vz) / d; top = Math.min(top, c < -.3 ? 3.3 : c < .5 ? 3.9 : 9); } } return top; // slower backwards and sideways
   }
   accelerate(p, w, top, dt) {
@@ -44,8 +44,9 @@ export class Movement {
   }
   // the spin move: once round, over the way he is running
   spinRound(p, dt) {
-    const q = p.sp; q.t += dt; const u = clamp(q.t / q.d, 0, 1), tg = hyp(p.vx, p.vz) > .8 ? Math.atan2(p.vx, p.vz) : q.y0, k = u * u * (3 - 2 * u); q.y0 = wrap(q.y0 + clamp(wrap(tg - q.y0), -4 * dt, 4 * dt)); p.yaw = wrap(q.y0 - q.g * 2 * Math.PI * k); if (u >= 1) { p.sd = p.side = -q.a; p.sp = null; p.drp = 0; }
+    const q = p.sp; q.t += dt; const u = clamp(q.t / q.d, 0, 1); if (q.half != null) { p.yaw = wrap(q.y0 + q.half * sm(0, 1, u)); if (u >= 1) this.spun(p, q); return; } const tg = hyp(p.vx, p.vz) > .8 ? Math.atan2(p.vx, p.vz) : q.y0, k = u * u * (3 - 2 * u); q.y0 = wrap(q.y0 + clamp(wrap(tg - q.y0), -4 * dt, 4 * dt)); p.yaw = wrap(q.y0 - q.g * 2 * Math.PI * k); if (u >= 1) this.spun(p, q);
   }
+  spun(p, q) { p.sd = p.side = -q.a; p.sp = null; p.drp = 0; }
   // --------------------------------------------------------------- the lines
   // everyone stays on the court, except the user with the ball, who can step out
   keepIn(p, free) { if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (!free && !p.ob && !this.G.o.solo) { p.x = clamp(p.x, -CT.X + .12, CT.X - .12); p.z = clamp(p.z, -CT.Z + .12, CT.Z - .12); } }
