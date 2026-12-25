@@ -20,6 +20,7 @@ import { playerOfTheGame } from '../broadcast/stars.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Match } from './match.js';
+import { PadMenu } from './padmenu.js';
 import { Reactions } from './reactions.js';
 import { Office } from '../office/office.js';
 import { Portraits } from '../render/portraits.js';
@@ -33,7 +34,7 @@ export class App {
     this.onresume = () => { };
     this.teams = [TEAMS[choice.me], TEAMS[choice.op]]; this.kits = ['home', 'away']; this.host = choice.home ? 0 : 1; const stage = this.stage = new Stage(renderer, assets, this.teams, this.host, phone), { scene, skin, zc } = stage;
     this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone); this.ball = new BallMesh(scene, assets.tx.wood, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()];
-    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.reactions = new Reactions(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.portraits = new Portraits(this); this.office = new Office(this);
+    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.reactions = new Reactions(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.padMenu = new PadMenu(this); this.portraits = new Portraits(this); this.office = new Office(this);
     addEventListener('resize', () => this.resize()); this.resize(); this.match.listen();
   }
   static async create(renderer, assets) { const choice = loadChoice(TEST); await Promise.all([choice.me, choice.op].map(i => loadFont(TEAMS[i]))); const app = new App(renderer, assets, choice); await app.openArena(null); app.squad.dressAll(); app.squad.faces.trim(new Set()); return app; }
@@ -61,7 +62,7 @@ export class App {
   place(gym) { this.stage.enter(gym, this.ball.mesh.material, this.teams[0]); this.picture.exposure = gym ? .98 : .86; this.marks.show(gym && $('mk').checked); room(gym); this.hud.resetBoard(); }
   // --------------------------------------------------------------- one frame
   step(dt) {
-    const { replay, reactions, director } = this; this.time += dt; if (this.mode === 'office') { this.portraits.step(); return; } reactions.settle(dt); if (this.mode === 'pause') { if (!replay.now) director.play(dt); this.draw(0); return; } this.graphics.step(dt, !!replay.now); if (this.mode === 'intro') { this.intro.step(dt); return; }
+    const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } reactions.settle(dt); if (this.mode === 'pause') { if (!replay.now) director.play(dt); this.draw(0); return; } this.graphics.step(dt, !!replay.now); if (this.mode === 'intro') { this.intro.step(dt); return; }
     if (replay.now) { replay.step(dt); this.draw(dt); return; } if (this.mode === 'play') this.input.read(); if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
   }
   // a slow frame is played as several short steps
