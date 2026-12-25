@@ -24,6 +24,10 @@ describe('leanings', () => {
   test('stay between -1 and 1 and go both ways', () => { for (const k in LEANINGS) { const v = everyone.map(p => leanings(p)[k]); assert.ok(Math.min(...v) >= -1 && Math.max(...v) <= 1); assert.ok(v.some(x => x > .5) && v.some(x => x < 0), k); } });
   test('nobody is fond of what he can’t do', () => { for (const p of everyone) { const l = leanings(p); if (p.a.three < 66) assert.ok(l.three <= 0); if (p.pos < 2) assert.ok(l.post <= 0); } });
   test('two men with the same ratings lean different ways', () => { const a = man({}, { first: 'Abel', name: 'Teague' }), v = everyone.map(p => leanings({ ...a, first: p.first, name: p.name }).drive); assert.ok(Math.max(...v) - Math.min(...v) > .8); });
+  test('those that were set stay as they were set, whatever his name and ratings', () => {
+    const lean = { three: 100, post: 0, drive: 50 }; for (const p of everyone.slice(0, 40)) { const l = leanings({ ...p, lean }); assert.equal(l.three, 1); assert.equal(l.post, -1); assert.equal(l.drive, 0); assert.equal(l.step, leanings(p).step); }
+    const p = man({}, { lean: { three: 90 } }); assert.ok(Math.abs(traits({ ...p, a: { ...p.a, three: 40 }, base: p.a }).leans.three - .8) < 1e-9); assert.ok(described(p).some(d => d[0] === 'Lets it fly'));
+  });
   test('a man’s own number is spread evenly round 0', () => { const v = everyone.map(p => own(p, 3)); assert.ok(Math.abs(v.reduce((a, b) => a + b) / v.length) < .1); });
   test('a man who loves threes thinks more of one, and less of a two', () => {
     const at = (d, three) => { const G = empty(), p = with1(put(G.p[0], 0, HOOP - d), {}, { three }); return G.offense.worth(p, 3, G.tactics.plan(0)); }; assert.ok(at(7.5, .8) > at(7.5, 0)); assert.ok(at(7.5, 0) > at(7.5, -.8)); assert.ok(at(5, .8) < at(5, -.8));

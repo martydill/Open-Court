@@ -16,6 +16,10 @@ const whole = () => file(Array.from({ length: 30 }, (_, i) => ({ city: `Town ${i
 afterEach(() => { C.reset(); R.reset(); assert.deepEqual(JSON.parse(json()), JSON.parse(START)); });
 
 describe('out and in again', () => {
+  test('tendencies go in and out as they are, and into a league', () => {
+    const p = man({ tendencies: { threes: 90, drives: '20', postUps: 250, stepBacks: 'often' } }); assert.deepEqual(p.lean, { three: 90, drive: 20, post: 100 }); const t = write().teams.find(t => t.nickname === 'Testers'); assert.deepEqual(t.players[0].tendencies, { threes: 90, drives: 20, postUps: 100 }); assert.ok(!('tendencies' in t.players[1]));
+    const L = league(); assert.deepEqual(L.people.all.find(q => q.name === 'Quill' && q.first === 'Alo').lean, p.lean); for (const v of [null, 5, 'x', [1]]) assert.equal(man({ tendencies: v }).lean, undefined);
+  });
   test('the skin a file asks for decides the kind of face', () => {
     const NAMES = Array.from({ length: 300 }, (_, i) => `Al${String.fromCharCode(97 + i % 26)} Qu${String.fromCharCode(97 + Math.floor(i / 26))}l`), faces = skin => new Set(read(file([], { freeAgents: NAMES.map(name => ({ name, look: { skin } })) })).free.map(p => p.look.head));
     for (const [skin, kind] of [['light', 'light'], ['tan', 'light'], ['brown', 'brown'], ['dark', 'deep']]) assert.deepEqual([...faces(skin)].sort(), [...HEADS[kind]].sort(), skin);
