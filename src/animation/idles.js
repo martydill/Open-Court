@@ -7,10 +7,23 @@ const sign = i => i ? -1 : 1; export const EASE = .55; // seconds to get into on
    base: the captured clip under it; len: how long he keeps it up in a game, in seconds
    hand(c, i, a): where hand i goes, 0 left and 1 right; a is the hand that leads. c holds places on his body (see places). p: the wrist, f: along the fingers, n: out of the palm,
      pole: where the elbow points [out, up, forward], fold: how far the fingers close, late: how long it waits for the other hand, clear: how far in front of him it swings on the way, in metres. Nothing for a hand that just hangs
-   lean: forward, in radians */
+   lean: forward, in radians; round: how far his shoulders are drawn forward, in radians */
+/* Crossed arms, as [the arm on top, the one below], written with the left arm on top and mirrored when the right one is. p, f and n go by his chest; at is what p is measured from instead:
+   his face, or the other elbow. Drawn from photographs: the forearms lie one above the other across his shirt, the top wrist reaches the other arm, and the lower hand is out of sight behind the top elbow. */
+const UNDER = { p: [.064, 1.288, .170], f: [.80, .24, -.55], n: [-.45, 0, -.89], pole: [.90, -.70, .10], fold: .05 };
+const FOLDED = [{ p: [-.108, 1.386, .177], f: [-.76, 0, -.65], n: [.60, -.10, -.79], pole: [1, -.62, .20], fold: .05 }, UNDER];
+const HELD = [{ p: [-.143, 1.392, .187], f: [-.84, .34, -.43], n: [.10, -.10, -.98], pole: [1, -.65, .20], fold: .03 }, UNDER];
+const LOW = [{ p: [-.090, 1.265, .214], f: [-.86, .12, -.50], n: [0, -.25, -.96], pole: [.80, -.40, 0], fold: .12 }, { p: [.078, 1.222, .170], f: [.78, .24, -.58], n: [-.50, 0, -.86], pole: [.80, -.40, 0], fold: .10 }];
+const CHIN = [{ at: 'elbow', p: [.100, -.072, 0], f: [-.94, .10, -.32], n: [-.10, .80, -.59], pole: [.63, -.72, -.05], fold: .30 }, { at: 'face', p: [-.042, -.188, .141], f: [.20, .97, -.12], n: [.36, .10, -.93], pole: [-.11, -.72, .84], fold: .66 }];
 export const STANDS = {
-  // arms crossed, one hand on the other arm and one tucked in
-  folded: { feet: [.34, .02, .16], base: 'idle', len: 6, lean: -.03, hand: (c, i, a) => { const g = sign(a); return i === a ? { p: c.chest(-g * .035, 1.330, .245), f: c.turn(-g * .90, .30, -.30), n: c.turn(g * .18, .10, -.98), pole: [.60, -.75, .20], fold: .22, late: .12, clear: .55 } : { p: c.chest(g * .050, 1.385, .195), f: c.turn(g * .90, .16, -.34), n: c.turn(-g * .22, .05, -.97), pole: [.62, -.75, .15], fold: .15, late: 0, clear: .55 }; } },
+  // arms crossed, with both hands tucked in between the other arm and his ribs
+  folded: { feet: [.34, .02, .16], base: 'idle', len: 6, lean: -.03, round: .22, hand: crossed(FOLDED) },
+  // the same on a wider stance, with the hand on top open against the outside of the other arm
+  held: { feet: [.42, 0, .20], base: 'idle', len: 6, lean: -.05, round: .20, hand: crossed(HELD) },
+  // loosely over his belly, one hand over the other elbow
+  low: { feet: [.32, .05, .19], base: 'idle2', len: 6, lean: 0, round: .10, hand: crossed(LOW) },
+  // one arm across him, with the elbow of the other in his palm and that fist at his chin
+  chin: { feet: [.33, .04, .18], base: 'idle', len: 5.5, lean: 0, round: .10, hand: crossed(CHIN) },
   // one hand holds the other wrist in the small of his back
   behind: { feet: [.31, 0, .15], base: 'idle', len: 5.5, lean: -.04, hand: (c, i, a) => { const g = sign(i), on = i === a; return { p: c.hips(g * (on ? .085 : .070), on ? 1.085 : 1.050, on ? -.188 : -.158), f: c.dir(-g * .88, on ? -.42 : -.46, on ? -.10 : -.04), n: c.dir(-g * .10, -.10, on ? .98 : -.98), pole: [.75, 0, -.65], fold: on ? .55 : .35, late: on ? .15 : 0, arc: true }; } },
   // one hand over the other below his belt
@@ -36,6 +49,8 @@ export const TRICKS = {
   // on one hip, with the other hand on the other
   tuck: { feet: [.35, .04, .19], len: 6, ball: (t, g) => [g * .31, 1.10, .03] }
 };
+// the lower arm goes in first and comes out last
+function crossed(two) { return (c, i, a) => { const h = two[i === a ? 0 : 1], g = sign(a), [l, u, f] = h.p, face = h.at === 'face', way = face ? c.turnHead : c.turn; return { p: face ? c.face(g * l, u, f) : h.at === 'elbow' ? c.elbow(1 - i, g * l, u, f) : c.chest(g * l, u, f), f: way(g * h.f[0], h.f[1], h.f[2]), n: way(g * h.n[0], h.n[1], h.n[2]), pole: h.pole, fold: h.fold, late: i === a ? .14 : 0, clear: .30 }; }; }
 export const LONG = n => (STANDS[n] || TRICKS[n] || {}).len;
 function onHip(c, i) { const g = sign(i); return { p: c.at(g * .262, 1.075, -.01), f: c.dir(-g * .45, -.50, .74), n: c.dir(-g * .9, .1, -.45), pole: [.95, .05, -.42], fold: .12, late: i * .06 }; }
 // The head goes down on the beat and floats back up, further on every other one. [forward, to his left, turned to his left] in radians
@@ -47,9 +62,13 @@ function tossed(t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, s = g 
 export function juggling(i, t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, s = g * (n % 2 ? -1 : 1), mine = sign(i) === -s; if (u >= FLY && mine) return null; return [sign(i) * SPAN, 1.10 + (mine ? 0 : .055 * Math.sin(Math.PI * Math.min(1, u / BEAT))), .37]; }
 // how far into it he is, from 0 to 1; late: a hand that waits for the other, and lets go first
 export const into = (g, late = 0) => sm(0, EASE, g.t - late) * sm(late, EASE + late, g.len - g.t);
-// Places on his body, in world space: at and dir go by the way he faces, chest and hips by his own trunk, whatever it is doing and however thick it is.
-export function places(rig, { x, z, yaw }) {
-  const { P, G, s: S, L: { C, H }, broad: b } = rig, c = Math.cos(yaw), s = Math.sin(yaw), to = (m, v) => [0, 1, 2].map(k => G[m + k * 3] * v[0] + G[m + k * 3 + 1] * v[1] + G[m + k * 3 + 2] * v[2]);
-  const on = (n, w, d) => (l, u, f) => { const h = H[n], v = to(C[n] * 9, [(l - h[0]) * w, u - h[1], (f - h[2]) * d]), i = C[n] * 3; return [P[i] + v[0] * S, P[i + 1] + v[1] * S, P[i + 2] + v[2] * S]; };
-  return { at: (l, u, f) => [x + c * l * b.hips + s * f, u * S, z - s * l * b.hips + c * f], dir: (l, u, f) => [c * l + s * f, u, -s * l + c * f], turn: (l, u, f) => to(C.Spine2 * 9, [l, u, f]), chest: on('Spine2', b.chest, b.deep), hips: on('Pelvis', b.hips, b.belly) };
+// How much further out the front of his shirt is at height u than on the man the crossed arms were drawn on: chest and waist, and what he carries over his belt.
+export const swell = (b, u) => .045 * (b.deep - .974) + .125 * (b.waist - .953) + .034 * Math.exp(-(((u - 1.17) / .15) ** 2)) * (b.fat + .105);
+// Places on his body, in world space: at and dir go by the way he faces, chest and hips by his own trunk, whatever it is doing and however thick it is, face by his head and elbow by one of his elbows, as they were a frame ago.
+// They are measured on a player; a figure with a skeleton of its own (see characters/bench.js) has them in the same places on him, unless raw is set.
+export function places(rig, { x, z, yaw }, raw) {
+  const { P, G, s: S, L: { C, H }, broad: b } = rig, like = raw ? null : rig.L.like, k = like ? rig.L.size : 1, R = like ? like.H : H, c = Math.cos(yaw), s = Math.sin(yaw), to = (m, v) => [0, 1, 2].map(k => G[m + k * 3] * v[0] + G[m + k * 3 + 1] * v[1] + G[m + k * 3 + 2] * v[2]);
+  const from = (n, v) => { const i = C[n] * 3; return [P[i] + v[0] * S * k, P[i + 1] + v[1] * S * k, P[i + 2] + v[2] * S * k]; }, on = (n, w, d, more) => (l, u, f) => { const h = R[n]; return from(n, to(C[n] * 9, [(l - h[0]) * w, u - h[1], (f - h[2]) * d + (more ? swell(b, u) : 0)])); }, turn = (l, u, f) => to(C.Spine2 * 9, [l, u, f]), turnHead = (l, u, f) => to(C.Head * 9, [l, u, f]);
+  return { at: (l, u, f) => [x + (c * l * b.hips + s * f) * k, u * S * k, z + (c * f - s * l * b.hips) * k], dir: (l, u, f) => [c * l + s * f, u, -s * l + c * f], turn, turnHead, chest: on('Spine2', b.chest, 1, true), hips: on('Pelvis', b.hips, b.belly),
+    face: (l, u, f) => from('Head', turnHead(l, u + .095, f + .035)), elbow: (i, l, u, f) => from(i ? 'R Forearm' : 'L Forearm', turn(l, u, f)) };
 }

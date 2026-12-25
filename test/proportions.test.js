@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
 import { Rig, unpack } from '../src/animation/anim.js';
+import { swell } from '../src/animation/idles.js';
 import { Flesh } from '../src/characters/flesh.js';
 import { fitWaist } from '../src/characters/waist.js';
 import { lib, motionJson } from './helpers.js';
@@ -20,14 +21,14 @@ function limb(from, to, share) { // across a limb, part of the way along it
   return { X, Y, edges: cut(SKIN, v => dot(r(v), e) - share * l, v => { const p = r(v), q = dot(p, e); return Math.hypot(...p.map((x, i) => x - q * e[i])) < .13; }) };
 }
 const level = y => ({ X: [1, 0, 0], Y: [0, 0, 1], edges: cut(SHIRT, v => P[v * 3 + 1] - y, v => Math.abs(P[v * 3]) < .26) });
-const TAPE = { arm: limb('L UpperArm', 'L Forearm', .55), fore: limb('L Forearm', 'L Hand', .2), chest: level(1.40), waist: level(1.15) };
+const TAPE = { arm: limb('L UpperArm', 'L Forearm', .55), fore: limb('L Forearm', 'L Hand', .2), chest: level(1.40), waist: level(1.15), belly: level(1.29) };
 // the length of a tape pulled round some points
 function round(p) { p.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = l => { const o = []; for (const c of l) { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (c[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (c[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(c); } return o.slice(0, -1); }, h = [...half(p), ...half([...p].reverse())]; return h.reduce((a, q, i) => a + Math.hypot(q[0] - h[(i + 1) % h.length][0], q[1] - h[(i + 1) % h.length][1]), 0); }
 // girths and widths of one man in centimetres, and his arm from the shoulder to the wrist, all in the pose the model was made in
 function sizes(p) {
   const { b } = p.look, q = P.slice(), { st } = new Rig(lib(), p.s, b), out = { reach: (gap('L UpperArm', 'L Forearm') + gap('L Forearm', 'L Hand')) * b.arm }; flesh.apply(q, new Int8Array(N), b);
   const put = v => { const o = [0, 0, 0]; for (let k = 0; k < 4; k++) { const w = sw[v * 4 + k] / 255, e = si[v * 4 + k], S = st[e], h = H[g.bones[e]]; if (!w) continue; const d = h.map((x, i) => q[v * 3 + i] - x); for (let i = 0; i < 3; i++) o[i] += w * (h[i] + (S ? S[i * 3] * d[0] + S[i * 3 + 1] * d[1] + S[i * 3 + 2] * d[2] : d[i])); } return o; };
-  for (const k in TAPE) { const { X, Y, edges } = TAPE[k], l = edges.map(([v, w, f]) => { const a = put(v), c = put(w), m = a.map((x, i) => x + (c[i] - x) * f); return [dot(m, X), dot(m, Y)]; }), x = l.map(a => a[0]); out[k] = round(l) * p.s * 100; out[k + 'Wide'] = (Math.max(...x) - Math.min(...x)) * p.s * 100; } return out;
+  for (const k in TAPE) { const { X, Y, edges } = TAPE[k], l = edges.map(([v, w, f]) => { const a = put(v), c = put(w), m = a.map((x, i) => x + (c[i] - x) * f); return [dot(m, X), dot(m, Y)]; }), x = l.map(a => a[0]); out[k] = round(l) * p.s * 100; out[k + 'Wide'] = (Math.max(...x) - Math.min(...x)) * p.s * 100; out[k + 'Front'] = Math.max(...l.map(a => a[1])); } return out;
 }
 const men = TEAMS.flatMap(t => t.roster).map(p => ({ p, z: sizes(p) })), avg = (l, k) => l.reduce((a, m) => a + m.z[k], 0) / l.length, each = f => { for (const { p, z } of men) f(z, `${p.first} ${p.name}, ${p.type}, ${p.lb} lb`, p); };
 
@@ -39,4 +40,8 @@ test('no arm is long and thin', () => each((z, who, p) => assert.ok(z.arm / (z.r
 test('arms are about as long as each other for the height', () => { const m = avg(men, 'reach'); each((z, who) => assert.ok(Math.abs(z.reach / m - 1) < .025, `${who}: ${(z.reach / m).toFixed(3)}`)); });
 test('trunks don’t spread towards the waist', () => {
   each((z, who, p) => assert.ok(z.waistWide / z.chestWide < (p.look.w.fat > .14 ? 1.21 : 1.15), `${who}: waist ${z.waistWide.toFixed(1)} cm wide, chest ${z.chestWide.toFixed(1)} cm`)); assert.ok(avg(men, 'waistWide') < avg(men, 'chestWide'));
+});
+test('crossed arms know how far out the front of every shirt is', () => {
+  const off = [[1.29, 'bellyFront'], [1.40, 'chestFront']].flatMap(([u, k]) => { const l = men.map(({ p, z }) => [z[k] - swell(new Rig(lib(), p.s, p.look.b).broad, u), p.name]), m = l.reduce((a, q) => a + q[0], 0) / l.length; return l.map(q => [q[0] - m, `${q[1]} at ${u}`]); });
+  for (const [d, who] of off) assert.ok(Math.abs(d) < .008, `${who}: ${(d * 1000).toFixed(1)} mm out`);
 });
