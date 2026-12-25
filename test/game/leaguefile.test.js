@@ -20,6 +20,20 @@ describe('out and in again', () => {
     const p = man({ tendencies: { threes: 90, drives: '20', postUps: 250, stepBacks: 'often' } }); assert.deepEqual(p.lean, { three: 90, drive: 20, post: 100 }); const t = write().teams.find(t => t.nickname === 'Testers'); assert.deepEqual(t.players[0].tendencies, { threes: 90, drives: 20, postUps: 100 }); assert.ok(!('tendencies' in t.players[1]));
     const L = league(); assert.deepEqual(L.people.all.find(q => q.name === 'Quill' && q.first === 'Alo').lean, p.lean); for (const v of [null, 5, 'x', [1]]) assert.equal(man({ tendencies: v }).lean, undefined);
   });
+  test('a contract and seasons played go in and out, and into a league as they are', () => {
+    const p = man({ age: 30, experience: 9, contract: { salaries: [21500000, '$23,200,000', 24.9], option: 'Player' } }); assert.deepEqual(p.deal, { y: [21500, 23200, 24900], opt: 'player' }); assert.equal(p.been, 9);
+    const t = write().teams.find(t => t.nickname === 'Testers'); assert.deepEqual(t.players[0].contract, { salaries: [21500000, 23200000, 24900000], option: 'player' }); assert.equal(t.players[0].experience, 9); assert.ok(!('contract' in t.players[1]) && !('experience' in t.players[1]));
+    const L = league(), q = L.people.all.find(q => q.name === 'Quill' && q.first === 'Alo'); assert.deepEqual(q.con.y, [21500, 23200, 24900]); assert.equal(q.con.opt, 'player'); assert.equal(q.con.optAt, 2); assert.equal(q.exp, 9); assert.ok(!('deal' in q) && !('been' in q)); assert.ok(p.deal);
+  });
+  test('a rookie contract and an extension are known for what they are', () => {
+    const at = x => { const p = man(x), L = league(); return L.people.all.find(q => q.name === p.name && q.first === p.first); };
+    const a = at({ contract: { salaries: [10e6, 10.5e6, 11e6], option: 'team', optionYears: 2, rookie: true } }); assert.equal(a.exp, 1); assert.ok(a.con.rookie); assert.equal(a.con.optAt, 1); assert.equal(a.bird, 1); assert.ok(a.draft.n >= 1 && a.draft.n <= 30);
+    const b = at({ experience: 3, contract: { salaries: [11e6, 36e6, 38.9e6] } }); assert.equal(b.con.kind, 'ext'); assert.equal(b.con.next, 1); assert.equal(b.con.rookie, false);
+  });
+  test('a contract that makes no sense is left to the league', () => {
+    for (const c of [null, 5, 'x', [1], {}, { salaries: [] }, { salaries: 'lots' }, { salaries: [0] }, { salaries: ['x', 5e6] }, { salaries: [-3] }]) assert.equal(man({ contract: c }).deal, undefined, JSON.stringify(c));
+    assert.deepEqual(man({ contract: { salaries: [5e6], option: 'player' } }).deal, { y: [5000] }); assert.deepEqual(man({ contract: { salaries: [9e9, 1, null, 4], option: 'both', optionYears: 40, rookie: 'yes' } }).deal, { y: [200000, 1000] }); assert.deepEqual(man({ contract: { salaries: [5, 5, 5], option: 'team', optionYears: 40 } }).deal, { y: [5000, 5000, 5000], opt: 'team', last: 2 }); assert.equal(man({ contract: { salaries: Array(9).fill(5) } }).deal.y.length, 6); assert.equal(man({ experience: -4 }).been, 0);
+  });
   test('the skin a file asks for decides the kind of face', () => {
     const NAMES = Array.from({ length: 300 }, (_, i) => `Al${String.fromCharCode(97 + i % 26)} Qu${String.fromCharCode(97 + Math.floor(i / 26))}l`), faces = skin => new Set(read(file([], { freeAgents: NAMES.map(name => ({ name, look: { skin } })) })).free.map(p => p.look.head));
     for (const [skin, kind] of [['light', 'light'], ['tan', 'light'], ['brown', 'brown'], ['dark', 'deep']]) assert.deepEqual([...faces(skin)].sort(), [...HEADS[kind]].sort(), skin);
@@ -55,7 +69,7 @@ describe('a file somebody made', () => {
   test('nonsense in any field does no harm', () => {
     const odd = [null, 5, -1e9, 'x', '<img src=x>', [], [[]], {}, { a: 1 }, true]; for (const v of odd) {
       for (const k of ['players', 'colors', 'slogans', 'arena', 'court', 'uniform', 'coach', 'emblem', 'logo', 'conference', 'division', 'city', 'nickname', 'abbreviation']) apply(read(file([{ city: 'A', nickname: 'B', [k]: v }])));
-      for (const k of ['number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'shoots', 'overall', 'ratings', 'dunks', 'look', 'body', 'shot']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', [k]: v }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
+      for (const k of ['number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'experience', 'contract', 'shoots', 'overall', 'ratings', 'dunks', 'look', 'body', 'shot']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', [k]: v }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
       for (const k of ['face', 'skin', 'hair', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', look: { [k]: v } }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
     } assert.ok(!/[<>]/.test(json()));
   });
