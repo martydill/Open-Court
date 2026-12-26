@@ -3,8 +3,14 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { CT } from './court.js';
 import { curve } from '../animation/dunks.js';
 import { MOVES } from '../animation/moves.js';
+import { HANDLES } from '../animation/handles.js';
 // release, floor and catch within one bounce; hand pitch (fingers up is positive) and how far the ball sits off the palm and along the fingers
 const PHR = .27, PHF = .44, PHC = .66, PITCH = [[0, .22, .142, .10], [.12, .02, .142, .105], [.21, -.38, .132, .125], [.27, -.80, .105, .16], [.36, -1.02, .10, .16], [.52, -.42, .115, .145], [.66, .02, .125, .13], [.78, .25, .142, .105], [1, .22, .142, .10]];
+// how far from his shoulder the middle of the ball can be with a hand still on it, for a man of scale 1 with ordinary arms
+const REACH = .74;
+// the drawn move he is in the middle of, if he is in one
+export const drawn = p => { const q = p.cr || p.hs; return q && HANDLES[q.k] ? q : null; };
+const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 export class Dribble {
   constructor(G) { this.G = G; }
   // One bounce runs 0 to 1: 0 is the top of the bounce with the ball in the hand, then the push, release, floor and catch.
@@ -17,11 +23,11 @@ export class Dribble {
   }
   // `at` puts the ball at a spot measured from the player: to his left, up, in front
   step(p, dt, at) {
-    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; this.settle(p, dt); if (p.sp) { this.spin(p, at); return; }
-    const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (p.cr && MOVES[p.cr.k || 'cross'].clip) this.captured(p, v, here, at); else if (p.cr) this.cross(p, v, here, at); else this.bounce(p, dt, v, at);
+    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; this.settle(p, dt); if (p.sp) { this.spin(p, at); return; }
+    const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (drawn(p)) this.handle(p, v, here, at); else if (p.cr && MOVES[p.cr.k || 'cross'].clip) this.captured(p, v, here, at); else if (p.cr) this.cross(p, v, here, at); else this.bounce(p, dt, v, at);
   }
   // how low he is, and how fancy this stretch of dribbling
-  settle(p, dt) { const A = p.A, P = p.rig.P, C = p.rig.L.C, h = (P[C['L Thigh'] * 3 + 1] + P[C['R Thigh'] * 3 + 1]) / 2 / p.s; A.hy = h; A.hip += (clamp(h, .72, 1.05) - A.hip) * (1 - Math.exp(-dt * 5)); A.dv += (A.dvT - A.dv) * (1 - Math.exp(-dt * 4)); }
+  settle(p, dt) { const A = p.A, P = p.rig.P, C = p.rig.L.C, h = (P[C['L Thigh'] * 3 + 1] + P[C['R Thigh'] * 3 + 1]) / 2 / p.s; A.hy = h; A.hip += (clamp(h, .72, 1.05) - A.hip) * (1 - Math.exp(-dt * 5)); A.dv += (A.dvT - A.dv) * (1 - Math.exp(-dt * 4)); A.dl = (A.dl ?? (p.sd > 0 ? 1 : 0)) + ((p.sd > 0 ? 1 : 0) - (A.dl ?? 0)) * (1 - Math.exp(-dt * 12)); }
   local(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z; return [c * x - s * z, b.y, s * x + c * z]; }
   // the free flight between hands: leaves R at u0, meets the floor at uf and reaches T at u1; per is the seconds in one unit of u
   flight(R, T, u, u0, uf, u1, per) {
@@ -51,6 +57,22 @@ export class Dribble {
     if (t <= off) hold(t, B, side(from)); else if (t >= on) hold(t, B, side(to)); else if (t > down) hold(on, place(on), side(to)); else D.w = null; // the other hand goes to where the ball will come up
     if (t > last) { const u = (t - last) / (C.dur - last), e = sm(.2, 1, u), o = this.hand(p, p.drp = PHC + u * .22, v, {}), blend = (x, y) => x.map((a, m) => mix(a, y[m], e)); B = blend(B, o.b); D.w = blend(D.w, o.w); D.f = blend(D.f, o.f); D.n = blend(D.n, o.n); } at(B[0], B[1], B[2]); // and on into the next bounce
   }
+  // A drawn one: from hand to floor to hand along the path in handles.js, and on into the ordinary bounce. The hand that has nothing on it gets to where the
+  // ball will come up before it does, or stays out in front of him.
+  handle(p, v, here, at) {
+    const G = this.G, q = drawn(p), H = HANDLES[q.k], D = p.dw, S = p.s, t = q.t, lead = clamp(v * .03, 0, .12), T = H.touch, g = q.a, end = T[T.length - 1], last = end[end.length - 1][0], hand = n => n ? -g : g; if (!q.s) q.s = here;
+    const place = (K, t) => [g * curve(K, t, 1) * S, curve(K, t, 2) * S, (curve(K, t, 3) + lead) * S], grip = (K, t, n) => {
+      const sh = this.shoulder(p, hand(n)), P = place(K, t), far = Math.hypot(...P.map((x, m) => x - sh[m])), B = far > REACH * S * p.rig.armL ? P.map((x, m) => sh[m] + (x - sh[m]) * REACH * S * p.rig.armL / far) : P, N = unit([g * curve(K, t, 4), curve(K, t, 5), curve(K, t, 6)]), a = unit(B.map((x, m) => x - sh[m])), f = [a[0], a[1], a[2] + .55], d = f[0] * N[0] + f[1] * N[1] + f[2] * N[2], F = unit(f.map((x, m) => x - N[m] * d)); return { i: hand(n) > 0 ? 0 : 1, B, f: F, n: N, w: B.map((x, m) => x - N[m] * .13 - F[m] * .11) };
+    };
+    let k = 0; while (k < T.length - 1 && t >= T[k + 1][1][0]) k++; const [n, ...K] = T[k], off = K[K.length - 1][0], next = T[k + 1], fly = next && t > off; let h = grip(K, Math.min(t, off), n), B = h.B, down = 9; D.touch = !fly;
+    if (fly) { const [m, ...J] = next, on = J[0][0]; down = mix(off, on, H.floor[k]); B = this.flight(B, grip(J, on, m).B, t, off, down, on, 1); if (t > down) h = grip(J, on, m); if ((q.pt ?? 0) < down && t >= down) G.emit('bounce', { v: 4, x: p.x }); if (n !== m) D.o = t > down ? { ...grip(K, off, n), k: 1 - sm(down, on, t) } : { ...grip(J, on, m), k: sm(off - .04, down, t) }; }
+    else if (next && next[0] !== n) { const J = next.slice(1), on = J[0][0], e = sm(off - .14, off + .06, t); D.o = { ...grip(J, on, next[0]), k: e }; }
+    const e = k ? 0 : 1 - sm(0, K[0][0], t); if (e > 0) { B = B.map((x, m) => mix(x, q.s[m], e)); if (e > .4) D.touch = false; } // from where the ball was
+    if (t >= last && t > (q.pt ?? 0) && p.sd !== q.b) p.sd = q.b; q.pt = t; p.A.ds = 1; Object.assign(D, { i: h.i, w: h.w, f: h.f, n: h.n });
+    if (t > last) { const u = clamp((t - last) / (q.d - last), 0, 1), w = sm(.1, 1, u), [a, b] = H.phase || [PHC, .80], ph = mix(a, b, u), o = this.hand(p, p.drp = ph % 1, v, {}), to = (x, y) => x.map((a, m) => mix(a, y[m], w)); B = to(B, o.b); D.w = to(D.w, o.w); D.f = to(D.f, o.f); D.n = to(D.n, o.n); } else p.drp = (H.phase || [PHC])[0]; at(B[0], B[1], B[2]);
+  }
+  // where a shoulder is, as the ball is measured: to his left, up, in front. side: 1 his left
+  shoulder(p, side) { const j = p.rig.bone(side > 0 ? 'L UpperArm' : 'R UpperArm', [0, 0, 0]), l = this.local(p, { x: j[0], y: j[1], z: j[2] }); return l; }
   bounce(p, dt, v, at) {
     const G = this.G, A = p.A, D = p.dw, per = v > 2 ? clamp(.80 - v * .032, .56, .74) : mix(.84, .60, A.gk), was = p.drp, u = p.drp = (was + dt / per) % 1; if (u < was && (!A.dn || --A.dn <= 0)) { A.dvT = G.acting.r(); A.dn = 1 + Math.floor(G.acting.r() * 3); }
     let B = this.hand(p, u, v, D).b; if (u > PHR && u < PHC) B = this.flight(this.hand(p, PHR, v, {}).b, this.hand(p, PHC, v, {}).b, u, PHR, PHF, PHC, per);

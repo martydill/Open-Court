@@ -11,7 +11,8 @@
 // Situations. jumper: d metres to the hoop, con how well he is contested (0 to 1), mid his rating, back how far the stick points away
 // from the hoop (-1 to 1), post 1 if his back is to it, fond how much he likes to
 // make his own shot (-1 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
-// a forward or a center. change: near metres to a defender, speed, han his rating, sprint.
+// a forward or a center. change: near metres to a defender, speed, han his rating, sprint,
+// toward how far he is pushing to the side the ball is on already (-1 to 1), still 1 if he isn't pushing anywhere. pause: near, han.
 const far = d => d > 4.2 ? .08 : d > 2.6 ? .30 : .44;
 export const MOVES = {
   // --------------------------------------------------------------- jump shots
@@ -59,15 +60,21 @@ export const MOVES = {
   // cost: energy. bite: how near a defender has to be, how likely he is to fall for it, and the least and most seconds it holds him.
   // steal: what the move does to a defender's chance of taking the ball, [times, plus]. kick: metres a second it adds. busy: the part of
   // it, from 0 to 1, when the ball is out of reach for a shot or a pass.
-  // A clip here moves him from the hips up; his legs go on running
+  // A clip here moves him from the hips up; his legs go on running. The ones with neither a clip nor a way of their own in game/dribble.js are drawn: see handles.js.
+  // same: it ends in the hand it began in. late: seconds before he goes, instead of at once. plant: his feet are set until then
   cross: { slot: 'change', d: .40, cost: .05, bite: [1.9, .46, .32, .66], steal: [1, .16], kick: 2.6, odds: 3 },
+  legs: { slot: 'change', d: .72, cost: .05, bite: [1.9, .44, .30, .62], steal: [.7, 0], kick: 2.4, late: .50, plant: true, busy: [.25, .68], when: { han: 66, speed: [0, 1.4] }, ask: c => c.still && c.near < 2.6, odds: c => (c.near < 2.6 ? 2.4 : 1.2) * (c.han - 50) / 30 },
+  inout: { slot: 'change', d: .74, cost: .05, bite: [2.1, .46, .28, .56], steal: [.9, .06], kick: 2.2, late: .34, same: true, when: { han: 66, speed: 1.2, toward: [-.35, 1] }, ask: c => c.toward > .35, odds: c => (c.near < 2.6 ? 2.4 : 1) * (c.han - 50) / 30 },
+  double: { slot: 'change', d: .80, cost: .06, bite: [2.0, .54, .34, .70], steal: [1, .18], kick: 2.6, late: .56, same: true, when: { han: 74, speed: [0, 2.6], near: [0, 2.8], toward: [-.35, 1] }, ask: c => c.toward > .35, odds: c => 2.2 * (c.han - 60) / 30 },
+  push: { slot: 'change', d: .90, cost: .06, bite: [2.1, .52, .32, .68], steal: [1, .14], kick: 2.4, late: .46, busy: [.22, .80], when: { han: 80, speed: 1.4, near: [0, 2.8], toward: [-1, .35] }, ask: c => c.sprint && c.toward < -.35, odds: c => 1.6 * (c.han - 65) / 30 },
   behind: { slot: 'change', clip: 'behind', d: .70, cost: .05, bite: [1.9, .42, .30, .62], steal: [.6, 0], kick: 1.7, busy: [.08, .74], when: { han: 70, speed: .8 }, ask: c => c.sprint, odds: c => (c.near < 2.2 ? 2 : .8) * (c.han - 55) / 30 },
   switch: { d: .52, steal: [1, .16] },
   stepback: { d: .36, cost: .06, bite: [2.0, .62, .26, .58], steal: [.5, 0], say: n => `Stepback by ${n}`, three: n => `Stepback three, ${n}` },
   spin: { d: .56, cost: .07, bite: [1.7, .50, .24, .52], steal: [.55, 0] },
   // half a turn past the man on his back, see game/post.js
   drop: { d: .46, cost: .06, bite: [1.6, .56, .35, .65], steal: [.6, 0], kick: 3.1 },
-  hesitate: { d: .30, cost: .05, bite: [2.3, .56, .24, .50] }
+  hesitate: { slot: 'pause', d: .30, cost: .05, bite: [2.3, .56, .24, .50], odds: 2 },
+  hang: { slot: 'pause', d: .50, cost: .05, bite: [2.4, .60, .28, .56], when: { han: 68 }, odds: c => (c.han - 50) / 20 }
 };
 const PLAIN = { shot: 'jumper', layup: 'layup', block: 'block' };
 // the entry behind what a player is doing

@@ -4,6 +4,8 @@ import { CT } from './court.js';
 import { liftAt, legT, shotLegs, layupLegs } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 import { MOVES, moveOf } from '../animation/moves.js';
+import { HANDLES } from '../animation/handles.js';
+import { drawn } from './dribble.js';
 import { STANDS, TRICKS, into } from '../animation/idles.js';
 import { Hands } from './hands.js';
 export class Posing {
@@ -36,15 +38,15 @@ export class Posing {
   // giving ground to the man with the ball, or to anybody he guards: the captured backpedal is a jog back up the floor, bolt upright. p.yd: how much of it he is doing
   yielding(f, dt) { const { p, vf, sp, near } = f, t = f.def && !f.a && near < 6 ? sm(.3, 1.4, -vf) * sm(.4, .8, -vf / (sp || 1)) : 0; p.yd = (p.yd || 0) + (t - (p.yd || 0)) * (1 - Math.exp(-dt * 7)); f.back = p.yd; }
   // how low he is: a bend from the hips and a drop of them, and whether he is stopping
-  low({ p, stop, halt, back, rest }) { return rest ? { bow: .62, sink: .09 } : { bow: .40 * back + .04 * stop * p.hl.ahead, sink: Math.max(.10 * back, .11 * stop), brake: stop, halt }; }
+  low({ p, a, own, ball, stop, halt, back, rest }) { const q = !a && own && ball.st === 'drib' && drawn(p); if (q) return { sink: curve(HANDLES[q.k].low, q.t, 1), bow: curve(HANDLES[q.k].low, q.t, 2), brake: stop, halt }; return rest ? { bow: .62, sink: .09 } : { bow: .40 * back + .04 * stop * p.hl.ahead, sink: Math.max(.10 * back, .11 * stop), brake: stop, halt }; }
   // where his feet go if his legs are not in a clip of their own
   footing(f) {
     const { p, a, own, rest } = f; if (rest) return { wide: .44, stag: .05, out: .16, fore: .10 }; return own && f.ball.st === 'drib' && !p.sp ? this.base(p) : f.idle && !a ? this.feet(f) : null;
   }
   // how much of each captured dribble: tall or guarded, plain or varied
-  dribble(p) { const m = p.sd > 0 ? '~' : '', g = p.A.gk, v = p.A.dv; return { w: p.act ? 0 : 1, ph: p.drp, left: p.sd > 0, mix: { ['dbA' + m]: (1 - g) * (1 - v), ['dbB' + m]: (1 - g) * v, ['dlA' + m]: g * (1 - v), ['dlB' + m]: g * v } }; }
+  dribble(p) { const g = p.A.gk, v = p.A.dv, left = p.A.dl ?? (p.sd > 0 ? 1 : 0), mix = {}; for (const [m, k] of [['', 1 - left], ['~', left]]) if (k > .01) Object.assign(mix, { ['dbA' + m]: k * (1 - g) * (1 - v), ['dbB' + m]: k * (1 - g) * v, ['dlA' + m]: k * g * (1 - v), ['dlB' + m]: k * g * v }); return { w: p.act ? 0 : 1, ph: p.drp, left, mix }; }
   // his feet while he stands and dribbles: outside the hips and nearly straight ahead, wider when guarded, with the foot on the ball's side back out of its way
-  base(p) { const g = p.A.gk; return { wide: mix(.47, .58, g), stag: -p.sd * mix(.12, .20, g), out: mix(.14, .20, g) }; }
+  base(p) { const g = p.A.gk, q = drawn(p), F = q && HANDLES[q.k].feet; if (F && q.t >= F.from && q.t < F.to) return { wide: F.wide, stag: -q.a * F.stag, out: .16, fore: F.fore, rate: 16 }; return { wide: mix(.47, .58, g), stag: -p.sd * mix(.12, .20, g), out: mix(.14, .20, g) }; }
   // or stands about: the foot on the side of the leading hand a little ahead
   feet({ p, idle: { feet: [wide, ahead, out] } }) { return { wide, stag: p.A.g.side ? -ahead : ahead, out }; }
   // shoulders, back and legs during a shot or dunk
@@ -55,7 +57,8 @@ export class Posing {
   // a drawn layup: the shooting shoulder rides up with the arm
   finishBody(p, a) { const F = this.G.finishing; return { square: 0, shrug: .45 * sm(a.rel - .24, a.rel - .04, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)), tilt: 0, turn: F.turn(a), legs: F.legs(a), stand: false, actLean: curve(a.D.lean, a.t, 1) }; }
   // a lean in world directions: what contact has done to him, and what he does himself
-  lean(p, a) { const own = a && a.D && !a.dunk ? this.G.finishing.bend(p, a) : null; return p.jt ? own ? [p.jt.x + own[0], p.jt.z + own[1]] : [p.jt.x, p.jt.z] : own; }
+  lean(p, a) { const own = a && a.D && !a.dunk ? this.G.finishing.bend(p, a) : !a && drawn(p) && this.G.ball.own === p ? this.sway(p, drawn(p)) : null; return p.jt ? own ? [p.jt.x + own[0], p.jt.z + own[1]] : [p.jt.x, p.jt.z] : own; }
+  sway(p, q) { const k = curve(HANDLES[q.k].bend, q.t, 1) * q.a; return [Math.cos(p.yaw) * k, -Math.sin(p.yaw) * k]; } // over the ball, in a drawn dribble move
   dunkBody(p, a) {
     const up = a.hg && !a.dropped, first = a.D.ball[0][0]; return {
       square: (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * .6,
