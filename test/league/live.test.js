@@ -27,6 +27,7 @@ describe('what the floor is counted for', () => {
   test('plus and minus follow the score, through every substitution', () => { assert.ok(G.over && subs > 2 && live.score[0] + live.score[1] > 12, `${subs} ${live.score}`); const m = live.score[0] - live.score[1]; assert.equal(sum(box[0], q => q.pm), m * 5); assert.equal(sum(box[1], q => q.pm), -m * 5); });
   test('offensive rebounds are those that were seen', () => { assert.ok(off > 0); assert.equal(sum(box.flat(), q => q.orb), off); for (const q of box.flat()) assert.ok(q.orb <= q.reb); });
   test('a full game keeps both in the books', () => { const r = settle(L, g, { ...live, len: 2880 }); for (const l of r.box) for (const q of l) { assert.equal(q.orb, live.box[q.id].orb); assert.equal(q.pm, live.box[q.id].pm); } });
+  test('and the turnovers', () => { assert.ok(sum(box.flat(), q => q.tov) > 0); const r = settle(L, g, { ...live, len: 2880 }); assert.equal(sum(r.box.flat(), q => q.tov), sum(box.flat(), q => q.tov)); for (const q of r.box.flat()) assert.equal(q.tov, live.box[q.id].tov); });
 });
 test('omens name men who play tonight', () => { let n = 0; for (let i = 0; i < 60; i++) for (const o of omens(L, g)) { n++; assert.ok([g.h, g.a].includes(L.people.get(o.id).tid)); assert.ok(o.at > 0 && o.at < 1 && o.injury.days > 0); } assert.ok(n > 0); });
 describe('out of the game', () => {

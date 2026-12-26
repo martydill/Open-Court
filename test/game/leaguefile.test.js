@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { CONF, HEADS, LEAGUE, POS, TEAMS, rate, show } from '../../src/game/league.js';
 import { inches } from '../../src/game/physique.js';
-import { SIZE, pale, rosters as R } from '../../src/game/rosters.js';
+import { HAIR, SIZE, check, pale, rosters as R } from '../../src/game/rosters.js';
 import { LETTERS, clubs as C } from '../../src/game/clubs.js';
 import { apply, owner, read, write } from '../../src/game/leaguefile.js';
 import { league, season } from '../league/helpers.js';
@@ -79,6 +79,12 @@ describe('a file somebody made', () => {
       for (const k of ['number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'experience', 'contract', 'shoots', 'overall', 'ratings', 'dunks', 'look', 'body', 'shot']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', [k]: v }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
       for (const k of ['face', 'skin', 'hair', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', look: { [k]: v } }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
     } assert.ok(!/[<>]/.test(json()));
+  });
+  test('nor do words that every object knows', () => {
+    for (const w of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      for (const look of [{ hair: w }, { hair: { cut: w, length: 9 } }, { skin: w }, { arms: [w, { wear: w }] }, { legs: [w, { wear: w }] }]) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', look }] }])).clubs[0], l = men[0].look, s = JSON.stringify([w, look]); assert.equal(men[0].name, 'Y', s); assert.ok(!l.hair || Object.hasOwn(HAIR, l.hair[0]) && l.hair[1] > 0, s); assert.ok(Number.isFinite(l.tint), s); }
+      const p = structuredClone(TEAMS[0].roster[0]); p.look.hair = [w, .005, [0, 0, 0]]; assert.throws(() => check(p), /is not a player/, w);
+    }
   });
 });
 test('the example in the docs can be read', async () => { const x = JSON.parse(/```json\n([\s\S]*?)```/.exec(await readFile(new URL('../../docs/league-files.md', import.meta.url), 'utf8'))[1]), p = read(x); assert.equal(p.clubs[0].logo, 'schooners.png'); assert.ok(!p.notes.some(n => /can’t use|Not understood|Left out/.test(n)), p.notes.join()); });
