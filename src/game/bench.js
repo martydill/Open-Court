@@ -6,13 +6,15 @@ export class Bench {
     this.G = G; const lines = G.o.line || []; this.pool = G.T.map((t, k) => (lines[k] || t.roster).slice()); this.starters = this.pool.map(l => l.slice(0, 5));
     this.box = {}; this.fuel = {}; // both by player key; fuel holds the energy of men who have sat down
     this.played = 0; this.since = {}; // seconds of play so far, and when each man last came on or off
+    this.time = {}; // seconds each man has been on the floor, by the clock
     this.out = new Set(); // keys of men who take no further part: hurt, or fouled out
     this.asked = new Map(); // the changes the user wants at the next stoppage: the key of the man who comes off, and who comes on for him
   }
-  line(pl) { return this.box[pl.key] || (this.box[pl.key] = { pl, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, pf: 0 }); }
+  line(pl) { return this.box[pl.key] || (this.box[pl.key] = { pl, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, tov: 0, pf: 0 }); }
   on(pl) { return this.G.p.find(p => p.key === pl.key); }
   energy(pl) { const p = this.on(pl); return p ? p.en : this.fuel[pl.key] ? this.fuel[pl.key].en : 1; }
   bring(p, pl) { if (p.key === pl.key || this.on(pl) || this.out.has(pl.key)) return false; this.fuel[p.key] = { en: p.en, cap: p.cap }; this.since[p.key] = this.since[pl.key] = this.played; p.become(pl, this.fuel[pl.key] || { en: 1, cap: 1 }); p.st = this.line(pl); this.G.emit('sub', { i: p.id }); return true; }
+  tick(s) { for (const p of this.G.p) this.time[p.key] = (this.time[p.key] || 0) + s; }
   // the user wants `pl` on for `p`. It waits for a stoppage, so that a shot in the air, a pass or a foul still belongs to whoever it was
   ask(p, pl) { if (p.key === pl.key || this.on(pl) || this.out.has(pl.key)) return false; this.forget(pl); this.asked.set(p.key, pl); return true; }
   // never mind the change he is part of, whether he comes on or off

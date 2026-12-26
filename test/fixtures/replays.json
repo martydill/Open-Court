@@ -259,10 +259,10 @@
    "25-0 Carraway": "6 pts, 1 ast, 1 blk, 2 fgm, 3 fga, 2 tpm, 3 tpa",
    "25-1 Brackett": "1 ast",
    "25-2 Meeks": "5 pts, 1 ast, 1 stl, 2 fgm, 4 fga, 1 tpm, 3 tpa",
-   "25-4 Fontaine": "3 pts, 4 reb, 1 fgm, 4 fga, 1 ftm, 1 fta",
+   "25-4 Fontaine": "3 pts, 4 reb, 1 fgm, 4 fga, 1 ftm, 1 fta, 1 tov",
    "29-0 Kettering": "3 fga, 1 tpa",
    "29-1 Barnaby": "2 pts, 1 ast, 1 fgm, 3 fga, 1 tpa",
-   "29-2 Buckley": "1 reb",
+   "29-2 Buckley": "1 reb, 1 tov",
    "29-3 Veracruz": "2 pts, 1 fgm, 1 fga",
    "29-4 Nkemelu": "4 pts, 4 reb, 1 stl, 2 fgm, 2 fga",
    "29-9 Boateng": "1 reb, 1 ast",
@@ -692,12 +692,13 @@
   "box": {
    "0-0 Calder": "1 reb, 3 fga, 3 tpa",
    "0-1 Imani": "2 fga, 2 tpa",
+   "0-2 Voss": "1 tov",
    "0-3 Okoro": "2 reb, 2 blk, 1 fga, 1 tpa",
    "0-4 Brandt": "2 pts, 1 reb, 1 fgm, 1 fga, 1 pf",
    "15-0 Dray": "2 pts, 1 ast, 1 fgm, 3 fga, 2 tpa",
    "15-1 Soto": "3 pts, 1 stl, 1 fgm, 2 fga, 1 tpm, 1 tpa",
    "15-3 Marsh": "1 fga, 1 tpa",
-   "15-4 Kovac": "2 pts, 6 reb, 1 fgm, 2 fga, 1 fta"
+   "15-4 Kovac": "2 pts, 6 reb, 1 fgm, 2 fga, 1 fta, 1 tov"
   },
   "moments": [
    {
@@ -1009,7 +1010,7 @@
    "7-4 Moody": "1 pts, 3 reb, 1 fga, 1 ftm, 2 fta",
    "18-0 Lachlan": "1 ast",
    "18-1 Soriano": "2 pts, 1 reb, 1 fgm, 1 fga, 2 pf",
-   "18-3 Holloway": "3 pts, 1 fgm, 1 fga, 1 tpm, 1 tpa"
+   "18-3 Holloway": "3 pts, 1 fgm, 1 fga, 1 tpm, 1 tpa, 1 tov"
   },
   "moments": [
    {
