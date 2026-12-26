@@ -39,22 +39,22 @@ export class Throws {
     const G = this.G, q = p.got; if (own && q && !a && b.st === 'hold') { const k = 1 - sm(.02, TAKE + .10, q.t); return k > 0 ? { kind: q.kind, at: q.at, k, had: true } : null; }
     if (own || a || p.emo || b.st !== 'pass' || !b.pass || b.pass.to !== p || b.pass.lob) return null; const at = this.meeting(p, b, c, s), left = at.t, kind = this.kind(p, at, b.pass), k = 1 - sm(CATCHES[kind].early ? .34 : .20, CATCHES[kind].early ? .60 : .42, left); b.pass.take = { kind, at: at.at }; return k > 0 ? { kind, at: at.at, k } : null;
   }
-  kind(p, { at }, q) { return chooseCatch({ u: at[1] / p.s, l: at[0], ready: q.ready, hands: p.A.seed > .35 }); }
+  kind(p, { at }, q) { return chooseCatch({ u: at[1] / p.s, l: at[0], ready: q && q.ready, hands: p.A.seed > .35 }); }
   // when and where the ball comes within his reach, if both keep going as they are
   meeting(p, b, c = Math.cos(p.yaw), s = Math.sin(p.yaw)) {
     const x = b.x - p.x, z = b.z - p.z, vx = b.vx - p.vx, vz = b.vz - p.vz, v2 = vx * vx + vz * vz || 1, m = -(x * vx + z * vz) / v2, mx = x + vx * m, mz = z + vz * m, miss = mx * mx + mz * mz, R = .50, t = Math.max(0, m - (miss < R * R ? Math.sqrt((R * R - miss) / v2) : 0)), dx = x + vx * t, dz = z + vz * t, low = b.pass.floor && !b.pass.hit;
     return { t, at: [c * dx - s * dz, low ? b.pass.y : clamp(b.y + b.vy * t - GRAVITY * t * t / 2, .35, 2.3 * p.s), s * dx + c * dz] };
   }
   // he has it: remember where, so that it comes in from there
-  caught(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z, h = [c * x - s * z, b.y, s * x + c * z], q = b.pass.take, at = q && hyp(...q.at.map((v, i) => v - h[i])) < .3 ? q.at : h; p.got = { t: 0, at, kind: this.kind(p, { at }, b.pass) }; } // where his hands were waiting, if that is about right
+  caught(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z, h = [c * x - s * z, b.y, s * x + c * z], q = b.pass && b.pass.to === p && b.pass.take, at = q && hyp(...q.at.map((v, i) => v - h[i])) < .3 ? q.at : h; p.got = { t: 0, at, kind: b.pass && b.pass.to !== p ? 'one' : this.kind(p, { at }, b.pass), cut: !!b.pass && b.pass.to !== p }; } // where his hands were waiting, if that is about right
   // the ball on its way in, from where he caught it
   bring(p, b, at) { const q = p.got; if (!q || q.t >= TAKE) return; const k = 1 - sm(.02, TAKE, q.t), h = [b.x, b.y, b.z]; at(...q.at); b.x = mix(h[0], b.x, k); b.y = mix(h[1], b.y, k); b.z = mix(h[2], b.z, k); }
   // his hands turn from the way he caught it to the way he holds it
-  settle(f) { const h = [...f.H], { k } = f.take; this.receive({ ...f, take: { ...f.take, ball: [f.ball.x, f.ball.y, f.ball.z], k: 1 } }); for (const i of BOTH) { const q = f.H[i]; if (h[i]) f.H[i] = { ...h[i], p: blend(h[i].p, q.p, k), f: unit(blend(h[i].f, q.f, k)), n: unit(blend(h[i].n, q.n, k)), pole: blend(h[i].pole, q.pole, k) }; } }
+  settle(f) { const h = [...f.H], { k } = f.take, { got } = f.p, soft = got && got.cut && got.t < .15 ? { soft: 40 } : {}; this.receive({ ...f, take: { ...f.take, ball: [f.ball.x, f.ball.y, f.ball.z], k: 1 } }); for (const i of BOTH) { const q = f.H[i]; if (h[i]) f.H[i] = { ...h[i], p: blend(h[i].p, q.p, k), f: unit(blend(h[i].f, q.f, k)), n: unit(blend(h[i].n, q.n, k)), pole: blend(h[i].pole, q.pole, k), ...soft }; } }
   // his hands go out to where it will be, and close on it
   receive(f) {
     const { p, take: q, W, dv, H, F } = f, C = CATCHES[q.kind], at = q.ball || W(...q.at), near = q.at[0] >= 0 ? 0 : 1, out = Math.max(.25, Math.hypot(q.at[0], q.at[2])), x = q.at[0] / out, z = q.at[2] / out, d = (l, u, w) => dv(l * z + w * x, u, w * z - l * x); // the way it comes from, more or less
-    for (const i of BOTH) { const g = sign(i); if (C.one && i !== near) { H[i] = { p: W(g * .24, 1.18 * p.s, .34), f: d(-g * .20, .50, .80), n: d(-g * .60, -.30, .60), w: q.k * .9, pole: [.55, -.55, -.20], rate: 14 }; F[i] = .8; continue; }
+    for (const i of BOTH) { const g = sign(i); if (C.one && i !== near) { H[i] = { p: W(g * .24, 1.18 * p.s, .34), f: d(-g * .20, .50, .80), n: d(-g * .60, -.30, .60), w: q.k * .9, pole: [.55, -.55, -.20], rate: 14, soft: 16 }; F[i] = .8; continue; }
       const n = unit(d(g * C.palm[0], C.palm[1], C.palm[2])), v = flat(unit(d(g * C.fingers[0], C.fingers[1], C.fingers[2])), n); H[i] = { p: at.map((v0, j) => v0 - n[j] * GRIP[0] - v[j] * GRIP[1]), f: v, n, w: q.k, on: GRIP, pole: [.60, -.50, -.15], rate: 16 }; F[i] = 1; }
   }
 }

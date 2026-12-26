@@ -1,0 +1,40 @@
+// Getting a hand up: jumping at a shot, or standing in front of one. Drawn from photographs of real ones. Plain tables: game/arms.js puts them on a man.
+import { oneOf } from './moves.js';
+/* Places are measured as in passes.js: from the middle of his shoulders, out to the side of the hand in question, up, and forward. He jumps in the captured
+   block, whose clock these run by: off the floor at .21, highest at .47 and down again at .73.
+   two     both arms go up; otherwise one does, and the other goes to `off`
+   arm     [time, out, up, forward]: the wrist of the hand that goes up; off: the other
+   palm    out, up, forward: where that palm looks
+   legs    [time, thigh and knee on the side of that hand, thigh and knee on the other], added to the clip
+   twist, lean, bend   as in passes.js: that shoulder forward, forward, and to that side
+   when, odds          as in moves.js. What there is to go by is in Arms.shot */
+export const CONTESTS = {
+  straight: {
+    name: 'Straight up, both arms', two: true, arm: [[.06, .24, -.30, .24], [.20, .27, .12, .32], [.36, .16, .52, .12], [.62, .16, .52, .12], [.82, .27, .05, .30], [.94, .24, -.30, .22]], palm: [-.05, -.05, 1],
+    legs: [[.06, 0, 0, 0, 0], [.36, .10, .20, .10, .20], [.66, .06, .12, .06, .12], [.80, 0, 0, 0, 0]], lean: [[.06, .04], [.36, -.06], [.70, -.03], [.94, .02]], when: { d: [0, 1.2], front: [.2, 1] }, odds: c => (c.lay ? 1.1 : .5)
+  },
+  high: {
+    name: 'One arm up', arm: [[.06, .24, -.32, .20], [.20, .24, .16, .34], [.36, .10, .54, .16], [.62, .09, .53, .18], [.82, .24, .04, .34], [.94, .24, -.30, .22]], off: [[.06, .26, -.40, .10], [.36, .58, -.24, .08], [.66, .58, -.22, .10], [.94, .26, -.36, .18]], palm: [-.10, -.05, 1],
+    legs: [[.06, 0, 0, 0, 0], [.36, -.08, .30, .16, .62], [.62, -.08, .30, .14, .55], [.78, 0, 0, 0, 0]], twist: [[.06, 0], [.36, .30], [.70, .22], [.94, 0]], bend: [[.06, 0], [.36, -.10], [.70, -.06], [.94, 0]], lean: [[.06, .04], [.36, .05], [.94, .02]], odds: () => 1.2
+  },
+  across: {
+    name: 'Reach across', arm: [[.06, .24, -.32, .20], [.20, .10, .12, .36], [.36, -.20, .44, .32], [.62, -.24, .40, .34], [.82, .10, .0, .36], [.94, .22, -.30, .22]], off: [[.06, .26, -.40, .08], [.36, .52, -.36, -.06], [.62, .54, -.32, .0], [.80, .44, -.36, .14], [.94, .26, -.36, .20]], palm: [-.30, -.10, .95],
+    legs: [[.06, 0, 0, 0, 0], [.36, .26, .55, -.12, .42], [.62, .22, .50, -.10, .36], [.78, 0, 0, 0, 0]], twist: [[.06, 0], [.36, .52], [.68, .46], [.94, 0]], bend: [[.06, 0], [.36, -.16], [.68, -.14], [.94, 0]], lean: [[.06, .04], [.36, .10], [.94, .02]], when: { wide: .28 }, odds: () => 1.6
+  },
+  chase: {
+    name: 'Chase it down', arm: [[.06, .22, -.30, .10], [.20, .20, .20, .20], [.36, .08, .46, .32], [.60, .06, .40, .38], [.80, .20, -.05, .38], [.94, .24, -.30, .22]], off: [[.06, .26, -.34, .20], [.36, .44, -.42, -.12], [.62, .46, -.40, -.08], [.94, .26, -.36, .14]], palm: [-.10, -.35, .92],
+    legs: [[.06, 0, 0, 0, 0], [.22, -.05, .20, .55, .80], [.40, -.22, .60, .70, 1.05], [.62, -.16, .45, .40, .60], [.78, 0, 0, 0, 0]], twist: [[.06, -.10], [.36, .42], [.62, .50], [.94, 0]], bend: [[.06, 0], [.36, -.08], [.94, 0]], lean: [[.06, .10], [.36, .22], [.62, .24], [.94, .06]], when: { chasing: 1 }, odds: () => 9
+  }
+};
+export const chooseContest = (c, r) => oneOf(CONTESTS, c, r);
+// The hand goes on through the ball once he has met it: [seconds after, how much of the way, out, up, forward]
+export const SWAT = [[0, .6, 0, .50, .30], [.06, .9, -.14, .40, .46], [.13, 1, -.30, .12, .46], [.24, .8, -.26, -.14, .40], [.38, 0, .10, -.30, .30]];
+
+/* On the floor, with a hand up in front of a shot. hand: his hand up, far from the shooter or close, against the middle of his shoulders; off: the other.
+   lean, twist, sink, feet as in passes.js. d: how far off he is, in metres */
+export const HANDS_UP = {
+  face: { name: 'A hand in his face', hand: [.12, .42, .38], off: [.50, -.16, .20], palm: [-.10, 0, 1], twist: .30, lean: .06, bend: -.06, sink: .02, feet: [.40, .22], when: { d: [.6, 1.5] }, odds: () => 1.4 },
+  tall: { name: 'Both hands up', two: true, hand: [.17, .52, .14], palm: [-.05, -.05, 1], twist: 0, lean: -.04, bend: 0, sink: 0, feet: [.38, .06], when: { d: [0, 1.15] }, odds: c => (c.rim ? 1.6 : .4) },
+  late: { name: 'Stretch out at him', hand: [.10, .30, .50], off: [.44, -.26, -.06], palm: [-.10, -.15, 1], twist: .48, lean: .20, bend: -.05, sink: .06, feet: [.40, .52], when: { d: [1.3, 3.5] }, odds: () => 1.4 }
+};
+export const chooseHandsUp = (c, r) => oneOf(HANDS_UP, c, r);

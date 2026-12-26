@@ -14,11 +14,11 @@ export class Hands {
   // the first of these that applies
   place(f) {
     const G = this.G, { p, a, near, ball: b } = f, h = b.own;
-    if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
+    if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.arm) G.arms.hands(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
     else if (a && a.D && a.name === 'layup' && !a.dunk) this.finishing(f, G.finishing.ball(p, a));
-    else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && (a.both || a.one != null)) this.rebounding(f);
-    else if (f.take) G.throws.receive(f); else if (!a && p.rt > 0 && h) this.swiping(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
-    if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
+    else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
+    else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
+    if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !f.arm && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
   }
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
@@ -100,11 +100,10 @@ export class Hands {
     const k = sm(.08, .36, a.t) * (1 - sm(.62, .90, a.t)), up = (1.44 + .62) * p.s + airY(a), m = W(0, up, .24), to = b.st === 'free' && !b.own ? 1 - sm(.55, 1.15, Math.hypot(b.x - m[0], b.y - m[1], b.z - m[2])) : 0, side = dv(1, 0, 0);
     for (const i of a.one != null ? [a.one] : BOTH) { const g = a.one != null ? 0 : sign(i), q = W(sign(i) * .16, up, .24), at = [b.x + side[0] * g * .12, b.y - (g ? .12 : .24), b.z + side[2] * g * .12]; H[i] = { p: q.map((v, j) => mix(v, at[j], to)), f: dv(0, 1, .1), n: dv(-g * .5, .1, .85), w: Math.max(k, to * sm(.08, .2, a.t) * (1 - sm(.7, .9, a.t))), pole: [.4, -.2, .5], rate: 20 + 25 * to }; F[i] = 1; }
   }
-  swiping({ p, vl, dv, H, ball: b }) { const i = vl > 0 ? 0 : 1, k = Math.sin(clamp(1 - p.rt / .38, 0, 1) * Math.PI), dx = b.x - p.x, dz = b.z - p.z, l = Math.max(.3, hyp(dx, dz)), r = Math.min(l, .78); H[i] = { p: [p.x + dx / l * r, clamp(b.y, .7, 1.25), p.z + dz / l * r], f: [dx / l, -.15, dz / l], n: dv(i ? .7 : -.7, .5, .2), w: k, pole: [.5, -.4, -.1], rate: 26 }; }
-  // one hand low by the ball and the other out in the lane, or one up in a shooter's face
+  // one hand low by the ball and the other out in the lane
   guarding(f, h) {
-    const G = this.G, { p, c, s, W, dv, H, F, ball: b } = f, up = h.act && h.act.name === 'shot' ? 1 : 0; f.upright = up;
-    for (const i of BOTH) { const g = sign(i), o = Math.sin(G.t * (2.1 + p.A.seed) + p.id + i * 2) * .035 + Math.sin(G.t * 4.7 + i * 3 + p.id) * .015, hi = up && i, lx = c * (b.x - p.x) - s * (b.z - p.z), bs = lx * g > 0 ? 1 : 0; H[i] = { p: W(g * (hi ? .20 : .56) + o, (hi ? 2.08 : bs ? clamp(b.y + .12, .72, 1.12) : 1.38) * p.s + o, hi ? .30 : .34), f: dv(g * (hi ? 0 : .5), hi ? 1 : .55, hi ? .25 : .7), n: dv(-g * .1, -.1, 1), w: .85, pole: [.7, -.5, -.1], rate: 7, soft: 6 }; F[i] = .5; }
+    const G = this.G, { p, c, s, W, dv, H, F, ball: b } = f;
+    for (const i of BOTH) { const g = sign(i), o = Math.sin(G.t * (2.1 + p.A.seed) + p.id + i * 2) * .035 + Math.sin(G.t * 4.7 + i * 3 + p.id) * .015, lx = c * (b.x - p.x) - s * (b.z - p.z), bs = lx * g > 0 ? 1 : 0; H[i] = { p: W(g * .56 + o, (bs ? clamp(b.y + .12, .72, 1.12) : 1.38) * p.s + o, .34), f: dv(g * .5, .55, .7), n: dv(-g * .1, -.1, 1), w: .85, pole: [.7, -.5, -.1], rate: 7, soft: 6 }; F[i] = .5; }
   }
   screening({ p, W, dv, H, F }) { for (const i of BOTH) { const g = sign(i); H[i] = { p: W(-g * .07, (i ? 1.13 : 1.21) * p.s, .27 + i * .035), f: dv(-g * .92, .18, .12), n: dv(0, -.12, -1), w: 1, pole: [.72, -.45, .05], rate: 10 }; F[i] = 1; } }
   // the small movements that are not in the captured clips

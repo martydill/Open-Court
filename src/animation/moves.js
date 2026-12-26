@@ -91,6 +91,8 @@ const PLAIN = { shot: 'jumper', layup: 'layup', block: 'block' };
 // the entry behind what a player is doing
 export const moveOf = a => MOVES[a.kind] || MOVES[PLAIN[a.name]];
 export const suits = (m, c) => Object.entries(m.when || {}).every(([k, w]) => Array.isArray(w) ? c[k] >= w[0] && c[k] <= w[1] : c[k] >= w);
+// One roll: whatever in a table suits the moment, as often as its odds say, or the first in it if nothing does
+export function oneOf(T, c, r) { const l = Object.keys(T).map(k => [k, suits(T[k], c) ? T[k].odds(c) : 0]); let u = r() * l.reduce((n, [, v]) => n + v, 0); for (const [k, v] of l) if (v > 0 && (u -= v) < 0) return k; return l[0][0]; }
 const open = (slot, c) => Object.keys(MOVES).filter(k => MOVES[k].slot === slot && suits(MOVES[k], c));
 // the computer's pick from a slot. No roll when there is nothing to choose between
 export function chooseMove(slot, c, r) {
