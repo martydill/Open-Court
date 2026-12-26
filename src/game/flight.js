@@ -2,8 +2,10 @@
 import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY, PRESS, ROW } from './court.js';
 import { airY, liftAt } from './jumps.js';
+const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
-  constructor(G) { this.G = G; }
+  // both: who has the ball in both hands, and taken: for how many seconds
+  constructor(G) { this.G = G; this.both = null; this.taken = 0; }
   integrate(s, dt, ghost) { // gravity, rim, glass, floor
     const G = this.G, n = 4, h = dt / n, B = CT.B; for (let i = 0; i < n; i++) { s.vy -= GRAVITY * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; const sg = s.z > 0 ? 1 : -1, hz = sg * CT.HZ, dx = s.x, dz = s.z - hz, r = hyp(dx, dz);
       if (s.y > 2.5 && s.y < 4.3 && r < 1.6) { // rim torus
@@ -11,14 +13,18 @@ export class Flight {
         const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) G.emit('glass'); } s.z = bz - sg * B; } } }
       if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x }); } } }
   step(dt) {
-    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; }
+    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null;
     b.spin += (b.w || 0) * dt; if (b.st === 'pass') this.passed(b, dt); else this.loose(b, dt);
   }
   // --------------------------------------------------------------- in somebody's hands
   carried(b, p, dt) {
     b.px = b.x; b.py = b.y; b.pz = b.z; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (l, y, f) => { b.x = p.x + c * l + s * f; b.y = y; b.z = p.z - s * l + c * f; }; // l to his left, f in front of him
-    if (b.st === 'drib') this.G.dribble.step(p, dt, at); else if (b.st === 'hold' || b.st === 'pact') this.held(b, p, at); else if (b.st === 'act' && p.act) this.inAction(b, p, dt, at);
-    const v = hyp(b.x - b.px, b.z - b.pz) / dt; b.spin += clamp(v, 0, 12) * dt * (b.st === 'drib' ? 1.4 : .4);
+    if (b.st === 'drib') this.G.dribble.step(p, dt, at); else if (b.st === 'hold' || b.st === 'pact') { this.held(b, p, at); this.gather(b, p, dt); } else if (b.st === 'act' && p.act) this.inAction(b, p, dt, at);
+    const v = hyp(b.x - b.px, b.z - b.pz) / dt; b.spin += clamp(v, 0, 12) * dt * (b.st === 'drib' ? 1.4 : .4); if (b.st === 'drib' || b.st === 'act') this.both = null;
+  }
+  // Off the floor or out of the air it comes to his hands in a moment, instead of being there at once. From farther away he has been put somewhere else, and has it already
+  gather(b, p, dt) {
+    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); }
   }
   held(b, p, at) {
     const a = p.act, A = p.A, B = A.bp; if (a && a.name === 'pass') { const k = sm(0, a.rel, a.t), q = sm(0, .06, a.t); at(mix(B[0], -.04, q), mix(B[1], 1.26, q) * p.s, mix(B[2], .30, q) + .30 * k); return; }
