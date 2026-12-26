@@ -40,7 +40,7 @@ Only `format` and `version` are required. The game keeps or makes up whatever a 
 `logo` can be any of these:
 
 - **The name of a picture file**, such as `"schooners.png"`. Choose the pictures together with the league file when you import.
-- **A web address** that begins with `https://`. The browser gets the picture during the import. That only works if the site lets other pages use its pictures. If it doesn't, save the picture and use its file name.
+- **A web address** that begins with `https://`. The game says which sites the logos are on and asks before it gets them, since that shows those sites your internet address. It only works if the site lets other pages use its pictures. If it doesn't, save the picture and use its file name.
 - **The picture itself**, as a `data:image/...` address. Exports use this, so one file has everything.
 
 A picture without a `logo` line to go with it is matched by its file name: the nickname, the short name, or the city and nickname, as in `halifax-schooners-logo.png`. To add logos to teams that are already in the game, import only the pictures.

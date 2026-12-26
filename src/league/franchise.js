@@ -31,8 +31,14 @@ import { Locker, trait } from './locker.js';
 import { Training, WEEKS } from './training.js';
 import { simulate, settle } from './live.js';
 export const VERSION = 1, FIRST = 2026, AHEAD = 7, SUMMER = 21; // SUMMER: days of free agency that are played out
+const PHASES = ['pre', 'reg', 'post', 'end', 'draft', 'opts', 'fa'];
 const WEIGHT = [36, 35, 33, 31, 29, 25, 19, 15, 11, 6].map(m => m / 240);
 export class Franchise {
+  // What a saved league can't be without. Throws when something is wrong. What is missing only because a league was saved long ago is put right below
+  static check(s) {
+    const object = x => !!x && typeof x === 'object' && !Array.isArray(x), bad = what => { throw new Error(`not a league: ${what}`); }; if (!object(s) || !object(s.players) || !Object.values(s.players).every(object)) bad('players'); if (!Array.isArray(s.teams) || s.teams.length !== TEAMS.length) bad('teams'); if (!s.teams.every((t, i) => object(t) && t.id === i && Array.isArray(t.men) && t.men.every(id => Object.hasOwn(s.players, id)))) bad('rosters');
+    if (!Number.isInteger(s.user) || !TEAMS[s.user]) bad('whose it is'); if (!PHASES.includes(s.phase) || !Number.isInteger(s.season) || !Number.isInteger(s.day)) bad('the date'); if (!object(s.settings)) bad('settings'); return s;
+  }
   constructor(state) {
     if (state.bodies !== BODIES) { for (const p of Object.values(state.players)) p.look.b = remake(p); state.bodies = BODIES; } // saved with bodies of an older kind
     state.extra ||= []; state.settings.stopEvent ??= true; // saved before there was a cup
