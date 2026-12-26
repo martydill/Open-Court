@@ -20,3 +20,4 @@ test('the panel shows the game so far, and goes back to where it was opened', ()
   for (const [t, s] of [mine, theirs].entries()) { const [b] = all(s, e => e.classes.has('tbl')); assert.equal(b.attrs.tabindex, '0', 'the keyboard can scroll it'); assert.equal(b.attrs['aria-label'], `${G.T[t].nick} box score`); }
   el('bxX').onclick(); assert.equal(log.at(-1), 'pausep'); assert.equal(document.activeElement, el('bx1')); el('bx2').onclick(); el('bxX').onclick(); assert.equal(log.at(-1), 'endp'); assert.equal(document.activeElement, el('bx2'));
 });
+test('whoever fouled out is marked', () => { clearPage(); const G = game({ dq: 3 }), p = G.p[6], app = { G, match: { show() { } } }; new BoxPanel(app); for (let i = 0; i < 3; i++) G.fouls.charge(p); el('bx1').onclick(); const row = all(el('bxL').kids[1], e => e.tagName === 'TR').find(e => text(e).includes(p.name)); assert.match(text(row), /Out of the game .* 3$/); assert.doesNotMatch(text(row), /On the floor/); });

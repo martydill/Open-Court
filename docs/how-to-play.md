@@ -95,6 +95,8 @@ While you are on defense, the ring on the floor shows the man you are guarding.
 
 **Three seconds** is as long as anybody may stand in the painted lane while the ball is in that half. On offense it costs you the ball. A shot starts the count again, and the man with the ball is let off while he is on his way to the basket. On defense it is a technical foul, unless you are within reach of somebody you could be guarding or the ball is in the lane too. The game tells you when it is time to get out.
 
+**Fouling out** puts a player out for the rest of the game. In a single game it takes three fouls, or four in a 5-minute one, because six would never come up in so little time; league games use six, whatever their length. The game warns you when somebody is one foul away. Whoever is out leaves at the next stoppage, before any free throws, and somebody from the bench takes his place. Coaches sit a man who is one foul away until the last quarter; with Auto subs off, that is up to you. **Foul outs** on the main menu turns the rule off for single games.
+
 **Flagrant fouls** are hard hits on a man going to the basket, so jumping into him at full speed is a risk. He shoots his free throws and his team keeps the ball. The worst ones, or a second one in the same game, get a player sent off.
 
 **Technical fouls** give the other team one shot, taken by its best shooter, and then play goes on from where it was. Hang on the rim for too long after a dunk with nobody under you and you get one. Computer players now and then get one for arguing. The second one gets a player sent off, but three seconds on defense doesn't count towards that.
