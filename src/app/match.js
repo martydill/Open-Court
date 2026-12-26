@@ -1,39 +1,49 @@
 // From menu to match and back: choosing, loading, starting, pausing and the results.
-import { $, paint, touch, wait } from '../dom.js';
+import { $, announce, paint, TEST, touch, wait } from '../dom.js';
 import { TEAMS } from '../game/league.js';
 import { sound, hit, isOn } from '../audio.js';
 import { badge, menus } from '../ui.js';
-import { store } from './settings.js';
-const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'office'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'office'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+import { loadOptions, store } from './settings.js';
+import { CoachPanel } from './coachpanel.js';
+import { Guide } from './guide.js';
+import { ShotPanel } from './shotpanel.js';
+import { BoxPanel } from './boxpanel.js';
+import { LogPanel } from './logpanel.js';
+import { SoundPanel } from './soundpanel.js';
+import { foulLimit } from '../game/fouls.js';
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'ctlp', 'soundp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'ctlp', 'soundp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
-    this.app = app; this.busy = false; this.opts = { diff: 'Pro', len: 180 }; // busy: a match-up is loading
-    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), sub: (p, pl) => this.substitute(p, pl) });
+    this.app = app; this.busy = false; this.opts = loadOptions(TEST); // busy: a match-up is loading
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app); this.log = new LogPanel(app); this.sounds = new SoundPanel(app, TEST);
   }
+  // while a match-up loads, nothing behind the loading screen can be pressed
+  get busy() { return this.loading; } set busy(on) { this.loading = on; for (const p of PANELS) $(p).inert = on; }
   roster(t) { const c = this.app.teams[t]; return c.league ? c.roster : this.menus.roster(c); }
   // the first n men of each club: their faces
   heads(n) { return new Set([0, 1].flatMap(t => this.roster(t).slice(0, n).map(p => p.look.head))); }
-  show(panel) { for (const p of PANELS) $(p).hidden = p !== panel; $('hud').hidden = NO_HUD.includes(panel); }
-  substitute(p, pl) { const { G, squad } = this.app; if (!G.bench.bring(p, pl)) return; G.ev = G.ev.filter(e => e.n !== 'sub'); squad.dressSoon(p.id); }
+  show(panel) { this.menus.moved(); for (const p of PANELS) $(p).hidden = p !== panel; $('hud').hidden = NO_HUD.includes(panel); }
+  // Escape: one step back, like the button that leaves the screen. Some screens have none, and nor does one that is loading
+  back() { if (this.busy) return; const p = PANELS.map($).find(e => !e.hidden); p?.querySelector('[data-back]')?.click(); }
   // names and colours of the two clubs around the score
   nameBars() { ['bh', 'bv'].forEach((id, i) => paint($(id), this.app.teams[i].col[0])); ['nA', 'nB'].forEach((id, i) => { $(id).textContent = this.app.teams[i].abbr; }); buttons('who').forEach((b, i) => { b.textContent = this.roster(0)[i].name; }); }
   // --------------------------------------------------------------- loading
-  async say(s) { $('wT').textContent = s; $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); }
+  async say(s) { $('wT').textContent = s; announce(s); $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); }
   // get everything for the chosen match-up. False when it failed or was already going.
   async prepare(solo) {
     if (this.busy) return false; this.busy = true; const { app } = this, a = TEAMS[app.fixture.me], b = TEAMS[app.fixture.op]; $('wL').replaceChildren(...(solo ? [badge(a, 120)] : [badge(a, 110), badge(b, 110)])); $('wS').textContent = solo ? '' : `${a.city} ${a.nick} against ${b.city} ${b.nick}`;
-    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say('Getting ready'); await app.openArena(say); } catch (e) { console.error(e); $('wT').textContent = 'Something did not load. Check your connection and try again.'; await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
+    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say('Getting ready'); await app.openArena(say); } catch (e) { console.error(e); announce($('wT').textContent = 'Something did not load. Check your connection and try again.'); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
     for (const p of app.squad.players) if (!p.key) p.mesh.visible = false; return true;
   }
   soundOn() { try { if ($('sd').checked) sound(true); } catch (e) { } }
   // --------------------------------------------------------------- starting
   async play() {
-    this.soundOn(); if (!await this.prepare(false)) return; const { app } = this; app.place(false); document.body.classList.remove('solo'); const go = () => { this.begin(app.booked ? app.office.terms() : { len: this.opts.len, fat: $('ft').checked }); window.scrollTo(0, 0); hit('whistle'); };
+    this.soundOn(); if (!await this.prepare(false)) return; const { app } = this; app.place(false); document.body.classList.remove('solo'); const go = () => { this.begin(app.booked ? app.office.terms() : { len: this.opts.len, fat: $('ft').checked, dq: $('fo').checked ? foulLimit(this.opts.len) : 0 }); window.scrollTo(0, 0); hit('whistle'); };
     if (!app.wantsIntro) { go(); return; } app.newGame(); app.demo = false; app.mode = 'intro'; app.markers.hide(); $('wait').hidden = true; this.show(null); app.intro.start(go);
   }
   async practice(who = 0) { this.soundOn(); if (!await this.prepare(true)) return; const { app } = this; app.place(true); app.marks.clear(); document.body.classList.add('solo'); this.begin({ solo: true, who, len: 1e9, ret: $('br').checked }); this.showWho(); }
   begin(o) {
-    const { app } = this; app.newGame({ user: true, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
+    const { app } = this; app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
   }
   loadFaces() { for (const k of this.heads(10)) this.app.squad.faces.load(k); }
   // --------------------------------------------------------------- practice
@@ -42,19 +52,27 @@ export class Match {
   restart() { const { app } = this, P = app.G.practice; P.reset(); P.start(app.G.p.indexOf(P.man)); app.marks.clear(); this.refresh(); }
   refresh() { const { app } = this; app.hud.reset(); app.sync(); app.hud.update(); }
   // --------------------------------------------------------------- pausing and finishing
-  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
-  resume() { this.app.mode = 'play'; this.app.onresume(); this.show(null); }
+  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
+  resume() { const { app } = this; app.mode = 'play'; app.input.resume(); app.onresume(); this.show(null); }
+  // from: the panel to go back to
+  subs(from) { this.menus.clear(); this.menus.subs(this.app.G); $('sbX').onclick = () => { if (from === 'coachp') this.coach.draw(); this.show(from); }; this.show('subp'); }
   menu() { const { app } = this; app.booked = app.night = null; document.body.classList.remove('career'); app.place(false); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }
   results() {
     const { app } = this, { G, teams } = app, won = G.score[0] > G.score[1]; if (app.booked) { app.office.fullTime(); return; } if (!app.finale) app.director.snap = true; app.mode = 'end'; app.graphics.hideLower(); $('hud').classList.remove('cine', 'fin'); $('eT').textContent = `${teams[won ? 0 : 1].nick} win`; $('eS').textContent = G.score.join(' to ');
-    const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th><td>Pts</td><td>Reb</td><td>Ast</td><td>FG</td><td>FT</td></tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp');
+    const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th>${['Pts', 'Reb', 'Ast', 'FG', 'FT'].map(x => `<td role="columnheader">${x}</td>`).join('')}</tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp'); $('eT').focus({ preventScroll: true });
+  }
+  // a game that is left is lost, so ask first. Practice has nothing to lose
+  quit() {
+    const { app } = this, { office } = app; if (app.G.o.solo) { this.menu(); return; }
+    if (app.booked) office.confirm('Leave this game?', 'What has happened so far won’t count. It stays on your schedule, to be played from the start.', 'Leave', () => office.abandon()); else office.confirm('Quit this game?', 'You will lose the game so far.', 'Quit', () => this.menu());
   }
   // --------------------------------------------------------------- every button outside the game itself
   listen() {
-    const { app } = this, { angles } = app.director, both = (a, b, fn) => { $(a).onchange = $(b).onchange = e => { $(a).checked = $(b).checked = e.target.checked; if (fn) fn(e.target.checked); }; }, choose = (id, k, value) => buttons(id).forEach(b => { b.onclick = () => { this.opts[k] = value(b); press(id, c => c === b); }; });
+    const { app } = this, { angles } = app.director, both = (...l) => { const fn = l.pop(); for (const a of l) $(a).onchange = e => { for (const b of l) $(b).checked = e.target.checked; fn(e.target.checked); }; }, choose = (id, k, value) => buttons(id).forEach(b => { b.onclick = () => { keep(k, value(b)); press(id, c => c === b); }; press(id, c => value(c) === this.opts[k]); }), keep = (k, v) => { this.opts[k] = v; store('options', this.opts); };
+    for (const [id, k] of [['sd', 'sound'], ['sd2', 'sound'], ['sd3', 'sound'], ['rp', 'replays'], ['rp2', 'replays'], ['an1', 'announcer'], ['an2', 'announcer'], ['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).checked = this.opts[k]; for (const [id, k] of [['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).onchange = e => keep(k, e.target.checked);
     choose('diff', 'diff', b => b.dataset.v); choose('len', 'len', b => +b.dataset.v); buttons('cams').forEach(b => { b.onclick = () => angles.set(b.dataset.v, true); }); $('zm').oninput = e => angles.zoomTo(2 - e.target.value); $('cv').onclick = () => { angles.next(); $('cv').blur(); }; angles.show();
-    buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => { this.menus.clear(); this.menus.subs(app.G); this.show('subp'); }; $('sbX').onclick = () => this.show('pausep'); this.menus.cards();
-    $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => { if (app.booked) app.office.abandon(); else this.menu(); }; $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', on => { if (app.mode !== 'menu') try { sound(on); } catch (e) { } }); both('rp', 'rp2');
+    buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => this.subs('pausep'); this.menus.cards();
+    $('rost').onclick = () => app.editor.enter(app.choice.me); $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => this.quit(); $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', 'sd3', on => { keep('sound', on); if (app.mode !== 'menu') try { sound(on); } catch (e) { } this.sounds.toggle(on); }); both('rp', 'rp2', on => keep('replays', on)); both('an1', 'an2', on => keep('announcer', on));
     both('ug', 'ug2', on => app.setUltra(on)); for (const id of ['ug', 'ug2']) { $(id).checked = app.picture.ultra; $(id).parentNode.hidden = !app.desktop; }
     if (touch) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); if (isOn()) sound(false); } else if ($('sd').checked && !app.demo) sound(true); });
   }

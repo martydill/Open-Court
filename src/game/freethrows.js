@@ -1,18 +1,36 @@
 // The trip to the line.
 import { clamp, hyp, TAU } from '../math.js';
-import { CT, GRAVITY } from './court.js';
+import { CT, GRAVITY, PRESS } from './court.js';
 import { zone } from './ratings.js';
+const LOOK = .3, LATE = 6; // seconds he holds the ball before he throws it back to the shooter; when we stop waiting for that
 export class FreeThrows {
-  // cur: the trip going on. p shoots n, i are taken, t is the time since the last thing happened and gone means the ball is in the air.
+  // cur: the trip going on. p shoots n, i are taken, t is the time since the last thing happened and gone means the ball is in the air. then: what comes after the last one, see Fouls.toLine; nobody lines up for a rebound.
+  // spots: where each man stands. man: who fetches the ball for the next one, and back: he is still at it
   constructor(G) { this.G = G; this.cur = null; }
-  setup({ p, n }) { const G = this.G; G.plain(); const t = p.team, d = G.dir(t), hz = G.hoop(t); for (const q of G.p) { q.halt(); if (G.o.fat) q.breathe(.10); } const at = (q, x, o) => { q.x = x * d; q.z = hz - d * o; q.yaw = Math.atan2(-q.x * .7, hz - q.z); };
-    const off = G.team(t).filter(q => q !== p).sort((a, b) => b.role - a.role), df = G.team(1 - t).sort((a, b) => b.role - a.role); at(p, 0, 4.50); at(df[0], 2.64, .75); at(df[1], -2.64, .75); at(off[0], 2.64, 1.75); at(off[1], -2.64, 1.75); at(df[2], 2.64, 2.75); at(df[3], -2.64, 2.75); at(off[2], 4.6, 6.6); at(off[3], -4.4, 7.4); at(df[4], 2.2, 7.2);
-    G.ball.shot = null; G.phase = 'ft'; const keep = G.ctrl; G.give(p, 'hold'); if (t) G.ctrl = keep; G.poss = t; G.sc = 24; this.cur = { p, n, i: 0, t: 0, gone: 0 }; }
+  setup({ p, n, then }) { const G = this.G; G.plain(); const t = p.team, d = G.dir(t), hz = G.hoop(t); for (const q of G.p) { q.halt(); if (G.o.fat) q.breathe(.10); } const at = (q, x, o) => { q.x = x * d; q.z = hz - d * o; q.yaw = Math.atan2(-q.x * .7, hz - q.z); };
+    const off = G.team(t).filter(q => q !== p).sort((a, b) => b.role - a.role), df = G.team(1 - t).sort((a, b) => b.role - a.role); at(p, 0, 4.50); if (then) [...off, ...df].forEach((q, i) => at(q, (i % 2 ? -1 : 1) * (i < 4 ? 4.4 : 6.0), 7.2 + (i < 4 ? i >> 1 : i - 4 >> 1) * 1.3)); else { at(df[0], 2.64, .75); at(df[1], -2.64, .75); at(off[0], 2.64, 1.75); at(off[1], -2.64, 1.75); at(df[2], 2.64, 2.75); at(df[3], -2.64, 2.75); at(off[2], 4.6, 6.6); at(off[3], -4.4, 7.4); at(df[4], 2.2, 7.2); }
+    G.ball.shot = null; G.phase = 'ft'; const keep = G.ctrl; G.give(p, 'hold'); if (t) G.ctrl = keep; G.poss = t; G.sc = 24; this.cur = { p, n, then, i: 0, t: 0, gone: 0, spots: G.p.map(q => [q.x, q.z]), man: null, back: false }; }
   shoot(p) { const G = this.G, u = G.mine(p); p.act = { name: 'shot', ...G.shooting.formOf(p), ft: true, t: 0, rate: (u ? 1.08 : 1.12) * p.pl.form.tempo, rel: .636, yaw: Math.atan2(-p.x, G.hoop(p.team) - p.z), x: p.x, z: p.z, done: false, fade: .14, mv: [0, 0], sp: 0, let: u ? null : .576 + G.gs() * .03, user: u, d: 4.36, lean: 0 }; G.ball.st = 'act'; }
-  step(dt) { const G = this.G, f = this.cur, b = G.ball, p = f.p; f.t += dt; if (!f.gone) { if (b.own === p && !p.act) { if (!G.mine(p)) { if (f.t > 1.5) this.shoot(p); } else if (f.t > 10) { G.say('10 second violation', 'warn'); G.emit('whistle'); p.st.fta++; if (++f.i >= f.n) { this.cur = null; G.dead('10 second violation', 1 - p.team, { x: 7, z: p.z }); } else f.t = 0; } } return; }
-    if (f.shot && (f.shot.done || f.shot.scored || f.t > 3.5) && (f.w = (f.w || 0) + dt) > .85) { f.gone = 0; f.w = 0; f.t = 0; p.act = null; b.shot = null; G.give(p, 'hold'); } }
+  step(dt) { const G = this.G, f = this.cur, b = G.ball, p = f.p; f.t += dt; if (!f.gone) { if (b.own === p && !p.act) { if (!G.mine(p)) { if (f.t > 1.5) this.shoot(p); } else if (f.t > 10) { G.log.write(p.team, `10 second violation on ${p.name}`); G.say('10 second violation', 'warn'); G.emit('whistle'); p.st.fta++; if (++f.i >= f.n) { if (f.then) { this.playOn(f); return; } this.cur = null; G.dead('10 second violation', 1 - p.team, { x: 7, z: p.z }); } else f.t = 0; } } return; }
+    if (!f.shot || !(f.shot.done || f.shot.scored || f.t > 3.5)) return; f.w += dt; if (f.i < f.n) { this.fetch(f); return; } if (f.w > .85) { this.ready(f); this.playOn(f); } }
+  // he has the ball for the next one
+  ready(f) { const G = this.G; f.gone = 0; f.w = 0; f.t = 0; f.back = false; f.p.act = null; G.ball.shot = null; if (G.ball.own !== f.p) G.give(f.p, 'hold'); }
+  // --------------------------------------------------------------- the ball comes back
+  // Whoever is nearest, but not the man the user has, picks it up and throws it to him. It is no pass and no rebound, and the ball never changes sides
+  fetch(f) {
+    const G = this.G, b = G.ball, { p } = f; if (b.own === p || f.w > LATE) { this.ready(f); return; } if (!f.back) { const l = G.ai.land(); f.back = true; f.man = G.p.filter(q => q !== p && !q.off && !G.mine(q)).reduce((a, q) => hyp(q.x - l.x, q.z - l.z) < hyp(a.x - l.x, a.z - l.z) ? q : a); }
+    const m = f.man; if (b.own === m) { if (!m.act && b.t > LOOK) { G.passing.pass(m, p); m.act.back = true; } } else if (b.st === 'free' && !m.act && hyp(m.x - b.x, m.z - b.z) < .6 && b.y < 2.2 * m.s) { Object.assign(b, { st: 'hold', own: m, shot: null, t: 0, vx: 0, vy: 0, vz: 0 }); }
+  }
+  // Where the man who fetches it goes: to the ball, over the line too but not into the basket's base or the photographers, and back to his place once he has thrown it
+  errand(p) {
+    const G = this.G, f = this.cur, b = G.ball; if (!f || f.man !== p || G.phase !== 'ft') return null; if (b.own === p || p.act) return { x: 0, z: 0, face: [f.p.x, f.p.z], sprint: false };
+    if (f.back && b.st === 'free') { const { x, z } = Math.abs(b.x) > 7.4 || Math.abs(b.z) > 14 ? b : G.ai.land(), end = Math.abs(x) < 1.1 ? 14.8 : PRESS.z - .4; return G.ai.go(p, x, clamp(z, -end, end), { slow: .6, stop: .1, sprint: hyp(x - p.x, z - p.z) > 4 }); } const w = G.ai.go(p, ...f.spots[p.id], { slow: .8, stop: .12, face: [b.x, b.z] }); if (hyp(w.x, w.z) > .3) w.face = null; w.x *= .6; w.z *= .6; return w;
+  }
+  // the last one has been shot, and there is something else to come
+  playOn(f) { const { G } = this; this.cur = null; G.next = f.then; G.resume(); }
+  // 54 degrees, or higher when he lets go low down, so that the ball never comes in too flat to clear the front of the rim
   launch(p) { const G = this.G, b = G.ball, a = p.act, f = this.cur, h = G.hoop(p.team), base = p.a.ft / 100; let P = base; if (a.user) { const { e, good, tag } = G.controls.grade(a, G.D.win * zone(p, a) * (1 - .35 * G.fatigue.tired(p))); P = good === 2 ? .84 + p.a.ft / 100 * .15 : good ? base * 1.02 : base * clamp(1 - (e - .04) * 4.5, .16, .80); G.controls.judge(a, good, tag); } else P *= p.team ? .5 + .5 * G.D.sh : 1; P *= 1 - .08 * G.fatigue.tired(p);
-    const make = G.rnd() < clamp(P, .02, .985), r = make ? .05 * Math.sqrt(G.rnd()) : .21 + G.rnd() * .12, long = G.rnd() < .55 ? 0 : Math.PI, an = make ? G.rnd() * TAU : Math.atan2(-p.x, h - p.z) + long + G.gs() * .5, tx = Math.sin(an) * r, tz = h + Math.cos(an) * r, dx = tx - b.x, dz = tz - b.z, D = hyp(dx, dz), dy = CT.RIM - b.y, el = 54 * Math.PI / 180, v = Math.sqrt(GRAVITY * D * D / (2 * Math.cos(el) ** 2 * (D * Math.tan(el) - dy))); b.st = 'free'; b.own = null; b.t = 0; b.last = p.team; b.shot = { by: p, pts: 1, team: p.team, make, ft: true, d: D, con: 0, x: p.x, z: p.z }; b.vx = dx / D * v * Math.cos(el); b.vz = dz / D * v * Math.cos(el); b.vy = v * Math.sin(el); b.ax = [dz / D, 0, -dx / D]; b.w = -14; p.st.fta++; f.i++; f.shot = b.shot; f.t = 0; f.w = 0; f.gone = 1; G.emit('shot', { by: p.id }); if (f.i >= f.n) { this.cur = null; G.phase = 'live'; } }
+    const make = G.rnd() < clamp(P, .02, .985), r = make ? .05 * Math.sqrt(G.rnd()) : .21 + G.rnd() * .12, long = G.rnd() < .55 ? 0 : Math.PI, an = make ? G.rnd() * TAU : Math.atan2(-p.x, h - p.z) + long + G.gs() * .5, tx = Math.sin(an) * r, tz = h + Math.cos(an) * r, dx = tx - b.x, dz = tz - b.z, D = hyp(dx, dz), dy = CT.RIM - b.y, el = Math.atan(Math.max(1.376, 1.05 + 2 * dy / D)), v = Math.sqrt(GRAVITY * D * D / (2 * Math.cos(el) ** 2 * (D * Math.tan(el) - dy))); b.st = 'free'; b.own = null; b.t = 0; b.last = p.team; b.shot = { by: p, line: p.st, pts: 1, team: p.team, make, ft: true, of: [f.i + 1, f.n], d: D, con: 0, x: p.x, z: p.z }; b.vx = dx / D * v * Math.cos(el); b.vz = dz / D * v * Math.cos(el); b.vy = v * Math.sin(el); b.ax = [dz / D, 0, -dx / D]; b.w = -14; p.st.fta++; f.i++; f.shot = b.shot; f.t = 0; f.w = 0; f.gone = 1; G.emit('shot', { by: p.id }); if (f.i >= f.n && !f.then) { this.cur = null; G.phase = 'live'; } }
   // nobody leaves the floor on a free throw until it reaches the rim
   inAir() { const G = this.G, b = G.ball, s = b.shot; return G.phase === 'ft' || !!(s && s.ft && !s.hit && !s.scored && !s.done && !(b.vy < 0 && b.y < 2.75)); }
 }

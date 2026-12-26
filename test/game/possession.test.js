@@ -16,7 +16,7 @@ describe('give', () => {
 describe('passing', () => {
   test('goes from hand to hand', () => { const G = holder(), q = put(G.p[1], 5, 4); G.passing.pass(G.p[0], q); assert.equal(G.ball.st, 'pact'); until(G, () => G.ball.st === 'pass', 1); assert.equal(G.ball.own, null); until(G, () => G.ball.own, 2); assert.equal(G.ball.own, q); assert.deepEqual([G.passing.last.from, G.passing.last.to], [G.p[0], q]); assert.equal(events(G, 'pass').length, 1); assert.equal(events(G, 'catch').length, 1); });
   test('leads a running man', () => { const G = holder(), q = put(G.p[1], 5, 4, { vz: 5 }); G.p[0].act = { to: q, d: dist(G.p[0], q) }; G.passing.release(G.p[0]); const b = G.ball, z = b.z + b.vz * b.pass.T; assert.ok(z > 4.5, `aimed at z ${z}`); });
-  test('is lobbed over a defender in the lane', () => { const f = z => { const G = holder(), q = put(G.p[1], 0, 9); put(G.p[5], z, 5); G.p[0].act = { to: q, d: 7 }; G.passing.release(G.p[0]); return G.ball.pass.y; }; assert.equal(f(0), 1.7); assert.equal(f(4), 1.28); });
+  test('one thrown over his head is lobbed over a defender in the lane', () => { const f = (kind, z) => { const G = holder(), q = put(G.p[1], 0, 9); put(G.p[5], z, 5); G.rnd = () => .5; G.p[0].act = { to: q, d: 7, kind, t: .3, side: 1 }; G.passing.release(G.p[0]); return G.ball.pass; }, top = p => p.y; assert.ok(top(f('over', 0)) > top(f('over', 4)) + .15); assert.equal(top(f('chest', 0)), top(f('chest', 4))); assert.ok(f('over', 0).T > f('over', 4).T * 1.2, 'and takes longer'); });
   test('never aims out of bounds', () => { const G = holder(), q = put(G.p[1], 7.4, 4, { vx: 6 }); G.p[0].act = { to: q, d: 7 }; G.passing.release(G.p[0]); const b = G.ball; assert.ok(b.x + b.vx * b.pass.T <= 7.2 + 1e-9); });
   test('hands the user control of the receiver', () => { const G = holder('hold', { user: true }), q = put(G.p[1], 5, 4); G.passing.pass(G.p[0], q); until(G, () => G.ball.st === 'pass', 1); assert.equal(G.ctrl, q); const H = holder('hold', { user: true }); H.poss = 1; H.give(H.p[5]); H.ctrl = H.p[0]; H.passing.pass(H.p[5], H.p[6]); until(H, () => H.ball.st === 'pass', 1); assert.equal(H.ctrl, H.p[0]); });
   test('bends to the user if he moves off the line', () => { const G = holder('hold', { user: true }), q = put(G.p[1], 0, 9); G.p[0].act = { to: q, d: 7 }; G.passing.release(G.p[0]); q.x = 1.2; fly(G, G => G.ball.own, 2); assert.equal(G.ball.own, q); });
@@ -36,7 +36,10 @@ describe('open men and passing lanes', () => {
 describe('rebounds', () => {
   const miss = (who, more = {}) => { const G = empty(), q = put(G.p[who], 1, HOOP - 1); Object.assign(G.ball, { x: 1, y: 2.2, z: HOOP - 1, vy: -2, t: 1, shot: { by: G.p[0], pts: 2, team: 0, d: 5, ...more } }); G.sc = 3; G.poss = 0; fly(G, G => G.ball.own, 1); assert.equal(G.ball.own, q); return G; };
   test('defensive: new possession', () => { const G = miss(6); assert.equal(G.p[6].st.reb, 1); assert.deepEqual(events(G, 'rebound'), [{ n: 'rebound', by: 6, off: false }]); assert.equal(G.poss, 1); assert.equal(G.sc, 24); });
-  test('offensive: at least 14 to shoot', () => { const G = miss(3); assert.equal(G.p[3].st.reb, 1); assert.equal(events(G, 'rebound')[0].off, true); assert.equal(G.poss, 0); assert.equal(G.sc, 14); });
+  test('offensive: the same possession', () => { const G = miss(3); assert.equal(G.p[3].st.reb, 1); assert.equal(events(G, 'rebound')[0].off, true); assert.equal(G.poss, 0); });
+  test('an airball leaves the shot clock as it was, and one off the glass alone does too', () => { assert.ok(Math.abs(miss(3).sc - 3) < 1e-9); const G = empty(), q = put(G.p[3], 1.2, HOOP - 1.5); G.sc = 3; G.poss = 0; Object.assign(G.ball, { x: .8, y: 3.5, z: HOOP - .2, vx: .3, vz: 4, t: 1, shot: { by: G.p[0], pts: 2, team: 0 } }); fly(G, G => G.ball.own, 2); assert.equal(G.ball.own, q); assert.ok(events(G, 'glass').length > 0); assert.equal(events(G, 'rim').length, 0); assert.ok(Math.abs(G.sc - 3) < 1e-9); });
+  test('off the rim, there are 14 seconds for the team that gets its own miss', () => { const G = empty(); put(G.p[3], 1, HOOP); G.sc = 3; G.poss = 0; Object.assign(G.ball, { x: CT.R + .08, y: 3.4, z: HOOP, vy: -3, t: 1, shot: { by: G.p[0], pts: 2, team: 0 } }); fly(G, G => G.ball.own, 4); assert.equal(G.ball.own, G.p[3]); assert.equal(G.sc, 14); });
+  test('nor is there one after a foul on the shot', () => { const G = empty(), shot = { by: G.p[0], team: 0, pts: 2, done: true }; G.poss = 0; put(G.p[6], 1, 1); Object.assign(G.ball, { x: 1, y: 1.5, z: 1, shot }); G.fouls.pending = { p: G.p[0], e: G.p[5], shot, t: 0 }; G.flight.step(DT); assert.equal(G.ball.own, G.p[6]); assert.equal(G.p[6].st.reb, 0); assert.equal(events(G, 'rebound').length, 0); });
   test('a loose ball that was not a shot is no rebound', () => { const G = empty(); put(G.p[6], 1, 1); Object.assign(G.ball, { x: 1, y: .5, z: 1 }); fly(G, G => G.ball.own, 1); assert.equal(G.p[6].st.reb, 0); });
   test('hitting the rim resets the clock to 14', () => { const G = empty(); G.sc = 2; Object.assign(G.ball, { x: CT.R, y: 3.4, z: HOOP, vy: -3, shot: { by: G.p[0], pts: 2, team: 0 } }); fly(G, G => G.ball.shot.hit, 1); assert.equal(G.sc, 14); });
   test('out of reach, stunned or busy players do not get it', () => { for (const more of [{ stun: 1 }, { act: { name: 'shot', t: 0 } }]) { const G = empty(); put(G.p[6], 1, 1, more); Object.assign(G.ball, { x: 1, y: .5, z: 1 }); for (let i = 0; i < 10; i++) G.flight.step(DT); assert.equal(G.ball.own, null); } const G = empty(); put(G.p[6], 1, 1); Object.assign(G.ball, { x: 1, y: 4, z: 1, vy: 1 }); G.flight.step(DT); assert.equal(G.ball.own, null); });
@@ -93,14 +96,26 @@ describe('throw-ins', () => {
 describe('holding the ball while play is stopped', () => {
   test('both hands stay on it after a whistle, on the way to a throw-in and before a free throw', () => {
     const seen = {};
-    for (const seed of [22, 24]) {
+    for (let seed = 22; seed < 24 || seed < 32 && Object.keys(seen).length < 3; seed++) { // two games, and more if one of the three moments hasn't come up yet
       const G = game({ seed, len: 60 }); let who = null, since = 0;
       for (let i = 0; !G.over && i < 300 / DT; i++) {
-        G.step(DT); G.ev.length = 0; const b = G.ball, p = b.own; if (p !== who) { who = p; since = 0; } since += DT; if (!p || b.st !== 'hold' || p.act || since < .6) continue;
+        G.step(DT); G.ev.length = 0; const b = G.ball, p = b.own; if (p !== who || b.st !== 'hold') { who = p; since = 0; } since += DT; /* since: how long he has held it, not dribbled it */ if (!p || b.st !== 'hold' || p.act || since < .6 || p.A.play) continue;
         const at = G.phase === 'ft' ? 'free throw' : p.A.ctx === 'carry' || p.A.ctx === 'dead' ? p.A.ctx : null; if (!at) continue; seen[at] = true;
         for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - b.x, h[1] - b.y, h[2] - b.z); assert.ok(d < .19, `${at}: ${p.name}'s ${n} is ${d.toFixed(2)} m from the middle of the ball at ${G.t.toFixed(1)} s`); }
       }
     }
     assert.deepEqual(Object.keys(seen).sort(), ['carry', 'dead', 'free throw']);
+  });
+  test('and at the line with nobody else around, after a technical or flagrant foul', () => {
+    let held = 0;
+    for (let seed = 1; seed <= 6; seed++) for (const user of [false, true]) {
+      const G = game({ seed, len: 600 }), p = G.p[seed % 5]; for (let i = 0; i < 30; i++) G.step(DT); if (user) G.mine = q => q === p;
+      G.freeThrows.setup({ p, n: 2, then: { t: 0, s: { x: 7, z: 0 } } }); const f = G.freeThrows.cur;
+      for (let i = 0; i < 6 / DT && G.freeThrows.cur === f; i++) {
+        G.step(DT); G.ev.length = 0; const b = G.ball; if (b.own !== p || p.act || f.gone || f.t < .6 || p.A.play) continue; held++; // gone: he is only just catching it
+        for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - b.x, h[1] - b.y, h[2] - b.z); assert.ok(d < .19, `${user ? 'user, ' : ''}seed ${seed}: his ${n} is ${d.toFixed(2)} m from the middle of the ball`); }
+      }
+    }
+    assert.ok(held > 1000, `${held} frames with the ball in his hands`);
   });
 });

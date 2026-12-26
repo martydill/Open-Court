@@ -1,6 +1,6 @@
 // Decides what everybody the user isn't controlling wants to do.
 import { clamp, hyp } from '../math.js';
-import { CT, SPOTS } from './court.js';
+import { CT } from './court.js';
 export class AI {
   constructor(G) { this.G = G; this.spot = null; this.spotAt = null; } // where the loose ball will land, worked out once a step
   // head for a spot: slows down from `slow` metres out, stops within `stop`
@@ -11,19 +11,19 @@ export class AI {
     while (t < 2.2) { G.flight.integrate(s, st, true); t += st; if (s.y < 2.25 && s.vy < 0 && !(hyp(s.x, Math.abs(s.z) - CT.HZ) < .3 && s.y > 2.4)) break; if (s.y < .3) break; } return this.spot = { x: clamp(s.x, -7.4, 7.4), z: clamp(s.z, -14.1, 14.1), t };
   }
   think(p, dt, user) {
-    const G = this.G, b = G.ball, h = b.own; if (G.o.solo && b.st !== 'pass') return { x: 0, z: 0, face: [b.x, b.z] }; if (!h && b.st === 'free') return this.loose(p, dt, user);
+    const G = this.G, b = G.ball, h = b.own; if (G.o.solo && b.st !== 'pass') return { x: 0, z: 0, face: [b.x, b.z] }; if (G.scramble.tie) return { x: 0, z: 0, face: [b.x, b.z] }; if (!h && b.st === 'free') return this.loose(p, dt, user);
     if (b.st === 'pass') { if (p === b.pass.to) return this.meet(p); return p.team === b.pass.to.team ? G.offense.offBall(p, dt) : G.defense.think(p, b.pass.to); }
     if (!h) return null; if (h === p) return G.offense.handler(p, dt); return h.team === p.team ? G.offense.offBall(p, dt) : G.defense.think(p, h);
   }
   // go to the pass
-  meet(p) { const b = this.G.ball, T = Math.max(.01, b.pass.T - b.pass.t), x = b.x + b.vx * T, z = b.z + b.vz * T; return this.go(p, x, z, { slow: .5, stop: .1, sprint: hyp(x - p.x, z - p.z) > 1.5, face: [b.x, b.z] }); }
+  meet(p) { const G = this.G, b = { ...G.ball }; G.flight.aside(b, b.pass, -1); const T = Math.max(.01, b.pass.T - b.pass.t), x = b.x + b.vx * T - (b.pass.ox || 0), z = b.z + b.vz * T - (b.pass.oz || 0); return this.go(p, x, z, { slow: .5, stop: .1, sprint: hyp(x - p.x, z - p.z) > 1.5, face: [b.x, b.z] }); }
   // nobody has it: the closest few go after it, the rest take their places
   loose(p, dt, user) {
-    const G = this.G, b = G.ball, t = p.team, made = G.phase === 'made', L = this.land(), miss = b.shot && !b.shot.done, d = hyp(L.x - p.x, L.z - p.z); if (made && t !== G.poss) return G.defense.think(p, null);
+    const G = this.G, b = G.ball, t = p.team, made = G.phase === 'made', late = G.goaltending.late; if (late && late.q === p) return this.go(p, late.x, late.z, { slow: .5, stop: .25, face: [b.x, b.z] }); const L = this.land(), miss = b.shot && !b.shot.done, d = hyp(L.x - p.x, L.z - p.z); if (made && t !== G.poss) return G.defense.think(p, null);
     const ahead = this.ahead(p, L, d), few = miss ? (t === b.shot.team ? 2 + (G.C[t][3] > .45) - (G.C[t][3] < -.35) : 3) : 2; if (ahead < few && !(miss && b.vy > 0 && b.t < .45)) {
       if (b.shot && !p.act && d < 1.0 && p.jc <= 0 && b.y > 2.35 && b.y < 3.5 && b.vy < 0 && b.t > .5 && G.rnd() < dt * 9 * (p.a.reb / 65) && !user) G.defense.jump(p); return this.go(p, L.x * (ahead === 0 ? 1 : .9), L.z, { sprint: d > 1.4, slow: .7, face: d < 2.6 ? [b.x, b.z] : null, stop: .12 });
     }
-    if (made) return this.go(p, SPOTS[p.role][0] * G.dir(t), G.hoop(t) - G.dir(t) * SPOTS[p.role][1], { sprint: G.out(p) > 14, slow: 1.4 }); return b.shot && t !== b.shot.team || G.poss !== t ? G.defense.think(p, null) : G.offense.offBall(p, dt);
+    if (made) { const [x, o] = G.offense.place(p); return this.go(p, x * G.dir(t), G.hoop(t) - G.dir(t) * o, { sprint: G.out(p) > 14, slow: 1.4 }); } return b.shot && t !== b.shot.team || G.poss !== t ? G.defense.think(p, null) : G.offense.offBall(p, dt);
   }
   // how many teammates are better placed to get it. Good rebounders count as nearer, and the user only when he is close.
   ahead(p, L, d) { const G = this.G, shot = G.ball.shot, k = q => shot ? 1.45 - q.a.reb / 150 : 1; return G.team(p.team).filter(q => { if (q === p) return false; const e = hyp(L.x - q.x, L.z - q.z); return !(G.mine(q) && (G.phase === 'made' || e > 1.5)) && e * k(q) < d * k(p) - .1; }).length; }

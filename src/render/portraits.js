@@ -3,10 +3,10 @@ const SIZE = 192, KEEP = 420;
 export class Portraits {
   constructor(app) { this.app = app; this.done = new Map(); this.queue = []; this.G = null; } // done: pictures by man and shirt
   // the picture's address, or null; `then` is called once it is taken. team: the club whose shirt he wears
-  get(p, team, then) { const key = [p.id, team.id, p.num].join(), had = this.done.get(key); if (had) return had; this.queue.push({ key, p, team, then }); return null; }
+  get(p, team, then) { const key = [p.id, team.id, team.rev, p.num].join(), had = this.done.get(key); if (had) return had; this.queue.push({ key, p, team, then }); return null; }
   forget() { this.queue.length = 0; }
   // a studio: one man standing still under the lights at the middle of the court
-  open() { const { app } = this; app.newGame(); app.place(false); const G = this.G = app.G, p = G.p[0]; G.phase = 'dead'; G.pt = 1e9; G.p.forEach((q, i) => { q.act = null; q.off = i > 0; q.x = i ? 60 : 0; q.z = i ? 60 : 1; q.yaw = 0; }); G.ball.st = 'free'; G.ball.own = null; Object.assign(G.ball, { x: 0, y: .12, z: -12, vx: 0, vy: 0, vz: 0 }); app.stage.house(0); app.markers.hide(); for (const c of app.squad.coaches) c.mesh.visible = false; app.squad.sideline.show(false); for (let i = 0; i < 40; i++) G.poseAll(1 / 60); p.off = false; }
+  open() { const { app } = this; app.newGame(); app.place(false); const G = this.G = app.G, p = G.p[0]; G.phase = 'dead'; G.pt = 1e9; G.p.forEach((q, i) => { q.act = null; q.off = i > 0; q.x = i ? 60 : 0; q.z = i ? 60 : 1; q.yaw = 0; }); G.ball.st = 'free'; G.ball.own = null; Object.assign(G.ball, { x: 0, y: .12, z: -12, vx: 0, vy: 0, vz: 0 }); app.stage.house(0); app.markers.hide(); for (const c of app.squad.coaches) c.mesh.visible = false; app.squad.sideline.show(false); app.squad.officials.show(false); for (let i = 0; i < 40; i++) G.poseAll(1 / 60); p.off = false; }
   close() { if (!this.G) return; for (const q of this.app.squad.players) q.key = ''; this.G = null; }
   // one picture a frame, for people still on the page
   step() {
@@ -14,8 +14,8 @@ export class Portraits {
     if (!faces.ready(head)) { this.busy = true; faces.load(head).then(() => { this.busy = false; this.queue.unshift(job); }, () => { this.busy = false; }); return; } this.take(job);
   }
   take({ key, p, team, then }) {
-    const { app, G } = this, m = G.p[0], q = app.squad.players[0]; m.identify(p); m.rig.s = p.s; m.rig.shape(p.look.b); G.poseAll(1 / 60); G.poseAll(1 / 60); q.dress(p, team, 'home'); app.squad.sync(); app.squad.players.forEach((x, i) => { if (i) x.mesh.visible = false; });
-    const { cam } = app.director, h = m.rig.bone('Head', [0, 0, 0]), a = .34 * (p.id % 2 ? 1 : -1); cam.p.set(h[0] + Math.sin(a) * 1.32, h[1] + .07, h[2] + Math.cos(a) * 1.32); cam.t.set(h[0], h[1] - .012, h[2]); cam.fov = 25; cam.roll = 0; app.director.shallow(5, cam.p.distanceTo(cam.t) - .10); /* on the face, not the middle of the head */ app.squad.faces.trim(new Set([p.look.head])); app.picture.steady.cut(); app.draw(1 / 60);
+    const { app, G } = this, m = G.p[0], q = app.squad.players[0]; m.identify(p); m.rig.s = p.s; m.rig.shape(p.look.b); q.dress(p, team, 'home'); if (q.ready) { this.busy = true; q.ready.then(() => { this.busy = false; this.queue.unshift({ key, p, team, then }); }); return; } const a = .34 * (p.id % 2 ? 1 : -1); Object.assign(G.ball, { x: Math.sin(a) * 4, y: 1.95 * p.s, z: 1 + Math.cos(a) * 4 }); for (let i = 0; i < 20; i++) G.poseAll(1 / 60); /* he watches the ball, which is behind the camera, and needs a moment to turn his head */ app.squad.sync(); app.squad.players.forEach((x, i) => { if (i) x.mesh.visible = false; });
+    const { cam } = app.director, h = m.rig.bone('Head', [0, 0, 0]); cam.p.set(h[0] + Math.sin(a) * 1.32, h[1] + .07, h[2] + Math.cos(a) * 1.32); cam.t.set(h[0], h[1] - .012, h[2]); cam.fov = 25; cam.roll = 0; app.director.shallow(5, cam.p.distanceTo(cam.t) - .10); /* on the face, not the middle of the head */ app.squad.faces.trim(new Set([p.look.head])); app.picture.steady.cut(); app.draw(1 / 60);
     const src = app.renderer.domElement, c = document.createElement('canvas'), n = Math.min(src.width, src.height); c.width = c.height = SIZE; c.getContext('2d').drawImage(src, (src.width - n) / 2, (src.height - n) / 2, n, n, 0, 0, SIZE, SIZE); const url = c.toDataURL('image/jpeg', .86); this.done.set(key, url); if (this.done.size > KEEP) this.done.delete(this.done.keys().next().value); then(url);
   }
 }

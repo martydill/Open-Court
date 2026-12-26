@@ -8,7 +8,7 @@
     "build": "node scripts/build.js",
     "motion": "node scripts/import-motion.js",
     "test": "node --test \"test/**/*.test.js\"",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/{game/**,league/**,math.js}\" --test-coverage-include=\"src/{app/uniforms,broadcast/stars}.js\" --test-coverage-include=\"src/animation/{acting,anim,dunks,joints,moves,reserve,sitting}.js\" \"test/**/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/{app,broadcast,camera,game,league,sound}/**\" --test-coverage-include=\"src/{math,render/quality,render/faces}.js\" --test-coverage-include=\"src/animation/{acting,anim,dunks,handles,idles,joints,jumpers,layups,moves,referees,reserve,sitting,upright}.js\" \"test/**/*.test.js\"",
     "test:update-replays": "node test/update-replays.js"
   }
 }

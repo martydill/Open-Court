@@ -26,6 +26,15 @@ export function fillGaps(P, N, ix, [from, to], low = 1.6, high = 1.76, most = 8)
   return out;
 }
 
+// Across the forehead, above the eyebrows, the head's mesh is torn: two rows of points lie up to a millimetre apart, and light falls differently on either side. Puts each pair in one place, with one normal. Returns the pairs.
+export function knit(P, N, ix, [from, to]) {
+  const id = new Map(), of = v => { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!id.has(k)) id.set(k, []); const l = id.get(k); if (!l.includes(v)) l.push(v); return k; }, here = v => P[v * 3 + 2] > .085 && P[v * 3 + 1] > 1.89 && P[v * 3 + 1] < 1.91, E = new Map();
+  for (let i = from; i < to; i += 3) for (let q = 0; q < 3; q++) { const a = ix[i + q], b = ix[i + (q + 1) % 3]; if (here(a) && here(b)) { const k = [of(a), of(b)]; if (k[0] !== k[1]) { k.sort(); const j = k.join('|'); E.set(j, [(E.get(j)?.[0] || 0) + 1, k]); } } }
+  const rim = [...new Set([...E.values()].filter(e => e[0] === 1).flatMap(e => e[1]))], out = [], done = new Set(), far = (a, b) => Math.hypot(...[0, 1, 2].map(q => P[a * 3 + q] - P[b * 3 + q]));
+  for (const a of rim) { if (done.has(a)) continue; let best = null, m = .0011; for (const b of rim) { const l = b === a || done.has(b) ? 1 : far(id.get(a)[0], id.get(b)[0]); if (l < m) { m = l; best = b; } } if (!best) continue; done.add(a).add(best); const all = [...id.get(a), ...id.get(best)]; for (const F of [P, N]) for (let q = 0; q < 3; q++) { const v = (F[all[0] * 3 + q] + F[id.get(best)[0] * 3 + q]) / 2; for (const w of all) F[w * 3 + q] = v; } out.push(all); }
+  return out;
+}
+
 // write bone shares back as four bytes that add up to 255. W: a Map of bone to share. A fifth bone is let go gradually: were it just dropped, points side by side could drop different ones and part
 export function share(si, sw, v, W) { const A = [...W].sort((a, b) => b[1] - a[1]), less = A[4] ? A[4][1] : 0, L = A.slice(0, 4).map(([b, w]) => [b, w - less]).filter((q, i) => !i || q[1] > 0), sum = L.reduce((s, q) => s + q[1], 0) || 1; let left = 255; for (let i = 3; i >= 0; i--) { const w = i ? Math.round((L[i] ? L[i][1] : 0) / sum * 255) : left; si[v * 4 + i] = L[i] ? L[i][0] : L[0][0]; sw[v * 4 + i] = w; left -= w; } }
 
@@ -33,6 +42,19 @@ export function share(si, sw, v, W) { const A = [...W].sort((a, b) => b[1] - a[1
 function even(P, si, sw, Q, much, size) {
   const was = sw.slice(), bone = si.slice(), far = (size * 2.6) ** 2, add = (W, v, k) => { for (let i = 0; i < 4; i++) if (was[v * 4 + i]) W.set(bone[v * 4 + i], (W.get(bone[v * 4 + i]) || 0) + was[v * 4 + i] / 255 * k); };
   for (const v of Q) { const k = much(v), o = v * 3; if (k <= 0) continue; const W = new Map(); let sum = 0; for (const q of Q) { const d = (P[o] - P[q * 3]) ** 2 + (P[o + 1] - P[q * 3 + 1]) ** 2 + (P[o + 2] - P[q * 3 + 2]) ** 2; if (d > far) continue; const w = Math.exp(-d / (2 * size * size)); sum += w; add(W, q, w); } for (const [b, w] of W) W.set(b, w / sum * k); add(W, v, 1 - k); share(si, sw, v, W); }
+}
+
+// The head and body meshes meet at the neck without sharing points; tuck the head's edge under the body so no light shows through.
+// The head itself is open along a ring round the neck, at 1.72 to 1.75 m: there the lower side goes a little way under the upper one
+export function tuck(P, N, ix, end) {
+  const key = v => [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(), id = new Map(), W = new Map(), E = new Map(), S = new Map();
+  for (let i = 0; i < end; i++) { const v = ix[i]; if (W.has(v)) continue; const k = key(v); if (!id.has(k)) id.set(k, id.size); W.set(v, id.get(k)); }
+  const pt = new Map(); for (const [v, w] of W) if (!pt.has(w)) pt.set(w, v);
+  for (let i = 0; i < end; i += 3) { const t = [0, 1, 2].map(q => W.get(ix[i + q])); for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3], k = Math.min(a, b) + '_' + Math.max(a, b); E.set(k, (E.get(k) || 0) + 1); for (const [x, y] of [[a, b], [b, a]]) { if (!S.has(x)) S.set(x, new Set()); S.get(x).add(y); } } }
+  const rim = new Set(); for (const [k, n] of E) if (n === 1) for (const w of k.split('_').map(Number)) if (P[pt.get(w) * 3 + 1] < 1.75) rim.add(w);
+  const D = new Map(); for (const w of rim) { const v = pt.get(w) * 3, d = [0, 0, 0]; let n = 0; for (const o of S.get(w)) if (!rim.has(o)) { const q = pt.get(o) * 3; for (let k = 0; k < 3; k++) d[k] += P[v + k] - P[q + k]; n++; } if (!n) continue; const l = Math.hypot(...d) || 1, ring = P[v + 1] > 1.72; if (ring && d[1] <= 0) continue; const [out, down] = ring ? [.003, .0009] : [.006, .0016]; D.set(w, d.map((x, k) => x / l * out - N[v + k] / 127 * down)); }
+  const edge = [...rim].filter(w => P[pt.get(w) * 3 + 1] < 1.72).map(w => { const v = pt.get(w) * 3; return [P[v], P[v + 1], P[v + 2]]; });
+  for (const [v, w] of W) { const d = D.get(w); if (d) for (let k = 0; k < 3; k++) P[v * 3 + k] += d[k]; } return edge;
 }
 
 // The neck is open along a ring, and head and body overlap below it. The points on either side were tied to different bones, so it tore when he turned his head.
@@ -99,6 +121,40 @@ export function neckline(P, ix, skin, edge, reach = .12) {
   const out = new Uint8Array(P.length / 3); for (const v of all(ix, skin)) { if (P[v * 3 + 1] < 1.45) continue; let m = 1e9; for (const q of edge) m = Math.min(m, (q[0] - P[v * 3]) ** 2 + (q[1] - P[v * 3 + 1]) ** 2 + (q[2] - P[v * 3 + 2]) ** 2); out[v] = Math.round(255 * (1 - sm(0, reach, Math.sqrt(m)))); } return out;
 }
 
+// Where round the neck the tint is worked out, in radians from the nape: the nape, the back corners, the sides and the front. The back alone goes from hair to bare skin, so one tint for all of it showed.
+export const ROUND = [0, 40, 80, 130].map(a => a * Math.PI / 180);
+export const around = (x, z) => Math.atan2(Math.abs(x), -z);
+
+// The head's mesh is open along a ring round the neck, and the skin on either side of it faced different ways, which showed as a line. Returns the points along it in groups that belong together; call it before anything moves them.
+export function ringed(P, ix, head, low = 1.72, high = 1.75, close = .001) {
+  const V = [...new Set(openings(P, ix, head).flat())].filter(v => P[v * 3 + 1] > low && P[v * 3 + 1] < high), same = all(ix, head).filter(v => P[v * 3 + 1] > low && P[v * 3 + 1] < high), out = [], done = new Set(), by = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+  for (const v of V) { if (done.has(v)) continue; const l = same.filter(q => !done.has(q) && by(v, q) < close); l.forEach(q => done.add(q)); if (l.length > 1) out.push(l); } return out;
+}
+// Have the points of each group face the same way
+export function agree(N, groups) { for (const l of groups) { const m = [0, 1, 2].map(k => l.reduce((s, v) => s + N[v * 3 + k], 0)), c = 127 / (Math.hypot(...m) || 1); for (const v of l) for (let k = 0; k < 3; k++) N[v * 3 + k] = Math.round(m[k] * c); } }
+
+// The triangle nearest to p: t, how much of each corner (w), and how far (d). own: only triangles with one of these points
+function under(P, ix, [from, to], p, own) {
+  const at = v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], out = { d: 9, t: null, w: null };
+  for (let i = from; i < to; i += 3) { const t = [ix[i], ix[i + 1], ix[i + 2]]; if (own ? !t.some(v => own.has(v)) : Math.abs(P[t[0] * 3 + 1] - p[1]) > .1) continue; const q = t.map(at), w = nearest(p, ...q), d = Math.hypot(...[0, 1, 2].map(k => q[0][k] * w[0] + q[1][k] * w[1] + q[2][k] * w[2] - p[k])); if (d < out.d) Object.assign(out, { d, t, w }); } return out;
+}
+// Where the head's edge meets the body, the edge gets pushed a little way under it, and every build bends the two on their own, so light broke at the join.
+// The places along it: p, the points of the head (`of`) and of the body (`on`) that lie there, or the body's triangle there and how much of each corner (`side`) where the head has a point and the body only an edge. Call it before anything moves them.
+export function joined(P, ix, head, body, low = 1.5, high = 1.72, close = .0015) {
+  const by = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]), near = part => all(ix, part).filter(v => P[v * 3 + 1] > low - .01 && P[v * 3 + 1] < high + .01), H = near(head), B = near(body), out = [], done = new Set();
+  for (const v of openings(P, ix, head).flat()) { if (done.has(v) || P[v * 3 + 1] < low || P[v * 3 + 1] > high) continue; const of = H.filter(q => by(q, v) < 1e-4), on = B.filter(q => by(q, v) < close); of.forEach(q => done.add(q)); const p = [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], side = on.length ? null : under(P, ix, body, p); if (on.length || side.d < close) out.push({ p, of, on, side }); } return out;
+}
+// Once the edge has been pushed under: which triangle of the head lies beneath each place, and how much of each corner
+export function beneath(P, ix, head, places) { for (const o of places) Object.assign(o, under(P, ix, head, o.p, new Set(o.of))); return places; }
+// Turn the head's edge so that, where it passes under the body, both face the same way
+export function meet(N, places) {
+  const n = v => [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], unit = m => { const c = Math.hypot(...m) || 1; return m.map(x => x / c); }, set = (l, m) => { for (const v of l) for (let k = 0; k < 3; k++) N[v * 3 + k] = Math.round(m[k] * 127); }, blend = (t, w) => unit([0, 1, 2].map(k => t.reduce((s, v, j) => s + n(v)[k] * w[j], 0))), goal = places.map(({ of, on }) => blend([...of, ...on], [...of, ...on].map(() => 1)));
+  places.forEach(({ of, on }, i) => { if (on.length) set([...of, ...on], goal[i]); }); places.forEach(({ of, side }, i) => { if (side) set(of, goal[i] = blend(side.t, side.w)); });
+  for (let r = 0; r < 4; r++) places.forEach(({ of, t, w }, i) => { const share = t.reduce((s, v, j) => s + (of.includes(v) ? w[j] : 0), 0), now = blend(t, w); if (share > .3) set(of, unit(unit(n(of[0])).map((x, k) => x + (goal[i][k] - now[k]) / share))); }); // neighbours pull on one another, so a few rounds
+}
+
+// The brightness that a picture's number (0 to 1) stands for. A plain power of 2.2 is far off in dark skin.
+export const fromSRGB = x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4;
 // What the skin shader makes of a colour from a picture: tone is the man's own tint
 export const shown = (c, tone) => { const k = sm(.10, .30, c[1]); return c.map((x, i) => Math.min([.78, .62, .54][i], Math.pow(x, .93) * [1.08, 1.07, 1.07][i] * (tone[i] + (Math.min(tone[i], 1) - tone[i]) * k))); };
 // The tint that turns the body's skin into the head's where they meet. head, body: lists of colours from the two pictures; the middle one of each counts, so a stray hair or shadow doesn't

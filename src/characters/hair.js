@@ -1,22 +1,23 @@
-// Hair: a solid mass shaped to the cut, wrapped in thin shells that are each a slice through curls, twists, cornrows or combed strands.
+// Hair. Short cuts are the hair in the photograph of the head, with a few thin shells over it that make it stand up a little. The others are a solid mass shaped to the cut, wrapped in shells that are each a slice through curls, twists, cornrows or combed strands.
 import * as THREE from 'three';
 import { clamp, sm } from '../math.js';
-import { NOISE, RIM } from '../shaders.js';
+import { reuse } from '../render/reuse.js';
+import { CLOSE, INKED, NOISE, RIM } from '../shaders.js';
 
 // shells: how many up close. core: how much of the height is solid, so nothing shows through from any distance. rough: how dull the surface is.
 export const CUTS = {
-  fade: { type: 'coil', shells: 9, core: .45, rough: .85 }, fro: { type: 'coil', shells: 20, core: .74, rough: .9 }, top: { type: 'coil', shells: 20, core: .80, rough: .9 },
-  twist: { type: 'twist', shells: 22, core: .34, rough: .8 }, crop: { type: 'crop', shells: 10, core: .40, rough: .6 }, braids: { type: 'braids', shells: 14, core: 0, rough: .7 }, swept: { type: 'swept', shells: 14, core: .55, rough: .5 }
+  fade: { type: 'short', shells: 8, core: 0, rough: .85 }, fro: { type: 'coil', shells: 20, core: .74, rough: .9 }, top: { type: 'coil', shells: 20, core: .80, rough: .9 },
+  twist: { type: 'twist', shells: 22, core: .34, rough: .8 }, crop: { type: 'crop', shells: 9, core: 0, rough: .7 }, braids: { type: 'braids', shells: 14, core: 0, rough: .7 }, swept: { type: 'swept', shells: 14, core: .55, rough: .5 }
 };
 
-// Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture. gentle: hair that starts lower at its edge, without a step.
-export function growHair(style, hgt, P, N, uv, tris, im, gentle) {
+// Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture. gentle: hair that starts lower at its edge, without a step. bend: what gives the head its shape (skull.js). P is from before that, because heights on the head mean something here; the hair goes through it at the end.
+export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S); const px = g.getImageData(0, 0, S, S).data;
   const paint = v => { const x = clamp(Math.floor(uv[v * 2] * S), 0, S - 1), y = clamp(Math.floor((1 - uv[v * 2 + 1]) * S), 0, S - 1), i = (y * S + x) * 4; return [0, 1, 2].map(k => (px[i + k] / 255) ** 2.2); }, lum = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
   const used = [...new Set(tris)], mean = f => { const s = [0, 0, 0], l = used.filter(f); for (const v of l) paint(v).forEach((x, k) => { s[k] += x / l.length; }); return s; };
   const brow = mean(v => P[v * 3 + 2] > .10 && Math.abs(P[v * 3]) < .03 && P[v * 3 + 1] > 1.90 && P[v * 3 + 1] < 1.925), skin = Math.max(.02, lum(brow));
   // how bright the painted hair is next to the skin; fair hair can't be told from skin by brightness alone
-  const crown = lum(mean(v => P[v * 3 + 1] > 1.965)), fair = sm(.35, .60, crown / skin);
+  const hue = mean(v => P[v * 3 + 1] > 1.965), crown = lum(hue), fair = sm(.35, .60, crown / skin);
   // how surely each point is scalp, going by its place on the head and by the paint (softened, as the shader does)
   const L = 48; c.width = c.height = L; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, L, L); const soft = g.getImageData(0, 0, L, L).data, ink = v => { const i = (clamp(Math.floor((1 - uv[v * 2 + 1]) * L), 0, L - 1) * L + clamp(Math.floor(uv[v * 2] * L), 0, L - 1)) * 4; return lum([0, 1, 2].map(k => (soft[i + k] / 255) ** 2.2)); };
   const scalp = v => { const ax = Math.abs(P[v * 3]), y = P[v * 3 + 1], z = P[v * 3 + 2], line = 1.865 + sm(.045, .085, z) * (.055 + sm(.055, .03, ax) * .012) - sm(-.008, -.026, z) * .080 - sm(-.05, -.09, z) * .012, b = -.010 - .010 * fair, ear = ax > .062 && y < 1.884 ? Math.max(sm(b, b - .008, z), sm(.030, .036, z)) : 1; return sm(line - .030, line - .010, y) * ear; };
@@ -37,7 +38,7 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle) {
     else if (style === 'twist') { h = round(.035) * (.28 + .72 * sm(1.87, 1.95, y)); d = [n[0], n[1] + .15 * top, n[2]]; }
     else if (style === 'swept') { h = round(.034) * (.26 + .74 * top) * (1 + .22 * sm(.03, .08, z) * top); d = [n[0], n[1] + .30 * top, n[2] - .42 * top]; }
     else if (style === 'braids') h = .25 + .75 * round(.02);
-    else h = (.10 + .90 * round(.05)) * (.30 + .70 * top);
+    else h = (.25 + .75 * round(.045)) * (.28 + .72 * top) * (1 - .6 * fair); // shorter at the sides, and on heads shaved to a stubble
     if (gentle && style !== 'braids') h *= .12 + .88 * sm(0, .020, dist);
     const l = hgt * h / Math.max(1e-6, Math.hypot(...d)); return { p: [x, y, z], t: d.map(q => q * l), m: M.get(v), u: [uv[v * 2], uv[v * 2 + 1]], n: [0, 0, 0] };
   };
@@ -60,8 +61,8 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle) {
   };
   for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = idx.slice(i, i + 3), d = half(a, b), e = half(b, c), f = half(c, a); fine.push(a, d, f, d, b, e, f, e, c, d, e, f); }
   shade(fine);
-  const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => G.setAttribute(n, new THREE.Float32BufferAttribute(pts.flatMap(f), k)); put('position', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(fine.concat(idx));
-  G.fine = fine.length; G.skin = skin; G.brow = brow; G.fair = fair; G.paint = crown; G.coarse = idx.length;
+  const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => G.setAttribute(n, new THREE.Float32BufferAttribute(pts.flatMap(f), k)); for (const q of pts) { q.at = bend(q.p); const tip = bend(q.p.map((x, k) => x + q.t[k])); q.t = tip.map((x, k) => x - q.at[k]); } put('position', q => q.at, 3); put('aHome', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(reuse(fine).concat(reuse(idx)));
+  G.fine = fine.length; G.skin = skin; G.brow = brow; G.fair = fair; G.paint = crown; G.crown = hue; G.coarse = idx.length;
   return G;
 }
 
@@ -76,26 +77,47 @@ const FIELD = {
   braids: `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; tone=.80+.25*ln+.15*sd;`,
   // combed back: strands lie along the head, gathered into locks
   swept: `vec2 w=comb(vQ); float sh=floor(vS*40.+.5); w.x+=(vn3(vec3(w.x*9.,w.y*16.,1.))-.5)*.055+(vn3(vec3(w.x*24.,w.y*34.,5.))-.5)*.016; float lock=lod(vn3(vec3(w.x*30.,w.y*9.,2.)),fw*160.)*.6+lod(vn3(vec3(w.x*74.,w.y*14.,7.)),fw*400.)*.4,a=lod(vn3(vec3(w.x*230.,w.y*22.,sh)),fw*1200.),b=lod(vn3(vec3(w.x*560.,w.y*30.,sh+40.)),fw*2900.); mid=lock; dens=lock*.44+a*.32+b*.24; th=.16+s*.40; tone=.62+.42*a+.34*b; strand=a*.5+b*.5;`,
-  // short and straight: hairs a few millimetres long that lie away from the crown
-  crop: `vec2 w=crown(P); float sh=floor(vS*60.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*14.)-.5)*.11+(vn3(P*62.+7.)-.5)*.018; w.y+=(vn3(P*90.+3.)-.5)*.012; float k=vn3(vec3(w.x*17.,w.y*44.,3.))*.6+vn3(vec3(w.x*38.,w.y*70.,11.))*.4,a=lod(vn3(vec3(w.x*78.,w.y*60.,sh*.9)),pr*46.),b=lod(vn3(vec3(w.x*190.,w.y*95.,sh*1.7+31.)),pr*105.),c=lod(vn3(vQ*300.+b*.4),fw*300.); mid=.5+(k-.5)*.45; dens=a*.40+b*.34+c*.26; th=.14+s*.42; tone=.46+.50*a+.58*b; strand=a*.4+b*.6;`
+  // Cut close. The colour is the photograph's, so these only say where there is a hair: curls too tight to see one by one
+  short: `vec3 q=vQ*520.; q+=(vec3(vn3(q*.5+3.),vn3(q*.5+17.),vn3(q*.5+31.))-.5)*2.; float a=lod(vn3(q),fw*520.),b=lod(vn3(q*2.4+5.),fw*1250.); mid=.5+(a-.5)*.5; dens=a*.52+b*.48; th=.26+s*.40; tone=.80+.40*b;`,
+  // short and straight: hairs that lie away from the crown
+  crop: `vec2 w=crown(P); float sh=floor(vS*30.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*30.)-.5)*.10+(vn3(P*110.+7.)-.5)*.02; float a=lod(vn3(vec3(w.x*130.,w.y*70.,sh)),pr*80.),b=lod(vn3(vec3(w.x*300.,w.y*120.,sh+31.)),pr*170.); mid=.5+(a-.5)*.35; dens=a*.5+b*.5; th=.24+s*.42; tone=.74+.30*a+.26*b; strand=a*.4+b*.6;`
 };
 
-// under: the inside of the hair, seen where it stands off the head. Only its solid part shows there, the lowest loose shell and any within .02 of it, so linings() of them are drawn by themselves, and the rest without their backs.
-export const linings = (n, core) => (1 - Math.max(core, .12)) / Math.max(1, n - 2) < .02 ? 2 : 1;
+// Longer hair hides the photograph under a mass of its own
+const LONG_HAIR = (type, under) => `
+      // the hairline follows the one painted on the head
+      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)); float hm=vM*max(max(pt,smoothstep(1.955,1.985,P.y)),smoothstep(-.02,.03,-P.z)*smoothstep(1.830,1.865,P.y)); /* the crown and the back of the head always have hair, however faint the paint */ if(vS>.01) hm=max(hm,smoothstep(.0025,.0070,vL*vS)); /* hair that stands clear of the skin is never cut short */ if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
+      // it thins out and gets shorter towards the edge
+      float ed=vn3(P*vec3(1500.,420.,1500.))*.65+vn3(P*vec3(2900.,800.,2900.))*.35,aw=max(.06,min(fw*40.,.30)),edge=mix(smoothstep(ed*.60+.05,ed*.60+.65,hm),smoothstep(.25,.60,hm),far);
+      th+=(1.-smoothstep(.05,.80,hm))*.85; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far)*${type === 'braids' ? 'mix(.55,1.,row)' : '1.'}:max(smoothstep(th-aw,th+aw,dens),${type === 'braids' ? '0.' : 'step(s,.001)*smoothstep(.45,.75,hm)'})*edge*smoothstep(vS*.45-.08,vS*.45+.15,hm);
+      if(al<.10) discard; diffuseColor.a=al;
+      // light finds its way into the mass, and further into fair hair
+      open=vS<.01?.12:mix(.45,1.,sqrt(s)); ${under ? 'open=.15;' : 'open=mix(open,1.,.55*smoothstep(.04,.30,dot(uCol,vec3(.3,.5,.2))));'} // where the paint is much darker than the hair, the sideburns take its colour; bleached hair is dark all round the sides, and at the roots
+      vec3 col=mix(uCol,vec3(.022,.014,.010),uDark*max(1.-smoothstep(0.,uBleach>.5?.045:.075,P.y-(uBleach>.5?1.905:1.850)+(vn3(P*260.)-.5)*.022),.75*uBleach*(1.-smoothstep(0.,.5,s)))); diffuseColor.rgb=col*mix(.5,1.,open)*tone*(.70+.66*mid); ${type === 'braids' ? 'if(vS<.01) diffuseColor.rgb=mix(uScalp*.62,diffuseColor.rgb,row);' : ''} diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30),uClay);`;
+// The rest of what a shell shows, after FIELD. Short hair is wherever the photograph has some, a hair at a time, so its edge is as ragged as the real one
+const PHOTO = under => `
+      vec4 pic=texture2D(tHead,vU); closeUp(vU); pic=mix(pic,texture2D(tNear,gQ),gK); float at=scalpAt(P)*smoothstep(1.800,1.840,P.y),hm=massed(inked(texture2D(tHead,vU,1.5).rgb,P,at),texture2D(tHead,vU,4.).rgb,P,at); if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
+      float aw=max(.07,min(fw*60.,.30)),al=smoothstep(th-aw,th+aw,dens-(1.-smoothstep(.10,.85,hm))*.5)*smoothstep(.04,.30,hm)*mix(1.,.30,smoothstep(.25,.70,abs(dot(normalize(vNormal),normalize(vViewPosition))))); /* mostly along the outline: from above it is the photograph that shows */ al+=(h31(floor(P*950.)+floor(vS*40.))-.5)*.34*smoothstep(.0002,.0005,fw)*step(.02,al); /* or each shell would end in a line of its own */ if(al<.06) discard; diffuseColor.a=al; open=mix(.85,1.,vS); ${under ? 'open*=.6;' : ''}
+      vec3 col=min(pow(pic.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*uTone,vec3(.78,.62,.54)); col=dye(col,pic.rgb,1.,P); diffuseColor.rgb=mix(col*tone,vec3(.30),uClay);`;
+
+const inPhoto = type => type === 'short' || type === 'crop';
+// How many shells to draw: n of them, but for the one on the scalp where the photograph shows there instead. inner: the inside of the hair, seen where it stands off the head. Only its solid part shows, which is the lowest loose shell and any within .02 of it.
+export function layer(hair, inner, u, n, type) { u.uShells.value = n; hair.instanceCount = inPhoto(type) ? n - 1 : n; inner.instanceCount = (1 - Math.max(u.uCore.value, .12)) / Math.max(1, n - 2) < .02 ? 2 : 1; }
+// under: the inside. It is drawn by itself, so that the rest can do without their backs.
 export function patchHair(m, u, type, under) {
-  m.side = under ? THREE.BackSide : THREE.FrontSide; const combed = type !== 'coil' && type !== 'twist';
+  const combed = !['coil', 'twist', 'short'].includes(type), photo = inPhoto(type); m.side = under ? THREE.BackSide : THREE.FrontSide;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 aT; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore,uBand; uniform vec3 uBend;`)
+      attribute vec3 aT,aHome; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore,uBand; uniform vec3 uBend;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       // the outermost shell is drawn first, so what it covers costs little; the last one lies on the scalp
-      { float i=${under ? 'uShells-2.-float(gl_InstanceID)' : 'float(gl_InstanceID)'}; vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=position; vec3 off=aT*vS;
+      { float i=${under ? 'uShells-2.-float(gl_InstanceID)' : 'float(gl_InstanceID)'}; vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=aHome; vec3 off=aT*vS;
       // a headband presses it flat, and it springs back up on either side
-      if(uBand>.5){ float t=position.y-.126*(position.z-.02),k=mix(.10,1.,smoothstep(-.002,.012+vL*.5,max(1.919-t,t-1.955))); off*=k; vL*=k; } off+=normal*.0008; vQ=position+off; transformed+=off+uBend*vS*vS*vL*18.;`);
+      if(uBand>.5){ float t=aHome.y-.126*(aHome.z-.02),k=mix(.10,1.,smoothstep(-.002,.012+vL*.5,max(1.919-t,t-1.955))); off*=k; vL*=k; } off+=normal*.0008; vQ=aHome+off; transformed+=off+uBend*vS*vS*vL*18.;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       #define FACES_LAMP(d) (dot(geometryNormal,d)>-.35) // as far as RE_Direct_Hair lets light through
-      varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uClay,uSkin,uBand,uFair,uCore; uniform vec3 uCol,uRim,uScalp; uniform float uBleach,uDark; uniform sampler2D tHead; uniform mat3 normalMatrix; ${NOISE}
+      varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uClay,uSkin,uBand,uFair,uCore; uniform vec3 uCol,uRim,uScalp; uniform float uFace; uniform float uBleach,uDark; uniform sampler2D tHead; uniform mat3 normalMatrix; ${photo ? 'uniform vec3 uTone;' + CLOSE + INKED : ''} ${NOISE}
       float mid=0.,strand=.5,open=1.; vec3 hairT=vec3(0.);
       // detail finer than a pixel settles to its average instead of flickering
       float lod(float v,float w){ return mix(v,.5,smoothstep(.35,1.1,w)); }
@@ -107,15 +129,7 @@ export function patchHair(m, u, type, under) {
       .replace('#include <map_fragment>', `
       vec3 P=vRest; float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens=0.,th=0.,tone=1.,row=1.,s=max(0.,(vS-uCore)/(1.-uCore));
       { ${FIELD[type]} }
-      // the hairline follows the one painted on the head
-      float ln=dot(texture2D(tHead,vU,4.4).rgb,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)); float hm=vM*max(max(pt,smoothstep(1.955,1.985,P.y)),smoothstep(-.02,.03,-P.z)*smoothstep(1.830,1.865,P.y)); /* the crown and the back of the head always have hair, however faint the paint */ if(vS>.01) hm=max(hm,smoothstep(.0025,.0070,vL*vS)); /* hair that stands clear of the skin is never cut short */ if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
-      // it thins out and gets shorter towards the edge
-      float ed=vn3(P*vec3(1500.,420.,1500.))*.65+vn3(P*vec3(2900.,800.,2900.))*.35,aw=max(.06,min(fw*40.,.30)),edge=mix(smoothstep(ed*.60+.05,ed*.60+.65,hm),smoothstep(.25,.60,hm),far);
-      th+=(1.-smoothstep(.05,.80,hm))*.85; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far)*${type === 'braids' ? 'mix(.55,1.,row)' : '1.'}:max(smoothstep(th-aw,th+aw,dens),${type === 'braids' ? '0.' : 'step(s,.001)*smoothstep(.45,.75,hm)'})*edge*smoothstep(vS*.45-.08,vS*.45+.15,hm);
-      if(al<.10) discard; diffuseColor.a=al;
-      // light finds its way into the mass, and further into fair hair
-      open=vS<.01?.12:mix(.45,1.,sqrt(s)); ${under ? 'open=.15;' : 'open=mix(open,1.,.55*smoothstep(.04,.30,dot(uCol,vec3(.3,.5,.2))));'} // where the paint is much darker than the hair, the sideburns take its colour; bleached hair is dark all round the sides, and at the roots
-      vec3 col=mix(uCol,vec3(.022,.014,.010),uDark*max(1.-smoothstep(0.,uBleach>.5?.045:.075,P.y-(uBleach>.5?1.905:1.850)+(vn3(P*260.)-.5)*.022),.75*uBleach*(1.-smoothstep(0.,.5,s)))); diffuseColor.rgb=col*mix(.5,1.,open)*tone*(.70+.66*mid); ${type === 'braids' ? 'if(vS<.01) diffuseColor.rgb=mix(uScalp*.62,diffuseColor.rgb,row);' : ''} diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30),uClay);`)
+${photo ? PHOTO(under) : LONG_HAIR(type, under)}`)
       .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0028' : type === 'crop' ? '.0060' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
         ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : 'cross(COMB,vec3(P.x,P.y-1.80,P.z))'}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.35'});` : ''} }`)
       // light glances off strands in bands across them, and gets through curls rather than stopping at their edge
@@ -128,7 +142,7 @@ export function patchHair(m, u, type, under) {
         : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10));`} }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Hair`)
-      .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${type === 'crop' ? '.18' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
+      .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${photo ? '.30' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'hair-' + type + (under ? '-under' : ''); return m;
 }

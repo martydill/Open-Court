@@ -1,7 +1,7 @@
 // How the uniform sits on the body, the join at the neck, and the headband, all on the real player mesh.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { evenArmholes, fillGaps, match, nearest, neckline, openShade, openings, settle, shown, steadyNeck } from '../src/characters/fit.js';
+import { ROUND, agree, around, beneath, evenArmholes, fillGaps, fromSRGB, joined, match, meet, nearest, neckline, openShade, openings, ringed, settle, shown, steadyNeck, tuck } from '../src/characters/fit.js';
 import { fitWaist } from '../src/characters/waist.js';
 import { BAND, hull, ring, slope } from '../src/characters/headband.js';
 import { Flesh, SHAPES } from '../src/characters/flesh.js';
@@ -65,6 +65,15 @@ describe('the neck', () => {
     const m = mesh(), F = new Flesh(m.P, m.si, m.sw, m.ix, m.S, motionJson().bones, motionJson().H), side = [], near = v => m.P[v * 3 + 1] > 1.62 && m.P[v * 3 + 1] < 1.80; for (let i = m.S[HEAD][0]; i < m.S[SKIN][1]; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = m.ix[i + a], q = m.ix[i + b]; if (near(p) && near(q)) side.push([p, q]); }
     for (const { k, d } of F.shapes) for (const [p, q] of side) { const step = Math.hypot(...[0, 1, 2].map(i => d[p * 3 + i] - d[q * 3 + i])), l = Math.hypot(...[0, 1, 2].map(i => m.P[p * 3 + i] - m.P[q * 3 + i])); assert.ok(step < .003 + l * .6, `${k}: points ${(l * 1e3).toFixed(1)} mm apart part by ${(step * 1e3).toFixed(1)} at ${at(m.P, p)}`); } assert.equal(F.shapes.length, SHAPES.length);
   });
+  const turn = (a, b) => Math.acos(Math.min(1, a.reduce((s, x, k) => s + x * b[k], 0) / Math.hypot(...a) / Math.hypot(...b))) * 180 / Math.PI, blend = (N, t, w) => [0, 1, 2].map(k => t.reduce((s, v, j) => s + N[v * 3 + k] * w[j], 0));
+  test('in every build, light falls the same on either side of the join and of the ring round the neck', () => {
+    const m = mesh(), J = joined(m.P, m.ix, m.S[HEAD], m.S[SKIN]), R = ringed(m.P, m.ix, m.S[HEAD]); assert.ok(J.length > 40 && R.length > 30, `${J.length} places, ${R.length} on the ring`);
+    for (const a of [...ROUND.keys()].slice(0, 3)) assert.ok(J.some(({ p }) => p[1] > 1.6 && Math.abs(around(p[0], p[2]) - ROUND[a]) < .3), 'all the way round');
+    tuck(m.P, m.N, m.ix, m.S[HEAD][1]); beneath(m.P, m.ix, m.S[HEAD], J); // the head's edge goes under the body
+    const F = new Flesh(m.P, m.si, m.sw, m.ix, m.S, motionJson().bones, motionJson().H), off = N => J.map(o => turn(blend(N, o.t, o.w), o.on.length ? at(N, o.on[0]) : blend(N, o.side.t, o.side.w)));
+    let worst = 0; for (const k of SHAPES) for (const a of [-1, 1]) { const P = m.P.slice(), N = m.N.slice(); F.apply(P, N, { [k]: a }); worst = Math.max(worst, ...off(N)); agree(N, R); meet(N, J); const d = off(N), i = d.indexOf(Math.max(...d)); assert.ok(d[i] < 2, `${k} ${a}: ${d[i].toFixed(1)} degrees at ${J[i].p}`); for (const l of R) for (const v of l) assert.deepEqual(at(N, v), at(N, l[0])); } assert.ok(worst > 5);
+  });
+  test('dark pictures are read as the screen shows them', () => { for (const [x, y] of [[0, 0], [.02, .001548], [.145, .018478], [.5, .214041], [1, 1]]) assert.ok(Math.abs(fromSRGB(x) - y) < 1e-5); });
   test('the tint fades out down the neck', () => { const m = mesh(), j = neckline(m.P, m.ix, m.S[SKIN], [[0, 1.70, -.08]]); for (const v of of(m, SKIN)) { const d = Math.hypot(m.P[v * 3], m.P[v * 3 + 1] - 1.70, m.P[v * 3 + 2] + .08); if (d > .121) assert.equal(j[v], 0); if (d < .01) assert.ok(j[v] > 240); } });
   test('the tint takes the body to the colour of the head', () => {
     const head = [.30, .16, .10], body = [.38, .22, .15], a = [1, 1, 1], b = [.8, .7, .7], k = match([head, head, [0, 0, 0]], [body, body, body], a, b), got = shown(body, b).map((x, i) => x * k[i]); shown(head, a).forEach((x, i) => assert.ok(Math.abs(x - got[i]) < 1e-9));

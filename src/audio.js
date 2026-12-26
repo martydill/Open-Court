@@ -1,18 +1,21 @@
-// Every sound is synthesised, so there are no audio files to load.
-let AC = null, SN = {};
-export function sound(on) {
-  if (on && !AC) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AC = new C(); const n = AC.sampleRate * 3, b = AC.createBuffer(2, n, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { l = l * .96 + (Math.random() * 2 - 1) * .2; d[i] = l; } } SN.noise = b; const s = AC.createBufferSource(); s.buffer = b; s.loop = true; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = .45; const f2 = AC.createBiquadFilter(); f2.type = 'peaking'; f2.frequency.value = 1150; f2.gain.value = 7; SN.crowd = AC.createGain(); SN.crowd.gain.value = 0; SN.f = f; SN.out = AC.createDynamicsCompressor(); SN.vol = AC.createGain(); SN.vol.gain.value = .85; s.connect(f).connect(f2).connect(SN.crowd); SN.crowd.connect(SN.out); SN.out.connect(SN.vol).connect(AC.destination); s.start(); }
-  if (AC) on ? AC.resume() : AC.suspend(); SN.on = on && !!AC; if (SN.on) room(!!SN.want);
+// The game's sound, as the rest of the program uses it. Nothing here comes from a file: src/sound/ makes every sound while the menu is up, and the mixer plays them.
+import { dice } from './math.js';
+import { Bank } from './sound/bank.js';
+import { Mixer } from './sound/mixer.js';
+import { echo } from './sound/music.js';
+let ctx = null, mix = null, on = false, gym = false, levels = null; const bank = new Bank();
+// Makes the sounds in the gaps between frames, faster once somebody waits to hear them
+const SLICE = 3, HURRY = 9, IDLE = globalThis.requestIdleCallback; let going = false;
+export function prepare() { if (going) return; going = true; const more = left => { if (!bank.work(Math.max(on ? HURRY : SLICE, Math.min(12, left ? left.timeRemaining() : 0)))) next(); }, next = () => { if (IDLE) IDLE(more, { timeout: 40 }); else setTimeout(more, 12); }; next(); }
+export function sound(yes) {
+  if (yes && !ctx) { const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; const c = new C(); mix = new Mixer(c, bank, [echo(dice(5), { sec: 1.9, late: .045, bright: 5200, first: 9 }), echo(dice(9), { sec: 1.1, late: .016, bright: 7000, first: 14 })]); ctx = c; if (levels) mix.volumes(levels); prepare(); }
+  if (ctx) yes ? ctx.resume() : ctx.suspend(); on = yes && !!ctx; if (on) mix.room(gym);
 }
-export const isOn = () => !!SN.on;
-export function room(on) { SN.want = on; if (!AC) return; if (!SN.wet) { const n = AC.sampleRate * 1.3, b = AC.createBuffer(2, n, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { l = l * .5 + (Math.random() * 2 - 1) * .5; d[i] = l * Math.pow(1 - i / n, 3.2) * (i < 900 ? 0 : 1); } } const v = AC.createConvolver(); v.buffer = b; SN.wet = AC.createGain(); SN.wet.gain.value = 0; SN.out.connect(v).connect(SN.wet).connect(SN.vol); } SN.wet.gain.setTargetAtTime(on ? .55 : 0, AC.currentTime, .05); }
-export function crowd(h) { if (!SN.on) return; SN.crowd.gain.setTargetAtTime(SN.want ? 0 : .26 + h * 1.9, AC.currentTime, .16); SN.f.frequency.setTargetAtTime(560 + h * 560, AC.currentTime, .2); }
-const osc = (type, f0, f1, dur, vol, at = 0) => { const t = AC.currentTime + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur * .45); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g).connect(SN.out); o.start(t); o.stop(t + dur + .02); };
-const nz = (f0, f1, q, dur, vol) => { const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = SN.noise; f.type = 'bandpass'; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); f.Q.value = q; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.connect(f).connect(g).connect(SN.out); s.start(t, Math.random() * 2); s.stop(t + dur + .05); };
-export function hit(k, v = 1) {
-  if (!SN.on) return;
-  if (k === 'bounce') osc('sine', 185, 72, .22, .16 * Math.min(5, v)); else if (k === 'swish') nz(3600, 1500, .9, .34, 2.3); else if (k === 'squeak') nz(2500 + Math.random() * 500, 3500, 14, .12, .7); else if (k === 'step') osc('sine', 120, 55, .12, .30);
-  else if (k === 'rim') { const a = Math.min(1, v / 5) * .30 + .05; osc('triangle', 412, 0, .34, a); osc('sine', 1130, 0, .22, a * .6); osc('sine', 1790, 0, .14, a * .4); } else if (k === 'glass') { osc('sine', 150, 90, .2, .6); nz(900, 500, 1.5, .1, 1); } else if (k === 'catch') nz(900, 500, 1.2, .07, 1.6); else if (k === 'dunk') { osc('sine', 130, 50, .4, .95); osc('triangle', 405, 0, .55, .34); nz(2600, 900, .8, .3, 2); } else if (k === 'block') { osc('sine', 210, 90, .16, .8); nz(1300, 700, 1, .09, 2); }
-  else if (k === 'whistle') for (let i = 0; i < 2; i++) { osc('sine', 2750, 0, .22, .10, i * .26); osc('sine', 2905, 0, .22, .10, i * .26); } else if (k === 'tick') osc('square', 880, 0, .05, .03); else if (k === 'green') { osc('sine', 880, 0, .12, .10); osc('sine', 1320, 0, .22, .10, .07); }
-  else if (k === 'buzz') { const t = AC.currentTime, g = AC.createGain(), lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; g.connect(lp).connect(SN.out); g.gain.setValueAtTime(.085, t); g.gain.setValueAtTime(.085, t + 1.1); g.gain.linearRampToValueAtTime(0, t + 1.25); for (const f of [233, 349, 466]) { const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 1.25); } }
-}
+export const isOn = () => on;
+export function room(yes) { gym = yes; if (mix) mix.room(yes); }
+export function volumes(v) { levels = v; if (mix) mix.volumes(v); }
+export function crowd(h, hush) { if (on) mix.crowd(h, hush); }
+export function listen(cam) { if (on) mix.listen(cam); }
+// One sound, or one that goes on until it is stopped: see SOUNDS in sound/bank.js for their names and Mixer.play for how. Null when there is nothing to hear
+export const play = (name, how) => on ? mix.play(name, how) : null;
+export const hit = (name, v = 1, at = null) => play(name, { v, at });

@@ -1,0 +1,39 @@
+// Everybody has a resting face of his own, and it doesn't pull his head apart.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { TEAMS } from '../src/game/league.js';
+import { LOOKS, YELLS, bearing, rest } from '../src/characters/bearing.js';
+import { EX, Face } from '../src/animation/face.js';
+
+const men = TEAMS.flatMap(t => t.roster), all = men.map(bearing), share = (l, f) => l.filter(f).length / l.length;
+
+test('a man always has the same face, whatever the user calls him', () => {
+  const p = men[7]; assert.deepEqual(bearing(p), bearing(structuredClone(p)));
+  assert.deepEqual(bearing({ ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } }), bearing(p));
+});
+
+test('no look is worn by more than a quarter of the league, and every one by somebody', () => { for (const k in LOOKS) { const n = share(all, b => b.look === k); assert.ok(n > .02 && n < .25, `${k} ${n}`); } });
+
+test('no club starts five men with the same look', () => { for (const t of TEAMS) assert.ok(new Set(t.roster.slice(0, 5).map(p => bearing(p).look)).size > 1, t.nick); });
+
+test('men celebrate in different ways', () => { for (const y of YELLS) assert.ok(share(all, b => b.yell === y) > .2, y); });
+
+test('at rest each expression keeps within reach of the shapes it is made of', () => { for (const b of all) for (const s of b.rest) for (const e in s) { assert.ok(e === 'lift' || EX.includes(e), e); assert.ok(Math.abs(s[e]) < 1.7, `${e} ${s[e]}`); } });
+
+test('a resting face leaves the seams closed and the back of the head alone', () => {
+  const read = f => JSON.parse(readFileSync(new URL(`../assets/data/${f}`, import.meta.url))), bytes = t => Uint8Array.from(Buffer.from(t, 'base64')).buffer, { geo } = read('game.json'), f = read('faces.json'), raw = new Uint16Array(bytes(geo.data.pos)), P = Float32Array.from(raw, v => v / 65535 * geo.meta.pos[1] + geo.meta.pos[0]), at = new Uint16Array(bytes(f.vid)), q = new Int8Array(bytes(f.E)), E = f.names.map((n, i) => Float32Array.from(q.subarray(i * f.n * 3, (i + 1) * f.n * 3), v => v * f.se[i]));
+  const list = Array.from(at, (v, i) => [i, P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]).sort((a, b) => a[1] - b[1]), pairs = []; for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length && list[j][1] - list[i][1] < 1e-5; j++) if (Math.hypot(list[i][2] - list[j][2], list[i][3] - list[j][3]) < 1e-5) pairs.push([list[i][0], list[j][0]]);
+  assert.ok(pairs.length > 200); for (const b of all.slice(0, 60)) {
+    const d = rest(new Float32Array(f.n * 3), at, P, E, f.names, b); let gap = 0, most = 0, back = 0; for (const [i, j] of pairs) for (let k = 0; k < 3; k++) gap = Math.max(gap, Math.abs(d[i * 3 + k] - d[j * 3 + k]));
+    for (let i = 0; i < f.n; i++) { const l = Math.hypot(d[i * 3], d[i * 3 + 1], d[i * 3 + 2]); assert.ok(Number.isFinite(l)); most = Math.max(most, l); if (P[at[i] * 3 + 2] < 0) back = Math.max(back, l); }
+    assert.ok(gap < 6e-4, `${b.look}: seam opens ${(gap * 1000).toFixed(2)} mm`); assert.ok(most > .001 && most < .018, `${b.look}: ${(most * 1000).toFixed(1)} mm`); assert.equal(back, 0);
+  }
+});
+
+test('a face at rest settles, keeps its own habits, and changes with the man', () => {
+  const rig = { L: { C: { Head: 0 } }, G: [1, 0, 0, 0, 1, 0, 0, 0, 1], P: [0, 1.8, 0], eye: [0, 0, 0] }, G = { phase: 'dead', ball: { own: null, x: 0, y: 1, z: 5, st: 'free' }, o: { len: 180 }, p: [] };
+  const by = k => men[all.findIndex(b => b.look === k)], p = { pl: by('sleepy'), rig, vx: 0, vz: 0, act: null, s: 1, en: 1 }, F = new Face(p), run = n => { const low = EX.map(() => 9), high = EX.map(() => -9); for (let i = 0; i < n; i++) { F.update(G, 1 / 30); F.w.forEach((v, k) => { assert.ok(Number.isFinite(v)); low[k] = Math.min(low[k], v); high[k] = Math.max(high[k], v); }); } return [low, high]; };
+  run(60); const [low, high] = run(1800), i = Object.fromEntries(EX.map((n, k) => [n, k])); assert.ok(high[i.blink] <= 1.0001); assert.ok(high[i.brow] - low[i.brow] > .1 || high[i.blow] - low[i.blow] > .1, 'something moves');
+  p.pl = by('open'); F.update(G, 1 / 30); assert.equal(F.b.look, 'open');
+});

@@ -1,24 +1,31 @@
 // A man on a chair: hips on the seat, feet on the floor, hands wherever the pose wants them, and getting up out of it and back down again.
 // Clapping, pointing and the rest are the captured clips, carried on whatever the trunk is doing. Plain maths only, like anim.js.
 import { Rig, kit } from './anim.js';
+import { STANDS, swell } from './idles.js';
 import { clamp, mix, sm } from '../math.js';
 const { V, M3, nz, mv, mm, mT, q2m, axm, fr } = kit, SIDES = ['L', 'R'], sign = i => i ? -1 : 1;
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 /* A pose is made of
    back: how far pelvis, lower spine, upper spine and chest pitch forward, in radians; nod: the same for the head when he isn't watching anything; eyes: how much he watches, 0 to 1
-   roll, twist: the trunk to his left; slide: hips forward on the seat, in metres
+   roll, twist: the trunk to his left; round: the shoulders drawn forward, in radians; slide: hips forward on the seat, in metres
    feet: [out from the middle, forward of the middle of the seat, heel up 0 to 1, toes out in radians], left then right; open: how far the knees fall outward
    hand(c, i): where hand i goes, 0 left and 1 right. c holds places on his body (see Sitter.places). p: the wrist, f: along the fingers, n: out of the palm, e: roughly where the elbow is, fold: fingers closed
    Lopsided poses are written with the left hand leading and are mirrored for half the men. */
 export const POSES = {
+  // on the floor with his back to the scorer's table, wrists over his knees, waiting to go in
+  floor: { back: [-.20, .02, .16, .24], nod: .02, eyes: 1, roll: .02, twist: 0, slide: .02, feet: [[.21, .50, 0, .22], [.23, .44, 0, .24]], open: .36, hand: (c, i) => ({ p: c.thigh(i, .97, .095, -.03), f: c.dir(-sign(i) * .42, -.60, .68), n: c.dir(-sign(i) * .20, -.72, -.62), e: c.thigh(i, .52, .24, .07), fold: .22 }) },
+  // on the floor with his knees up and a camera at his eye, one hand on it and the other under the lens
+  shoot: { back: [-.12, .10, .26, .36], nod: 0, eyes: 1, roll: 0, twist: 0, slide: 0, feet: [[.19, .50, 0, .20], [.20, .55, 0, .22]], open: .34, hand: (c, i) => i ? { p: c.face(-.085, -.075, .125), f: c.turnHead(.10, .22, .97), n: c.turnHead(.97, 0, -.10), e: c.thigh(1, .85, .16, .04), fold: .45 } : { p: c.face(.055, -.125, .20), f: c.turnHead(-.30, .20, .93), n: c.turnHead(-.05, .97, -.20), e: c.thigh(0, .85, .16, .04), fold: .35 } },
+  // the camera down between his knees while he waits
+  lower: { back: [.02, .22, .34, .40], nod: .1, eyes: 1, roll: 0, twist: 0, slide: 0, feet: [[.19, .50, 0, .20], [.20, .55, 0, .22]], open: .40, hand: (c, i) => i ? { p: c.knees(-.10, .035, -.09), f: c.dir(.10, -.34, .93), n: c.dir(.98, 0, -.10), e: c.thigh(1, .45, .10, .14), fold: .45 } : { p: c.knees(.055, -.02, -.02), f: c.dir(-.30, -.36, .88), n: c.dir(-.05, .93, .35), e: c.thigh(0, .45, .10, .14), fold: .35 } },
   // forearms on the knees, hands together, following the ball
   forward: { back: [.42, .60, .74, .84], nod: .1, eyes: 1, roll: .02, twist: 0, slide: .03, feet: [[.20, .43, 0, .22], [.21, .40, 0, .24]], open: .42, hand: (c, i) => ({ p: c.knees(sign(i) * .045, .035, .20 - i * .02), f: c.dir(-sign(i) * .52, -.42, .74), n: c.dir(-sign(i) * .80, -.10, -.55), e: c.thigh(i, .80, .11, .03), fold: .30 }) },
   // the same with one hand rubbing the other's knuckles, more upright
   ready: { back: [.24, .34, .42, .46], nod: .1, eyes: 1, roll: -.02, twist: .05, slide: .05, feet: [[.21, .36, .55, .20], [.22, .45, 0, .24]], open: .40, hand: (c, i) => ({ p: c.thigh(i, .74, .105, -.01), f: c.dir(-sign(i) * .35, -.42, .84), n: c.dir(-sign(i) * .08, -.92, -.38), e: c.out(i, .20, -.24, .02), fold: .12 }) },
   // back in the chair, hands on his thighs
   back: { back: [-.30, -.20, -.10, -.02], nod: .05, eyes: 1, roll: 0, twist: 0, slide: .05, feet: [[.22, .52, 0, .30], [.21, .48, 0, .26]], open: .46, hand: (c, i) => ({ p: c.thigh(i, .50, .100, -.02), f: c.dir(-sign(i) * .42, -.10, .90), n: c.dir(-sign(i) * .12, -.99, -.05), e: c.out(i, .17, -.26, -.05), fold: .10 }) },
-  // arms folded, legs out in front
-  folded: { back: [-.34, -.22, -.09, .02], nod: .06, eyes: 1, roll: 0, twist: 0, slide: .07, feet: [[.17, .64, 0, .30], [.17, .58, 0, .24]], open: .30, hand: (c, i) => ({ p: i ? c.chest(.045, 1.335, .262) : c.chest(-.055, 1.375, .222), f: i ? c.turn(.90, .34, -.28) : c.turn(-.88, .20, -.36), n: i ? c.turn(-.20, .12, -.97) : c.turn(.20, .05, -.97), e: c.chest(sign(i) * .30, 1.30, .10), fold: .18 }) },
+  // arms folded as they are when he stands, legs out in front
+  folded: { back: [-.34, -.22, -.09, .02], nod: .06, eyes: 1, roll: 0, twist: 0, round: STANDS.folded.round, slide: .07, feet: [[.17, .64, 0, .30], [.17, .58, 0, .24]], open: .30, lead: true, hand: (c, i, a) => { const h = STANDS.folded.hand(c, i, a); return { ...h, e: c.out(i, ...h.pole) }; } },
   // chin on his fist, the other forearm across his lap
   chin: { back: [.36, .54, .68, .76], nod: .05, eyes: .75, roll: .07, twist: -.04, slide: .03, feet: [[.20, .42, 0, .22], [.22, .36, .4, .24]], open: .36, lead: true, hand: (c, i, a) => i === a ? { p: c.face(sign(i) * .045, -.150, .075), f: c.dir(-sign(i) * .55, .62, -.30), n: c.dir(-sign(i) * .35, .12, -.90), e: c.thigh(i, .74, .115, .02), fold: .62 } : { p: c.thigh(i, .66, .110, -.075), f: c.dir(-sign(i) * .90, -.16, .28), n: c.dir(0, -.97, -.18), e: c.out(i, .15, -.27, .04), fold: .15 } },
   // spent: head down, arms hanging between the knees
@@ -34,6 +41,8 @@ export const POSES = {
 const ONE = {
   drink: (c, i, t) => ({ p: c.face(sign(i) * .070, -.085, .175), f: c.turnHead(-sign(i) * .92, .16, .10), n: c.turnHead(-sign(i) * .30, -.10, -.94), e: c.out(i, .26, -.10, .20), fold: .55, w: sm(.04, .24, t) * (1 - sm(.80, .97, t)), tip: sm(.26, .40, t) * (1 - sm(.68, .80, t)) }),
   wipe: (c, i, t) => ({ p: c.face(sign(i) * (.075 + .025 * Math.sin(t * 26)), -.115 + .045 * Math.cos(t * 13), .140), f: c.turnHead(-sign(i) * .50, .80, .12), n: c.turnHead(-sign(i) * .20, .05, -.97), e: c.out(i, .20, -.20, .18), fold: .30, w: sm(.05, .25, t) * (1 - sm(.78, .96, t)), tip: 0 }),
+  // a towel swung round overhead
+  wave: (c, i, t) => { const a = t * Math.PI * 2 * 5.5 * -sign(i), x = Math.cos(a), z = Math.sin(a); return { p: c.out(i, .08 + .18 * x, .43, .06 + .18 * z), f: c.dir(sign(i) * (.12 + .42 * x), .86, .10 + .42 * z), n: c.dir(-sign(i) * .25, -.15, .95), e: c.out(i, .26, .16, .10), fold: .92, w: sm(.0, .12, t) * (1 - sm(.88, 1, t)), tip: 0 }; },
   head: (c, i, t) => ({ p: c.face(sign(i) * .125, .085, -.015), f: c.turnHead(-sign(i) * .80, .52, -.10), n: c.turnHead(-sign(i) * .60, -.75, 0), e: c.out(i, .30, .10, .10), fold: .12, w: sm(.03, .16, t) * (1 - sm(.84, .98, t)), tip: 0 })
 };
 export const TRICKS = Object.keys(ONE);
@@ -52,14 +61,14 @@ export class Sitter extends Rig {
   // the pose he is in this moment, also half-way between two
   now() {
     const { from: a, to: b, fromA, toA } = this, k = sm(0, 1, this.mixT), side = (p, lead) => p.lead && lead ? -1 : 1, A = side(a, fromA), B = side(b, toA); if (k >= 1 && B > 0) return b; const n = q => mix(a[q], b[q], k), F = (p, s, i) => p.feet[s < 0 ? 1 - i : i];
-    const h = a.hand, g = b.hand; return { back: b.back.map((v, i) => mix(a.back[i], v, k)), nod: n('nod'), eyes: n('eyes'), roll: mix(a.roll * A, b.roll * B, k), twist: mix(a.twist * A, b.twist * B, k), slide: n('slide'), open: n('open'), feet: [0, 1].map(i => F(b, B, i).map((v, q) => mix(F(a, A, i)[q], v, k))),
+    const h = a.hand, g = b.hand; return { back: b.back.map((v, i) => mix(a.back[i], v, k)), nod: n('nod'), eyes: n('eyes'), roll: mix(a.roll * A, b.roll * B, k), twist: mix(a.twist * A, b.twist * B, k), round: mix(a.round || 0, b.round || 0, k), slide: n('slide'), open: n('open'), feet: [0, 1].map(i => F(b, B, i).map((v, q) => mix(F(a, A, i)[q], v, k))),
       hand: (c, i) => { const y = g(c, i, toA); if (k >= 1) return y; const x = h(c, i, fromA); return { p: lerp3(x.p, y.p, k).map((v, q) => q === 1 ? v + .05 * Math.sin(Math.PI * k) : v), f: lerp3(x.f, y.f, k), n: lerp3(x.n, y.n, k), e: lerp3(x.e, y.e, k), fold: mix(x.fold, y.fold, k) }; } };
   }
   // places on his body, in world space, for the hands
   places() {
     const { P, G, s: S, L } = this, C = L.C, H = L.H, W = this.Y, O = this.seat, up = this.up, on = (b, x, y, z) => { const v = mv(G, C[b] * 9, [x, y, z], [0, 0, 0]), i = C[b] * 3; return [P[i] + v[0] * S, P[i + 1] + v[1] * S, P[i + 2] + v[2] * S]; }, dir = (x, y, z) => mv(W, 0, [x, y, z], [0, 0, 0]), bone = n => { const i = C[n] * 3; return [P[i], P[i + 1], P[i + 2]]; };
     const knee = SIDES.map(q => bone(q + ' Calf')), hip = SIDES.map(q => bone(q + ' Thigh')), girth = 1 + ((this.girth || 1) - 1) * .7, add = (a, x, y, z) => { const d = dir(x, y, z); return [a[0] + d[0] * S, a[1] + d[1] * S, a[2] + d[2] * S]; };
-    return { dir, up, at: (x, y, z) => { const d = dir(x, 0, z); return [O.x + d[0], y, O.z + d[2]]; }, thigh: (i, t, h, x) => add(lerp3(hip[i], knee[i], t), sign(i) * x, h * girth, 0), knees: (x, y, z) => add(lerp3(knee[0], knee[1], .5), x, y, z), chest: (x, y, z) => on('Spine2', x - H.Spine2[0], y - H.Spine2[1], z - H.Spine2[2]), turn: (x, y, z) => mv(G, C.Spine2 * 9, [x, y, z], [0, 0, 0]),
+    return { dir, up, at: (x, y, z) => { const d = dir(x, 0, z); return [O.x + d[0], y, O.z + d[2]]; }, thigh: (i, t, h, x) => add(lerp3(hip[i], knee[i], t), sign(i) * x, h * girth, 0), knees: (x, y, z) => add(lerp3(knee[0], knee[1], .5), x, y, z), chest: (x, y, z) => { const h = (L.like || L).H.Spine2, k = L.size || 1; return on('Spine2', (x - h[0]) * this.broad.chest * k, (y - h[1]) * k, (z - h[2] + swell(this.broad, y)) * k); }, turn: (x, y, z) => mv(G, C.Spine2 * 9, [x, y, z], [0, 0, 0]),
       face: (x, y, z) => on('Head', x, y + .095, z + .035), turnHead: (x, y, z) => mv(G, C.Head * 9, [x, y, z], [0, 0, 0]), out: (i, x, y, z) => { const a = bone(SIDES[i] + ' UpperArm'); return add(a, sign(i) * x, y, z); } };
   }
   /* s: { stand 0..1 how far up he is, hop: metres off the floor, gest: { clip, t, len } | null, trick: { n, hand, t, len } | null, look: [x, y, z], eyes: 0..1 overrides the pose's own, puff: 0..1 out of breath,
@@ -78,7 +87,7 @@ export class Sitter extends Rig {
     });
     // head and arms ride on the chest as they do in the clip; the clip's own chest is the reference
     mT(K, C.Spine2 * 9, rel); mm(G, C.Spine2 * 9, rel, 0, rel, 0); for (const b of ['Neck', 'Head', ...SIDES.flatMap(q => ['Clavicle', 'UpperArm', 'Forearm', 'Hand'].map(n => `${q} ${n}`))]) mm(rel, 0, K, C[b] * 9, G, C[b] * 9);
-    axm(mv(W, 0, X, [0, 0, 0]), p.nod * (1 - r), tm); mm(tm, 0, G, C.Head * 9, G, C.Head * 9); axm(mv(W, 0, X, [0, 0, 0]), p.nod * .5 * (1 - r), tm); mm(tm, 0, G, C.Neck * 9, G, C.Neck * 9); { const lift = air * mix(.012, .055, puff), ax = mv(W, 0, Z, [0, 0, 0]); for (const i of [0, 1]) { axm(ax, sign(i) * lift, tm); const o = C[SIDES[i] + ' Clavicle'] * 9; mm(tm, 0, G, o, G, o); } }
+    axm(mv(W, 0, X, [0, 0, 0]), p.nod * (1 - r), tm); mm(tm, 0, G, C.Head * 9, G, C.Head * 9); axm(mv(W, 0, X, [0, 0, 0]), p.nod * .5 * (1 - r), tm); mm(tm, 0, G, C.Neck * 9, G, C.Neck * 9); { const lift = air * mix(.012, .055, puff), ax = mv(W, 0, Z, [0, 0, 0]); const round = (p.round || 0) * (1 - r), up = mv(G, C.Spine2 * 9, Y, [0, 0, 0]); for (const i of [0, 1]) { const o = C[SIDES[i] + ' Clavicle'] * 9; axm(ax, sign(i) * lift, tm); mm(tm, 0, G, o, G, o); axm(up, -sign(i) * round, tm); mm(tm, 0, G, o, G, o); } }
     const eyes = this.eyesW = (this.eyesW ?? 1) + ((s.eyes ?? mix(p.eyes, 1, r)) - (this.eyesW ?? 1)) * (1 - Math.exp(-dt * 4)); if (s.look) this.gaze({ look: s.look, lookW: eyes, x: O.x, z: O.z }, dt);
     // ---- hips and feet. Everything below is in metres in front of the middle of the chair; feet slide back under him before he gets up
     const tuck = sm(0, .35, up), hop = (s.hop || 0) * sm(.8, 1, up), toe = [0, 1].map(i => { const [x, z, heel, out] = p.feet[i], j = s.jig ? s.jig[i] * (1 - tuck) : 0; return { x: mix(x, .155, tuck) * S * sign(i), z: mix(z * mix(1, S * this.leg, .8), .415 * S, tuck), heel: Math.max(heel * (1 - tuck), j), out: mix(out, .18, tuck) }; });

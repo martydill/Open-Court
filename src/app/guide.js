@@ -1,0 +1,70 @@
+// The controls page: what every button does, on a keyboard, a gamepad or a touch screen. Opened from the menu and from the pause screen.
+import { $, touch } from '../dom.js';
+import { KEYS, MENU, PAD, gamepad, keyName, padName } from './bindings.js';
+export const DEVICES = [['keys', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Touch']];
+// Each line is what he does and how. {shoot} is that button, {shoot*} is all there are for it, and {shoot|Jump} is one whose button on a touch screen says something else just then.
+// A third entry names the only devices the line is for.
+export const GUIDE = [
+  ['Buttons', [
+    ['Run', '{run}'], ['Sprint', '{sprint*}'], ['Shoot, jump', '{shoot*}'], ['Pass, switch player', '{pass*}'], ['Dribble move, steal', '{move*}'], ['Screen, post up', '{screen*}'], ['Call a play', '{play*}'],
+    ['Turn the camera', '{look}'], ['Zoom', 'Mouse wheel', ['keys']], ['Camera angle', '{camera*}'], ['Timeout', '{timeout*}'], ['Pause', '{pause*}']
+  ]],
+  ['Shooting', [
+    ['Jump shot', 'Hold {shoot}, let go at the top'], ['Layup or dunk', '{shoot} on the way to the hoop'], ['Euro step', '{shoot} at a run, pushing to one side'], ['Fadeaway', '{shoot}, pushing away from the hoop'], ['Lean into a defender', '{shoot}, pushing toward the hoop'],
+    ['Shot fake', 'Tap {shoot}'], ['Free throw', 'Hold {shoot}, let go at the top']
+  ]],
+  ['Passing', [
+    ['Pass', '{pass}'], ['Pick who gets it', 'Click him', ['keys']], ['Pick who gets it', 'Tap him', ['touch']], ['Out of a shot', '{pass} before the ball leaves his hand'],
+    ['Alley-oop', '{pass} when a teammate is running at the rim'], ['Call for a throw-in', '{pass}']
+  ]],
+  ['Dribbling', [
+    ['Crossover', '{move}'], ['Behind the back', '{move} while sprinting to one side, if he can handle the ball'], ['Between the legs', '{move}, standing still with a man on you'], ['In and out', '{move} on the run, pushing to the side the ball is on'], ['Double crossover', 'The same at a walk, with a man on you'], ['Push and pull', '{move} while sprinting across to the other side with a man on you'], ['Hesitation', '{move}, running straight at the hoop'], ['Stepback', '{move}, pushing away from the hoop'],
+    ['Spin', '{move} twice, quickly'], ['Call for a screen', '{screen}, and again to send him away']
+  ]],
+  ['Set plays', [
+    ['Call the play you ran last', '{play}'], ['Another play', '{play} again, before it starts'], ['Call it off', '{play|Call off} while it is running'], ['See them all', 'Coaching, on the pause screen']
+  ]],
+  ['Close to the hoop, with a man on you', [
+    ['Post up', '{screen|Post up}'], ['Back him down', 'Push toward the hoop'], ['Hook shot', '{shoot}'], ['Turnaround', '{shoot}, pushing away from the hoop'], ['Drop step', '{move}, pushing to the side'],
+    ['Fake, step through', 'Tap {shoot}, then press again if he jumps'], ['Get out of it', '{screen|Post up} or {sprint}']
+  ]],
+  ['Without the ball', [
+    ['Switch player', '{pass|Switch}'], ['Steal', '{move|Steal}'], ['Drop back, switch or hedge on screens', '{screen|Screens}'], ['Block or rebound', '{shoot|Jump}'], ['Jump ball', '{shoot|Jump} as it comes down'], ['Dive for a loose ball', '{move|Dive} when it is low and out of reach'], ['Pass from the floor', '{pass}'], ['Tie up a man on the floor', '{move|Steal} beside him'], ['Tip-in', 'Hold {shoot|Jump} under your own basket'], ['Putback dunk', '{shoot|Jump} just as a miss comes off the rim']
+  ]],
+  ['Practice', [['Next spot', '{pass|Spot}'], ['Get the ball back', '{pass|Ball}']]],
+  ['Menus', [
+    ['Move around', 'Left stick or D-pad'], ['Choose', '{choose}'], ['Back', '{back}'], ['Next page', '{before} or {after}'], ['Scroll', 'Right stick'], ['Change a slider', 'Left or right'],
+    ['Change a list', '{choose}, up or down, then {choose} again'], ['Resume', '{main}'], ['Skip a replay', 'Any button']
+  ].map(l => [...l, ['pad']]).concat([['Move around', 'Tab, and Shift with Tab to go back', ['keys']], ['Choose', 'Enter or Space', ['keys']], ['Back', '{pause}', ['keys']]])]
+];
+// how each device does what isn't a plain button, and the words on the touch buttons. Those in TAPS are drawn as buttons
+const WORDS = {
+  keys: { run: `${['up', 'left', 'down', 'right'].map(k => keyName(KEYS[k][0])).join(' ')} or the arrow keys`, look: 'Drag with the mouse' }, pad: { run: 'Left stick', look: 'Right stick' },
+  touch: { run: 'Drag on the left', sprint: 'drag farther', look: 'Drag on the right', camera: 'The camera button', timeout: 'Coaching, on the pause screen', pause: 'The pause button' }
+}, TAPS = { shoot: ['Shoot', 'Jump'], pass: ['Pass', 'Switch'], move: ['Move', 'Steal', 'Dive'], screen: ['Screen', 'Post up'], play: ['Play'] };
+// the buttons for something on a device, as [name, is it a button]
+function named(device, what, all, says, id) {
+  const word = WORDS[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? says ? [says] : TAPS[what] : device === 'pad' ? (PAD[what] || MENU[what]).map(i => padName(i, id)) : KEYS[what].map(keyName);
+  l = [...new Set(l)]; return (all ? l : l.slice(0, 1)).map(n => [n, true]);
+}
+// a line of the guide in pieces, each [text, is it a button]
+export function spell(line, device, id = '') {
+  return line.split(/(\{[^}]+\})/).filter(Boolean).flatMap(s => { const m = s.match(/^\{(\w+)(\*)?(?:\|(.+))?\}$/); return m ? named(device, m[1], !!m[2], m[3], id).flatMap((n, i) => i ? [[' or ', false], n] : [n]) : [[s, false]]; });
+}
+export const linesFor = (lines, device) => lines.filter(([, , only]) => !only || only.includes(device));
+export const pageFor = device => GUIDE.map(([title, lines]) => [title, linesFor(lines, device)]).filter(([, lines]) => lines.length);
+const el = (tag, ...kids) => { const e = document.createElement(tag); e.append(...kids); return e; };
+export class Guide {
+  // from: the panel to go back to while the page is open
+  constructor(app) {
+    this.app = app; this.from = null; $('ctM').onclick = () => this.open('menu'); $('ctP').onclick = () => this.open('pausep'); $('ctX').onclick = () => this.close();
+    $('ctD').replaceChildren(...DEVICES.map(([k, text]) => { const b = el('button', text); b.dataset.v = k; b.onclick = () => this.draw(k); return b; }));
+  }
+  // it starts with whatever he has been playing with
+  open(from) { const { app } = this; this.from = from; this.draw(app.input.last || (touch ? 'touch' : gamepad() ? 'pad' : 'keys')); app.match.show('ctlp'); $('ctlp').scrollTop = 0; $('ctX').focus({ preventScroll: true }); }
+  close() { const { from } = this; this.from = null; this.app.match.show(from); $(from === 'menu' ? 'ctM' : 'ctP').focus({ preventScroll: true }); }
+  draw(device) {
+    const id = (gamepad() || {}).id; for (const b of $('ctD').children) b.setAttribute('aria-pressed', b.dataset.v === device);
+    $('ctL').replaceChildren(...pageFor(device).map(([title, lines]) => el('section', el('h3', title), el('dl', ...lines.flatMap(([what, how]) => [el('dt', what), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))])))));
+  }
+}

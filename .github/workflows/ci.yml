@@ -2,46 +2,41 @@ name: CI
 
 on:
   pull_request:
-  # release.yml runs these same jobs on the merged commit.
-  workflow_call:
-    inputs:
-      ref:
-        description: Commit to test and build
-        type: string
-        required: true
 
 permissions:
   contents: read
 
-jobs:
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: npm test
+# A newer push to a pull request makes the run for the last one pointless.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
-  build:
-    name: Build
+jobs:
+  # Whole games are slow to play, so the test files are shared out between three machines.
+  test:
+    name: Test (${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm run build
-      - uses: actions/upload-artifact@v7
+
+      # The build takes seconds, but a job of its own would be billed as a whole minute.
+      - if: matrix.part == 1
+        run: npm run build
+      - if: matrix.part == 1
+        uses: actions/upload-artifact@v7
         with:
           name: loose-ball
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+      # Left to itself, node keeps one of the machine's two cores free.
+      - run: node --test --test-concurrency=2 --test-shard=${{ matrix.part }}/3 "test/**/*.test.js"

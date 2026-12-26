@@ -1,0 +1,42 @@
+// The face a man has when nothing is happening, and how he shows what he feels. Without it everybody at rest wears the one blank look the heads were scanned with.
+// Worked out from his name, so it is always the same for the same man. look.who: the name he had before the user gave him another.
+import { clamp, sm } from '../math.js';
+const MOUTH = { y: 1.8035, z: .131, x: .0245 }; // where the lips meet on every head: height, how far forward, and how far out the corners are, in metres
+// Ways to look at rest: how usual, then how strongly the expressions in animation/face.js show, at least and at most. A minus turns one round. lift: the corners of the mouth and the cheeks over them, 1 for a smile with the lips closed. lid: how far the eyes are closed; open: how far the mouth is.
+export const LOOKS = {
+  calm: [2, { lift: [0, .3] }],
+  easy: [2.2, { lift: [.40, .78], brow: [0, .30] }],
+  smirk: [1.4, { lift: [.05, .25], focus: [0, .30] }, .62],
+  stern: [2, { focus: [.55, .90], sad: [.05, .25], lift: [-.25, .05] }],
+  glum: [.8, { sad: [.25, .45], brow: [.20, .50], lift: [-.6, -.3] }],
+  doubtful: [1.1, { focus: [.30, .50], lift: [-.15, .15] }, .35, 1],
+  sleepy: [1.2, { focus: [0, .30], sad: [0, .12], lift: [0, .3] }, 0, 0, [.24, .38], [0, .45]],
+  open: [1.6, { brow: [.05, .45], lift: [0, .45] }, 0, 0, [.04, .14], [.65, 1.2]],
+  keen: [1.1, { brow: [.65, 1.05], lift: [.2, .6] }, 0, 0, [-.05, .03]],
+  tight: [1.3, { blow: [-.75, -.40], focus: [.20, .60], lift: [-.05, .3] }]
+};
+const AT_REST = Object.entries(LOOKS), ALL = AT_REST.reduce((t, [, l]) => t + l[0], 0);
+export const YELLS = ['grin', 'roar', 'cool']; // how he takes a good play
+export function bearing(p) {
+  let z = 29; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647, in_ = ([a, b]) => a + (b - a) * r(), n = () => r() + r() - 1; r(); r();
+  let k = r() * ALL; const [look, [, ways, lop = 0, cock = 0, lid = [.07, .19], open = [0, 0]]] = AT_REST.find(([, l]) => (k -= l[0]) < 0) || AT_REST[0], side = r() < .5 ? -1 : 1, rest = [{}, {}];
+  // nobody's face is quite even: rest[0] is his right, rest[1] his left. lop: how much more one corner of the mouth is raised, cock: the same for an eyebrow
+  for (const e in ways) { const v = in_(ways[e]), u = v * .22 * n(); rest[0][e] = v + u; rest[1][e] = v - u; } const more = (e, v) => { const s = rest[side > 0 ? 1 : 0]; s[e] = (s[e] || 0) + v; }; more('lift', lop * (.8 + .5 * r()) + .05 * r()); more('brow', cock * (.7 + .5 * r()) + .10 * r());
+  return {
+    look, rest, lid: in_(lid), open: in_(open),
+    // his own mouth: how much wider than on the scan, how much fuller each lip, how far forward and up, and how far its corners turn up (the scans all pout a little, so most are lifted), in metres where it is a distance
+    mouth: { wide: .14 * n(), upper: .48 * n(), lower: .42 * n(), out: .0022 * n(), up: .0026 * n(), corner: .0030 + .0018 * n() },
+    yell: YELLS[Math.floor(r() * 3)], keen: .5 + r(), restless: .5 + r() * 1.2 // how he celebrates, how hard he frowns while he plays, and how often his face moves
+  };
+}
+// Add it to d, the difference between his head and the usual one at the points `at` of the mesh P. E: the shapes of the expressions, names: which is which
+export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
+  const ways = names.map((n, i) => [E[i], face[0][n] || 0, face[1][n] || 0]).filter(([, a, b]) => a || b);
+  for (let i = 0; i < at.length; i++) {
+    const o = i * 3, v = at[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2]; if (y < 1.72 || z < 0) continue; const left = sm(-.012, .012, x); for (const [e, a, b] of ways) { const w = a + (b - a) * left; d[o] += e[o] * w; d[o + 1] += e[o + 1] * w; d[o + 2] += e[o + 2] * w; }
+    // A smile without teeth: the corners go up, out and back, and take the cheeks with them. Spread wide, so that it doesn't crease.
+    const high = m.corner + .0078 * ((face[0].lift || 0) + ((face[1].lift || 0) - (face[0].lift || 0)) * left), far = Math.hypot((Math.abs(x) - MOUTH.x * 1.12) / .0175, (y - MOUTH.y - .004) / .021), k = high * Math.exp(-far * far) * sm(.05, .085, z), c = .0024 * high / .0078 * Math.exp(-(((Math.abs(x) - .042) / .017) ** 2) - ((y - 1.846) / .013) ** 2) * sm(.05, .085, z); d[o] += Math.sign(x) * k * .30; d[o + 1] += k + c; d[o + 2] += c - k * .22;
+    const u = Math.abs(x) / MOUTH.x, h = y - MOUTH.y, near = sm(2.1, .9, Math.hypot(u, h / .013)) * sm(.085, .110, z); if (!(near > 0)) continue; const lip = h > 0 ? m.upper : m.lower, flat = clamp(1 - u * u, 0, 1), mid = sm(.0004, .003, Math.abs(h));
+    d[o] += x * m.wide * near; d[o + 1] += (h * lip * flat * mid * .55 + m.up) * near; d[o + 2] += (m.out + .0028 * lip * flat * mid) * near;
+  } return d;
+}

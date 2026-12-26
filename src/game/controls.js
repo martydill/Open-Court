@@ -8,13 +8,13 @@ export class Controls {
   clear() { this.hold = null; this.meter = null; this.later = null; }
   // --------------------------------------------------------------- the release meter
   // how well a shot was timed: e is seconds off, good 2 is perfect and 1 is close; w widens or narrows the window
-  grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? 'Perfect release' : good ? err < 0 ? 'Slightly early' : 'Slightly late' : err < 0 ? 'Early' : 'Late' }; }
+  grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = a.eased ? 1 : e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? 'Perfect release' : good ? err < 0 ? 'Slightly early' : 'Slightly late' : err < 0 ? 'Early' : 'Late' }; }
   judge(a, good, res) { this.meter = { ...this.meter, res, good, rt: 0, val: clamp((a.let == null ? a.t : a.let) / .576, 0, 1.3) }; }
   fadeMeter(dt) { const m = this.meter; if (m && m.res && (m.rt += dt) > 1.15) this.meter = null; }
   showMeter() { const G = this.G, h = this.hold, p = G.ctrl; if (h) this.meter = { t: h.t, v: clamp(h.t / .576, 0, 1.3), w: .032 * G.D.win * zone(p, h) * (1 - .35 * G.fatigue.tired(p)) / .576, w2: .08 * G.D.win / .576, p }; }
   // --------------------------------------------------------------- buttons
   press(b) {
-    const G = this.G, c = G.ctrl, own = G.ball.own === c; if (b === 'shoot') this.held = true; if (G.phase === 'ft') { if (b === 'shoot') this.freeThrow(); return; } if (G.o.solo && b === 'pass') { if (!own) G.practice.ballBack(); else if (!c.act) G.practice.nextSpot(); return; }
+    const G = this.G, c = G.ctrl, own = G.ball.own === c; if (G.coaching.now != null) { G.coaching.skip(); return; } if (b === 'play') { if (G.phase !== 'end') G.plays.press(); return; } if (b === 'shoot') this.held = true; if (G.phase === 'tip') { if (b === 'shoot') G.jumpBall.jump(c); return; } if (G.phase === 'ft') { if (b === 'shoot') this.freeThrow(); return; } if (G.o.solo && b === 'pass') { if (!own) G.practice.ballBack(); else if (!c.act) G.practice.nextSpot(); return; }
     if (!G.playing || !c || c.stun > 0 || b === 'pass' && G.inbounds.callFor(null)) return; if (own) this.attack(b, c); else this.defend(b, c);
   }
   freeThrow() { const G = this.G, { p, t } = G.freeThrows.cur; if (G.mine(p) && G.ball.own === p && !p.act && t > .3) { G.freeThrows.shoot(p); this.hold = p.act; } }
@@ -22,16 +22,19 @@ export class Controls {
   wait(c, go) { if (!this.G.moves.busy(c)) return false; this.later = { c, go, t: this.G.t, held: null }; return true; }
   step() { const l = this.later, G = this.G; if (!l || G.moves.busy(l.c) && G.ctrl === l.c) return; this.later = null; if (G.playing && G.ctrl === l.c && G.ball.own === l.c && !(l.c.stun > 0)) l.go(l.held); }
   attack(b, c) {
-    if (b === 'pass') { this.passTo(this.G.passing.best(c)); return; } if (b === 'shoot' && this.wait(c, held => { this.attack(b, c); if (held != null && this.hold) this.letGo(held * this.hold.rate); })) return; const G = this.G; if (b === 'shoot') { if (c.act) return; G.shooting.shoot(c); if (c.act && c.act.name === 'shot') this.hold = c.act; } else if (b === 'move') this.trick(c); else if (b === 'screen' && G.phase === 'live') { if (G.picks.cur && G.picks.cur.h === c) G.picks.clear(); else G.picks.call(c); }
+    if (b === 'pass') { this.passTo(this.G.passing.best(c)); return; } if (this.G.scramble.down(c)) return; if (b === 'shoot' && this.wait(c, held => { this.attack(b, c); if (held != null && this.hold) this.letGo(held * this.hold.rate); })) return; const G = this.G; if (b === 'shoot') { if (c.act) return; G.shooting.shoot(c); if (c.act && c.act.name === 'shot') this.hold = c.act; } else if (b === 'move') this.trick(c); else if (b === 'screen' && G.phase === 'live') { if (c.post) G.post.end(c); else if (G.post.start(c)) return; else if (G.o.solo) return; else if (G.picks.cur && G.picks.cur.h === c) G.picks.clear(); else G.picks.call(c); }
   }
-  defend(b, c) { if (b === 'shoot') this.G.defense.jump(c); else if (b === 'pass') this.swap(); else if (b === 'move') this.G.defense.reach(c); }
+  defend(b, c) { if (b === 'shoot') { if (!this.G.putbacks.dunk(c)) this.G.defense.jump(c); } else if (b === 'pass') this.swap(); else if (b === 'move') { if (!this.G.scramble.dive(c)) this.G.defense.reach(c); } else if (b === 'screen' && this.G.poss === 1 && !this.G.o.solo) this.G.matchups.next(); }
   release(b) { if (b === 'shoot') { this.held = false; if (this.later) this.later.held ??= this.G.t - this.later.t; } if (b === 'shoot' && this.hold) this.letGo(this.hold.t); }
-  // how far into the shot he let go: a tap is a pump fake
-  letGo(t) { const a = this.hold; this.hold = null; if (a.let == null && !(t < TAP && this.G.fakes.start(this.G.ball.own))) a.let = t; }
+  // The shoot button came up while the game wasn't listening, in a pause or another window. Nobody can say when he would have let go, so the shot is neither spoilt nor perfect
+  ease() { this.held = false; if (this.later) this.later.held ??= Infinity; if (this.hold) this.letGo(Infinity); }
+  // how far into the shot he let go: a tap is a pump fake, and Infinity is as in ease()
+  letGo(t) { const a = this.hold; this.hold = null; if (a.let == null && !(t < TAP && this.G.fakes.start(this.G.ball.own))) { a.eased = t === Infinity; a.let = a.eased ? .626 : t; } }
   swap() { const G = this.G, h = G.ball.own, c = G.ctrl; if (h && h.team === 0) return; const bx = h ? h.x : G.ball.x, bz = h ? h.z : G.ball.z, l = G.team(0).filter(p => p !== c).sort((a, b) => hyp(a.x - bx, a.z - bz) - hyp(b.x - bx, b.z - bz)); const near = hyp(c.x - bx, c.z - bz); G.ctrl = hyp(l[0].x - bx, l[0].z - bz) < near ? l[0] : l[c._sw = ((c._sw || 0) + 1) % 2]; G.emit('switch'); }
   tapPass(q) { if (!this.G.inbounds.callFor(q)) this.passTo(q); }
   // the man is chosen when the button goes down, even if the ball can't leave until a move is over
-  passTo(q) { const G = this.G, c = G.ctrl; if (q && q.team === 0 && q !== c && G.fakes.passOut(c, q)) return; if (G.ball.own === c && !c.act && q && q.team === 0 && q !== c && G.phase !== 'dead' && !this.wait(c, () => G.passing.pass(c, q))) G.passing.pass(c, q); }
-  // Which move comes out depends on the stick: back is a stepback, ahead at speed is a hesitation, two quick taps spin, anything else crosses over
-  trick(c) { const G = this.G, i = this.stick, m = hyp(i.x, i.z), h = G.hoop(c.team), d = G.dh(c) || 1, f = m ? (i.x * -c.x + i.z * (h - c.z)) / (d * m) : 0, twice = G.t - (c.tapT ?? -9) < .34; c.tapT = G.t; if (twice && !c.sp && !c.bk) { c.tapT = -9; G.moves.spin(c); return; } if (m > .4 && f < -.42) { G.moves.stepback(c); return; } if (m > .4 && f > .72 && hyp(c.vx, c.vz) > 2.6) { G.moves.hesitate(c); return; } G.moves.cross(c); }
+  // Only while play is on: at the free-throw line there is nobody to take it back to the shooter
+  passTo(q) { const G = this.G, c = G.ctrl; if (!G.playing || q && q.off || G.scramble.shovel(c, q)) return; if (q && q.team === 0 && q !== c && G.fakes.passOut(c, q)) return; if (G.ball.own === c && !c.act && q && q.team === 0 && q !== c && !this.wait(c, () => G.passing.pass(c, q))) G.passing.pass(c, q); }
+  // Which move comes out depends on the stick: back is a stepback, ahead at speed is a hesitation, two quick taps spin, with his back to the basket it is a drop step, anything else crosses over
+  trick(c) { const G = this.G, i = this.stick, m = hyp(i.x, i.z), h = G.hoop(c.team), d = G.dh(c) || 1, f = m ? (i.x * -c.x + i.z * (h - c.z)) / (d * m) : 0, twice = G.t - (c.tapT ?? -9) < .34; if (c.post) { G.post.dropTo(c); return; } c.tapT = G.t; if (twice && !c.sp && !c.bk) { c.tapT = -9; G.moves.spin(c); return; } if (m > .4 && f < -.42) { G.moves.stepback(c); return; } if (m > .4 && f > .72 && hyp(c.vx, c.vz) > 2.6) { G.moves.hesitate(c); return; } G.moves.cross(c); }
 }

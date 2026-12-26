@@ -8,7 +8,7 @@ export class Fakes {
   // turns the shot he has just begun into a fake
   start(p) {
     const G = this.G, a = p.act; if (!a || a.name !== 'shot' || a.ft || a.done || a.fake || a.t >= TOP || G.ball.own !== p) return false;
-    a.fake = { up: HOLD, sold: false }; if (G.controls.hold === a) G.controls.hold = null; G.controls.meter = null; return true;
+    a.fake = { up: HOLD, sold: false }; if (a.kind === 'hook') { a.kind = null; a.yaw = Math.atan2(-p.x, G.hoop(p.team) - p.z); } if (G.controls.hold === a) G.controls.hold = null; G.controls.meter = null; return true;
   }
   // up with the ball, a moment at the top, and down again
   step(p, a, dt) {

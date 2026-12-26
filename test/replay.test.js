@@ -18,7 +18,7 @@ function rules() { // things that must be true after every step
       assert.ok(Number.isFinite(p.x + p.z + p.vx + p.vz + p.yaw), `player ${p.id} ${at}`); assert.ok(Math.abs(p.x) < CT.X + 2.4 && Math.abs(p.z) < CT.Z + 3, `player ${p.id} left the building ${at}`);
       assert.ok(p.en >= 0 && p.en <= p.cap && p.cap <= 1, `energy ${p.en}/${p.cap} ${at}`); assert.ok(p.rig.P.every(Number.isFinite), `pose ${p.id} ${at}`);
     }
-    assert.ok(['live', 'made', 'inb', 'dead', 'ft', 'end'].includes(G.phase), G.phase);
+    assert.ok(['tip', 'live', 'made', 'inb', 'dead', 'ft', 'end'].includes(G.phase), G.phase);
     if (['hold', 'drib', 'act', 'pact'].includes(b.st)) assert.ok(b.own, `${b.st} without an owner ${at}`); else assert.equal(b.own, null, `${b.st} with an owner ${at}`);
     if (!solo && b.own && G.phase === 'live') assert.equal(b.own.team, G.poss, `possession ${at}`);
     assert.ok(G.sc >= 0 && G.sc <= 24, `shot clock ${G.sc} ${at}`); assert.ok(G.clock <= clock || G.clock === 60, `clock went up ${at}`); clock = G.clock;
@@ -40,3 +40,4 @@ for (const name in REPLAYS) describe(name, () => {
   });
 });
 test('every recording is played', () => assert.deepEqual(Object.keys(want), Object.keys(REPLAYS)));
+test('the overtime game goes to overtime', () => assert.ok(want.overtime.per > 2, 'it no longer ends level after two halves: find another seed for it in replay.js and record again'));

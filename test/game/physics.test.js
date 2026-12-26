@@ -12,6 +12,14 @@ describe('flight and floor', () => {
   test('it never sinks through the floor and comes to rest', () => { const G = empty(), s = ball({ y: 2, vx: 3 }); for (let i = 0; i < 900; i++) { G.flight.integrate(s, DT); assert.ok(s.y >= CT.B - 1e-9); } assert.ok(Math.abs(s.vx) < .01 && Math.abs(s.vy) < .3); });
 });
 
+describe('into the hands', () => {
+  const jumps = (G, n = 12) => { const b = G.ball, l = []; for (let i = 0; i < n; i++) { const { x, y, z } = b; G.t += DT; G.flight.step(DT); l.push(Math.hypot(b.x - x, b.y - y, b.z - z)); } return l; };
+  const held = G => { const { x, y, z } = G.ball; G.flight.both = G.ball.own; G.flight.taken = 9; G.flight.step(DT); return Math.hypot(G.ball.x - x, G.ball.y - y, G.ball.z - z); };
+  test('a ball picked up off the floor or out of the air is brought in, not there at once', () => { for (const y of [.3, 2.1]) { const G = empty(); put(G.p[6], 0, 1.5); Object.assign(G.ball, { x: 0, y, z: 1 }); G.flight.step(DT); assert.equal(G.ball.own?.id, 6); const l = jumps(G); assert.ok(Math.max(...l) < .35, `${y} m up: ${Math.max(...l)}`); assert.ok(held(G) < .01, 'and then it is in his hands'); } });
+  test('so is a dribble he passes out of, before the ball leaves', () => { const G = empty(), p = put(G.p[0], 0, 5); put(G.p[1], 5, 5); G.give(p, 'drib'); Object.assign(G.ball, { x: .4, y: .2, z: 5.3 }); G.passing.pass(p, G.p[1]); assert.equal(G.ball.st, 'pact'); const l = jumps(G, 7); assert.ok(Math.max(...l) < .35, String(Math.max(...l))); assert.ok(held(G) < .06); });
+  test('a man who is given the ball from far away has it already', () => { const G = empty(), p = put(G.p[0], 0, 5); G.ball.z = -5; G.give(p); G.flight.step(DT); assert.ok(held(G) < .01); });
+});
+
 describe('rim and glass', () => {
   test('dead centre drops through untouched', () => { const G = empty(), s = ball({ y: 3.6, z: HOOP }); step(G, s, s => s.y < 2.6); assert.equal(s.x, 0); assert.equal(events(G, 'rim').length, 0); });
   test('on the iron it bounces off, and the shot knows', () => { const G = empty(), s = ball({ x: CT.R, y: 3.5, z: HOOP, vy: -2, shot: {} }); step(G, s, s => s.vy > 0); assert.equal(s.shot.hit, true); assert.equal(events(G, 'rim').length, 1); assert.ok(events(G, 'rim')[0].v > .35); });

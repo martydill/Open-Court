@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DUNKS } from '../src/animation/dunks.js';
+import { LAYUPS } from '../src/animation/layups.js';
 import { FOLD, strain, wristed } from '../src/animation/joints.js';
 import { DT, HOOP, empty, game, put, until } from './helpers.js';
 
@@ -26,14 +27,30 @@ describe('joints', () => {
     for (const u of [[.5, .5, .5], [.4, -.6, -.7], [.9, .1, -.4]]) assert.ok(Math.abs(at(u, [.2, 1, .3]) - at([-u[0], u[1], u[2]], [-.2, 1, .3], -1)) < 1e-9, 'the same for both arms');
   });
   for (const style of Object.keys(DUNKS).filter(k => !DUNKS[k].lob)) test(`no limb bends the wrong way in a dunk: ${style}`, () => {
-    for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) { const [G, p] = attack(style === 'stand' ? 1.6 : 3.6, x, { dunk: style }); G.shooting.handed = () => left; if (style !== 'stand') p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => p.act !== a, 5, () => { if (p.act === a) sound(p, `${style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); }
+    for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) { const still = DUNKS[style].base === 'shot', [G, p] = attack(still ? 1.6 : 3.6, x, { dunk: style }); G.shooting.handed = () => left; if (!still) p.vz = 4; G.dunks.start(p, still); const a = p.act; until(G, () => p.act !== a, 5, () => { if (p.act === a) sound(p, `${style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); }
+  });
+  for (const [style, roll] of [['alley', .1], ['alley2', .5], ['alley3', .73], ['alleyrev', .97]]) test(`nor when he meets a lob: ${style}`, () => {
+    for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) { const [G, q] = attack(3.8, x), p = put(G.p[1], x > 0 ? -3.4 : 3.4, 6.6); G.give(p, 'hold'); q.a.jmp = 80; q.role = style === 'alley2' ? 4 : 1; G.rnd = () => .5; G.acting.r = () => roll; G.shooting.handed = () => left; q.vz = 4; G.lobs.throw(p, q); const a = q.act; assert.equal(a.style, style); until(G, () => q.act !== a, 5, () => { if (q.act === a) sound(q, `${style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); assert.ok(a.done); }
+  });
+  test('nor when he meets a miss over the rim, whichever way he puts it back', () => {
+    const seen = new Set(); for (const who of [1, 4]) for (const roll of [.1, .3, .5, .7, .95]) for (const left of [false, true]) for (const x of [-1, 0, 1]) {
+      const G = empty(), p = put(G.p[who], x, HOOP - Math.sqrt(2.3 * 2.3 - x * x), { jc: 0, en: 1 }); p.yaw = Math.atan2(-p.x, HOOP - p.z); p.a = { ...p.a, dunk: true, jmp: 80, reb: 80 }; G.phase = 'live'; G.poss = 0; G.rnd = () => .5; G.acting.r = () => roll; G.shooting.handed = () => left;
+      Object.assign(G.ball, { x: 0, y: 3.2, z: HOOP - .3, vx: .2, vy: 2.6, vz: -1.1, t: 1, st: 'free', rimT: G.t, shot: { by: G.p[0], pts: 2, team: 0, d: 5, hit: true } }); if (!G.putbacks.dunk(p)) continue; const a = p.act; seen.add(a.style + left);
+      until(G, () => p.act !== a, 5, () => { if (p.act === a) sound(p, `${a.style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); assert.ok(a.done);
+    } assert.equal(seen.size, 8, [...seen].join());
   });
   test('he goes up facing the rim, or with his back to it when that is the dunk', () => {
-    for (const style of ['one', 'two', 'tomahawk', 'statue', 'double', 'reverse', 'reverse1']) { const [G, p] = attack(3.6, 0, { dunk: style }); p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => a.done, 4); const z = col(p.rig, 'Pelvis', 2), off = angle([z[0], 0, z[2]], [-p.x, 0, HOOP - p.z]); assert.ok(a.back ? off > 130 : off < 40, `${style}: his hips are ${off.toFixed(0)} away from it`); }
+    for (const style of ['one', 'two', 'tomahawk', 'statue', 'double', 'reverse', 'reverse1', 'knee', 'arch', 'side', 'fly', 'mill2']) { const [G, p] = attack(3.6, 0, { dunk: style }); p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => a.done, 4); const z = col(p.rig, 'Pelvis', 2), off = angle([z[0], 0, z[2]], [-p.x, 0, HOOP - p.z]); assert.ok(a.back ? off > 130 : off < 40, `${style}: his hips are ${off.toFixed(0)} away from it`); }
   });
   test('nor in a layup or a jump shot', () => {
-    for (const x of [-1.5, 0, 1.5]) for (const kind of [null, { k: 'euro', side: 1, fr: null }, { k: 'float', side: 1, fr: null }]) { const [G, p] = attack(3.6, x); p.vz = 4; G.shooting.layup(p, kind); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `${kind ? kind.k : 'layup'} at ${a.t.toFixed(2)}`); }); }
+    for (const x of [-1.5, 0, 1.5]) for (const kind of [null, { k: 'euro', side: 1, fr: null }, { k: 'float', side: 1, fr: null }, ...Object.keys(LAYUPS).map(k => ({ k }))]) { const [G, p] = attack(3.6, x); p.vz = 4; G.shooting.layup(p, kind); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `${kind ? kind.k : 'layup'} at ${a.t.toFixed(2)}`); }); }
     const [G, p] = attack(6); G.shooting.shoot(p); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `jump shot at ${a.t.toFixed(2)}`); });
+  });
+  test('nor in the post: backing in, a hook with either hand, or a drop step', () => {
+    for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) for (const end of ['hook', 'drop']) {
+      const [G, p] = attack(3.2, x); G.rnd = () => .99; p.pl = { ...p.pl, left }; put(G.p[5], x * .8, HOOP - 2.5); assert.ok(G.post.start(p)); p.post.wait = 9; let n = 0; const tag = () => `${end}${left ? ' left' : ''} from ${x} after ${(n++ * DT).toFixed(2)}`; until(G, () => n > 45, 2, () => sound(p, tag())); assert.ok(p.post);
+      if (end === 'hook') { G.shooting.shoot(p); p.act.kind = 'hook'; const a = p.act; until(G, () => p.act !== a, 3, () => { if (p.act === a) sound(p, tag()); }); } else { G.post.drop(p, x > 0 ? -1 : 1); until(G, () => !p.sp, 2, () => sound(p, tag())); }
+    }
   });
   test('nor, all but a few blended frames, anywhere in a game', () => {
     const G = game({ seed: 3, len: 60 }); let n = 0, bad = 0; for (let i = 0; i < 3000; i++) { G.step(DT); for (const p of G.p) for (const j of joints(p)) { n++; if (j.side > 22 || j.knee > 140) bad++; assert.ok(j.elbow < FOLD * DEG + 1 && j.wrist < 78, `player ${p.id} at ${G.t.toFixed(2)}: elbow ${j.elbow.toFixed(0)}, wrist ${j.wrist.toFixed(0)}`); } } assert.ok(bad / n < .01, `${(bad / n * 100).toFixed(1)}% of legs`);

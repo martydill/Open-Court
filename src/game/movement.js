@@ -1,26 +1,27 @@
 // Moves each player for one step: running, or the shot, pass, dunk or block he is in the middle of.
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT } from './court.js';
-import { moveOf } from '../animation/moves.js';
+import { MOVES, moveOf } from '../animation/moves.js';
+import { jumperOf } from '../animation/jumpers.js';
 export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
     const G = this.G, own = G.ball.own === p; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) return; }
     G.fatigue.step(p, dt); if (G.phase === 'inb' && G.inbounds.cur.p === p) { G.inbounds.step(p, dt); return; }
-    const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
+    const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.post) w = G.post.back(p, w, dt); if (p.sp && p.sp.half != null) w = G.post.round(p); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
     const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; this.accelerate(p, w, this.topSpeed(p, w, own, slow), dt);
-    p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, own && user); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, own);
+    p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, own && user || G.phase === 'ft' && G.freeThrows.cur.man === p); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, own);
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
   timers(p, own, dt) {
-    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.cr && (p.cr.t += dt) >= p.cr.d) { p.sd = p.cr.b; p.cr = null; }
+    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.got) p.got.t += dt; if (p.board) { p.board.t += dt; p.board.a.t += dt * p.board.a.rate; } if (p.cr) { const q = p.cr; q.t += dt; if (q.go && q.t >= MOVES[q.k].late) this.G.moves.go(p); if (q.t >= q.d) { p.sd = q.b; p.cr = null; } }
     if ((p.sp || p.bk || p.hs) && (!own || p.act)) p.sp = p.bk = p.hs = null; this.G.contact.sway(p, dt);
   }
   // --------------------------------------------------------------- running
   // where he wants to go: the user's stick, or the computer's decision
   wish(p, dt, user, own) {
-    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (user && m <= .12) return w; // stick at rest: he stands exactly as you left him
-    if (!G.playing) { if (!user) w.face = [b.x, b.z]; return w; } if (!user) return G.ai.think(p, dt, user) || w;
+    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) return w; // stick at rest: he stands exactly as you left him
+    if (!G.playing) { if (!user) w.face = [b.x, b.z]; return G.freeThrows.errand(p) || w; } if (!user) return G.ai.think(p, dt, user) || w;
     const k = clamp((m - .1) / .8, 0, 1); w.x = i.x / (m || 1) * k; w.z = i.z / (m || 1) * k; w.sprint = i.sprint; const def = G.poss !== p.team || (!b.own && b.st === 'free'); if (def && b.own) { const d = hyp(b.own.x - p.x, b.own.z - p.z); if (d < 5.5 && !i.sprint) w.face = [b.own.x, b.own.z]; } if (b.st === 'free' && !i.sprint) w.face = null;
     if (own && p.A.ctx === 'guardDrib' && p.A.who) { const e = p.A.who, a = Math.atan2(e.x - p.x, e.z - p.z) - p.sd * -.75 * p.A.gk; w.face = [p.x + Math.sin(a) * 5, p.z + Math.cos(a) * 5]; } if (own && G.phase === 'live' && b.st === 'hold' && !p.used && m > .2) { b.st = 'drib'; p.drp = 0; } return w;
   }
@@ -28,53 +29,55 @@ export class Movement {
   pivot(p, w) { return { x: 0, z: 0, sprint: false, face: hyp(w.x, w.z) > .2 ? [p.x + w.x * 5, p.z + w.z * 5] : w.face }; }
   // how much a stepback, a hesitation or a defender caught on a screen is slowed
   slowdown(p, dt) {
-    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } if (p.hu > 0) k *= .38; return k;
+    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } else if (p.cr && this.G.ball.own === p && MOVES[p.cr.k || 'cross'].plant && p.cr.t < MOVES[p.cr.k].late) k = .1; if (p.hu > 0) k *= .38; return k;
   }
   topSpeed(p, w, own, slow) {
-    const G = this.G; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
+    const G = this.G; if (p.post) return p.post.top * slow; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
     if (w.face && !own) { const d = hyp(p.vx, p.vz); if (d > .4) { const fy = Math.atan2(w.face[0] - p.x, w.face[1] - p.z), c = (Math.sin(fy) * p.vx + Math.cos(fy) * p.vz) / d; top = Math.min(top, c < -.3 ? 3.3 : c < .5 ? 3.9 : 9); } } return top; // slower backwards and sideways
   }
   accelerate(p, w, top, dt) {
-    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), dec = tx * p.vx + tz * p.vz < 0 || hyp(tx, tz) < .3, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
-    if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
+    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), halt = p.halts = hyp(tx, tz) < .3 /* he means to stop, which his feet have to know (posing.js) */, dec = tx * p.vx + tz * p.vz < 0 || halt, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
+    if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x, z: p.z }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
   }
   turn(p, face, own, dt) {
     const v = hyp(p.vx, p.vz); let ty = p.yaw; if (face && (v < 3.9 || hyp(face[0] - p.x, face[1] - p.z) < 3 || own)) ty = Math.atan2(face[0] - p.x, face[1] - p.z); else if (v > .5) ty = Math.atan2(p.vx, p.vz);
-    let dy = wrap(ty - p.yaw); const tr = (p.act ? 9 : v < .5 ? 4.6 : 8.5) * dt; if (v < .5 && !p.act && !own) { const e = Math.abs(dy); p.turn = !(p.turn ? e < .07 : e < .42); if (!p.turn) dy = 0; } else p.turn = false; p.yaw = wrap(p.yaw + clamp(dy * Math.min(1, dt * 13), -tr, tr)); // standing, he only turns once it is far enough to need a step
+    let dy = wrap(ty - p.yaw); p.heads = face && p.halts ? Math.atan2(face[0] - p.x, face[1] - p.z) : ty; const tr = (p.act ? 9 : v < .5 ? 4.6 : 8.5) * dt; if (v < .5 && !p.act && !own) { const e = Math.abs(dy); p.turn = !(p.turn ? e < .07 : e < .42); if (!p.turn) dy = 0; } else p.turn = false; if (p.act && p.act.name === 'pass') dy = 0; /* he turns to his man: see action */ p.yaw = wrap(p.yaw + clamp(dy * Math.min(1, dt * 13), -tr, tr)); // standing, he only turns once it is far enough to need a step
   }
   // the spin move: once round, over the way he is running
   spinRound(p, dt) {
-    const q = p.sp; q.t += dt; const u = clamp(q.t / q.d, 0, 1), tg = hyp(p.vx, p.vz) > .8 ? Math.atan2(p.vx, p.vz) : q.y0, k = u * u * (3 - 2 * u); q.y0 = wrap(q.y0 + clamp(wrap(tg - q.y0), -4 * dt, 4 * dt)); p.yaw = wrap(q.y0 - q.g * 2 * Math.PI * k); if (u >= 1) { p.sd = p.side = -q.a; p.sp = null; p.drp = 0; }
+    const q = p.sp; q.t += dt; const u = clamp(q.t / q.d, 0, 1); if (q.half != null) { p.yaw = wrap(q.y0 + q.half * sm(0, 1, u)); if (u >= 1) this.spun(p, q); return; } const tg = hyp(p.vx, p.vz) > .8 ? Math.atan2(p.vx, p.vz) : q.y0, k = u * u * (3 - 2 * u); q.y0 = wrap(q.y0 + clamp(wrap(tg - q.y0), -4 * dt, 4 * dt)); p.yaw = wrap(q.y0 - q.g * 2 * Math.PI * k); if (u >= 1) this.spun(p, q);
   }
+  spun(p, q) { p.sd = p.side = -q.a; p.sp = null; p.drp = 0; }
   // --------------------------------------------------------------- the lines
-  // everyone stays on the court, except the user with the ball, who can step out
+  // everyone stays on the court, except the user with the ball, who can step out, and whoever fetches it for a free throw
   keepIn(p, free) { if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (!free && !p.ob && !this.G.o.solo) { p.x = clamp(p.x, -CT.X + .12, CT.X - .12); p.z = clamp(p.z, -CT.Z + .12, CT.Z - .12); } }
   // in practice he can walk round the basket stands and up to the walls
   keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); if (Math.abs(p.x) < .95 && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * .95; } }
-  sideline(p, own) { const G = this.G; if (own && G.playing && !p.ob && G.clock > 0 && G.ball.st !== 'hold' && (Math.abs(p.x) > CT.X + .05 || Math.abs(p.z) > CT.Z + .05)) G.dead('Out of bounds', 1 - p.team); }
+  sideline(p, own) { const G = this.G; if (own && G.playing && !p.ob && G.toGo > 0 && G.ball.st !== 'hold' && (Math.abs(p.x) > CT.X + .05 || Math.abs(p.z) > CT.Z + .05)) { G.log.write(p.team, `${p.name} steps out of bounds`); G.dead('Out of bounds', 1 - p.team); } }
   // --------------------------------------------------------------- shots, passes, dunks and blocks
   action(p, dt) {
+    if (p.act.name === 'dive' || p.act.name === 'tie') { this.G.scramble.move(p, p.act, dt); return; }
     const G = this.G, a = p.act, own = G.ball.own === p, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done && !a.lost) G.dunks.bendRim(p, a, dt);
     if (a.out != null) a.out += dt; if (!hang && !a.fake) a.t += dt * (a.dunk && a.t > a.off0 ? a.air : a.rate); if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return;
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * 2.2); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
-    if (a.name !== 'layup') { const m = G.o.solo ? 2.3 : 0; p.x = clamp(p.x, -CT.X - .3 - m, CT.X + .3 + m); p.z = clamp(p.z, -CT.Z - m, CT.Z + m); } if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x }); } if (a.t >= a.end) { p.act = null; p.jc = .35; }
+    if (a.name !== 'layup') { const m = G.o.solo ? 2.3 : 0; p.x = clamp(p.x, -CT.X - .3 - m, CT.X + .3 + m); p.z = clamp(p.z, -CT.Z - m, CT.Z + m); } if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {
-    const G = this.G, k = a.t < .5 ? Math.exp(-a.t * 5.5) : .035, r0 = G.L.root(a.clip, a.t - a.ph, [0, 0, 0]), r1 = G.L.root(a.clip, a.t - a.ph + dt * a.rate, [0, 0, 0]), c = Math.cos(a.yaw), s = Math.sin(a.yaw), gl = a.ft ? 0 : 1, dx = (r1[0] - r0[0]) * .3 * gl, dz = (r1[2] - r0[2]) * .45 * gl;
+    const G = this.G, J = jumperOf(a), k = J && J.carry ? Math.max(Math.exp(-a.t * 5.5), J.carry * (1 - sm(a.land, a.end, a.t))) : a.t < .5 ? Math.exp(-a.t * 5.5) : .035, r0 = G.L.root(a.clip, a.t - a.ph, [0, 0, 0]), r1 = G.L.root(a.clip, a.t - a.ph + dt * a.rate, [0, 0, 0]), c = Math.cos(a.yaw), s = Math.sin(a.yaw), gl = a.ft ? 0 : 1, dx = (r1[0] - r0[0]) * .3 * gl, dz = (r1[2] - r0[2]) * .45 * gl;
     p.vx = a.mv[0] * k; p.vz = a.mv[1] * k; const D = !a.ft && moveOf(a).drift; if (D) { const v = D[0] * sm(D[1], D[1] + .16, a.t) * (1 - sm(D[2], a.end, a.t)); p.vx += a.away[0] * v; p.vz += a.away[1] * v; } p.x += p.vx * dt + c * dx + s * dz; p.z += p.vz * dt - s * dx + c * dz; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); if (G.controls.hold === a) G.controls.hold = null; }
   }
   // a set path to the spot under the rim, then on with what speed is left
   layup(p, a, own, dt) {
     const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
-    else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); } else { const k = a.dunk ? (a.hg ? 0 : .06) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
+    else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
     p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
   }
-  along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
+  along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = a.D && !a.dunk ? this.G.finishing.gone(a, t) : q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
   approach(p, a) {
     const q = clamp((a.t - a.t0) / (a.rel - a.t0), 0, 1); [p.x, p.z] = this.along(a, a.t); if (!a.eu) return;
-    const L = a.eu * .74 * (sm(0, .36, q) - sm(.44, .90, q)); p.x += Math.cos(a.ea) * L; p.z -= Math.sin(a.ea) * L; if (!a.eb && q > .42) { a.eb = 1; this.G.contact.jolt(p, -Math.cos(a.ea) * a.eu, Math.sin(a.ea) * a.eu, 3.4); this.G.emit('squeak', { x: p.x }); } // the euro step, one way and back
+    const L = a.eu * .74 * (sm(0, .36, q) - sm(.44, .90, q)); p.x += Math.cos(a.ea) * L; p.z -= Math.sin(a.ea) * L; if (!a.eb && q > .42) { a.eb = 1; this.G.contact.jolt(p, -Math.cos(a.ea) * a.eu, Math.sin(a.ea) * a.eu, 3.4); this.G.emit('squeak', { x: p.x, z: p.z }); } // the euro step, one way and back
   }
 }

@@ -23,6 +23,9 @@ SOURCE = {
     'b03': P + 'Business_Male_03/m020', 'b06': P + 'Business_Male_06/m025', 'c03': P + 'Construction_Male_03/m102',
     'c08': P + 'Construction_Male_08/m108', 'hero': A + '12/m007', 'm01': P + 'Military_Male_01/sm002', 'm04': P + 'Military_Male_04/sm005',
     'p05': P + 'Police_Male_05/m169', 'p06': P + 'Police_Male_06/m175', 'p07': P + 'Police_Male_07/m176', 's01': P + 'Sports_Male_01/m021', 'w01': P + 'Wood_Male_01/m110',
+    'm06': P + 'Military_Male_06/sm021', 'm02': P + 'Military_Male_02/sm024', 'm05': P + 'Military_Male_05/sm022', 'm03': P + 'Military_Male_03/sm004', 'p03': P + 'Pilot_Male_03/m167',
+    'a01': A + '01/m002', 'a02': A + '02/m003', 'a09': A + '09/m017', 'a13': A + '13/m010', 'a20': A + '20/m027', 'b04': P + 'Business_Male_04/m015',
+    'd01': P + 'Medical_Male_01/m152', 'p08': P + 'Police_Male_03/m172', 's04': P + 'Sports_Male_02/m301',
 }
 
 
