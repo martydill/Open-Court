@@ -10,7 +10,7 @@ export const GUIDE = [
     ['Turn the camera', '{look}'], ['Zoom', 'Mouse wheel', ['keys']], ['Camera angle', '{camera*}'], ['Timeout', '{timeout*}'], ['Pause', '{pause*}']
   ]],
   ['Shooting', [
-    ['Jump shot', 'Hold {shoot}, let go at the top'], ['Layup or dunk', '{shoot} on the way to the hoop'], ['Euro step', '{shoot} at a run, pushing to one side'], ['Fadeaway', '{shoot}, pushing away from the hoop'],
+    ['Jump shot', 'Hold {shoot}, let go at the top'], ['Layup or dunk', '{shoot} on the way to the hoop'], ['Euro step', '{shoot} at a run, pushing to one side'], ['Fadeaway', '{shoot}, pushing away from the hoop'], ['Lean into a defender', '{shoot}, pushing toward the hoop'],
     ['Shot fake', 'Tap {shoot}'], ['Free throw', 'Hold {shoot}, let go at the top']
   ]],
   ['Passing', [
@@ -18,7 +18,7 @@ export const GUIDE = [
     ['Alley-oop', '{pass} when a teammate is running at the rim'], ['Call for a throw-in', '{pass}']
   ]],
   ['Dribbling', [
-    ['Crossover', '{move}'], ['Behind the back', '{move} while sprinting to one side, if he can handle the ball'], ['Hesitation', '{move}, running straight at the hoop'], ['Stepback', '{move}, pushing away from the hoop'],
+    ['Crossover', '{move}'], ['Behind the back', '{move} while sprinting to one side, if he can handle the ball'], ['Between the legs', '{move}, standing still with a man on you'], ['In and out', '{move} on the run, pushing to the side the ball is on'], ['Double crossover', 'The same at a walk, with a man on you'], ['Push and pull', '{move} while sprinting across to the other side with a man on you'], ['Hesitation', '{move}, running straight at the hoop'], ['Stepback', '{move}, pushing away from the hoop'],
     ['Spin', '{move} twice, quickly'], ['Call for a screen', '{screen}, and again to send him away']
   ]],
   ['Set plays', [

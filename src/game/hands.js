@@ -4,6 +4,7 @@
 import { clamp, sm, mix, hyp, TAU } from '../math.js';
 import { airY } from './jumps.js';
 import { curve } from '../animation/dunks.js';
+import { endOf } from '../animation/jumpers.js';
 import { RIM_GRIP } from '../animation/anim.js';
 import { STANDS, into, juggling, places } from '../animation/idles.js';
 import { CT } from './court.js';
@@ -22,7 +23,7 @@ export class Hands {
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
   dribbling(f) {
-    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (p.cr) return;
+    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
     if (A.gk > .25) { H[j] = { p: W(g * .32, (1.22 - .16 * A.gk) * p.s, .46), f: dv(-g * .80, .12, .55), n: dv(-g * .10, -.35, .95), w: sm(.25, .7, A.gk) * .9, pole: [.42, -.60, -.15], rate: 7 }; return; }
     const lo = 1 - sm(2.2, 4.2, hyp(p.vx, p.vz)), bob = Math.cos((p.drp - .1) * TAU) * .035; H[j] = { p: W(g * .37, (1.03 + bob) * p.s, .20 + bob * .8), f: dv(-g * .22, .06, .97), n: dv(-g * .45, -.85, .1), w: .72 * lo, pole: [.18, -.40, -.85], rate: 7 };
   }
@@ -63,9 +64,13 @@ export class Hands {
   reachFor(b, sh, l) { const d = [0, 1, 2].map(k => b[k] - sh[k]), m = Math.min(1, l / (Math.hypot(...d) || 1)); return sh.map((v, k) => v + d[k] * m); }
   // --------------------------------------------------------------- the ball has just gone
   afterPass({ p, a, W, dv, H }) { const k = 1 - sm(.22, .42, a.out == null ? a.t : .13 + a.out); for (const i of BOTH) { const g = sign(i); H[i] = { p: W(g * .13, 1.30 * p.s, .66), f: dv(g * .12, -.05, 1), n: dv(g * .7, -.6, .2), w: k, pole: [.55, -.4, 0], rate: 20 }; } }
+  // the shooting hand as the captured one goes, and the free hand in one of a few ways: see ENDS in animation/jumpers.js
   followThrough(f) {
-    const { p, a, W, dv, H } = f, k = a.k, l = a.hand ? 1 : -1, o = 1 - a.hand, e = a.end, up = airY(a), w = sm(a.rel + .02, a.rel + .17, a.t) * (1 - sm(e - .20, e, a.t)), dn = sm(a.rel + .20, a.rel + .50, a.t); f.F = [0, 0]; f.F[a.hand] = a.t < a.land + .03 ? 2 : 0;
-    H[o] = { p: W(l * mix(.19, .34, dn), (mix(1.93, 1.28, dn) + a.f.hi * (1 - dn)) * p.s + up, mix(.20, .30, dn)), f: dv(l * mix(.10, .25, dn), mix(.98, .30, dn), mix(.15, .85, dn)), n: dv(l * mix(-.95, -.55, dn), .0, mix(.2, -.2, dn)), w, pole: [.85, -.35, .10], rate: 13 }; H[a.hand] = { p: k.q, f: k.h, n: k.n, w: k.fade, pole: k.pole, rate: 30 };
+    const { p, a, W, dv, H } = f, k = a.k, l = a.hand ? 1 : -1, o = 1 - a.hand, e = a.end, t = a.t - a.rel, up = airY(a), end = a.kind === 'hook' ? 'guide' : endOf(a), w = sm(.02, .17, t) * (1 - sm(e - .20, e, a.t)), dn = end === 'high' ? sm(.30, .56, t) : sm(.20, .50, t), hi = a.f.hi * (1 - dn); f.F = [0, 0]; f.F[a.hand] = a.t < a.land + .03 && !(end === 'snap' && t > .26) ? 2 : 0;
+    if (end === 'wide') { const q = sm(-.02, .12, t), z = sm(.18, .50, t); H[o] = { p: W(l * mix(mix(.22, .62, q), .44, z), (mix(mix(1.93, 1.70, q), 1.14, z) + a.f.hi * (1 - q)) * p.s + up, mix(.24, .32, z)), f: dv(l * mix(.10, .45, q), mix(.95, .25, z), mix(.18, .85, z)), n: dv(l * mix(-.95, -.35, q), mix(0, -.45, z), mix(.2, .75, q)), w: sm(-.02, .06, t) * (1 - sm(e - .20, e, a.t)), pole: [.85, -.45, -.05], rate: 22 }; }
+    else H[o] = { p: W(l * mix(.19, .34, dn), (mix(1.93, 1.28, dn) + hi) * p.s + up, mix(.20, .30, dn)), f: dv(l * mix(.10, .25, dn), mix(.98, .30, dn), mix(.15, .85, dn)), n: dv(l * mix(-.95, -.55, dn), .0, mix(.2, -.2, dn)), w, pole: [.85, -.35, .10], rate: 13 };
+    H[a.hand] = { p: k.q, f: k.h, n: k.n, w: k.fade, pole: k.pole, rate: 30 }; if (end !== 'snap') return;
+    const z = sm(.12, .42, t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); h.p = to(h.p, W(-l * .30, 1.12 * p.s + up, .30)); h.p = h.p.map((v, i) => v + dv(0, 0, .16 * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .10, -.25, .95)); h.n = to(h.n, dv(l * .25, -.95, -.15)); h.w = Math.max(h.w, z); h.pole = [.55, -.55, -.35]; // down in front of him, not through his chest
   }
   // over the front of the rim, slide back, hook the fingers; or slap it and let go
   onRim({ p, a, dv, H, F }) {

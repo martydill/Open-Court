@@ -1,7 +1,8 @@
 // Moves each player for one step: running, or the shot, pass, dunk or block he is in the middle of.
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT } from './court.js';
-import { moveOf } from '../animation/moves.js';
+import { MOVES, moveOf } from '../animation/moves.js';
+import { jumperOf } from '../animation/jumpers.js';
 export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
@@ -13,7 +14,7 @@ export class Movement {
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
   timers(p, own, dt) {
-    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.cr && (p.cr.t += dt) >= p.cr.d) { p.sd = p.cr.b; p.cr = null; }
+    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.cr) { const q = p.cr; q.t += dt; if (q.go && q.t >= MOVES[q.k].late) this.G.moves.go(p); if (q.t >= q.d) { p.sd = q.b; p.cr = null; } }
     if ((p.sp || p.bk || p.hs) && (!own || p.act)) p.sp = p.bk = p.hs = null; this.G.contact.sway(p, dt);
   }
   // --------------------------------------------------------------- running
@@ -28,7 +29,7 @@ export class Movement {
   pivot(p, w) { return { x: 0, z: 0, sprint: false, face: hyp(w.x, w.z) > .2 ? [p.x + w.x * 5, p.z + w.z * 5] : w.face }; }
   // how much a stepback, a hesitation or a defender caught on a screen is slowed
   slowdown(p, dt) {
-    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } if (p.hu > 0) k *= .38; return k;
+    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } else if (p.cr && this.G.ball.own === p && MOVES[p.cr.k || 'cross'].plant && p.cr.t < MOVES[p.cr.k].late) k = .1; if (p.hu > 0) k *= .38; return k;
   }
   topSpeed(p, w, own, slow) {
     const G = this.G; if (p.post) return p.post.top * slow; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
@@ -64,7 +65,7 @@ export class Movement {
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {
-    const G = this.G, k = a.t < .5 ? Math.exp(-a.t * 5.5) : .035, r0 = G.L.root(a.clip, a.t - a.ph, [0, 0, 0]), r1 = G.L.root(a.clip, a.t - a.ph + dt * a.rate, [0, 0, 0]), c = Math.cos(a.yaw), s = Math.sin(a.yaw), gl = a.ft ? 0 : 1, dx = (r1[0] - r0[0]) * .3 * gl, dz = (r1[2] - r0[2]) * .45 * gl;
+    const G = this.G, J = jumperOf(a), k = J && J.carry ? Math.max(Math.exp(-a.t * 5.5), J.carry * (1 - sm(a.land, a.end, a.t))) : a.t < .5 ? Math.exp(-a.t * 5.5) : .035, r0 = G.L.root(a.clip, a.t - a.ph, [0, 0, 0]), r1 = G.L.root(a.clip, a.t - a.ph + dt * a.rate, [0, 0, 0]), c = Math.cos(a.yaw), s = Math.sin(a.yaw), gl = a.ft ? 0 : 1, dx = (r1[0] - r0[0]) * .3 * gl, dz = (r1[2] - r0[2]) * .45 * gl;
     p.vx = a.mv[0] * k; p.vz = a.mv[1] * k; const D = !a.ft && moveOf(a).drift; if (D) { const v = D[0] * sm(D[1], D[1] + .16, a.t) * (1 - sm(D[2], a.end, a.t)); p.vx += a.away[0] * v; p.vz += a.away[1] * v; } p.x += p.vx * dt + c * dx + s * dz; p.z += p.vz * dt - s * dx + c * dz; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); if (G.controls.hold === a) G.controls.hold = null; }
   }
   // a set path to the spot under the rim, then on with what speed is left
