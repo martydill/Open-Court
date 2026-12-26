@@ -7,11 +7,12 @@ import { loadOptions, store } from './settings.js';
 import { CoachPanel } from './coachpanel.js';
 import { Guide } from './guide.js';
 import { ShotPanel } from './shotpanel.js';
-const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'ctlp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'ctlp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+import { BoxPanel } from './boxpanel.js';
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'ctlp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'ctlp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
     this.app = app; this.busy = false; this.opts = loadOptions(TEST); // busy: a match-up is loading
-    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app);
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app);
   }
   // while a match-up loads, nothing behind the loading screen can be pressed
   get busy() { return this.loading; } set busy(on) { this.loading = on; for (const p of PANELS) $(p).inert = on; }

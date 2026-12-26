@@ -70,6 +70,8 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 
 The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie. Except on Rookie he also puts a better defender on whoever is hurting his team, guards a shooter tight, and gives room to those who can't shoot. If hardly any of the five on the floor can, or their threes haven't been falling, he may go to the zone, and the game tells you when he does.
 
+**Box score** in the pause menu, and after the game, has everybody who has played: minutes, points, shooting, rebounds, assists, steals, blocks, turnovers and fouls, and who is on the floor now. Above each team it says how many team fouls it has, and when the next one gives free throws. A turnover counts against whoever had the ball last, also when the shot clock runs out.
+
 **Shot chart** in the pause menu, and after the game, shows where every shot was taken, with a dot for a basket and a cross for a miss. Choose a team, or one player.
 
 **Set plays** can be called during play too. Press Play (R, the left trigger or the button on a touch screen) for the one you ran last, and again for the next one. It starts a moment later, once you have the ball in front of the defense. A yellow ring shows where to take the ball, the line above your player says what to do, and Pass finds the man the play is for. Press Play again to call it off, or just do something else. There are six:
