@@ -1,5 +1,4 @@
 // Plays whole games from a fixed seed and writes down what happened, so a change that should not alter the game can prove it did not.
-import { createHash } from 'node:crypto';
 import { TEAMS } from '../src/game/league.js';
 import { game, DT } from './helpers.js';
 
@@ -24,9 +23,9 @@ function hands() {
 }
 
 const n3 = v => +v.toFixed(3) + 0;
-const moment = G => ({ t: n3(G.t), clock: n3(G.clock), phase: G.phase, score: G.score.join('-'), ball: [G.ball.st, n3(G.ball.x), n3(G.ball.y), n3(G.ball.z)].join(' '),
-  players: G.p.map(p => `${p.key} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`).join(', '),
-  pose: createHash('sha1').update(G.p.map(p => Array.from(p.rig.P, v => (v + 0).toFixed(2).replace('-0.00', '0.00')).join()).join()).digest('hex').slice(0, 10) });
+// Only what the game itself is like, so that a change to how the players move their bodies leaves the recordings alone. There are no poses. Of a ball in somebody's hands it says who has it, not where, and of one that lies about after a whistle nothing more
+const where = ({ st, own, x, y, z }, still) => own ? `${st} ${own.key}` : still ? st : [st, n3(x), n3(y), n3(z)].join(' ');
+const moment = G => ({ t: n3(G.t), clock: n3(G.clock), phase: G.phase, score: G.score.join('-'), ball: where(G.ball, G.phase === 'dead' || G.phase === 'end'), players: G.p.map(p => `${p.key} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`).join(', ') });
 
 // `check` runs after every step.
 export function record({ opts, play, seconds = 900 }, check = () => { }) {
