@@ -1,0 +1,140 @@
+# How to play Loose Ball
+
+Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
+
+**Ultra graphics**, on the main menu and the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
+
+**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
+
+**Controls**, on the main menu and the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
+
+| | Keyboard | Gamepad |
+| --- | --- | --- |
+| Run, sprint | W A S D or the arrow keys, Shift | Left stick, RT or RB |
+| Shoot; jump on defense | Space or J | X |
+| Pass; switch player on defense | E or K | A |
+| Dribble move; steal on defense | Q or L | B |
+| Call for a screen; post up near the basket; choose how to cover screens on defense | F or I | LB |
+| Call a play | R or U | LT |
+| Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
+| Timeout | T | View or Back |
+| Pause | Esc or P | Menu or Start |
+
+In the menus and in league mode, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
+
+On a touch screen, drag on the left to run and on the right to turn the camera, and tap a teammate to pass to him. The buttons say what they would do at that moment.
+
+**With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
+
+**On the way to the hoop**, how a player lays it in depends on the moment: a finger roll or a long stretch when the way is clear, a scoop or a double clutch round a man who could block it, a reverse when he comes from the side, and a power layup off both feet when he is already underneath.
+
+**Close to the basket** with a defender on you, the Screen button (F, or the left bumper) turns into Post up. Your player turns his back and leans on his man: push toward the hoop to back him down, which a big player does to a small one far more easily than the other way round. From there Shoot is a hook shot, or a turnaround if you pull the stick away from the hoop; Move is a drop step past him, to the side you push; and a tap of Shoot is a fake, with a second press to step through if he jumps. Press Post up again, or sprint, to get out of it. The computer throws the ball in to its big men when they have the better of their defender, and may send a second man at whoever is posting up, which leaves somebody open.
+
+**When a teammate misses**, press Shoot to jump for the rebound. Let go and your player brings the ball down; keep holding and, if he gets a hand on it near the rim, he tips it back up. If he can dunk, is close with nobody in his way, and you press just as the ball comes off the rim, he goes up and dunks it. The computer's players do all of this too.
+
+**The jump ball** starts every game, and any overtime. You play the man who jumps: press Shoot as the ball comes down, so that he is at the top of his jump when it gets to him. Height helps, but good timing beats it. If you don't press anything he jumps by himself, a little late.
+
+**Quarters** end when the clock says so, or when a shot already on its way comes down. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, overtime lasts a minute.
+
+**On offense** the computer’s teams spread the floor, with men on the wings and in one corner or both, and line up either way round from one trip to the next. When somebody drives and the way is shut, he looks for an open man outside or pulls up for a shot from mid-range if he is good at it. An open three straight from a pass is what they like best. A guarded one off the dribble is for when the clock runs down.
+
+**Near the end** the computer plays the score and the clock. It runs the clock down when it leads, holds for the last shot when it is close, looks for threes when only a three will do, and fouls on purpose when it can't afford to wait. From the second foul of that last stretch, every foul means free throws. It also holds for the last shot of the other quarters.
+
+**Timeouts** stop the clock, let everybody catch his breath and give you time to change things. Press T, View or Back on a gamepad, or go through Coaching on the pause screen. You need the ball, or a stoppage. Each team has one in a one-minute game, two in three minutes, three in five and seven in 48; overtime brings new ones. The marks under the score show how many are left. Near the end of the game, a timeout in your own half moves the ball up into the front court.
+
+**Coaching** is open at any time, from the pause screen or in a timeout:
+
+- **Pace**: push the ball, or slow down and wait for a better shot.
+- **Defense**: pressure the ball all over the floor, protect the paint, play a 2-3 zone, or double their most dangerous player. Each leaves something else open.
+  - In the *2-3 zone* two men guard the front and three the baseline. Everybody covers an area that moves with the ball instead of following a man, and the ring on the floor shows where your player should be. It keeps teams away from the basket and gives up more threes, so it suits opponents who can't shoot. Screens and match-ups don't count while you play it.
+  - Against a zone, teammates you don't control stand in its gaps: around the arc, at the free-throw line and along the baseline.
+- **Screens**: what your team does when the man with the ball gets a screen. The Screen button changes it during play while the other team has the ball.
+  - *Drop back*: the big man stays near the basket. It shuts the way to the basket better than anything else, and leaves the most room for whoever set the screen.
+  - *Switch*: the two defenders trade men. Nobody is left open at first, but a guard often ends up on a big man. If your own player is one of the two, the game tells you whom you have now.
+  - *Hedge*: the big man jumps out at the ball until his teammate has caught up. The man with the ball gets the least room, but there is less in the way if he gets past.
+  - *Our style*: the players decide each time, and never trade your own man.
+- **Match-ups**: who guards each opponent, and how closely. *Tight* takes away his shot and makes him easier to drive past, and that defender helps less. *Give room* does the opposite, so it suits somebody who can't shoot. How closely doesn't change how you move your own player. Orders about somebody who sits down wait until he comes back.
+- **Next play**: opens the playbook, with a drawing of each play. Choose one, and whom it is for, or leave that to your team. Without a play, the man you choose gets the ball and a teammate comes to screen for him. It lasts for one trip down the floor.
+
+The computer's coach does the same. He stops the game after eight points in a row against his team and to set up a late shot, and at breaks he may send two men at you if you are doing most of the scoring, though not on Rookie. Except on Rookie he also puts a better defender on whoever is hurting his team, guards a shooter tight, and gives room to those who can't shoot. If hardly any of the five on the floor can, or their threes haven't been falling, he may go to the zone, and the game tells you when he does.
+
+**Shot chart** in the pause menu, and after the game, shows where every shot was taken, with a dot for a basket and a cross for a miss. Choose a team, or one player.
+
+**Set plays** can be called during play too. Press Play (R, the left trigger or the button on a touch screen) for the one you ran last, and again for the next one. It starts a moment later, once you have the ball in front of the defense. A yellow ring shows where to take the ball, the line above your player says what to do, and Pass finds the man the play is for. Press Play again to call it off, or just do something else. There are six:
+
+| Play | What happens |
+| --- | --- |
+| Pick and pop | A big man who can shoot screens for the ball, then steps out for a three |
+| Off a screen | A shooter runs off a screen near the basket and out to the wing |
+| Give and go | You throw it in to a big man, cut past him, and get it back at the rim |
+| Post up | Your strongest scorer gets the ball with his back to the basket |
+| Back-door lob | A screen behind his man sends a high jumper to the rim for an alley-oop |
+| Beat the zone | The ball goes to the wing and into the middle, then out to whoever a zone left alone |
+
+The man guarding the screener may see a play coming and leave his own man to stop it, so look for the one he left. Clever defenders do that more often, and everybody does if you keep calling the same play. The computer's teams run these plays too, the ones that suit their players and some coaches more than others.
+
+While you are on defense, the ring on the floor shows the man you are guarding.
+
+**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, five seconds to throw in, three seconds in the lane, and flagrant and technical fouls.
+
+**Goaltending** is touching a shot above the ring while it is on its way down to the basket. If a defender does it, the basket counts. If a teammate of the shooter does, it doesn't, and the other team gets the ball. Once the ball has hit the rim anybody may go for it. Your man touches whatever he jumps into, so don't go up late under a shot. Computer players get it wrong too, now and then.
+
+**Three seconds** is as long as anybody may stand in the painted lane while the ball is in that half. On offense it costs you the ball. A shot starts the count again, and the man with the ball is let off while he is on his way to the basket. On defense it is a technical foul, unless you are within reach of somebody you could be guarding or the ball is in the lane too. The game tells you when it is time to get out.
+
+**Flagrant fouls** are hard hits on a man going to the basket, so jumping into him at full speed is a risk. He shoots his free throws and his team keeps the ball. The worst ones, or a second one in the same game, get a player sent off.
+
+**Technical fouls** give the other team one shot, taken by its best shooter, and then play goes on from where it was. Hang on the rim for too long after a dunk with nobody under you and you get one. Computer players now and then get one for arguing. The second one gets a player sent off, but three seconds on defense doesn't count towards that.
+
+**Badges** are things a player does better than his ratings say. There are eight, and nobody has more than three:
+
+| Badge | What it does |
+| --- | --- |
+| Deadeye | Shoots threes from deeper, and a hand in his face bothers him less |
+| Shot maker | Hits two-point jump shots with a man on him |
+| Acrobat | Finishes layups and floaters in traffic |
+| Ankle breaker | Defenders fall for his dribble moves more often |
+| Needle threader | His passes are hard to pick off |
+| Pickpocket | Takes the ball off dribblers and out of passing lanes |
+| Rim wall | Blocks more of the shots he goes up for |
+| Glass cleaner | Gets his hands on rebounds others can't reach |
+
+They work for the player you control too. **Leanings** are what a player likes to do when the computer plays him: take threes, attack the rim, post up, or make his own shot with stepbacks and fadeaways. Two players with the same ratings can lean different ways. Both are on a player's card in the menus and in league mode, where a prospect has to be watched twice before you know them. They follow from his ratings, so he can earn a badge as he improves and lose it as he fades. You can also set what a player likes to do yourself, under Tendencies in the player editor or in a league file, and then it stays that way. In a simulated league game only the liking for threes counts.
+
+**Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
+
+## Editing teams and players
+
+Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
+
+- **A team**: its city, nickname, short name, colors, logo, uniforms, court, arena, coach, crowd signs, and what it still owes players it has waived, for league mode. A logo can be your own picture, one of the emblems in the game, or the team's letters.
+- **The league**: its name, its conferences and divisions, and which teams play in them.
+
+- **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.
+- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
+- **New players**: **Create a player** makes one up for you to change.
+- **Import and export**: a league file holds teams, players and logos, one team or all thirty. You see what a file would change before it does. [league-files.md](league-files.md) describes the format, so you can make your own.
+- **Taking it back**: undo the edits to one team or player, delete somebody you created, or reset the teams, the rosters or both.
+
+Single games, practice and every league you start from then on use these teams and players. A league already under way shows the new names, colors and logos but keeps its players, and new divisions begin with its next season. Edits and logos are saved in the browser.
+
+The game comes with made-up teams only. Real teams, players and logos aren't part of this repository and shouldn't be added to it: keep them in a league file of your own.
+
+## League mode
+
+Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
+
+- **A year** has a training camp with preseason games, an 82-game season with a trade deadline, a cup and an All-Star weekend, a play-in and playoffs, awards, a draft with a lottery, contract options and three weeks of free agency.
+- **The League Cup** is played inside the season: six groups of five on Friday nights in the autumn, then quarterfinals, semifinals and a final in December. Every game but the final also counts in the standings.
+- **All-Star weekend** has the Rising Stars, a three-point contest, a dunk contest and the All-Star game, which are simulated. Injured All-Stars are replaced. Through the season there are players of the week and players, rookies and coaches of the month.
+- **Money** follows a simplified version of the NBA's rules: a soft cap, luxury tax, two aprons, Bird rights, the mid-level and other exceptions, maximum and minimum salaries, restricted free agents, waivers and salary matching in trades.
+- **Trades** can be between two clubs or three. A first-round pick can be protected (top 4, top 8 or the lottery) or offered as a right to swap, cash can go into a deal, and in free agency a club can sign its own free agent and trade him. Clubs look at which positions they need, trade up and down on draft night, and bring you offers of their own. If two clubs can’t agree or the rules stop them, the trade desk can look for a third.
+- **Statistics** go beyond averages: true shooting, usage, efficiency ratings, and every club’s offense and defense per 100 possessions with its place in the league. Every game has a box score until the next training camp, so each player has a game log. Records are kept for single games, playoff games, seasons and careers, for the league and for each club.
+- **Shot charts** show where every player and club shoots from, area by area, in orange where he does better than the league and blue where he does worse. A player’s is on his page. Those of the clubs, with the shots they allow, are under League, Statistics. Your own games, playoff games and the cup final also show every single shot under the box score.
+- **The books** keep box scores, awards, champions, career totals and a Hall of Fame.
+- **Your job**: the roster, starters and minutes, playing style, coaches and staff, contracts, trades, scouting, training and injuries. The owner sets a goal each year and can let you go.
+- **Coaches and staff**: a head coach, an assistant, a trainer and a head scout. The head coach helps at both ends of the floor, brings a playing style, and affects morale and how fast players improve. The assistant improves players, the trainer keeps them fit, and the scout sets how many scouting trips you get and how far to trust the reports. The owner gives you a staff budget. Anybody you let go is paid until the contract ends or another club hires them. Other clubs hire and fire too.
+- **Development**: ratings move every four weeks during the season as well as in the summer. Young players improve faster with minutes, good teachers, hard work and an older leader who plays near their position. Roster > Development shows who is rising or slipping.
+- **Personality and chemistry**: players can be loyal, follow the money, lead, sulk over a small role and so on. Chemistry grows with time together, leaders and happy players, and is worth a few wins either way. You can promise a player a starting place, twenty minutes a night or that he will stay. Kept promises build trust, and broken ones cost you.
+- **Games you play** may be 3 to 48 minutes long. A short game counts as a full one: the winner stands, and the league works out a 48-minute score and box score that lean on what happened on the floor. A 48-minute game is entered as it was. Pause to simulate the rest.
+
+Leagues are saved in the browser (IndexedDB) after everything you do. Settings can export one to a file.
