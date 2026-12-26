@@ -40,3 +40,4 @@ for (const name in REPLAYS) describe(name, () => {
   });
 });
 test('every recording is played', () => assert.deepEqual(Object.keys(want), Object.keys(REPLAYS)));
+test('the overtime game goes to overtime', () => assert.ok(want.overtime.per > 2, 'it no longer ends level after two halves: find another seed for it in replay.js and record again'));
