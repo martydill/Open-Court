@@ -36,7 +36,7 @@ export class Commentary {
       default: return { text: `${l.txt}.${l.score ? this.tail(G, l) : ''}`, weight: l.score ? 3 : 2, team: l.team };
     }
   }
-  trouble({ n, gone }) { return gone ? ' And that’s all for him, he has fouled out!' : n > 2 ? ` That’s his ${nth(n)}.` : ''; }
+  trouble({ n, gone, risk }) { return gone ? ' And that’s all for him, he has fouled out!' : risk ? ' One more and he is out of the game.' : n > 2 ? ` That’s his ${nth(n)}.` : ''; }
   made(G, l) {
     const { by: n, from, shot: s } = l, mark = s.mark; if (s.ft) return this.freeThrow(G, l, true); let text;
     if (s.given) text = `The basket counts for ${n}.`; else if (s.dunk) text = s.from ? from ? `${from} throws it up, ${n} throws it down!` : `The lob to ${n}, and he slams it!` : this.pick('dunk', [`${n} throws it down!`, `${n} with the slam!`, `What a dunk by ${n}!`, `${n} takes it to the rim and dunks it!`]);

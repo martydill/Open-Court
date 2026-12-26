@@ -37,8 +37,8 @@ export class Log {
   // it got away from him, and nobody has said how. line: his in the box score
   loose(t, line) { this.write(t, `${line.pl.name} loses the ball`, { kind: 'loose', by: line.pl.name }); }
   out(t) { this.write(t, `Out of bounds, ${this.G.T[t].nick} ball`, { kind: 'out' }); }
-  // his fouls so far, this one included
-  tally(e) { const { G } = this, n = G.bench.line(e.pl).pf; return { n, gone: !!G.o.dq && n >= G.o.dq }; }
+  // his fouls so far, this one included. gone: that was his last. risk: the next one is
+  tally(e) { const { G } = this, n = G.bench.line(e.pl).pf; return { n, gone: !!G.o.dq && n >= G.o.dq, risk: !!G.o.dq && n === G.o.dq - 1 }; }
   count(e) { const { n, gone } = this.tally(e); return `(${nth(n)} foul${gone ? ', and he is out' : ''})`; }
   foul(e, p, shot) { this.write(e.team, `${e.name} fouls ${p.name}${shot ? ' on the shot' : ''} ${this.count(e)}`, { kind: 'foul', by: e.name, on: p.name, shooting: !!shot, ...this.tally(e) }); }
   charge(p, e) { this.write(p.team, `Offensive foul on ${p.name}, drawn by ${e.name} ${this.count(p)}`, { kind: 'charge', by: p.name, on: e.name, ...this.tally(p) }); }

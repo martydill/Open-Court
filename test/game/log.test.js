@@ -35,7 +35,7 @@ describe('a shot', () => {
 });
 
 describe('the whistle', () => {
-  test('counts his fouls, and says when that was the last', () => { const G = empty({ dq: 2 }), e = G.p[5], h = G.p[0]; G.poss = 0; G.fouls.reachIn(e, h); assert.equal(last(G).txt, `${e.name} fouls ${h.name} (1st foul)`); assert.equal(last(G).team, 1); G.fouls.offensive(e, h); assert.equal(last(G).txt, `Offensive foul on ${e.name}, drawn by ${h.name} (2nd foul, and he is out)`); });
+  test('counts his fouls, and says when that was the last', () => { const G = empty({ dq: 2 }), e = G.p[5], h = G.p[0]; G.poss = 0; G.fouls.reachIn(e, h); assert.equal(last(G).txt, `${e.name} fouls ${h.name} (1st foul)`); assert.deepEqual([last(G).team, last(G).risk, last(G).gone], [1, true, false]); G.fouls.offensive(e, h); assert.equal(last(G).txt, `Offensive foul on ${e.name}, drawn by ${h.name} (2nd foul, and he is out)`); });
   test('for lost balls and broken rules is in there once, with the side it was about', () => {
     const G = empty(); G.phase = 'live'; G.poss = 0; G.halfcourt.call('Over and back'); assert.deepEqual([last(G).team, last(G).txt], [0, 'Over and back']); G.flight.lost({ last: 0 }); assert.deepEqual([last(G).team, last(G).txt], [1, `Out of bounds, ${G.T[1].nick} ball`]); assert.equal(G.log.list.length, 2);
     G.misconduct.camping(G.p[6]); assert.equal(last(G).txt, `Defensive 3 seconds on ${G.p[6].name}`); G.misconduct.techs[G.p[6].key] = 1; G.misconduct.technical(G.p[6], 'Technical foul'); assert.deepEqual(lines(G).slice(-2), ['Technical foul', `${G.p[6].name} is ejected`]);
