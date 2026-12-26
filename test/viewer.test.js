@@ -38,7 +38,7 @@ describe('every animation plays', () => {
 
 describe('what is on the label is what he does', () => {
   test('dunks: the right one, through the hoop, for a man who can’t dunk too', () => { const small = { ...GUARD, a: { ...GUARD.a, dunk: false, jmp: 50 } }; for (const k in DUNKS) for (const man of [GUARD, small]) { const s = play('dunk-' + k, man); assert.deepEqual([...s.styles], [k]); assert.ok(s.t.G.hoops.through[0] > 0, `${k} missed`); } });
-  test('shots and layups', () => { for (const [id, k] of [['jumper', 'shot'], ['three', 'shot'], ['pullup', 'shot'], ['fade', 'fade'], ['hook', 'hook'], ['stepback-shot', 'shot'], ['free', 'shot'], ['layup', 'layup'], ['euro', 'euro'], ['float', 'float'], ['under', 'under'], ['tip', 'block']]) { const s = play(id); assert.deepEqual([...s.kinds], [k], id); assert.ok(s.t.G.hoops.through[0] > 0, `${id} missed`); } });
+  test('shots and layups', () => { for (const [id, k] of [['jumper', 'shot'], ['three', 'shot'], ['pullup', 'shot'], ['fade', 'fade'], ['hook', 'hook'], ['stepback-shot', 'shot'], ['free', 'shot'], ['layup', 'layup'], ['euro', 'euro'], ['float', 'float'], ['under', 'under'], ['roll', 'roll'], ['stretch', 'stretch'], ['scoop', 'scoop'], ['reverse', 'reverse'], ['clutch', 'clutch'], ['power', 'power'], ['tip', 'block']]) { const s = play(id); assert.deepEqual([...s.kinds], [k], id); assert.ok(s.t.G.hoops.through[0] > 0, `${id} missed`); } });
   test('a pump fake keeps the ball and the floor', () => { const s = play('pump'); assert.equal(s.t.G.ball.own, s.p); assert.ok(s.top < 1.2); });
   test('moves off the dribble', () => { for (const [id, k] of [['cross', 'cross'], ['cross-run', 'cross'], ['behind', 'behind'], ['switch', 'switch'], ['spin', 'sp'], ['hesitate', 'hs'], ['stepback', 'bk'], ['post', 'post'], ['drop-in', 'sp']]) assert.ok(play(id).moves.has(k), id); });
   test('gestures, and nothing besides', () => { for (const [id, k] of [['jab', 'jab'], ['sweep', 'sweep'], ['toss', 'toss'], ['call', 'call'], ...Object.keys(STANDS).map(k => ['stand-' + k, k]), ...Object.keys(TRICKS).map(k => ['trick-' + k, k])]) assert.deepEqual([...play(id).gestures], [k], id); });
@@ -47,7 +47,7 @@ describe('what is on the label is what he does', () => {
 });
 
 describe('a take', () => {
-  test('uses his own hand, or the other one mirrored', () => { for (const id of ['jumper', 'layup', 'dunk-one']) { assert.deepEqual([...play(id).hands], [1]); assert.deepEqual([...play(id, GUARD, true).hands], [0]); assert.deepEqual([...play(id, LEFTY).hands], [0]); assert.deepEqual([...play(id, LEFTY, true).hands], [1]); } });
+  test('uses his own hand, or the other one mirrored', () => { for (const id of ['jumper', 'layup', 'roll', 'reverse', 'dunk-one']) { assert.deepEqual([...play(id).hands], [1]); assert.deepEqual([...play(id, GUARD, true).hands], [0]); assert.deepEqual([...play(id, LEFTY).hands], [0]); assert.deepEqual([...play(id, LEFTY, true).hands], [1]); } });
   test('leaves the player it was made from alone', () => { const was = JSON.stringify(GUARD); play('fade', GUARD, true); assert.equal(JSON.stringify(GUARD), was); });
   test('is the same every time', () => { for (const id of ['drib-guarded', 'dunk-windmill', 'sprint']) assert.deepEqual(play(id).frames, play(id).frames, id); });
   test('of something that goes round ends close to where it began', () => {
