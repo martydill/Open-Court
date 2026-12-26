@@ -166,6 +166,6 @@ npm run test:update-replays   # record the replays again
 
 `npm run build` packs the styles, code and assets into a single `dist/index.html`. It runs when opened straight from disk, and can also go on any static file server.
 
-GitHub Actions runs the tests and the build on every pull request. Merging a pull request into `main` runs them again on the merged commit, then publishes a GitHub release with the build attached as a zip. Closing one without merging releases nothing.
+GitHub Actions runs the tests and the build on every pull request; a newer push cancels the run for the last one. Merging a pull request into `main` builds the merged commit and publishes a GitHub release with the build attached as a zip. To save minutes, the tests aren't run again then, but nothing is released unless they passed on the pull request's last commit. If `main` has moved a lot since then, merge it into the branch first, so that the two are tested together. Closing one without merging releases nothing.
 
 Each release adds one to the patch number of the last. To start a new minor or major version, raise `version` in `package.json` in the pull request.
