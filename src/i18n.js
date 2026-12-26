@@ -22,6 +22,18 @@ export function tr(text, v) {
   return s.replace(/((?<![\p{L}])(?:de|que) )?\{(\w+)\}/giu, (all, small = '', k) => k in v ? (small && SHORT[code]?.test(v[k]) ? small.slice(0, -2) + '’' : small) + v[k] : all);
 }
 // a number as it is written there. digits: how many after the point
-export const num = (v, digits = 0) => v.toLocaleString(code, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const writers = {}; export const num = (v, digits = 0) => (writers[code + digits] ||= new Intl.NumberFormat(code, { minimumFractionDigits: digits, maximumFractionDigits: digits })).format(v);
+// A line that is saved and read later, maybe in another language: { k: the line, v: what goes in its places }, plain data. A value can be such a line itself, a list of them ("a, b and c"),
+// or a number with so many digits, { v, d }. told() puts it into words. It also takes a finished line, as the leagues saved before this have them, and looks up those that are always the same
+export const phrase = (text, v) => v ? { k: text, v } : { k: text };
+export const told = x => {
+  if (x == null || typeof x === 'number') return x ?? ''; if (typeof x === 'string') return knows(x) ? tr(x) : x; if (Array.isArray(x)) return listed(x.map(told)); if ('d' in x) return num(x.v, x.d);
+  const s = tr(x.k, x.v && Object.fromEntries(Object.entries(x.v).map(([k, y]) => [k, typeof y === 'object' ? told(y) : y]))); return x.low ? small(s) : s;
+};
+// the same line further on in a sentence, without its capital
+export const small = x => typeof x === 'string' ? x.replace(/^\p{Lu}(?!\p{Lu})/u, c => c.toLowerCase()) : { ...x, low: 1 }, capital = s => s.replace(/^./u, c => c.toUpperCase());
+export const listed = l => l.length > 1 ? tr('{list} and {last}', { list: l.slice(0, -1).join(', '), last: l.at(-1) }) : l[0] ?? '';
+// a date. how: what toLocaleDateString wants to know
+const calendars = {}; export const date = (t, how) => (calendars[code + JSON.stringify(how)] ||= new Intl.DateTimeFormat(code, { ...how, timeZone: 'UTC' })).format(t).replace(/\./g, '');
 // what a line can say about a club: its nickname, and its city for a language where a nickname would need to be male or female
 export const clubWords = t => ({ team: t.nick, city: t.city });

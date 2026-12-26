@@ -1,7 +1,8 @@
 // The draft: next summer's prospects, scouting them, the lottery and the picks.
 import { LOTTERY, rookieScale, minimum } from './rules.js';
 import { clamp } from '../math.js';
-const YEARS = ['Freshman', 'Sophomore', 'Junior', 'Senior'], SIZE = 72;
+import { english, phrase } from '../i18n.js';
+const YEARS = [english('Freshman'), english('Sophomore'), english('Junior'), english('Senior')], SIZE = 72;
 export const LOOKS = 3; // the most scouting trips worth making to one man. How many there are in a year is up to the head scout
 export class Draft {
   constructor(L) { this.L = L; }
@@ -36,7 +37,7 @@ export class Draft {
   choose() { const o = this.now, t = o.k.own; return this.take(this.prospects().reduce((a, b) => this.rate(b, t) > this.rate(a, t) ? b : a)); }
   take(p) {
     const { L, d } = this, { s } = L, o = this.now, t = o.k.own, y = d.season, first = o.n <= 30, pay = first ? rookieScale(o.n, s.cap) : [0, 1].map(i => minimum(i, s.cap)); o.k.used = true; p.exp = 0; p.draft = { y, n: o.n, t }; p.con = { from: y, y: pay, opt: first ? 'team' : null, optAt: first ? 2 : 1, rookie: first, kind: first ? 'rookie' : 'min' }; p.fog = null; p.bird = 0; L.move(p, t); d.log.push({ n: o.n, t, id: p.id, via: o.k.from }); d.at++;
-    if (o.n <= 5 || t === s.user) L.news(t === s.user ? 'mine' : 'draft', `With pick ${o.n} the ${L.clubs[t].nick} take ${p.first} ${p.name}.`, [t], [p.id], 85); s.offers = s.offers.filter(x => L.trades.valid(x.deal)); if (!this.done) L.trades.clock(); return p;
+    if (o.n <= 5 || t === s.user) L.news(t === s.user ? 'mine' : 'draft', phrase('With pick {n} the {team} take {name}.', { n: o.n, team: L.clubs[t].nick, name: `${p.first} ${p.name}` }), [t], [p.id], 85); s.offers = s.offers.filter(x => L.trades.valid(x.deal)); if (!this.done) L.trades.clock(); return p;
   }
   // everything up to the user's next pick, or to the end
   run(all) { while (!this.done && (all || this.now.k.own !== this.L.s.user)) this.choose(); return !this.done; }

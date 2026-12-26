@@ -11,9 +11,9 @@ function first(s, i) {
   let deep = 0, q = '', from = i; for (; i < s.length; i++) { const c = s[i]; if (q) { if (c === '\\') i++; else if (c === q) q = ''; continue; } if (c === "'" || c === '"' || c === '`') q = c; else if ('([{'.includes(c)) deep++; else if (')]}'.includes(c)) { if (!deep--) break; } else if (c === ',' && !deep) break; } return s.slice(from, i);
 }
 const LITERAL = /'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g, plain = s => s.replace(/\\(.)/g, '$1'), literals = s => [...s.matchAll(LITERAL)].map(m => plain(m[1] ?? m[2])).filter(Boolean);
-// The lines in a piece of code: whatever is quoted in the first argument of tr() and its like. Of { one, other } only the second counts, which is the key
+// The lines in a piece of code: whatever is quoted in the first argument of tr(), phrase() and their like. Of { one, other } only the second counts, which is the key
 export function linesIn(code) {
-  return [...code.matchAll(/(?<![\w.$])(?:tr|said|english)\(/g)].flatMap(m => { const s = first(code, m.index + m[0].length); return literals(/^\s*\{\s*one:/.test(s) ? s.slice(s.indexOf('other:')) : s); });
+  return [...code.matchAll(/(?<![\w.$])(?:tr|said|english|phrase)\(/g)].flatMap(m => { const s = first(code, m.index + m[0].length); return literals(/^\s*\{\s*one:/.test(s) ? s.slice(s.indexOf('other:')) : s); });
 }
 // The words in the page itself, with what comes after ## where data-t gives it; the same rules as translatePage in src/app/language.js
 const VOID = /^(meta|link|input|br|img|hr)$/i, entity = s => s.replace(/&nbsp;/g, '\u00a0').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');

@@ -3,12 +3,13 @@
 // Every skill is measured against what the thirty clubs have on average, so the league as a whole neither gains nor loses by who works in it.
 import { TEAMS, STYLE, FIRST, LAST } from '../game/league.js';
 import { clamp } from '../math.js';
+import { english, num, phrase, small, tr } from '../i18n.js';
 // wage: what the least and the most able are paid a year, at a cap of 165 million. skills: [name, how much it counts towards the whole]. spare: how many are kept looking for work
 export const POSTS = {
-  coach: { name: 'Head coach', wage: [2600, 12500], spare: 10, skills: { off: ['Offense', .32], def: ['Defense', .32], teach: ['Teaching', .16], lead: ['Leadership', .2] } },
-  assistant: { name: 'Assistant coach', wage: [500, 2600], spare: 7, skills: { teach: ['Teaching', 1] } },
-  trainer: { name: 'Trainer', wage: [400, 1900], spare: 7, skills: { care: ['Prevention', .55], heal: ['Recovery', .45] } },
-  scout: { name: 'Head scout', wage: [400, 1900], spare: 7, skills: { eye: ['Judgement', .6], reach: ['Contacts', .4] } }
+  coach: { name: english('Head coach'), wage: [2600, 12500], spare: 10, skills: { off: [english('Offense'), .32], def: [english('Defense'), .32], teach: [english('Teaching'), .16], lead: [english('Leadership'), .2] } },
+  assistant: { name: english('Assistant coach'), wage: [500, 2600], spare: 7, skills: { teach: [english('Teaching'), 1] } },
+  trainer: { name: english('Trainer'), wage: [400, 1900], spare: 7, skills: { care: [english('Prevention'), .55], heal: [english('Recovery'), .45] } },
+  scout: { name: english('Head scout'), wage: [400, 1900], spare: 7, skills: { eye: [english('Judgement'), .6], reach: [english('Contacts'), .4] } }
 };
 export const KEYS = Object.keys(POSTS), FILLIN = 52, TRIPS = 24; // FILLIN: how good whoever fills in is while a post is empty; TRIPS: scouting trips a year with an average scout
 const WOMEN = `Adaeze Alma Beatriz Bridget Camille Carmen Cora Dalia Delphine Edith Elena Esther Fatima Freya Greta Hana Helena Imani Irene Jocelyn June Katya Leila Lena Lorraine Lucia Maren Marisol Miriam Naomi Nell Noor Opal Paloma Renata Rosalind Ruth Simone Sylvie Talia Vera Winifred Yolanda Zora`.split(' ');
@@ -32,6 +33,7 @@ export class Staff {
   free(post) { return this.all.filter(p => p.tid === -1 && p.post === post).sort((a, b) => b.ovr - a.ovr || (a.id < b.id ? -1 : 1)); }
   empty(t) { return KEYS.filter(k => !this.at(t, k)); }
   age(p) { return this.L.s.season - p.born; }
+  title(post) { return small(phrase(POSTS[post].name)); } // the post in the middle of a sentence, to save
   // the season a contract signed today begins in
   get year() { const { s } = this.L; return LATE.includes(s.phase) ? s.season + 1 : s.season; }
   // --------------------------------------------------------------- making them
@@ -47,7 +49,7 @@ export class Staff {
   // a clever man who has stopped playing may stay in the game
   join(p, c) {
     const { L } = this, { dice } = L; if (p.a.iq < 80 || p.exp < 6 || !dice.chance(.22)) return null; const post = dice.weighted(['coach', 'assistant', 'scout'], k => ({ coach: 3, assistant: 4, scout: 2 })[k]), t = p.tid >= 0 ? p.tid : p.lastTid, look = dice.pick(LOOKS.filter(l => !her(l)));
-    const q = this.make(post, 62 + (p.a.iq - 80) * .45 + dice.norm() * 6, { first: p.first, name: p.name, born: p.born, look, past: t >= 0 ? `Played for the ${L.clubs[t].nick}` : 'Played in the league' }); if (c.pts > 8000) L.news('staff', `${called(q)} has stopped playing and is looking for work as ${{ coach: 'a head coach', assistant: 'an assistant coach', scout: 'a scout' }[post]}.`, t >= 0 ? [t] : [], [], 60); return q;
+    const q = this.make(post, 62 + (p.a.iq - 80) * .45 + dice.norm() * 6, { first: p.first, name: p.name, born: p.born, look, past: t >= 0 ? phrase('Played for the {team}', { team: L.clubs[t].nick }) : phrase('Played in the league') }); if (c.pts > 8000) L.news('staff', phrase({ coach: english('{name} has stopped playing and is looking for work as a head coach.'), assistant: english('{name} has stopped playing and is looking for work as an assistant coach.'), scout: english('{name} has stopped playing and is looking for work as a scout.') }[post], { name: called(q) }), t >= 0 ? [t] : [], [], 60); return q;
   }
   // --------------------------------------------------------------- what they do for a club
   skill(t, post, k) { const p = this.at(t, post); return p ? p.r[k] : FILLIN; }
@@ -67,8 +69,8 @@ export class Staff {
   rest(t) { const c = this.at(t, 'coach'); return c ? c.rest : 1; } // how readily tired men are spared
   // What somebody would do for a club beside an average one, or whoever fills in if p is null: [[what, how much, above 0 when it is good]]
   worth(post, p) {
-    const g = k => (p ? p.r[k] : FILLIN) - this.par(post, k), sign = (v, n = 0) => { const x = +v.toFixed(n); return `${x > 0 ? '+' : ''}${x.toFixed(n)}`; }, pc = v => `${sign(v * 100)}%`, pts = v => +(v * 150).toFixed(1); // 150: from a shot's chance to points in a game
-    return { coach: () => [['Points scored a game', sign(pts(DO.off(g('off'))), 1), pts(DO.off(g('off')))], ['Points allowed a game', sign(-pts(DO.def(g('def'))), 1), pts(DO.def(g('def')))], ['Players’ improvement', pc(DO.show(g('teach'))), g('teach')], ['Morale', sign(DO.lead(g('lead'))), g('lead')]], assistant: () => [['Players’ improvement', pc(DO.tell(g('teach'))), g('teach')]], trainer: () => [['Injuries', pc(DO.care(g('care')) - 1), g('care')], ['Speed of recovery', pc(DO.heal(g('heal')) - 1), g('heal')]], scout: () => [['Errors in reports', pc(DO.eye(g('eye')) - 1), g('eye')], ['Scouting trips a year', String(DO.reach(g('reach'))), g('reach')]] }[post]();
+    const g = k => (p ? p.r[k] : FILLIN) - this.par(post, k), sign = (v, n = 0) => { const x = +v.toFixed(n); return `${x > 0 ? '+' : ''}${num(x || 0, n)}`; }, pc = v => tr('{share}%', { share: sign(v * 100) }), pts = v => +(v * 150).toFixed(1); // 150: from a shot's chance to points in a game
+    return { coach: () => [[tr('Points scored a game'), sign(pts(DO.off(g('off'))), 1), pts(DO.off(g('off')))], [tr('Points allowed a game'), sign(-pts(DO.def(g('def'))), 1), pts(DO.def(g('def')))], [tr('Players’ improvement'), pc(DO.show(g('teach'))), g('teach')], [tr('Morale'), sign(DO.lead(g('lead'))), g('lead')]], assistant: () => [[tr('Players’ improvement'), pc(DO.tell(g('teach'))), g('teach')]], trainer: () => [[tr('Injuries'), pc(DO.care(g('care')) - 1), g('care')], [tr('Speed of recovery'), pc(DO.heal(g('heal')) - 1), g('heal')]], scout: () => [[tr('Errors in reports'), pc(DO.eye(g('eye')) - 1), g('eye')], [tr('Scouting trips a year'), String(DO.reach(g('reach'))), g('reach')]] }[post]();
   }
   // who stands at the touchline: the head coach, or the assistant while there is none
   bench(t) { return this.at(t, 'coach') || this.at(t, 'assistant'); }
@@ -90,17 +92,17 @@ export class Staff {
     const { L } = this, { s } = L, mine = t === s.user && post === 'scout' && s.draft, had = mine ? this.trips(t) : 0; s.teams[t].staff[post] = p ? p.id : null; this.pars = {}; if (post === 'coach') { s.teams[t].heat = 0; if (p) s.teams[t].style = p.style; L.rotation.dirty(t); } if (mine) s.draft.trips += this.trips(t) - had; // below nothing if more were made than this scout would have had
   }
   // why this club can't have him, or ''. Whoever has the post now makes way. Nobody just let go comes back, or a contract could be made cheaper by ending it and offering another
-  bar(p, t) { const now = this.at(t, p.post), y = this.year; if (p.tid !== -1) return `${called(p)} already has a job.`; if (this.L.s.teams[t].owed.some(o => o.id === p.id)) return `You have only just let ${called(p)} go.`; return this.ask(p, t) > this.left(t) ? `That is ${now && now.con.until >= y ? 'more than the owner allows while the last one is still being paid' : 'more than the owner allows for the staff'}.` : ''; }
+  bar(p, t) { const now = this.at(t, p.post), y = this.year; if (p.tid !== -1) return tr('{name} already has a job.', { name: called(p) }); if (this.L.s.teams[t].owed.some(o => o.id === p.id)) return tr('You have only just let {name} go.', { name: called(p) }); return this.ask(p, t) > this.left(t) ? now && now.con.until >= y ? tr('That is more than the owner allows while the last one is still being paid.') : tr('That is more than the owner allows for the staff.') : ''; }
   hire(p, t, years) {
     const { L } = this, { s } = L, why = this.bar(p, t); if (why) return { why }; const pay = this.ask(p, t); if (this.at(t, p.post)) this.fire(t, p.post); for (const x of s.teams) x.owed = x.owed.filter(o => o.id !== p.id); // whoever finds new work is off the old club's books
-    Object.assign(p, { tid: t, idle: 0, con: { until: this.year + years - 1, pay }, since: this.year }); this.seat(t, p.post, p); if (t === s.user || p.post === 'coach') L.news(t === s.user ? 'mine' : 'staff', `The ${L.clubs[t].nick} hire ${called(p)} as ${POSTS[p.post].name.toLowerCase()}.`, [t], [], p.post === 'coach' ? 82 : 50); return { done: true, pay };
+    Object.assign(p, { tid: t, idle: 0, con: { until: this.year + years - 1, pay }, since: this.year }); this.seat(t, p.post, p); if (t === s.user || p.post === 'coach') L.news(t === s.user ? 'mine' : 'staff', phrase('The {team} hire {name} as {post}.', { team: L.clubs[t].nick, name: called(p), post: this.title(p.post) }), [t], [], p.post === 'coach' ? 82 : 50); return { done: true, pay };
   }
   part(p) { const t = p.tid; p.tid = -1; p.last = t; p.idle = 0; p.con = null; this.seat(t, p.post, null); }
   // he goes, and is paid until his contract would have ended unless somebody else takes him on
-  fire(t, post) { const { L } = this, { s } = L, p = this.at(t, post); if (!p) return 0; const due = this.due(p), { until, pay } = p.con; if (until >= s.season) s.teams[t].owed.push({ id: p.id, name: called(p), post, until, pay }); this.part(p); if (t === s.user || post === 'coach') L.news(t === s.user ? 'mine' : 'staff', `The ${L.clubs[t].nick} let ${called(p)} go.`, [t], [], post === 'coach' ? 80 : 50); return due; }
+  fire(t, post) { const { L } = this, { s } = L, p = this.at(t, post); if (!p) return 0; const due = this.due(p), { until, pay } = p.con; if (until >= s.season) s.teams[t].owed.push({ id: p.id, name: called(p), post, until, pay }); this.part(p); if (t === s.user || post === 'coach') L.news(t === s.user ? 'mine' : 'staff', phrase('The {team} let {name} go.', { team: L.clubs[t].nick, name: called(p) }), [t], [], post === 'coach' ? 80 : 50); return due; }
   // a new contract, in the last year of the old one
   closing(p) { return p.tid >= 0 && p.con.until <= this.L.s.season; }
-  extend(p, years) { const { L } = this, { s } = L, t = p.tid, pay = this.ask(p, t); if (!this.closing(p)) return { why: 'Not until the last year of the contract.' }; if (pay > this.left(t, s.season + 1)) return { why: 'That is more than the owner allows for the staff.' }; p.con = { until: s.season + years, pay }; if (t === s.user) L.news('mine', `${called(p)} stays on as ${POSTS[p.post].name.toLowerCase()} until ${s.season + years + 1}.`, [t]); return { done: true, pay }; }
+  extend(p, years) { const { L } = this, { s } = L, t = p.tid, pay = this.ask(p, t); if (!this.closing(p)) return { why: tr('Not until the last year of the contract.') }; if (pay > this.left(t, s.season + 1)) return { why: tr('That is more than the owner allows for the staff.') }; p.con = { until: s.season + years, pay }; if (t === s.user) L.news('mine', phrase('{name} stays on as {post} until {year}.', { name: called(p), post: this.title(p.post), year: s.season + years + 1 }), [t]); return { done: true, pay }; }
   // --------------------------------------------------------------- the year
   result(t, won) { const p = this.at(t, 'coach'); if (p) p[won ? 'w' : 'l']++; }
   runs(t) { const { s } = this.L; return t !== s.user || !!s.settings.gm; } // clubs that look after themselves
@@ -108,10 +110,10 @@ export class Staff {
   week() { const { L } = this, { s, dice } = L; if (s.day < 35 || s.day > 130) return; for (const t of s.teams) { const p = this.at(t.id, 'coach'), n = t.w + t.l; if (t.id === s.user || !p || p.since === s.season || t.w / n * 82 > t.hope - 17 || !dice.chance(.07)) continue; this.fire(t.id, 'coach'); this.fill(t.id, 'coach'); } }
   // the last game has been played: the old retire, clubs decide who has done well enough, and new faces look for work
   verdicts() {
-    const { L } = this, { s, dice } = L; for (const p of this.all) { const age = this.age(p); if (p.tid === -1) { if (++p.idle > 3 || age > 67) delete s.staff.people[p.id]; continue; } if (age < 64 || !dice.chance((age - 62) * .07)) continue; const t = p.tid; this.part(p); delete s.staff.people[p.id]; if (t === s.user || p.post === 'coach') L.news(t === s.user ? 'mine' : 'staff', `${called(p)}, ${POSTS[p.post].name.toLowerCase()} of the ${L.clubs[t].nick}, retires at ${age + 1}.`, [t], [], 66); }
+    const { L } = this, { s, dice } = L; for (const p of this.all) { const age = this.age(p); if (p.tid === -1) { if (++p.idle > 3 || age > 67) delete s.staff.people[p.id]; continue; } if (age < 64 || !dice.chance((age - 62) * .07)) continue; const t = p.tid; this.part(p); delete s.staff.people[p.id]; if (t === s.user || p.post === 'coach') L.news(t === s.user ? 'mine' : 'staff', phrase('{name}, {post} of the {team}, retires at {n}.', { name: called(p), post: this.title(p.post), team: L.clubs[t].nick, n: age + 1 }), [t], [], 66); }
     for (const t of s.teams) {
       const got = L.playoffs.reached(t.id), c = this.at(t.id, 'coach'); t.heat = (t.heat || 0) * .5 + (t.hope - t.w) / 4 - (got > 4 ? 7 : got > 3 ? 4 : got > 2 ? 2 : got > 1 ? .7 : 0); if (t.id !== s.user && c && t.heat > (c.since === s.season ? 3.6 : 1.7) + dice.norm() * .7) this.fire(t.id, 'coach');
-      for (const post of KEYS) { const p = this.at(t.id, post); if (!p || !this.closing(p)) continue; if (!this.runs(t.id)) { L.news('mine', `The contract of ${called(p)}, your ${POSTS[post].name.toLowerCase()}, ends on 30 June.`, [t.id]); continue; } if (dice.chance(post !== 'coach' ? .78 : t.heat < .5 ? .93 : .5) && this.extend(p, 2 + dice.int(2)).done) continue; this.part(p); if (post === 'coach') L.news('staff', `${called(p)} and the ${L.clubs[t.id].nick} go their separate ways.`, [t.id], [], 78); }
+      for (const post of KEYS) { const p = this.at(t.id, post); if (!p || !this.closing(p)) continue; if (!this.runs(t.id)) { L.news('mine', phrase('The contract of {name}, your {post}, ends on 30 June.', { name: called(p), post: this.title(post) }), [t.id]); continue; } if (dice.chance(post !== 'coach' ? .78 : t.heat < .5 ? .93 : .5) && this.extend(p, 2 + dice.int(2)).done) continue; this.part(p); if (post === 'coach') L.news('staff', phrase('{name} and the {team} go their separate ways.', { name: called(p), team: L.clubs[t.id].nick }), [t.id], [], 78); }
     } this.restock();
   }
   // the best the club can afford, as it sees them. With other places empty it keeps something back for them
@@ -122,7 +124,7 @@ export class Staff {
   // clubs with places to fill go looking, the best first. share: how many get round to it now
   search(share = 1) { const { L } = this, { s, dice } = L; for (const t of [...s.teams].sort((a, b) => L.power(b.id) - L.power(a.id))) if (this.runs(t.id)) for (const post of this.empty(t.id)) if (dice.chance(share)) this.fill(t.id, post); this.restock(); }
   // 1 July: contracts that have run out end, the user's too
-  expire() { const { L } = this, { s } = L; for (const t of s.teams) { t.owed = t.owed.filter(o => o.until >= s.season); for (const post of KEYS) { const p = this.at(t.id, post); if (!p || p.con.until >= s.season) continue; this.part(p); if (t.id === s.user) L.news('mine', `${called(p)}’s contract is up. You need a new ${POSTS[post].name.toLowerCase()}.`, [t.id]); } } this.search(); }
+  expire() { const { L } = this, { s } = L; for (const t of s.teams) { t.owed = t.owed.filter(o => o.until >= s.season); for (const post of KEYS) { const p = this.at(t.id, post); if (!p || p.con.until >= s.season) continue; this.part(p); if (t.id === s.user) L.news('mine', phrase('{name}’s contract is up. You need a new {post}.', { name: called(p), post: this.title(post) }), [t.id]); } } this.search(); }
   // a year older: the young learn and the old begin to slip
   grow() { const { dice } = this.L; for (const p of this.all) { const age = this.age(p), d = age < 46 ? .7 : age > 60 ? -.9 : 0; for (const k in p.r) p.r[k] = Math.round(clamp(p.r[k] + d + dice.norm() * 1.5, 35, 97)); p.ovr = whole(p); } this.pars = {}; }
 }

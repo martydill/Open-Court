@@ -22,7 +22,7 @@ describe('the tables', () => {
   for (const code of languages()) test(`${code} fills in the same places`, () => {
     for (const [k, v] of Object.entries(tableOf(code))) for (const s of forms(v)) {
       assert.ok(s.trim(), k); for (const p of places(s)) assert.ok(places(k).includes(p) || EXTRA.includes(p), `{${p}} in “${s}”`);
-      for (const p of places(k)) if (!['n', 'nth', 'a', 'what'].includes(p)) assert.ok(places(s).includes(p), `{${p}} is left out of “${s}”`); // a number can be written as a word, and what a shot is called comes in another order
+      for (const p of places(k)) if (!['n', 'nth', 'many', 'a', 'what'].includes(p)) assert.ok(places(s).includes(p), `{${p}} is left out of “${s}”`); // a number can be written as a word, and what a shot is called comes in another order
       assert.deepEqual(s.match(/\{\w+\|[^}]+\}/g), k.match(/\{\w+\|[^}]+\}/g), k);
     }
   });

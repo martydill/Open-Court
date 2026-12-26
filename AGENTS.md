@@ -178,7 +178,8 @@ The English is in the code, and is the key to every other language: `tr('{name} 
 - Where the same English means two things, add what tells them apart after `##`: `Play##log`. It is never shown.
 - Only translate what is on its way to the screen. Whatever is saved, compared or used as a key stays English, such as a player's style or an injury, and so do names, which users can change. `clubWords(team)` gives a line the nickname and the city.
 - A game must play out the same in every language, and the test checks that it does.
-- League mode (`src/office/`, and the news and reasons that `src/league/` writes) isn't translated yet. Its news is saved as finished sentences, so those have to be saved as a line and its values first.
+- What a league saves and shows later, such as its news, is saved as a line and its values: `phrase('{name} retires at {n}.', { name, n })`. `told()` puts it into words on the screen, in whatever language is on by then. A value can be a phrase too, a list, or an amount from `cost()`. News in leagues saved before that is a finished sentence, which `told()` leaves as it is.
+- `test/app/words.test.js` reads every screen of league mode in French at each time of the year, and fails if any English is left.
 
 For a new language, add it to `LANGUAGES` in `src/i18n.js`, make a file with `{}` in it and run `npm run strings -- <code> --add`. If its typography has rules of its own, they go in `TIDY`. The fonts cover Latin letters only.
 
