@@ -10,7 +10,9 @@
 //
 // Situations. jumper: d metres to the hoop, con how well he is contested (0 to 1), mid his rating, back how far the stick points away
 // from the hoop (-1 to 1), post 1 if his back is to it, fond how much he likes to
-// make his own shot (-1 to 1). change: near metres to a defender, speed, han his rating, sprint.
+// make his own shot (-1 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
+// a forward or a center. change: near metres to a defender, speed, han his rating, sprint.
+const far = d => d > 4.2 ? .08 : d > 2.6 ? .30 : .44;
 export const MOVES = {
   // --------------------------------------------------------------- jump shots
   // rel the release, land and end; air is take-off, landing and the height of the jump in the clip. two and one run the arms' clock
@@ -37,7 +39,15 @@ export const MOVES = {
   // --------------------------------------------------------------- on the way to the basket
   // start is how far into the clip he picks it up from d metres out. guard: how much of the contest counts. block: how easily it is
   // blocked, against others of its kind. knee: how high he drives it
-  layup: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : d > 2.6 ? .30 : .52, guard: .85 },
+  layup: { slot: 'finish', clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : d > 2.6 ? .30 : .52, guard: .85, odds: 2.4 },
+  // The rest of this slot use the captured run-up and take-off, with everything above the hips and the legs in the air drawn: see layups.js.
+  // aim: what it costs in accuracy, against a plain layup
+  roll: { slot: 'finish', clip: 'layup', rel: .97, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .82, block: .95, when: { d: [1.9, 6], speed: 1.7, fin: 55 }, odds: c => c.con < .35 ? 2.2 : .8, say: n => `Finger roll by ${n}` },
+  stretch: { slot: 'finish', clip: 'layup', rel: .99, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .80, block: .85, aim: .99, when: { d: [2.5, 6], speed: 2.6, jmp: 55 }, odds: c => (c.jmp - 40) / 22, say: n => `${n} stretches out and lays it in` },
+  scoop: { slot: 'finish', clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .70, block: .65, aim: .96, when: { d: [1.9, 5.4], speed: 1.7, con: .22, fin: 60 }, odds: c => 1 + 3 * c.con, say: n => `${n} scoops it in` },
+  reverse: { slot: 'finish', clip: 'layup', rel: 1.05, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .70, block: .60, aim: .96, when: { d: [1.7, 4.8], speed: 1.7, side: [.8, 1.75], fin: 60 }, odds: c => c.side > 1.1 ? 6 : 3, say: n => `Reverse layup by ${n}` },
+  clutch: { slot: 'finish', clip: 'layup', rel: 1.10, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .62, block: .60, aim: .93, when: { d: [2.3, 5.4], speed: 2, con: .32, fin: 68, jmp: 62 }, odds: c => 4 * c.con, say: n => `${n} hangs, and gets it to go` },
+  power: { slot: 'finish', clip: 'shot', rel: .66, land: .965, end: 1.2, air: [.40, .97, .34], rate: 1.12, start: () => .04, guard: .78, block: 1, when: { d: [0, 2.1], speed: [-9, 2.4] }, odds: c => c.big ? 6 : 2.4, say: n => `${n} goes up strong` },
   euro: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : .20, guard: .58, when: { d: [1.7, 5.4] }, say: n => `Euro step by ${n}` },
   float: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: () => .42, guard: .30, block: .4, knee: .55, when: { d: [2.5, 5.6] }, say: n => `Floater by ${n}` },
   // past a man who jumped at a fake in the post

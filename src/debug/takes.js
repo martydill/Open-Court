@@ -53,7 +53,9 @@ const SHOTS = [
 // --------------------------------------------------------------- layups
 const layup = (id, name, d, go, more = {}) => take('Layups', id, name, { ball: true, lead: 1, ...more }, S => { S.scores(); S.drive(more.speed || 4.6, d, more.x || 0); S.near(d, () => { S.G.shooting.layup(S.p, go(S)); S.halt(); }); S.lands(1); });
 const LAYUPS = [
-  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? -1 : 1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), layup('under', 'Up and under', 2.6, () => ({ k: 'under' }), { speed: 1.6 })
+  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? -1 : 1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), layup('under', 'Up and under', 2.6, () => ({ k: 'under' }), { speed: 1.6 }),
+  layup('roll', 'Finger roll', 3.6, () => ({ k: 'roll' })), layup('stretch', 'Stretched out, one hand high', 3.8, () => ({ k: 'stretch' }), { speed: 5.2 }), layup('scoop', 'Scoop round a blocker', 3.4, () => ({ k: 'scoop' })), layup('reverse', 'Reverse layup', 3, () => ({ k: 'reverse' }), { x: 2.4 }),
+  layup('clutch', 'Double clutch layup', 3.8, () => ({ k: 'clutch' })), layup('power', 'Power layup off two feet', 1.8, () => ({ k: 'power' }), { speed: 2 })
 ];
 // --------------------------------------------------------------- dunks: every one in the table
 const NAMES = { one: 'One hand', two: 'Two hands', reverse: 'Reverse, two hands', double: 'Double clutch', spin360: '360', cradle: 'Rock the cradle', reverse1: 'Reverse, one hand', between: 'Between the legs', glass: 'Off the backboard', alley: 'Alley-oop, one hand', alley2: 'Alley-oop, two hands', putback: 'Putback, one hand', putback2: 'Putback, two hands', statue: 'Statue of Liberty', mill360: '360 windmill', pump: 'Double clutch reverse', stand: 'Power dunk, standing' };
