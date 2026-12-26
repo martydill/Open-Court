@@ -44,9 +44,9 @@
 <section class="panel" id="shotp" hidden><div class="in"><div class="bar"><h2>Shot chart</h2><button id="shX" data-back>Done</button></div><div id="shL"></div></div></section>
 <section class="panel" id="boxp" hidden><div class="in"><div class="bar"><h2>Box score</h2><button id="bxX" data-back>Done</button></div><div id="bxL"></div></div></section>
 <section class="panel" id="ctlp" hidden><div class="in"><div class="bar"><h2>Controls</h2><button id="ctX" data-back>Back</button></div><div class="seg" id="ctD" data-tabs role="group" aria-label="Playing with"></div><div id="ctL"></div></div></section>
-<section class="panel" id="endp" hidden><div class="in"><h2 id="eT"></h2><div id="eS"></div><div id="eB"></div><button class="go" id="again">Play again</button><div class="seg"><button id="bx2">Box score</button><button id="sh2">Shot chart</button><button id="home">Menu</button></div></div></section>
-<div id="fps"></div>
-<div id="load"><h1>Loose Ball</h1><div class="track"><div id="bar"></div></div><p id="msg">Loading the players and arena</p></div>
+<section class="panel" id="endp" hidden><div class="in"><h2 id="eT" tabindex="-1"></h2><div id="eS"></div><div id="eB"></div><button class="go" id="again">Play again</button><div class="seg"><button id="bx2">Box score</button><button id="sh2">Shot chart</button><button id="home">Menu</button></div></div></section>
+<div id="fps"></div><p id="say" class="sr" role="status"></p>
+<div id="load"><h1>Loose Ball</h1><div class="track"><div id="bar"></div></div><p id="msg" role="status">Loading the players and arena</p></div>
 <script>
 // runs when the code can't be loaded at all, so nothing in src/ is there to say so
 function loadFailed() {

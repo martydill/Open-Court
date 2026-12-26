@@ -13,7 +13,6 @@ class Part extends Element {
   get childNodes() { return this.kids; } get childElementCount() { return this.kids.length; } scrollIntoView() { }
   showModal() { this.open = true; } close() { if (!this.open) return; this.open = false; this.onclose?.(); }
   click() { if (this.attrs.download) downloads.push({ name: this.attrs.download, blob: resolveObjectURL(this.attrs.href) }); this.onclick?.({ target: this }); }
-  getContext() { const g = this.context ||= new Proxy({}, { get: (o, k) => k in o ? o[k] : () => g }); return g; }
   get selectedIndex() { return this.kids.findIndex(o => o.selected); } set selectedIndex(n) { this.kids.forEach((o, i) => { o.selected = i === n; }); }
 }
 const below = e => (e.kids || []).filter(k => k instanceof Element).flatMap(k => [k, ...below(k)]);
@@ -25,7 +24,6 @@ export const words = e => typeof e === 'string' ? e : [e.textContent, ...e.kids.
 export const downloads = [], pictures = new Map(); // pictures: the browser's database of logos, and of leagues where a test has any
 document.createElement = t => new Part(t); document.querySelector = s => all(document.body, s)[0] || null;
 const soon = fn => { setTimeout(fn, 0); }, later = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => { const t = later(fn, ms, ...a); if (ms > 1000) t.unref(); return t; }; // a message that fades by itself doesn't keep the tests waiting
-globalThis.DOMMatrix = class { translate() { return this; } rotate() { return this; } scale() { return this; } };
 globalThis.requestAnimationFrame = fn => later(fn, 0);
 globalThis.Image = class { set src(v) { this.naturalWidth = this.naturalHeight = 64; soon(() => v.includes(btoa('bad')) ? this.onerror() : this.onload()); } };
 globalThis.FileReader = class { readAsDataURL(b) { b.arrayBuffer().then(a => { this.result = `data:${b.type};base64,${Buffer.from(a).toString('base64')}`; this.onload(); }); } };
