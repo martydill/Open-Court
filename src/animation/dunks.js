@@ -4,7 +4,8 @@
 // The palm must never point along the arm, or the hand flips over. Keep the ball where an arm can take it (test/joints.test.js): the hand is held to
 // what the wrist can do, so a path that asks for more leaves it sliding round the ball.
 // turn is [time, radians away from the dunking hand]: which way he faces, when it isn't the usual slight turn of the free shoulder to the rim.
-// lean is [time, radians forward]; legs is [time, thigh, knee]. spin: when he turns in the air, and how many half turns; an odd number
+// free is where the free hand goes, from when it leaves the ball: [time, out to its own side, up, forward], from the middle of the shoulders.
+// lean is [time, radians forward]; legs is [time, thigh, knee], for both legs, or the free side's and then the dunking side's. spin: when he turns in the air, and how many half turns; an odd number
 // leaves his back to the rim. stand: metres short of the rim he finishes. hang: how much less often he hangs on it
 export const DUNKS = {
   one: { rel: .93, say: n => `${n} throws it down`, ball: [[.58, .08, .10, .36, -40], [.73, .20, .50, .18, -20], [.84, .20, .66, -.02, -10]], lean: [[.55, 0], [.80, -.14], [.95, .20], [1.3, 0]], legs: [[.6, 0, 0], [.80, -.1, .75], [.98, .25, .45], [1.28, 0, 0]] },
@@ -29,23 +30,50 @@ export const DUNKS = {
   // a miss, met over the rim (see game/putbacks.js)
   putback: { rel: 1.0, lob: 1, t0: .3, meet: .86, hang: .7, sure: .94, say: n => `Putback dunk by ${n}`, ball: [[.86, .22, .54, .16, -20], [.91, .20, .60, .02, -10]], lean: [[.55, 0], [.82, -.20], [1.0, .28], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.2, 1.1], [1.0, .4, .55], [1.28, 0, 0]] },
   putback2: { rel: 1.0, lob: 1, t0: .3, meet: .86, two: 1, hang: .7, sure: .96, say: n => `${n} slams home the miss`, ball: [[.86, 0, .54, .18, -20], [.91, 0, .60, -.02, -10]], lean: [[.55, 0], [.82, -.24], [1.0, .30], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.15, 1.0], [1.0, .45, .55], [1.28, 0, 0]] },
+  // taken back behind his head first, or with both hands and a knee up over whoever is there
+  putback3: { rel: 1.04, lob: 1, t0: .3, meet: .84, hang: .7, sure: .93, say: n => `Putback tomahawk by ${n}`, ball: [[.84, .24, .55, .20, -20], [.89, .20, .53, .02, -10], [.95, .18, .46, -.13, -5]], lean: [[.55, 0], [.84, -.18], [.95, -.38], [1.04, .34], [1.36, 0]], legs: [[.6, 0, 0], [.86, -.30, 1.25], [1.04, .50, .55], [1.29, 0, 0]] },
+  putback4: { rel: 1.0, lob: 1, t0: .3, meet: .86, two: 1, hang: .7, sure: .96, say: n => `${n} goes over the top for the miss`, ball: [[.86, 0, .56, .18, -20], [.91, 0, .62, -.02, -10]], lean: [[.55, 0], [.82, -.18], [1.0, .26], [1.34, 0]], legs: [[.56, 0, 0, 0, 0], [.78, -.12, .40, 1.30, 1.40], [.98, -.02, .35, 1.20, 1.30], [1.14, .10, .25, .55, .70], [1.30, 0, 0, 0, 0]] },
   // arm straight up behind his head and held there
   statue: { rel: 1.02, hang: .7, say: n => `${n}, Statue of Liberty`, ball: [[.52, .10, .04, .36, -10], [.66, .28, .44, .12, -10], [.76, .24, .66, -.14, -10], [.90, .22, .69, -.12, -10]], lean: [[.5, 0], [.70, -.12], [.90, -.26], [1.02, .32], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.25, 1.15], [1.03, .45, .55], [1.28, 0, 0]] },
   // all the way round with the arm going the other way
   mill360: { rel: 1.02, spin: [.50, .97, 2], hang: .3, say: n => `${n} with a 360 windmill`, ball: [[.46, .20, -.29, .30, -79], [.58, .40, -.56, -.03, -205], [.69, .35, -.32, -.50, -175], [.80, .34, .24, -.60, -246], [.92, .16, .76, -.09, -382]], lean: [[.42, .08], [.70, 0], [.88, -.20], [1.02, .28], [1.34, 0]], legs: [[.6, 0, 0], [.82, .25, 1.05], [1.03, .35, .50], [1.28, 0, 0]] },
   // up, down again as he turns, and back over his head
   pump: { rel: 1.02, two: 1, stand: .56, spin: [.56, .94, 1], hang: .4, say: n => `${n} double-clutches it in reverse`, ball: [[.54, 0, .16, .36, -20], [.66, 0, .46, .26, -20], [.78, 0, -.14, .42, -40], [.87, 0, .30, .42, -60], [.95, 0, .60, .10, -90]], lean: [[.55, 0], [.68, -.10], [.80, .26], [.97, -.40], [1.14, -.20], [1.34, 0]], legs: [[.6, 0, 0], [.80, .90, 1.45], [.98, .15, .70], [1.28, 0, 0]] },
+  // one knee driven up at whoever is in the way, and both hands over the top of him
+  knee: { rel: .95, two: 1, say: n => `${n} goes over the top`, ball: [[.56, 0, .12, .36, -30], [.70, 0, .52, .22, -20], [.84, 0, .66, .02, -10]], lean: [[.55, 0], [.80, -.16], [.96, .22], [1.3, 0]], legs: [[.56, 0, 0, 0, 0], [.76, -.12, .35, 1.35, 1.45], [.94, -.02, .35, 1.25, 1.35], [1.12, .10, .25, .55, .70], [1.30, 0, 0, 0, 0]] },
+  // bent back like a bow, the ball behind his head and his heels behind him
+  arch: { rel: 1.0, two: 1, say: n => `${n} brings it from way back`, ball: [[.56, 0, .08, .36, -20], [.69, 0, .50, .18, -10], [.81, 0, .47, -.17, 0], [.89, 0, .50, -.19, 0]], lean: [[.5, 0], [.68, -.16], [.86, -.46], [1.0, .38], [1.18, .14], [1.36, 0]], legs: [[.58, 0, 0], [.84, -.38, 1.45], [1.0, .55, .60], [1.28, 0, 0]] },
+  // held out wide, away from everybody, and swung over
+  side: { rel: .98, say: n => `${n} swings it over`, turn: [[.52, .10], [.78, -.42], [.98, .30], [1.12, .30], [1.36, 0]], ball: [[.54, .10, .02, .36, -20], [.68, .50, .06, .24, 10], [.78, .76, .16, .06, 20], [.86, .68, .42, 0, 5], [.92, .42, .66, 0, -5]], free: [[.60, .20, .30, .40], [.78, .22, .56, .30], [.98, .40, .20, .35], [1.2, .40, -.30, .20]], lean: [[.52, 0], [.78, -.10], [.98, .26], [1.3, 0]], legs: [[.58, 0, 0, 0, 0], [.80, -.05, .30, .75, 1.05], [.98, .20, .40, .45, .60], [1.28, 0, 0, 0, 0]] },
+  // from a long way out, one leg reaching ahead and the other trailing, the ball up there all the way
+  fly: { rel: 1.02, hang: .7, say: n => `${n} takes flight`, ball: [[.52, .08, .04, .37, -30], [.66, .22, .54, .26, -20], [.78, .25, .70, .10, -10], [.93, .24, .71, .06, -10]], free: [[.58, .34, .02, .32], [.76, .86, -.10, .02], [.94, .92, -.20, .04], [1.1, .66, -.40, .12]], lean: [[.5, 0], [.76, .12], [.92, .06], [1.03, .30], [1.34, 0]], legs: [[.56, 0, 0, 0, 0], [.76, -.42, .45, 1.05, .40], [.92, -.42, .50, 1.05, .35], [1.08, .10, .45, .55, .45], [1.30, 0, 0, 0, 0]] },
+  // both hands on it all the way round: down, out to the side and over
+  mill2: { rel: 1.02, two: 1, hang: .4, gather: .40, say: n => `Two-handed windmill by ${n}`, turn: [[.46, 0], [.70, -.62], [.80, -.60], [.92, -.15], [1.02, 0], [1.36, 0]], ball: [[.46, 0, -.26, .37, -30], [.58, .14, -.42, .33, -40], [.70, .34, -.22, .36, -10], [.79, .37, .20, .33, 0], [.87, .24, .54, .22, -10], [.94, .06, .65, .04, -10]], lean: [[.42, .10], [.62, .20], [.84, -.20], [1.02, .30], [1.34, 0]], legs: [[.6, 0, 0], [.82, .15, 1.10], [1.02, .40, .50], [1.28, 0, 0]] },
+  // a lob met and taken back behind his head, or put down behind him
+  alley3: { rel: 1.02, lob: 1, t0: .16, meet: .80, hang: .7, sure: .92, say: (n, from) => from ? `Alley-oop tomahawk! ${from} to ${n}` : `Alley-oop tomahawk by ${n}`, ball: [[.80, .24, .56, .22, -20], [.86, .20, .52, .02, -10], [.92, .18, .46, -.13, -5]], lean: [[.55, 0], [.82, -.18], [.92, -.38], [1.02, .34], [1.34, 0]], legs: [[.6, 0, 0], [.84, -.30, 1.25], [1.02, .50, .55], [1.28, 0, 0]] },
+  alleyrev: { rel: 1.02, lob: 1, t0: .16, meet: .80, two: 1, stand: .56, spin: [.70, .98, 1], hang: .4, sure: .92, say: (n, from) => from ? `Reverse alley-oop! ${from} to ${n}` : `Reverse alley-oop by ${n}`, ball: [[.80, 0, .50, .24, -30], [.92, 0, .60, .06, -90]], lean: [[.55, 0], [.82, -.10], [1.02, -.40], [1.16, -.20], [1.34, 0]], legs: [[.6, 0, 0], [.84, .35, 1.05], [1.02, .10, .60], [1.28, 0, 0]] },
+  stand1: { base: 'shot', rel: .70, t0: .04, air: .66, off: .41, land: .965, end: 1.2, arc: [.40, .99], say: n => `${n} puts it down with one hand`, ball: [[.06, .06, -.26, .36, -65], [.30, .08, -.18, .38, -65], [.45, .18, .38, .30, -30], [.58, .21, .64, .02, -10]], free: [[.34, .30, .04, .40], [.50, .66, .06, .30], [.70, .70, -.14, .22], [.95, .50, -.38, .08]], lean: [[0, 0], [.25, .16], [.56, -.14], [.71, .26], [.95, 0]], legs: [[.4, 0, 0, 0, 0], [.58, -.05, .55, .45, .95], [.74, .20, .40, .40, .50], [.93, 0, 0, 0, 0]] },
+  standrev: { base: 'shot', rel: .72, two: 1, t0: .04, air: .66, off: .41, land: .965, end: 1.2, arc: [.40, .99], stand: .50, spin: [.30, .64, 1], say: n => `${n}, in reverse`, ball: [[.06, 0, -.28, .36, 0], [.28, 0, -.20, .38, 0], [.44, 0, .36, .34, -30], [.60, 0, .60, .06, -90]], lean: [[0, 0], [.22, .14], [.52, -.10], [.72, -.38], [.86, -.18], [1.0, 0]], legs: [[.38, 0, 0], [.56, .30, .90], [.74, .10, .55], [.93, 0, 0]] },
   stand: { base: 'shot', rel: .70, two: 1, t0: .04, air: .66, off: .41, land: .965, end: 1.2, arc: [.40, .99], say: n => `${n} with the power dunk`, ball: [[.06, 0, -.28, .36, 0], [.30, 0, -.20, .38, 0], [.45, 0, .40, .32, -10], [.58, 0, .58, -.02, -10]], lean: [[0, 0], [.25, .16], [.56, -.20], [.71, .28], [.95, 0]], legs: [[.4, 0, 0], [.58, -.05, .80], [.74, .35, .45], [.93, 0, 0]] }
 };
+// What his legs do while he hangs on the rim: thigh and knee, the free side's and then the dunking side's.
+// still: as he came. tuck: heels up under him. swing: both legs up in front. kick: one leg thrown up. bow: arched, with his feet behind him
+export const HANGS = { still: [.15, .30, .15, .30], tuck: [.35, 1.55, .25, 1.45], swing: [1.25, .75, 1.15, .65], kick: [.10, .55, 1.65, .60], bow: [-.38, .95, -.30, .70] };
 // smooth curve through keys, component i
 export function curve(K, t, i) { const n = K.length; if (t <= K[0][0]) return K[0][i]; if (t >= K[n - 1][0]) return K[n - 1][i]; let k = 0; while (t > K[k + 1][0]) k++; const a = K[k], b = K[k + 1], h = b[0] - a[0], u = (t - a[0]) / h, tan = j => j <= 0 || j >= n - 1 ? 0 : (K[j + 1][i] - K[j - 1][i]) / (K[j + 1][0] - K[j - 1][0]), m0 = tan(k) * h, m1 = tan(k + 1) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[i] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[i] + (u3 - u2) * m1; }
 // which dunk fits: free = metres to the nearest defender, d = distance out, big = post player, jmp = how well he jumps, side = radians
-// off straight on. Lobs are not chosen here.
-const LONG = ['windmill', 'cradle', 'spin360', 'between', 'mill360', 'statue'], BACK = ['reverse', 'reverse1', 'pump'], LEAP = { spin360: 75, between: 78, mill360: 84 };
+// off straight on. Lobs are chosen by chooseLob.
+const LONG = ['windmill', 'cradle', 'spin360', 'between', 'mill360', 'statue', 'fly', 'mill2'], BACK = ['reverse', 'reverse1', 'pump'], LEAP = { spin360: 75, between: 78, mill360: 84, fly: 72, stand1: 70, standrev: 74 };
+const draw = (r, w) => { let t = 0; for (const k in w) t += w[k]; let x = r() * t; for (const k in w) if ((x -= w[k]) <= 0) return k; };
 export function chooseDunk(r, { free, d, big, stand, last, jmp = 99, side = 0 }) {
-  if (stand) return 'stand';
-  const w = free < 1.35 ? { two: 4, one: 3, double: 2 } : free < 2.1 ? { one: 3, two: 3, tomahawk: 2.4, double: 2.2, reverse: .6, reverse1: .6, pump: .5 } : { tomahawk: 3, windmill: 3, cradle: 2.2, statue: 2, reverse: 1.8, reverse1: 1.8, spin360: 1.8, between: 1.8, pump: 1.6, double: 1.6, two: 1.4, mill360: 1.2, one: .8 };
+  const w = stand ? { stand: free < 1.35 ? 5 : 2.6, stand1: free < 1.35 ? 1 : 2, standrev: free < 1.35 || d < .8 ? 0 : 1.2 }
+    : free < 1.35 ? { two: 3.4, one: 2.8, knee: 2.6, double: 2, side: 1.2 } : free < 2.1 ? { one: 2.6, two: 2.4, tomahawk: 2.4, double: 2, knee: 1.8, side: 1.8, arch: 1.8, reverse: .6, reverse1: .6, pump: .5 }
+    : { tomahawk: 2.6, windmill: 2.6, fly: 2.4, cradle: 2, arch: 2, statue: 1.8, mill2: 1.8, reverse: 1.7, reverse1: 1.7, spin360: 1.7, between: 1.6, pump: 1.5, double: 1.4, side: 1.2, two: 1.1, mill360: 1.1, one: .7 };
   const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; for (const n in LEAP) if (jmp < LEAP[n]) delete w[n]; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double']) delete w[n];
   if (free > 3.5 && d > 3.2 && d < 4.4 && side < .9) w.glass = 1.6; // nobody near him: time to throw it off the backboard
-  if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([last], .08); let t = 0; for (const k in w) t += w[k]; let x = r() * t; for (const k in w) if ((x -= w[k]) <= 0) return k; return 'two';
+  if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([last], .08); return draw(r, w) || (stand ? 'stand' : 'two');
 }
+// what he does with a teammate's lob. free: metres to the nearest defender
+export const chooseLob = (r, { big, free, jmp = 99 }) => draw(r, { alley: big ? 1.6 : 3, alley2: big ? 4 : 1.4, alley3: free > 1.2 && jmp > 72 ? 1.6 : 0, alleyrev: free > 1.6 && jmp > 74 ? 1.1 : 0 });
+// and with a miss he meets over the rim
+export const choosePutback = (r, { big, free, jmp = 99 }) => draw(r, { putback: big ? 1.4 : 3, putback2: big ? 3.4 : 1, putback3: free > .9 && jmp > 70 ? 1.6 : 0, putback4: big ? 2 : 1.2 });

@@ -16,14 +16,14 @@ describe('who can be thrown a lob', () => {
   test('not while play is stopped', () => { const { G, p, q } = run(); G.phase = 'inb'; assert.ok(!G.lobs.open(p, q)); });
 });
 describe('an alley-oop', () => {
-  for (const style of ['alley', 'alley2']) test(`${style}: the ball flies to his hands, he dunks it and the passer gets the assist`, () => {
+  for (const [style, roll] of [['alley', .1], ['alley2', .5], ['alley3', .73], ['alleyrev', .97]]) test(`${style}: the ball flies to his hands, he dunks it and the passer gets the assist`, () => {
     for (const x of [-2.4, 0, 2.4]) for (const left of [false, true]) {
-      const r = run({}, { x, px: x > 0 ? -3.4 : 3.4 }), { G, p, q } = r; G.shooting.handed = () => left; q.role = style === 'alley2' ? 4 : 1; G.acting.r = () => .1; G.passing.thrown(p, q); const a = lob(r); assert.equal(a.style, style); let was = null;
+      const r = run({}, { x, px: x > 0 ? -3.4 : 3.4 }), { G, p, q } = r; G.shooting.handed = () => left; q.role = style === 'alley2' ? 4 : 1; G.acting.r = () => roll; G.passing.thrown(p, q); const a = lob(r); assert.equal(a.style, style); let was = null;
       until(G, () => a.done, 3, () => {
         const b = G.ball, at = [b.x, b.y, b.z]; if (was) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < 14 * DT, `the ball jumps at ${a.t.toFixed(2)}`); was = at; if (b.own !== q || a.done) return; assert.ok(b.y > 2.6, 'he takes it up high');
         const gap = Math.hypot(...q.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]).map((v, i) => v - at[i])); assert.ok(gap < .30, `hand ${gap.toFixed(2)} m from the ball at ${a.t.toFixed(2)}`);
       });
-      until(G, G => G.phase === 'made', 2); assert.deepEqual(G.score, [2, 0]); assert.equal(p.st.ast, 1); assert.equal(q.st.pts, 2); assert.match(G.msg.txt, /^Alley-oop!/); assert.ok(G.msg.txt.includes(p.name) && G.msg.txt.includes(q.name));
+      until(G, G => G.phase === 'made', 2); assert.deepEqual(G.score, [2, 0]); assert.equal(p.st.ast, 1); assert.equal(q.st.pts, 2); assert.match(G.msg.txt, /^(Alley-oop!|Alley-oop tomahawk!|Reverse alley-oop!)/); assert.ok(G.msg.txt.includes(p.name) && G.msg.txt.includes(q.name));
     }
   });
   test('the pass button throws one, and then the user is the man in the air and can hang on the rim', () => {
