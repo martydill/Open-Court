@@ -1,12 +1,13 @@
 // The three lamps: a warm key, a cool one from behind, and a fill.
 import * as THREE from 'three';
 import { lin } from '../game/league.js';
+const WIDE = 9.5; // metres from the middle to the edge of the area with shadows
 const SOFT = .035; // metres a shadow's edge spreads for each metre between a thing and its shadow
 const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.userData.o = new THREE.Vector3(x, y, z); return l; };
 export class Lights {
   constructor(scene, phone) {
-    this.key = lamp(0xfff1e0, 4.6, 5, 14, -3.7); this.back = lamp(0xdcebff, 5.2, -5, 13.6, 3.7); this.fill = lamp(0xeaf2ff, 1.7, -5, 9, -10); this.all = [this.key, this.back, this.fill]; this.odd = 0; // odd: which lamp's shadows are drawn when they take turns
-    for (const l of [this.key, this.back]) { l.castShadow = true; const m = phone ? 1536 : 2048, c = l.shadow.camera; l.shadow.mapSize.set(m, m); c.left = c.bottom = -9.5; c.right = c.top = 9.5; c.near = 1; c.far = 34; l.shadow.bias = -.0006; l.shadow.normalBias = .028; l.shadow.radius = SOFT * (c.far - c.near) / (c.right - c.left); }
+    this.key = lamp(0xfff1e0, 4.6, 5, 14, -3.7); this.back = lamp(0xdcebff, 5.2, -5, 13.6, 3.7); this.fill = lamp(0xeaf2ff, 1.7, -5, 9, -10); this.all = [this.key, this.back, this.fill]; this.odd = 0; this.fine = false; // fine: shadows for a close-up. odd: which lamp's shadows are drawn when they take turns
+    for (const l of [this.key, this.back]) { l.castShadow = true; const m = phone ? 1536 : 2048, c = l.shadow.camera; l.shadow.mapSize.set(m, m); c.left = c.bottom = -WIDE; c.right = c.top = WIDE; c.near = 1; c.far = 34; l.shadow.bias = -.0006; l.shadow.normalBias = .028; l.shadow.radius = SOFT * (c.far - c.near) / (c.right - c.left); }
     for (const l of this.all) scene.add(l, l.target); this.keyC = new THREE.Color(); this.backC = new THREE.Color();
   }
   // take on the home club's arena light
@@ -17,5 +18,10 @@ export class Lights {
   rim(k) { const { r, g, b } = this.backC; return [r, g, b].map(x => x * k); }
   // shadows are only drawn near what the camera looks at
   aim(x, z) { for (const l of this.all) { l.target.position.set(x, .9, z); l.position.copy(l.target.position).add(l.userData.o); l.target.updateMatrixWorld(); } }
+  // size: how far off the camera's subject is, in metres, through an ordinary lens. Two limits, so that it doesn't flicker between them.
+  focus(size) {
+    const fine = size < (this.fine ? 2.6 : 1.9); if (fine === this.fine) return; this.fine = fine; const w = fine ? 4 : WIDE;
+    for (const l of [this.key, this.back]) { const c = l.shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); l.shadow.normalBias = fine ? .010 : .028; l.shadow.bias = fine ? -.0003 : -.0006; l.shadow.radius = SOFT * (c.far - c.near) / (2 * w); }
+  }
   takeTurns(on) { this.odd ^= 1; [this.key, this.back].forEach((l, k) => { l.shadow.autoUpdate = !on || this.odd === k; }); }
 }
