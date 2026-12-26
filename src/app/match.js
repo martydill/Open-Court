@@ -12,13 +12,12 @@ const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'ma
 export class Match {
   constructor(app) {
     this.app = app; this.busy = false; this.opts = loadOptions(TEST); // busy: a match-up is loading
-    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), sub: (p, pl) => this.substitute(p, pl), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app);
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app);
   }
   roster(t) { const c = this.app.teams[t]; return c.league ? c.roster : this.menus.roster(c); }
   // the first n men of each club: their faces
   heads(n) { return new Set([0, 1].flatMap(t => this.roster(t).slice(0, n).map(p => p.look.head))); }
   show(panel) { for (const p of PANELS) $(p).hidden = p !== panel; $('hud').hidden = NO_HUD.includes(panel); }
-  substitute(p, pl) { const { G, squad } = this.app; if (!G.bench.bring(p, pl)) return; G.ev = G.ev.filter(e => e.n !== 'sub'); squad.dressSoon(p.id); }
   // names and colours of the two clubs around the score
   nameBars() { ['bh', 'bv'].forEach((id, i) => paint($(id), this.app.teams[i].col[0])); ['nA', 'nB'].forEach((id, i) => { $(id).textContent = this.app.teams[i].abbr; }); buttons('who').forEach((b, i) => { b.textContent = this.roster(0)[i].name; }); }
   // --------------------------------------------------------------- loading

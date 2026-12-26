@@ -8,22 +8,32 @@ export class Bench {
     this.played = 0; this.since = {}; // seconds of play so far, and when each man last came on or off
     this.time = {}; // seconds each man has been on the floor, by the clock
     this.out = new Set(); // keys of men who take no further part: hurt, or fouled out
+    this.asked = new Map(); // the changes the user wants at the next stoppage: the key of the man who comes off, and who comes on for him
   }
   line(pl) { return this.box[pl.key] || (this.box[pl.key] = { pl, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, tov: 0, pf: 0 }); }
   on(pl) { return this.G.p.find(p => p.key === pl.key); }
   energy(pl) { const p = this.on(pl); return p ? p.en : this.fuel[pl.key] ? this.fuel[pl.key].en : 1; }
   bring(p, pl) { if (p.key === pl.key || this.on(pl) || this.out.has(pl.key)) return false; this.fuel[p.key] = { en: p.en, cap: p.cap }; this.since[p.key] = this.since[pl.key] = this.played; p.become(pl, this.fuel[pl.key] || { en: 1, cap: 1 }); p.st = this.line(pl); this.G.emit('sub', { i: p.id }); return true; }
   tick(s) { for (const p of this.G.p) this.time[p.key] = (this.time[p.key] || 0) + s; }
+  // the user wants `pl` on for `p`. It waits for a stoppage, so that a shot in the air, a pass or a foul still belongs to whoever it was
+  ask(p, pl) { if (p.key === pl.key || this.on(pl) || this.out.has(pl.key)) return false; this.forget(pl); this.asked.set(p.key, pl); return true; }
+  // never mind the change he is part of, whether he comes on or off
+  forget(pl) { for (const [k, q] of this.asked) if (k === pl.key || q === pl) this.asked.delete(k); }
+  // the user's changes, now that play has stopped. Whoever is about to shoot free throws stays on and is changed at the next one, unless he can't go on. Says who came and went
+  carryOut(shooter) {
+    const moved = new Set(); for (const [k, pl] of [...this.asked]) { const p = this.G.p.find(q => q.key === k); if (p && p === shooter && !this.out.has(k)) continue; this.asked.delete(k); if (p && this.bring(p, pl)) moved.add(k).add(pl.key); } return moved;
+  }
   // how long he has been on, or off, as a share of the game
   spell(pl) { return (this.played - (this.since[pl.key] || 0)) / this.G.o.len; }
   rest(dt) { if (this.G.phase === 'live') this.played += dt; for (const k in this.fuel) { const f = this.fuel[k]; if (!this.G.p.some(p => p.key === k)) { f.cap = Math.min(1, f.cap + dt * .012); f.en = Math.min(f.cap, f.en + dt * .035); } } }
   // a break between quarters, or halftime. e0 remembers how tired each man came off, for rotate.
   recover(half) { for (const p of this.G.p) { p.e0 = p.en; p.breathe(half ? .26 : .12, half ? .18 : .07); } for (const k in this.fuel) { const f = this.fuel[k]; f.cap = Math.min(1, f.cap + .3); f.en = Math.min(f.cap, f.en + .5); } }
   // who sits and who comes back at a stoppage; at a break the whole five is reconsidered
-  rotate(brk) { const G = this.G; this.helpOff(); if (!G.o.solo) for (const t of [0, 1]) if (t === 1 || !G.o.user || G.o.auto) this.rotateTeam(t, brk); }
+  rotate(brk) { const G = this.G, moved = this.carryOut(); this.helpOff(); if (!G.o.solo) for (const t of [0, 1]) if (t === 1 || !G.o.user || G.o.auto) this.rotateTeam(t, brk, moved); }
   // whoever is out leaves the floor at the first stoppage, if there is anybody to take his place
   helpOff() { if (this.out.size) for (const p of this.G.p) if (this.out.has(p.key)) { const sub = this.reserve(p.team, p) || this.pool[p.team].find(q => !this.on(q) && !this.out.has(q.key)); if (sub) this.bring(p, sub); } }
-  rotateTeam(t, brk) { for (const [p, pl] of this.changes(t, brk)) this.bring(p, pl); }
+  // moved: men the user has just changed, whom the coach leaves alone this time
+  rotateTeam(t, brk, moved) { for (const [p, pl] of this.changes(t, brk)) if (!moved.has(p.key) && !moved.has(pl.key)) this.bring(p, pl); }
   // who would sit down if the ball were dead now, and who would come on for him: [[player, reserve], ...]
   changes(t, brk) {
     const { G } = this, start = this.starters[t], left = G.clock / G.o.len, [stay, sit] = [SPELL, REST].map((v, i) => Math.max(v, LEAST[i] / G.o.len)), back = brk && G.per === 3 || G.per > G.quarters || G.clock < Math.max(30, G.o.len * CLOSE), team = G.team(t), l = [], sits = pl => l.some(([p]) => p.key === pl.key) || !this.on(pl) && !l.some(c => c[1].key === pl.key); // back: the starters return for the second half, to finish the game and for overtime; sits: once those already on the list have changed places
@@ -34,8 +44,11 @@ export class Bench {
     for (const p of tired) { const sub = this.reserve(t, p, q => sits(q) && !this.on(q)); if (n > 0 && sub && this.energy(sub) > (due(p) ? .7 : p.en + .02)) { n--; l.push([p, sub]); } }
     return l;
   }
-  // those who will come on at the next stoppage, as far as anybody can tell: for whoever is out, and the coach's changes. The user makes his own unless he has left them to the coach
-  due(t) { const { G } = this; if (G.o.solo || G.over) return []; const l = G.team(t).filter(p => this.out.has(p.key)).map(p => this.reserve(t, p)).filter(Boolean); return l.length ? l : t === 1 || !G.o.user || G.o.auto ? this.changes(t, !!G.brk).map(c => c[1]) : []; }
+  // those who will come on at the next stoppage, as far as anybody can tell: the user's changes, for whoever is out, and the coach's changes. The user makes his own unless he has left them to the coach
+  due(t) {
+    const { G } = this; if (G.o.solo || G.over) return []; const mine = t ? [] : [...this.asked.values()], free = p => t === 1 || !this.asked.has(p.key), sits = q => !this.on(q) && !mine.includes(q), l = G.team(t).filter(p => this.out.has(p.key) && free(p)).map(p => this.reserve(t, p, sits)).filter(Boolean);
+    return [...mine, ...(l.length ? l : t === 1 || !G.o.user || G.o.auto ? this.changes(t, !!G.brk).filter(c => free(c[0]) && !mine.includes(c[1])).map(c => c[1]) : [])];
+  }
   // the man on the bench who would replace him: the same position if there is one
   reserve(t, p, sits = q => !this.on(q)) { const l = this.pool[t].filter(q => sits(q) && !this.out.has(q.key) && !this.starters[t].includes(q)); return l.find(q => q.pos === p.pl.pos) || l[p.role % 5]; }
 }

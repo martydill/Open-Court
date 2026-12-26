@@ -52,6 +52,8 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 
 **Timeouts** stop the clock, let everybody catch his breath and give you time to change things. Press T, View or Back on a gamepad, or go through Coaching on the pause screen. You need the ball, or a stoppage. Each team has one in a one-minute game, two in three minutes, three in five and seven in 48; overtime brings new ones. The marks under the score show how many are left. Near the end of the game, a timeout in your own half moves the ball up into the front court.
 
+**Substitutions** are on the pause screen and under Coaching. A change is made at the next stoppage, and a timeout is one; until then the list shows who is coming on and who is coming off, and you can call it off. Whoever is about to shoot free throws takes them first and is changed at the stoppage after that. With Auto subs on, the coach makes changes as well.
+
 **Coaching** is open at any time, from the pause screen or in a timeout:
 
 - **Pace**: push the ball, or slow down and wait for a better shot.

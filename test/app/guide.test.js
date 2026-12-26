@@ -19,7 +19,7 @@ function program(mode = 'play') {
 describe('the bindings', () => {
   test('no key or gamepad button does two things', () => { for (const map of [KEYS, PAD]) { const l = Object.values(map).flat(); assert.equal(new Set(l).size, l.length); } });
   test('every key does what it is listed for', () => {
-    for (const n of [...PLAY, 'camera', 'timeout', 'pause']) for (const code of KEYS[n]) { const { log, key, up } = program(); key(code); key(code, { repeat: true }); assert.equal(log[0], n, code); if (n !== 'pause') assert.equal(log.length, 1, `${code} held down`); up(code); if (PLAY.includes(n)) assert.equal(log[1], '-' + n); }
+    for (const n of [...PLAY, 'camera', 'timeout', 'pause']) for (const code of KEYS[n]) { const { log, key, up } = program(); key(code); key(code, { repeat: true }); assert.equal(log[0], n, code); assert.equal(log.length, 1, `${code} held down`); up(code); if (PLAY.includes(n)) assert.equal(log[1], '-' + n); }
     const push = (...codes) => { const { app, key } = program(); codes.forEach(c => key(c)); app.input.read(); const { x, z, sprint } = app.G.controls.stick; return [x, z, sprint].map(v => Math.round(v) + 0).join(); };
     for (const i of [0, 1]) { assert.equal(push(KEYS.up[i]), '0,-1,0'); assert.equal(push(KEYS.down[i]), '0,1,0'); assert.equal(push(KEYS.right[i]), '1,0,0'); assert.equal(push(KEYS.left[i]), '-1,0,0'); assert.equal(push(KEYS.up[i], KEYS.sprint[i]), '0,-1,1'); }
   });

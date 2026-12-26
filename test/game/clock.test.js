@@ -15,7 +15,13 @@ describe('game clock', () => {
 });
 
 describe('shot clock', () => {
-  test('runs only while somebody has the ball', () => { const G = held(); G.step(DT); assert.ok(G.sc < 24); const H = empty(); H.step(DT); assert.equal(H.sc, 24); });
+  test('runs on while a pass is in the air', () => { const G = held(); put(G.p[1], 6, 0); G.passing.pass(G.p[0], G.p[1]); until(G, () => G.ball.st === 'pass', 1); const { sc, clock } = G; run(G, .2); assert.equal(G.ball.st, 'pass'); assert.ok(Math.abs(sc - G.sc - .2) < 1e-9); assert.ok(Math.abs(sc - G.sc - (clock - G.clock)) < 1e-9, 'as fast as the game clock'); });
+  test('passing the ball round is no way to keep it for longer', () => { const G = held(), p = G.p[0], q = put(G.p[1], 6, 0); G.sc = 3; G.movement.step = a => { if (a.act) G.movement.action(a, DT); }; until(G, () => { if (G.ball.own && !G.ball.own.act) G.passing.pass(G.ball.own, G.ball.own === p ? q : p); return G.phase === 'dead'; }, 3.1); assert.equal(G.msg.txt, 'Shot clock violation'); assert.equal(G.next.t, 1); });
+  test('a pass in the air when it runs out is dropped, and nobody picks it off', () => {
+    const G = held(); put(G.p[1], 6, 0); put(G.p[5], 3, 0); G.rnd = () => 0; G.passing.pass(G.p[0], G.p[1]); until(G, () => G.ball.st === 'pass', 1); G.sc = DT / 2; G.step(DT); assert.equal(G.msg.txt, 'Shot clock violation');
+    run(G, 1); assert.equal(G.phase, 'dead'); assert.equal(G.ball.own, null); assert.equal(G.p[5].st.stl, 0); assert.equal(events(G, 'steal').length, 0); until(G, () => G.phase === 'inb', 2); assert.equal(G.poss, 1);
+  });
+  test('stands still while nobody has the ball', () => { const G = held(); G.step(DT); assert.ok(G.sc < 24); const H = empty(); H.step(DT); assert.equal(H.sc, 24); });
   test('ticks once with five seconds left', () => { const G = held(); G.sc = 5 + DT / 2; G.step(DT); G.step(DT); assert.equal(events(G, 'tick').length, 1); });
   test('running out hands the ball to the other team', () => {
     const G = held(); G.sc = DT / 2; G.step(DT); assert.equal(G.phase, 'dead'); assert.equal(G.msg.txt, 'Shot clock violation'); assert.ok(names(G).includes('whistle'));
