@@ -6,6 +6,8 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 
 **Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
 
+**Sound**, on the main menu and the pause screen, has a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. The practice gym has no crowd.
+
 **Controls**, on the main menu and the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
 
 | | Keyboard | Gamepad |

@@ -133,7 +133,7 @@ export class Game {
   }
   runClocks(dt) {
     const b = this.ball, was = this.toGo; if (this.phase === 'live' && !(b.shot && b.shot.ft)) { const c = this.clock; this.clock = Math.max(this.after, c - dt); this.bench.tick(c - this.clock); } if (was > 0 && this.toGo <= 0) this.emit('buzzer');
-    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) { this.log.write(this.poss, 'Shot clock violation'); this.dead('Shot clock violation', 1 - this.poss); } }
+    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) { this.log.write(this.poss, 'Shot clock violation'); this.dead('Shot clock violation', 1 - this.poss); this.emit('horn'); } }
     if (this.toGo <= 0 && !(b.shot && b.st === 'free' && b.t < 3 && b.y > .3 && !b.shot.done) && b.st !== 'act') this.finish();
   }
   // the stoppage is over: free throws, or substitutions and a throw-in

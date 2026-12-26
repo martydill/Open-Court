@@ -55,5 +55,5 @@ export class Hud {
     const e = $('meter'), on = vis && M && (M.res || M.t > .05); e.hidden = !on; if (!on) return; if (M.p) this.shown.shooter = M.p; const h = (this.shown.shooter || c).rig.bone('Head', [0, 0, 0]), [x, y] = this.app.stage.project(...h); e.style.transform = `translate(${clamp(x + 34, 10, innerWidth - 40)}px,${clamp(y - 30, 60, innerHeight - 200)}px)`;
     $('mf').style.transform = `scaleY(${clamp((M.res ? M.val : M.v) / 1.2, 0, 1)})`; if (M.w) { $('mg').style.bottom = (1 - M.w) / 1.2 * 100 + '%'; $('mg').style.height = M.w * 2 / 1.2 * 100 + '%'; } e.className = M.res ? NAMES[M.good] : '';
   }
-  verdict(M) { const e = $('fb'), res = M && M.res || null; if (!this.changed('verdict', res)) return; if (!res) { e.className = ''; return; } e.textContent = res; e.className = 'on ' + NAMES[M.good]; if (M.good === 2) { hit('green'); if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) { } } }
+  verdict(M) { const e = $('fb'), res = M && M.res || null; if (!this.changed('verdict', res)) return; if (!res) { e.className = ''; return; } e.textContent = res; e.className = 'on ' + NAMES[M.good]; if (M.good === 2) { hit('chime'); if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) { } } }
 }

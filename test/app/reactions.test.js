@@ -3,6 +3,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, clearPage } from '../page.js';
 import { game } from '../helpers.js';
+import { CT } from '../../src/game/court.js';
+import { Mixer } from '../../src/sound/mixer.js';
+import { FakeContext } from '../sound/audio.js';
 const { Reactions } = await import('../../src/app/reactions.js');
 
 function start({ host = 0, demo = false, solo = false, broadcast = true } = {}) {
@@ -45,4 +48,13 @@ describe('the end', () => {
     const s = start(), p = s.G.p[8]; p.st.pts = 31; s.G.score = [60, 71]; s.app.replay.busy = true; s.say({ n: 'end', win: 1 }); assert.ok(s.R.cheer < .2); s.pass(6); assert.equal(s.app.finale, false); s.app.replay.busy = false; s.pass(.6); assert.equal(s.app.finale, true); assert.equal(s.app.wiped, 1); assert.deepEqual(s.app.bar, [1, p.pl.num, `${p.pl.first} ${p.pl.name}`, 'Player of the game. 31 points']); assert.ok(el('hud').classes.has('fin')); assert.equal(seen(s, 'results'), 0); s.pass(5.3); assert.equal(seen(s, 'results'), 1);
   });
   test('another game forgets all of it', () => { const s = start(); s.score(0, 3); s.score(0, 3); s.say({ n: 'end', win: 0 }); s.R.clear(); s.pass(20); assert.equal(seen(s, 'results'), 0); s.score(0, 3); s.pass(5); assert.ok(!s.strips.some(l => /run/.test(l[1]))); });
+});
+
+test('a whole game can be heard: every sound has a strength and a place the browser takes', async () => {
+  globalThis.AudioContext = FakeContext; const audio = await import('../../src/audio.js'), heard = {}, { play } = Mixer.prototype; Mixer.prototype.play = function (n, how = {}) { const h = play.call(this, n, how); heard[n] = how; if (how.at) { const { pan, gain } = this.place(how.at); assert.ok(Math.abs(pan) <= 1 && gain > 0 && gain < 1.2); } return h; };
+  try {
+    audio.sound(true); audio.listen({ p: { x: 0, y: 6, z: -10 }, t: { x: 0, y: 1, z: 5 } }); for (let i = 0; i < 200 && !audio.play('chime'); i++) await new Promise(r => setTimeout(r, 10)); const s = start(); Object.assign(s.app, { atmosphere: { event() { } }, G: game({ seed: 4, len: 180, tip: true }) }); const { G } = s.app; for (let i = 0; i < 60 * 170 && !G.over; i++) { G.step(1 / 60); s.R.events(); }
+    for (const n of ['bounce', 'rim', 'hands', 'whistle', 'land', 'buzzer']) assert.ok(heard[n], n); for (const n in heard) assert.ok(heard[n].v === undefined || heard[n].v > 0 && heard[n].v <= 1, `${n}: ${heard[n].v}`); for (const n of ['rim', 'glass']) if (heard[n]) assert.equal(Math.abs(heard[n].at.z), CT.HZ); assert.equal(heard.buzzer.at, null);
+    G.ev.push({ n: 'hang', by: 0 }, { n: 'score', team: 0, pts: 2, by: 0, clean: false }); s.R.events(); assert.equal(heard.creak.v, 1); assert.ok(heard.cords, 'off the rim and in');
+  } finally { Mixer.prototype.play = play; audio.sound(false); delete globalThis.AudioContext; }
 });

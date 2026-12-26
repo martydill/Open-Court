@@ -11,7 +11,7 @@ export class Defense {
       let v = clamp(1.22 - d / 1.75, 0, 1) * (.5 + .5 * front); v *= jump && e.act.t > .1 && e.act.t < .9 ? e.act.bit ? .45 : 1.1 : .55; v *= e.a.def / 80 * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.4, .4) * (jump ? .55 : .15)); if (v > c) { c = v; who = e; }
     } return { c: clamp(c, 0, 1), who };
   }
-  jump(p) { const G = this.G; if (p.act || p.stun > 0 || G.freeThrows.inAir()) return; G.fatigue.spend(p, .05); const b = G.ball; p.act = { name: 'block', t: .06, rate: 1.12, rel: .44, end: .94, land: .74, yaw: Math.atan2(b.x - p.x, b.z - p.z), x: p.x, z: p.z, fade: .15, mv: [p.vx * .75, p.vz * .75], both: !b.own, lift: hop(p), arc: [.21, .73] }; G.emit('squeak', { x: p.x }); }
+  jump(p) { const G = this.G; if (p.act || p.stun > 0 || G.freeThrows.inAir()) return; G.fatigue.spend(p, .05); const b = G.ball; p.act = { name: 'block', t: .06, rate: 1.12, rel: .44, end: .94, land: .74, yaw: Math.atan2(b.x - p.x, b.z - p.z), x: p.x, z: p.z, fade: .15, mv: [p.vx * .75, p.vz * .75], both: !b.own, lift: hop(p), arc: [.21, .73] }; G.emit('squeak', { x: p.x, z: p.z }); }
   // does anybody in the air get a hand on this shot?
   blocks(p, a, three) {
     const G = this.G, b = G.ball; for (const e of G.p) {

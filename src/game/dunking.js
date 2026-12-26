@@ -6,7 +6,7 @@ import { DUNKS, HANGS, curve, chooseDunk } from '../animation/dunks.js';
 const HANG = .14; // how far below the ring, in metres, his arms leave his hands to hold it: the rim bends and he swings
 export class Dunking {
   constructor(G) { this.G = G; this.last = null; } // last: the latest style, so it isn't repeated
-  start(p, stand, lob) { const G = this.G; p.act = this.build(p, stand, lob); if (!lob) G.ball.st = 'act'; G.emit('squeak', { x: p.x }); }
+  start(p, stand, lob) { const G = this.G; p.act = this.build(p, stand, lob); if (!lob) G.ball.st = 'act'; G.emit('squeak', { x: p.x, z: p.z }); }
   // the whole dunk, before he starts it. lob: the style, when he is going up for a ball in the air instead of taking it with him
   build(p, stand, lob) {
     const G = this.G, A = G.acting, h = G.hoop(p.team), d = G.dh(p), left = G.shooting.handed(p, .15); let free = 9; for (const e of G.p) if (e.team !== p.team && !e.off) { const ex = e.x - p.x, ez = e.z - p.z, l = hyp(ex, ez) || 1, ahead = (ex * -p.x + ez * (h - p.z)) / (l * (d || 1)); free = Math.min(free, l + (ahead > .35 ? 0 : ahead > -.2 ? .7 : 1.7) + (e.stun > .15 ? 1.2 : 0), hyp(e.x, e.z - h) + .7); }
