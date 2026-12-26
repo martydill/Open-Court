@@ -8,7 +8,7 @@ A 3D five-on-five basketball game that runs in the browser, built with [three.js
 
 | | |
 | --- | --- |
-| ![An arena full of fans before the tip-off](docs/screenshots/arena.jpg) | ![A point guard with the ball on his hip during the introductions](docs/screenshots/introductions.jpg) |
+| ![An arena full of fans before the tip-off](docs/screenshots/arena.jpg) | ![A point guard with the ball in one hand during the introductions](docs/screenshots/introductions.jpg) |
 | ![A jump shot from the wing, seen from behind the offense](docs/screenshots/camera-behind.jpg) | ![A one-handed dunk in a crowd, seen from behind in a replay](docs/screenshots/tomahawk.jpg) |
 | ![A jump shot over a defender, seen from low behind the shooter](docs/screenshots/camera-cinema.jpg) | ![A dribble against a defender at the arc, seen from the side](docs/screenshots/camera-side.jpg) |
 | ![The main menu](docs/screenshots/main-menu.jpg) | ![The playbook, with a drawing of each play](docs/screenshots/playbook.jpg) |
