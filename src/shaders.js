@@ -110,10 +110,42 @@ const SHOE_PAINT = `
 // The collar of a high-top covers the bottom of the sock.
 const HIGH_TOP = `
  void highTop(inout vec3 C){ if(uMake.x<1.5) return; float d=vRest.y-highLine(vRest),a=fwidth(d)*.8+1e-5,k=1.-smoothstep(-a,a,d),rim=smoothstep(-.011-a,-.011+a,d); C=mix(C*(.60+.40*smoothstep(0.,.010,d)),mix(uS1,uS2,rim)*(.88+.12*smoothstep(-.03,-.012,d)),k); }`;
+// The parts of the face that hair grows on, shared by the paint and the bumps. p: lengths in heights of the picture, from the middle of the face. uBeard: moustache, chin, strap and cheeks. uGrow: the seed, how thick, how low on the cheeks
+const BEARD = `
+ uniform vec4 uBeard; uniform vec3 uGrow;
+ float beard(vec2 p){
+  if(dot(uBeard,vec4(1.))<.01) return 0.; vec2 s=vec2(uGrow.x),w=p+(vec2(vn(p*16.+s),vn(p*16.+s+9.))-.5)*.030; float a=abs(w.x),y=w.y,x=abs(p.x),o=0.;
+  float lips=length((p-vec2(0.,.285))/vec2(.112,p.y>.285?.031:.040)),bare=1.-smoothstep(.55,1.15,length((w-vec2(0.,.222))/vec2(.072,.036))),patch_=1.-smoothstep(.5,1.,length((w-vec2(0.,.232))/vec2(.026,.026)));
+  float under=smoothstep(-.012,.045,y-.030-.78*a*a),round_=length((w-vec2(0.,.268))/vec2(.158,.112));
+  o=max(o,uBeard.x*smoothstep(.386,.360,y+.9*a*a)*smoothstep(.262,.300,y)*smoothstep(.146,.118,a)*mix(1.,.85,smoothstep(.016,.004,x)*smoothstep(.33,.35,y)));
+  o=max(o,uBeard.y*max(smoothstep(1.02,.90,round_)*step(y,.33)*smoothstep(.100,.118,a),max(smoothstep(1.05,.75,length((w-vec2(0.,.122))/vec2(.142,.118)))*(1.-bare),patch_)));
+  { vec2 q=vec2(a,y),u=vec2(.375,.47),v=vec2(.352,.25),t=vec2(.215,.108),z=vec2(0.,.062); vec2 e=v-u,f=t-v,g=z-t; float d=min(length(q-u-e*clamp(dot(q-u,e)/dot(e,e),0.,1.)),min(length(q-v-f*clamp(dot(q-v,f)/dot(f,f),0.,1.)),length(q-t-g*clamp(dot(q-t,g)/dot(g,g),0.,1.)))); o=max(o,uBeard.z*smoothstep(.046,.012,d-.010*smoothstep(.22,.10,y))*mix(1.,.62,smoothstep(.22,.40,y))); }
+  { float top=mix(.330,.262,uGrow.z)+smoothstep(.20,.37,a)*.20; o=max(o,uBeard.w*smoothstep(.030,-.022,y-top)*smoothstep(.435,.395,a)*smoothstep(.100,.150,a+smoothstep(.25,.17,y)*.2)*(1.-bare)); }
+  return o*smoothstep(.98,1.16,lips)*under*(1.-smoothstep(.41,.45,x)); }`;
+// One man's face: the picture of his head with his own beard, eyebrows, freckles and moles on it. src/characters/complexion.js says which.
+export const PAINT_FRAG = `
+ varying vec2 vUv; uniform sampler2D tBase; uniform vec3 uHair,uMarks,uMole[3];
+ ${NOISE}
+ ${BEARD}
+ // short hairs, one in each cell of a grid at most. n: cells to the height, k: share of them that have one
+ float hairs(vec2 p,float n,float k,float s){ p=p*n+s; vec2 i=floor(p); float o=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 c=i+vec2(x,y); float h=h21(c+s); if(h>k) continue; vec2 d=p-c-vec2(h21(c+s+3.1),h21(c+s+7.7)); float a=(h21(c+s+5.3)-.5)*1.5+uGrow.y*(h21(c+s+8.9)-.5)*1.6; d=vec2(d.x*cos(a)-d.y*sin(a),d.x*sin(a)+d.y*cos(a)); o=max(o,smoothstep(.20,.07,abs(d.x+d.y*d.y*.25))*smoothstep(mix(.32,.85,uGrow.y),mix(.12,.45,uGrow.y),abs(d.y))); } return o; }
+ void main(){
+  vec3 c=texture2D(tBase,vUv).rgb; vec2 p=vec2((vUv.x-.4848)*1.1875,vUv.y),m=vec2(abs(p.x),p.y),s=vec2(uGrow.x);
+  float eye=length((m-vec2(.135,.5265))/vec2(.078,.046)),nose=length((m-vec2(.030,.392))/vec2(.034,.018)),lips=length((p-vec2(0.,.285))/vec2(.112,.042)),open=smoothstep(.95,1.15,eye)*smoothstep(.95,1.2,nose);
+  // eyebrows: more or less of what sets them off from the skin round them
+  float brow=smoothstep(1.,.55,length((m-vec2(.140,.602))/vec2(.120,.050)))*smoothstep(1.15,1.35,eye); if(brow>0.){ vec3 w=texture2D(tBase,vUv+vec2(0.,.055)).rgb*.5+texture2D(tBase,vUv+vec2(0.,.075),2.).rgb*.5,f=min(vec3(1.),(c+.002)/(w+.002)); c=mix(c,c*pow(f,vec3(uMarks.x-1.)),brow); }
+  float cheek=exp(-dot((m-vec2(.19,.40))/vec2(.10,.09),(m-vec2(.19,.40))/vec2(.10,.09))),tip=exp(-dot((p-vec2(0.,.44))/vec2(.06,.06),(p-vec2(0.,.44))/vec2(.06,.06)));
+  c*=mix(vec3(1.),vec3(1.06,.84,.84),uMarks.y*max(cheek,tip*.7)*(.6+.4*vn(p*24.+s))*open);
+  if(uMarks.z>.01){ float k=max(exp(-dot((m-vec2(.13,.44))/vec2(.15,.085),(m-vec2(.13,.44))/vec2(.15,.085))),.30*smoothstep(.62,.70,p.y)*smoothstep(.80,.72,p.y))*smoothstep(1.15,1.4,eye)*smoothstep(1.1,1.4,nose)*(1.-smoothstep(.26,.34,m.x)),o=0.; for(int l=0;l<2;l++){ vec2 g=p*(l==0?62.:98.)+s*float(l+1),i=floor(g); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 q=i+vec2(x,y); float h=h21(q+s); if(h>uMarks.z*k*.75) continue; o=max(o,(1.-smoothstep(.10,.34+.14*h21(q+4.4),length(g-q-vec2(h21(q+1.3),h21(q+2.6)))))*(.4+.6*h21(q+6.1))); } } c*=mix(vec3(1.),vec3(.66,.50,.42),o*.75); }
+  for(int i=0;i<3;i++) if(uMole[i].z>0.){ float d=length((p-uMole[i].xy)*vec2(1.,1.12))+(vn(p*260.)-.5)*.0010; c*=mix(vec3(1.),vec3(.36,.25,.22),(1.-smoothstep(uMole[i].z*.45,uMole[i].z,d))*open*smoothstep(1.,1.2,lips)); }
+  float b=beard(p); if(b>.004){ float t=uGrow.y,edge=b*mix(.55,1.,vn(p*44.+s)*.6+vn(p*13.+s)*.4+.2),h=max(hairs(p,118.,edge*mix(.40,.95,t),uGrow.x),max(hairs(p*1.07,150.,edge*mix(.45,.95,t),uGrow.x+11.),hairs(p*.96,92.,edge*mix(.0,.90,t),uGrow.x+23.)));
+   float shade=smoothstep(.15,.95,edge)*mix(.14,.62,t); c=mix(c,uHair+c*.06,clamp(1.-(1.-shade)*(1.-h*mix(.62,.85,t)*smoothstep(.0,.25,edge)),0.,.94)*open); c+=uHair*h*shade*.8*h21(floor(p*300.)); }
+  gl_FragColor=vec4(c,1.); }`;
 // One man's skin: the bumps (red, green) and shine (blue) of his head with his own marks pressed in. Lengths are in heights of the picture, measured from the middle of the face. src/characters/complexion.js says how much of each he has.
 export const SKIN_FRAG = `
  varying vec2 vUv; uniform sampler2D tBase; uniform float uSeed; uniform vec2 uGain,uSpots; uniform vec3 uPore,uBrow,uFace; uniform vec4 uScar;
  ${NOISE}
+ ${BEARD}
  float blob(vec2 p,vec2 c,vec2 r){ p=(p-c)/r; return exp(-dot(p,p)); }
  // a groove from a to b that thins out towards its ends
  float groove(vec2 p,vec2 a,vec2 b,float w){ vec2 d=b-a; float t=dot(p-a,d)/dot(d,d),k=clamp(t,0.,1.),l=length(p-a-d*k)/w; return exp(-l*l)*smoothstep(-.02,.30,t)*smoothstep(1.02,.70,t); }
@@ -143,7 +175,7 @@ export const SKIN_FRAG = `
   float bare=smoothstep(.10,.24,texture2D(tBase,vUv,4.).b),eye=length((a-vec2(.135,.5265))/vec2(.078,.046)),lips=length((p-vec2(0.,.285))/vec2(.108,.050)),nose=length((a-vec2(.030,.392))/vec2(.034,.018)); vec2 c=smoothstep(vec2(0.),vec2(.06),vUv)*smoothstep(vec2(0.),vec2(.06),1.-vUv);
   float k=mix(.25,1.,bare)*smoothstep(.92,1.12,eye)*smoothstep(.95,1.2,lips)*smoothstep(.9,1.2,nose)*(1.-smoothstep(.36,.44,a.x))*c.x*c.y;
   vec2 n=(b.xy*2.-1.)*uGain.x; if(k>.001) n-=vec2(height(p+e)-height(p-e),height(p+e.yx)-height(p-e.yx))/(2.*e.x)*k; float l=length(n); if(l>.96) n*=.96/l;
-  gl_FragColor=vec4(n*.5+.5,b.b*mix(1.,uGain.y,k),1.); }`;
+  float g=beard(p)*mix(.25,1.,uGrow.y); n+=(vec2(vn(p*vec2(310.,120.)+uSeed),vn(p*vec2(300.,130.)+uSeed+50.))-.5)*.75*g; gl_FragColor=vec4(clamp(n,-.96,.96)*.5+.5,b.b*mix(1.,uGain.y,k)*(1.-max(.62*g,.80*blob(p,vec2(0.,.334),vec2(.080,.024))*uBeard.x*(.4+.6*uGrow.y))),1.); }`; // hair is rough and doesn't shine
 // Sitting down. uSeat: the middle of the chair (x), the top of its cushion (y), and how far he is in it (z, 0 to 1). The chairs face -x. Shorts gather under the thigh, and nothing sinks into the cushion or hangs far over its edge.
 const SEAT_PARS = 'uniform vec3 uSeat;', SEATED = `if(uSeat.z>0.){ float f=uSeat.x-transformed.x; transformed.y=mix(transformed.y,max(transformed.y,uSeat.y+.003-.035*smoothstep(.20,.30,f)),uSeat.z*(1.-smoothstep(.42,.50,f))*smoothstep(.57,.61,position.y)); }`;
 export function patchSurface(m, kind, u) {

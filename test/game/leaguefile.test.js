@@ -42,7 +42,7 @@ describe('out and in again', () => {
     assert.deepEqual(man({ contract: { salaries: [5e6], option: 'player' } }).deal, { y: [5000] }); assert.deepEqual(man({ contract: { salaries: [9e9, 1, null, 4], option: 'both', optionYears: 40, rookie: 'yes' } }).deal, { y: [200000, 1000] }); assert.deepEqual(man({ contract: { salaries: [5, 5, 5], option: 'team', optionYears: 40 } }).deal, { y: [5000, 5000, 5000], opt: 'team', last: 2 }); assert.equal(man({ contract: { salaries: Array(9).fill(5) } }).deal.y.length, 6); assert.equal(man({ experience: -4 }).been, 0);
   });
   test('the skin a file asks for decides the kind of face', () => {
-    const NAMES = Array.from({ length: 300 }, (_, i) => `Al${String.fromCharCode(97 + i % 26)} Qu${String.fromCharCode(97 + Math.floor(i / 26))}l`), faces = skin => new Set(read(file([], { freeAgents: NAMES.map(name => ({ name, look: { skin } })) })).free.map(p => p.look.head));
+    const NAMES = Array.from({ length: 600 }, (_, i) => `Al${String.fromCharCode(97 + i % 26)} Qu${String.fromCharCode(97 + Math.floor(i / 26))}l`), faces = skin => new Set(read(file([], { freeAgents: NAMES.map(name => ({ name, look: { skin } })) })).free.map(p => p.look.head));
     for (const [skin, kind] of [['light', 'light'], ['tan', 'light'], ['brown', 'brown'], ['dark', 'deep']]) assert.deepEqual([...faces(skin)].sort(), [...HEADS[kind]].sort(), skin);
     assert.ok(!HEADS.light.includes('D3') && !pale('D3')); // D3 is the same scan as hero, painted darker
   });
