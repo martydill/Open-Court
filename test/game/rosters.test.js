@@ -87,6 +87,10 @@ describe('making men up', () => {
 
 describe('keeping it', () => {
   const upset = () => { R.trade(TEAMS[0].roster[0], TEAMS[15].roster[3]); R.send(TEAMS[4].roster[1], 9); R.release(TEAMS[20].roster[0]); R.exchange(TEAMS[6].roster[0], TEAMS[6].roster[8]); const a = R.create(22, 2), b = R.create(-1, 1); R.add(a, 22); R.add(b, -1); edit(a, d => { d.name = 'Made'; }); edit(TEAMS[13].roster[2], (d, from) => { d.first = 'New'; shape(d, from, { tall: 86, type: 'Heavy' }); setRating(d, 'three', 91); setFace(d, 'b02'); d.look.hair = null; }); R.release(TEAMS[13].roster[2]); };
+  test('a man traded for a free agent changes his colours at his next club, after a visit too, even one from before that was saved', () => {
+    const { key } = TEAMS[0].roster.find(p => p.look.arm?.some(Boolean)), next = visit => { R.reset(); const p = TEAMS[1].roster[9], q = R.men.get(key), had = text(q.look.arm); R.release(p); R.trade(p, q); assert.equal(q.wears, 0); if (visit) { const d = JSON.parse(JSON.stringify(R.pack())); visit(d); assert.ok(R.load(d)); assert.equal(R.men.get(key).wears, 0); } const z = R.men.get(key); R.send(z, 2); assert.notEqual(text(z.look.arm), had); return text(z.look); }, right = next();
+    assert.equal(next(() => { }), right); assert.equal(next(d => { d.free = d.free.map(([k]) => [k, null]); }), right);
+  });
   test('nothing changed, nothing to save', () => { assert.equal(R.pack(), null); assert.ok(R.load(null)); assert.ok(plain() === START); });
   test('all of it comes back', () => { upset(); const free = () => text(R.free.map(p => [p.key, p.name, p.look, p.ovr])), was = free(); assert.ok(again()); assert.ok(free() === was); assert.ok(again()); assert.equal(R.free.length, 3); });
   test('a reset puts everything back', () => { upset(); R.reset(); assert.ok(plain() === START); assert.equal(R.changed, false); assert.equal(R.free.length, 0); });

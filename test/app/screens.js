@@ -57,8 +57,8 @@ export function open(t = 0, line = {}) {
   }; return S;
 }
 export const again = () => { C.reset(); R.reset(); };
-const plain = () => JSON.parse(JSON.stringify([TEAMS.map(({ rev, roster, ...t }) => [t, roster.map(({ rev, wears, ...p }) => p)]), R.free.map(({ rev, wears, ...p }) => p), C.now()]));
-// What a visit tomorrow would find is what is there now. `wears`, whose colors a free agent has on, is left out: see the test of it in editor.test.js
+const plain = () => JSON.parse(JSON.stringify([TEAMS.map(({ rev, roster, ...t }) => [t, roster.map(({ rev, wears, ...p }) => p)]), R.free.map(({ rev, ...p }) => p), C.now()]));
+// What a visit tomorrow would find is what is there now
 export function kept() { const now = plain(), get = k => JSON.parse(storage.getItem('looseball.' + k)); assert.ok(C.load(get('clubs'))); assert.ok(R.load(get('rosters'))); assert.deepEqual(plain(), now, 'not all of it was saved'); }
 export { plain };
 export async function until(done, what = 'it') { for (let i = 0; i < 400; i++) { if (done()) return; await new Promise(r => later(r, 5)); } throw new Error(`${what} never happened`); }
