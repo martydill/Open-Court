@@ -53,8 +53,10 @@ export class Shooting {
   launch(p) {
     const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team); let P = this.chance(p, a, k.c, three); if (G.defense.blocks(p, a, three)) return;
     const foul = G.o.solo ? null : this.fouledBy(p, a, three); if (foul && !a.dunk) P *= .42; const aim = this.aim(p, G.rnd() < clamp(P, .02, .985)), h = G.hoop(p.team), b = G.ball;
-    b.st = 'free'; b.own = null; b.t = 0; b.shot = { by: p, line: p.st, pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (foul) G.fouls.onShot(foul, p, b.shot); p.st.fga++; if (three) p.st.tpa++; this.throwAt(p, a, aim.x, h + aim.z);
+    b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, mark: G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (foul) G.fouls.onShot(foul, p, b.shot); this.throwAt(p, a, aim.x, h + aim.z);
   }
+  // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to
+  from(p, a) { return a.name === 'shot' ? [a.x, a.z] : [p.x, p.z]; }
   // how likely it is to go in; c is how well it is contested. The user's timing counts for a jump shot, and so does the computer's.
   chance(p, a, c, three) {
     const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.name === 'layup') return a.dunk ? a.D.sure ?? .985 : a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c * this.nerve(p, false, true)), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true, true) * (1 - .15 * tf);

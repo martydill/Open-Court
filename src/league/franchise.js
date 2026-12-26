@@ -17,6 +17,7 @@ import { Medical } from './medical.js';
 import { Rotation } from './rotation.js';
 import { Books, record, greatness, HALL } from './books.js';
 import { Stats } from './stats.js';
+import { Charts } from './charts.js';
 import { Records, empty } from './records.js';
 import { Playoffs } from './playoffs.js';
 import { Preseason } from './preseason.js';
@@ -37,7 +38,7 @@ export class Franchise {
     state.extra ||= []; state.settings.stopEvent ??= true; // saved before there was a cup
     state.map ||= TEAMS.map(t => [Math.floor(t.id / 15), Math.floor(t.id / 5) % 3]); // or before the user could move clubs to other divisions
     this.s = state; this.align(); this.dice = new Dice(state); this.flags = []; this.ranks = null; // flags: things the user should hear about before more days go by
-    this.people = new People(this); this.contracts = new Contracts(this); this.market = new Market(this); this.trades = new Trades(this); this.picks = new Picks(this); this.medical = new Medical(this); this.rotation = new Rotation(this); this.books = new Books(this); this.stats = new Stats(this); this.records = new Records(this); this.playoffs = new Playoffs(this); this.preseason = new Preseason(this); this.cup = new Cup(this); this.weekend = new Weekend(this); this.form = new Form(this); this.draft = new Draft(this); this.owner = new Owner(this); this.staff = new Staff(this); this.locker = new Locker(this); this.training = new Training(this); this.people.redress(); this.reindex(); if (!state.staff && state.teams[0].men.length) this.staff.found(); // saved before clubs had staff
+    this.people = new People(this); this.contracts = new Contracts(this); this.market = new Market(this); this.trades = new Trades(this); this.picks = new Picks(this); this.medical = new Medical(this); this.rotation = new Rotation(this); this.books = new Books(this); this.stats = new Stats(this); this.charts = new Charts(this); this.records = new Records(this); this.playoffs = new Playoffs(this); this.preseason = new Preseason(this); this.cup = new Cup(this); this.weekend = new Weekend(this); this.form = new Form(this); this.draft = new Draft(this); this.owner = new Owner(this); this.staff = new Staff(this); this.locker = new Locker(this); this.training = new Training(this); this.people.redress(); this.reindex(); if (!state.staff && state.teams[0].men.length) this.staff.found(); // saved before clubs had staff
     if (state.teams[0].men.length && state.teams[0].chem == null) this.locker.settle(1); // or before anybody asked how men get on
     if (!state.records) this.records.start(); // or before there were records
   }
