@@ -8,6 +8,7 @@ import { CoachPanel } from './coachpanel.js';
 import { Guide } from './guide.js';
 import { ShotPanel } from './shotpanel.js';
 import { BoxPanel } from './boxpanel.js';
+import { foulLimit } from '../game/fouls.js';
 const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'ctlp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'ctlp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
@@ -31,7 +32,7 @@ export class Match {
   soundOn() { try { if ($('sd').checked) sound(true); } catch (e) { } }
   // --------------------------------------------------------------- starting
   async play() {
-    this.soundOn(); if (!await this.prepare(false)) return; const { app } = this; app.place(false); document.body.classList.remove('solo'); const go = () => { this.begin(app.booked ? app.office.terms() : { len: this.opts.len, fat: $('ft').checked }); window.scrollTo(0, 0); hit('whistle'); };
+    this.soundOn(); if (!await this.prepare(false)) return; const { app } = this; app.place(false); document.body.classList.remove('solo'); const go = () => { this.begin(app.booked ? app.office.terms() : { len: this.opts.len, fat: $('ft').checked, dq: $('fo').checked ? foulLimit(this.opts.len) : 0 }); window.scrollTo(0, 0); hit('whistle'); };
     if (!app.wantsIntro) { go(); return; } app.newGame(); app.demo = false; app.mode = 'intro'; app.markers.hide(); $('wait').hidden = true; this.show(null); app.intro.start(go);
   }
   async practice(who = 0) { this.soundOn(); if (!await this.prepare(true)) return; const { app } = this; app.place(true); app.marks.clear(); document.body.classList.add('solo'); this.begin({ solo: true, who, len: 1e9, ret: $('br').checked }); this.showWho(); }
@@ -62,7 +63,7 @@ export class Match {
   // --------------------------------------------------------------- every button outside the game itself
   listen() {
     const { app } = this, { angles } = app.director, both = (a, b, fn) => { $(a).onchange = $(b).onchange = e => { $(a).checked = $(b).checked = e.target.checked; if (fn) fn(e.target.checked); }; }, choose = (id, k, value) => buttons(id).forEach(b => { b.onclick = () => { keep(k, value(b)); press(id, c => c === b); }; press(id, c => value(c) === this.opts[k]); }), keep = (k, v) => { this.opts[k] = v; store('options', this.opts); };
-    for (const [id, k] of [['sd', 'sound'], ['sd2', 'sound'], ['rp', 'replays'], ['rp2', 'replays'], ['ft', 'fatigue'], ['as', 'subs']]) $(id).checked = this.opts[k]; for (const [id, k] of [['ft', 'fatigue'], ['as', 'subs']]) $(id).onchange = e => keep(k, e.target.checked);
+    for (const [id, k] of [['sd', 'sound'], ['sd2', 'sound'], ['rp', 'replays'], ['rp2', 'replays'], ['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).checked = this.opts[k]; for (const [id, k] of [['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).onchange = e => keep(k, e.target.checked);
     choose('diff', 'diff', b => b.dataset.v); choose('len', 'len', b => +b.dataset.v); buttons('cams').forEach(b => { b.onclick = () => angles.set(b.dataset.v, true); }); $('zm').oninput = e => angles.zoomTo(2 - e.target.value); $('cv').onclick = () => { angles.next(); $('cv').blur(); }; angles.show();
     buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => this.subs('pausep'); this.menus.cards();
     $('rost').onclick = () => app.editor.enter(app.choice.me); $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => this.quit(); $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', on => { keep('sound', on); if (app.mode !== 'menu') try { sound(on); } catch (e) { } }); both('rp', 'rp2', on => keep('replays', on));
