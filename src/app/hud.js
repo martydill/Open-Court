@@ -13,7 +13,7 @@ export class Hud {
   changed(k, v) { if (this.shown[k] === v) return false; this.shown[k] = v; return true; }
   update() {
     const { G, demo, playing: vis } = this.app, solo = !!G.o.solo, c = G.ctrl, own = G.ball.own === c; if (solo) this.practice(G.practice.stats); else this.scoreboard(G); if (demo) return;
-    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && (!c.act || G.fakes.canPass(c)) && !solo && G.phase !== 'ft', vis && !solo && G.poss === 1 && G.phase === 'live' && !!(G.ball.own || G.ball.pass)); this.put('ib', this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
+    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && (!c.act || G.fakes.canPass(c) || G.scramble.down(c)) && !solo && G.phase !== 'ft', vis && !solo && G.poss === 1 && G.phase === 'live' && !!(G.ball.own || G.ball.pass)); this.put('ib', this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
   }
   // --------------------------------------------------------------- score and clock
   practice(R) { const { arena } = this.app.stage; this.put('pm', `${R.m}/${R.a}`); this.put('pp', percent(R.m, R.a)); this.put('pt', `${R.tm}/${R.ta}`); this.put('ps', String(R.streak)); const k = 's' + R.streak + '|' + R.m; if (k !== this.board) { this.board = k; arena.clock(String(R.streak), 'STREAK'); } }
@@ -32,7 +32,7 @@ export class Hud {
   // --------------------------------------------------------------- the player you control
   // the touch buttons say what they would do now
   buttons(G, c, own, solo) {
-    const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = solo ? own ? ['Shoot', 'Spot', 'Move'] : ['Jump', 'Ball', 'Move'] : attack ? ['Shoot', 'Pass', 'Move'] : ['Jump', 'Switch', 'Steal']; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = words[i]; });
+    const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = solo ? own ? ['Shoot', 'Spot', 'Move'] : ['Jump', 'Ball', 'Move'] : G.scramble.ready(c) ? ['Jump', 'Switch', 'Dive'] : attack ? ['Shoot', 'Pass', 'Move'] : ['Jump', 'Switch', 'Steal']; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = words[i]; });
     const post = own && (!!c.post || G.post.can(c)), guards = !solo && G.poss === 1 && G.playing && !own, screen = own && G.phase === 'live' && (post || !solo) || guards, called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); this.put('bR', guards ? 'Screens' : post ? 'Post up' : 'Screen'); if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
     const book = !solo && attack && G.playing, on = !!G.plays.running(0); if (this.changed('book', book)) $('bL').hidden = !book; this.put('bL', on ? 'Call off' : 'Play');
   }
@@ -44,6 +44,7 @@ export class Hud {
     const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? `Free throw ${F.i + 1} of ${F.n}. Hold Shoot` : `Free throw ${Math.min(F.n, F.i + (F.gone ? 0 : 1))} of ${F.n}`; }
     if (vis && G.phase === 'tip') return G.ctrl.act ? '' : 'Press Shoot to jump as the ball comes down';
     if (vis && G.coaching.now != null) return 'Press Shoot to play on';
+    if (vis && G.phase === 'live' && G.scramble.down(G.ctrl)) return 'Pass before somebody ties you up';
     if (vis && G.phase === 'live' && G.ball.own === G.ctrl && G.ctrl.used && !G.ctrl.act) return 'No dribble left. Shoot or pass';
     if (vis && G.lane.warns(G.ctrl)) return 'Get out of the lane';
     const play = vis && !G.o.solo && G.plays.hint; if (play) return play;

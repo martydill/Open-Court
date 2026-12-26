@@ -49,6 +49,12 @@ describe('hints', () => {
   test('his own throw-in, once the man is in his place', () => { const G = mine(); G.inbounds.setup(0, G.inbounds.spot(7, 0)); assert.match(says(G), /call for the ball/); G.inbounds.cur.ready = false; assert.equal(says(G), ''); G.inbounds.setup(1, G.inbounds.spot(7, 0)); assert.equal(says(G), ''); });
 });
 
+describe('a loose ball', () => {
+  const loose = () => { const G = empty({ user: true }); G.phase = 'live'; G.poss = 0; G.ctrl = put(G.p[0], 0, 0); Object.assign(G.ball, { x: 0, y: .12, z: 1.9 }); return G; };
+  test('the button says Dive while he can', () => { const G = loose(), { again } = show(G); assert.deepEqual(words(), ['Jump', 'Switch', 'Dive']); G.ball.z = 6; G.t += 1; again(); assert.notEqual(words()[2], 'Dive'); });
+  test('on the floor with it he is told to pass, and shown to whom', () => { const G = loose(); put(G.p[1], 2, 3); G.rnd = () => .1; G.controls.press('move'); until(G, () => G.scramble.down(G.ctrl), 1); const { marks } = show(G); assert.match(text('ib'), /^Pass/); assert.ok(marks.mate && marks.mate.team === 0); });
+});
+
 describe('the man he plays', () => {
   test('his energy shows, and a warning when it is low', () => { const G = mine(); G.p[0].en = .5; const { marks, again } = show(G); assert.equal(text('enN'), G.p[0].name); assert.equal(el('enB').style.transform, 'scaleX(0.500)'); assert.ok(!marks.low); G.p[0].en = .2; again(); assert.ok(marks.low); assert.ok(el('en').classes.has('lo')); });
   test('without fatigue there is nothing to show', () => { const G = mine({ fat: false }); G.p[0].en = .1; const { marks } = show(G); assert.ok(el('en').hidden); assert.equal(marks.energy, 1); });

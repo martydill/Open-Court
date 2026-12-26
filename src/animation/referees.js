@@ -7,7 +7,7 @@ const rail = side => side > 0 ? LINE : -RAIL;
 const WALK = 1.9, RUN = 6.1, BRAKE = 5.5, NEAR = .72, TAKE = .34; // m/s, m/s, m/s²; how close a player may come before the referee steps aside, in metres; seconds to pick the ball up
 const HOLD = { front: [0, 1.10, .35], hip: [-.33, 1.08, .04] }, TOSS = [0, 1.10, .62]; // where the ball is in his hands: to his left, up and in front of him
 const TOSSER = .68; // how far from the middle he stands to throw it up
-const LEN = { stop: .85, point: 1.5, three: 1.15, timeout: 2 }; // seconds each signal lasts
+const LEN = { stop: .85, point: 1.5, three: 1.15, timeout: 2, held: 1.7 }; // seconds each signal lasts
 const REST = ['behind', 'behind', 'hips', 'front', 'one'];
 const ease = (dt, r) => 1 - Math.exp(-dt * r);
 export class Referees {
@@ -26,6 +26,7 @@ export class Referees {
     if (n === 'cut') this.fresh = true;
     else if (n === 'whistle') { const m = this.nearest(G.ball); this.signal(m, 'stop'); this.told = m; }
     else if (n === 'timeout') { const m = this.told || this.nearest(G.ball); this.signal(m, 'timeout', .1); this.told = null; }
+    else if (n === 'held') this.signal(this.told || this.nearest(G.ball), 'held');
     else if (n === 'score' && e.pts === 3 && !e.given) this.signal(this.nearest(G.ball, [this.trail, this.slot]), 'three', .1);
   }
   // --------------------------------------------------------------- where they belong
@@ -44,7 +45,7 @@ export class Referees {
   }
   // where he wants to be now
   wish(m, G) {
-    const J = G.jumpBall.cur; if (G.phase === 'tip' && J) return m.i === 1 ? [TOSSER + (J.t > .1 ? Math.min(1.9, (J.t - .1) * 2.4) : 0), 0] : m.i === 0 ? [-RAIL, 1.5] : [LINE, 4];
+    const J = G.jumpBall.cur; if (G.phase === 'tip' && J) { const e = J.z < 0 ? -1 : 1; return m.i === 1 ? [J.x + TOSSER + (J.t > .1 ? Math.min(1.9, (J.t - .1) * 2.4) : 0), J.z] : m.i === 0 ? [-RAIL, J.z + 1.5 * e] : [LINE, J.z + 4 * e]; }
     if (this.ball && this.ball.m === m && !this.ball.has) return [G.ball.x + (m.x - G.ball.x) * .1, G.ball.z + (m.z - G.ball.z) * .1];
     if (G.over) return m.goal || [m.x, m.z]; if (G.phase === 'dead') return G.coaching.now != null || G.brk ? [[-1.0, -.2], [-2.7, -2.4], [-2.7, 2.4]][m.i] : [m.x, m.z]; return this.spot(m, G);
   }
@@ -60,12 +61,12 @@ export class Referees {
     const [gx, gz] = m.goal, [tx, tz] = this.route(m, m.goal), left = hyp(gx - m.x, gz - m.z), dx = tx - m.x, dz = tz - m.z, l = hyp(dx, dz) || 1, turn = tx === gx && tz === gz ? 0 : 1.6, busy = G.phase === 'live' || G.phase === 'made' || G.phase === 'inb', top = this.ball && this.ball.m === m && !this.ball.has ? 4.6 : busy ? left > 4 ? RUN : 1.5 + left * .8 : left > 3 ? 3 : WALK, v = Math.min(top, Math.sqrt(2 * BRAKE * Math.max(0, l - .04 + turn))), go = l > .08 || turn; m.still = left < .15;
     let vx = go ? dx / l * v : 0, vz = go ? dz / l * v : 0; const near = [...(G.phase === 'tip' ? [] : G.p), ...this.men].filter(p => p !== m && !p.off); for (const p of near) { const ex = m.x - p.x, ez = m.z - p.z, e = hyp(ex, ez) || 1; if (e < NEAR + .45) { const k = 2.6 * sm(NEAR + .45, NEAR - .2, e); vx += ex / e * k; vz += ez / e * k; } }
     const k = ease(dt, 6.5); m.vx += (vx - m.vx) * k; m.vz += (vz - m.vz) * k; m.x += m.vx * dt; m.z += m.vz * dt; this.keepClear(m);
-    const sp = hyp(m.vx, m.vz), b = G.ball, look = m.sig && m.sig.n === 'point' && m.sig.t > 0 ? [m.x - Math.sign(m.x) * 5, m.z + m.sig.way * 2] : G.phase === 'tip' ? [0, 0] : [b.x * .8, b.z], to = sp > 2.3 ? Math.atan2(m.vx, m.vz) : Math.atan2(look[0] - m.x, look[1] - m.z), e = wrap(to - m.yaw); if (sp > 2.3 || Math.abs(e) > (sp > .3 ? .05 : .35) || m.turning) { m.yaw = wrap(m.yaw + clamp(e, -5.5 * dt, 5.5 * dt)); m.turning = Math.abs(e) > .06; }
+    const sp = hyp(m.vx, m.vz), b = G.ball, look = m.sig && m.sig.n === 'point' && m.sig.t > 0 ? [m.x - Math.sign(m.x) * 5, m.z + m.sig.way * 2] : G.phase === 'tip' && G.jumpBall.cur ? [G.jumpBall.cur.x, G.jumpBall.cur.z] : [b.x * .8, b.z], to = sp > 2.3 ? Math.atan2(m.vx, m.vz) : Math.atan2(look[0] - m.x, look[1] - m.z), e = wrap(to - m.yaw); if (sp > 2.3 || Math.abs(e) > (sp > .3 ? .05 : .35) || m.turning) { m.yaw = wrap(m.yaw + clamp(e, -5.5 * dt, 5.5 * dt)); m.turning = Math.abs(e) > .06; }
   }
   // not into the seats, the coaches or the base of the basket
   keepClear(m) { m.x = clamp(m.x, -8.3, 7.95); m.z = clamp(m.z, -PRESS.z + .15, PRESS.z - .15); if (Math.abs(m.x) < 1.1) m.z = clamp(m.z, -BASE - .1, BASE + .1); }
   // straight to their places, as the players are after a stoppage
-  place(G) { this.ball = null; this.fresh = false; for (const m of this.men) m.sig = null; const J = G.phase === 'tip'; if (J) { this.clear(); this.fresh = false; this.men.forEach((m, i) => { m.side = i === 0 ? -1 : 1; }); this.lead = 2; } else this.roles(G, 0); for (const m of this.men) { m.goal = null; [m.x, m.z] = this.wish(m, G); m.goal = [m.x, m.z]; m.vx = m.vz = 0; m.still = true; m.pose = null; m.yaw = Math.atan2(G.ball.x * .6 - m.x, (J ? 0 : G.ball.z * .7) - m.z); } if (J) this.ball = { m: this.men[1], has: true, t: 1, at: null, toss: true }; }
+  place(G) { this.ball = null; this.fresh = false; for (const m of this.men) m.sig = null; const J = G.phase === 'tip'; if (J) { this.clear(); this.fresh = false; this.men.forEach((m, i) => { m.side = i === 0 ? -1 : 1; }); this.lead = 2; } else this.roles(G, 0); for (const m of this.men) { m.goal = null; [m.x, m.z] = this.wish(m, G); m.goal = [m.x, m.z]; m.vx = m.vz = 0; m.still = true; m.pose = null; m.yaw = Math.atan2(G.ball.x * .6 - m.x, (J ? G.ball.z : G.ball.z * .7) - m.z); } if (J) this.ball = { m: this.men[1], has: true, t: 1, at: null, toss: true }; }
   // in front of the scorer's table for the introductions, hands behind them
   lineUp() { this.clear(); this.ball = null; this.men.forEach((m, i) => { Object.assign(m, { x: 7.1, z: (i - 1) * .95, yaw: -Math.PI / 2, vx: 0, vz: 0, still: true, sig: null }); if (!m.pose) m.pose = { n: 'behind', t: 9, len: 1e9, side: i % 2 }; }); }
   // --------------------------------------------------------------- the ball

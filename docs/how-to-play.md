@@ -13,7 +13,7 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 | Run, sprint | W A S D or the arrow keys, Shift | Left stick, RT or RB |
 | Shoot; jump on defense | Space or J | X |
 | Pass; switch player on defense | E or K | A |
-| Dribble move; steal on defense | Q or L | B |
+| Dribble move; steal on defense; dive for a loose ball | Q or L | B |
 | Call for a screen; post up near the basket; choose how to cover screens on defense | F or I | LB |
 | Call a play | R or U | LT |
 | Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
@@ -41,6 +41,10 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 **When a teammate misses**, press Shoot to jump for the rebound. Let go and your player brings the ball down; keep holding and, if he gets a hand on it near the rim, he tips it back up. If he can dunk, is close with nobody in his way, and you press just as the ball comes off the rim, he goes up and dunks it. The computer's players do all of this too.
 
 **On defense**, how a player goes about it depends on the moment too. Close to the hoop he goes straight up with both arms; away from it he goes up with one, reaches across if the shot is to one side, and comes from behind if he has been beaten. On his feet he puts a hand in the shooter's face. He pokes at a dribble, slaps down or digs with both hands at a ball that is held, and reaches round a man who has gone past him. When a shot goes up he boxes out whoever is behind him, and with somebody close he grabs the rebound with one hand and holds the man off with the other. These only change how it looks: whether a shot is blocked or a ball is stolen depends on where he is, when he goes and how good he is at it.
+
+**Loose balls** are anybody's. A hand on a dribble often only knocks the ball away, and some passes are tipped but not caught; it is a steal if the side that did it comes up with the ball. If the ball is low and out of reach, press Move and your player throws himself on the floor for it (on a touch screen the button says Dive). If he can't hold it, he knocks it to a teammate. Once he has it he can't get up without walking, so press Pass before somebody ties him up. When an opponent is on the floor with the ball, press Steal beside him to get your hands on it too. The computer's players do the same: good defenders and men who hustle more than others, tired ones less.
+
+**A held ball** is when two opponents have hold of it and neither lets go. After a moment the whistle goes and the two of them jump for it at the nearest circle, as at the start of the game. The side that had the ball keeps its shot clock if it wins the jump, and has lost the ball if it doesn't.
 
 **The jump ball** starts every game, and any overtime. You play the man who jumps: press Shoot as the ball comes down, so that he is at the top of his jump when it gets to him. Height helps, but good timing beats it. If you don't press anything he jumps by himself, a little late.
 
@@ -89,11 +93,13 @@ The man guarding the screener may see a play coming and leave his own man to sto
 
 While you are on defense, the ring on the floor shows the man you are guarding.
 
-**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, five seconds to throw in, three seconds in the lane, and flagrant and technical fouls.
+**Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there and loose-ball fouls, held balls, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, five seconds to throw in, three seconds in the lane, and flagrant and technical fouls.
 
 **Goaltending** is touching a shot above the ring while it is on its way down to the basket. If a defender does it, the basket counts. If a teammate of the shooter does, it doesn't, and the other team gets the ball. Once the ball has hit the rim anybody may go for it. Your man touches whatever he jumps into, so don't go up late under a shot. Computer players get it wrong too, now and then.
 
 **Three seconds** is as long as anybody may stand in the painted lane while the ball is in that half. On offense it costs you the ball. A shot starts the count again, and the man with the ball is let off while he is on his way to the basket. On defense it is a technical foul, unless you are within reach of somebody you could be guarding or the ball is in the lane too. The game tells you when it is time to get out.
+
+**Loose-ball fouls** are for running or diving into an opponent while both of you go after a loose ball or a rebound. They count like any other foul: the other side gets the ball, or two free throws once your team is over the limit. A man who already has his hands on the ball when he lands on somebody is let off.
 
 **Flagrant fouls** are hard hits on a man going to the basket, so jumping into him at full speed is a risk. He shoots his free throws and his team keeps the ball. The worst ones, or a second one in the same game, get a player sent off.
 

@@ -8,7 +8,9 @@ export class Fouls {
   bonus(t) { return this.count(t) >= 4 || this.late[t] + (this.G.tactics.late ? 1 : 0) >= 2; }
   personal(e) { const G = this.G, n = ++G.bench.line(e.pl).pf; if (G.o.dq && n >= G.o.dq && !G.bench.out.has(e.key)) { G.bench.out.add(e.key); G.emit('dq', { i: e.id }); } }
   charge(e) { const G = this.G; this.personal(e); if (G.tactics.late) this.late[e.team]++; if (this.period !== G.per) { this.team = [0, 0]; this.period = G.per; } return ++this.team[e.team]; }
-  reachIn(e, h) { const G = this.G, n = this.charge(e); if (n >= 5 || this.late[e.team] >= 2) { this.toLine(h, 2, `Foul on ${e.name}. Two shots`); G.emit('whistle'); } else G.dead(`Foul on ${e.name}`, h.team); G.misconduct.argue(e); }
+  reachIn(e, h, what = 'Foul') { const G = this.G, n = this.charge(e); if (n >= 5 || this.late[e.team] >= 2) { this.toLine(h, 2, `${what} on ${e.name}. Two shots`); G.emit('whistle'); } else G.dead(`${what} on ${e.name}`, h.team); G.misconduct.argue(e); }
+  // e pushed p out of the way while nobody had the ball. It counts like any other foul, whichever side had the ball last, and p's side gets it
+  loose(e, p) { this.G.turnovers.to(p.team); this.reachIn(e, p, 'Loose-ball foul'); }
   // the man with the ball ran over e, who was there first. It counts against him, but not towards free throws
   offensive(p, e) { const G = this.G, X = G.acting; this.personal(p); G.emit('charge', { by: e.id }); G.turnovers.has(p); G.dead(`Offensive foul on ${p.name}`, e.team); e.stun = .5; X.react(e, X.r() < .5 ? 'pump' : 'clap', .5, 1.5); X.react(p, 'deny', .4, 1.6); G.misconduct.argue(p); }
   // then: what comes after the shots, if they don't end with a live ball. It is a stoppage like G.next
