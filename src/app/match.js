@@ -1,5 +1,5 @@
 // From menu to match and back: choosing, loading, starting, pausing and the results.
-import { $, paint, TEST, touch, wait } from '../dom.js';
+import { $, announce, paint, TEST, touch, wait } from '../dom.js';
 import { TEAMS } from '../game/league.js';
 import { sound, hit, isOn } from '../audio.js';
 import { badge, menus } from '../ui.js';
@@ -16,18 +16,22 @@ export class Match {
     this.app = app; this.busy = false; this.opts = loadOptions(TEST); // busy: a match-up is loading
     this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app); this.log = new LogPanel(app);
   }
+  // while a match-up loads, nothing behind the loading screen can be pressed
+  get busy() { return this.loading; } set busy(on) { this.loading = on; for (const p of PANELS) $(p).inert = on; }
   roster(t) { const c = this.app.teams[t]; return c.league ? c.roster : this.menus.roster(c); }
   // the first n men of each club: their faces
   heads(n) { return new Set([0, 1].flatMap(t => this.roster(t).slice(0, n).map(p => p.look.head))); }
-  show(panel) { for (const p of PANELS) $(p).hidden = p !== panel; $('hud').hidden = NO_HUD.includes(panel); }
+  show(panel) { this.menus.moved(); for (const p of PANELS) $(p).hidden = p !== panel; $('hud').hidden = NO_HUD.includes(panel); }
+  // Escape: one step back, like the button that leaves the screen. Some screens have none, and nor does one that is loading
+  back() { if (this.busy) return; const p = PANELS.map($).find(e => !e.hidden); p?.querySelector('[data-back]')?.click(); }
   // names and colours of the two clubs around the score
   nameBars() { ['bh', 'bv'].forEach((id, i) => paint($(id), this.app.teams[i].col[0])); ['nA', 'nB'].forEach((id, i) => { $(id).textContent = this.app.teams[i].abbr; }); buttons('who').forEach((b, i) => { b.textContent = this.roster(0)[i].name; }); }
   // --------------------------------------------------------------- loading
-  async say(s) { $('wT').textContent = s; $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); }
+  async say(s) { $('wT').textContent = s; announce(s); $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); }
   // get everything for the chosen match-up. False when it failed or was already going.
   async prepare(solo) {
     if (this.busy) return false; this.busy = true; const { app } = this, a = TEAMS[app.fixture.me], b = TEAMS[app.fixture.op]; $('wL').replaceChildren(...(solo ? [badge(a, 120)] : [badge(a, 110), badge(b, 110)])); $('wS').textContent = solo ? '' : `${a.city} ${a.nick} against ${b.city} ${b.nick}`;
-    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say('Getting ready'); await app.openArena(say); } catch (e) { console.error(e); $('wT').textContent = 'Something did not load. Check your connection and try again.'; await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
+    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say('Getting ready'); await app.openArena(say); } catch (e) { console.error(e); announce($('wT').textContent = 'Something did not load. Check your connection and try again.'); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
     for (const p of app.squad.players) if (!p.key) p.mesh.visible = false; return true;
   }
   soundOn() { try { if ($('sd').checked) sound(true); } catch (e) { } }
@@ -47,14 +51,14 @@ export class Match {
   restart() { const { app } = this, P = app.G.practice; P.reset(); P.start(app.G.p.indexOf(P.man)); app.marks.clear(); this.refresh(); }
   refresh() { const { app } = this; app.hud.reset(); app.sync(); app.hud.update(); }
   // --------------------------------------------------------------- pausing and finishing
-  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
+  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
   resume() { const { app } = this; app.mode = 'play'; app.input.resume(); app.onresume(); this.show(null); }
   // from: the panel to go back to
   subs(from) { this.menus.clear(); this.menus.subs(this.app.G); $('sbX').onclick = () => { if (from === 'coachp') this.coach.draw(); this.show(from); }; this.show('subp'); }
   menu() { const { app } = this; app.booked = app.night = null; document.body.classList.remove('career'); app.place(false); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }
   results() {
     const { app } = this, { G, teams } = app, won = G.score[0] > G.score[1]; if (app.booked) { app.office.fullTime(); return; } if (!app.finale) app.director.snap = true; app.mode = 'end'; app.graphics.hideLower(); $('hud').classList.remove('cine', 'fin'); $('eT').textContent = `${teams[won ? 0 : 1].nick} win`; $('eS').textContent = G.score.join(' to ');
-    const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th><td>Pts</td><td>Reb</td><td>Ast</td><td>FG</td><td>FT</td></tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp');
+    const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th>${['Pts', 'Reb', 'Ast', 'FG', 'FT'].map(x => `<td role="columnheader">${x}</td>`).join('')}</tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp'); $('eT').focus({ preventScroll: true });
   }
   // a game that is left is lost, so ask first. Practice has nothing to lose
   quit() {

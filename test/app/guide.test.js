@@ -12,7 +12,7 @@ const { KEYS, PAD, PLAY, keyName, padName } = await import('../../src/app/bindin
 const buttons = (how, device, id) => spell(how, device, id).filter(([, b]) => b).map(([t]) => t), words = (how, device) => spell(how, device).map(([t]) => t).join(''), all = device => GUIDE.flatMap(([, l]) => linesFor(l, device));
 
 function program(mode = 'play') {
-  const log = [], app = { mode, skip: () => false, G: { controls: { stick: {}, press: n => log.push(n), release: n => log.push('-' + n) } }, director: { at: { yaw: Math.PI }, angles: { next: () => log.push('camera') }, orbit() { } }, match: { shown: null, pause: () => log.push('pause'), resume: () => log.push('resume'), show(p) { this.shown = p; }, coach: { timeout: () => log.push('timeout') } } };
+  const log = [], app = { mode, skip: () => false, G: { controls: { stick: {}, press: n => log.push(n), release: n => log.push('-' + n) } }, director: { at: { yaw: Math.PI }, angles: { next: () => log.push('camera') }, orbit() { } }, match: { shown: null, pause: () => log.push('pause'), back() { if (this.shown === 'ctlp') page.ctX.onclick(); else log.push('back'); }, show(p) { this.shown = p; }, coach: { timeout: () => log.push('timeout') } } };
   app.office = { dialogs: [] }; app.input = new Input(app, made()); app.match.guide = new Guide(app); return { app, log, key: (code, o) => { heard.keydown({ code, preventDefault() { }, ...o }); }, up: code => heard.keyup({ code }) };
 }
 
@@ -43,7 +43,7 @@ describe('the page', () => {
   });
   test('opens on what he plays with, and goes back where it came from', () => {
     const { app, key, log } = program('pause'), { guide } = app.match, on = () => page.ctD.kids.find(b => b.attrs['aria-pressed']).dataset.v; page.ctP.onclick(); assert.equal(app.match.shown, 'ctlp'); assert.equal(on(), 'keys'); assert.equal(focused, page.ctX);
-    page.ctD.kids[1].onclick(); assert.equal(on(), 'pad'); assert.match(page.ctL.text, /Left stick/); assert.doesNotMatch(page.ctL.text, /Mouse wheel/); key('Escape'); assert.equal(app.match.shown, 'pausep'); assert.deepEqual(log, [], 'still paused'); key('Escape'); assert.deepEqual(log, ['resume']);
+    page.ctD.kids[1].onclick(); assert.equal(on(), 'pad'); assert.match(page.ctL.text, /Left stick/); assert.doesNotMatch(page.ctL.text, /Mouse wheel/); key('Escape'); assert.equal(app.match.shown, 'pausep'); assert.deepEqual(log, [], 'still paused'); key('Escape'); assert.deepEqual(log, ['back']);
     app.input.last = 'touch'; page.ctM.onclick(); assert.equal(on(), 'touch'); page.ctX.onclick(); assert.equal(app.match.shown, 'menu'); assert.equal(guide.from, null); app.input.last = null; pads = [{ id: 'DualSense' }]; page.ctM.onclick(); assert.equal(on(), 'pad'); assert.match(page.ctL.text, /Square/); pads = [];
   });
 });

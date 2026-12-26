@@ -20,7 +20,7 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
 
-In the menus and in league mode, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
+In the menus and in league mode, Tab and Shift with Tab move from one control to the next, Enter or Space chooses, and Esc goes back. On a gamepad, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
 
 On a touch screen, drag on the left to run and on the right to turn the camera, and tap a teammate to pass to him. The buttons say what they would do at that moment.
 

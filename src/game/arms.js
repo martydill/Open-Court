@@ -44,12 +44,12 @@ export class Arms {
   // a hand on somebody's shot: the arm goes on through it
   hit(p, b) { if (p.act) p.act.hit = { t: p.act.t, at: [b.x, b.y, b.z] }; }
   inTheAir(f, { D, s, t }) {
-    const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, to = s.board && free ? 1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2])) : 0;
+    const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, to = s.board && free ? 1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2])) : 0, exact = to > 0 && Math.abs(to - (a.near || 0)) < .4; if (a) a.near = to; // exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose
     for (const i of BOTH) {
       const g = sign(i), on = i === near; if (!on && !D.two) { this.arm(f, i, key(D.off, t), [.55, -.60, -.30], k, 34); continue; } const K = key(!on && D.far || D.arm, t), n0 = unit(dv(g * D.palm[0], D.palm[1], D.palm[2])); let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k;
       if (to) { const v = this.along(p, i, [b.x, b.y, b.z], n0); q = blend(q, [b.x, b.y, b.z].map((x, j) => x - n0[j] * GRIP[0] - v[j] * GRIP[1]), to); w = 1; }
       else if (a && a.hit && on) { const u = t - a.hit.t, [z, l, y, d] = [1, 2, 3, 4].map(j => curve(SWAT, u, j)); if (u < .38) { const at = a.hit.at.map((x, j) => x - n0[j] * .12), go = W(m[0] + g * l * S, m[1] + y * S, m[2] + d * S); q = blend(q, blend(at, go, sm(0, .10, u)), z); } }
-      q = this.within(p, i, q, mix(REACH, FULL + .08, to)); H[i] = { p: q, f: this.along(p, i, q, n0), n: n0, w, pole: raise((q[1] - m[1]) / S), rate: 20 + 25 * to, arc: t > .8, soft: 20 + 60 * to + (a && a.hit ? 40 * (1 - sm(.12, .34, t - a.hit.t)) : 0) }; F[i] = s.board ? 1 : .9;
+      q = this.within(p, i, q, mix(REACH, FULL + .08, to)); H[i] = { p: q, f: this.along(p, i, q, n0), n: n0, w, pole: raise((q[1] - m[1]) / S), rate: 20 + 25 * to, exact, arc: t > .8, soft: 20 + 60 * to + (a && a.hit ? 40 * (1 - sm(.12, .34, t - a.hit.t)) : 0) }; F[i] = s.board ? 1 : .9;
     }
   }
   // --------------------------------------------------------------- down with a rebound

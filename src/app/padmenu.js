@@ -3,7 +3,7 @@
 import { $ } from '../dom.js';
 import { MENU, gamepad } from './bindings.js';
 const WAIT = .36, AGAIN = .10, SETTLE = .3; // seconds a direction is held before it repeats, between repeats, and before a new screen takes a press
-const CONTROLS = 'button,select,input,summary,a[href]', AXIS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+export const CONTROLS = 'button,select,input,summary,a[href]', AXIS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // Which of these boxes is next in a direction: the index, or -1. To the left and right, anything in the same row comes first; up and down, a box straight ahead beats a nearer one off to the side
 export function nearest(from, boxes, dir) {
   const across = dir === 'left' || dir === 'right', [a0, a1, b0, b1] = across ? ['left', 'right', 'top', 'bottom'] : ['top', 'bottom', 'left', 'right'], on = dir === 'right' || dir === 'down'; let best = -1, least = Infinity;
@@ -12,7 +12,8 @@ export function nearest(from, boxes, dir) {
     const aside = Math.max(0, b[b0] - from[b1], from[b0] - b[b1]), off = Math.abs(b[b0] + b[b1] - from[b0] - from[b1]) / 2, s = Math.max(0, gap) + aside * 2 + (across && aside > 0 ? 2000 : 0) + off * .15; if (s < least) { least = s; best = i; }
   }); return best;
 }
-const usable = e => e.isConnected && !e.disabled && e.type !== 'file' && e.getClientRects().length > 0, box = e => e.getBoundingClientRect(), inView = r => r.bottom > 4 && r.top < innerHeight - 4 && r.right > 4 && r.left < innerWidth - 4;
+export const usable = e => e.isConnected && !e.disabled && e.type !== 'file' && e.getClientRects().length > 0;
+const box = e => e.getBoundingClientRect(), inView = r => r.bottom > 4 && r.top < innerHeight - 4 && r.right > 4 && r.left < innerWidth - 4;
 const sign = e => [e.tagName, e.id, e.getAttribute('aria-label') || (e.labels && e.labels[0] || e).textContent].join('|');
 export class PadMenu {
   // on: the gamepad was used last. was: the buttons down in the last frame. at: the screen being shown, and memory: where he was on each. list: a drop-down list being changed, and what it said before
@@ -40,7 +41,7 @@ export class PadMenu {
   note(root, e) { this.memory.set(root, { e, sign: sign(e), box: box(e) }); }
   // The control he is on. Screens are often drawn afresh after a press, so then it is the one that looks the same, or the nearest to where it was
   keep(root) {
-    const f = document.activeElement, m = this.memory.get(root); if (f && f !== root && root.contains(f) && usable(f)) { this.note(root, f); return f; } if (!m) return this.focus(root, this.start(root)); if (usable(m.e)) return this.focus(root, m.e);
+    const f = document.activeElement, m = this.memory.get(root); if (f && f !== root && root.contains(f) && f.matches(CONTROLS) && usable(f)) { this.note(root, f); return f; } if (!m) return this.focus(root, this.start(root)); if (usable(m.e)) return this.focus(root, m.e);
     const all = this.choices(root).map(e => { const r = box(e); return { e, far: Math.hypot(r.left - m.box.left, r.top - m.box.top) }; }).sort((a, b) => a.far - b.far), same = all.find(q => sign(q.e) === m.sign) || all.find(q => q.far < 120); return this.focus(root, same ? same.e : this.start(root));
   }
   // --------------------------------------------------------------- moving

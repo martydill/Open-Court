@@ -1,6 +1,6 @@
 // Where each player's hands go: on the ball, on the rim, up in a shooter's face or on his own knees.
 // f is the pose being built (see posing.js). f.H holds a target per hand, left then right: p where the wrist goes, f along the fingers,
-// n out of the palm, w how strongly, pole where the elbow points, on how he holds it if there is something in it, wrap how far the fingers have closed round a bar, and rate how fast. f.F opens the fingers and f.GR closes them.
+// n out of the palm, w how strongly, pole where the elbow points, on how he holds it if there is something in it, wrap how far the fingers have closed round a bar, rate how fast, and exact that the way there has been drawn and the rig is not to smooth it. f.F opens the fingers and f.GR closes them.
 import { clamp, sm, mix, hyp, TAU } from '../math.js';
 import { airY } from './jumps.js';
 import { curve } from '../animation/dunks.js';
@@ -19,6 +19,7 @@ export class Hands {
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
     if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !f.arm && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
+    if (a && a.name !== 'block' || f.own && (p.cr || f.arm)) for (const h of f.H) if (h) h.exact = true;
   }
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
@@ -97,8 +98,8 @@ export class Hands {
   // --------------------------------------------------------------- without the ball
   // straight up, and to the ball once it is near: to catch it, or to tip it back. Only one hand (a.one) for a jump ball or a late swat, with its fingertips
   rebounding({ p, a, W, dv, H, F, ball: b }) {
-    const k = sm(.08, .36, a.t) * (1 - sm(.62, .90, a.t)), up = (1.44 + .62) * p.s + airY(a), m = W(0, up, .24), to = b.st === 'free' && !b.own ? 1 - sm(.55, 1.15, Math.hypot(b.x - m[0], b.y - m[1], b.z - m[2])) : 0, side = dv(1, 0, 0);
-    for (const i of a.one != null ? [a.one] : BOTH) { const g = a.one != null ? 0 : sign(i), q = W(sign(i) * .16, up, .24), at = [b.x + side[0] * g * .12, b.y - (g ? .12 : .24), b.z + side[2] * g * .12]; H[i] = { p: q.map((v, j) => mix(v, at[j], to)), f: dv(0, 1, .1), n: dv(-g * .5, .1, .85), w: Math.max(k, to * sm(.08, .2, a.t) * (1 - sm(.7, .9, a.t))), pole: [.4, -.2, .5], rate: 20 + 25 * to }; F[i] = 1; }
+    const k = sm(.08, .36, a.t) * (1 - sm(.62, .90, a.t)), up = (1.44 + .62) * p.s + airY(a), m = W(0, up, .24), to = b.st === 'free' && !b.own ? 1 - sm(.55, 1.15, Math.hypot(b.x - m[0], b.y - m[1], b.z - m[2])) : 0, side = dv(1, 0, 0), exact = to > 0 && Math.abs(to - (a.near || 0)) < .4; a.near = to; // exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose
+    for (const i of a.one != null ? [a.one] : BOTH) { const g = a.one != null ? 0 : sign(i), q = W(sign(i) * .16, up, .24), at = [b.x + side[0] * g * .12, b.y - (g ? .12 : .24), b.z + side[2] * g * .12]; H[i] = { p: q.map((v, j) => mix(v, at[j], to)), f: dv(0, 1, .1), n: dv(-g * .5, .1, .85), w: Math.max(k, to * sm(.08, .2, a.t) * (1 - sm(.7, .9, a.t))), pole: [.4, -.2, .5], rate: 20 + 25 * to, exact }; F[i] = 1; }
   }
   // one hand low by the ball and the other out in the lane
   guarding(f, h) {
