@@ -56,6 +56,17 @@ describe('a player’s own way of shooting', () => {
   test('a player from an old file, without the newer parts, still shoots', () => { const G = empty({}), p = put(G.p[0], 0, HOOP - 5), { end, turn, back, ...old } = p.pl.form; p.pl = { ...p.pl, form: old }; G.poss = 0; G.give(p, 'hold'); G.shooting.shoot(p); const a = p.act; until(G, () => p.act !== a, 4); assert.ok([...p.rig.P].every(Number.isFinite)); });
 });
 
+// In photographs of real shooters the chest is close to square and the legs hang nearly straight; in measurements of them, the knees bend by 65 to 70 degrees on average before the jump
+describe('as real shooters stand', () => {
+  const way = (p, q) => { const v = sub(at(p, 'L ' + q), at(p, 'R ' + q)); return Math.abs(Math.atan2(-v[2], v[0])) * DEG; }, both = p => [knee(p, 'L'), knee(p, 'R')];
+  const look = (kind, o) => { const l = []; for (const left of [false, true]) shoot(kind, { left, ...o }, (G, p, a) => l.push({ t: a.t - a.ph, knees: both(p), hips: way(p, 'Thigh'), chest: way(p, 'UpperArm') })); return l; }, most = (l, a, b, f) => Math.max(...l.filter(m => m.t >= a && m.t <= b).map(f));
+  test('square to the hoop from the floor to the landing', () => { for (const [form, d] of [[{}, 0], [{ turn: .4 }, 14]]) { const l = look('jumper', { form }); assert.ok(most(l, 0, 1.2, m => m.chest) < 12 + d, 'chest'); assert.ok(most(l, 0, 1.2, m => m.hips) < 22 + d, 'hips'); } });
+  test('neither too low before it nor after it', () => { const l = look('jumper'), low = most(l, 0, .35, m => Math.max(...m.knees)); assert.ok(low > 50 && low < 68, `${low.toFixed(0)} degrees`); assert.ok(most(l, .98, 1.2, m => Math.max(...m.knees)) < 58); });
+  test('legs nearly straight in the air', () => { for (const k of ['jumper', 'over', 'quick']) assert.ok(most(look(k), .62, .85, m => Math.max(...m.knees)) < 32, k); });
+  test('and no heel kicked up high on a pull-up', () => { assert.ok(most(look('pullup'), .5, .9, m => Math.max(...m.knees)) < 65); });
+  test('his hips come down smoothly when he breaks a shot off', () => { const G = empty({}), p = put(G.p[0], 0, HOOP - 5); p.pl = { ...p.pl, form: PLAIN }; G.poss = 0; G.give(p, 'hold'); G.shooting.shoot(p); while (p.act.t < .24) G.step(DT); p.act = null; G.give(p, 'hold'); let y = at(p, 'Pelvis')[1]; for (let i = 0; i < 20; i++) { G.poseAll(DT); const n = at(p, 'Pelvis')[1]; assert.ok(Math.abs(n - y) < .02, `${((n - y) * 100).toFixed(1)} cm in a frame`); y = n; } });
+});
+
 describe('which one', () => {
   const now = (o = {}) => ({ d: 5, con: 0, mid: 85, back: 0, post: 0, fond: 0, run: 0, cross: 0, spot: 0, one: .5, ...o }), open = s => Object.keys(MOVES).filter(k => MOVES[k].slot === 'jumper' && suits(MOVES[k], s)), share = (k, s) => { let n = 0; for (let i = 0; i < 200; i++) if (chooseMove('jumper', s, () => (i + .5) / 200) === k) n++; return n / 200; };
   test('standing still and open, a plain one', () => { assert.ok(share('jumper', now()) > .9); });

@@ -85,7 +85,7 @@ export class Rig {
       if (e === 'Pelvis') return dg(b.hp, 1, b.hp); if (e === 'Spine') return dg(b.wa, 1, b.wz); if (e === 'Spine1') return dg((b.wa + b.ch) / 2, 1, (b.wz + b.cz) / 2); if (e === 'Spine2') return dg(b.ch, 1, b.cz); if (e === 'Neck') return dg(b.nk, 1, b.nk); return null; }); }
   lift(y) { return .105 + (y - .105) * this.leg; }
   /* s: {x,z,yaw, vf, vl (local forward/left speed), mode:'idle'|'ready'|'stance', loose: how quickly his body follows yaw, or 0 for at once, act:{name,t,fade,low}|null, lift, look:[x,y,z], hands:[{p,f,n,w,on}|null ×2], fing:[a,b], pitch, turn (the action clip turned to his left, in radians),
-     bow: how far he bends from the hips, in radians, sink: how far his hips drop over his feet, in metres, brake: 0 to 1, how much his running stride has given way to the steps that stop him, halt: those steps, see stepping} — hands are world space */
+     bow: how far he bends from the hips, in radians, sink: how far his hips drop over his feet, in metres, tall: how far they ride above the clip's during one, with his feet where they are, brake: 0 to 1, how much his running stride has given way to the steps that stop him, halt: those steps, see stepping} — hands are world space */
   update(s, dt) {
     this.dt = dt; s = this.heading(s, dt); const L = this.L, C = L.C, acc = this.acc, W = this.w, K = 1 - Math.exp(-dt * 11), sp = Math.hypot(s.vf, s.vl) / this.s; this.sp = sp; this.x = s.x; this.z = s.z; this.yaw = s.yaw;
     // gait weights by direction and speed
@@ -157,13 +157,13 @@ export class Rig {
     const v = at.map((x, k) => (x - o.at[k]) / dt), leap = !h.exact && !(h.soft < 30) && Math.hypot(...v.map((x, k) => (x - (o.fresh ? 0 : o.v[k])) * dt)) > (o.fresh ? .15 : h.on ? .12 : .08) * this.s; let { d, t } = o; t += dt; if (leap) { t = dt; d = [at.map((x, k) => o.p[k] - x), f.map((x, k) => o.f[k] - x), m.map((x, k) => o.n[k] - x)]; }
     if (h.exact) d = null; const k = d ? melt(h.on ? 24 : clamp(h.rate || 16, 9, 22), t) : 0, by = (x, j) => k > .004 ? x.map((y, l) => y + d[j][l] * k) : x, q = { at, v, p: by(at, 0), f: by(f, 1), n: by(m, 2), t, d: k > .004 ? d : null, fresh: leap }; all[i] = q; T[i] = k > .004 ? { ...h, p: place(q.p), f: back(q.f), n: back(q.n) } : h;
   }
-  // Thigh and knee added to the pose, the same for both legs or, with four numbers, his left and then his right. A leg swings and bends about its own
+  // Thigh and knee added to the pose, the same for both legs or, with four numbers, his left and then his right; a fifth drops the toes of both. A leg swings and bends about its own
   // hinge, whichever way the clip has turned his hips: about any other line the shin folds out sideways.
   bendLegs(lg, w) {
     const C = this.L.C, G = this.G, m = this.tm, x = this.t0 || (this.t0 = V()); for (const q of ['L ', 'R ']) {
       const four = lg.length > 2, o = four && q === 'R ' ? 2 : 0, f = lg[o] * w * (four ? 1 : q === 'L ' ? 1.08 : .92), k = lg[o + 1] * w * (four ? 1 : q === 'L ' ? .94 : 1.06); if (!f && !k) continue; const T = C[q + 'Thigh'] * 9, K = C[q + 'Calf'] * 9; x[0] = G[T]; x[1] = G[T + 3]; x[2] = G[T + 6];
       const col = (i, j) => [G[i + j], G[i + 3 + j], G[i + 6 + j]], y = col(K, 1), was = Math.atan2(dt3(y, col(T, 2)), dt3(y, col(T, 1))), kn = was + k > KNEE[1] ? Math.max(0, KNEE[1] - was) : was + k < KNEE[0] ? Math.min(0, KNEE[0] - was) : k;
-      axm(x, -f, m); mm(m, 0, G, T, G, T); axm(x, kn - f, m); for (const b of ['Calf', 'Foot', 'Toe0']) mm(m, 0, G, C[q + b] * 9, G, C[q + b] * 9); } }
+      axm(x, -f, m); mm(m, 0, G, T, G, T); axm(x, kn - f, m); for (const b of ['Calf', 'Foot', 'Toe0']) mm(m, 0, G, C[q + b] * 9, G, C[q + b] * 9); if (lg[4]) { axm(x, lg[4] * w, m); for (const b of ['Foot', 'Toe0']) mm(m, 0, G, C[q + b] * 9, G, C[q + b] * 9); } } }
   // A thigh turns about its own length until the knee points the way the leg bends. Blends of clips and planted feet leave it looking elsewhere. No joint moves.
   hinge() {
     const C = this.L.C, G = this.G, P = this.P, u = this.lu0 || (this.lu0 = V()), v = this.lw0 || (this.lw0 = V()), x = this.t0 || (this.t0 = V()), h = this.t1 || (this.t1 = V()), m = this.tm; for (const q of ['L ', 'R ']) {
@@ -210,10 +210,11 @@ export class Rig {
       if (!f.on) { f.rt += dt; const o = f.go0; if (o) { const w = bv > 3 || f.set ? 24 : 18, e = Math.exp(-w * f.rt); f.ox = (o[0] + (o[2] + w * o[0]) * f.rt) * e; f.oz = (o[1] + (o[3] + w * o[1]) * f.rt) * e; } /* it leaves the floor from rest and catches up with the stride */ if (f.from) { const e = 1 - sm(.06, .24, f.rt); f.ox = f.from[0] * e; f.oz = f.from[1] * e; } } const up = f.from ? .29 : .22; f.h = h; f.up = !f.on && f.amp > .004 && f.rt < up ? f.amp * Math.sin(Math.PI * f.rt / up) : 0; f.up = Math.max(f.up, -h); }
     // step rate follows the ground actually covered: if the planted foot falls behind or runs ahead, the rhythm adjusts
     this.pr = this.pr || 1; if (gn) this.pr = clamp(this.pr * (1 + (1 / (gs / gn) - 1) * (1 - Math.exp(-dt * 5))), bv > 4 ? .86 : .70, bv > 4 ? 1.16 : 1.45); else if (v < .3) this.pr += (1 - this.pr) * .05;
+    if (s.act) this.tl = s.tall || 0; const tall = this.act ? (this.tl || 0) * S * this.aw : 0; // his hips higher than the clip has them, with his feet where they are, so that his knees bend less
     // sit the hips a little when a planted leg would have to stretch
-    for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k]; if (!f.on) continue; const a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, l = (Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) + Math.hypot(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2])) * .996, hx = P[c] + f.ox - P[a], hz = P[c + 2] + f.oz - P[a + 2], H = P[a + 1] - P[c + 1] - Math.min(0, f.up), m2 = l * l - hx * hx - hz * hz; need = Math.max(need, m2 > 0 ? H - Math.sqrt(m2) : .07); }
-    this.sk = (this.sk || 0) + ((s.sink || 0) * S * (1 - this.aw) - (this.sk || 0)) * (1 - Math.exp(-dt * 10)); this.pd = (this.pd || 0) + (clamp(need, 0, .07 * S) - (this.pd || 0)) * (1 - Math.exp(-dt * 16)); const drop = Math.max(this.pd, this.sk); if (drop > .0008) for (let i = 0; i < L.n; i++) P[i * 3 + 1] -= drop;
-    for (let k = 0; k < 2; k++) { const f = F[k]; if (Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + drop > .001) this.leg2(k ? 'R' : 'L', f.ox, f.up + drop, f.oz); }
+    for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k]; if (!f.on) continue; const a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, l = (Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) + Math.hypot(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2])) * .996, hx = P[c] + f.ox - P[a], hz = P[c + 2] + f.oz - P[a + 2], H = P[a + 1] - P[c + 1] - Math.min(0, f.up) + tall, m2 = l * l - hx * hx - hz * hz; need = Math.max(need, m2 > 0 ? H - Math.sqrt(m2) : .07); }
+    this.sk = (this.sk || 0) + ((s.sink || 0) * S * (1 - this.aw) - (this.sk || 0)) * (1 - Math.exp(-dt * 10)); this.pd = (this.pd || 0) + (clamp(need, 0, .07 * S) - (this.pd || 0)) * (1 - Math.exp(-dt * 16)); const drop = Math.max(this.pd, this.sk) - tall; if (Math.abs(drop) > .0008) for (let i = 0; i < L.n; i++) P[i * 3 + 1] -= drop;
+    for (let k = 0; k < 2; k++) { const f = F[k]; if (Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + Math.abs(drop) > .001) this.leg2(k ? 'R' : 'L', f.ox, f.up + drop, f.oz); }
     for (let k = 0; k < 2; k++) { const t = C[k ? 'R Toe0' : 'L Toe0'] * 3, f = F[k]; f.ex = P[t]; f.ez = P[t + 2]; f.eh = f.h + f.up; }
     const still = Math.max(0, 1 - this.wm * 1.6) * (this.gn && this.gn.startsWith('shakeleg') ? 1 - this.gw : 1); for (let k = 0; k < 2; k++) this.rest(k ? 'R' : 'L', F[k], still, cut ? 0 : dt); }
   // The two steps that stop a running man. s.halt is { t, x, z, yaw, dx, dz, spread }: seconds since he began, the spot where he will come to rest and the way he will face there, the way he was going, and how
