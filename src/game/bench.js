@@ -1,6 +1,6 @@
 // The rosters: who is on the floor, who sits, how rested the bench is, and everybody's line in the box score.
-// The coach's habits, as shares of the whole game, so that a short game and a full one have the same rhythm.
-const SPELL = .17, REST = .09, CLOSE = .12; // how long a starter stays on before he is due a rest, how long he then sits, and how long before the end the starters come back
+// The coach's habits, as shares of the whole game. In a short game the first two are at least LEAST seconds, or men would come and go all the time.
+const SPELL = .17, REST = .09, CLOSE = .12, LEAST = [80, 60]; // how long a starter stays on before he is due a rest, how long he then sits, and how long before the end the starters come back
 export class Bench {
   constructor(G) {
     this.G = G; const lines = G.o.line || []; this.pool = G.T.map((t, k) => (lines[k] || t.roster).slice()); this.starters = this.pool.map(l => l.slice(0, 5));
@@ -24,10 +24,10 @@ export class Bench {
   rotateTeam(t, brk) { for (const [p, pl] of this.changes(t, brk)) this.bring(p, pl); }
   // who would sit down if the ball were dead now, and who would come on for him: [[player, reserve], ...]
   changes(t, brk) {
-    const { G } = this, start = this.starters[t], left = G.clock / G.o.len, back = brk && G.per === 3 || G.per > G.quarters || G.clock < Math.max(30, G.o.len * CLOSE), team = G.team(t), l = [], sits = pl => l.some(([p]) => p.key === pl.key) || !this.on(pl) && !l.some(c => c[1].key === pl.key); // back: the starters return for the second half, to finish the game and for overtime; sits: once those already on the list have changed places
-    for (const p of team) { const own = start[p.role]; if (p.key !== own.key && sits(own) && !this.out.has(own.key) && (back || this.energy(own) > .86 && this.spell(own) >= REST)) l.push([p, own]); }
+    const { G } = this, start = this.starters[t], left = G.clock / G.o.len, [stay, sit] = [SPELL, REST].map((v, i) => Math.max(v, LEAST[i] / G.o.len)), back = brk && G.per === 3 || G.per > G.quarters || G.clock < Math.max(30, G.o.len * CLOSE), team = G.team(t), l = [], sits = pl => l.some(([p]) => p.key === pl.key) || !this.on(pl) && !l.some(c => c[1].key === pl.key); // back: the starters return for the second half, to finish the game and for overtime; sits: once those already on the list have changed places
+    for (const p of team) { const own = start[p.role]; if (p.key !== own.key && sits(own) && !this.out.has(own.key) && (back || this.energy(own) > .86 && this.spell(own) >= sit)) l.push([p, own]); }
     if (back) return l;
-    const low = brk ? team.slice().sort((a, b) => (a.e0 ?? 1) - (b.e0 ?? 1)).filter((p, i) => i < 2 || (p.e0 ?? 1) < .5).slice(0, 3) : [], spent = p => brk ? low.includes(p) : p.en < .42, due = p => { const over = this.spell(p.pl) - SPELL; return G.o.fat && over >= 0 && left + over > CLOSE + REST; }, order = p => (p.en < .42 ? 2 : 0) + (due(p) ? 1 + this.spell(p.pl) : 0); // spent: he can hardly go on; due: he has been on long enough, and when that came there was time for him to rest before the finish; order: the exhausted go first, then whoever has been on longest, then the men with the least wind
+    const low = brk ? team.slice().sort((a, b) => (a.e0 ?? 1) - (b.e0 ?? 1)).filter((p, i) => i < 2 || (p.e0 ?? 1) < .5).slice(0, 3) : [], spent = p => brk ? low.includes(p) : p.en < .42, due = p => { const over = this.spell(p.pl) - stay; return G.o.fat && over >= 0 && left + over > CLOSE + sit; }, order = p => (p.en < .42 ? 2 : 0) + (due(p) ? 1 + this.spell(p.pl) : 0); // spent: he can hardly go on; due: he has been on long enough, and when that came there was time for him to rest before the finish; order: the exhausted go first, then whoever has been on longest, then the men with the least wind
     const tired = team.filter(p => p.key === start[p.role].key && (spent(p) || due(p))).sort((a, b) => order(b) - order(a) || a.a.end - b.a.end); let n = Math.min(brk ? 3 : 2, 3 - start.filter(pl => sits(pl) && !this.out.has(pl.key)).length); // two starters always stay on
     for (const p of tired) { const sub = this.reserve(t, p, q => sits(q) && !this.on(q)); if (n > 0 && sub && this.energy(sub) > (due(p) ? .7 : p.en + .02)) { n--; l.push([p, sub]); } }
     return l;
