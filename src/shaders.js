@@ -37,8 +37,11 @@ const SWING = (bones, n = '') => `
  vec3 clD${n}(float th,float v){ int N=aCl.x>2.5?10:8, b=aCl.x>2.5?32:(aCl.x>1.5?16:0); float a=fract(th)*float(N),f=fract(a); int i=int(a)%N,k=(i+1)%N; f=f*f*(3.-2.*f);
   return mix(clT${n}(b+i),clT${n}(b+k),f)*v*(2.-v)+mix(clT${n}(b+N+i),clT${n}(b+N+k),f)*.5*v*(v-1.); }`;
 const CLOTH = `
- attribute vec4 aCl; ${SWING('boneTexture')}
- float clF(float th,float v,float s){ float q=th*6.28318; return aCl.x>2.5?(sin(q*9.+sin(q*2.+1.)*1.6+v*2.+s)*.6+sin(q*5.+2.-v*3.)*.5)*.0042*smoothstep(1.,2.,v):(sin(q*6.+sin(q*2.+1.3)*1.5+s)*.7+sin(q*4.-1.+v*1.2+s*.6)*.5)*.0068*smoothstep(.35,1.9,v); }`;
+ attribute vec4 aCl; ${SWING('boneTexture')}`;
+// uHang: a man's own ripples: where two sets of them begin, and how many of each go round a leg (see characters/drape.js). The second leg's are turned, so that his two aren't alike either.
+const RIPPLE = `
+ uniform vec4 uHang;
+ float clF(float th,float v,float s){ float q=th*6.28318; return aCl.x>2.5?(sin(q*9.+sin(q*2.+uHang.x)*1.6+v*2.+s)*.6+sin(q*5.+uHang.y-v*3.)*.5)*.0042*smoothstep(1.,2.,v):(sin(q*uHang.z+uHang.x+aCl.x*2.1+sin(q*2.+uHang.y)*1.5+s)*.7+sin(q*uHang.w-uHang.y+aCl.x*3.7+v*1.2+s*.6)*.5)*.0068*smoothstep(.35,1.9,v); }`;
 export function patchDepth(m, CL0) {
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
    #define CL0 ${CL0}
@@ -239,7 +242,7 @@ export function patchSurface(m, kind, u) {
       if(uCut<0.){ vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,.012*(1.-smoothstep(1.128,1.150,position.y)),0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
     if (uni) s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
       #define CL0 ${CL0}
-      ${CLOTH}`).replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+      ${CLOTH}${RIPPLE}`).replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
       vec3 clO=vec3(0.); vFold=0.; if(aCl.x>.5&&aCl.z*aCl.w>.01){ vec3 n0=normalize(objectNormal),up=normalize((skinMatrix*vec4(0.,1.,0.,0.)).xyz),e=normalize(cross(n0,up)); const float eT=.018,eV=.14; float th=aCl.y,v=aCl.z,leg=aCl.x>2.5?0.:1.,R=6.28318*mix(.150,.108,leg),L=mix(.18,.19,leg);
        vec3 d0=clD(th,v); float s=dot(d0,e)*46.,f0=clF(th,v,s); vec3 dT=clD(th+eT,v)-d0+n0*(clF(th+eT,v,s)-f0),dV=clD(th,v+eV)-d0+n0*(clF(th,v+eV,s)-f0);
        vec3 tT=e*R+dT/eT*aCl.w,tU=up*L-dV/eV*aCl.w; vec3 b=cross(up,e); vec3 nn=normalize(cross(tU,tT)); objectNormal=normalize(n0+(nn-b)); clO=(d0+n0*f0)*aCl.w; if(leg>.5) clO*=1.-.8*uSeat.z*smoothstep(.02,-.05,position.z); vFold=f0/.0068*leg*aCl.w; }`)
@@ -247,7 +250,7 @@ export function patchSurface(m, kind, u) {
       transformed+=clO;`);
     let f = s.fragmentShader;
     f = f.replace('#include <common>', `#include <common>
-      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr;' : ''} ${kind === 'skin' ? WEAR + 'uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gEar=0.,gCave=.5; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen;' + CLOSE + INKED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
+      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gEar=0.,gCave=.5; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen;' + CLOSE + INKED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
     if (kind === 'cloth') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + HIGH_TOP);
     if (kind === 'skin') {
@@ -292,7 +295,7 @@ export function patchSurface(m, kind, u) {
         diffuseColor.rgb=mix(diffuseColor.rgb,uTr*(gl_FrontFacing?1.:.42),t); diffuseColor.rgb=mix(diffuseColor.rgb,uPi,o);}` : ''}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46),uClay);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        ${uni ? `{ vec2 cu=vNormalMapUv/vec2(215.,169.); vec3 q=texture2D(tWr,cu*vec2(1.7,1.15)).xyz*2.-1.,q2=texture2D(tWr,cu.yx*vec2(2.3,1.6)+.37).xyz*2.-1.; normal=normalize(normal+tbn*vec3(q.xy*.40+q2.yx*.13,0.)); diffuseColor.rgb*=.94+.08*clamp(vFold,-1.,1.); if(uCut<=0.){ float dn=vn3(vRest*vec3(13.,8.,13.))*.65+vn3(vRest*44.)*.35, up=smoothstep(1.16,1.48,vRest.y)*(1.-.5*smoothstep(.06,.17,abs(vRest.x))); diffuseColor.rgb*=1.-.24*uWet*smoothstep(.74-.42*uWet,.80-.34*uWet,dn*.75+up*.32)*step(.9,vRest.y); } }` : ''}`)
+        ${uni ? `{ vec2 cu=vNormalMapUv/vec2(215.,169.); /* the shorts are .8 of the picture round, so these go round them a whole number of times and meet at the seam in front */ vec2 go=uCut==0.?vec2(2.5,1.25):vec2(1.7,1.6), cv=cu*vec2(go.x,1.15); vec3 q=texture2D(tWr,vec2(cv.x+uLay.z*cv.y,cv.y)+uLay.xy).xyz*2.-1.,q2=texture2D(tWr,cu.yx*vec2(2.3,go.y)+.37+uLay.yx).xyz*2.-1.; q.y+=uLay.z*q.x; normal=normalize(normal+tbn*vec3(q.xy*.40+q2.yx*.13,0.)); diffuseColor.rgb*=.94+.08*clamp(vFold,-1.,1.); if(uCut<=0.){ float dn=vn3(vRest*vec3(13.,8.,13.))*.65+vn3(vRest*44.)*.35, up=smoothstep(1.16,1.48,vRest.y)*(1.-.5*smoothstep(.06,.17,abs(vRest.x))); diffuseColor.rgb*=1.-.24*uWet*smoothstep(.74-.42*uWet,.80-.34*uWet,dn*.75+up*.32)*step(.9,vRest.y); } }` : ''}`)
         .replace('#include <opaque_fragment>', `
         float fz=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);
         outgoingLight+=diffuseColor.rgb*fz*.10*vAO;
