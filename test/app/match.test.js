@@ -52,9 +52,9 @@ describe('the choices on the menu', () => {
     const p = start({ mode: 'menu' }), row = (id, l) => el(id).append(...l.map(v => { const b = new Element('button'); b.dataset.v = v; return b; })); row('diff', ['Rookie', 'Pro', 'All-Star']); row('len', ['60', '180', '300']); for (const id of ['ug', 'ug2']) el(id).parentNode = new Element();
     Object.assign(p.app, { picture: {}, director: { angles: { show() { } } } }); p.M.menus.cards = () => { }; p.M.listen(); const on = id => el(id).children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v), tick = (id, v) => { el(id).checked = v; el(id).onchange({ target: el(id) }); }; return { ...p, on, tick };
   }
-  const boxes = () => ['sd', 'sd2', 'rp', 'rp2', 'ft', 'as'].map(id => el(id).checked);
+  const boxes = () => ['sd', 'sd2', 'rp', 'rp2', 'an1', 'an2', 'ft', 'as'].map(id => el(id).checked);
   test('are there again on the next visit', () => {
-    storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['180'], Array(6).fill(true)]); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('ft', false); a.tick('as', false);
-    const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['300'], Array(6).fill(false)]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 300); storage.kept.clear();
+    storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['180'], Array(8).fill(true)]); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('an2', false); a.tick('ft', false); a.tick('as', false);
+    const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['300'], Array(8).fill(false)]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 300); storage.kept.clear();
   });
 });
