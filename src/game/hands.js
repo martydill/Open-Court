@@ -14,6 +14,7 @@ export class Hands {
   place(f) {
     const G = this.G, { p, a, near, ball: b } = f, h = b.own;
     if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
+    else if (a && a.D && a.name === 'layup' && !a.dunk) this.finishing(f, G.finishing.ball(p, a));
     else if (a && (a.name === 'pass' || a.out != null)) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && (a.both || a.one != null)) this.rebounding(f);
     else if (!a && !p.emo && b.st === 'pass' && b.pass.to === p && near < 4.5) this.catching(f); else if (!a && p.rt > 0 && h) this.swiping(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
     if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
@@ -37,7 +38,15 @@ export class Hands {
   shooting(f) {
     const { a, H, ball: b } = f, bp = [b.x, b.y, b.z]; f.F = [1, 1];
     if (a.k) { const k = a.k, o = 1 - a.hand; H[a.hand] = { p: [0, 1, 2].map(i => bp[i] - k.n[i] * .142 - k.h[i] * .085), f: k.h, n: k.n, w: 1, on: GRIP, pole: k.pole, rate: 34 }; H[o] = { p: [0, 1, 2].map(i => bp[i] + k.go[i]), f: k.gh, n: k.gn, w: 1 - .4 * sm(a.rel - .05, a.rel, a.t), pole: [.75, -.55, .30], rate: 26 }; }
-    if (a.dunk) this.dunking(f, bp);
+    if (a.dunk) this.dunking(f, bp); else if (a.D) this.finishing(f, { b: bp, sh: a.sh });
+  }
+  // A drawn layup. One hand under or behind the ball all the way, and on along its path once it has gone; the other on the side of it until he goes up,
+  // then out for balance or up between him and a blocker. b: the ball, or where it would be, and sh the middle of his shoulders
+  finishing({ p, a, dv, H, F }, { b, sh }) {
+    const D = a.D, K = D.ball, t = a.t, g = sign(a.hand), first = K[0][0], w = sm(Math.max(a.t0, first - .22), Math.max(a.t0 + .08, first - .08), t) * (1 - sm(a.rel + .16, a.land - .02, t)); if (w <= 0 || !sh) return; const joint = i => p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]), dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, flat = (v, n) => unit(v.map((q, k) => q - n[k] * dot(v, n)));
+    { const i = a.hand, an = curve(K, t, 4) * Math.PI / 180, up = clamp(curve(K, t, 2) / .5, 0, 1), under = sm(30, 80, curve(K, t, 4)), n = unit(dv(-g * curve(K, t, 5), Math.sin(an), Math.cos(an))), f = flat(unit(b.map((v, k) => v - joint(i)[k])).map((v, k) => v + dv(0, .1, .25)[k]), n); H[i] = { p: b.map((v, k) => v - n[k] * GRIP[0] - f[k] * GRIP[1]), f, n, w, on: GRIP, pole: [mix(mix(.45, .60, up), mix(.30, .12, up), under), mix(-.75, -.20, up), mix(mix(-.30, .25, up), mix(-.10, .60, up), under)], rate: 40 }; F[i] = a.done ? 2 : 1; }
+    const i = 1 - a.hand, e = -g, q = this.G.finishing.at(p, sh, p.yaw, 0, 0, 0).map((v, k) => v + dv(e * curve(D.free, t, 1), curve(D.free, t, 2), curve(D.free, t, 3))[k] * p.s), off = sm(D.off, D.off + .16, t), an = curve(D.free, t, 4) * Math.PI / 180, arm = unit(q.map((v, k) => v - joint(i)[k])), n1 = unit(dv(-e * .35, Math.sin(an), Math.cos(an))), f1 = flat(arm, n1), n0 = unit(dv(-e * .92, .25, .10)), f0 = flat(unit(b.map((v, k) => v - joint(i)[k])), n0), on = b.map((v, k) => v - n0[k] * GRIP[0] - f0[k] * GRIP[1]);
+    const n = unit(n0.map((v, k) => mix(v, n1[k], off))); H[i] = { p: on.map((v, k) => mix(v, q[k], off)), f: flat(f0.map((v, k) => mix(v, f1[k], off)), n), n, w: Math.min(w, sm(Math.max(a.t0, first - .12), Math.max(a.t0 + .12, first + .02), t)), pole: [.60, -.60, -.15], rate: mix(34, 18, off) }; F[i] = 1 - .65 * off;
   }
   // the arm reaches from the shoulder through the ball, and the palm turns over it on the way to the rim
   dunking({ p, a, c, s, dv, H }, at) {

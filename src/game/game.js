@@ -27,6 +27,7 @@ import { Dribble } from './dribble.js';
 import { Passing } from './passing.js';
 import { Shooting } from './shooting.js';
 import { Dunking } from './dunking.js';
+import { Finishing } from './finishing.js';
 import { Lobs } from './lobs.js';
 import { Putbacks } from './putbacks.js';
 import { Fakes } from './fakes.js';
@@ -59,7 +60,7 @@ export class Game {
     this.inbounds = new Inbounds(this); this.fouls = new Fouls(this); this.freeThrows = new FreeThrows(this); this.scoring = new Scoring(this); this.chart = new Chart(this);
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
     this.movement = new Movement(this); this.contact = new Contact(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this);
-    this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
+    this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.finishing = new Finishing(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
     this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.matchups = new Matchups(this); this.zone = new Zone(this); this.plays = new Plays(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this); this.lane = new Lane(this); this.misconduct = new Misconduct(this); this.heat = new Heat(this);
     this.p = []; this.bench.starters.forEach((l, team) => l.forEach((pl, role) => { const p = new Player(this.p.length, team, role, pl, lib, this.rnd); p.st = this.bench.line(pl); this.p.push(p); }));
     this.lane.clear(); this.ctrl = this.p[0]; this.plain(); this.acting = new Acting(this); if (this.o.solo) this.practice.start(this.o.who || 0); else this.tipoff();

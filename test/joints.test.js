@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DUNKS } from '../src/animation/dunks.js';
+import { LAYUPS } from '../src/animation/layups.js';
 import { FOLD, strain, wristed } from '../src/animation/joints.js';
 import { DT, HOOP, empty, game, put, until } from './helpers.js';
 
@@ -32,7 +33,7 @@ describe('joints', () => {
     for (const style of ['one', 'two', 'tomahawk', 'statue', 'double', 'reverse', 'reverse1']) { const [G, p] = attack(3.6, 0, { dunk: style }); p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => a.done, 4); const z = col(p.rig, 'Pelvis', 2), off = angle([z[0], 0, z[2]], [-p.x, 0, HOOP - p.z]); assert.ok(a.back ? off > 130 : off < 40, `${style}: his hips are ${off.toFixed(0)} away from it`); }
   });
   test('nor in a layup or a jump shot', () => {
-    for (const x of [-1.5, 0, 1.5]) for (const kind of [null, { k: 'euro', side: 1, fr: null }, { k: 'float', side: 1, fr: null }]) { const [G, p] = attack(3.6, x); p.vz = 4; G.shooting.layup(p, kind); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `${kind ? kind.k : 'layup'} at ${a.t.toFixed(2)}`); }); }
+    for (const x of [-1.5, 0, 1.5]) for (const kind of [null, { k: 'euro', side: 1, fr: null }, { k: 'float', side: 1, fr: null }, ...Object.keys(LAYUPS).map(k => ({ k }))]) { const [G, p] = attack(3.6, x); p.vz = 4; G.shooting.layup(p, kind); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `${kind ? kind.k : 'layup'} at ${a.t.toFixed(2)}`); }); }
     const [G, p] = attack(6); G.shooting.shoot(p); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) sound(p, `jump shot at ${a.t.toFixed(2)}`); });
   });
   test('nor in the post: backing in, a hook with either hand, or a drop step', () => {
