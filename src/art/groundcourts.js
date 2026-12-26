@@ -23,7 +23,7 @@ const FLOORS = {
       g.fillStyle = trim; for (const [w, x] of [[SCHOOL.name, -4.7], [SCHOOL.nick, 4.7]]) lettering(g, font, w, x, -1.05, 1.0, 5);
     }), mid: (t, px) => middle(px, g => { const { main, trim, font } = SCHOOL; disc(g, main, 0, 0, 51); g.strokeStyle = trim; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 45, 0, TAU); g.stroke(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `74px "${font}", Anton, serif`; g.lineWidth = 6; g.strokeStyle = trim; g.strokeText('E', 0, 5); g.fillStyle = '#f6f1e4'; g.fillText('E', 0, 5); })
   },
-  park: { ground: '#6f7072', worn: 1, half: (t, px) => half(px, g => { apron(g, '#2f6f5b'); inside(g, '#3d8a6e'); arc(g, '#4b9b7b'); key(g, '#b4513a'); disc(g, '#b4513a', 0, 5.79, 1.83); }), mid: (t, px) => middle(px, g => disc(g, '#b4513a', 0, 0, 50.8)) },
+  park: { ground: '#6f7072', worn: 1, half: (t, px) => half(px, g => { apron(g, '#3c6455'); inside(g, '#537e69'); arc(g, '#668f78'); key(g, '#a4533f'); disc(g, '#a4533f', 0, 5.79, 1.83); }), mid: (t, px) => middle(px, g => disc(g, '#a4533f', 0, 0, 50.8)) },
   rooftop: {
     ground: '#55585f', line: '#f7efe0', worn: .55, half: (t, px) => half(px, g => {
       apron(g, '#1c1f4a'); inside(g, '#2b2a72'); within(g, () => {

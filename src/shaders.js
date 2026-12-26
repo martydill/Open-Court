@@ -439,7 +439,13 @@ export const COURT_PARS = `
  #ifdef OPEN
  uniform vec3 uLine; uniform float uWorn,uPool;
  // asphalt or concrete: how light it is, about 1. x: every grain, y: only what is broad enough to be seen from afar
+ #ifdef STONE
+ uniform sampler2D uStone,uStoneN; uniform float uStoneK; // the same from a photograph, with bumps
+ vec2 stone(vec2 p){ vec3 k=vec3(.30,.59,.11); float g=dot(texture2D(uStone,p*uStoneK).rgb,k)/.30,b=dot(textureLod(uStone,p*uStoneK*.37,4.).rgb,k)/.30,c=.74+.30*vn(p*.23+7.)+.16*vn(p*.9)+(vn(p*3.7)-.5)*.10; float n=vn(p*.42+vec2(vn(p*1.9),vn(p*1.9+5.))*.42),w=abs(n-.5),aa=length(fwidth(p)),e=w/(.42*1.6); float crack=(1.-smoothstep(.004,.010+aa*.8,e))*smoothstep(.42,.62,vn(p*.19+21.))*clamp(.010/(aa+.004),.0,1.); // where the ground has moved
+  float stain=smoothstep(.60,.86,vn(p*.55+31.)*.7+vn(p*2.9)*.3); float scuffs=smoothstep(.56,.80,vn(p*vec2(1.1,7.)+3.))*smoothstep(.45,.7,vn(p*.7+11.)); c*=(1.-.78*crack)*(1.-.34*stain)*(1.-.16*scuffs)*(.92+.16*vn(floor(p/vec2(7.7,6.3)+.5)*9.1)); return vec2(g*c,b*c); }
+ #else
  vec2 stone(vec2 p){ float fw=length(fwidth(p)),near=smoothstep(.030,.004,fw),mid=smoothstep(.25,.03,fw); float broad=.80+.24*vn(p*.31+7.)+.16*vn(p*1.3)+(vn(p*5.)-.5)*.16*mid; return vec2(broad+near*((vn(p*52.)-.5)*.34+(vn(p*131.)-.5)*.46),broad); }
+ #endif
  #endif
  float ln(float d,float w){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(w-a,w+a,abs(d));}
  float fill(float d){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(-a,a,d);}
@@ -466,14 +472,14 @@ export function patchCourt(m, u) {
       #ifdef OPEN
       // paint on the bare ground, thin where it has been played on
       vec2 st=stone(vW.xz); vec2 mk=marks(p); float inC=fill(bx(q,vec2(7.62,14.325))); vec3 col=uTint*st.x; float lum=st.x;
-      float worn=smoothstep(.50,.98,vn(vW.xz*.33+3.)*.36+vn(vW.xz*1.7)*.14+vn(vW.xz*11.)*.18+vn(vW.xz*47.)*.32)*uWorn; vec2 au=vec2(.5-p.x/20.,1.-(p.y+3.2)/17.525); vec4 ar=texture2D(uArt,au);
+      float worn=smoothstep(.50,.98,vn(vW.xz*.33+3.)*.36+vn(vW.xz*1.7)*.14+vn(vW.xz*11.)*.18+vn(vW.xz*47.)*.32)*uWorn; vec2 au=vec2(.5-p.x/20.,max(.0009,1.-(p.y+3.2)/17.525)); vec4 ar=texture2D(uArt,au);
       if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.42+.55*st.x)*.86,ar.a*(1.-worn)); vec3 white=uLine*(.45+.55*st.x);
       #else
       vec2 wuv=vW.xz/3.42; vec3 wood=texture2D(uWood,wuv).rgb; vec3 wl=textureLod(uWood,wuv,6.).rgb;
       float far=smoothstep(.002,.02,length(fwidth(wuv))); float macro=vn(vW.xz*vec2(.55,.16)+3.)*.10+.95; wood*=macro;
       wood=wood*vec3(.62,.555,.49)*uTint;
       vec2 mk=marks(p); float inC=fill(bx(q,vec2(7.62,14.325)));
-      float lum=dot(wood,vec3(.33))/max(1e-4,dot(wl*uTint*vec3(.62,.555,.49),vec3(.33))); vec3 col=wood; vec2 au=vec2(.5-p.x/20.,1.-(p.y+3.2)/17.525); vec4 ar=texture2D(uArt,au);
+      float lum=dot(wood,vec3(.33))/max(1e-4,dot(wl*uTint*vec3(.62,.555,.49),vec3(.33))); vec3 col=wood; vec2 au=vec2(.5-p.x/20.,max(.0009,1.-(p.y+3.2)/17.525)); vec4 ar=texture2D(uArt,au);
       if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.70+.40*lum)*.86,ar.a); else col=texture2D(uArt,vec2(.004,.995)).rgb*.55;
       vec3 white=vec3(.80,.80,.77)*(.86+.14*lum);
       #endif
@@ -488,7 +494,11 @@ export function patchCourt(m, u) {
       #ifdef OPEN
       roughnessFactor=.84;
       #endif`)
-      .replace('#include <aomap_fragment>', `
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef STONE
+      { vec3 b=texture2D(uStoneN,vW.xz*uStoneK).xyz*2.-1.; normal=normalize((viewMatrix*vec4(normalize(vec3(b.x*.9,b.z,-b.y*.9)),0.)).xyz); }
+      #endif`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       float occ=1.; float tight=1.; for(int i=0;i<34;i++){if(i>=uBlobN)break;vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc);
       #ifdef OPEN

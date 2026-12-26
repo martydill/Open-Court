@@ -30,8 +30,8 @@ export const block = (w, h, d, x, y, z, hex, ry = 0) => { const g = new THREE.Bo
 export function bar(a, b, r, hex, n = 8) { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p), g = new THREE.CylinderGeometry(r, r, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(...p.add(q).multiplyScalar(.5).toArray()); return hex ? tint(g, hex) : g; }
 
 export class Site {
-  // x runs across the floor and z along it, both from the middle. floor and hoop stay empty where the arena's will do. time: seconds, for what moves by itself
-  constructor(world, { zc, rimZ, court, tex, ball, phone, team, place }) { Object.assign(this, { world, zc, rimZ, court, tex, ball, phone, team, place }); this.group = new THREE.Group(); this.group.position.z = zc; world.add(this.group); this.floor = null; this.hoop = null; this.sides = []; this.time = { value: 0 }; }
+  // x runs across the floor and z along it, both from the middle. floor and hoop stay empty where the arena's will do. time: seconds, for what moves by itself, and moves: what to call every frame
+  constructor(world, { zc, rimZ, court, tex, ball, phone, team, place }) { Object.assign(this, { world, zc, rimZ, court, tex, ball, phone, team, place }); this.group = new THREE.Group(); this.group.position.z = zc; world.add(this.group); this.floor = null; this.hoop = null; this.sides = []; this.moves = []; this.time = { value: 0 }; }
   add(o) { this.group.add(o); return o; }
   mesh(g, m, shadow) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = !!shadow; return this.add(o); }
   // seen from one side only, so that a camera that backs out of the room still looks in. ry: the way it faces, 0 for +z
@@ -43,14 +43,15 @@ export class Site {
   // leave something out once the camera is past `at` along 'x', 'y' or 'z' on that side, where it would stand in the way
   hide(o, axis, side, at) { this.sides.push([o, axis, side, at]); return o; }
   // the painted floor, or bare ground with paint on it. The arena's own is used without one
-  lay(id = this.place.id, wide = 26, long = 42) {
-    const { zc, phone, team, place } = this, f = floorOf(id, team, phone ? 1400 : 2048), open = !f.wood, m = new THREE.MeshStandardMaterial({ map: open ? null : this.tex.wood, roughness: 1, envMapIntensity: 1 }); if (open) m.defines = { ...m.defines, OPEN: '' }; const vec = c => ({ value: new THREE.Vector3(...c) }); this.art = [ctex(f.half), ctex(f.mid)];
-    patchCourt(m, { ...this.court, uWood: { value: this.tex.wood }, uArt: { value: this.art[0] }, uLogo: { value: this.art[1] }, uTint: vec(open ? lin(f.ground) : WOODS[f.wood]), uLine: vec(lin(f.line)), uWorn: { value: f.worn }, uPool: { value: place.night || 0 }, uRimZ: { value: this.rimZ }, uZc: { value: zc } });
+  // light, stone: outside, the Daylight it lies in, and what the ground is like close up: [picture, bumps, metres it covers]
+  lay(id = this.place.id, wide = 26, long = 42, light = null, stone = null) {
+    const { zc, phone, team, place } = this, f = floorOf(id, team, phone ? 1400 : 2048), open = !f.wood, m = new THREE.MeshStandardMaterial({ map: open ? null : this.tex.wood, roughness: 1, envMapIntensity: 1 }); if (open) m.defines = { ...m.defines, OPEN: '' }; if (stone) m.defines.STONE = ''; const vec = c => ({ value: new THREE.Vector3(...c) }); this.art = [ctex(f.half), ctex(f.mid)];
+    patchCourt(m, { ...this.court, uWood: { value: this.tex.wood }, uArt: { value: this.art[0] }, uLogo: { value: this.art[1] }, uTint: vec(open ? lin(f.ground) : WOODS[f.wood]), uLine: vec(lin(f.line)), uWorn: { value: f.worn }, uPool: { value: place.night || 0 }, uRimZ: { value: this.rimZ }, uZc: { value: zc }, ...(stone ? { uStone: { value: stone[0] }, uStoneN: { value: stone[1] }, uStoneK: { value: 1 / stone[2] } } : {}) }); if (light) light.dress(m, { name: 'court', ground: true });
     this.floor = new THREE.Mesh(new THREE.PlaneGeometry(wide, long).rotateX(-Math.PI / 2), m); this.floor.receiveShadow = true; this.add(this.floor);
   }
   show(on) { this.group.visible = on; if (this.hoop) this.hoop.visible = on; }
-  update(p, time) { this.time.value = time; for (const [o, axis, side, at] of this.sides) o.visible = p[axis] * side < at; }
-  dispose() { this.world.remove(this.group); free(this.group, this.ball); for (const t of this.art || []) t.dispose(); if (this.hoop) { this.world.remove(this.hoop); free(this.hoop); } }
+  update(p, time) { this.time.value = time; for (const fn of this.moves) fn(time); for (const [o, axis, side, at] of this.sides) o.visible = p[axis] * side < at; }
+  dispose() { this.world.remove(this.group); free(this.group, this.ball); for (const t of this.art || []) t.dispose(); if (this.daylight) this.daylight.dispose(); if (this.hoop) { this.world.remove(this.hoop); free(this.hoop); } }
 }
 
 // --------------------------------------------------------------- what lies about

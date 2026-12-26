@@ -45,7 +45,7 @@ export class Match {
   async practice(who = 0, place = this.opts.court) { this.soundOn(); if (!await this.prepare(true) || !await this.enter(place)) return; const { app } = this; app.marks.clear(); document.body.classList.add('solo'); this.begin({ solo: true, who, len: 1e9, ret: $('br').checked, stand: placeOf(place).stand }); this.showWho(); }
   // go to a place to practice, which takes a moment the first time. False when it could not be built
   async enter(place) {
-    const { app } = this; this.busy = true; try { if (!app.stage.has(place)) await this.say(`Opening the ${placeOf(place).name.toLowerCase()}`); app.place(place); return true; } catch (e) { console.error(e); app.place(null); announce($('wT').textContent = 'That court did not open. Try another one.'); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
+    const { app } = this; this.busy = true; try { if (!app.stage.has(place)) await this.say(`Opening the ${placeOf(place).name.toLowerCase()}`); await app.stage.fetch(place); app.place(place); return true; } catch (e) { console.error(e); app.place(null); announce($('wT').textContent = 'That court did not open. Try another one.'); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
   }
   begin(o) {
     const { app } = this; app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
