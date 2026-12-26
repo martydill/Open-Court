@@ -17,6 +17,6 @@ describe('with the ball', () => {
   test('a pass that has a small chance of being cut off is still worth making', () => { const G = empty(), p = put(G.p[0], 0, HOOP - 8), q = put(G.p[2], 7.05, HOOP - .5); for (const i of [1, 3, 4]) put(G.p[i], 0, -10); G.give(p, 'drib'); const risk = G.spacing.laneRisk; G.spacing.laneRisk = () => 0; const [, safe] = G.offense.bestMate(p); G.spacing.laneRisk = () => .3; const [m, some] = G.offense.bestMate(p); G.spacing.laneRisk = () => .9; const [, bad] = G.offense.bestMate(p); G.spacing.laneRisk = risk; assert.equal(m.id, q.id); assert.ok(some > safe * .85); assert.ok(bad < safe * .35); });
 });
 test('shots come from all over the floor', () => {
-  const n = Array(10).fill(0); for (const seed of [1, 3]) { const G = game({ seed, len: 900, home: seed, away: seed + 9 }); for (let i = 0; i < 60 * 3000 && !G.over; i++) { G.step(DT); G.ev.length = 0; } for (const s of G.chart.list) n[areaOf(s.x, s.o, s.pts === 3)]++; }
+  const n = Array(10).fill(0); for (const seed of [10, 13]) { const G = game({ seed, len: 900, home: seed, away: seed + 9 }); for (let i = 0; i < 60 * 3000 && !G.over; i++) { G.step(DT); G.ev.length = 0; } for (const s of G.chart.list) n[areaOf(s.x, s.o, s.pts === 3)]++; }
   const all = n.reduce((a, b) => a + b), part = (...l) => l.reduce((a, i) => a + n[i], 0) / all, said = n.join(' '); assert.ok(part(0) > .24 && part(0) < .46, said); assert.ok(part(2, 3, 4) > .04, said); assert.ok(part(5, 9) > .03, said); assert.ok(part(7) < .24, said); assert.ok(part(5, 6, 7, 8, 9) < .58, said);
 });

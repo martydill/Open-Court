@@ -2,6 +2,7 @@
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT } from './court.js';
 import { MOVES, moveOf } from '../animation/moves.js';
+import { jumperOf } from '../animation/jumpers.js';
 export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
@@ -64,7 +65,7 @@ export class Movement {
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {
-    const G = this.G, k = a.t < .5 ? Math.exp(-a.t * 5.5) : .035, r0 = G.L.root(a.clip, a.t - a.ph, [0, 0, 0]), r1 = G.L.root(a.clip, a.t - a.ph + dt * a.rate, [0, 0, 0]), c = Math.cos(a.yaw), s = Math.sin(a.yaw), gl = a.ft ? 0 : 1, dx = (r1[0] - r0[0]) * .3 * gl, dz = (r1[2] - r0[2]) * .45 * gl;
+    const G = this.G, J = jumperOf(a), k = J && J.carry ? Math.max(Math.exp(-a.t * 5.5), J.carry * (1 - sm(a.land, a.end, a.t))) : a.t < .5 ? Math.exp(-a.t * 5.5) : .035, r0 = G.L.root(a.clip, a.t - a.ph, [0, 0, 0]), r1 = G.L.root(a.clip, a.t - a.ph + dt * a.rate, [0, 0, 0]), c = Math.cos(a.yaw), s = Math.sin(a.yaw), gl = a.ft ? 0 : 1, dx = (r1[0] - r0[0]) * .3 * gl, dz = (r1[2] - r0[2]) * .45 * gl;
     p.vx = a.mv[0] * k; p.vz = a.mv[1] * k; const D = !a.ft && moveOf(a).drift; if (D) { const v = D[0] * sm(D[1], D[1] + .16, a.t) * (1 - sm(D[2], a.end, a.t)); p.vx += a.away[0] * v; p.vz += a.away[1] * v; } p.x += p.vx * dt + c * dx + s * dz; p.z += p.vz * dt - s * dx + c * dz; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); if (G.controls.hold === a) G.controls.hold = null; }
   }
   // a set path to the spot under the rim, then on with what speed is left

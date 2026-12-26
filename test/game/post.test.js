@@ -32,7 +32,7 @@ describe('posting up', () => {
 describe('the hook', () => {
   const hook = (o = {}, at = {}) => { const [G, p, e] = block({ user: true, ...o }, at); G.controls.press('screen'); run(G, .5); G.controls.press('shoot'); return [G, p, e]; };
   test('is what Shoot does with a man on him, and a turnaround with the stick pulled away', () => {
-    const [G, p] = hook(); assert.equal(p.act.kind, 'hook'); assert.equal(G.controls.hold, p.act); const kind = mid => { const [G, p] = block({ user: true }); rate(p, { mid }); G.controls.press('screen'); run(G, .4); stick(G, 0, -1); G.controls.press('shoot'); return p.act.kind; }; assert.equal(kind(80), 'fade'); assert.equal(kind(50), null);
+    const [G, p] = hook(); assert.equal(p.act.kind, 'hook'); assert.equal(G.controls.hold, p.act); const kind = mid => { const [G, p] = block({ user: true }); rate(p, { mid }); G.controls.press('screen'); run(G, .4); stick(G, 0, -1); G.controls.press('shoot'); return p.act.kind; }; assert.equal(kind(80), 'onefoot', 'off one foot if he shoots well'); assert.equal(kind(72), 'fade'); assert.equal(kind(50), null);
   });
   test('only out of the post, and only close', () => { const at = o => ({ d: 3, con: .5, mid: 60, back: 0, ...o }); assert.equal(askedMove('jumper', at({ post: 1 })), 'hook'); assert.equal(askedMove('jumper', at()), 'jumper'); assert.equal(askedMove('jumper', at({ post: 1, d: 5.5 })), 'jumper'); let n = 0; assert.equal(chooseMove('jumper', at(), () => { n++; return .9; }), 'jumper'); assert.equal(n, 0); });
   test('goes up side on, in the hand away from the hoop, and in when it should', () => {

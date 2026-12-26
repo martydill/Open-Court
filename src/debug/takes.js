@@ -5,6 +5,7 @@ import { TEAMS } from '../game/league.js';
 import { Game } from '../game/game.js';
 import { CT, GRAVITY } from '../game/court.js';
 import { DUNKS } from '../animation/dunks.js';
+import { ENDS, KICKS } from '../animation/jumpers.js';
 import { MOVES } from '../animation/moves.js';
 import { STANDS, TRICKS, LONG } from '../animation/idles.js';
 export const STEP = 1 / 60; // seconds between two frames of a take
@@ -42,15 +43,23 @@ const DRIBBLING = [
 ];
 // --------------------------------------------------------------- jump shots
 const shot = (id, name, d, go, more = {}) => take('Shots', id, name, { ball: true, ...more }, S => { S.at(0, CT.HZ - d); S.scores(); go(S); });
-const shoots = (S, kind) => { const { G, p } = S; G.controls.stick.z = kind === 'fade' ? -1 : 0; G.shooting.shoot(p); G.controls.stick.z = 0; };
+// one kind of jump shot, or the one that fits. form: a way of shooting that isn't his own
+const shoots = (S, kind, form) => { const { G, p } = S; if (kind) G.shooting.pick = () => kind; if (form) p.pl = { ...p.pl, form: { ...p.pl.form, ...form } }; G.shooting.shoot(p); };
+const contested = (S, c = .5) => { S.G.defense.contest = () => ({ c, who: null }); };
 const SHOTS = [
-  shot('jumper', 'Jump shot', 5.6, S => { S.after(.4, () => shoots(S)); S.lands(.8); }), shot('three', 'Three-pointer', 7.6, S => { S.after(.4, () => shoots(S)); S.lands(1); }),
-  shot('pullup', 'Pull-up off the dribble', 7.4, S => { S.drib(); S.run([0, 1], 3.2, [0, CT.HZ - 10]); S.after(.5, () => { shoots(S); S.halt(); }); S.lands(.8); }, { lead: .8 }), shot('fade', 'Fadeaway', 4.6, S => { S.after(.4, () => shoots(S, 'fade')); S.lands(.8); }),
-  shot('hook', 'Hook shot', 3, S => { S.drib(); S.G.post.start(S.p); S.want.z = .4; S.G.defense.contest = () => ({ c: .5, who: null }); S.after(.9, () => shoots(S, 'hook')); S.lands(.8); }, { lead: .8 }),
+  shot('jumper', 'Jump shot', 5.6, S => { S.after(.4, () => shoots(S, 'jumper')); S.lands(.8); }), shot('three', 'Three-pointer', 7.6, S => { S.after(.4, () => shoots(S, 'jumper')); S.lands(1); }),
+  shot('pullup', 'Pull-up off the dribble', 7.4, S => { S.drib(); S.run([0, 1], 3.2, [0, CT.HZ - 10]); S.after(.5, () => { shoots(S, 'pullup'); S.halt(); }); S.lands(.8); }, { lead: .8 }), shot('fade', 'Fadeaway', 4.6, S => { S.after(.4, () => shoots(S, 'fade')); S.lands(.8); }),
+  shot('drift', 'Drifting to the side', 5.6, S => { S.drib(); S.run([1, 0], 2.8, [-1.6, CT.HZ - 5.6], [0, CT.HZ]); S.after(.5, () => { shoots(S, 'drift'); S.halt(); }); S.lands(.8); }, { lead: .8 }), shot('leaner', 'Leaning in on his man', 4.4, S => { contested(S); S.after(.4, () => shoots(S, 'leaner')); S.lands(.8); }),
+  shot('onefoot', 'Fadeaway off one foot', 4.8, S => { S.after(.4, () => shoots(S, 'onefoot')); S.lands(.8); }), shot('over', 'Over a hand in his face', 5.6, S => { contested(S); S.after(.4, () => shoots(S, 'over')); S.lands(.8); }), shot('quick', 'Quick shot, hardly off the floor', 7.6, S => { S.after(.4, () => shoots(S, 'quick')); S.lands(1); }),
+  shot('hook', 'Hook shot', 3, S => { S.drib(); S.G.post.start(S.p); S.want.z = .4; contested(S); S.after(.9, () => shoots(S, 'hook')); S.lands(.8); }, { lead: .8 }),
   shot('stepback-shot', 'Stepback jump shot', 6, S => { S.drib(); S.run([0, 1], 2.4, [0, CT.HZ - 8]); S.after(.4, () => { S.G.moves.stepback(S.p); S.halt(); }); S.after(.4 + MOVES.stepback.d, () => shoots(S)); S.lands(.8); }, { lead: .8 }),
   shot('pump', 'Pump fake', 5.6, S => { S.after(.4, () => { shoots(S); S.G.fakes.start(S.p); }); S.lands(.7); }),
   shot('free', 'Free throw', 4.5, S => { const { G, p } = S; S.after(.5, () => { G.freeThrows.cur = { p, n: 1, i: 0, t: 0, gone: 0 }; G.phase = 'ft'; G.rnd = () => .01; G.freeThrows.shoot(p); }); S.lands(1.5); })
 ];
+// --------------------------------------------------------------- what is a player's own in a jump shot
+const form = (id, name, f) => ({ ...shot(id, name, 5.6, S => { S.after(.4, () => shoots(S, 'jumper', f)); S.lands(.8); }), group: 'Shooting form' });
+const IN_AIR = { still: 'nearly still', long: 'straight, toes down', tuck: 'tucked behind', heels: 'heels kicked up', back: 'one foot back', sweep: 'swept forward', split: 'one ahead, one behind', knee: 'one knee up' }, AFTER = { guide: 'free hand close by', wide: 'free hand out wide', high: 'both arms stay up', snap: 'hand comes straight down' };
+const FORM = [...all(KICKS, IN_AIR).map(([k, name]) => form('legs-' + k, `Legs: ${name}`, { kick: k, amt: 1 })), ...ENDS.map(k => form('end-' + k, `Follow-through: ${AFTER[k]}`, { end: k })), form('set-back', 'Ball taken back over his head', { back: 1, one: .1 }), form('turned', 'Shooting shoulder ahead', { turn: .40 })];
 // --------------------------------------------------------------- layups
 const layup = (id, name, d, go, more = {}) => take('Layups', id, name, { ball: true, lead: 1, ...more }, S => { S.scores(); S.drive(more.speed || 4.6, d, more.x || 0); S.near(d, () => { S.G.shooting.layup(S.p, go(S)); S.halt(); }); S.lands(1); });
 const LAYUPS = [
@@ -102,7 +111,7 @@ const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal',
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
-export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...DEFENDING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...DEFENDING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
 export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
 
 // One performance: the stage, the man on it and his script.

@@ -1,3 +1,4 @@
+import { ENDS, KICKS } from '../src/animation/jumpers.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS, STYLE, CONF, DIVS, POS, POSN, RATINGS, show, feet, lum, lin, shotStyle } from '../src/game/league.js';
@@ -110,7 +111,7 @@ describe('shooting form', () => {
     for (const { name, form: f } of everyone) {
       assert.ok(f.one >= 0 && f.one <= 1, name); assert.ok(f.dip >= 0 && f.dip <= 1, name);
       assert.ok(f.tempo > .9 && f.tempo < 1.1, name); assert.ok(f.hold >= .85 && f.hold <= 1.15, name);
-      assert.ok(['still', 'tuck', 'sweep', 'split'].includes(f.kick), name);
+      assert.ok(Object.hasOwn(KICKS, f.kick) && ENDS.includes(f.end), name); assert.ok(f.turn >= 0 && f.turn <= .42 && f.back >= 0 && f.back <= 1, name);
     }
   });
   test('the two known left-handers are left-handed, and lefties are a minority', () => {
