@@ -99,7 +99,8 @@ export class Game {
   playOn() { this.phase = 'live'; this.inbounds.cur = null; } // the throw-in is over
   made(t) { this.phase = 'made'; this.pt = 0; this.poss = 1 - t; this.offense.turn(1 - t); this.sc = 24; } // team t scored
   // --------------------------------------------------------------- stoppages
-  stop(txt, sec) { this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); const o = this.ball.own; if (o) { o.act = null; if (this.ball.st !== 'free') this.ball.st = 'hold'; } }
+  // a pass on its way is dropped: nobody catches it or picks it off after the whistle
+  stop(txt, sec) { const b = this.ball, o = b.own; this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); if (o) { o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass') { b.st = 'free'; b.pass = null; b.t = 0; } }
   // the whistle: team t throws in from the place nearest `at`
   dead(txt, t, at) { const l = at || this.ball; this.next = { t, s: this.inbounds.spot(l.x, l.z), sc: t === this.poss && !at ? Math.max(this.sc, 14) : 24 }; this.stop(txt, 1.5); this.emit('whistle'); }
   // --------------------------------------------------------------- quarters
@@ -115,7 +116,7 @@ export class Game {
   }
   // whoever had the ball first starts the last quarter too; the other team starts the ones between
   quarterEnd(s) {
-    const b = this.ball, k = ++this.per, half = k === this.quarters / 2 + 1; if (b.st === 'pass') { b.st = 'free'; b.pass = null; b.t = 0; }
+    const k = ++this.per, half = k === this.quarters / 2 + 1;
     this.dead(half ? 'Halftime' : `End of the ${['1st', '2nd', '3rd'][k - 2]} quarter`, k === 4 ? this.first : 1 - this.first, { x: 7, z: 0 }); this.pt = 2.4; this.brk = true; this.bench.recover(half); this.heat.cool(); if (s) this.say(`${s.by.name} beats the buzzer`, 'big');
   }
   // --------------------------------------------------------------- one 1/60 s step
@@ -128,7 +129,7 @@ export class Game {
   }
   runClocks(dt) {
     const b = this.ball, was = this.toGo; if (this.phase === 'live' && !(b.shot && b.shot.ft)) this.clock = Math.max(this.after, this.clock - dt); if (was > 0 && this.toGo <= 0) this.emit('buzzer');
-    if (b.own && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) this.dead('Shot clock violation', 1 - this.poss); }
+    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) this.dead('Shot clock violation', 1 - this.poss); }
     if (this.toGo <= 0 && !(b.shot && b.st === 'free' && b.t < 3 && b.y > .3 && !b.shot.done) && b.st !== 'act') this.finish();
   }
   // the stoppage is over: free throws, or substitutions and a throw-in
