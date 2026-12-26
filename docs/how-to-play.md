@@ -40,7 +40,7 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 
 **The jump ball** starts every game, and any overtime. You play the man who jumps: press Shoot as the ball comes down, so that he is at the top of his jump when it gets to him. Height helps, but good timing beats it. If you don't press anything he jumps by himself, a little late.
 
-**Quarters** end when the clock says so, or when a shot already on its way comes down. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, overtime lasts a minute.
+**Quarters** end when the clock says so, or when a shot already on its way comes down. The ball has to have left the shooter’s hand before the horn: a shot let go after it doesn’t count. The same goes for the 24 seconds of the shot clock. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, overtime lasts a minute.
 
 **On offense** the computer’s teams spread the floor, with men on the wings and in one corner or both, and line up either way round from one trip to the next. When somebody drives and the way is shut, he looks for an open man outside or pulls up for a shot from mid-range if he is good at it. An open three straight from a pass is what they like best. A guarded one off the dribble is for when the clock runs down.
 

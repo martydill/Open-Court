@@ -5,7 +5,7 @@ export class Scoring {
   constructor(G) { this.G = G; }
   // sg: which hoop, 1 or -1
   basket(sg) {
-    const G = this.G, b = G.ball, t = sg > 0 ? 0 : 1, s = b.shot; if (s && s.scored) return; b.net = .16; G.hoops.swish(t, G.t); if (G.phase === 'dead') return;
+    const G = this.G, b = G.ball, t = sg > 0 ? 0 : 1, s = b.shot; if (s && s.scored) return; b.net = .16; G.hoops.swish(t, G.t); if (G.phase === 'dead') return; if (s && s.late) { s.done = true; G.finish(); return; }
     if (G.o.solo) { if (s) { s.scored = s.done = true; G.emit('score', { team: t, pts: s.pts, by: G.practice.man.id, dunk: s.dunk, d: s.d }); } return; }
     let team = t; if (s && s.ft) { team = s.team; this.freeThrow(s); if (G.phase === 'ft') return; } else if (s && s.team === t) this.fieldGoal(t, s); else { G.score[t] += 2; G.emit('score', { team: t, pts: 2, by: null }); }
     if (G.toGo <= 0) { G.finish(s && s.team === t && !s.ft ? s : null); return; } G.made(team); if (!(s && s.ft)) G.p.forEach(q => { q.cut = null; });

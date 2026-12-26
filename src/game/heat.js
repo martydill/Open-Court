@@ -10,8 +10,8 @@ export class Heat {
   hand(p) { const v = this.of(p); return 1 + v * (v > 0 ? BETTER : WORSE); }
   made(p, s) { const was = this.of(p), v = this.by[p.key] = Math.min(1, Math.max(0, was) + MADE[kind(s)]); if (was < HOT && v >= HOT) this.G.emit('hot', { i: p.id, name: p.name }); }
   missed(p, s) { const v = this.of(p); this.by[p.key] = Math.max(-1, (v > 0 ? v * .35 : v) - MISS[kind(s)]); }
-  // A shot is judged once: when it is over, or when there is another. One he was fouled on, or that counts because of goaltending, says nothing about his hand
-  judge(s) { if (!s || !s.by || s.ft || s.judged) return; s.judged = true; if (s.scored) { if (!s.given) this.made(s.by, s); } else if (!s.fouled) this.missed(s.by, s); }
+  // A shot is judged once: when it is over, or when there is another. One he was fouled on, that came too late or that counts because of goaltending says nothing about his hand
+  judge(s) { if (!s || !s.by || s.ft || s.late || s.judged) return; s.judged = true; if (s.scored) { if (!s.given) this.made(s.by, s); } else if (!s.fouled) this.missed(s.by, s); }
   step(dt) {
     const { G } = this, s = G.ball.shot; if (G.o.solo) return; if (this.last !== s) this.judge(this.last); if (s && (s.done || s.scored)) this.judge(s); this.last = s;
     if (G.phase === 'live') { const k = Math.exp(-dt / FADE); for (const i in this.by) this.by[i] *= k; }
