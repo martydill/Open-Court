@@ -1,6 +1,7 @@
 name: Release
 
-# Runs when a pull request into main is closed; the jobs are skipped unless it was merged.
+# Runs when a pull request into main is closed; the job is skipped unless it was merged.
+# The tests aren't run again here, to save minutes: the pull request's own CI has to have passed.
 on:
   pull_request:
     types: [closed]
@@ -10,24 +11,31 @@ permissions:
   contents: read
 
 jobs:
-  ci:
-    name: CI
-    if: github.event.pull_request.merged
-    uses: ./.github/workflows/ci.yml
-    with:
-      ref: ${{ github.event.pull_request.merge_commit_sha }}
-
   release:
     name: Release
-    needs: ci
+    if: github.event.pull_request.merged
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read # to look up the CI run
     # One at a time, so two merges can't pick the same version.
     concurrency:
       group: release
     steps:
+      - name: Check that CI passed on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$HEAD&per_page=1" \
+            --jq '.workflow_runs[0] | .conclusion // .status // "missing"')
+          echo "CI on $HEAD: $result"
+          if [ "$result" != success ]; then
+            echo "::error::Not released: CI on the pull request's last commit is \"$result\". Once it has passed, run this job again."
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
@@ -52,10 +60,10 @@ jobs:
           echo "Last release: ${last:-none}; this release: $tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/setup-node@v7
         with:
-          name: loose-ball
-          path: loose-ball-${{ steps.version.outputs.tag }}
+          node-version: 22
+      - run: npm run build
 
       - name: Create the release
         env:
@@ -63,5 +71,6 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
+          mv dist "loose-ball-$TAG"
           zip -qr "loose-ball-$TAG.zip" "loose-ball-$TAG"
           gh release create "$TAG" "loose-ball-$TAG.zip" --target "$SHA" --title "Loose Ball $TAG" --generate-notes
