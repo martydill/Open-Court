@@ -17,7 +17,7 @@ export class Defense {
     const G = this.G, b = G.ball; for (const e of G.p) {
       if (e.team === p.team || !e.act || e.act.name !== 'block' || e.act.t < .16 || e.act.t > .72) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d > (a.name === 'layup' ? 1.0 : .92)) continue;
       const pr = ((moveOf(a) || a).block ?? 1) * (a.dunk ? a.D.base === 'shot' ? .17 : .10 : a.name === 'layup' ? .20 : .085) * (e.a.blk / 60) * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.45, .45) * 1.1) * clamp(1.5 - d, .3, 1.1) * (e.team ? G.D.def : G.mine(e) ? 1.12 : 1) * (G.mine(e) ? 1 : .65) * (e.act.bit ? .3 : 1) * (e.has.wall ? 1.25 : 1); if (G.rnd() >= pr) continue;
-      b.st = 'free'; b.own = null; const an = Math.atan2(b.x - e.x, b.z - e.z) + G.gs() * .5; b.vx = Math.sin(an) * 3.6 + e.vx * .4; b.vz = Math.cos(an) * 3.6 + e.vz * .4; b.vy = 1.2 + G.rnd() * 1.6; G.heat.missed(p, { pts: three ? 3 : 2, d: G.dh(p) }); b.shot = null; b.t = 0; b.last = e.team;
+      b.st = 'free'; b.own = null; const an = Math.atan2(b.x - e.x, b.z - e.z) + G.gs() * .5; b.vx = Math.sin(an) * 3.6 + e.vx * .4; b.vz = Math.cos(an) * 3.6 + e.vz * .4; b.vy = 1.2 + G.rnd() * 1.6; G.heat.missed(p, { pts: three ? 3 : 2, d: G.dh(p) }); b.shot = null; b.t = 0; b.last = e.team; G.arms.hit(e, b);
       G.acting.react(e, G.acting.r() < .5 ? 'pump' : 'angry', .9, 1.5); G.acting.react(p, 'deny', .8, 1.6); e.st.blk++; G.chart.take(p, ...G.shooting.from(p, a), three ? 3 : 2); G.emit('block', { by: e.id }); G.say(`Blocked by ${e.name}`, 'big'); return true;
     } return false;
   }

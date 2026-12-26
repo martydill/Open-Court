@@ -1,0 +1,50 @@
+// The drawn passes and catches, in src/animation/passes.js: nothing is forced, his hands are on the ball while he has it, and it never jumps on its way out or in.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { TEAMS } from '../src/game/league.js';
+import { PASSES, CATCHES, chooseCatch } from '../src/animation/passes.js';
+import { strain } from '../src/animation/joints.js';
+import { Take, catalogue, record } from '../src/debug/takes.js';
+import { lib } from './helpers.js';
+
+const DEG = 180 / Math.PI, L = lib(), LIST = catalogue(L), GUARD = TEAMS[0].roster[0], CENTER = TEAMS[3].roster[4], sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const col = (r, n, j) => { const i = r.L.C[n] * 9; return [r.G[i + j], r.G[i + 3 + j], r.G[i + 6 + j]]; }, turnBy = (r, i, v) => [0, 1, 2].map(k => r.G[i * 9 + k * 3] * v[0] + r.G[i * 9 + k * 3 + 1] * v[1] + r.G[i * 9 + k * 3 + 2] * v[2]), at = (p, n) => p.rig.bone(n, [0, 0, 0]);
+function arm(p, i) { const q = i ? 'R' : 'L', U = at(p, q + ' UpperArm'), F = at(p, q + ' Forearm'), H = at(p, q + ' Hand'), r = p.rig, u = unit(sub(F, U)), f = unit(sub(H, F)); return { elbow: Math.acos(Math.max(-1, Math.min(1, dot(u, f)))) * DEG, cost: strain(col(r, 'Spine2', 0), col(r, 'Spine2', 1), col(r, 'Spine2', 2), u, f, i ? -1 : 1) }; }
+// from the middle of the ball to where it would lie in this hand
+function gap(p, i, b) { const r = p.rig, A = r.L.arm[i], h = at(p, (i ? 'R' : 'L') + ' Hand'), n = unit(turnBy(r, A.Ha, A.pn)), f = unit(turnBy(r, A.Ha, A.hd)); return Math.hypot(...h.map((v, k) => v + n[k] * .142 + f[k] * .085 - [b.x, b.y, b.z][k])); }
+// plays it with a small man and a big one, with either hand, and calls each(take, player, tag) every frame
+function everybody(id, each) { for (const [n, man] of [['guard', GUARD], ['center', CENTER]]) for (const mirror of [false, true]) { const t = new Take(L, man, LIST.find(i => i.id === id), mirror); record(t, () => each(t, t.p, `${id}, ${n}${mirror ? ', mirrored' : ''}, ${t.note}`)); } }
+
+describe('the tables', () => {
+  test('times run forward and fit', () => {
+    for (const [k, D] of Object.entries(PASSES)) { assert.ok(D.rel < D.end, k); for (const f of ['ball', 'palm', 'free', 'elbow', 'twist', 'lean', 'bend', 'sink']) if (D[f]) { D[f].forEach((r, i) => assert.ok(!i || r[0] > D[f][i - 1][0], `${k}: ${f}`)); assert.ok(D[f].at(-1)[0] <= D.end + 1e-9, `${k}: ${f} runs on`); } assert.ok(D.two || D.free && D.way, `${k}: one hand, so the other needs a place`); assert.ok(!D.floor || D.safe < .6, `${k}: off the floor is the safe way`); }
+  });
+  test('a catch goes by where the ball comes', () => {
+    const c = (u, l = 0, more = {}) => chooseCatch({ u, l, ...more }); assert.equal(c(1.3), 'chest'); assert.equal(c(.8), 'low'); assert.equal(c(1.8), 'high'); for (const l of [-.3, .3]) assert.equal(c(1.3, l), 'wide'); assert.equal(c(1.3, .37), 'wide'); assert.equal(c(1.3, .37, { hands: true }), 'one'); assert.equal(c(1.3, 0, { ready: true }), 'ready'); assert.equal(c(1.8, 0, { ready: true }), 'high');
+  });
+});
+
+describe('passes', () => {
+  for (const [k, D] of Object.entries(PASSES)) test(`${k}: no joint is forced, his hand is on the ball, and it goes when it should`, () => {
+    let was = null, now = null, left = 0; everybody('pass-' + k, (t, p, tag) => {
+      const a = p.act, b = t.G.ball; if (!a || a.name !== 'pass') { was = null; return; } assert.equal(a.kind, k); if (a !== now) { now = a; was = null; }
+      for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 143.5, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); }
+      if (b.own === p) { if (a.t > .10) for (const i of D.two ? [0, 1] : [a.hand]) { const g = gap(p, i, b); assert.ok(g < .12, `${tag}: the ball is ${(g * 100).toFixed(0)} cm from his ${i ? 'right' : 'left'} hand`); } assert.ok(a.t < D.rel + .02, tag); } else left++;
+      const h = [b.x, b.y, b.z]; if (was) assert.ok(Math.hypot(...sub(h, was)) < .36, `${tag}: the ball jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); was = h;
+    }); assert.ok(left > 0);
+  });
+  test('each looks like its name', () => {
+    const go = (k, man = GUARD) => { const t = new Take(L, man, LIST.find(i => i.id === 'pass-' + k)); let r = null; record(t, () => { const a = t.p.act, b = t.G.ball; if (b.st === 'pass' && !r) { const c = Math.cos(t.p.yaw), s = Math.sin(t.p.yaw), x = b.x - t.p.x, z = b.z - t.p.z; r = { l: (c * x - s * z) * a.side, u: b.y, f: s * x + c * z }; } }); return r; };
+    const all = Object.fromEntries(Object.keys(PASSES).map(k => [k, go(k)])); for (const k of ['over', 'baseball', 'hook']) assert.ok(all[k].u > 1.8, `${k} leaves him at ${all[k].u.toFixed(2)} m`); for (const k of ['bounce', 'dump', 'behind']) assert.ok(all[k].u < 1.25, `${k} leaves him at ${all[k].u.toFixed(2)} m`); assert.ok(all.behind.f < -.1, 'behind his back'); assert.ok(all.wrap.l > .5, 'well out to one side');
+  });
+});
+
+describe('catches', () => {
+  for (const k of Object.keys(CATCHES)) test(`${k}: his hands are there before the ball, and bring it in`, () => {
+    let was = null, own = false; const seen = new Set(); everybody('catch-' + k, (t, p, tag) => {
+      const b = t.G.ball, h = [b.x, b.y, b.z], mine = b.own === p; if (!mine) own = false; if (!mine && !(b.st === 'pass' && b.pass.to === p)) { was = null; return; } for (const i of [0, 1]) { const m = arm(p, i); assert.ok(m.elbow < 143.5 && m.cost < .6, `${tag}: ${m.elbow.toFixed(0)} ${m.cost.toFixed(2)}`); }
+      if (mine) { seen.add(p.got.kind); if (!own) { const near = p.got.at[0] >= 0 ? 0 : 1; for (const i of k === 'one' ? [near] : [0, 1]) assert.ok(gap(p, i, b) < .16, `${tag}: ${(gap(p, i, b) * 100).toFixed(0)} cm away as he catches it`); } if (was) assert.ok(Math.hypot(...sub(h, was)) < .26, `${tag}: it jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); own = true; } was = h;
+    }); assert.deepEqual([...seen], [k]);
+  });
+  test('low he goes down for it, and high he reaches up', () => { const go = k => { const t = new Take(L, GUARD, LIST.find(i => i.id === 'catch-' + k)); let r = null; record(t, () => { if (!r && t.G.ball.own === t.p) r = { hip: at(t.p, 'Pelvis')[1], hand: at(t.p, 'L Hand')[1] }; }); return r; }, low = go('low'), chest = go('chest'), high = go('high'); assert.ok(low.hip < chest.hip - .05); assert.ok(low.hand < chest.hand - .25 && high.hand > chest.hand + .3); });
+});
