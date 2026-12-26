@@ -63,7 +63,7 @@ describe('as real shooters stand', () => {
   test('square to the hoop from the floor to the landing', () => { for (const [form, d] of [[{}, 0], [{ turn: .4 }, 14]]) { const l = look('jumper', { form }); assert.ok(most(l, 0, 1.2, m => m.chest) < 12 + d, 'chest'); assert.ok(most(l, 0, 1.2, m => m.hips) < 22 + d, 'hips'); } });
   test('neither too low before it nor after it', () => { const l = look('jumper'), low = most(l, 0, .35, m => Math.max(...m.knees)); assert.ok(low > 50 && low < 68, `${low.toFixed(0)} degrees`); assert.ok(most(l, .98, 1.2, m => Math.max(...m.knees)) < 58); });
   test('legs nearly straight in the air', () => { for (const k of ['jumper', 'over', 'quick']) assert.ok(most(look(k), .62, .85, m => Math.max(...m.knees)) < 32, k); });
-  test('and no heel kicked up high on a pull-up', () => { assert.ok(most(look('pullup'), .5, .9, m => Math.max(...m.knees)) < 65); });
+  test('and no heel kicked up high on a pull-up', () => { assert.ok(most(look('pullup'), .5, .9, m => Math.max(...m.knees)) < 45); });
   test('a bent leg goes back behind him, not out to the side', () => {
     const aside = (kind, o) => { let n = 0; for (const left of [false, true]) shoot(kind, { left, ...o }, (G, p, a) => { const t = a.t - a.ph, c = Math.cos(p.yaw), s = Math.sin(p.yaw); if (t < .6 || t > .85) return; for (const q of ['L', 'R']) { const e = unit(sub(at(p, q + ' Foot'), at(p, q + ' Calf'))); n = Math.max(n, Math.abs(Math.asin(c * e[0] - s * e[2])) * DEG); } }); return n; };
     for (const k of ['jumper', 'fade', ...Object.keys(JUMPERS)]) assert.ok(aside(k) < (JUMPERS[k]?.point ? 22 : 12), `${k}: ${aside(k).toFixed(0)} degrees`); for (const kick in KICKS) assert.ok(aside('jumper', { form: { kick, amt: 1 } }) < 12, kick);

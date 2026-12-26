@@ -15,7 +15,7 @@ export class Posing {
   step(p, dt) {
     const G = this.G; G.acting.update(p, dt); const f = this.frame(p), { a, own } = f; this.clip(f, dt); this.pullUp(f, dt); this.yielding(f, dt); f.work = G.sprawl.body(p) || G.throws.body(f) || G.arms.body(f, dt); f.lie = G.sprawl.lie(p); this.hands.place(f); if (f.screen) p.mode = { stance: .8, ready: .2 };
     f.rest = p.rest = f.tf > (p.rest ? .35 : .6) && f.sp < .5 && !own && !a && !p.emo && p.stun <= 0 && (G.phase === 'dead' || f.near > 6); if (f.rest) { p.A.g = f.idle = null; this.hands.onKnees(f); } if (!a && !p.emo) this.hands.relax(f);
-    p.rig.update({ x: p.x, z: p.z, yaw: p.yaw, loose: a || p.emo || own && f.ball.st !== 'hold' ? 0 : own ? 50 : 26, vf: f.vf, vl: f.vl, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, base: this.footing(f), nod: f.idle && f.idle.head ? f.idle.head(p.A.g.t).map(v => v * into(p.A.g)) : null, round: f.idle && f.idle.round ? f.idle.round * into(p.A.g) : 0, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a), ...(f.work ? { shrug: f.work.shrug, legs: f.work.legs || null, turn: f.work.turn || 0 } : null), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: f.lie ? 0 : this.gazeWeight(f), lie: f.lie, pitch: this.pitch(f), quick: f.work ? 18 : 0, twist: f.work ? f.work.twist : 0, ...this.low(f), crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt: this.lean(p, a, f.work) }, dt);
+    p.rig.update({ x: p.x, z: p.z, yaw: p.yaw, loose: a || p.emo || own && f.ball.st !== 'hold' ? 0 : own ? 50 : 26, vf: f.vf, vl: f.vl, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, base: this.footing(f), nod: f.idle && f.idle.head ? f.idle.head(p.A.g.t).map(v => v * into(p.A.g)) : null, round: f.idle && f.idle.round ? f.idle.round * into(p.A.g) : 0, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a), ...(f.work ? { shrug: f.work.shrug, legs: f.work.legs || null, turn: f.work.turn || 0 } : null), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: f.lie ? 0 : this.gazeWeight(f), lie: f.lie, pitch: this.pitch(f), quick: f.work || a && a.dunk && !a.hg ? 18 : 0, twist: f.work ? f.work.twist : 0, ...this.low(f), crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt: this.lean(p, a, f.work) }, dt);
   }
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
   frame(p) {
@@ -64,7 +64,7 @@ export class Posing {
   dunkBody(p, a) {
     const up = a.hg && !a.dropped, first = a.D.ball[0][0]; return {
       square: (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * .6,
-      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, a.hg ? .35 * a.th : 0, up ? .25 : 0), stand: !!a.ft, turn: this.dunkTurn(a), actLean: curve(a.D.lean, a.t, 1) * (a.hg ? .3 : 1) };
+      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, a.hg ? .35 * a.th : 0, up ? .25 : 0), stand: !!a.ft, turn: this.dunkTurn(a), actLean: (curve(a.D.lean, a.t, 1) + (a.back ? 0 : .20) * sm(a.rel - .07, a.rel + .03, a.t) * (1 - sm(a.rel + .10, a.rel + .32, a.t))) * (a.hg ? .3 : 1) }; // his trunk goes down with the ball
   }
   // The captured jump is a layup: he turns his side to the rim on the way up and his back to it coming down. For a dunk he comes round to face it as
   // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.
@@ -72,7 +72,7 @@ export class Posing {
   // thigh and knee, the same for both legs or, with two more numbers in the key, his free side's and then his dunking side's
   // On the rim they go to one of HANGS as he swings, and back when he drops.
   dunkLegs(a, thigh, knee) {
-    const K = a.D.legs, h = a.hg && HANGS[a.hung], k = h ? sm(.08, .50, a.hg) * (a.dropped ? 1 - sm(0, .22, a.dt) : 1) : 0, v = (i, j) => mix(curve(K, a.t, i), h ? h[j - 1] : 0, k) + (i % 2 ? thigh : knee);
+    const K = a.D.legs, h = a.hg && HANGS[a.hung], k = h ? sm(.08, .50, a.hg) * (a.dropped ? 1 - sm(0, .25, a.dt) : 1) : 0, v = (i, j) => mix(curve(K, a.t, i), h ? h[j - 1] : 0, k) + (i % 2 ? thigh : knee);
     if (K[0].length < 4) return h ? a.hand ? [v(1, 1), v(2, 2), v(1, 3), v(2, 4)] : [v(1, 3), v(2, 4), v(1, 1), v(2, 2)] : [v(1), v(2)]; return a.hand ? [v(1, 1), v(2, 2), v(3, 3), v(4, 4)] : [v(3, 3), v(4, 4), v(1, 1), v(2, 2)];
   }
   // --------------------------------------------------------------- eyes
