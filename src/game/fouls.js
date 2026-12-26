@@ -1,4 +1,6 @@
 // Personal and team fouls, and shots waiting to be settled at the line.
+// How many fouls put a man out of a single game of `len` seconds. Six, as in a full game, would never come up in a few minutes
+export const foulLimit = len => len < 300 ? 3 : len < 720 ? 4 : 6;
 export class Fouls {
   // team: fouls by each team in this period. late: the same for the last stretch of the game, when the second one is enough for free throws. pending: a shooting foul { p, e, shot, grade, sc }, until the shot drops or misses; grade is how bad it was, see misconduct.js.
   constructor(G) { this.G = G; this.team = [0, 0]; this.late = [0, 0]; this.period = 1; this.pending = null; }
@@ -6,7 +8,7 @@ export class Fouls {
   // how many team t has in this period, and whether its next one gives free throws even if nobody was shooting
   count(t) { return this.period === this.G.per ? this.team[t] : 0; }
   bonus(t) { return this.count(t) >= 4 || this.late[t] + (this.G.tactics.late ? 1 : 0) >= 2; }
-  personal(e) { const G = this.G, n = ++G.bench.line(e.pl).pf; if (G.o.dq && n >= G.o.dq && !G.bench.out.has(e.key)) { G.bench.out.add(e.key); G.emit('dq', { i: e.id }); } }
+  personal(e) { const G = this.G, n = ++G.bench.line(e.pl).pf; if (!G.o.dq || G.bench.out.has(e.key)) return; if (n >= G.o.dq) { G.bench.out.add(e.key); G.emit('dq', { i: e.id, name: e.name }); } else if (n === G.o.dq - 1) G.emit('trouble', { i: e.id, name: e.name }); }
   charge(e) { const G = this.G; this.personal(e); if (G.tactics.late) this.late[e.team]++; if (this.period !== G.per) { this.team = [0, 0]; this.period = G.per; } return ++this.team[e.team]; }
   reachIn(e, h) { const G = this.G, n = this.charge(e); G.log.foul(e, h); if (n >= 5 || this.late[e.team] >= 2) { this.toLine(h, 2, `Foul on ${e.name}. Two shots`); G.emit('whistle'); } else G.dead(`Foul on ${e.name}`, h.team); G.misconduct.argue(e); }
   // the man with the ball ran over e, who was there first. It counts against him, but not towards free throws

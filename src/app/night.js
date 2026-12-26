@@ -7,7 +7,6 @@ export class Night {
     // points count for the men who were on the floor when they went in, even if somebody came on straight after
     const up = G.score[0] - this.was[0] - (G.score[1] - this.was[1]); if (up) (this.on.length ? this.on : G.p.map(p => p.key)).forEach((key, i) => { this.pm[key] = (this.pm[key] || 0) + (G.p[i].team ? -up : up); }); this.was = G.score.slice(); G.p.forEach((p, i) => { this.on[i] = p.key; });
     for (const e of G.ev) if (e.n === 'rebound' && e.off) { const { key } = G.p[e.by]; this.orb[key] = (this.orb[key] || 0) + 1; }
-    for (const e of G.ev) if (e.n === 'dq') { const p = G.p[e.i]; this.app.graphics.strip(p.team, p.name, 'fouled out', 3); }
     if (this.omens.length) { const share = 1 - G.clock / G.o.len; for (const o of this.omens.slice()) if (share >= o.at && G.phase === 'live') { const p = G.p.find(q => q.pl.id === o.id); if (!p) { if (share > o.at + .3) this.drop(o); continue; } this.drop(o); this.hurt.push(o); G.bench.out.add(p.key); G.log.write(p.team, `${p.name} is hurt: ${o.injury.name.toLowerCase()}`, { aside: true }); this.app.graphics.strip(p.team, p.name, `hurt: ${o.injury.name.toLowerCase()}`, 4); } }
   }
   drop(o) { this.omens.splice(this.omens.indexOf(o), 1); }
