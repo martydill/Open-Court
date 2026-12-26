@@ -5,6 +5,7 @@ import { clubs as C } from '../game/clubs.js';
 import { btn, fill, h, logo } from '../office/parts.js';
 import { logos } from './logostore.js';
 const PICTURE = /\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i, HUGE = 60e6, bare = s => String(s).replace(/^.*[\\/]/, '').toLowerCase(), count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`, both = l => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`;
+const WEB = /^https:/i, site = url => { try { return new URL(url).host; } catch (e) { return ''; } };
 const picture = f => f.type.startsWith('image/') || PICTURE.test(f.name), slug = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export class Transfer {
   constructor(editor) { this.editor = editor; this.app = editor.app; }
@@ -24,19 +25,24 @@ export class Transfer {
     const d = this.dialogs.dialog('Import', h('p', null, 'Choose a league file. It can have one team or all thirty, with players and logos.'), h('p', { class: 'note' }, 'If the logos are separate pictures, choose them together with the file. You can also choose only pictures: each goes to the team it is named after, by nickname or short name.'), h('p', { class: 'note' }, 'You will see what changes before anything does.'), h('div', { class: 'row' }, btn('Choose files', () => file.click(), 'go'), file));
   }
   async bring(files) {
-    const sheets = files.filter(f => !picture(f)), pics = files.filter(picture), say = h('p', { role: 'status' }, 'Reading the file'); if (sheets.length > 1) { this.dialogs.say('Choose one league file at a time.'); return; } const d = this.dialogs.dialog('Import', say);
+    const sheets = files.filter(f => !picture(f)), pics = files.filter(picture), say = h('p', { role: 'status' }, 'Reading the file'); if (sheets.length > 1) { this.dialogs.say('Choose one league file at a time.'); return; } const d = this.dialogs.dialog('Import', say), box = d.querySelector('.in2');
     try {
       let plan; if (sheets.length) { if (sheets[0].size > HUGE) throw new Error('That file is too big.'); let x; try { x = JSON.parse(await sheets[0].text()); } catch (e) { throw new Error('That is not a league file.'); } plan = read(x, Math.max(0, this.editor.t)); } else plan = { clubs: this.owners(pics, TEAMS).map(t => ({ t: t.id, d: C.draft(t.id), logo: null, men: null })), free: null, notes: [], names: null };
-      await this.draw(plan, pics, (n, all) => { say.textContent = `Getting the logos: ${n} of ${all}`; }); if (!d.isConnected) return; d.close(); this.preview(plan); // closed while it was reading: he has changed his mind
+      const sites = [...new Set(plan.clubs.filter(c => WEB.test(c.logo || '')).map(c => site(c.logo)).filter(Boolean))], web = !sites.length || await this.ask(box, sites); fill(box, say); if (!d.isConnected) return;
+      await this.draw(plan, pics, web, (n, all) => { say.textContent = `Getting the logos: ${n} of ${all}`; }); if (!d.isConnected) return; d.close(); this.preview(plan); // closed while it was reading: he has changed his mind
     } catch (e) { console.warn(e); if (d.isConnected) fill(say, e instanceof TypeError ? 'That file could not be read.' : e.message); }
   }
   owners(pics, l) { return [...new Set(pics.map(f => owner(f.name, l)).filter(Boolean))]; }
-  // Find every club's picture: in the file, on the net, or among those chosen with it
-  async draw(plan, pics, tell) {
-    const { clubs: l, notes } = plan, left = new Set(pics), jobs = [], missing = [], failed = []; for (const c of l) { const web = /^(https:|data:image\/)/i.test(c.logo || ''), f = !web && c.logo && pics.find(f => bare(f.name) === bare(c.logo)); if (f) left.delete(f); if (web || f) jobs.push([c, () => web ? logos.fetch(c.logo) : logos.take(f)]); else c.want = c.logo; }
-    for (const f of [...left]) { const d = owner(f.name, l.filter(c => !jobs.some(([o]) => o === c)).map(c => c.d)), c = d && l.find(c => c.d === d); if (c) { left.delete(f); jobs.push([c, () => logos.take(f)]); c.want = null; } } for (const c of l) if (c.want) missing.push(c.d.nick);
+  // Getting a picture tells the site it is on that somebody has opened this file, and from where, so nothing is asked of any site until he agrees. If he closes the question instead, there is no answer, and no import
+  ask(box, sites) {
+    return new Promise(ok => { const no = btn('Go on without them', () => ok(false), '', { 'data-start': true }); fill(box, h('p', null, `Some logos in this file are on the web, at ${both(sites)}. Getting them shows your internet address to ${sites.length === 1 ? 'that site' : 'those sites'}.`), h('div', { class: 'row' }, btn('Get the logos', () => ok(true), 'go'), no)); no.focus({ preventScroll: true }); });
+  }
+  // Find every club's picture: in the file, on the net if he agreed to that (web), or among those chosen with it
+  async draw(plan, pics, web, tell) {
+    const { clubs: l, notes } = plan, left = new Set(pics), jobs = [], missing = [], failed = [], skipped = []; for (const c of l) { const net = WEB.test(c.logo || ''), there = net || /^data:image\//i.test(c.logo || ''), f = !there && c.logo && pics.find(f => bare(f.name) === bare(c.logo)); if (f) left.delete(f); if (net && !web) c.skip = true; else if (there || f) jobs.push([c, () => there ? logos.fetch(c.logo) : logos.take(f)]); else c.want = c.logo; }
+    for (const f of [...left]) { const d = owner(f.name, l.filter(c => !jobs.some(([o]) => o === c)).map(c => c.d)), c = d && l.find(c => c.d === d); if (c) { left.delete(f); jobs.push([c, () => logos.take(f)]); c.want = null; c.skip = false; } } for (const c of l) if (c.want) missing.push(c.d.nick); else if (c.skip) skipped.push(c.d.nick);
     let n = 0; tell(0, jobs.length); await Promise.all(jobs.map(async ([c, get]) => { try { c.d.logo = await get(); c.drawn = true; } catch (e) { console.warn(e); failed.push(c.d.nick); } tell(++n, jobs.length); }));
-    if (missing.length) notes.push(`No picture found for the ${both(missing)}. Choose the logo files together with the league file.`); if (failed.length) notes.push(`The logo could not be opened for the ${both(failed)}. If it is on a website, that site may not let other pages use it: save the picture and choose it together with the file.`); if (left.size) notes.push(`${left.size === 1 ? 'This picture belongs' : 'These pictures belong'} to no team in the ${plan.names ? 'file' : 'league'}: ${both([...left].slice(0, 8).map(f => f.name))}.`);
+    if (missing.length) notes.push(`No picture found for the ${both(missing)}. Choose the logo files together with the league file.`); if (skipped.length) notes.push(`The logo on the web was left out for the ${both(skipped)}.`); if (failed.length) notes.push(`The logo could not be opened for the ${both(failed)}. If it is on a website, that site may not let other pages use it: save the picture and choose it together with the file.`); if (left.size) notes.push(`${left.size === 1 ? 'This picture belongs' : 'These pictures belong'} to no team in the ${plan.names ? 'file' : 'league'}: ${both([...left].slice(0, 8).map(f => f.name))}.`);
   }
   // what is in the file, and whether to go ahead
   preview(plan) {

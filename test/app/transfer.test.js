@@ -1,5 +1,5 @@
 // League files coming in and going out, on the screen: what a file would do is shown first, and nothing is done until he says so. What is in a file is tested with game/leaguefile.js.
-import { afterEach, describe, test } from 'node:test';
+import { afterEach, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { again, all, downloads, kept, open, pictures, plain, until, words } from './screens.js';
 import { storage } from '../page.js';
@@ -11,7 +11,8 @@ const START = plain(), nothing = () => { assert.deepEqual(plain(), START); asser
 const men = (n = 8) => Array.from({ length: n }, (_, k) => ({ name: `Bix ${'ABCDEFGHIJ'[k]}`, position: 'PG', height: 75, overall: 80 })), league = (teams, more) => new File([JSON.stringify({ format: 'loose-ball-league', version: 1, teams, ...more })], 'a.json', { type: 'application/json' }), image = (name, text = name) => new File([text], name, { type: 'image/png' });
 const quiet = async fn => { const { warn } = console; console.warn = () => { }; try { return await fn(); } finally { console.warn = warn; } };
 // choose these files, and wait until the game has looked at them
-async function bring(files, t = 0, line) { const S = open(t, line); S.tap('Import'); pickUp(S, files); await quiet(() => until(() => !/^Import Close (Reading|Getting)/.test(words(S.top)), 'reading')); return S; }
+// web: whether he lets it get logos from the web, or null to stop at the question
+async function bring(files, t = 0, line, web = true) { const S = open(t, line); S.tap('Import'); pickUp(S, files); await quiet(() => until(() => !/^Import Close Reading/.test(words(S.top)), 'reading')); if (S.find('Get the logos')) { if (web == null) return S; S.tap(web ? 'Get the logos' : 'Go on without them'); await new Promise(r => setTimeout(r, 0)); } await quiet(() => until(() => !/^Import Close (Reading|Getting)/.test(words(S.top)), 'reading')); return S; }
 const pickUp = (S, files) => { const input = all(S.top, 'input').find(e => e.attrs.type === 'file'); input.onchange({ target: { files } }); };
 const file = async i => JSON.parse(await downloads[i].blob.text());
 afterEach(again);
@@ -37,6 +38,15 @@ describe('logos', () => {
   test('one that is missing or can’t be opened is said to be, and the team comes without', async () => {
     const get = globalThis.fetch; globalThis.fetch = async url => { if (url === 'https://example.com/ok.png') return { ok: true, blob: async () => image('ok') }; return { ok: false, status: 404 }; };
     try { const S = await bring([league([{ city: 'Port', nickname: 'Testers', logo: 'gone.png' }, { city: 'Bay', nickname: 'Checkers', logo: 'https://example.com/no.png' }, { city: 'Cape', nickname: 'Provers', logo: 'https://example.com/ok.png' }])]); assert.match(words(S.top), /No picture found for the Testers/); assert.match(words(S.top), /could not be opened for the Checkers/); S.tap('Import'); assert.deepEqual(['Testers', 'Checkers', 'Provers'].map(n => !!TEAMS.find(t => t.nick === n).logo), [false, false, true]); kept(); } finally { globalThis.fetch = get; }
+  });
+  describe('on the web', () => {
+    const get = globalThis.fetch, asked = []; beforeEach(() => { asked.length = 0; globalThis.fetch = async url => { asked.push(url); return { ok: true, blob: async () => image('ok') }; }; }); afterEach(() => { globalThis.fetch = get; });
+    const two = () => league([{ city: 'Port', nickname: 'Testers', logo: 'HTTPS://One.example/a.png?id=7' }, { city: 'Bay', nickname: 'Checkers', logo: 'https://two.example:8080/b.png' }, { city: 'Cape', nickname: 'Provers', logo: 'https://one.example/c.png' }]), has = () => ['Testers', 'Checkers', 'Provers'].map(n => !!TEAMS.find(t => t.nick === n).logo);
+    test('no site hears of it before he agrees, and he is told which', async () => { const S = await bring([two()], 0, {}, null); assert.match(words(S.top), /at one\.example and two\.example:8080\. Getting them shows your internet address to those sites\./); assert.equal(document.activeElement, S.find('Go on without them'), 'Enter asks no site'); assert.deepEqual(asked, []); S.tap('Get the logos'); await until(() => S.find('Import'), 'the preview'); assert.equal(asked.length, 3); S.tap('Import'); assert.deepEqual(has(), [true, true, true]); kept(); });
+    test('nor when he goes on without them, and the rest still comes in', async () => { const S = await bring([two(), image('checkers.png')], 0, {}, false); assert.match(words(S.top), /left out for the Testers and Provers\./); assert.deepEqual(asked, []); S.tap('Import'); assert.deepEqual(has(), [false, true, false], 'a picture he chose himself is still used'); kept(); });
+    test('nor when he closes the question', async () => { const S = await bring([two()], 0, {}, null); S.tap('Close'); await new Promise(r => setTimeout(r, 40)); assert.equal(S.title, null); assert.deepEqual(asked, []); nothing(); });
+    test('a picture written out in the file is on no site, so there is no question', async () => { const S = await bring([league([{ city: 'Port', nickname: 'Testers', logo: 'data:image/png;base64,b2s=' }])], 0, {}, null); assert.match(words(S.top), /1 team and 1 logo/); });
+    test('an address that is none is asked of nobody', async () => { globalThis.fetch = async url => { new URL(url); assert.fail('that is no address'); }; const S = await bring([league([{ city: 'Port', nickname: 'Testers', logo: 'https://' }])], 0, {}, null); assert.match(words(S.top), /could not be opened for the Testers/); });
   });
 });
 
