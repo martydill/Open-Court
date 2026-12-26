@@ -10,7 +10,7 @@ Object.assign(globalThis, { matchMedia: () => ({ matches: false }), location: { 
 const { App } = await import('../../src/app/app.js'), { Graphics } = await import('../../src/broadcast/graphics.js');
 
 function program() {
-  const app = Object.create(App.prototype), clear = { clear() { } }; return Object.assign(app, { makeGame: o => ({ o }), demoGame: () => ({ o: {} }), squad: { dressAll() { } }, reactions: clear, replay: clear, cutaway: clear, director: { reset() { } }, hud: { reset() { } }, graphics: new Graphics(app) });
+  const app = Object.create(App.prototype), clear = { clear() { } }; return Object.assign(app, { makeGame: o => ({ o }), demoGame: () => ({ o: {} }), squad: { dressAll() { } }, reactions: clear, announcer: { reset() { }, step() { } }, replay: clear, cutaway: clear, director: { reset() { } }, hud: { reset() { } }, graphics: new Graphics(app) });
 }
 const second = app => { for (let i = 0; i < 60; i++) app.graphics.step(1 / 60); };
 

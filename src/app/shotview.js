@@ -1,12 +1,11 @@
 // Shot charts. One game is drawn shot by shot; a season by area, colored by how it compares with the league.
-import { AREAS, FIRST3, CLOSE, ARC, SIDE, CORNER, ELBOW, TOP, tally } from '../game/areas.js';
+import { AREAS, FIRST3, CLOSE, ARC, SIDE, CORNER, ELBOW, TOP, tally, feet } from '../game/areas.js';
 import { CT, LANE } from '../game/court.js';
 import { h, fill, seg, select, pc } from '../office/parts.js';
 // --------------------------------------------------------------- the court. The hoop is at the top, and everything is in metres from it, as in areas.js
 const n = v => +v.toFixed(2), BASE = CT.HZ - CT.Z, X = CT.X, END = 9.3, ray = (a, r) => [n(Math.sin(a) * r), n(Math.cos(a) * r)];
 const LINES = `<path class="ct" d="M${-X} ${END}V${n(BASE)}H${X}V${END}M${-LANE.x} ${n(BASE)}V${LANE.o}H${LANE.x}V${n(BASE)}M-1.8 ${LANE.o}A1.8 1.8 0 0 0 1.8 ${LANE.o}M${-SIDE} ${n(BASE)}V${CORNER}A${ARC} ${ARC} 0 0 0 ${SIDE} ${CORNER}V${n(BASE)}M-1.22 -.4V0A1.22 1.22 0 0 0 1.22 0V-.4M-.9 -.4H.9"/><circle class="ct" cy="0" r=".25"/>`;
 const court = (body, label) => `<svg viewBox="${-X - .1} ${n(BASE - .1)} ${X * 2 + .2} ${n(END - BASE + .1)}" role="img" aria-label="${label}">${body}</svg>`;
-export const feet = s => Math.round(Math.hypot(s.x, s.o) * 3.281);
 const missed = s => `<path class="miss" d="M${n(s.x - .15)} ${n(s.o - .15)}l.3 .3m0 -.3l-.3 .3"><title>${told(s, 'missed')}</title></path>`, made = s => `<circle class="made" cx="${n(s.x)}" cy="${n(s.o)}" r=".2"><title>${told(s, 'made')}</title></circle>`, told = (s, how) => `${s.name ? `${s.name}, ` : ''}${s.pts === 3 ? 'three-pointer ' : ''}from ${s.ft} ft, ${how}`;
 // every shot: [{ x, o, pts, made, name }]. Those from beyond the edge of the drawing are put on it. The misses are on top, where a cross still shows on a dot
 export function drawShots(shots) { const l = shots.map(s => ({ ...s, ft: feet(s), x: Math.max(-X + .2, Math.min(X - .2, s.x)), o: Math.max(BASE + .2, Math.min(END - .25, s.o)) })), all = l.length, inn = l.filter(s => s.made); return court(LINES + inn.map(made).join('') + l.filter(s => !s.made).map(missed).join(''), `${inn.length} of ${all} shots made`); }

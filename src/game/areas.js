@@ -10,6 +10,8 @@ export function areaOf(x, o, three) {
   const a = Math.atan2(Math.abs(x), o), right = x > 0; if (three) return o < CORNER && a > TOP ? right ? 9 : 5 : a < TOP ? 7 : right ? 8 : 6;
   if (Math.hypot(x, o) < CLOSE) return 0; if (Math.abs(x) < LANE.x && o < LANE.o) return 1; return a < ELBOW ? 3 : right ? 4 : 2;
 }
+// how far from the hoop it was, in feet
+export const feet = s => Math.round(Math.hypot(s.x, s.o) * 3.281);
 // Made and taken in every area, one after the other: [made at the rim, taken at the rim, made in the paint, ...]
 export const none = () => AREAS.flatMap(() => [0, 0]);
 export const count = (z, a, made) => { z[a * 2] += made ? 1 : 0; z[a * 2 + 1]++; return z; };

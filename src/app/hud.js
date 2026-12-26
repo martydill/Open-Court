@@ -4,7 +4,7 @@ import { hit } from '../audio.js';
 import { clamp } from '../math.js';
 import { HOT } from '../game/heat.js';
 const NAMES = ['bad', 'ok', 'good'], percent = (m, a) => a ? Math.round(m / a * 100) + '%' : '0%'; // how well a shot was timed
-const clockText = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s >= 10 ? '0:' + Math.floor(s) : s.toFixed(1);
+export const clockText = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s >= 10 ? '0:' + Math.floor(s) : s.toFixed(1);
 export class Hud {
   constructor(app) { this.app = app; this.board = ''; this.tick = 0; this.mate = null; this.reset(); } // board: what the building's clock shows. mate: the man a pass would find.
   reset() { this.shown = {}; } // shown: what is on the page already, so it is only touched when something changes

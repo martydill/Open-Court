@@ -11,5 +11,5 @@ export class Halfcourt {
     if (p && b.st !== 'act') { const d = G.dir(G.poss), at = p.z * d, ball = b.z * d; if (at > LINE && ball > 0) { this.front = true; this.t = 0; } else if (this.front && at < -LINE && ball < 0) { this.call('Over and back'); return; } }
     if (!this.front && (this.t += dt) > EIGHT) this.call('8 second violation');
   }
-  call(txt) { this.G.dead(txt, 1 - this.G.poss); this.reset(); }
+  call(txt) { this.G.log.write(this.G.poss, txt); this.G.dead(txt, 1 - this.G.poss); this.reset(); }
 }

@@ -4,6 +4,7 @@ import { STARS, dayText, seasonName, opening } from '../league/rules.js';
 import { ROUNDS } from '../league/playoffs.js';
 import { pct } from '../league/books.js';
 import { gameChart } from '../app/shotview.js';
+import { gameLog } from '../app/logview.js';
 import { occasion, cup } from './events.js';
 import { h, btn, section, empty, logo, seg, table, f1, short, signed, tint } from './parts.js';
 const when = (L, d) => dayText(opening(L.stats.year) + d * 864e5);
@@ -23,7 +24,7 @@ const best = (L, q) => { const p = L.people.get(q.id); return `${p ? short(p) : 
 export function boxScore(O, g) {
   const { L } = O, { s } = L, H = TEAMS[g.h], A = TEAMS[g.a]; const box = L.stats.box(g); if (!box) { O.say('This game was played before every box score was kept.'); return; } const mine = g.h === s.user || g.a === s.user, won = g.hs > g.as ? g.h : g.a, q = g.q || [], live = g.live, note = !live ? '' : live.len >= 2850 && live.share >= 1 ? 'Played on the floor.' : live.share < 1 ? `You played ${Math.round(live.share * 100)}% of it, to ${live.score[1]}-${live.score[0]}, and the rest was simulated.` : `It finished ${live.score[1]}-${live.score[0]} on the floor. The books show what that is worth over 48 minutes.`;
   const team = i => { const t = i ? A : H; return lineup(O, L, box[i], `${t.city} ${t.nick}`, tint(t)); };
-  const x = g.po && L.playoffs.po && L.playoffs.series(g.po), d = O.dialog(mine ? won === s.user ? 'You won' : 'You lost' : `${TEAMS[won].nick} win`, h('div', { class: 'final' }, [[A, g.as], [H, g.hs]].map(([t, n]) => h('div', { class: `fin1${TEAMS[won] === t ? ' win' : ''}`, ...tint(t) }, logo(t, 72), h('span', null, t.nick), h('b', null, String(n))))), h('p', { class: 'note' }, `${when(L, g.d)}. ${x ? `${ROUNDS[x.r]}, game ${g.n}. ${seriesLine(L, x)}. ` : ''}${g.off || g.cup ? `${occasion(L, g)}. ` : ''}${note}`), quarters(q, [[A.nick, 1, g.as], [H.nick, 0, g.hs]]), team(mine && g.h === s.user ? 0 : 1), team(mine && g.h === s.user ? 1 : 0), shots(L, g, box, mine && g.h === s.user ? [0, 1] : [1, 0])); d.classList.add('broad');
+  const x = g.po && L.playoffs.po && L.playoffs.series(g.po), d = O.dialog(mine ? won === s.user ? 'You won' : 'You lost' : `${TEAMS[won].nick} win`, h('div', { class: 'final' }, [[A, g.as], [H, g.hs]].map(([t, n]) => h('div', { class: `fin1${TEAMS[won] === t ? ' win' : ''}`, ...tint(t) }, logo(t, 72), h('span', null, t.nick), h('b', null, String(n))))), h('p', { class: 'note' }, `${when(L, g.d)}. ${x ? `${ROUNDS[x.r]}, game ${g.n}. ${seriesLine(L, x)}. ` : ''}${g.off || g.cup ? `${occasion(L, g)}. ` : ''}${note}`), quarters(q, [[A.nick, 1, g.as], [H.nick, 0, g.hs]]), team(mine && g.h === s.user ? 0 : 1), team(mine && g.h === s.user ? 1 : 0), shots(L, g, box, mine && g.h === s.user ? [0, 1] : [1, 0]), O.told && O.told.g === g && section('Play-by-play on the floor', gameLog(O.told.sheet))); d.classList.add('broad');
 }
 // where the shots came from, if they were kept. order: which side comes first
 function shots(L, g, box, order) { const all = L.charts.of(g); return all && section('Shot chart', gameChart(order.map(i => ({ name: TEAMS[i ? g.a : g.h].nick, shots: all[i], men: box[i].slice().sort((a, b) => b.fga - a.fga).map(r => { const p = L.people.get(r.id); return { id: r.id, name: p ? short(p) : 'Retired' }; }) })))); }

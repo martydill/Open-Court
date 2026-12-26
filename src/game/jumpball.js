@@ -35,7 +35,7 @@ export class JumpBall {
   won(t) {
     const { G } = this, b = G.ball, p = this.cur.men[t], q = this.target(p), d = hyp(q.x - b.x, q.z - b.z), T = .38 + d * .075; this.open(); if (G.per === 1) G.first = t; G.poss = t; G.sc = 24; G.halfcourt.reset();
     Object.assign(b, { st: 'pass', own: null, last: t, t: 0, vx: (q.x - b.x) / T, vz: (q.z - b.z) / T, vy: (1.35 - b.y) / T + .5 * GRAVITY * T, pass: { from: p, to: q, T, t: 0, tried: new Set(G.p.map(e => e.id)) } });
-    G.emit('tip', { by: p.id }); G.say(`${p.name} wins the tip`, t ? '' : 'big'); if (G.o.user) G.ctrl = t ? G.guard(q) : q;
+    G.log.write(t, `${p.name} wins the tip`); G.emit('tip', { by: p.id }); G.say(`${p.name} wins the tip`, t ? '' : 'big'); if (G.o.user) G.ctrl = t ? G.guard(q) : q;
   }
   // somebody open, for choice behind him
   target(p) { const { G } = this, l = G.team(p.team).filter(q => q !== p), s = l.map((q, i) => Math.min(2.5, G.spacing.openness(q)) * .5 + LIKES[i] + G.rnd() * .9); return l[s.indexOf(Math.max(...s))]; }

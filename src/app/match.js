@@ -8,12 +8,13 @@ import { CoachPanel } from './coachpanel.js';
 import { Guide } from './guide.js';
 import { ShotPanel } from './shotpanel.js';
 import { BoxPanel } from './boxpanel.js';
+import { LogPanel } from './logpanel.js';
 import { foulLimit } from '../game/fouls.js';
-const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'ctlp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'ctlp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'ctlp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'ctlp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
     this.app = app; this.busy = false; this.opts = loadOptions(TEST); // busy: a match-up is loading
-    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app);
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app); this.log = new LogPanel(app);
   }
   // while a match-up loads, nothing behind the loading screen can be pressed
   get busy() { return this.loading; } set busy(on) { this.loading = on; for (const p of PANELS) $(p).inert = on; }
@@ -67,10 +68,10 @@ export class Match {
   // --------------------------------------------------------------- every button outside the game itself
   listen() {
     const { app } = this, { angles } = app.director, both = (a, b, fn) => { $(a).onchange = $(b).onchange = e => { $(a).checked = $(b).checked = e.target.checked; if (fn) fn(e.target.checked); }; }, choose = (id, k, value) => buttons(id).forEach(b => { b.onclick = () => { keep(k, value(b)); press(id, c => c === b); }; press(id, c => value(c) === this.opts[k]); }), keep = (k, v) => { this.opts[k] = v; store('options', this.opts); };
-    for (const [id, k] of [['sd', 'sound'], ['sd2', 'sound'], ['rp', 'replays'], ['rp2', 'replays'], ['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).checked = this.opts[k]; for (const [id, k] of [['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).onchange = e => keep(k, e.target.checked);
+    for (const [id, k] of [['sd', 'sound'], ['sd2', 'sound'], ['rp', 'replays'], ['rp2', 'replays'], ['an1', 'announcer'], ['an2', 'announcer'], ['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).checked = this.opts[k]; for (const [id, k] of [['ft', 'fatigue'], ['fo', 'fouls'], ['as', 'subs']]) $(id).onchange = e => keep(k, e.target.checked);
     choose('diff', 'diff', b => b.dataset.v); choose('len', 'len', b => +b.dataset.v); buttons('cams').forEach(b => { b.onclick = () => angles.set(b.dataset.v, true); }); $('zm').oninput = e => angles.zoomTo(2 - e.target.value); $('cv').onclick = () => { angles.next(); $('cv').blur(); }; angles.show();
     buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => this.subs('pausep'); this.menus.cards();
-    $('rost').onclick = () => app.editor.enter(app.choice.me); $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => this.quit(); $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', on => { keep('sound', on); if (app.mode !== 'menu') try { sound(on); } catch (e) { } }); both('rp', 'rp2', on => keep('replays', on));
+    $('rost').onclick = () => app.editor.enter(app.choice.me); $('prac').onclick = () => this.practice(0); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => this.quit(); $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', on => { keep('sound', on); if (app.mode !== 'menu') try { sound(on); } catch (e) { } }); both('rp', 'rp2', on => keep('replays', on)); both('an1', 'an2', on => keep('announcer', on));
     both('ug', 'ug2', on => app.setUltra(on)); for (const id of ['ug', 'ug2']) { $(id).checked = app.picture.ultra; $(id).parentNode.hidden = !app.desktop; }
     if (touch) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); if (isOn()) sound(false); } else if ($('sd').checked && !app.demo) sound(true); });
   }
