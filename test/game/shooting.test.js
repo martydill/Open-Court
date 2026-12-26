@@ -73,6 +73,9 @@ describe('release', () => {
   });
   test('the level moves the computer team only', () => { const vs = diff => { const G = empty({ diff }), q = put(G.p[5], 0, -HOOP + 5); G.give(q, 'hold'); let n = 0; for (let i = 0; i < 100; i++) { q.act = null; G.poss = 1; G.ball.own = q; G.rnd = () => .5; G.shooting.shoot(q); q.act.t = .64; Object.assign(G.ball, { x: 0, y: 2.5, z: q.z }); G.rnd = rolls([(i + .5) / 100]); G.shooting.launch(q); n += G.ball.shot.make; } return n; }; assert.ok(vs('Rookie') < vs('Pro') && vs('Pro') < vs('All-Star')); });
   const timing = (let_, o = {}, d = 5, f = () => { }) => { const G = shooter(d, { user: true, ...o }); f(G); release(G, undefined, { let: let_ }); return G.controls.meter; };
+  test('a button that came up in a pause makes it neither perfect nor early, whenever that was', () => {
+    for (const diff of ['Rookie', 'All-Star']) for (const t of [.05, .3, .5]) { const G = shooter(4, { user: true, diff }), p = G.p[0]; G.controls.press('shoot'); run(G, t); G.controls.ease(); assert.ok(!p.act.fake && !G.controls.held); until(G, () => G.controls.meter?.res); assert.equal(G.controls.meter.good, 1); assert.match(G.controls.meter.res, /^Slightly late/); }
+  });
   test('user timing is graded around the top of the jump', () => {
     for (const [l, res, good] of [[.576, 'Perfect release', 2], [.52, 'Slightly early', 1], [.63, 'Slightly late', 1], [.40, 'Early', 0], [.80, 'Late', 0]]) { const m = timing(l); assert.equal(m.res.split(',')[0], res); assert.equal(m.good, good); }
     assert.match(timing(null).res, /^Late/, 'holding the button too long');
