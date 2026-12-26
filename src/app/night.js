@@ -14,6 +14,6 @@ export class Night {
   // how it went, home club first. share: how much of it was played
   report(G, share) {
     const { host } = this.app, turn = s => host ? [s[1], s[0]] : [s[0], s[1]], box = {}, k = 2880 / G.o.len, last = [0, 0]; for (const key in G.bench.box) { const q = G.bench.box[key]; box[q.pl.id] = { ...q, pl: undefined, orb: this.orb[key] || 0, pm: this.pm[key] || 0, min: (this.min[key] || 0) / 60 * (k < 1.01 ? 1 : k) }; }
-    const quarters = [...this.marks, G.score.slice()].map(s => { const d = [s[0] - last[0], s[1] - last[1]]; [last[0], last[1]] = s; return turn(d); }); return { score: turn(G.score), box, len: G.o.len, share, ot: this.ot, quarters, hurt: this.hurt };
+    const quarters = [...this.marks, G.score.slice()].map(s => { const d = [s[0] - last[0], s[1] - last[1]]; [last[0], last[1]] = s; return turn(d); }); return { score: turn(G.score), box, len: G.o.len, share, ot: this.ot, quarters, hurt: this.hurt, spots: G.chart.list.map(({ pl, x, o, pts, made }) => ({ id: pl.id, x, o, pts, made })) };
   }
 }

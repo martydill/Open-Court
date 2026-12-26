@@ -10,29 +10,29 @@ import { clamp, hyp } from '../math.js';
 export const PLAYS = [
   { id: 'pop', name: 'Pick and pop', about: 'A big man who can shoot screens for the ball, then steps out for a three.', fits: ({ s }) => (s.a.three - 68) / 8,
     cast: { s: p => p.a.three + (p.role > 2 ? 14 : 0) + p.role }, steps: [
-      { go: { h: [.6, 8.2], s: [2.6, 6.0], x: [-6.6, 3.0], y: [6.75, .5], z: [-3.0, .7] }, wait: ['s'], max: 2.6, say: 'Wait for the screen' },
+      { go: { h: [.6, 8.2], s: [2.6, 6.0], x: [-6.6, 3.0], y: [6.95, .5], z: [-3.0, .7] }, wait: ['s'], max: 2.6, say: 'Wait for the screen' },
       { pick: 's', to: [3.8, 4.6], out: [-2.2, 7.35], pass: ['s'], shot: true, max: 6, say: 'Run your man into the screen' }] },
   { id: 'pin', name: 'Off a screen', plain: .2, about: 'A shooter runs off a screen near the basket and out to the wing.', fits: ({ s }) => (s.a.three - 72) / 7,
     cast: { s: p => p.a.three + p.a.spd * 2 - (p.role > 3 ? 12 : 0), b: p => p.role * 8 + p.s * 40 }, steps: [
-      { go: { h: [-1.0, 8.1], s: [2.9, .9], b: [3.4, 4.6], x: [-6.75, .6], y: [-5.8, 5.2] }, wait: ['s', 'b'], max: 3.4 },
+      { go: { h: [-1.0, 8.1], s: [2.9, .9], b: [3.4, 4.6], x: [-6.95, .6], y: [-5.8, 5.2] }, wait: ['s', 'b'], max: 3.4 },
       { screen: ['b', 's', [5.4, 5.5]], near: [3.3, 2.7], max: 1.8, say: 'Wait for the screen' },
       { run: { s: [[5.4, 5.5]] }, pass: ['s'], shot: true, max: 2.8, then: { b: [2.9, .9] } }] },
   { id: 'give', name: 'Give and go', about: 'Throw it in to a big man, cut past him, and get it back at the rim.', fits: ({ h }) => .4 + (h.a.fin - 70) / 20,
     cast: { b: p => p.a.iq * .6 + p.a.han * .4 + (p.role > 2 ? 16 : 0) }, steps: [
-      { go: { h: [5.6, 5.6], b: [1.0, 6.3], x: [-6.75, .6], y: [-5.8, 5.2], z: [6.75, .5] }, wait: ['b'], max: 2.8 },
+      { go: { h: [5.6, 5.6], b: [1.0, 6.3], x: [-6.95, .6], y: [-5.8, 5.2], z: [6.95, .5] }, wait: ['b'], max: 2.8 },
       { pass: ['b'], max: 2.4 },
       { run: { h: [[2.6, 4.3], [.7, .8]] }, pass: ['h'], shot: true, max: 2.4 }] },
   { id: 'post', name: 'Post up', about: 'Your strongest scorer holds his man off near the basket and gets the ball there.', fits: ({ s }, G) => G.post.edge(s) * 6,
     cast: { s: (p, G) => G.post.edge(p) * 60 + p.leans.post * 8 }, steps: [
-      { go: { h: [5.6, 5.7], s: [2.75, 2.4], x: [-5.8, 5.2], y: [-6.75, .6], z: [-.8, 8.0] }, seal: 's', pass: ['s'], max: 5.5 }] },
+      { go: { h: [5.6, 5.7], s: [2.75, 2.4], x: [-5.8, 5.2], y: [-6.95, .6], z: [-.8, 8.0] }, seal: 's', pass: ['s'], max: 5.5 }] },
   { id: 'lob', name: 'Back-door lob', plain: .42, about: 'A screen behind his man sends a high jumper to the rim for an alley-oop.', fits: ({ s }) => s.a.dunk ? (s.a.jmp - 72) / 7 : 0,
     cast: { s: p => p.a.dunk ? p.a.jmp + p.a.fin * .3 : -99, b: p => p.role * 9 + p.a.three * .1 }, steps: [
-      { go: { h: [-1.8, 8.0], s: [4.6, 6.8], b: [3.0, 3.4], x: [-6.75, .6], y: [-6.0, 4.8] }, wait: ['s', 'b'], max: 3.4 },
+      { go: { h: [-1.8, 8.0], s: [4.6, 6.8], b: [3.0, 3.4], x: [-6.95, .6], y: [-6.0, 4.8] }, wait: ['s', 'b'], max: 3.4 },
       { screen: ['b', 's', [.5, .6]], near: [3.5, 5.0], max: 1.8, say: 'Wait for the screen' },
       { run: { s: [[.5, .6]] }, pass: ['s', 'b'], shot: true, max: 2.4, then: { b: [4.2, 6.8] } }] },
   { id: 'gap', name: 'Beat the zone', about: 'The ball goes to the wing and into the middle, then out to whoever a zone left alone.', zone: true, fits: () => 1.5,
     cast: { s: p => p.a.three, y: p => p.a.three, b: p => p.a.iq + (p.role > 2 ? 10 : 0) }, steps: [
-      { go: { h: [-.8, 8.0], x: [5.9, 5.3], s: [6.75, .6], b: [.2, 4.9], y: [-5.9, 5.2] }, wait: ['x', 'b', 's'], max: 3 },
+      { go: { h: [-.8, 8.0], x: [5.9, 5.3], s: [6.95, .6], b: [.2, 4.9], y: [-5.9, 5.2] }, wait: ['x', 'b', 's'], max: 3 },
       { pass: ['x'], max: 2.4 }, { pass: ['s', 'b'], max: 2.4 }, { pass: ['s', 'y', 'h'], shot: true, max: 2.4 }] }
 ];
 export const playOf = id => PLAYS.find(p => p.id === id) || null;
