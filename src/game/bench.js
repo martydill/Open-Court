@@ -11,7 +11,7 @@ export class Bench {
   line(pl) { return this.box[pl.key] || (this.box[pl.key] = { pl, pts: 0, reb: 0, ast: 0, stl: 0, blk: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, pf: 0 }); }
   on(pl) { return this.G.p.find(p => p.key === pl.key); }
   energy(pl) { const p = this.on(pl); return p ? p.en : this.fuel[pl.key] ? this.fuel[pl.key].en : 1; }
-  bring(p, pl) { if (p.key === pl.key || this.on(pl) || this.out.has(pl.key)) return false; this.fuel[p.key] = { en: p.en, cap: p.cap }; this.since[p.key] = this.since[pl.key] = this.played; p.become(pl, this.fuel[pl.key] || { en: 1, cap: 1 }); p.st = this.line(pl); this.G.emit('sub', { i: p.id }); return true; }
+  bring(p, pl) { if (p.key === pl.key || this.on(pl) || this.out.has(pl.key)) return false; this.fuel[p.key] = { en: p.en, cap: p.cap }; this.since[p.key] = this.since[pl.key] = this.played; this.G.log.sub(p.team, pl, p.pl); p.become(pl, this.fuel[pl.key] || { en: 1, cap: 1 }); p.st = this.line(pl); this.G.emit('sub', { i: p.id }); return true; }
   // how long he has been on, or off, as a share of the game
   spell(pl) { return (this.played - (this.since[pl.key] || 0)) / this.G.o.len; }
   rest(dt) { if (this.G.phase === 'live') this.played += dt; for (const k in this.fuel) { const f = this.fuel[k]; if (!this.G.p.some(p => p.key === k)) { f.cap = Math.min(1, f.cap + dt * .012); f.en = Math.min(f.cap, f.en + dt * .035); } } }

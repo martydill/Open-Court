@@ -14,6 +14,7 @@ import { home } from './home.js';
 import { roster, rotation } from './squad.js';
 import { sheet } from './player.js';
 import { schedule, standings, boxScore } from './season.js';
+import { sheetOf } from '../app/logview.js';
 import { staff } from './staff.js';
 import { trade } from './trade.js';
 import { market, negotiate } from './market.js';
@@ -24,10 +25,10 @@ const PAGES = [['home', 'Home', home], ['roster', 'Roster', roster], ['rotation'
 const STAGE = { pre: 'Training camp', reg: 'Regular season', post: 'Playoffs', end: 'Season review', draft: 'Draft', opts: 'Contract options', fa: 'Free agency' };
 const LOOK_FOR = { injury: 'stopInjury', offer: 'stopOffer', cup: 'stopEvent', stars: 'stopEvent' }; // what the user may choose not to be stopped for
 export class Office {
-  constructor(app) { this.app = app; this.L = null; this.id = null; this.page = 'home'; this.view = {}; this.running = false; this.root = $('office'); $('league').onclick = () => this.enter(); $('simrest').onclick = () => this.simulateRest(); this.dialogs = []; }
+  constructor(app) { this.app = app; this.L = null; this.id = null; this.page = 'home'; this.view = {}; this.running = false; this.root = $('office'); $('league').onclick = () => this.enter(); $('simrest').onclick = () => this.simulateRest(); this.dialogs = []; this.told = null; } // told: the play-by-play of the last game on the floor, { g, sheet }. It isn't saved
   // --------------------------------------------------------------- in and out
   async enter() { const { app } = this; this.hush(); app.mode = 'office'; app.demo = true; app.match.show('office'); app.markers.hide(); if (this.L) { this.draw(); return; } await this.lobby(); }
-  leave() { this.save(); this.shut(); this.app.portraits.forget(); this.app.portraits.close(); this.L = null; document.querySelector('.note1')?.remove(); this.root.replaceChildren(); this.app.match.menu(); }
+  leave() { this.save(); this.shut(); this.app.portraits.forget(); this.app.portraits.close(); this.L = this.told = null; document.querySelector('.note1')?.remove(); this.root.replaceChildren(); this.app.match.menu(); }
   // the leagues there are, and the way to a new one
   async lobby() {
     let list = []; try { await this.writing; list = await saves.all(); } catch (e) { console.warn(e); } const card = r => { const t = TEAMS[r.head.user]; return h('div', { class: 'slot', ...tint(t) }, h('button', { type: 'button', class: 'pickup', onclick: () => this.load(r.id) }, logo(t, 64), h('span', null, h('b', null, `${t.city} ${t.nick}`), h('small', null, `${r.head.season}, ${r.head.stage}. ${r.head.record}`), h('small', null, `Saved ${new Date(r.at).toLocaleString()}`))), btn('Delete', async e => { if (e.target.dataset.sure) { await saves.remove(r.id); this.lobby(); } else { e.target.dataset.sure = 1; e.target.textContent = 'Delete for good?'; } }, 'quiet')); };
@@ -108,7 +109,7 @@ export class Office {
   fullTime() { const { app } = this; this.close(app.night.report(app.G, 1)); }
   // the game is over: into the books, along with everybody else's
   close(live) {
-    const { app, L } = this, g = this.fixture; live.hurt = [...live.hurt, ...app.night.omens.filter(() => live.share < 1)]; this.quitFloor(); L.flags.length = 0; L.playDay(live); this.page = 'home'; const f = this.heed(); this.changed(); boxScore(this, g); if (f) this.after = f;
+    const { app, L } = this, g = this.fixture; live.hurt = [...live.hurt, ...app.night.omens.filter(() => live.share < 1)]; this.told = { g, sheet: sheetOf(app.G) }; this.quitFloor(); L.flags.length = 0; L.playDay(live); this.page = 'home'; const f = this.heed(); this.changed(); boxScore(this, g); if (f) this.after = f;
   }
   // --------------------------------------------------------------- the sack
   dismissed() { const { L } = this, { s } = L; return h('div', { class: 'lobby' }, h('h1', null, 'You have been let go'), h('p', { class: 'lead' }, `The ${TEAMS[s.user].nick} have lost patience. These clubs would have you.`), h('div', { class: 'slots' }, L.owner.offers().map(t => h('div', { class: 'slot', ...tint(TEAMS[t]) }, h('button', { type: 'button', class: 'pickup', onclick: () => { L.takeOver(t); this.changed(); } }, logo(TEAMS[t], 64), h('span', null, h('b', null, `${TEAMS[t].city} ${TEAMS[t].nick}`), h('small', null, `${s.teams[t].w}-${s.teams[t].l} last season`)))))), btn('Leave the league', () => this.leave(), 'quiet')); }

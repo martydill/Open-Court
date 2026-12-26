@@ -49,7 +49,7 @@ export class Flight {
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {
       if (e.team === q.from.team || q.tried.has(e.id) || e.act || e.stun > 0) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d >= .62 || b.y >= 2.15 || q.t <= .05) continue;
-      q.tried.add(e.id); const c = .28 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : q.safe ?? 1) * (q.from.has.threader ? .6 : 1) * (e.has.pickpocket ? 1.25 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.throws.caught(e, b); G.give(e, 'hold'); return true; }
+      q.tried.add(e.id); const c = .28 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : q.safe ?? 1) * (q.from.has.threader ? .6 : 1) * (e.has.pickpocket ? 1.25 : 1); if (G.rnd() < c) { e.st.stl++; G.log.stolen(e, q.from === q.to ? null : q.from); G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.throws.caught(e, b); G.give(e, 'hold'); return true; }
     } return false;
   }
   // --------------------------------------------------------------- anybody's ball
@@ -69,12 +69,14 @@ export class Flight {
   }
   // after a foul on the shot the whistle has gone, and there is nothing to rebound
   pickUp(b, p) {
-    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && !s.late && s.by && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.emit('rebound', { by: p.id, off: p.team === s.team }); if (p.team === s.team) G.sc = Math.max(G.sc, 14); }
+    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && !s.late && s.by && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.log.rebound(p, p.team === s.team); G.emit('rebound', { by: p.id, off: p.team === s.team }); if (p.team === s.team) G.sc = Math.max(G.sc, 14); }
     G.arms.caught(p, b); p.act = null; b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
   }
   // somebody in the front row, a photographer or the scorer's table sends a ball back that is no higher than they are
   offTheSeats(b) {
     if (b.y > 1.3) return false; const x = Math.abs(b.x) > ROW.x, low = b.y < PRESS.tall && Math.abs(b.x) > PRESS.from && Math.abs(b.x) < PRESS.to, z = Math.abs(b.z) > (low ? PRESS.z : ROW.z) && Math.abs(b.x) > ROW.gap; for (const [on, at, v] of [[x, 'x', 'vx'], [z, 'z', 'vz']]) if (on) { const s = Math.sign(b[at]); if (b[v] * s > -.8) b[v] = -s * Math.max(.8, Math.abs(b[v]) * .4); } return x || z;
   }
-  outOfBounds() { const G = this.G, b = G.ball; if (G.o.solo) { if (Math.abs(b.x) > 10.5) { b.x = Math.sign(b.x) * 10.5; b.vx *= -.55; } if (Math.abs(b.z) > 18.4) { b.z = Math.sign(b.z) * 18.4; b.vz *= -.55; } return; } const met = b.st === 'free' && this.offTheSeats(b); if (G.phase === 'live' && b.st !== 'dead' && (met || b.y < .3) && (Math.abs(b.x) > CT.X + .1 || Math.abs(b.z) > CT.Z + .1)) G.dead('Out of bounds', 1 - (b.last == null ? G.poss : b.last)); else if (Math.abs(b.x) > ROW.x + 1 || Math.abs(b.z) > 17.4) { b.vx *= -.4; b.vz *= -.4; b.x = clamp(b.x, -ROW.x - 1, ROW.x + 1); b.z = clamp(b.z, -17.4, 17.4); if (G.phase === 'live') G.dead('Out of bounds', 1 - (b.last == null ? G.poss : b.last)); } }
+  // it is over the line: the other side throws in
+  lost(b) { const { G } = this, t = 1 - (b.last == null ? G.poss : b.last); G.log.out(t); G.dead('Out of bounds', t); }
+  outOfBounds() { const G = this.G, b = G.ball; if (G.o.solo) { if (Math.abs(b.x) > 10.5) { b.x = Math.sign(b.x) * 10.5; b.vx *= -.55; } if (Math.abs(b.z) > 18.4) { b.z = Math.sign(b.z) * 18.4; b.vz *= -.55; } return; } const met = b.st === 'free' && this.offTheSeats(b); if (G.phase === 'live' && b.st !== 'dead' && (met || b.y < .3) && (Math.abs(b.x) > CT.X + .1 || Math.abs(b.z) > CT.Z + .1)) this.lost(b); else if (Math.abs(b.x) > ROW.x + 1 || Math.abs(b.z) > 17.4) { b.vx *= -.4; b.vz *= -.4; b.x = clamp(b.x, -ROW.x - 1, ROW.x + 1); b.z = clamp(b.z, -17.4, 17.4); if (G.phase === 'live') this.lost(b); } }
 }

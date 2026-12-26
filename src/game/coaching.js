@@ -22,7 +22,7 @@ export class Coaching {
   timeout(t) {
     const { G } = this, b = G.ball, I = G.inbounds.cur; if (this.refusal(t)) return false; this.left[t]--; this.now = t; this.runs = [0, 0];
     if (G.phase !== 'dead') G.next = { t, s: G.phase === 'made' ? G.inbounds.spot(2.3, G.hoop(1 - t) * 1.1) : I ? { k: I.k, x: I.x, z: I.z } : G.inbounds.spot(b.x, b.z), sc: G.phase === 'made' ? 24 : G.sc };
-    if (G.next.t === t && !G.next.ft) G.next.s = this.advance(t, G.next.s); G.stop(`${G.T[t].nick} timeout`, REST); if (b.own) Object.assign(b, { own: null, st: 'free', shot: null, pass: null, t: 0, vx: 0, vy: 0, vz: 0 }); G.bench.recover(false); G.emit('whistle'); G.emit('timeout', { team: t }); return true;
+    if (G.next.t === t && !G.next.ft) G.next.s = this.advance(t, G.next.s); G.log.write(t, `${G.T[t].nick} timeout`); G.stop(`${G.T[t].nick} timeout`, REST); if (b.own) Object.assign(b, { own: null, st: 'free', shot: null, pass: null, t: 0, vx: 0, vy: 0, vz: 0 }); G.bench.recover(false); G.emit('whistle'); G.emit('timeout', { team: t }); return true;
   }
   // near the end of the game the ball moves up into the front court
   advance(t, s) { const { G } = this, d = G.dir(t), z = CT.Z - 8.5; return G.per >= G.quarters && G.tactics.late && s.z * d < z ? { k: 'side', x: (s.x < 0 ? -1 : 1) * (CT.X + .6), z: d * z } : s; }
