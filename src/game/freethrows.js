@@ -1,16 +1,31 @@
 // The trip to the line.
 import { clamp, hyp, TAU } from '../math.js';
-import { CT, GRAVITY } from './court.js';
+import { CT, GRAVITY, PRESS } from './court.js';
 import { zone } from './ratings.js';
+const LOOK = .3, LATE = 6; // seconds he holds the ball before he throws it back to the shooter; when we stop waiting for that
 export class FreeThrows {
   // cur: the trip going on. p shoots n, i are taken, t is the time since the last thing happened and gone means the ball is in the air. then: what comes after the last one, see Fouls.toLine; nobody lines up for a rebound.
+  // spots: where each man stands. man: who fetches the ball for the next one, and back: he is still at it
   constructor(G) { this.G = G; this.cur = null; }
   setup({ p, n, then }) { const G = this.G; G.plain(); const t = p.team, d = G.dir(t), hz = G.hoop(t); for (const q of G.p) { q.halt(); if (G.o.fat) q.breathe(.10); } const at = (q, x, o) => { q.x = x * d; q.z = hz - d * o; q.yaw = Math.atan2(-q.x * .7, hz - q.z); };
     const off = G.team(t).filter(q => q !== p).sort((a, b) => b.role - a.role), df = G.team(1 - t).sort((a, b) => b.role - a.role); at(p, 0, 4.50); if (then) [...off, ...df].forEach((q, i) => at(q, (i % 2 ? -1 : 1) * (i < 4 ? 4.4 : 6.0), 7.2 + (i < 4 ? i >> 1 : i - 4 >> 1) * 1.3)); else { at(df[0], 2.64, .75); at(df[1], -2.64, .75); at(off[0], 2.64, 1.75); at(off[1], -2.64, 1.75); at(df[2], 2.64, 2.75); at(df[3], -2.64, 2.75); at(off[2], 4.6, 6.6); at(off[3], -4.4, 7.4); at(df[4], 2.2, 7.2); }
-    G.ball.shot = null; G.phase = 'ft'; const keep = G.ctrl; G.give(p, 'hold'); if (t) G.ctrl = keep; G.poss = t; G.sc = 24; this.cur = { p, n, then, i: 0, t: 0, gone: 0 }; }
+    G.ball.shot = null; G.phase = 'ft'; const keep = G.ctrl; G.give(p, 'hold'); if (t) G.ctrl = keep; G.poss = t; G.sc = 24; this.cur = { p, n, then, i: 0, t: 0, gone: 0, spots: G.p.map(q => [q.x, q.z]), man: null, back: false }; }
   shoot(p) { const G = this.G, u = G.mine(p); p.act = { name: 'shot', ...G.shooting.formOf(p), ft: true, t: 0, rate: (u ? 1.08 : 1.12) * p.pl.form.tempo, rel: .636, yaw: Math.atan2(-p.x, G.hoop(p.team) - p.z), x: p.x, z: p.z, done: false, fade: .14, mv: [0, 0], sp: 0, let: u ? null : .576 + G.gs() * .03, user: u, d: 4.36, lean: 0 }; G.ball.st = 'act'; }
   step(dt) { const G = this.G, f = this.cur, b = G.ball, p = f.p; f.t += dt; if (!f.gone) { if (b.own === p && !p.act) { if (!G.mine(p)) { if (f.t > 1.5) this.shoot(p); } else if (f.t > 10) { G.say('10 second violation', 'warn'); G.emit('whistle'); p.st.fta++; if (++f.i >= f.n) { if (f.then) { this.playOn(f); return; } this.cur = null; G.dead('10 second violation', 1 - p.team, { x: 7, z: p.z }); } else f.t = 0; } } return; }
-    if (f.shot && (f.shot.done || f.shot.scored || f.t > 3.5) && (f.w = (f.w || 0) + dt) > .85) { f.gone = 0; f.w = 0; f.t = 0; p.act = null; b.shot = null; G.give(p, 'hold'); if (f.i >= f.n) this.playOn(f); } }
+    if (!f.shot || !(f.shot.done || f.shot.scored || f.t > 3.5)) return; f.w += dt; if (f.i < f.n) { this.fetch(f); return; } if (f.w > .85) { this.ready(f); this.playOn(f); } }
+  // he has the ball for the next one
+  ready(f) { const G = this.G; f.gone = 0; f.w = 0; f.t = 0; f.back = false; f.p.act = null; G.ball.shot = null; if (G.ball.own !== f.p) G.give(f.p, 'hold'); }
+  // --------------------------------------------------------------- the ball comes back
+  // Whoever is nearest, but not the man the user has, picks it up and throws it to him. It is no pass and no rebound, and the ball never changes sides
+  fetch(f) {
+    const G = this.G, b = G.ball, { p } = f; if (b.own === p || f.w > LATE) { this.ready(f); return; } if (!f.back) { const l = G.ai.land(); f.back = true; f.man = G.p.filter(q => q !== p && !q.off && !G.mine(q)).reduce((a, q) => hyp(q.x - l.x, q.z - l.z) < hyp(a.x - l.x, a.z - l.z) ? q : a); }
+    const m = f.man; if (b.own === m) { if (!m.act && b.t > LOOK) { G.passing.pass(m, p); m.act.back = true; } } else if (b.st === 'free' && !m.act && hyp(m.x - b.x, m.z - b.z) < .6 && b.y < 2.2 * m.s) { Object.assign(b, { st: 'hold', own: m, shot: null, t: 0, vx: 0, vy: 0, vz: 0 }); }
+  }
+  // Where the man who fetches it goes: to the ball, over the line too but not into the basket's base or the photographers, and back to his place once he has thrown it
+  errand(p) {
+    const G = this.G, f = this.cur, b = G.ball; if (!f || f.man !== p || G.phase !== 'ft') return null; if (b.own === p || p.act) return { x: 0, z: 0, face: [f.p.x, f.p.z], sprint: false };
+    if (f.back && b.st === 'free') { const { x, z } = Math.abs(b.x) > 7.4 || Math.abs(b.z) > 14 ? b : G.ai.land(), end = Math.abs(x) < 1.1 ? 14.8 : PRESS.z - .4; return G.ai.go(p, x, clamp(z, -end, end), { slow: .6, stop: .1, sprint: hyp(x - p.x, z - p.z) > 4 }); } const w = G.ai.go(p, ...f.spots[p.id], { slow: .8, stop: .12, face: [b.x, b.z] }); if (hyp(w.x, w.z) > .3) w.face = null; w.x *= .6; w.z *= .6; return w;
+  }
   // the last one has been shot, and there is something else to come
   playOn(f) { const { G } = this; this.cur = null; G.next = f.then; G.resume(); }
   // 54 degrees, or higher when he lets go low down, so that the ball never comes in too flat to clear the front of the rim
