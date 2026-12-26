@@ -2,6 +2,7 @@
 
     python3 scripts/heads.py scan <checkout of microsoft/Microsoft-Rocketbox> [head id ...]
     python3 scripts/heads.py kin [head id ...]
+    python3 scripts/heads.py hair [head id ...]
 
 Needs Pillow and NumPy, and is only run when a head is added. close-ups.py says where each head comes from.
 
@@ -9,6 +10,8 @@ scan takes a head from one of the Rocketbox originals: its picture, graded like 
 Only the head's own mesh and pictures are needed from the checkout, and those of Adults/Male_Adult_12, whose shape is the one the others are measured from.
 
 kin makes a new face out of two that are here already: one man's skin, hair and jaw with another's brows, eyes, nose or mouth. It works because every picture has the same layout. It makes the close-ups too.
+
+hair gives a man the hair and ears of another, where his own picture has none worth showing. Short hair in the game is the hair in the picture. Run it once, after close-ups.py.
 """
 import base64
 import json
@@ -34,6 +37,8 @@ KIN = {
     'k07': ('m04', 'D2', 'm02', 'O2'), 'k08': ('O2', 'm02', 'm04', 'D4'), 'k09': ('D2', 'O2', 'm01', 'm04'), 'k10': ('m02', 'a17', 'O2', 'D4'), 'k11': ('D4', 'm04', 'c08', 'O2'), 'k12': ('c08', 'a15', 'D2', 'hero'),
     'k13': ('a21', 'm04', 'D2', None), 'k14': ('a17', 'D4', 'm02', None), 'k15': ('a15', 'D1', 'O2', None), 'k16': ('D1', 'O2', 'm04', None), 'k17': ('w01', 'm02', 'c08', None), 'k18': ('O5', 'm01', 'hero', None),
 }
+# heads whose hair was only painted black in the picture, and who lends them his
+HAIR = {'O4': 'm06', 'a17': 'O2', 'w01': 'm01', 'a15': 'hero', 'D2': 'm02', 'a21': 'c08'}
 # where those features are. In shares of a head's picture: the middle and half the size of an oval. On the head itself, in metres: its middle, half its width and height
 PLACES = {'eyes': ((.5, .262), (.150, .062), 1.882, .060, .030), 'nose': ((.4995, .325), (.056, .054), 1.845, .024, .026), 'mouth': ((.4995, .412), (.088, .040), 1.802, .042, .022)}
 
@@ -267,6 +272,29 @@ def kin(head):
     return head
 
 
+def crop(head):
+    """The pictures of a man with another's hair and ears. Inside the face, and below the jaw, he stays as he is."""
+    donor = HAIR[head]
+    y, x = np.mgrid[0:1024, 0:1024].astype(np.float32) / 1024
+    off = np.abs(x - .5)
+    r = np.where(y < .30, ((off / .150) ** 2.6 + (np.maximum(0, .30 - y) / .118) ** 2.6), (off / .150) ** 2.6) ** (1 / 2.6)
+    mine = np.maximum(1 - ramp(.80, 1.02, r), ramp(.44, .475, y + 1.1 * np.maximum(0, .24 - off)))
+    mine = np.maximum(mine, (y > .60).astype(np.float32))[..., None].astype(np.float32)
+    skin = (np.abs(off - .10) < .035) & (np.abs(y - .325) < .03) | (off < .07) & (np.abs(y - .22) < .015)
+    ratio, bright = None, None
+    for name, box, o in (('{}.jpg', None, dict(quality=84, subsampling=2, optimize=True)), ('close/{}.webp', close.BOX, dict(quality=78, method=6)), ('close/{}_n.jpg', close.BOX, dict(quality=68, subsampling=0, optimize=True))):
+        a, b, m = read(HEADS / name.format(head), None if box else 1024), read(HEADS / name.format(donor), None if box else 1024), mine
+        if box:
+            m = np.asarray(Image.fromarray(mine[..., 0]).resize((a.shape[1], a.shape[0]), Image.BICUBIC, box=[v / 2 for v in box]))[..., None]
+        if '_n' not in name:
+            if ratio is None:
+                ratio, bright = np.median(a[skin], 0) / np.median(b[skin], 0), np.median(b[skin], 0).mean()
+            # his own colour for the skin; hair takes on less of it
+            b = b * (1 + (ratio - 1) * ramp(.25, .75, soft(b, 6).mean(2, keepdims=True) / bright))
+        write(a * m + b * (1 - m), HEADS / name.format(head), **o)
+    return head
+
+
 def blend(pack, head):
     """The shape that goes with it."""
     skin, *others = KIN[head]
@@ -308,6 +336,10 @@ def main():
             for head, (d, missing), picture in pool.imap(partial(one, pack, root, base), rest[1:] or SCANS):
                 pack.put(head, d, tone(pack, picture, SCANS[head]))
                 print(head, 'filled in', missing, 'points; the most it moves one is %.1f mm' % (np.abs(d).max() * 1000), pack.faces['tones'][head], flush=True)
+    elif kind == 'hair':
+        for head in rest or HAIR:
+            print(crop(head), flush=True)
+        return
     elif kind == 'kin':
         with Pool() as pool:
             for head in pool.imap(kin, rest or KIN):

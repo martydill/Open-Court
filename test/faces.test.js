@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { BALD, HEADS, TEAMS } from '../src/game/league.js';
+import { HAIR } from '../src/game/rosters.js';
 
 const ALL = Object.values(HEADS).flat(), men = TEAMS.flatMap(t => t.roster);
 
@@ -27,9 +28,11 @@ test('teammates have different faces, but for a few with heads that are never sw
 test('a shaved head is one that has no painted hair', () => { for (const p of men) assert.ok(p.look.hair || BALD.includes(p.look.head), `${p.name} ${p.look.head}`); });
 
 test('most players keep their hair short', () => {
-  const cuts = TEAMS.flatMap(t => t.roster.map(p => p.look.hair)), short = cuts.filter(h => !h || ((h[0] === 'fade' || h[0] === 'crop') && h[1] < .014)).length / cuts.length;
-  assert.ok(short > .7 && short < .9, `${Math.round(short * 100)}% short`);
+  const cuts = TEAMS.flatMap(t => t.roster.map(p => p.look.hair)), short = cuts.filter(h => !h || ((h[0] === 'fade' || h[0] === 'crop') && h[1] < .010)).length / cuts.length;
+  assert.ok(short > .85 && short < .97, `${Math.round(short * 100)}% short`);
 });
+
+test('nobody has hair outside what the player editor allows', () => { for (const p of men) if (p.look.hair) { const [cut, h] = p.look.hair, [lo, hi] = HAIR[cut]; assert.ok(h >= lo && h <= hi, `${p.name} ${cut} ${h}`); } });
 
 test('no head comes apart where its picture has a seam', () => {
   const read = f => JSON.parse(readFileSync(new URL(`../assets/data/${f}`, import.meta.url))), bytes = t => Uint8Array.from(Buffer.from(t, 'base64')).buffer, { geo } = read('game.json'), f = read('faces.json'), pos = new Uint16Array(bytes(geo.data.pos)), at = new Uint16Array(bytes(f.vid)), I = new Int8Array(bytes(f.I)), where = i => [0, 1, 2].map(k => pos[at[i] * 3 + k] / 65535 * geo.meta.pos[1] + geo.meta.pos[0]);
