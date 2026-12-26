@@ -5,7 +5,7 @@ export const NCL = 52, EXTRA = 1 + NCL / 4; // extra matrices after the bones: o
 const RING = [[8, 0], [8, 16], [10, 32]], LEVEL = [[.80, .60], [.80, .60], [1.36, 1.17]];
 const S1 = { k: 520, c: 9, w: .5, gr: 3.5, inn: .005, out: .030, side: .035 }, S2 = { k: 170, c: 5.2, w: 1.5, gr: 8.5, inn: .009, out: .075, side: .080 }, J1 = { k: 900, c: 14, w: .2, gr: 1.4, inn: .003, out: .014, side: .010 }, J2 = { k: 330, c: 8, w: .8, gr: 3.2, inn: .005, out: .034, side: .024 };
 const MAT = Array.from({ length: NCL }, (_, i) => i < 32 ? (i % 16 < 8 ? S1 : S2) : i < 42 ? J1 : J2);
-const legAxis = (H, s, y) => { const a = H[s + ' Thigh'], b = H[s + ' Calf'], t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]; };
+export const legAxis = (H, s, y) => { const a = H[s + ' Thigh'], b = H[s + ' Calf'], t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]; };
 export class ClothRig {
   constructor(pos, si, sw, idx, gJ, gS, H) {
     const nv = pos.length / 3, at = this.attr = new Float32Array(nv * 4), sets = [[], [], []]; const seen = new Uint8Array(nv);
