@@ -250,6 +250,7 @@ export function patchSurface(m, kind, u) {
       transformed+=clO;`);
     let f = s.fragmentShader;
     f = f.replace('#include <common>', `#include <common>
+      ${kind === 'skin' ? '#define FACES_LAMP(d) (max(dot(geometryNormal,d),dot(gSoft,d))>-mix(.17,.32,gThin))' : ''}
       varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gEar=0.,gCave=.5; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen;' + CLOSE + INKED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
     if (kind === 'cloth') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + HIGH_TOP);
@@ -257,13 +258,13 @@ export function patchSurface(m, kind, u) {
       // Coloured wrap lighting stands in for light scattering under the skin.
       f = f.replace('#include <lights_physical_pars_fragment>', THREE_CHUNK.lights_physical_pars_fragment.replace('void RE_Direct_Physical(', 'PhysicalMaterial gDull; vec3 gLamp=vec3(0.);\nvoid RE_Direct_Physical(').replace(
         'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
-        `vec3 wr=mix(vec3(.160,.112,.090),vec3(.310,.170,.115),gThin); vec3 ndl=vec3(dot(normalize(mix(geometryNormal,gSoft,.65)),directLight.direction),dot(normalize(mix(geometryNormal,gSoft,.35)),directLight.direction),dot(geometryNormal,directLight.direction));
+        `vec3 wr=mix(vec3(.160,.112,.090),vec3(.310,.170,.115),gThin); /* FACES_LAMP goes by the widest of these */ vec3 ndl=vec3(dot(normalize(mix(geometryNormal,gSoft,.65)),directLight.direction),dot(normalize(mix(geometryNormal,gSoft,.35)),directLight.direction),dot(geometryNormal,directLight.direction));
          vec3 wi=clamp((ndl+wr)/((1.+wr)*(1.+wr)),0.,1.);
          reflectedLight.directDiffuse += (wi*directLight.color+gLamp*gEar*vec3(.045,.010,.005)*saturate(-dot(gSoft,directLight.direction)))*diffuseBRDF*(1.-F);`)
         // Two highlights: a tight one from the oil on the skin over a broad one from the skin itself
         .replace('irradiance * specularBRDF *', 'irradiance * mix(specularBRDF,BRDF_GGX(directLight.direction,geometryViewDir,geometryNormal,gDull),.5) *'));
       // Red light goes furthest through skin, so the soft edge of a shadow is warm.
-      f = f.replace('#include <lights_fragment_begin>', 'gDull=material; gDull.roughness=min(1.,material.roughness*1.9);\n' + THREE_CHUNK.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap.*? : 1\.0);/, 'gLamp=directLight.color; directLight.color *= pow(vec3($1),vec3(.80,.97,1.04));'));
+      f = f.replace('#include <lights_fragment_begin>', 'gDull=material; gDull.roughness=min(1.,material.roughness*1.9);\n' + THREE_CHUNK.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow && FACES_LAMP\( directLight\.direction \) \) \? getShadow\( directionalShadowMap.*? : 1\.0);/, 'gLamp=directLight.color; directLight.color *= pow(vec3($1),vec3(.80,.97,1.04));'));
       // The bare floor sends up light so yellow that skin in shadow turned orange; taken as mostly neutral, the way a camera set for the lamps shows it.
       // Bumps too fine for a pixel would sparkle, so they make the skin rougher there instead.
       f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ vec3 dn=fwidth(normal); material.roughness=min(1.,sqrt(material.roughness*material.roughness+min(dot(dn,dn)*.30,.16)*uFine)); }');
@@ -278,7 +279,7 @@ export function patchSurface(m, kind, u) {
         .replace('#include <map_fragment>', `${head ? 'vec4 sampledDiffuseColor=texture2D(map,vMapUv); closeUp(vMapUv); sampledDiffuseColor=mix(sampledDiffuseColor,texture2D(tNear,gQ),gK); diffuseColor*=sampledDiffuseColor;' : '#include <map_fragment>'}
         diffuseColor.rgb=min(pow(diffuseColor.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*mix(uTone,min(uTone,vec3(1.)),smoothstep(.10,.30,sampledDiffuseColor.g)),vec3(.78,.62,.54)); ${head ? '' : 'diffuseColor.rgb*=mix(vec3(1.),joinAt(vRest),vJoin);'} ${head ? 'float inkAt=scalpAt(vRest),inkK=massed(inked(sampledDiffuseColor.rgb,vRest,inkAt),texture2D(map,vMapUv,4.).rgb,vRest,inkAt); inkK=max(inkK,(1.-uInk.z)*(1.-smoothstep(.04,.14,dot(sampledDiffuseColor.rgb,vec3(.3,.5,.2))/uInk.x))*smoothstep(1.815,1.835,vRest.y)*(1.-smoothstep(.030,.045,vRest.z))*smoothstep(.055,.065,abs(vRest.x))); /* and hair that hangs over the ears */ diffuseColor.rgb=dye(diffuseColor.rgb,sampledDiffuseColor.rgb,inkK,vRest);' : ''} float hairy=1.-smoothstep(.005,.017,dot(diffuseColor.rgb,vec3(.33))); ${head ? 'hairy=max(hairy,inkK);' : ''}
         ${head ? `if(uBand>.5){ float t=headT(vRest),a=fwidth(t)*.8+1e-5; gW=band(t,vec2(1.922,1.952),a); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.45*band(t,vec2(1.916,1.958),.004)),uBandC,gW); }` : `{ int sd=vRest.x>0.?0:1; bool up=vRest.y>1.05; float t=up?armT(vRest):vRest.y,a=fwidth(t)*.8+1e-5; vec2 r=up?uArm[sd]:uLeg[sd]; vec3 c=up?uArmC[sd]:uLegC[sd]; gW=band(t,r,a); float hem=gW-band(t,r+vec2(.010,-.010),a); float kn=.90+.10*sin(t*3400.)*(1.-smoothstep(.0002,.0008,a)); diffuseColor.rgb=mix(diffuseColor.rgb,c*kn*(1.-.35*hem),gW); }`}
-        if(uFine>.5&&hairy<1.){ float g=dot(diffuseColor.rgb,vec3(.3,.5,.2)),n=1.-smoothstep(.0004,.0014,length(fwidth(vRest))); vec3 c=mix(vec3(g),diffuseColor.rgb,.76)*vec3(1.,.985,1.03); c*=1.+(vn3(vRest*46.)-.5)*.07*vec3(.5,1.1,1.)+n*((vn3(vRest*1300.)-.5)*.10+(vn3(vRest*420.)-.5)*.07); diffuseColor.rgb=mix(c,diffuseColor.rgb,max(hairy,gW)); } // less orange, and never quite even
+        if(uFine>.5&&hairy<1.){ float g=dot(diffuseColor.rgb,vec3(.3,.5,.2)),n=1.-smoothstep(.0004,.0014,length(fwidth(vRest))); vec3 c=mix(vec3(g),diffuseColor.rgb,.76)*vec3(1.,.985,1.03); c*=1.+(vn3(vRest*46.)-.5)*.07*vec3(.5,1.1,1.)+(n>0.?n*((vn3(vRest*1300.)-.5)*.10+(vn3(vRest*420.)-.5)*.07):0.); diffuseColor.rgb=mix(c,diffuseColor.rgb,max(hairy,gW)); } // less orange, and never quite even
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42),uClay);`)
         .replace('#include <normal_fragment_maps>', `${head ? 'vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.; vec2 fine=texture2D(tRelief,gQ).xy*2.-1.; mapN=mix(mapN,vec3(fine,sqrt(saturate(1.-dot(fine,fine)))),gK); mapN.xy*=normalScale*(1.+.25*gK)*(1.-nape(vRest)*smoothstep(1.750,1.725,vRest.y)); /* the picture is stretched so unevenly at the sides and back of the neck that bumps would show its triangles */ normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,nape(vRest)*smoothstep(.60,.95,vJoin))); // and the body does the same, so the two meet'}
         normal=normalize(mix(normal,nonPerturbedNormal,gW*.6)); gSoft=nonPerturbedNormal; ${head ? 'gEar=smoothstep(.073,.080,abs(vRest.x))*smoothstep(1.825,1.835,vRest.y)*(1.-smoothstep(1.905,1.915,vRest.y))*(1.-hairy); gThin=max(gEar,smoothstep(.022,.008,abs(vRest.x))*smoothstep(.118,.134,vRest.z)*smoothstep(1.815,1.835,vRest.y)*(1.-smoothstep(1.865,1.885,vRest.y))); // the ears and the nose let the most light through' : ''}
@@ -295,7 +296,7 @@ export function patchSurface(m, kind, u) {
         diffuseColor.rgb=mix(diffuseColor.rgb,uTr*(gl_FrontFacing?1.:.42),t); diffuseColor.rgb=mix(diffuseColor.rgb,uPi,o);}` : ''}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46),uClay);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        ${uni ? `{ vec2 cu=vNormalMapUv/vec2(215.,169.); /* the shorts are .8 of the picture round, so these go round them a whole number of times and meet at the seam in front */ vec2 go=uCut==0.?vec2(2.5,1.25):vec2(1.7,1.6), cv=cu*vec2(go.x,1.15); vec3 q=texture2D(tWr,vec2(cv.x+uLay.z*cv.y,cv.y)+uLay.xy).xyz*2.-1.,q2=texture2D(tWr,cu.yx*vec2(2.3,go.y)+.37+uLay.yx).xyz*2.-1.; q.y+=uLay.z*q.x; normal=normalize(normal+tbn*vec3(q.xy*.40+q2.yx*.13,0.)); diffuseColor.rgb*=.94+.08*clamp(vFold,-1.,1.); if(uCut<=0.){ float dn=vn3(vRest*vec3(13.,8.,13.))*.65+vn3(vRest*44.)*.35, up=smoothstep(1.16,1.48,vRest.y)*(1.-.5*smoothstep(.06,.17,abs(vRest.x))); diffuseColor.rgb*=1.-.24*uWet*smoothstep(.74-.42*uWet,.80-.34*uWet,dn*.75+up*.32)*step(.9,vRest.y); } }` : ''}`)
+        ${uni ? `{ vec2 cu=vNormalMapUv/vec2(215.,169.); /* the shorts are .8 of the picture round, so these go round them a whole number of times and meet at the seam in front */ vec2 go=uCut==0.?vec2(2.5,1.25):vec2(1.7,1.6), cv=cu*vec2(go.x,1.15); vec3 q=texture2D(tWr,vec2(cv.x+uLay.z*cv.y,cv.y)+uLay.xy).xyz*2.-1.,q2=texture2D(tWr,cu.yx*vec2(2.3,go.y)+.37+uLay.yx).xyz*2.-1.; q.y+=uLay.z*q.x; normal=normalize(normal+tbn*vec3(q.xy*.40+q2.yx*.13,0.)); diffuseColor.rgb*=.94+.08*clamp(vFold,-1.,1.); if(uCut<=0.&&uWet>0.&&vRest.y>=.9){ float dn=vn3(vRest*vec3(13.,8.,13.))*.65+vn3(vRest*44.)*.35, up=smoothstep(1.16,1.48,vRest.y)*(1.-.5*smoothstep(.06,.17,abs(vRest.x))); diffuseColor.rgb*=1.-.24*uWet*smoothstep(.74-.42*uWet,.80-.34*uWet,dn*.75+up*.32); } }` : ''}`)
         .replace('#include <opaque_fragment>', `
         float fz=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);
         outgoingLight+=diffuseColor.rgb*fz*.10*vAO;
@@ -356,7 +357,7 @@ export function patchShell(m, kind, u) {
   };
   m.customProgramCacheKey = () => 'shell-' + kind; return m;
 }
-let THREE_CHUNK; export const setChunks = c => { THREE_CHUNK = c; c.shadowmap_pars_fragment += SOFT_SHADOW; };
+let THREE_CHUNK; export const setChunks = c => { THREE_CHUNK = c; c.shadowmap_pars_fragment += SOFT_SHADOW; c.lights_fragment_begin = c.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow && FACES_LAMP( directLight.direction ) ) ? getShadow( directionalShadowMap'); };
 
 // Shadows that soften with distance, like those of a wide rig of lamps: crisp under a shoe, a blur three metres below the rim.
 // First look towards the lamp for whatever is in the way, then blur by how far off it is. shadowRadius is the width of the lamp:
@@ -378,6 +379,14 @@ float softShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity
   return mix(1.,lit/float(SHADOW_TAPS),shadowIntensity);
 }
 #define getShadow softShadow
+// Whether a surface turned this way takes any light from a lamp in direction d. If not, nobody has to look for its shadow. A material that lets light creep round its edges says so with a definition of its own.
+#ifndef FACES_LAMP
+  #ifdef USE_CLEARCOAT
+    #define FACES_LAMP(d) (max(dot(geometryNormal,d),dot(geometryClearcoatNormal,d))>0.)
+  #else
+    #define FACES_LAMP(d) (dot(geometryNormal,d)>0.)
+  #endif
+#endif
 `;
 
 // A headband: soft towelling, with the light catching its rounded edge
@@ -435,7 +444,7 @@ export function patchBall(m, u) {
 }
 
 export const COURT_PARS = `
- uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34]; uniform int uBlobN; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
+ uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
  float ln(float d,float w){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(w-a,w+a,abs(d));}
  float fill(float d){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(-a,a,d);}
  float bx(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}
@@ -444,7 +453,6 @@ export const COURT_PARS = `
   const float w=.0254; float L=0.; vec2 h=vec2(0.,1.6); float key=bx(p-vec2(0.,2.895),vec2(2.44,2.895));
   L=max(L,ln(key,w)); vec2 f=p-vec2(0.,5.79); float c=length(f)-1.83;
   float up=step(0.,f.y); float ang=atan(f.x,-f.y); L=max(L,ln(c,w)*max(up,step(.5,fract(ang*3.2+.25))));
-  L=max(L,ln(bx(p-vec2(0.,2.895),vec2(1.83,2.895)),w)*step(p.y,5.8)*.0);
   float r=length(p-h); float y0=1.6+sqrt(7.24*7.24-6.71*6.71); L=max(L,ln(r-7.24,w)*step(y0,p.y)); L=max(L,ln(abs(p.x)-6.71,w)*step(p.y,y0)*step(0.,p.y));
   L=max(L,ln(r-1.22,w)*step(1.6,p.y)); L=max(L,ln(abs(p.x)-1.22,w)*step(p.y,1.6)*step(1.22,p.y));
   for(int i=0;i<4;i++){float yy=2.13+(i>0?.30:0.)+float(i)*.91-(i>0?.30:0.);L=max(L,(1.-step(.05,abs(p.y-yy)*(i==0?.33:1.)))*step(2.44,abs(p.x))*step(abs(p.x),2.62));}
@@ -470,17 +478,17 @@ export function patchCourt(m, u) {
       diffuseColor.rgb=mix(col,vec3(.13),uClay);`)
       .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; float roughnessFactor=.17+.20*scuff;`)
       .replace('#include <aomap_fragment>', `
-      float occ=1.; float tight=1.; for(int i=0;i<34;i++){if(i>=uBlobN)break;vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}
+      float occ=1.; float tight=1.; // the ball, then the men: two feet and the hips of each, unless he is too far off for any of them to count; then one for each referee
+      for(int m=0;m<14;m++){ bool man=m>0&&m<11; if(man){ vec2 h=uBlob[20+m].xz-vW.xz; if(dot(h,h)>uBlobFar[m-1]) continue; } for(int k=man?0:2;k<3;k++){ int i=m>0?(k<2?m*2-1+k:20+m):0; vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}}
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc); reflectedLight.indirectDiffuse*=pool; pool*=mix(1.,.07+.93*smoothstep(uSpot.z,uSpot.z*.72,length(vW.xz-uSpot.xy)),uSpot.w); reflectedLight.indirectDiffuse*=mix(1.,.35,uSpot.w); reflectedLight.directDiffuse*=mix(1.,occ,.60)*tight*pool*mix(1.,.76,smoothstep(.34,.66,dot(diffuseColor.rgb,vec3(.30,.55,.15)))); reflectedLight.directSpecular*=.42;
       { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
         vec2 n=vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5; vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w+n*.0032;
         // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
         // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
         vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
-        float lod=.15+1.5*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); vec3 r=vec3(0.); float wsum=0.;
-        for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;wsum+=w;}
-        r=mix(r,far4.rgb*wsum,smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x));
-        reflectedLight.indirectSpecular=r/wsum*F*uReflOn*mix(.40,1.,occ*tight); }`);
+        float lod=.15+1.5*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); vec3 r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
+        if(soft<1.){ r=vec3(0.); float wsum=0.; for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;wsum+=w;} r=mix(r,far4.rgb*wsum,soft)/wsum; }
+        reflectedLight.indirectSpecular=r*F*uReflOn*mix(.40,1.,occ*tight); }`);
   };
   return m;
 }
@@ -586,8 +594,9 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  vec4 s0=texture2D(tC,vUv);vec3 s=s0.rgb;vec3 n=vec3(0.);for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);n+=min(texture2D(tC,vUv+o*px).rgb,vec3(6.));}
  float crisp=uSteady>0.?1.8:1.;vec3 sh=max(s+clamp((s-n*.25)*.55*crisp,-.25*crisp*s-.02,.25*crisp*s+.02),0.);
  sh=shaded(sh,shadeAt(vUv));
- vec4 d=texture2D(tDof,vUv);float cz=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;cz+=abs(coc(lin(texture2D(tD,vUv+o).r)))*.25;}if(uSteady>0.)cz=abs(s0.a);float fg=smoothstep(1.2,3.,d.a);float k=max(smoothstep(.55,1.9,cz),fg)*uDof;
- vec3 dc=vec3(texture2D(tDof,vUv+ca).r,d.g,texture2D(tDof,vUv-ca).b);vec3 col=mix(sh,dc,k);
+ vec3 col=sh;
+ if(uDof>0.){ vec4 d=texture2D(tDof,vUv);float cz=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;cz+=abs(coc(lin(texture2D(tD,vUv+o).r)))*.25;}if(uSteady>0.)cz=abs(s0.a);float fg=smoothstep(1.2,3.,d.a);float k=max(smoothstep(.55,1.9,cz),fg)*uDof;
+ vec3 dc=vec3(texture2D(tDof,vUv+ca).r,d.g,texture2D(tDof,vUv-ca).b);col=mix(sh,dc,k); }
  if(uBg>0.){ float o=uSteady>0.?s0.a:beyond(vUv,texture2D(tD,vUv).r); if(o>.03){ float r=uBg*sqrt(o); vec3 q=texture2D(tH,vUv).rgb*.6; float w=.6; for(int i=0;i<10;i++){ float a=float(i)*2.39996+.4,m=sqrt((float(i)+.7)/10.7)*r; vec4 t=texture2D(tH,vUv+vec2(cos(a),sin(a))*m*px); float g=smoothstep(.0,.55,t.a/o); float hi=max(t.r,max(t.g,t.b)); g*=1.+min(hi*.5,2.); q+=t.rgb*g; w+=g; } col=mix(col,q/w,smoothstep(.03,.14,o)); } }
  col+=texture2D(tB,vUv).rgb*.052;col*=uExp*(1.+uFlash);
  col*=1.-smoothstep(.12,.62,r2)*.52;

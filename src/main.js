@@ -6,11 +6,12 @@ import { clamp } from './math.js';
 import { json, loadAssets, loadFonts } from './assets.js';
 import { App } from './app/app.js';
 import { hooks } from './app/testing.js';
+import { byCost } from './render/order.js';
 import { prepare } from './audio.js';
 import { languageMenu, openLanguage } from './app/language.js';
 import { tr } from './i18n.js';
 function createRenderer(canvas) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; r.info.autoReset = false; return r;
+  const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; r.info.autoReset = false; r.setOpaqueSort(byCost); return r;
 }
 async function start() {
   await openLanguage(json); setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c')); await loadFonts(); const assets = await loadAssets(); $('msg').textContent = tr('Building the arena'); await wait(30); const app = await App.create(renderer, assets); languageMenu();
