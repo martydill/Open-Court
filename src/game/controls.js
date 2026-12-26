@@ -8,7 +8,7 @@ export class Controls {
   clear() { this.hold = null; this.meter = null; this.later = null; }
   // --------------------------------------------------------------- the release meter
   // how well a shot was timed: e is seconds off, good 2 is perfect and 1 is close; w widens or narrows the window
-  grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? 'Perfect release' : good ? err < 0 ? 'Slightly early' : 'Slightly late' : err < 0 ? 'Early' : 'Late' }; }
+  grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = a.eased ? 1 : e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? 'Perfect release' : good ? err < 0 ? 'Slightly early' : 'Slightly late' : err < 0 ? 'Early' : 'Late' }; }
   judge(a, good, res) { this.meter = { ...this.meter, res, good, rt: 0, val: clamp((a.let == null ? a.t : a.let) / .576, 0, 1.3) }; }
   fadeMeter(dt) { const m = this.meter; if (m && m.res && (m.rt += dt) > 1.15) this.meter = null; }
   showMeter() { const G = this.G, h = this.hold, p = G.ctrl; if (h) this.meter = { t: h.t, v: clamp(h.t / .576, 0, 1.3), w: .032 * G.D.win * zone(p, h) * (1 - .35 * G.fatigue.tired(p)) / .576, w2: .08 * G.D.win / .576, p }; }
@@ -26,8 +26,10 @@ export class Controls {
   }
   defend(b, c) { if (b === 'shoot') { if (!this.G.putbacks.dunk(c)) this.G.defense.jump(c); } else if (b === 'pass') this.swap(); else if (b === 'move') this.G.defense.reach(c); else if (b === 'screen' && this.G.poss === 1 && !this.G.o.solo) this.G.matchups.next(); }
   release(b) { if (b === 'shoot') { this.held = false; if (this.later) this.later.held ??= this.G.t - this.later.t; } if (b === 'shoot' && this.hold) this.letGo(this.hold.t); }
-  // how far into the shot he let go: a tap is a pump fake
-  letGo(t) { const a = this.hold; this.hold = null; if (a.let == null && !(t < TAP && this.G.fakes.start(this.G.ball.own))) a.let = t; }
+  // The shoot button came up while the game wasn't listening, in a pause or another window. Nobody can say when he would have let go, so the shot is neither spoilt nor perfect
+  ease() { this.held = false; if (this.later) this.later.held ??= Infinity; if (this.hold) this.letGo(Infinity); }
+  // how far into the shot he let go: a tap is a pump fake, and Infinity is as in ease()
+  letGo(t) { const a = this.hold; this.hold = null; if (a.let == null && !(t < TAP && this.G.fakes.start(this.G.ball.own))) { a.eased = t === Infinity; a.let = a.eased ? .626 : t; } }
   swap() { const G = this.G, h = G.ball.own, c = G.ctrl; if (h && h.team === 0) return; const bx = h ? h.x : G.ball.x, bz = h ? h.z : G.ball.z, l = G.team(0).filter(p => p !== c).sort((a, b) => hyp(a.x - bx, a.z - bz) - hyp(b.x - bx, b.z - bz)); const near = hyp(c.x - bx, c.z - bz); G.ctrl = hyp(l[0].x - bx, l[0].z - bz) < near ? l[0] : l[c._sw = ((c._sw || 0) + 1) % 2]; G.emit('switch'); }
   tapPass(q) { if (!this.G.inbounds.callFor(q)) this.passTo(q); }
   // the man is chosen when the button goes down, even if the ball can't leave until a move is over
