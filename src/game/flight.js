@@ -27,8 +27,8 @@ export class Flight {
     if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); }
   }
   held(b, p, at) {
-    const a = p.act, A = p.A, B = A.bp; if (a && a.name === 'pass') { const k = sm(0, a.rel, a.t), q = sm(0, .11, a.t); at(mix(B[0], -.04, q), mix(B[1], 1.26, q) * p.s, mix(B[2], .30, q) + .30 * k); return; }
-    const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), z = B[2] + Math.max(0, .32 - B[2]) * sm(1.25, 1.45, B[1]) * (1 - sm(1.75, 1.95, B[1])); /* on its way up over his head it passes in front of his face and shoulders */ b.x = p.x + (A.ox || 0) + c * B[0] + s * z; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * z;
+    const a = p.act, A = p.A, B = A.bp, k = a && a.name === 'pass' ? sm(0, .11, a.t) : 0; if (k) { const q = this.G.throws.path(p, a); at(mix(B[0], q[0], k), mix(B[1] * p.s, q[1], k), mix(B[2], q[2], k)); return; }
+    const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), z = B[2] + Math.max(0, .32 - B[2]) * sm(1.25, 1.45, B[1]) * (1 - sm(1.75, 1.95, B[1])); /* on its way up over his head it passes in front of his face and shoulders */ b.x = p.x + (A.ox || 0) + c * B[0] + s * z; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * z; if (!a) { this.G.throws.bring(p, b, at); this.G.arms.bring(p, b, at); }
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
   inAction(b, p, dt, at) {
@@ -38,16 +38,18 @@ export class Flight {
   }
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {
-    const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
-    b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (this.intercepted(b, q)) return;
-    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.give(r, 'hold'); G.emit('catch', { x: r.x }); return; }
-    if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
+    const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } this.aside(b, q, -1); q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
+    b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
+    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x }); return; }
+    if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } else this.aside(b, q, 1); this.outOfBounds();
   }
+  // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves. The difference is gone after a moment
+  aside(b, q, g) { if (!q.off) return; const k = g * (1 - sm(0, Math.min(.2, q.T * .7), q.t)); b.x += q.off[0] * k; b.y += q.off[1] * k; b.z += q.off[2] * k; }
   // each defender gets one try at a pass that comes within reach
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {
       if (e.team === q.from.team || q.tried.has(e.id) || e.act || e.stun > 0) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d >= .62 || b.y >= 2.15 || q.t <= .05) continue;
-      q.tried.add(e.id); const c = .24 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : 1) * (q.from.has.threader ? .6 : 1) * (e.has.pickpocket ? 1.25 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.give(e, 'hold'); return true; }
+      q.tried.add(e.id); const c = .28 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : q.safe ?? 1) * (q.from.has.threader ? .6 : 1) * (e.has.pickpocket ? 1.25 : 1); if (G.rnd() < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.throws.caught(e, b); G.give(e, 'hold'); return true; }
     } return false;
   }
   // --------------------------------------------------------------- anybody's ball
@@ -68,7 +70,7 @@ export class Flight {
   // after a foul on the shot the whistle has gone, and there is nothing to rebound
   pickUp(b, p) {
     const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && !s.late && s.by && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.emit('rebound', { by: p.id, off: p.team === s.team }); if (p.team === s.team) G.sc = Math.max(G.sc, 14); }
-    p.act = null; b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
+    G.arms.caught(p, b); p.act = null; b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
   }
   // somebody in the front row, a photographer or the scorer's table sends a ball back that is no higher than they are
   offTheSeats(b) {
