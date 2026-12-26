@@ -6,7 +6,7 @@ import { BODIES, TYPES, heft, inches, remake, scale, typical } from './physique.
 import { clamp } from '../math.js';
 export const SIZE = { least: 8, most: 15 }, TALL = [69, 90], RANGE = [25, 99], AGES = [19, 42], JUMP = 56, FACES = Object.values(HEADS).flat(); // TALL: inches. JUMP: how well a man has to jump to dunk at all. AGES: how old the user can say he is
 // How long each cut can be, in metres
-export const HAIR = { crop: [.004, .014], fade: [.004, .018], twist: [.022, .044], top: [.026, .048], fro: [.030, .064], braids: [.012, .012], swept: [.018, .034] };
+export const HAIR = { crop: [.002, .014], fade: [.002, .012], twist: [.012, .044], top: [.012, .048], fro: [.016, .064], braids: [.012, .012], swept: [.009, .034] };
 // What he can wear, as metres from the shoulder or above the floor
 export const ARMS = { bare: ['Bare'], sleeve: ['Sleeve', .145, .575], wrist: ['Wristband', .535, .592], pad: ['Elbow pad', .245, .395] }, LEGS = { bare: ['Bare'], knee: ['Knee sleeves', .45, .665], calf: ['Calf sleeves', .17, .50], tights: ['Tights', .17, .72] };
 export const wearing = (o, x) => x ? Object.keys(o).slice(1).sort((a, b) => Math.hypot(o[a][1] - x[0], o[a][2] - x[1]) - Math.hypot(o[b][1] - x[0], o[b][2] - x[1]))[0] : 'bare', wear = (o, k, c) => k === 'bare' ? null : [o[k][1], o[k][2], c];

@@ -57,11 +57,11 @@ export function regear(look, from, to) {
 export const NEUTRAL = ['#17181c', '#e9e9e4', '#8b9096']; // for a man without a club
 // kits: [shirt, panels, trim, lettering, lettering edge]
 export function kits([a, b, c]) { const L = [a, b, c].sort((x, y) => lum(y) - lum(x)), dark = L[2], light = L[0]; const ink = lum(a) < .32 ? a : lum(b) < .32 ? b : dark, w = '#f4f4f1'; return { home: [w, ink, ink === a ? (lum(c) > .6 ? b === w || lum(b) > .75 ? c : b : c) : a, ink, ink === a ? (lum(b) > .75 ? (lum(c) > .75 ? '#9aa3ad' : c) : b) : a], away: [a, b !== '#f4f4f1' && Math.abs(lum(a) - lum(b)) > .03 ? b : c, lum(a) < .3 ? light : dark, lum(a) < .3 ? light : dark, Math.abs(lum(b) - lum(a)) > .05 && b !== light ? b : c], alt: lum(a) < .03 ? [b, a, c, lum(b) < .3 ? light : a, lum(b) < .3 ? a : c] : [BLK, a, b === '#f4f4f1' ? c : b, lum(b) > .15 ? b : lum(c) > .15 ? c : light, a] }; }
-// Most players keep their hair short: four in five have a close cut or a shaved head. Cuts have their own dice, so names and ratings stay as they were.
-const BLACKISH = '#2a211c', LONG = { twist: [.40, .018, .012], fro: [.42, .024, .022], top: [.40, .018, .012], braids: [.45, .012, 0], swept: [.45, .010, .010] };
+// Most players keep their hair short: nine in ten have a close cut or a shaved head. Cuts have their own dice, so names and ratings stay as they were.
+const BLACKISH = '#2a211c', LONG = { twist: [.17, .012, .010], fro: [.17, .016, .014], top: [.17, .012, .010], braids: [.24, .012, 0], swept: [.20, .009, .007] };
 function cut(st, h, col, curly, who) {
   if (st === 'none') return null; let z = 11; for (const c of who) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); const long = LONG[st], keep = long && r() < long[0] && !(curly && st === 'swept');
-  return [keep ? st : curly ? 'fade' : 'crop', +(keep ? long[1] + r() * long[2] : .004 + r() ** 1.4 * .009).toFixed(3), col];
+  return [keep ? st : curly ? 'fade' : 'crop', +(keep ? long[1] + r() * long[2] : .002 + r() ** 1.5 * .006).toFixed(4), col];
 }
 // Shoes: [upper, panels, sole]. Mostly the club's colours; a few men wear whatever they like. game/shoes.js has the models.
 const colorways = (tone, trim) => [[WHT, tone, trim], [tone, WHT, WHT], [BLK, tone, WHT], [WHT, BLK, tone], [trim, tone, WHT], [BLK, trim, tone], [WHT, trim, WHT], [WHT, WHT, tone], [BLK, BLK, BLK], [tone, BLK, WHT], [tone, trim, BLK], [GRY, tone, WHT], [tone, tone, WHT], ['#c6ea3a', BLK, WHT], ['#ee5a94', WHT, WHT], ['#4fb4e6', '#5b3fa0', WHT]];
