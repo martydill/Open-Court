@@ -3,10 +3,11 @@ import { TEAMS } from '../src/game/league.js';
 import { game, DT } from './helpers.js';
 
 const club = nick => TEAMS.find(t => t.nick === nick);
+// must: what a recording is there to show. With another seed, or after a change to the game, it may no longer happen
 export const REPLAYS = {
   'computer game': { opts: { seed: 5, len: 60 } },
   'three minutes with substitutions': { opts: { seed: 11, len: 180, diff: 'All-Star', teams: [club('Scorpions'), club('Orcas')] } },
-  'overtime': { opts: { seed: 11, len: 60, diff: 'Rookie', tip: true } }, // with jump balls; when recording again, check that this seed still ends level after regulation
+  'overtime': { opts: { seed: 11, len: 60, diff: 'Rookie', tip: true }, must: ['go to overtime', G => G.per > G.quarters] }, // with jump balls
   'user game': { opts: { seed: 8, len: 60, user: true, teams: [club('Couriers'), club('Goats')] }, play: hands },
   'practice': { opts: { seed: 3, user: true, solo: true }, play: hands, seconds: 45 }
 };
@@ -28,12 +29,13 @@ const where = ({ st, own, x, y, z }, still) => own ? `${st} ${own.key}` : still 
 const moment = G => ({ t: n3(G.t), clock: n3(G.clock), phase: G.phase, score: G.score.join('-'), ball: where(G.ball, G.phase === 'dead' || G.phase === 'end'), players: G.p.map(p => `${p.key} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`).join(', ') });
 
 // `check` runs after every step.
-export function record({ opts, play, seconds = 900 }, check = () => { }) {
+export function record({ opts, play, seconds = 900, must }, check = () => { }) {
   const G = game(opts), act = play && play(), events = {}, moments = [moment(G)], every = 5 / DT;
   for (let i = 1; !G.over && i <= seconds / DT; i++) {
     if (act) act(G, i); G.step(DT); check(G);
     for (const e of G.ev) events[e.n] = (events[e.n] || 0) + 1; G.ev.length = 0; if (i % every === 0) moments.push(moment(G));
   }
+  if (must && !must[1](G)) throw new Error(`This game has to ${must[0]}, and no longer does. Give it another seed in test/replay.js`);
   const box = {}; for (const k in G.bench.box) { const { pl, ...l } = G.bench.box[k], s = Object.entries(l).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(', '); if (s) box[`${k} ${pl.name}`] = s; }
   return { over: G.over, score: G.score, per: G.per, ...(G.o.solo ? { practice: { ...G.practice.stats, cur: undefined } } : {}), events: Object.fromEntries(Object.entries(events).sort()), box, moments: [...moments, moment(G)] };
 }

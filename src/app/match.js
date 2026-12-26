@@ -46,7 +46,7 @@ export class Match {
   refresh() { const { app } = this; app.hud.reset(); app.sync(); app.hud.update(); }
   // --------------------------------------------------------------- pausing and finishing
   pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
-  resume() { this.app.mode = 'play'; this.app.onresume(); this.show(null); }
+  resume() { const { app } = this; app.mode = 'play'; app.input.resume(); app.onresume(); this.show(null); }
   // from: the panel to go back to
   subs(from) { this.menus.clear(); this.menus.subs(this.app.G); $('sbX').onclick = () => { if (from === 'coachp') this.coach.draw(); this.show(from); }; this.show('subp'); }
   menu() { const { app } = this; app.booked = app.night = null; document.body.classList.remove('career'); app.place(false); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }

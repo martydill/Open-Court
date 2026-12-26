@@ -10,7 +10,7 @@ let program = null; for (const n of ['keydown', 'keyup', 'blur']) globalThis.add
 function start({ mode = 'play', yaw = 0, mates = [] } = {}) {
   clearPage(); pad.now = null; const log = [], team = [{ s: 1, x: -1 }, ...mates.map((at, i) => ({ s: 1, x: i }))], app = {
     mode, skips: false, skip() { if (app.skips) log.push('skip'); return app.skips; }, replay: { now: null }, intro: { end: () => log.push('intro over') }, stage: { project: x => mates[x] },
-    G: { ctrl: team[0], team: () => team, controls: { stick: {}, press: n => log.push(n), release: n => log.push('-' + n), tapPass: q => log.push(`to ${team.indexOf(q)}`) } },
+    G: { ctrl: team[0], team: () => team, controls: { stick: {}, press: n => log.push(n), release: n => log.push('-' + n), ease: () => log.push('eased'), tapPass: q => log.push(`to ${team.indexOf(q)}`) } },
     director: { at: { yaw }, orbit: (x, y) => log.push(['orbit', x, y]), angles: { next: () => log.push('angle'), zoomBy: k => log.push(['zoom', k]), save: () => log.push('saved') } },
     match: { pause: () => log.push('pause'), resume: () => log.push('resume'), guide: { from: null, close: () => log.push('guide closed') }, coach: { timeout: () => log.push('timeout') } }, office: { dialogs: [] }
   };
@@ -24,7 +24,7 @@ describe('which way he runs', () => {
   test('up is away from the camera, wherever it stands', () => { for (const yaw of [0, Math.PI / 2, Math.PI, -2]) { const p = start({ yaw }); p.key('KeyW'); const s = p.stick(); near(s.x, Math.sin(yaw)); near(s.z, Math.cos(yaw)); p.up('KeyW'); p.key('KeyD'); const r = p.stick(); near(r.x, -Math.cos(yaw)); near(r.z, Math.sin(yaw)); } });
   test('two keys at once are no faster than one, and opposite keys cancel', () => { const p = start(); p.key('KeyW'); p.key('ArrowRight'); const s = p.stick(); near(Math.hypot(s.x, s.z), 1); near(s.x, -Math.SQRT1_2); p.key('KeyS'); p.key('KeyA'); const n = p.stick(); near(Math.hypot(n.x, n.z), 0); });
   test('he sprints while shift is down, whichever', () => { for (const k of ['ShiftLeft', 'ShiftRight']) { const p = start(); p.key('KeyW'); assert.equal(p.stick().sprint, false); p.key(k); assert.equal(p.stick().sprint, true); p.up(k); assert.equal(p.stick().sprint, false); } });
-  test('leaving the window lets go of everything', () => { const p = start(); p.key('KeyW'); p.key('Space'); press('blur'); const s = p.stick(); near(Math.hypot(s.x, s.z), 0); assert.deepEqual(p.log, ['shoot', '-shoot']); });
+  test('leaving the window stops him, and spoils no shot', () => { const p = start(); p.key('KeyW'); p.key('Space'); press('blur'); const s = p.stick(); near(Math.hypot(s.x, s.z), 0); assert.deepEqual(p.log, ['shoot', 'eased']); });
   test('a gamepad’s stick works the same, but not when it only drifts', () => { const p = start(); gamepad([0, -.6, 0, 0]); const s = p.stick(); near(s.z, .6); assert.equal(p.input.last, 'pad'); gamepad([.1, .1, 0, 0]); const n = p.stick(); near(Math.hypot(n.x, n.z), 0); gamepad([0, -1, 0, 0], PAD.sprint[1]); assert.equal(p.stick().sprint, true); });
 });
 
@@ -50,6 +50,20 @@ describe('buttons and keys', () => {
   test('space and the arrows don’t scroll the page while he plays', () => { const p = start(); for (const c of ['Space', 'ArrowUp', 'ArrowLeft']) assert.ok(p.key(c).prevented, c); assert.ok(!p.key('KeyW').prevented); });
   test('a gamepad button counts once until it comes up', () => { const p = start(); gamepad(undefined, PAD.shoot[0]); p.input.read(); p.input.read(); assert.deepEqual(p.log, ['shoot']); gamepad(); p.input.read(); assert.deepEqual(p.log, ['shoot', '-shoot']); gamepad(undefined, PAD.camera[0], PAD.timeout[0], PAD.pause[0]); p.input.read(); assert.deepEqual(p.log.slice(2).sort(), ['angle', 'pause', 'timeout']); gamepad(); p.input.read(); assert.equal(p.log.length, 5); });
   test('the right stick turns the camera', () => { const p = start(); gamepad([0, 0, .1, .1]); p.input.read(); assert.deepEqual(p.log, []); gamepad([0, 0, 1, -.5]); p.input.read(); assert.deepEqual(p.log, [['orbit', 7, -3.5]]); });
+});
+
+describe('a pause in the middle of a shot', () => {
+  const pause = (p, fn = () => { }) => { p.app.mode = 'pause'; p.input.clear(); fn(); p.app.mode = 'play'; p.input.resume(); return p.log; };
+  const ways = {
+    'a key': p => [() => p.key('Space'), () => p.up('Space')], 'a finger': () => [() => el('bS').fire('pointerdown', { pointerId: 3 }), () => el('bS').fire('pointerup')],
+    'a gamepad': p => [() => { gamepad(undefined, PAD.shoot[0]); p.input.read(); }, () => gamepad()]
+  };
+  for (const way in ways) {
+    test(`${way} still down goes on timing it`, () => { const p = start(), [down, up] = ways[way](p); down(); assert.deepEqual(pause(p), ['shoot']); p.input.read(); assert.deepEqual(p.log, ['shoot']); up(); p.input.read(); assert.deepEqual(p.log, ['shoot', '-shoot']); });
+    test(`${way} that came up in the pause is told once he plays on`, () => { const p = start(), [down, up] = ways[way](p); down(); assert.deepEqual(pause(p, () => { up(); assert.deepEqual(p.log, ['shoot']); }), ['shoot', 'eased']); p.input.read(); assert.deepEqual(p.log, ['shoot', 'eased']); });
+  }
+  test('and in another window counts as let go, after the pause', () => { const p = start(); p.key('Space'); assert.deepEqual(pause(p, () => press('blur')), ['shoot', 'eased']); });
+  test('with space held doesn’t press the button that plays on, but a new press does', () => { const p = start(); p.key('Space'); p.app.mode = 'pause'; p.input.clear(); assert.ok(p.key('Space', { repeat: true }).prevented); assert.ok(p.up('Space').prevented); assert.ok(!p.key('Space').prevented); assert.ok(!p.up('Space').prevented); });
 });
 
 describe('Escape', () => {
