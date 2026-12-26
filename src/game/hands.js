@@ -22,7 +22,7 @@ export class Hands {
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
   dribbling(f) {
-    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (p.cr) return;
+    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
     if (A.gk > .25) { H[j] = { p: W(g * .32, (1.22 - .16 * A.gk) * p.s, .46), f: dv(-g * .80, .12, .55), n: dv(-g * .10, -.35, .95), w: sm(.25, .7, A.gk) * .9, pole: [.42, -.60, -.15], rate: 7 }; return; }
     const lo = 1 - sm(2.2, 4.2, hyp(p.vx, p.vz)), bob = Math.cos((p.drp - .1) * TAU) * .035; H[j] = { p: W(g * .37, (1.03 + bob) * p.s, .20 + bob * .8), f: dv(-g * .22, .06, .97), n: dv(-g * .45, -.85, .1), w: .72 * lo, pole: [.18, -.40, -.85], rate: 7 };
   }

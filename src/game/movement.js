@@ -1,7 +1,7 @@
 // Moves each player for one step: running, or the shot, pass, dunk or block he is in the middle of.
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT } from './court.js';
-import { moveOf } from '../animation/moves.js';
+import { MOVES, moveOf } from '../animation/moves.js';
 export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
@@ -13,7 +13,7 @@ export class Movement {
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
   timers(p, own, dt) {
-    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.cr && (p.cr.t += dt) >= p.cr.d) { p.sd = p.cr.b; p.cr = null; }
+    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.cr) { const q = p.cr; q.t += dt; if (q.go && q.t >= MOVES[q.k].late) this.G.moves.go(p); if (q.t >= q.d) { p.sd = q.b; p.cr = null; } }
     if ((p.sp || p.bk || p.hs) && (!own || p.act)) p.sp = p.bk = p.hs = null; this.G.contact.sway(p, dt);
   }
   // --------------------------------------------------------------- running
@@ -28,7 +28,7 @@ export class Movement {
   pivot(p, w) { return { x: 0, z: 0, sprint: false, face: hyp(w.x, w.z) > .2 ? [p.x + w.x * 5, p.z + w.z * 5] : w.face }; }
   // how much a stepback, a hesitation or a defender caught on a screen is slowed
   slowdown(p, dt) {
-    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } if (p.hu > 0) k *= .38; return k;
+    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } else if (p.cr && this.G.ball.own === p && MOVES[p.cr.k || 'cross'].plant && p.cr.t < MOVES[p.cr.k].late) k = .1; if (p.hu > 0) k *= .38; return k;
   }
   topSpeed(p, w, own, slow) {
     const G = this.G; if (p.post) return p.post.top * slow; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;

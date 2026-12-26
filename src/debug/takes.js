@@ -32,12 +32,13 @@ const MOVING = [
 const dribble = (id, name, speed, more = {}) => take('Dribbling', id, name, { ball: true, loop: [1, more.most || 3.2], lead: 1.2 }, S => { S.drib(); if (more.guarded) S.foe(0, 1.7); if (speed) S.run([0, 1], typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5]); });
 // a move from the table, on the run at so many metres a second, with somebody in front of him if it is meant to beat a man
 const beat = (id, name, speed, go, more = {}) => take('Dribbling', id, name, { ball: true, lead: 1 }, S => { S.drib(); if (more.guarded) S.foe(0, 1.6); if (speed) S.run([0, 1], speed, [0, 0]); S.after(.45, () => go(S)); S.after(.45 + (more.last || 1.2), () => S.over()); });
-const change = (S, k) => { S.G.moves.cross(S.p); if (S.p.cr) Object.assign(S.p.cr, { k, d: MOVES[k].d }); };
+const change = (S, k) => S.G.moves.cross(S.p, k);
 const DRIBBLING = [
   dribble('drib', 'Dribble', 0), dribble('drib-guarded', 'Dribble, guarded', 0, { guarded: true }), dribble('drib-walk', 'Dribble at a walk', 1.5), dribble('drib-jog', 'Dribble at a jog', 3.4), dribble('drib-sprint', 'Dribble at a sprint', p => p.a.spd * .9, { from: -11, most: 2 }),
   beat('cross', 'Crossover', 0, S => change(S, 'cross'), { guarded: true }), beat('cross-run', 'Crossover on the run', 3.4, S => change(S, 'cross')), beat('behind', 'Behind the back', 3, S => change(S, 'behind')),
   beat('switch', 'Change of hands', 0, S => { const { p } = S; p.cr = { t: 0, d: MOVES.switch.d, a: p.sd, b: -p.sd, k: 'switch' }; }), beat('spin', 'Spin move', 3.6, S => S.G.moves.spin(S.p)),
-  beat('hesitate', 'Hesitation', 4, S => S.G.moves.hesitate(S.p)), beat('stepback', 'Stepback', 2.4, S => { S.G.moves.stepback(S.p); S.halt(); })
+  beat('legs', 'Between the legs', 0, S => change(S, 'legs'), { guarded: true }), beat('inout', 'In and out', 3.4, S => change(S, 'inout')), beat('double', 'Double crossover', 0, S => change(S, 'double'), { guarded: true }), beat('double-run', 'Double crossover on the run', 3, S => change(S, 'double')),
+  beat('push', 'Push and pull', 3, S => change(S, 'push')), beat('hesitate', 'Hesitation', 4, S => S.G.moves.hesitate(S.p, 'hesitate')), beat('hang', 'Hesitation, ball hung high', 4, S => S.G.moves.hesitate(S.p, 'hang')), beat('stepback', 'Stepback', 2.4, S => { S.G.moves.stepback(S.p); S.halt(); })
 ];
 // --------------------------------------------------------------- jump shots
 const shot = (id, name, d, go, more = {}) => take('Shots', id, name, { ball: true, ...more }, S => { S.at(0, CT.HZ - d); S.scores(); go(S); });
@@ -115,8 +116,8 @@ export class Take {
     G.movement.wish = q => q === p ? { ...this.want } : { x: 0, z: 0, face: [p.x, p.z], sprint: false }; const top = G.movement.topSpeed; G.movement.topSpeed = (q, ...a) => q === p && !q.post ? q.act ? 0 : this.speed * (q.bk ? 1.4 : 1) : top.call(G.movement, q, ...a);
     if (!item.ball) this.lose(); item.play(this);
   }
-  // which clip the animator is in, and where
-  get note() { const { act } = this.p.rig; return act ? `${act.name} ${act.t.toFixed(2)}` : ''; }
+  // which clip the animator is in, and where; or which move he is making off the dribble
+  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs; return act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
   // is there a ball to be seen?
   get seen() { return this.item.ball && !this.hidden && !(this.G.ball.own && this.G.ball.own !== this.p); }
   // the next frame

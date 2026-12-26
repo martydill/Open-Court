@@ -14,7 +14,7 @@ describe('the table', () => {
     }
   });
   test('the first move in a slot is always open, so there is always something to do', () => {
-    for (const slot of ['jumper', 'finish', 'change']) assert.equal(Object.values(MOVES).find(m => m.slot === slot).when, undefined);
+    for (const slot of ['jumper', 'finish', 'change', 'pause']) assert.equal(Object.values(MOVES).find(m => m.slot === slot).when, undefined);
   });
   test('a player who is doing something has an entry', () => { assert.equal(moveOf({ name: 'shot', kind: 'fade' }), MOVES.fade); assert.equal(moveOf({ name: 'shot', kind: null }), MOVES.jumper); assert.equal(moveOf({ name: 'layup', kind: 'euro' }), MOVES.euro); assert.equal(moveOf({ name: 'layup', kind: null }), MOVES.layup); });
 });
