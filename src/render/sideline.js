@@ -57,9 +57,11 @@ export class Sideline {
   // one man a frame, as on the floor
   dressNext() { const c = this.queue.shift(); if (!c || !c.pl) return; const { head } = c.pl.look, { teams, kits } = this.app; if (!this.faces.ready(head)) { this.faces.load(head).then(() => this.dressSoon(c), () => { }); return; } c.S.dress(c.pl, teams[c.t], kits[c.t]); c.S.warmups.wear(teams[c.t], c.wear); c.S.detail(2); c.ready = true; this.faces.trim(new Set(this.crew.filter(q => q.pl).map(q => q.pl.look.head))); }
   // --------------------------------------------------------------- every frame
+  // whether he has already been told to go to the table; he keeps his place there if more men are wanted than there is room for
+  waits(pl) { return !!this.due && this.due.includes(pl.key); }
   // whoever is about to go in walks over to the scorer's table and sits down in front of it, and gets up again when the ball is dead. If the coach changes his mind he goes back to his chair
   checkIn(G, dt) {
-    if (this.app.demo) { for (const c of this.crew) if (c.trip) { c.trip = null; c.rig.seat = this.chair(c.t, c.i); } return; } if ((this.ask = (this.ask || 0) - dt) < 0) { this.ask = .5; this.due = [0, 1].flatMap(t => G.toGo > 4 ? G.bench.due(t).slice(0, 2) : []).map(pl => pl.key); }
+    if (this.app.demo) { for (const c of this.crew) if (c.trip) { c.trip = null; c.rig.seat = this.chair(c.t, c.i); } return; } if ((this.ask = (this.ask || 0) - dt) < 0) { this.ask = .5; this.due = [0, 1].flatMap(t => G.toGo > 4 ? G.bench.due(t).sort((a, b) => this.waits(b) - this.waits(a)).slice(0, 2) : []).map(pl => pl.key); }
     for (const c of this.crew) {
       if (!c.pl) continue; const on = this.due && this.due.includes(c.pl.key), T = c.trip; if (T && T.done && !T.to.floor) { c.trip = null; if (c.shed) { Object.assign(c.wear, c.shed); c.mind.towel = c.wear.cloth; c.shed = null; this.clothe(c); } }
       else if (on && !T && c.ready && !c.mind.final) { const k = [0, 1].find(k => !this.crew.some(q => q.pl && q.t === c.t && q.k === k && q.trip && q.trip.to.floor)); if (k == null) continue; c.k = k; c.late = 0; c.trip = new Errand({ from: this.chair(c.t, c.i), to: spot(this.chair(c.t, c.i).e, k), s: c.pl.s, stand: c.mind.stand, pace: G.brk ? 3 : 1.7 }); c.mind.stand = 0; c.bare = false; }
