@@ -4,15 +4,15 @@ A 3D five-on-five basketball game that runs in the browser, built with [three.js
 
 ## Screenshots
 
-![A two-handed dunk over a defender, seen from above the rim in a replay](docs/screenshots/dunk.jpg)
+![A two-handed dunk between two defenders, seen from above the rim in a replay](docs/screenshots/dunk.jpg)
 
 | | |
 | --- | --- |
-| ![An arena full of fans before the tip-off](docs/screenshots/arena.jpg) | ![A point guard spins the ball on his finger during the introductions](docs/screenshots/introductions.jpg) |
-| ![A jump shot from the wing, seen from behind the offense](docs/screenshots/camera-behind.jpg) | ![An alley-oop, seen from the floor in a replay](docs/screenshots/alley-oop.jpg) |
-| ![A dribble at the top of the arc, seen from low behind the player](docs/screenshots/camera-cinema.jpg) | ![A three-pointer at the end of a quarter, seen from the side](docs/screenshots/camera-side.jpg) |
+| ![An arena full of fans before the tip-off](docs/screenshots/arena.jpg) | ![A point guard with the ball on his hip during the introductions](docs/screenshots/introductions.jpg) |
+| ![A jump shot from the wing, seen from behind the offense](docs/screenshots/camera-behind.jpg) | ![A one-handed dunk in a crowd, seen from behind in a replay](docs/screenshots/tomahawk.jpg) |
+| ![A jump shot over a defender, seen from low behind the shooter](docs/screenshots/camera-cinema.jpg) | ![A dribble against a defender at the arc, seen from the side](docs/screenshots/camera-side.jpg) |
 | ![The main menu](docs/screenshots/main-menu.jpg) | ![The playbook, with a drawing of each play](docs/screenshots/playbook.jpg) |
-| ![The home page of a club in league mode](docs/screenshots/league-home.jpg) | ![A player's ratings, badges and contract in league mode](docs/screenshots/league-player.jpg) |
+| ![The home page of a club in league mode](docs/screenshots/league-home.jpg) | ![A player's ratings, character and contract in league mode](docs/screenshots/league-player.jpg) |
 
 ## AI usage
 
