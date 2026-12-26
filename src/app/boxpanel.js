@@ -13,9 +13,10 @@ export function linesOf(G, t) {
 export const totalOf = l => l.reduce((o, r) => { for (const k in r) if (typeof r[k] === 'number') o[k] = (o[k] || 0) + r[k]; return o; }, {});
 // what the referees have counted against team t in this period
 export function foulWords(G, t) { const n = G.fouls.count(t), when = G.per > G.quarters ? 'in overtime' : G.quarters === 2 ? 'this half' : 'this quarter'; return `Team fouls ${when}: ${n}.${!G.over && G.fouls.bonus(t) ? ' The next one gives free throws.' : ''}`; }
+// The table is wider than a phone. It can be focused, so that the arrow keys scroll it
 function side(G, t) {
   const team = G.T[t], l = linesOf(G, t), starters = l.filter(r => G.bench.starters[t].includes(r.pl)).length, row = (r, i) => h('tr', { class: `${r.on ? 'on1' : ''}${i === starters - 1 && l[i + 1] ? ' cut' : ''}` }, h('th', { scope: 'row' }, short(r.pl), r.on && !G.over ? h('small', null, 'On the floor') : null), numbers(r).map((x, j) => h('td', { class: j === 1 ? 'hi' : '' }, String(x)))), sum = totalOf(l);
-  return section(`${team.nick} ${G.score[t]}`, h('p', { class: 'note' }, foulWords(G, t)), h('div', { class: 'tbl', ...tint(team) }, h('table', { class: 'stat box2', 'aria-label': `${team.city} ${team.nick}` }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Player'), HEAD.map(([k, what]) => h('td', { role: 'columnheader', title: what }, k)))), h('tbody', null, l.map(row), h('tr', { class: 'sum' }, h('th', { scope: 'row' }, 'Team'), h('td'), [sum.pts, ...cells(sum)].map((x, j) => h('td', { class: j ? '' : 'hi' }, String(x))))))));
+  return section(`${team.nick} ${G.score[t]}`, h('p', { class: 'note' }, foulWords(G, t)), h('div', { class: 'tbl', tabindex: 0, role: 'group', 'aria-label': `${team.nick} box score`, ...tint(team) }, h('table', { class: 'stat box2', 'aria-label': `${team.city} ${team.nick}` }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Player'), HEAD.map(([k, what]) => h('td', { role: 'columnheader', title: what }, k)))), h('tbody', null, l.map(row), h('tr', { class: 'sum' }, h('th', { scope: 'row' }, 'Team'), h('td'), [sum.pts, ...cells(sum)].map((x, j) => h('td', { class: j ? '' : 'hi' }, String(x))))))));
 }
 export class BoxPanel {
   constructor(app) { this.app = app; $('bx1').onclick = () => this.open('pausep', 'bx1'); $('bx2').onclick = () => this.open('endp', 'bx2'); }

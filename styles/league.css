@@ -7,7 +7,7 @@
 #office .quiet,.dlg .quiet{background:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}#office .small,.dlg .small{min-height:36px;padding:0 12px;font-size:15px}#office .small.go{font-size:16px}#office .hot{background:#ffd9c7;color:#23110a}
 #office h2,.dlg h2{font-size:34px}#office h3,.dlg h3{margin:0;font-size:22px}#office h4,.dlg h4{margin:6px 0 0;font-size:16px}#office p,.dlg p{margin:0}.dlg .note,#office .note{color:var(--dim);font-size:16px}.dim{color:var(--dim)}
 select{font:600 16px/1 "Saira Semi Condensed",system-ui,sans-serif;color:var(--ink);background:#12343a;border:0;border-radius:8px;min-height:42px;padding:0 10px;max-width:100%}
-select:focus-visible,a:focus-visible{outline:3px solid #ffb08a;outline-offset:2px}
+select:focus-visible,a:focus-visible,.tbl:focus-visible{outline:3px solid #ffb08a;outline-offset:2px}
 /* the desk */
 .desk{display:grid;grid-template-columns:236px 1fr;height:100%}
 .side{background:linear-gradient(180deg,var(--k),color-mix(in srgb,var(--k) 38%,#050b0d) 190px,#081418 420px);display:flex;flex-direction:column;min-height:0;padding:max(16px,env(safe-area-inset-top)) 0 0 env(safe-area-inset-left)}

@@ -17,5 +17,6 @@ test('it says how many team fouls there are, and what the next one costs', () =>
 test('the panel shows the game so far, and goes back to where it was opened', () => {
   clearPage(); const G = game(), log = [], app = { G, match: { show: p => log.push(p) } }; new BoxPanel(app); G.score = [7, 9]; Object.assign(G.p[1].st, { pts: 7, tov: 3 }); G.bench.tick(65); el('bx1').onclick(); assert.deepEqual(log, ['boxp']);
   const [mine, theirs] = el('bxL').kids; assert.match(text(mine), new RegExp(`${G.T[0].nick} 7`)); assert.match(text(theirs), new RegExp(`${G.T[1].nick} 9`)); const row = all(mine, e => e.tagName === 'TR').find(e => text(e).includes(G.p[1].name)); assert.match(text(row), /On the floor 1:05 7 0-0 0-0 0-0 0 0 0 0 3 0$/); assert.equal(all(mine, e => e.tagName === 'TR').length, 7);
+  for (const [t, s] of [mine, theirs].entries()) { const [b] = all(s, e => e.classes.has('tbl')); assert.equal(b.attrs.tabindex, '0', 'the keyboard can scroll it'); assert.equal(b.attrs['aria-label'], `${G.T[t].nick} box score`); }
   el('bxX').onclick(); assert.equal(log.at(-1), 'pausep'); assert.equal(document.activeElement, el('bx1')); el('bx2').onclick(); el('bxX').onclick(); assert.equal(log.at(-1), 'endp'); assert.equal(document.activeElement, el('bx2'));
 });
