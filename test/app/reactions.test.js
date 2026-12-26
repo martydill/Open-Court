@@ -27,6 +27,13 @@ describe('captions', () => {
   test('and any point by the others ends it', () => { const s = start(); s.score(0, 3); s.score(0, 3); s.score(1, 1, { ft: true }); s.score(0, 3); s.score(0, 3); s.pass(5); assert.ok(!s.strips.some(l => /run/.test(l[1]))); s.score(0, 2); s.pass(5); assert.equal(s.strips.at(-1)[2], '8 straight'); });
 });
 
+describe('foul trouble', () => {
+  test('a man who fouls out is announced, though somebody else has his place by then', () => { const s = start(), p = s.G.p[8], { name } = p; s.say({ n: 'dq', i: 8, name }); s.G.bench.bring(p, s.G.bench.pool[1][6]); s.pass(1.5); assert.deepEqual(s.strips, [[1, name, 'fouled out', 3]]); });
+  test('and one who is a foul away from it', () => { const s = start(); s.say({ n: 'trouble', i: 2, name: 'Voss' }); s.pass(1.5); assert.deepEqual(s.strips, [[0, 'Voss', 'one foul left', 3]]); });
+  test('but not in the game behind the menu', () => { const s = start({ demo: true }); s.say({ n: 'dq', i: 8, name: 'x' }, { n: 'trouble', i: 2, name: 'x' }); s.pass(2); assert.deepEqual(s.strips, []); });
+  test('the hosts’ crowd likes to see a visitor go', () => { const s = start(); s.say({ n: 'dq', i: 8, name: 'x' }); assert.ok(s.R.cheer > .7); s.say({ n: 'dq', i: 1, name: 'x' }); assert.ok(s.R.cheer < .25); });
+});
+
 describe('what is passed on', () => {
   test('everybody on the sidelines sees everything, once', () => { const s = start(); s.say({ n: 'steal', by: 0 }); assert.equal(seen(s, 'coach saw steal'), 1); assert.equal(seen(s, 'bench saw steal'), 1); assert.equal(seen(s, 'referees saw steal'), 1); assert.equal(seen(s, 'press saw steal'), 1); assert.equal(s.G.ev.length, 0); s.R.events(); assert.equal(seen(s, 'bench saw steal'), 1); });
   test('a man who comes on is dressed; a dunk shakes the camera; shots in practice leave a mark; baskets may be shown again', () => { const s = start(); s.say({ n: 'sub', i: 3 }, { n: 'dunk' }, { n: 'mark', x: 1, z: 2, ok: true }); assert.ok(s.log.includes('dress 3')); assert.equal(s.app.director.shake, 1); assert.deepEqual(s.log.find(Array.isArray), ['mark', 1, 2, true]); s.score(0); assert.equal(seen(s, 'look at 2'), 1); });

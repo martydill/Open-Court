@@ -1,6 +1,6 @@
 // The rosters: who is on the floor, who sits, how rested the bench is, and everybody's line in the box score.
 // The coach's habits, as shares of the whole game. In a short game the first two are at least LEAST seconds, or men would come and go all the time.
-const SPELL = .17, REST = .09, CLOSE = .12, LEAST = [80, 60]; // how long a starter stays on before he is due a rest, how long he then sits, and how long before the end the starters come back
+const SPELL = .17, REST = .09, CLOSE = .12, LEAST = [80, 60], RISK = .25; // how long a starter stays on before he is due a rest, how long he then sits, and how long before the end the starters come back. RISK: until this much is left, a man who is one foul from going out sits
 export class Bench {
   constructor(G) {
     this.G = G; const lines = G.o.line || []; this.pool = G.T.map((t, k) => (lines[k] || t.roster).slice()); this.starters = this.pool.map(l => l.slice(0, 5));
@@ -34,14 +34,16 @@ export class Bench {
   helpOff() { if (this.out.size) for (const p of this.G.p) if (this.out.has(p.key)) { const sub = this.reserve(p.team, p) || this.pool[p.team].find(q => !this.on(q) && !this.out.has(q.key)); if (sub) this.bring(p, sub); } }
   // moved: men the user has just changed, whom the coach leaves alone this time
   rotateTeam(t, brk, moved) { for (const [p, pl] of this.changes(t, brk)) if (!moved.has(p.key) && !moved.has(pl.key)) this.bring(p, pl); }
+  // one more foul and he is out
+  atRisk(pl) { const { dq } = this.G.o, q = this.box[pl.key]; return !!dq && !!q && q.pf >= dq - 1; }
   // who would sit down if the ball were dead now, and who would come on for him: [[player, reserve], ...]
   changes(t, brk) {
-    const { G } = this, start = this.starters[t], left = G.clock / G.o.len, [stay, sit] = [SPELL, REST].map((v, i) => Math.max(v, LEAST[i] / G.o.len)), back = brk && G.per === 3 || G.per > G.quarters || G.clock < Math.max(30, G.o.len * CLOSE), team = G.team(t), l = [], sits = pl => l.some(([p]) => p.key === pl.key) || !this.on(pl) && !l.some(c => c[1].key === pl.key); // back: the starters return for the second half, to finish the game and for overtime; sits: once those already on the list have changed places
-    for (const p of team) { const own = start[p.role]; if (p.key !== own.key && sits(own) && !this.out.has(own.key) && (back || this.energy(own) > .86 && this.spell(own) >= sit)) l.push([p, own]); }
+    const { G } = this, start = this.starters[t], left = G.clock / G.o.len, [stay, sit] = [SPELL, REST].map((v, i) => Math.max(v, LEAST[i] / G.o.len)), back = brk && G.per === 3 || G.per > G.quarters || G.clock < Math.max(30, G.o.len * CLOSE), save = pl => left > RISK && G.per <= G.quarters && this.atRisk(pl), team = G.team(t), l = [], sits = pl => l.some(([p]) => p.key === pl.key) || !this.on(pl) && !l.some(c => c[1].key === pl.key); // back: the starters return for the second half, to finish the game and for overtime; sits: once those already on the list have changed places
+    for (const p of team) { const own = start[p.role]; if (p.key !== own.key && sits(own) && !this.out.has(own.key) && !save(own) && (back || this.energy(own) > .86 && this.spell(own) >= sit)) l.push([p, own]); }
     if (back) return l;
-    const low = brk ? team.slice().sort((a, b) => (a.e0 ?? 1) - (b.e0 ?? 1)).filter((p, i) => i < 2 || (p.e0 ?? 1) < .5).slice(0, 3) : [], spent = p => brk ? low.includes(p) : p.en < .42, due = p => { const over = this.spell(p.pl) - stay; return G.o.fat && over >= 0 && left + over > CLOSE + sit; }, order = p => (p.en < .42 ? 2 : 0) + (due(p) ? 1 + this.spell(p.pl) : 0); // spent: he can hardly go on; due: he has been on long enough, and when that came there was time for him to rest before the finish; order: the exhausted go first, then whoever has been on longest, then the men with the least wind
-    const tired = team.filter(p => p.key === start[p.role].key && (spent(p) || due(p))).sort((a, b) => order(b) - order(a) || a.a.end - b.a.end); let n = Math.min(brk ? 3 : 2, 3 - start.filter(pl => sits(pl) && !this.out.has(pl.key)).length); // two starters always stay on
-    for (const p of tired) { const sub = this.reserve(t, p, q => sits(q) && !this.on(q)); if (n > 0 && sub && this.energy(sub) > (due(p) ? .7 : p.en + .02)) { n--; l.push([p, sub]); } }
+    const low = brk ? team.slice().sort((a, b) => (a.e0 ?? 1) - (b.e0 ?? 1)).filter((p, i) => i < 2 || (p.e0 ?? 1) < .5).slice(0, 3) : [], spent = p => brk ? low.includes(p) : p.en < .42, due = p => { const over = this.spell(p.pl) - stay; return G.o.fat && over >= 0 && left + over > CLOSE + sit; }, order = p => (save(p.pl) ? 4 : 0) + (p.en < .42 ? 2 : 0) + (due(p) ? 1 + this.spell(p.pl) : 0); // spent: he can hardly go on; save: he is kept out of trouble for the finish; due: he has been on long enough, and when that came there was time for him to rest before the finish; order: those a foul from going out go first, then the exhausted, then whoever has been on longest, then the men with the least wind
+    const tired = team.filter(p => p.key === start[p.role].key && (save(p.pl) || spent(p) || due(p))).sort((a, b) => order(b) - order(a) || a.a.end - b.a.end); let n = Math.min(brk ? 3 : 2, 3 - start.filter(pl => sits(pl) && !this.out.has(pl.key)).length); // two starters always stay on
+    for (const p of tired) { const sub = this.reserve(t, p, q => sits(q) && !this.on(q)); if (n > 0 && sub && (save(p.pl) || this.energy(sub) > (due(p) ? .7 : p.en + .02))) { n--; l.push([p, sub]); } }
     return l;
   }
   // those who will come on at the next stoppage, as far as anybody can tell: the user's changes, for whoever is out, and the coach's changes. The user makes his own unless he has left them to the coach

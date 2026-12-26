@@ -1,6 +1,7 @@
 // Personal and team fouls, and free throws.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { foulLimit } from '../../src/game/fouls.js';
 import { airY, liftAt } from '../../src/game/jumps.js';
 import { game, empty, put, run, until, fly, events, rolls, HOOP, DT, CT, dist } from '../helpers.js';
 
@@ -80,4 +81,20 @@ describe('free throws', () => {
     G.ball.shot.hit = true; assert.equal(G.freeThrows.inAir(), false); G.defense.jump(q); assert.equal(q.act.name, 'block');
   });
   test('the shooter keeps his feet on the floor', () => { const G = line(); G.freeThrows.shoot(G.p[0]); const a = G.p[0].act; a.t = .7; assert.equal(airY(a), 0); assert.equal(liftAt(a), 0); });
+});
+
+describe('fouling out', () => {
+  const foul = (G, p, n) => { for (let i = 0; i < n; i++) G.fouls.charge(p); }, FULL = 2880;
+  test('a short game needs fewer', () => assert.deepEqual([60, 180, 300, 720, FULL].map(foulLimit), [3, 3, 4, 6, 6]));
+  test('there is a warning one foul before, once, and then he is out, once', () => { const G = empty({ dq: 3 }), p = G.p[6], { name } = p; foul(G, p, 1); assert.equal(events(G, 'trouble').length, 0); foul(G, p, 1); assert.deepEqual(events(G, 'trouble'), [{ n: 'trouble', i: 6, name }]); foul(G, p, 2); assert.equal(events(G, 'trouble').length, 1); assert.deepEqual(events(G, 'dq'), [{ n: 'dq', i: 6, name }]); });
+  test('he is gone before the free throws his last foul gives', () => { const G = empty({ dq: 3 }), e = G.p[5], h = G.p[0], { key } = e; G.poss = 0; G.give(h, 'hold'); foul(G, e, 2); G.fouls.team[1] = 4; G.fouls.reachIn(e, h); until(G, () => G.phase === 'ft'); assert.ok(!G.p.some(q => q.key === key)); assert.equal(G.freeThrows.cur.p, h); });
+  test('the user’s man too, even if he makes his own changes, and he plays on with the new one', () => { const G = empty({ dq: 3, user: true, auto: false }), p = G.p[2], { key } = p; G.ctrl = p; foul(G, p, 3); G.dead('Foul', 1); until(G, () => G.phase === 'inb'); assert.notEqual(p.key, key); assert.equal(G.ctrl.team, 0); assert.ok(G.p.includes(G.ctrl)); });
+  test('with nobody left to come on, he stays', () => { const G = empty({ dq: 3 }), p = G.p[6], { key } = p; for (const pl of G.bench.pool[1]) if (!G.bench.on(pl)) G.bench.out.add(pl.key); foul(G, p, 3); G.bench.rotate(false); assert.equal(p.key, key); });
+  // team 1 with a starter one foul from going out, and this share of the game left
+  const risky = (left, o = {}) => { const G = empty({ dq: 4, len: 300, ...o }); G.clock = 300 * left; G.per = left > .75 ? 1 : left > .5 ? 2 : left > .25 ? 3 : 4; foul(G, G.p[7], 3); return G; };
+  test('the coach sits a man who is one foul away, and brings him back for the finish', () => {
+    const G = risky(.6), p = G.p[7], own = G.bench.starters[1][2]; G.bench.rotate(false); assert.notEqual(p.key, own.key); G.bench.played += 200; G.bench.rotate(false); G.per = 3; G.bench.rotate(true); assert.notEqual(p.key, own.key, 'not even at halftime'); G.per = 4; G.clock = 300 * .11; G.bench.rotate(false); assert.equal(p.key, own.key);
+  });
+  test('but not late in the game or in overtime, or where nobody fouls out', () => { for (const G of [risky(.2), risky(.6, { dq: 0 })]) { G.bench.rotate(false); assert.equal(G.p[7].key, G.bench.starters[1][2].key); } const G = risky(.2); G.per = 5; G.clock = 100; G.bench.rotate(false); assert.equal(G.p[7].key, G.bench.starters[1][2].key); });
+  test('and leaves the user’s men to him unless he has asked', () => { for (const auto of [false, true]) { const G = empty({ dq: 4, len: 300, user: true, auto }); G.clock = 180; G.per = 2; foul(G, G.p[2], 3); G.bench.rotate(false); assert.equal(G.p[2].key === G.bench.starters[0][2].key, !auto); } });
 });
