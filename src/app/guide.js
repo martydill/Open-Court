@@ -29,7 +29,7 @@ export const GUIDE = [
     ['Fake, step through', 'Tap {shoot}, then press again if he jumps'], ['Get out of it', '{screen|Post up} or {sprint}']
   ]],
   ['Without the ball', [
-    ['Switch player', '{pass|Switch}'], ['Steal', '{move|Steal}'], ['Drop back, switch or hedge on screens', '{screen|Screens}'], ['Block or rebound', '{shoot|Jump}'], ['Jump ball', '{shoot|Jump} as it comes down'], ['Tip-in', 'Hold {shoot|Jump} under your own basket'], ['Putback dunk', '{shoot|Jump} just as a miss comes off the rim']
+    ['Switch player', '{pass|Switch}'], ['Steal', '{move|Steal}'], ['Drop back, switch or hedge on screens', '{screen|Screens}'], ['Block or rebound', '{shoot|Jump}'], ['Jump ball', '{shoot|Jump} as it comes down'], ['Dive for a loose ball', '{move|Dive} when it is low and out of reach'], ['Pass from the floor', '{pass}'], ['Tie up a man on the floor', '{move|Steal} beside him'], ['Tip-in', 'Hold {shoot|Jump} under your own basket'], ['Putback dunk', '{shoot|Jump} just as a miss comes off the rim']
   ]],
   ['Practice', [['Next spot', '{pass|Spot}'], ['Get the ball back', '{pass|Ball}']]],
   ['Menus', [
@@ -41,7 +41,7 @@ export const GUIDE = [
 const WORDS = {
   keys: { run: `${['up', 'left', 'down', 'right'].map(k => keyName(KEYS[k][0])).join(' ')} or the arrow keys`, look: 'Drag with the mouse' }, pad: { run: 'Left stick', look: 'Right stick' },
   touch: { run: 'Drag on the left', sprint: 'drag farther', look: 'Drag on the right', camera: 'The camera button', timeout: 'Coaching, on the pause screen', pause: 'The pause button' }
-}, TAPS = { shoot: ['Shoot', 'Jump'], pass: ['Pass', 'Switch'], move: ['Move', 'Steal'], screen: ['Screen', 'Post up'], play: ['Play'] };
+}, TAPS = { shoot: ['Shoot', 'Jump'], pass: ['Pass', 'Switch'], move: ['Move', 'Steal', 'Dive'], screen: ['Screen', 'Post up'], play: ['Play'] };
 // the buttons for something on a device, as [name, is it a button]
 function named(device, what, all, says, id) {
   const word = WORDS[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? says ? [says] : TAPS[what] : device === 'pad' ? (PAD[what] || MENU[what]).map(i => padName(i, id)) : KEYS[what].map(keyName);

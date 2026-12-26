@@ -56,6 +56,7 @@ export class Movement {
   sideline(p, own) { const G = this.G; if (own && G.playing && !p.ob && G.toGo > 0 && G.ball.st !== 'hold' && (Math.abs(p.x) > CT.X + .05 || Math.abs(p.z) > CT.Z + .05)) { G.log.write(p.team, `${p.name} steps out of bounds`); G.dead('Out of bounds', 1 - p.team); } }
   // --------------------------------------------------------------- shots, passes, dunks and blocks
   action(p, dt) {
+    if (p.act.name === 'dive' || p.act.name === 'tie') { this.G.scramble.move(p, p.act, dt); return; }
     const G = this.G, a = p.act, own = G.ball.own === p, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done && !a.lost) G.dunks.bendRim(p, a, dt);
     if (a.out != null) a.out += dt; if (!hang && !a.fake) a.t += dt * (a.dunk && a.t > a.off0 ? a.air : a.rate); if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return;

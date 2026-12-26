@@ -30,6 +30,11 @@ test('the game goes the same with them as without', () => { const a = watch({ se
 
 describe('the ball', () => {
   test('one of them throws it up, and lets it go where the game has it', () => { const G = game({ tip: true }), R = new Referees(); R.step(G, DT); assert.equal(R.ball.m, R.men[1]); while (G.jumpBall.waiting) { assert.ok(R.held(G)); G.step(DT); R.step(G, DT); } assert.equal(R.held(G), null); });
+  test('goes up between the two men after a held ball, wherever they jump', () => {
+    for (const z of [6, -6]) { const G = game({ seed: 3 }), R = new Referees(), a = G.p[0], c = G.p[5]; R.step(G, DT); Object.assign(a, { x: -.5, z: z * 1.6 }); Object.assign(c, { x: .5, z: z * 1.6 }); G.give(a, 'hold'); a.act = null; G.scramble.grab(c, a); let sig = 0, off = 0, seen = 0;
+      for (let i = 0; i < 60 * 8 && !(G.phase === 'live' && seen); i++) { G.step(DT); for (const e of G.ev) R.event(e.n, e, G); G.ev.length = 0; R.step(G, DT); sig += R.men.some(m => m.sig && m.sig.n === 'held') ? 1 : 0; const J = G.jumpBall.cur; if (!J || !G.jumpBall.waiting) continue; const b = R.held(G); if (!b) continue; seen++; off = Math.max(off, Math.hypot(b[0] - J.x, b[2] - J.z)); assert.equal(Math.sign(J.z), Math.sign(z)); }
+      assert.ok(sig > 30, 'thumbs up'); assert.ok(seen > 30); assert.ok(off < .45, `${off.toFixed(2)} m from the middle of the circle`); }
+  });
   test('is put down at a timeout, and picked up without a jump', () => {
     const G = game({ seed: 3, len: 180 }), R = new Referees(); while (!G.coaching.timeout(0)) G.step(DT); assert.equal(G.ball.own, null); let was = null, far = 0, has = 0; for (let i = 0; i < 60 * 3.6; i++) { G.step(DT); R.step(G, DT); const b = R.held(G) || [G.ball.x, G.ball.y, G.ball.z]; if (R.held(G)) has++; if (was) far = Math.max(far, Math.hypot(...b.map((v, k) => v - was[k])) / DT); was = b; } assert.ok(has > 60, `${has} frames`); assert.ok(far < 9, `${far} m/s`);
   });
@@ -38,6 +43,7 @@ describe('the ball', () => {
 describe('their arms', () => {
   const body = (m, more) => { const rig = new Rig(lib(), 1), me = { i: 0, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, pose: null, sig: null, ...m }; for (let i = 0; i < 60; i++) pose(rig, me, DT, { look: [0, 1.6, 5], ...more }); return n => rig.bone(n, [0, 0, 0]); };
   test('one up to stop play, both for three points', () => { const one = body({ sig: { n: 'stop', t: .5, len: 1 } }), two = body({ sig: { n: 'three', t: .5, len: 1 } }); assert.ok(one('R Hand')[1] > 1.8 && one('L Hand')[1] < 1.2); assert.ok(two('R Hand')[1] > 1.8 && two('L Hand')[1] > 1.8); });
+  test('both thumbs up in front of him for a held ball', () => { const at = body({ sig: { n: 'held', t: .7, len: 1.7 } }); for (const q of ['L Hand', 'R Hand']) { const h = at(q); assert.ok(h[1] > 1.2 && h[1] < 1.5 && h[2] > .25, h.join()); } });
   test('out towards the end that is attacked next', () => { for (const way of [1, -1]) for (const yaw of [0, 1.5, -1.5, 3]) { const at = body({ x: 8, yaw, sig: { n: 'point', t: .5, len: 1.5, way } }); assert.ok(Math.max(at('L Hand')[2] * way, at('R Hand')[2] * way) > .4, `${way} ${yaw}`); } });
   test('round the ball, then with it on his hip', () => { const G = [0, 1].map(hip => { const ball = hip ? [-.33, 1.08, .04] : [0, 1.1, .35], at = body({}, { ball, hip }); return ['L Hand', 'R Hand'].map(n => Math.hypot(...at(n).map((v, k) => v - ball[k]))); }); assert.ok(G[0].every(d => d < .24), String(G[0])); assert.ok(G[1][1] < .24 && G[1][0] > .4, String(G[1])); });
   test('at his sides when there is nothing to do', () => assert.deepEqual(hands(new Rig(lib(), 1), { x: 0, z: 0, yaw: 0, pose: null, sig: null }), [null, null]));

@@ -9,6 +9,7 @@ import { STANDS, TRICKS } from '../src/animation/idles.js';
 import { CONTESTS, HANDS_UP } from '../src/animation/contests.js';
 import { BOARDS, WAITING } from '../src/animation/boards.js';
 import { REACHES } from '../src/animation/steals.js';
+import { DIVES } from '../src/animation/dives.js';
 import { STEP, Take, catalogue, grouped, record, seam } from '../src/debug/takes.js';
 import { Orbit, smooth } from '../src/debug/orbit.js';
 import { lib } from './helpers.js';
@@ -27,7 +28,7 @@ describe('the list of animations', () => {
   test('has one of each, in groups', () => { assert.equal(new Set(LIST.map(i => i.id)).size, LIST.length); for (const [g, l] of grouped(LIST)) { assert.ok(g && l.every(i => i.name)); assert.equal(new Set(l.map(i => i.name)).size, l.length, `two of the same name under ${g}`); } });
   test('every dunk, stance, trick and clip is in it', () => {
     for (const k in DUNKS) assert.ok(get('dunk-' + k), k); for (const k in STANDS) assert.ok(get('stand-' + k), k); for (const k in PASSES) assert.ok(get('pass-' + k), k); for (const k in CATCHES) assert.ok(get('catch-' + k), k); for (const k in TRICKS) assert.ok(get('trick-' + k), k); for (const k in L.clips) if (!k.endsWith('~')) assert.ok(get('clip-' + k), k);
-    for (const [id, T] of Object.entries({ contest: CONTESTS, hand: HANDS_UP, rebound: BOARDS, wait: WAITING, steal: REACHES })) for (const k in T) assert.ok(get(`${id}-${k}`), `${id}-${k}`);
+    for (const [id, T] of Object.entries({ contest: CONTESTS, hand: HANDS_UP, rebound: BOARDS, wait: WAITING, steal: REACHES, dive: DIVES })) for (const k in T) assert.ok(get(`${id}-${k}`), `${id}-${k}`);
   });
   test('so is every move', () => { const by = { jumper: 'jumper', under: 'under', drop: 'drop-in', block: 'contest-high' }; for (const k in MOVES) assert.ok(get(by[k] || k), `${k} is a new move: add it to src/debug/takes.js`); });
 });
