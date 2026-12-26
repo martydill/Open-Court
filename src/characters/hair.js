@@ -9,8 +9,8 @@ export const CUTS = {
   twist: { type: 'twist', shells: 22, core: .34, rough: .8 }, crop: { type: 'crop', shells: 9, core: 0, rough: .7 }, braids: { type: 'braids', shells: 14, core: 0, rough: .7 }, swept: { type: 'swept', shells: 14, core: .55, rough: .5 }
 };
 
-// Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture. gentle: hair that starts lower at its edge, without a step.
-export function growHair(style, hgt, P, N, uv, tris, im, gentle) {
+// Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture. gentle: hair that starts lower at its edge, without a step. bend: what gives the head its shape (skull.js). P is from before that, because heights on the head mean something here; the hair goes through it at the end.
+export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S); const px = g.getImageData(0, 0, S, S).data;
   const paint = v => { const x = clamp(Math.floor(uv[v * 2] * S), 0, S - 1), y = clamp(Math.floor((1 - uv[v * 2 + 1]) * S), 0, S - 1), i = (y * S + x) * 4; return [0, 1, 2].map(k => (px[i + k] / 255) ** 2.2); }, lum = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
   const used = [...new Set(tris)], mean = f => { const s = [0, 0, 0], l = used.filter(f); for (const v of l) paint(v).forEach((x, k) => { s[k] += x / l.length; }); return s; };
@@ -60,7 +60,7 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle) {
   };
   for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = idx.slice(i, i + 3), d = half(a, b), e = half(b, c), f = half(c, a); fine.push(a, d, f, d, b, e, f, e, c, d, e, f); }
   shade(fine);
-  const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => G.setAttribute(n, new THREE.Float32BufferAttribute(pts.flatMap(f), k)); put('position', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(fine.concat(idx));
+  const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => G.setAttribute(n, new THREE.Float32BufferAttribute(pts.flatMap(f), k)); for (const q of pts) { q.at = bend(q.p); const tip = bend(q.p.map((x, k) => x + q.t[k])); q.t = tip.map((x, k) => x - q.at[k]); } put('position', q => q.at, 3); put('aHome', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(fine.concat(idx));
   G.fine = fine.length; G.skin = skin; G.brow = brow; G.fair = fair; G.paint = crown; G.crown = hue; G.coarse = idx.length;
   return G;
 }
@@ -105,12 +105,12 @@ export function patchHair(m, u, type) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 aT; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore,uBand; uniform vec3 uBend;`)
+      attribute vec3 aT,aHome; attribute float aM; varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uShells,uCore,uBand; uniform vec3 uBend;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       // the outermost shell is drawn first, so what it covers costs little; the last one lies on the scalp
-      { float i=float(gl_InstanceID); vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=position; vec3 off=aT*vS;
+      { float i=float(gl_InstanceID); vS=i>uShells-1.5?0.:1.-i/max(1.,uShells-2.)*(1.-max(uCore,.12)); } vM=aM; vU=uv; vL=length(aT); vRest=aHome; vec3 off=aT*vS;
       // a headband presses it flat, and it springs back up on either side
-      if(uBand>.5){ float t=position.y-.126*(position.z-.02),k=mix(.10,1.,smoothstep(-.002,.012+vL*.5,max(1.919-t,t-1.955))); off*=k; vL*=k; } off+=normal*.0008; vQ=position+off; transformed+=off+uBend*vS*vS*vL*18.;`);
+      if(uBand>.5){ float t=aHome.y-.126*(aHome.z-.02),k=mix(.10,1.,smoothstep(-.002,.012+vL*.5,max(1.919-t,t-1.955))); off*=k; vL*=k; } off+=normal*.0008; vQ=aHome+off; transformed+=off+uBend*vS*vS*vL*18.;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying float vS,vM,vL; varying vec2 vU; varying vec3 vRest,vQ; uniform float uClay,uSkin,uBand,uFair,uCore; uniform vec3 uCol,uRim,uScalp; uniform float uFace; uniform float uBleach,uDark; uniform sampler2D tHead; uniform mat3 normalMatrix; ${photo ? 'uniform vec3 uTone;' + CLOSE + INKED : ''} ${NOISE}
       float mid=0.,strand=.5,open=1.; vec3 hairT=vec3(0.);

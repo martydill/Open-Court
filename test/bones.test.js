@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HEADS, TEAMS } from '../src/game/league.js';
 import { bones, kin, mould } from '../src/characters/bones.js';
+import { EYE, SHAPES, bend, free, skull } from '../src/characters/skull.js';
+import { BAND, ring } from '../src/characters/headband.js';
 import { bearded, iris, shaves, undertone } from '../src/characters/complexion.js';
 import { knit } from '../src/characters/fit.js';
 
@@ -20,7 +22,7 @@ test('the torn forehead is put together, and nothing else moves', () => {
 });
 
 test('a man keeps his bones, eyes and skin, whatever the user calls him or puts on him', () => {
-  for (const p of men.slice(0, 20)) for (const q of [{ ...p, num: '99', key: 'L7', gear: [] }, { ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } }]) for (const make of [bones, kin, shaves, p => iris(p, true), p => undertone(p, true)]) assert.deepEqual(make(q), make(p));
+  for (const p of men.slice(0, 20)) for (const q of [{ ...p, num: '99', key: 'L7', gear: [] }, { ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } }]) for (const make of [bones, skull, kin, shaves, p => iris(p, true), p => undertone(p, true)]) assert.deepEqual(make(q), make(p));
 });
 
 test('men who share a head hardly ever share its features', () => {
@@ -50,4 +52,31 @@ test('skin tones keep their brightness, and eyes stay within what the shader exp
     assert.ok([...e.color, ...e.ring].every(v => v > 0 && v < .25)); assert.ok(e.size > .9 && e.size < 1.1 && e.pupil > .3 && e.pupil < .45 && e.red >= 0 && e.red <= 1); if (!pale) assert.ok(e.color[0] > e.color[2], 'dark men have brown eyes'); seen.add(e.color.map(v => v.toFixed(4)).join());
   }
   assert.ok(seen.size > men.length);
+});
+
+// everybody's finished head, as points
+const finished = P => men.map(p => { const d = mould((heads[p.look.head] || new Float32Array(f.n * 3)).slice(), at, P, bones(p), h => heads[h]), b = bend(skull(p)); return Array.from(at, (v, i) => b([0, 1, 2].map(q => P[v * 3 + q] + d[i * 3 + q]))); });
+test('heads differ as much as those of real men', () => {
+  const P = points(), all = finished(P), where = c => Array.from(at, (v, i) => i).filter(i => c(Math.abs(P[at[i] * 3]), P[at[i] * 3 + 1], P[at[i] * 3 + 2])), top = where((x, y) => y > 1.92), jaw = where((x, y, z) => y > 1.785 && y < 1.81 && z > -.02), cheek = where((x, y, z) => y > 1.84 && y < 1.86 && z > .03), chin = where((x, y, z) => x < .02 && z > .10 && y > 1.75 && y < 1.80);
+  const ends = (X, l, k) => l.reduce(([a, b], i) => [Math.min(a, X[i][k]), Math.max(b, X[i][k])], [9, -9]), wide = (l, k) => X => { const [a, b] = ends(X, l, k); return b - a; };
+  // in millimetres: how much it varies (one standard deviation) and what is average
+  for (const [name, get, low, high, mean] of [['skull width', wide(top, 0), 4.5, 7, 166], ['skull depth', wide(top, 2), 5.5, 8.5, 206], ['cheek width', wide(cheek, 0), 4.8, 7.5, 160], ['jaw width', wide(jaw, 0), 5.5, 8.5, 139], ['chin to crown', X => ends(X, top, 1)[1] - ends(X, chin, 1)[0], 6.5, 10, 240]]) {
+    const l = all.map(X => get(X) * 1000), m = l.reduce((a, b) => a + b) / l.length, sd = Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); assert.ok(sd > low && sd < high, `${name} varies by ${sd.toFixed(1)}`); assert.ok(Math.abs(m - mean) < 4, `${name} is ${m.toFixed(0)}`);
+  }
+  for (const k in SHAPES) { const n = men.filter(p => skull(p).face === k).length / men.length; assert.ok(n > .06 && n < .35, `${k} ${n}`); }
+});
+
+test('bending a head never folds it, and leaves the neck alone and the eyes round', () => {
+  const P = points(), h = 4e-4, V = [...new Set(at)].filter((v, i) => i % 9 === 0 && P[v * 3 + 1] > 1.722).map(v => [0, 1, 2].map(q => P[v * 3 + q]));
+  for (const p of men.filter((_, i) => i % 5 === 0)) {
+    const b = bend(skull(p)); for (const c of V) { const o = b(c), [A, B, C] = [0, 1, 2].map(k => { const e = c.slice(); e[k] += h; return b(e).map((x, q) => (x - o[q]) / h); }), det = A[0] * (B[1] * C[2] - B[2] * C[1]) - A[1] * (B[0] * C[2] - B[2] * C[0]) + A[2] * (B[0] * C[1] - B[1] * C[0]); assert.ok(det > .35 && det < 1.9, `${p.name} ${c.map(x => x.toFixed(3))}: ${det.toFixed(2)}`); if (!free(c[1], c[2])) assert.deepEqual(o, c); }
+    assert.deepEqual(b([.03, 1.70, .02]), [.03, 1.70, .02]); for (const s of [-1, 1]) { const mid = b([EYE[0] * s, EYE[1], EYE[2]]); for (let k = 0; k < 24; k++) { const t = k / 24 * 6.283, q = b([(EYE[0] + Math.cos(t) * .0172) * s, EYE[1] + Math.sin(t) * .0172, EYE[2]]); assert.ok(Math.abs(Math.hypot(...q.map((x, i) => x - mid[i])) - .0172) < 5e-4, `${p.name}'s eye`); } }
+  }
+});
+
+test('a headband goes round every shape of head', () => {
+  const P = points(), tris = ix.slice(...HEAD); for (const k in SHAPES) {
+    const p = men.find(q => skull(q).face === k), b = bend(skull(p)), flat = ring(P, tris), R = ring(P, tris, b); assert.equal(R.pos.length, flat.pos.length); assert.ok(R.pos.every(Number.isFinite) && R.nor.every(Number.isFinite));
+    for (let i = 0; i < R.pos.length; i += 3) b(flat.pos.slice(i, i + 3)).forEach((x, q) => assert.ok(Math.abs(x - R.pos[i + q]) < 1e-9)); assert.ok(BAND[0] > 1.9);
+  }
 });
