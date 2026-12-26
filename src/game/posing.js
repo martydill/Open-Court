@@ -2,7 +2,7 @@
 import { clamp, sm, mix, hyp, wrap, TAU } from '../math.js';
 import { CT } from './court.js';
 import { liftAt, legT, shotLegs, layupLegs } from './jumps.js';
-import { curve } from '../animation/dunks.js';
+import { HANGS, curve } from '../animation/dunks.js';
 import { MOVES, moveOf } from '../animation/moves.js';
 import { bendOf, jumperOf, tipOf, turnOf } from '../animation/jumpers.js';
 import { HANDLES } from '../animation/handles.js';
@@ -70,7 +70,11 @@ export class Posing {
   // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.
   dunkTurn(a) { const up = a.arc[0], ahead = a.D.turn ? curve(a.D.turn, a.t, 1) * (a.hand ? 1 : -1) : a.two || a.D.spin || a.D.swap ? 0 : (a.hand ? .32 : -.32) * (1 - sm(a.land - .25, a.land, a.t)); return (ahead - this.G.L.facing(a.clip, Math.min(a.t, a.land))) * sm(up - .12, up + .16, a.t); }
   // thigh and knee, the same for both legs or, with two more numbers in the key, his free side's and then his dunking side's
-  dunkLegs(a, thigh, knee) { const K = a.D.legs, v = i => curve(K, a.t, i) + (i % 2 ? thigh : knee); if (K[0].length < 4) return [v(1), v(2)]; return a.hand ? [v(1), v(2), v(3), v(4)] : [v(3), v(4), v(1), v(2)]; }
+  // On the rim they go to one of HANGS as he swings, and back when he drops.
+  dunkLegs(a, thigh, knee) {
+    const K = a.D.legs, h = a.hg && HANGS[a.hung], k = h ? sm(.08, .50, a.hg) * (a.dropped ? 1 - sm(0, .22, a.dt) : 1) : 0, v = (i, j) => mix(curve(K, a.t, i), h ? h[j - 1] : 0, k) + (i % 2 ? thigh : knee);
+    if (K[0].length < 4) return h ? a.hand ? [v(1, 1), v(2, 2), v(1, 3), v(2, 4)] : [v(1, 3), v(2, 4), v(1, 1), v(2, 2)] : [v(1), v(2)]; return a.hand ? [v(1, 1), v(2, 2), v(3, 3), v(4, 4)] : [v(3, 3), v(4, 4), v(1, 1), v(2, 2)];
+  }
   // --------------------------------------------------------------- eyes
   gaze({ p, own, ball: b, ag, sp, def, s, c, idle }) {
     const G = this.G, h = b.own; if (idle && own) return this.G.acting.watching(p) ? [b.x, b.y, b.z] : [p.x + s * 5, 1.72 * p.s, p.z + c * 5]; if (idle && ag.set) return [p.x + s * 5, 1.72 * p.s, p.z + c * 5]; if (p.rig.L.clips[p.emo]) return [p.x + s * 4, 1.8, p.z + c * 4]; if (ag && ag.n === 'point' && ag.at && ag.t < ag.len * .7) return [ag.at.x, 1.4, ag.at.z]; if (own && p.A.ctx === 'openHold' && ag && (ag.n === 'twirl' || ag.n === 'toss')) return [b.x, b.y, b.z];

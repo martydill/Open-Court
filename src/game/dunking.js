@@ -2,7 +2,7 @@
 import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { liftAt } from './jumps.js';
-import { DUNKS, curve, chooseDunk } from '../animation/dunks.js';
+import { DUNKS, HANGS, curve, chooseDunk } from '../animation/dunks.js';
 const HANG = .14; // how far below the ring, in metres, his arms leave his hands to hold it: the rim bends and he swings
 export class Dunking {
   constructor(G) { this.G = G; this.last = null; } // last: the latest style, so it isn't repeated
@@ -12,7 +12,7 @@ export class Dunking {
     const G = this.G, A = G.acting, h = G.hoop(p.team), d = G.dh(p), left = G.shooting.handed(p, .15); let free = 9; for (const e of G.p) if (e.team !== p.team && !e.off) { const ex = e.x - p.x, ez = e.z - p.z, l = hyp(ex, ez) || 1, ahead = (ex * -p.x + ez * (h - p.z)) / (l * (d || 1)); free = Math.min(free, l + (ahead > .35 ? 0 : ahead > -.2 ? .7 : 1.7) + (e.stun > .15 ? 1.2 : 0), hyp(e.x, e.z - h) + .7); }
     const st = lob || G.o.dunk || chooseDunk(A.r, { free, d, big: p.role > 2, stand, last: this.last, jmp: p.a.jmp, side: Math.abs(Math.atan2(p.x, G.out(p))) }), D = DUNKS[st]; this.last = st; const base = D.base || 'layup', clip = base === 'layup' && left ? 'layup~' : base, ang = Math.atan2(-p.x, h - p.z), t0 = D.t0 ?? (d > 4.2 ? .08 : d > 2.6 ? .28 : .50), rr = G.L.root(clip, D.rel, [0, 0, 0]), arc = D.arc || [.62, 1.40], u = clamp((D.rel - arc[0]) / (arc[1] - arc[0]), 0, 1);
     const hip = CT.RIM + .16 - (1.27 + .62 * (p.rig.armL - 1)) * p.s, lift = clamp((hip - p.rig.lift(rr[1]) * p.s) / (4 * u * (1 - u)), .1, .95), off = D.stand || .40; let hang = 0; if (!G.mine(p)) hang = A.r() < (free > 2.6 ? .5 : .16) * (D.hang ?? 1) ? .45 + A.r() * .6 : 0;
-    return { name: 'layup', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: left ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .10, lift, arc, d, user: G.mine(p), let: 0, hang, hg: 0, th: 0 };
+    return { name: 'layup', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: left ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .10, lift, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
   }
   // hanging on the rim after a dunk. True while he is up there, and the clip waits for him.
   hang(p, a, dt) {
