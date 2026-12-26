@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DUNKS, HANGS, curve, chooseDunk, chooseLob, choosePutback } from '../src/animation/dunks.js';
-import { rolls, empty, put, until, DT, HOOP } from './helpers.js';
+import { rolls, empty, put, until, CT, DT, HOOP } from './helpers.js';
 import { strain } from '../src/animation/joints.js';
 
 describe('curve', () => {
@@ -73,6 +73,18 @@ describe('a drawn dunk', () => {
   });
   test('his free arm comes off the ball smoothly and is held out, not folded', () => {
     for (const style of ['side', 'fly', 'stand1']) for (const left of [false, true]) { let was = null, n = 0; play(style, { left }, (G, p, a) => { const o = 1 - a.hand ? 'R' : 'L', h = inFront(p, at(p, o + ' Hand')); if (was && a.t > DUNKS[style].ball[0][0]) assert.ok(len(sub(h, was)) < 13 * DT, `${style} at ${a.t.toFixed(2)}`); was = h; if (!a.done && a.t > a.rel - .15) { n++; assert.ok(bend(p, o)[0] < 80, `${style}: elbow at ${bend(p, o)[0].toFixed(0)}`); } }); assert.ok(n > 3); }
+  });
+});
+describe('the throw-down', () => {
+  // the wrist, the knuckles and the ball over the ring, frame by frame; r is the frame in which he lets go
+  const knuckles = (p, i) => { const { L, G } = p.rig, A = L.arm[i], m = A.Ha * 9; return at(p, (i ? 'R' : 'L') + ' Hand')[1] + .10 * (G[m + 3] * A.hd[0] + G[m + 4] * A.hd[1] + G[m + 5] * A.hd[2]) / len(A.hd); };
+  const film = (style, o) => { const l = []; play(style, o, (G, p, a) => { if (a.D.meet && a.t < a.D.meet) return; l.push({ done: a.done, ball: G.ball.y - CT.RIM, hand: knuckles(p, a.hand) - CT.RIM, wrist: at(p, (a.hand ? 'R' : 'L') + ' Hand')[1] - CT.RIM, gap: len(sub(at(p, (a.hand ? 'R' : 'L') + ' Hand'), [G.ball.x, G.ball.y, G.ball.z])) }); }); return [l, l.findIndex(f => f.done)]; };
+  for (const style of Object.keys(DUNKS).filter(k => !DUNKS[k].lob)) test(`${style}: the ball goes up over the ring and is driven down through it, and his hand goes down with it`, () => {
+    for (const left of [false, true]) for (const man of [0, 1, 4]) {
+      const [l, r] = film(style, { left, man, x: .5 }), tag = `${left ? 'left' : 'right'}, player ${man}: `, before = l.slice(Math.max(0, r - 12), r), top = Math.max(...before.map(f => f.ball)), last = l[r - 1]; assert.ok(top > .27, `${tag}the ball only gets ${(top * 100).toFixed(0)} cm over the ring`); assert.ok(top - last.ball > .08, `${tag}it comes down ${((top - last.ball) * 100).toFixed(0)} cm in his hand`);
+      const v = (l[r - 1].ball - l[r - 2].ball) / DT; assert.ok(v < -2.2, `${tag}at ${v.toFixed(1)} m/s`); assert.ok(before.every(f => f.gap < .30) && l[r].gap < .30, `${tag}his hand comes off it`);
+      const high = Math.max(...before.map(f => f.wrist)); assert.ok(high > .15, `${tag}his wrist is ${(high * 100).toFixed(0)} cm over the ring`); for (let i = r; i < r + 4; i++) assert.ok(l[i].hand < l[i - 1].hand - .02, `${tag}his hand stops ${i - r} frames after the ball has gone, ${(l[i - 1].hand - l[i].hand).toFixed(3)}`); assert.ok(l[r + 3].hand < .04, `${tag}his fingers are not in the hoop: the knuckles are ${(l[r + 3].hand * 100).toFixed(0)} cm over the ring`);
+    }
   });
 });
 describe('hanging on the rim', () => {

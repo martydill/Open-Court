@@ -3,6 +3,11 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { liftAt } from './jumps.js';
 import { DUNKS, HANGS, curve, chooseDunk } from '../animation/dunks.js';
+const HIGH = .32; // sets how high he jumps, in metres: enough for his wrist to come over the ring from above. Less, and he can only lay it in
+// The throw-down that ends every dunk, however he wound up for it: his arm swings over like a hammer, long at the top and shorter as he pulls it down.
+// ARM: how far the ball gets from his shoulders, in metres; LONG: how much of the time his arm stays that long; ABOVE: how high over the ring he lets go
+const ARM = .80, LONG = .50, ABOVE = .11;
+export const SHORT = .50; // how far in front of the middle of the hoop his hips are when he lets go, in metres, unless the dunk says otherwise
 const HANG = .14; // how far below the ring, in metres, his arms leave his hands to hold it: the rim bends and he swings
 export class Dunking {
   constructor(G) { this.G = G; this.last = null; } // last: the latest style, so it isn't repeated
@@ -11,8 +16,8 @@ export class Dunking {
   build(p, stand, lob) {
     const G = this.G, A = G.acting, h = G.hoop(p.team), d = G.dh(p), left = G.shooting.handed(p, .15); let free = 9; for (const e of G.p) if (e.team !== p.team && !e.off) { const ex = e.x - p.x, ez = e.z - p.z, l = hyp(ex, ez) || 1, ahead = (ex * -p.x + ez * (h - p.z)) / (l * (d || 1)); free = Math.min(free, l + (ahead > .35 ? 0 : ahead > -.2 ? .7 : 1.7) + (e.stun > .15 ? 1.2 : 0), hyp(e.x, e.z - h) + .7); }
     const st = lob || G.o.dunk || chooseDunk(A.r, { free, d, big: p.role > 2, stand, last: this.last, jmp: p.a.jmp, side: Math.abs(Math.atan2(p.x, G.out(p))) }), D = DUNKS[st]; this.last = st; const base = D.base || 'layup', clip = base === 'layup' && left ? 'layup~' : base, ang = Math.atan2(-p.x, h - p.z), t0 = D.t0 ?? (d > 4.2 ? .08 : d > 2.6 ? .28 : .50), rr = G.L.root(clip, D.rel, [0, 0, 0]), arc = D.arc || [.62, 1.40], u = clamp((D.rel - arc[0]) / (arc[1] - arc[0]), 0, 1);
-    const hip = CT.RIM + .16 - (1.27 + .62 * (p.rig.armL - 1)) * p.s, lift = clamp((hip - p.rig.lift(rr[1]) * p.s) / (4 * u * (1 - u)), .1, .95), off = D.stand || .40; let hang = 0; if (!G.mine(p)) hang = A.r() < (free > 2.6 ? .5 : .16) * (D.hang ?? 1) ? .45 + A.r() * .6 : 0;
-    return { name: 'layup', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: left ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .10, lift, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
+    const hip = CT.RIM + HIGH - (1.27 + .62 * (p.rig.armL - 1)) * p.s, lift = clamp((hip - p.rig.lift(rr[1]) * p.s) / (4 * u * (1 - u)), .1, .95), off = D.stand || SHORT; let hang = 0; if (!G.mine(p)) hang = A.r() < (free > 2.6 ? .5 : .16) * (D.hang ?? 1) ? .45 + A.r() * .6 : 0;
+    return { name: 'layup', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: left ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .10, lift, reach: p.s * p.rig.armL, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
   }
   // hanging on the rim after a dunk. True while he is up there, and the clip waits for him.
   hang(p, a, dt) {
@@ -27,7 +32,7 @@ export class Dunking {
     } if (!on && a.th) a.th *= Math.exp(-dt * 7); return on;
   }
   // his weight on the rim
-  bendRim(p, a, dt) { const G = this.G, R = G.hoops.rim[G.hoops.at(G.hoop(p.team))]; a.rt = (a.rt || 0) + dt; if (a.dropped) a.dt += dt; if (a.rt < .10 || a.hg && !a.dropped) R.load = a.hg ? 1 : .6; if (!a.hitR && a.rt > .025) { a.hitR = 1; R.v += a.two ? 4.4 : 3.4; G.emit('rim', { v: 4 }); } }
+  bendRim(p, a, dt) { const G = this.G, R = G.hoops.rim[G.hoops.at(G.hoop(p.team))]; a.rt = (a.rt || 0) + dt; if (a.dropped) a.dt += dt; if (a.rt < .10 || a.hg && !a.dropped) R.load = a.hg ? 1 : .6; if (!a.hitR && a.rt > .035) { a.hitR = 1; R.v += a.two ? 4.4 : 3.4; G.emit('rim', { v: 4 }); } }
   // seconds from the start of the dunk to time t in its clip
   seconds(a, t) { const u = Math.max(a.t0, a.off0); return t <= u ? (t - a.t0) / a.rate : (u - a.t0) / a.rate + (t - u) / a.air; }
   // the drawn place of the ball at time t in the clip, with him at (x, z), and the middle of his shoulders. k: read the ball's keys at another time
@@ -41,7 +46,12 @@ export class Dunking {
   carry(p, a, b) {
     const G = this.G, D = a.D, K = D.ball, t = a.t, q = this.drawn(p, a, t, p.x, p.z, p.yaw), h = G.hoop(p.team); a.sh = q.sh; if (D.toss && t >= D.toss && t < D.meet) { this.offGlass(p, a, b); return; }
     const w = D.meet ? sm(D.meet - .001, D.meet, t) : sm(Math.max(a.t0, K[0][0] - .14), Math.max(a.t0 + .08, K[0][0]), t); b.x = mix(b.x, q.b[0], w); b.y = mix(b.y, q.b[1], w); b.z = mix(b.z, q.b[2], w);
-    const e = K[K.length - 1][0], k = Math.pow(clamp((t - e) / (a.rel - e), 0, 1), 1.45); b.x = mix(b.x, 0, k); b.y = mix(b.y, CT.RIM + .11, k); b.z = mix(b.z, h, k);
+    const e = K[K.length - 1][0]; if (t > e) this.throwDown(a, b, clamp((t - e) / (a.rel - e), 0, 1), h);
+  }
+  // From where he has it cocked, over the front of the ring with a long arm, then hard down through the middle. u: how much of that is done, from 0 to 1
+  throwDown(a, b, u, h) {
+    const f = (b.x - a.sh[0]) * a.ux + (b.z - a.sh[2]) * a.uz, y = b.y - a.sh[1], l = (b.x - a.sh[0]) * a.uz - (b.z - a.sh[2]) * a.ux, F = -a.sh[0] * a.ux + (h - a.sh[2]) * a.uz, Y = CT.RIM + ABOVE - a.sh[1], S = -a.sh[0] * a.uz - (h - a.sh[2]) * a.ux; // forward, up and to the side of his shoulders: now, and where it has to go
+    const k = Math.pow(u, 1.5), an = mix(Math.atan2(y, f), Math.atan2(Y, F), k), r = mix(mix(Math.hypot(f, y), ARM * a.reach, sm(0, .45, u)), Math.hypot(F, Y), sm(LONG, 1, u)), q = r * Math.cos(an), s = mix(l, S, sm(0, .8, u)); b.x = a.sh[0] + a.ux * q + a.uz * s; b.y = a.sh[1] + r * Math.sin(an); b.z = a.sh[2] + a.uz * q - a.ux * s;
   }
   // his own pass: up off the backboard, over the rim both ways, and back to his hand
   offGlass(p, a, b) {

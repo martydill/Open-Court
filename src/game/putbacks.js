@@ -2,6 +2,7 @@
 import { clamp, hyp } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { choosePutback } from '../animation/dunks.js';
+import { SHORT } from './dunking.js';
 const HIGH = 2.55; // how high the ball has to be for a tip, in metres
 export class Putbacks {
   constructor(G) { this.G = G; this.seen = -9; } // seen: the last bounce off the rim the computer has thought about
@@ -36,7 +37,7 @@ export class Putbacks {
   // when he can meet it with the ball least disturbed, in seconds from now. give: how much its flight may be bent, in metres a second. Sets how far into the jump he starts
   time(p, a, give) {
     const { G } = this, b = G.ball, { D } = a, last = G.dunks.seconds({ ...a, t0: a.off0 }, D.meet); let best = 0, least = give; for (let T = last + .06; T < .84; T += .03) {
-      const t0 = a.off0 - (T - last) * a.rate, run = (G.dh(p) - (D.stand || .4)) / (T + (a.rel - D.meet) / a.air); if (t0 < .04 || run > 5.5) continue; a.t = a.t0 = t0; const to = G.dunks.meeting(p, a), v = [(to[0] - b.x) / T, (to[1] - b.y) / T + .5 * GRAVITY * T, (to[2] - b.z) / T], dv = hyp(v[0] - b.vx, v[1] - b.vy, v[2] - b.vz);
+      const t0 = a.off0 - (T - last) * a.rate, run = (G.dh(p) - (D.stand || SHORT)) / (T + (a.rel - D.meet) / a.air); if (t0 < .04 || run > 5.5) continue; a.t = a.t0 = t0; const to = G.dunks.meeting(p, a), v = [(to[0] - b.x) / T, (to[1] - b.y) / T + .5 * GRAVITY * T, (to[2] - b.z) / T], dv = hyp(v[0] - b.vx, v[1] - b.vy, v[2] - b.vz);
       if (dv < least && this.clear(v, T, G.hoop(p.team))) { least = dv; best = T; a.best = t0; }
     } if (best) a.t = a.t0 = a.best; return best;
   }
