@@ -6,15 +6,32 @@ import { game } from '../helpers.js';
 const { Match } = await import('../../src/app/match.js'), { TEAMS } = await import('../../src/game/league.js');
 
 function start({ mode = 'play', load = async () => { } } = {}) {
-  clearPage(); globalThis.requestAnimationFrame = fn => setTimeout(fn, 0); const G = game({ user: true }), log = [], app = { G, mode, choice: { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {} }, teams: G.T, isOpen: true, booked: null, finale: false, onresume: () => log.push('resumed'), openArena: say => { log.push('load'); return load(say); }, input: { clear: () => log.push('stopped'), resume: () => log.push('look again') }, graphics: { hideLower() { } }, director: { snap: false }, squad: { dressSoon: i => log.push('dress ' + i), players: [], faces: { ready: () => true } }, office: { fullTime: () => log.push('office'), abandon: () => log.push('abandon'), confirm: (title, text, yes, fn) => { log.push(title); app.yes = fn; } } }; app.fixture = app.choice; app.match = new Match(app); return { app, G, M: app.match, log };
+  clearPage(); globalThis.requestAnimationFrame = fn => setTimeout(fn, 0); const G = game({ user: true }), log = [], app = { G, mode, choice: { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {} }, teams: G.T, isOpen: true, booked: null, finale: false, onresume: () => log.push('resumed'), openArena: say => { log.push('load'); return load(say); }, input: { clear: () => log.push('stopped'), resume: () => log.push('look again') }, graphics: { hideLower() { } }, director: { snap: false, angles: { show: () => log.push('camera') } }, squad: { dressSoon: i => log.push('dress ' + i), players: [], faces: { ready: () => true } }, office: { fullTime: () => log.push('office'), abandon: () => log.push('abandon'), confirm: (title, text, yes, fn) => { log.push(title); app.yes = fn; } } }; app.fixture = app.choice; app.match = new Match(app); return { app, G, M: app.match, log };
 }
 const shown = () => ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'shotp', 'ctlp', 'office'].filter(id => !el(id).hidden);
 
 describe('panels', () => { test('only one shows at a time, and the score only behind those that leave room for it', () => { const { M } = start(); for (const [p, hud] of [['menu', false], ['pausep', true], ['coachp', true], ['subp', false], ['shotp', false], ['endp', false]]) { M.show(p); assert.deepEqual(shown(), [p]); assert.equal(!el('hud').hidden, hud, p); } M.show(null); assert.deepEqual(shown(), []); assert.ok(!el('hud').hidden); }); });
 
 describe('pausing', () => {
-  test('stops him running, and resuming looks at the buttons again and goes on', () => { const { app, M, log } = start(); M.pause(); assert.equal(app.mode, 'pause'); assert.deepEqual(shown(), ['pausep']); assert.deepEqual(log, ['stopped']); assert.equal(document.activeElement, el('resume')); M.resume(); assert.equal(app.mode, 'play'); assert.deepEqual(shown(), []); assert.deepEqual(log.slice(1), ['look again', 'resumed']); });
+  test('stops him running, and resuming looks at the buttons again and goes on', () => { const { app, M, log } = start(); M.pause(); assert.equal(app.mode, 'pause'); assert.deepEqual(shown(), ['pausep']); assert.deepEqual(log, ['stopped', 'camera'], 'and the camera shown is the one in use, which a free throw changes'); assert.equal(document.activeElement, el('resume')); M.resume(); assert.equal(app.mode, 'play'); assert.deepEqual(shown(), []); assert.deepEqual(log.slice(2), ['look again', 'resumed']); });
   test('only a game that is being played can be paused', () => { for (const mode of ['menu', 'intro', 'end', 'office']) { const { app, M } = start({ mode }); M.pause(); assert.equal(app.mode, mode); } const { app, G, M } = start(); G.over = true; M.pause(); assert.equal(app.mode, 'play'); });
+});
+
+describe('a step back', () => {
+  const leaving = (...ids) => ids.map(id => { const b = { clicks: 0, click() { this.clicks++; } }; el(id).querySelector = s => s === '[data-back]' ? b : null; return b; });
+  test('presses the button that leaves the screen being shown, and only that', () => { const { M } = start(), [pause, subs] = leaving('pausep', 'subp'); M.show('subp'); M.back(); assert.deepEqual([pause.clicks, subs.clicks], [0, 1]); M.show('pausep'); M.back(); assert.deepEqual([pause.clicks, subs.clicks], [1, 1]); });
+  test('does nothing where there is no way back, or while a match-up loads', () => { const { M } = start(), [b] = leaving('teams'); M.show('menu'); M.back(); M.show(null); M.back(); M.show('teams'); M.busy = true; M.back(); assert.equal(b.clicks, 0); });
+});
+
+describe('choosing a club', () => {
+  const settle = () => new Promise(r => setTimeout(r, 0)), kit = i => el('tK').kids[i], tile = n => el('tgB').kids.filter(k => k.classes?.has('gr')).flatMap(k => k.kids)[n], club = t => tile([0, 1].flatMap(c => [0, 1, 2].flatMap(d => TEAMS.filter(x => x.conf === c && x.div === d))).findIndex(x => x.id === t));
+  test('a uniform looked at on another club’s page changes nothing until that club is chosen, and goes with it', async () => {
+    const { app } = start({ mode: 'menu' }), { choice: S } = app; el('cA').onclick(); club(3).onclick(); await settle(); kit(2).onclick(); assert.equal(S.kit.me, 'auto'); el('tX').onclick(); el('tgX').onclick(); assert.deepEqual([S.me, S.kit.me], [0, 'auto']);
+    el('cA').onclick(); club(3).onclick(); await settle(); assert.equal(kit(2).attrs['aria-pressed'], 'false'); kit(2).onclick(); el('tGo').onclick(); assert.deepEqual([S.me, S.kit.me], [3, 'alt']); el('cA').onclick(); club(4).onclick(); await settle(); assert.equal(kit(2).attrs['aria-pressed'], 'false', 'the last club’s'); el('tGo').onclick(); assert.deepEqual([S.me, S.kit.me], [4, 'auto']);
+  });
+  test('your own club’s uniform counts at once, and stays with it when the sides are swapped', async () => { const { app } = start({ mode: 'menu' }), { choice: S } = app; el('cA').onclick(); club(0).onclick(); await settle(); kit(2).onclick(); assert.equal(S.kit.me, 'alt'); el('cA').onclick(); club(15).onclick(); await settle(); el('tGo').onclick(); assert.deepEqual([S.me, S.op, S.kit.me, S.kit.op], [15, 0, 'auto', 'alt']); });
+  test('one whose lettering is slow to load doesn’t open once he has gone elsewhere', async () => { start({ mode: 'menu' }); let done; document.fonts = { load: () => new Promise(r => { done = r; }) }; try { el('cA').onclick(); club(3).onclick(); el('tgX').onclick(); done(); await settle(); assert.deepEqual(shown(), ['menu']); } finally { delete document.fonts; } });
+  test('the list is drawn again on the way back, as the club may have been edited', async () => { start({ mode: 'menu' }); el('cA').onclick(); club(3).onclick(); await settle(); const was = club(3); el('tX').onclick(); assert.notEqual(club(3), was); assert.deepEqual(shown(), ['teams']); });
 });
 
 describe('substitutions by the user', () => {
@@ -26,7 +43,7 @@ describe('substitutions by the user', () => {
 });
 
 describe('loading a match-up', () => {
-  test('a second press while it loads does nothing', async () => { let done; const { M, log } = start({ load: () => new Promise(r => { done = r; }) }), one = M.prepare(false); assert.equal(await M.prepare(false), false); done(); assert.equal(await one, true); assert.deepEqual(log, ['load']); assert.equal(M.busy, false); });
+  test('a second press while it loads does nothing', async () => { let done; const { M, log } = start({ load: () => new Promise(r => { done = r; }) }), one = M.prepare(false); assert.equal(await M.prepare(false), false); assert.ok(el('menu').inert, 'nor does anything else on the menu'); done(); assert.equal(await one, true); assert.equal(el('menu').inert, false); assert.deepEqual(log, ['load']); assert.equal(M.busy, false); });
   test('that fails says so, and can be tried again', async t => { t.mock.method(console, 'error', () => { }); let ok = false; const { M } = start({ load: async () => { if (!ok) throw new Error('503'); } }), one = M.prepare(false); await new Promise(r => setTimeout(r, 20)); assert.match(el('wT').textContent, /did not load/); assert.equal(await one, false); assert.ok(el('wait').hidden); ok = true; assert.equal(await M.prepare(false), true); });
   test('says who plays whom, or nothing in practice', async () => { const { M } = start(); await M.prepare(false); for (const t of [TEAMS[0], TEAMS[15]]) assert.ok(el('wS').textContent.includes(`${t.city} ${t.nick}`)); assert.equal(el('wL').children.length, 2); await M.prepare(true); assert.equal(el('wS').textContent, ''); assert.equal(el('wL').children.length, 1); });
 });

@@ -12,7 +12,7 @@ export class Element {
   querySelector() { return null; } querySelectorAll(s) { return s === 'i' ? [this.first ||= new Element('i'), this.second ||= new Element('i')] : []; } // the two bands of the wipe
   animate(frames, how) { const a = { frames, how, cancel() { } }; this.played.push(a); return a; } getAnimations() { return this.played; }
   addEventListener(n, fn) { (this.listeners[n] ||= []).push(fn); } focus() { document.activeElement = this; } blur() { } setPointerCapture() { }
-  getContext() { return this.context ||= new Proxy({}, { get: (o, k) => k in o ? o[k] : () => o, set: (o, k, v) => { o[k] = v; return true; } }); }
+  getContext() { const g = this.context ||= new Proxy({}, { get: (o, k) => k in o ? o[k] : () => g }); return g; }
   // something happens to it: what a listener would hear
   fire(n, e = {}) { const sent = { type: n, target: this, prevented: false, preventDefault() { this.prevented = true; }, ...e }; (this.listeners[n] || []).forEach(fn => fn(sent)); return sent; }
 }
@@ -25,6 +25,7 @@ const kept = new Map(); export const storage = { kept, getItem: k => kept.has(k)
 
 Object.assign(globalThis, {
   matchMedia: () => ({ matches: false }), location: { search: '' }, screen: { width: 1000, height: 1000 }, devicePixelRatio: 1, innerWidth: 1000, innerHeight: 700, localStorage: storage, Path2D: class { constructor() { return new Proxy({}, { get: () => () => { } }); } }, addEventListener: (n, fn) => win.addEventListener(n, fn),
+  DOMMatrix: class { translate() { return this; } rotate() { return this; } scale() { return this; } },
   document: { body: new Element('body'), activeElement: null, getElementById: el, createElement: t => new Element(t), addEventListener() { } }
 });
 Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [pad.now] }, configurable: true });

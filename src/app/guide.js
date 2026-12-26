@@ -35,7 +35,7 @@ export const GUIDE = [
   ['Menus', [
     ['Move around', 'Left stick or D-pad'], ['Choose', '{choose}'], ['Back', '{back}'], ['Next page', '{before} or {after}'], ['Scroll', 'Right stick'], ['Change a slider', 'Left or right'],
     ['Change a list', '{choose}, up or down, then {choose} again'], ['Resume', '{main}'], ['Skip a replay', 'Any button']
-  ].map(l => [...l, ['pad']])]
+  ].map(l => [...l, ['pad']]).concat([['Move around', 'Tab, and Shift with Tab to go back', ['keys']], ['Choose', 'Enter or Space', ['keys']], ['Back', '{pause}', ['keys']]])]
 ];
 // how each device does what isn't a plain button, and the words on the touch buttons. Those in TAPS are drawn as buttons
 const WORDS = {

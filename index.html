@@ -43,9 +43,9 @@
 <section class="panel" id="playp" hidden><div class="in"><div class="bar"><h2>Next play</h2><button id="plX" data-back>Done</button></div><h3 id="plFl">For</h3><div class="pick3" id="plF" role="group" aria-labelledby="plFl"></div><p class="note">In the drawings a line is a run, a bar at its end is a screen, and dashes are a pass. The play is for the man in orange. It can go to either side, and it lasts for one trip down the floor.</p><div id="plL" role="group" aria-label="Plays"></div></div></section>
 <section class="panel" id="shotp" hidden><div class="in"><div class="bar"><h2>Shot chart</h2><button id="shX" data-back>Done</button></div><div id="shL"></div></div></section>
 <section class="panel" id="ctlp" hidden><div class="in"><div class="bar"><h2>Controls</h2><button id="ctX" data-back>Back</button></div><div class="seg" id="ctD" data-tabs role="group" aria-label="Playing with"></div><div id="ctL"></div></div></section>
-<section class="panel" id="endp" hidden><div class="in"><h2 id="eT"></h2><div id="eS"></div><div id="eB"></div><button class="go" id="again">Play again</button><div class="seg"><button id="sh2">Shot chart</button><button id="home">Menu</button></div></div></section>
-<div id="fps"></div>
-<div id="load"><h1>Loose Ball</h1><div class="track"><div id="bar"></div></div><p id="msg">Loading the players and arena</p></div>
+<section class="panel" id="endp" hidden><div class="in"><h2 id="eT" tabindex="-1"></h2><div id="eS"></div><div id="eB"></div><button class="go" id="again">Play again</button><div class="seg"><button id="sh2">Shot chart</button><button id="home">Menu</button></div></div></section>
+<div id="fps"></div><p id="say" class="sr" role="status"></p>
+<div id="load"><h1>Loose Ball</h1><div class="track"><div id="bar"></div></div><p id="msg" role="status">Loading the players and arena</p></div>
 <script>
 // runs when the code can't be loaded at all, so nothing in src/ is there to say so
 function loadFailed() {
