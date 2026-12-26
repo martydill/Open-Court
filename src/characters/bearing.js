@@ -11,15 +11,15 @@ export const LOOKS = {
   glum: [.8, { sad: [.25, .45], brow: [.20, .50], lift: [-.6, -.3] }],
   doubtful: [1.1, { focus: [.30, .50], lift: [-.15, .15] }, .35, 1],
   sleepy: [1.2, { focus: [0, .30], sad: [0, .12], lift: [0, .3] }, 0, 0, [.24, .38], [0, .45]],
-  open: [1.6, { brow: [.05, .45], lift: [0, .45] }, 0, 0, [0, .08], [.65, 1.2]],
-  keen: [1.1, { brow: [.65, 1.05], lift: [.2, .6] }, 0, 0, [-.14, -.05]],
+  open: [1.6, { brow: [.05, .45], lift: [0, .45] }, 0, 0, [.04, .14], [.65, 1.2]],
+  keen: [1.1, { brow: [.65, 1.05], lift: [.2, .6] }, 0, 0, [-.05, .03]],
   tight: [1.3, { blow: [-.75, -.40], focus: [.20, .60], lift: [-.05, .3] }]
 };
 const AT_REST = Object.entries(LOOKS), ALL = AT_REST.reduce((t, [, l]) => t + l[0], 0);
 export const YELLS = ['grin', 'roar', 'cool']; // how he takes a good play
 export function bearing(p) {
   let z = 29; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647, in_ = ([a, b]) => a + (b - a) * r(), n = () => r() + r() - 1; r(); r();
-  let k = r() * ALL; const [look, [, ways, lop = 0, cock = 0, lid = [0, .07], open = [0, 0]]] = AT_REST.find(([, l]) => (k -= l[0]) < 0) || AT_REST[0], side = r() < .5 ? -1 : 1, rest = [{}, {}];
+  let k = r() * ALL; const [look, [, ways, lop = 0, cock = 0, lid = [.07, .19], open = [0, 0]]] = AT_REST.find(([, l]) => (k -= l[0]) < 0) || AT_REST[0], side = r() < .5 ? -1 : 1, rest = [{}, {}];
   // nobody's face is quite even: rest[0] is his right, rest[1] his left. lop: how much more one corner of the mouth is raised, cock: the same for an eyebrow
   for (const e in ways) { const v = in_(ways[e]), u = v * .22 * n(); rest[0][e] = v + u; rest[1][e] = v - u; } const more = (e, v) => { const s = rest[side > 0 ? 1 : 0]; s[e] = (s[e] || 0) + v; }; more('lift', lop * (.8 + .5 * r()) + .05 * r()); more('brow', cock * (.7 + .5 * r()) + .10 * r());
   return {

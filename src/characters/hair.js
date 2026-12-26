@@ -96,8 +96,8 @@ const LONG_HAIR = type => `
 // The rest of what a shell shows, after FIELD. Short hair is wherever the photograph has some, a hair at a time, so its edge is as ragged as the real one
 const PHOTO = `
       if(vS<.01) discard; // the photograph itself is on the head
-      vec4 pic=texture2D(tHead,vU); closeUp(vU); pic=mix(pic,texture2D(tNear,gQ),gK); float at=scalpAt(P)*smoothstep(1.800,1.840,P.y),hm=inked(texture2D(tHead,vU,1.5).rgb,P,at); if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
-      float aw=max(.07,min(fw*60.,.30)),al=smoothstep(th-aw,th+aw,dens-(1.-smoothstep(.10,.85,hm))*.5)*smoothstep(.04,.30,hm)*mix(1.,.30,smoothstep(.25,.70,abs(dot(normalize(vNormal),normalize(vViewPosition))))); /* mostly along the outline: from above it is the photograph that shows */ if(al<.06) discard; diffuseColor.a=al; open=mix(.85,1.,vS); if(!gl_FrontFacing) open*=.6;
+      vec4 pic=texture2D(tHead,vU); closeUp(vU); pic=mix(pic,texture2D(tNear,gQ),gK); float at=scalpAt(P)*smoothstep(1.800,1.840,P.y),hm=massed(inked(texture2D(tHead,vU,1.5).rgb,P,at),texture2D(tHead,vU,4.).rgb,P,at); if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
+      float aw=max(.07,min(fw*60.,.30)),al=smoothstep(th-aw,th+aw,dens-(1.-smoothstep(.10,.85,hm))*.5)*smoothstep(.04,.30,hm)*mix(1.,.30,smoothstep(.25,.70,abs(dot(normalize(vNormal),normalize(vViewPosition))))); /* mostly along the outline: from above it is the photograph that shows */ al+=(h31(floor(P*950.)+floor(vS*40.))-.5)*.34*smoothstep(.0002,.0005,fw)*step(.02,al); /* or each shell would end in a line of its own */ if(al<.06) discard; diffuseColor.a=al; open=mix(.85,1.,vS); if(!gl_FrontFacing) open*=.6;
       vec3 col=min(pow(pic.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*uTone,vec3(.78,.62,.54)); col=dye(col,pic.rgb,1.,P); diffuseColor.rgb=mix(col*tone,vec3(.30),uClay);`;
 
 export function patchHair(m, u, type) {

@@ -16,6 +16,7 @@ export function complexion(p) {
     frown: line(.35), eyes: line(.15), smile: line(.10),
     pits: some(.30), bumps: some(.35) // marks of old spots on the cheeks; razor bumps on the jaw
   };
+  skin.oil = .25 + dice(p, 61)() * .75; // how much the forehead, nose and cheekbones shine
   skin.scar = r() < .16 ? (([x, y, a, l]) => [(r() < .5 ? -1 : 1) * (x + r() * .02), y + (r() - .5) * .02, a + (r() - .5) * .5, l * (.7 + r() * .6)])(SCARS[Math.floor(r() * SCARS.length)]) : null;
   return skin;
 }
@@ -23,8 +24,12 @@ export function complexion(p) {
 // A beard has four parts, each 0 to 1: moustache, chin with the sides of the mouth, a strap along the jaw, and the cheeks
 const BEARDS = [[4, [0, 0, 0, 0]], [2.2, [1, 1, 1, 1], .02, .26], [1.4, [1, 1, 1, 1], .5, .95], [1.5, [1, 1, 0, 0], .4, 1], [.6, [1, 0, 0, 0], .4, .9], [.7, [.35, .25, 1, 0], .4, .95], [.6, [0, 1, 0, 0], .3, .9]]; // how usual, the parts, and how thick at least and at most
 const FULL = new Set(['O5', 'a15', 'k15', 'k18']), ROUND_MOUTH = new Set(['D1', 'a17', 'w01', 'a21', 's01', 'p07', 'k13', 'k14', 'k16', 'k17']); // heads that come with a beard, and those with only a moustache and chin, which leaves the rest to grow
+export const bearded = head => FULL.has(head) || ROUND_MOUTH.has(head);
+// Some whose head came with a goatee shave it off, and may then grow something else. The rest of ROUND_MOUTH have stubble too far up the cheeks for that.
+const GOATEE = new Set(['D1', 'a17', 'w01', 'k14', 'k16', 'k17']);
+export const shaves = p => GOATEE.has(p.look?.head) && dice(p, 83)() < .62;
 export function paint(p, pale) {
-  const r = dice(p, 41), { head, hair } = p.look, some = (k, lo) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }, kinds = FULL.has(head) ? BEARDS.slice(0, 1) : ROUND_MOUTH.has(head) ? [BEARDS[0], BEARDS[1], BEARDS[2], BEARDS[5]] : BEARDS;
+  const r = dice(p, 41), more = dice(p, 67), { head, hair } = p.look, some = (k, lo) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }, kinds = FULL.has(head) ? BEARDS.slice(0, 1) : ROUND_MOUTH.has(head) && !shaves(p) ? [BEARDS[0], BEARDS[1], BEARDS[2], BEARDS[5]] : BEARDS;
   let n = r() * kinds.reduce((t, k) => t + k[0], 0); const [, parts, lo = 0, hi = 0] = kinds.find(k => (n -= k[0]) < 0) || kinds[0];
   return {
     seed: r() * 90, beard: parts, thick: lo + (hi - lo) * r(), low: r(), // low: how far down the cheeks it stops
@@ -32,6 +37,20 @@ export function paint(p, pale) {
     brows: .70 + r() * .65, // 1 is as scanned, less is fainter
     flush: pale ? r() * .8 : r() * .35, // red in the cheeks, nose and ears
     freckles: some(pale ? .28 : .10, .3),
+    lips: more() * 2 - 1, // paler or darker than on the scan
+    rings: more() ** 1.7, // darker skin under the eyes
+    patchy: .25 + more() * .75, // how unevenly the skin is coloured
     moles: Array.from({ length: Math.floor(r() ** 2 * 4) }, () => { const a = r() * 6.283, d = .55 + r() * .45; return [Math.cos(a) * d * .24, .40 + Math.sin(a) * d * .26, .0028 + r() * .0030]; })
   };
+}
+// Skin can be as dark on two men and still look more golden, redder or cooler. What to multiply his tint by, so that it stays as bright.
+export function undertone(p, pale) {
+  const r = dice(p, 71), n = () => r() + r() - 1, gold = n() * (pale ? .060 : .085), red = n() * (pale ? .045 : .040), c = [1 + gold * .5 + red * .5, 1 - red * .6, 1 - gold - red * .2], l = c[0] * .3 + c[1] * .5 + c[2] * .2; return c.map(x => x / l);
+}
+// Eyes: how usual, the colour of the iris, and of the ring round the pupil
+const BROWN = [[2, [.026, .012, .007], [.040, .018, .009]], [4, [.050, .021, .009], [.075, .032, .012]], [2.4, [.085, .038, .014], [.125, .058, .019]], [.35, [.165, .082, .022], [.120, .050, .014]]];
+const LIGHT = [[1.6, [.050, .021, .009], [.075, .032, .012]], [1.6, [.085, .038, .014], [.125, .058, .019]], [1.5, [.105, .078, .030], [.150, .070, .020]], [1.0, [.075, .105, .055], [.140, .085, .028]], [1.5, [.044, .076, .108], [.085, .098, .092]], [.9, [.080, .094, .100], [.100, .096, .072]]];
+export function iris(p, light) {
+  const r = dice(p, 73), kinds = light ? LIGHT : BROWN; let k = r() * kinds.reduce((t, l) => t + l[0], 0); const [, color, ring] = kinds.find(l => (k -= l[0]) < 0) || kinds[0], v = .82 + r() * .4;
+  return { color: color.map(x => x * v), ring: ring.map(x => x * v), size: .95 + r() * .09, pupil: .33 + r() * .10, red: r() ** 2, seed: r() * 40 }; // size: of the iris, 1 is as scanned; pupil: its share of the iris; red: how bloodshot
 }
