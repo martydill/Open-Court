@@ -15,8 +15,8 @@ export class Passing {
     } return best;
   }
   pass(p, q) { const G = this.G; if (!q || G.ball.own !== p || p.act || G.phase === 'inb' && G.inbounds.cur.p === p && !G.inbounds.cur.ready) return; p.sp = p.bk = p.hs = null; const b = G.ball, d = hyp(q.x - p.x, q.z - p.z); p.act = { name: 'pass', t: 0, rate: 1, rel: .13, end: .42, to: q, d, yaw: Math.atan2(q.x - p.x, q.z - p.z), overlay: true }; b.st = 'pact'; q.catchT = 1.2; }
-  // to a man running at the rim it goes up as an alley-oop
-  release(p, a = p.act) { const q = a.to, up = this.G.lobs.open(p, q); this.thrown(p, q); if (up) this.G.lobs.throw(p, q); else this.toHands(p, q, a); }
+  // To a man running at the rim it goes up as an alley-oop. back: only to a shooter at the line for his next one, which doesn't count as a pass and which nobody picks off
+  release(p, a = p.act) { if (a.back) { this.toHands(p, a.to, a); this.G.p.forEach(e => this.G.ball.pass.tried.add(e.id)); return; } const q = a.to, up = this.G.lobs.open(p, q); this.thrown(p, q); if (up) this.G.lobs.throw(p, q); else this.toHands(p, q, a); }
   toHands(p, q, a) { const G = this.G, b = G.ball, sp = clamp(9.2 + a.d * .42, 9.5, 14.5); let T = a.d / sp; for (let i = 0; i < 3; i++) T = hyp(q.x + q.vx * T * .8 - b.x, q.z + q.vz * T * .8 - b.z) / sp; T = Math.max(.12, T); const lob = G.spacing.laneRisk(p, q) > .55 && a.d > 5 ? 1.7 : 1.28, tx = clamp(q.x + q.vx * T * .8, -7.2, 7.2), tz = clamp(q.z + q.vz * T * .8, -13.9, 13.9), T2 = lob > 1.5 ? T * 1.35 : T; b.vx = (tx - b.x) / T2; b.vz = (tz - b.z) / T2; b.vy = (lob - b.y + .5 * GRAVITY * T2 * T2) / T2; b.st = 'pass'; b.own = null; b.pass = { from: p, to: q, T: T2, t: 0, tried: new Set(), y: lob }; b.t = 0; b.last = p.team; b.w = 9; b.ax = [b.vz / sp, 0, -b.vx / sp]; q.catchT = T2 + .4; }
   thrown(p, q) { const G = this.G; if (q.team === 0 && G.o.user) { G.ctrl = q; q.cool = 0; } this.last = { from: p, to: q, t: G.t }; G.emit('pass', { by: p.id }); }
 }

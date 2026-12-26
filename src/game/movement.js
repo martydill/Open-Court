@@ -9,7 +9,7 @@ export class Movement {
     G.fatigue.step(p, dt); if (G.phase === 'inb' && G.inbounds.cur.p === p) { G.inbounds.step(p, dt); return; }
     const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.post) w = G.post.back(p, w, dt); if (p.sp && p.sp.half != null) w = G.post.round(p); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
     const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; this.accelerate(p, w, this.topSpeed(p, w, own, slow), dt);
-    p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, own && user); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, own);
+    p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, own && user || G.phase === 'ft' && G.freeThrows.cur.man === p); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, own);
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
   timers(p, own, dt) {
@@ -20,7 +20,7 @@ export class Movement {
   // where he wants to go: the user's stick, or the computer's decision
   wish(p, dt, user, own) {
     const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) return w; // stick at rest: he stands exactly as you left him
-    if (!G.playing) { if (!user) w.face = [b.x, b.z]; return w; } if (!user) return G.ai.think(p, dt, user) || w;
+    if (!G.playing) { if (!user) w.face = [b.x, b.z]; return G.freeThrows.errand(p) || w; } if (!user) return G.ai.think(p, dt, user) || w;
     const k = clamp((m - .1) / .8, 0, 1); w.x = i.x / (m || 1) * k; w.z = i.z / (m || 1) * k; w.sprint = i.sprint; const def = G.poss !== p.team || (!b.own && b.st === 'free'); if (def && b.own) { const d = hyp(b.own.x - p.x, b.own.z - p.z); if (d < 5.5 && !i.sprint) w.face = [b.own.x, b.own.z]; } if (b.st === 'free' && !i.sprint) w.face = null;
     if (own && p.A.ctx === 'guardDrib' && p.A.who) { const e = p.A.who, a = Math.atan2(e.x - p.x, e.z - p.z) - p.sd * -.75 * p.A.gk; w.face = [p.x + Math.sin(a) * 5, p.z + Math.cos(a) * 5]; } if (own && G.phase === 'live' && b.st === 'hold' && !p.used && m > .2) { b.st = 'drib'; p.drp = 0; } return w;
   }
@@ -48,7 +48,7 @@ export class Movement {
   }
   spun(p, q) { p.sd = p.side = -q.a; p.sp = null; p.drp = 0; }
   // --------------------------------------------------------------- the lines
-  // everyone stays on the court, except the user with the ball, who can step out
+  // everyone stays on the court, except the user with the ball, who can step out, and whoever fetches it for a free throw
   keepIn(p, free) { if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (!free && !p.ob && !this.G.o.solo) { p.x = clamp(p.x, -CT.X + .12, CT.X - .12); p.z = clamp(p.z, -CT.Z + .12, CT.Z - .12); } }
   // in practice he can walk round the basket stands and up to the walls
   keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); if (Math.abs(p.x) < .95 && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * .95; } }
