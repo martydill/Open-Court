@@ -6,13 +6,14 @@ import { clamp } from './math.js';
 import { loadAssets, loadFonts } from './assets.js';
 import { App } from './app/app.js';
 import { hooks } from './app/testing.js';
+import { prepare } from './audio.js';
 function createRenderer(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; r.info.autoReset = false; return r;
 }
 async function start() {
   setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c')); await loadFonts(); const assets = await loadAssets(); $('msg').textContent = 'Building the arena'; await wait(30); const app = await App.create(renderer, assets);
   if (TEST) { window.T = hooks(app); app.sync(); $('load').remove(); window.READY = 1; return; }
-  $('msg').textContent = 'Compiling shaders'; await wait(30); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); run(app, renderer);
+  $('msg').textContent = 'Compiling shaders'; await wait(30); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); run(app, renderer);
 }
 function run(app, renderer) {
   const { pace, picture } = app; let last = performance.now(); app.onresume = () => { last = performance.now(); };

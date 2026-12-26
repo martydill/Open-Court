@@ -1,9 +1,15 @@
 // What happens around the game when something happens in it: sounds, crowd noise, captions and replays.
 import { hit, isOn } from '../audio.js';
+import { CT } from '../game/court.js';
 import { $ } from '../dom.js';
 import { playerOfTheGame, statLine } from '../broadcast/stars.js';
-// one sound for each event, with how hard it is where that matters
-const SOUND = { bounce: e => ['bounce', e.v], squeak: () => ['squeak'], land: e => [e.floor ? 'block' : 'step'], bump: e => e.v > 1.6 && ['step'], rim: e => ['rim', e.v], glass: () => ['glass'], hang: () => ['rim', 1.5], drop: () => ['rim', 3], catch: () => ['catch'], rebound: () => ['catch'], block: () => ['block'], whistle: () => ['whistle'], tick: () => ['tick'], buzzer: () => ['buzz'], dunk: () => ['dunk'], score: e => !e.dunk && !e.given && ['swish'], goaltend: () => ['block'], tip: () => ['block'], poke: () => ['block'], tap: () => ['block'], dive: () => ['squeak'], grab: () => ['catch'] };
+// The sound of each event on the floor, and how hard it is, from 0 to 1. What the stands make of it is in atmosphere.js.
+const SOUND = {
+  bounce: e => ['bounce', Math.min(1, .12 + e.v * .125)], squeak: () => ['squeak', .45 + .55 * Math.random()], land: e => ['land', e.floor ? 1 : .75], bump: e => e.v > 1.6 && ['body', Math.min(1, e.v / 5)], rim: e => ['rim', Math.min(1, .2 + e.v * .13)], glass: () => ['glass', .8], hang: () => ['creak'], drop: () => ['spring', .8], catch: () => ['hands', .8], rebound: () => ['hands', 1], pass: () => ['hands', .35],
+  block: () => ['swat', 1], tip: () => ['swat', .6], goaltend: () => ['swat', .8], steal: () => ['hands', .9], poke: () => ['swat', .55], tap: () => ['swat', .45], dive: () => ['squeak', 1], grab: () => ['hands', 1], whistle: () => ['whistle', 1], tick: () => ['tick'], buzzer: () => ['buzzer'], horn: () => ['horn'], dunk: () => ['dunk'], score: e => !e.dunk && !e.given && (e.clean || e.ft ? ['swish', 1] : ['cords', .9])
+}, AT_HOOP = new Set(['rim', 'glass', 'hang', 'drop', 'dunk', 'score', 'goaltend']), NOWHERE = new Set(['whistle', 'tick', 'buzzer', 'horn']);
+// where on the court it happened
+const place = (e, { ball, p }) => NOWHERE.has(e.n) ? null : AT_HOOP.has(e.n) ? { x: 0, y: CT.RIM, z: ball.z < 0 ? -CT.HZ : CT.HZ } : e.z != null ? e : p[e.by] || ball;
 export class Reactions {
   constructor(app) { this.app = app; this.hype = this.cheer = .1; this.clear(); } // hype: how loud the crowd is, 0 to 1, and cheer: where it is heading
   clear() { this.timers = []; this.runs = [0, 0]; } // runs: points in a row
@@ -15,7 +21,7 @@ export class Reactions {
   // go through what the game has reported since last time
   events() {
     const { G, demo, squad, host } = this.app; for (const e of G.ev) {
-      for (const c of squad.coaches) c.event(e.n, e); squad.sideline.event(e.n, e); squad.officials.event(e.n, e); squad.press.event(e.n, e); if (e.n === 'sub') { squad.dressSoon(e.i); continue; } if (e.n === 'eject' && !demo) this.later(.1, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, 'ejected', 3)); if ((e.n === 'dq' || e.n === 'trouble') && !demo) this.later(1.4, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, e.n === 'dq' ? 'fouled out' : 'one foul left', 3)); if (e.n === 'hot' && !demo) this.later(2.4, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, 'heating up')); if (demo && !isOn()) continue; const s = SOUND[e.n] && SOUND[e.n](e); if (s) hit(...s);
+      for (const c of squad.coaches) c.event(e.n, e); squad.sideline.event(e.n, e); squad.officials.event(e.n, e); squad.press.event(e.n, e); if (e.n === 'sub') { squad.dressSoon(e.i); continue; } if (e.n === 'eject' && !demo) this.later(.1, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, 'ejected', 3)); if ((e.n === 'dq' || e.n === 'trouble') && !demo) this.later(1.4, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, e.n === 'dq' ? 'fouled out' : 'one foul left', 3)); if (e.n === 'hot' && !demo) this.later(2.4, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, 'heating up')); if (isOn()) { this.app.atmosphere.event(e); const s = SOUND[e.n] && SOUND[e.n](e); if (s) hit(s[0], s[1] ?? 1, place(e, G)); }
       if (e.n === 'dive') { if (G.p[e.by].team === host) this.cheer = Math.max(this.cheer, .6); } else if (e.n === 'block' || e.n === 'steal' || e.n === 'charge') { const home = G.p[e.by].team === host; this.cheer = e.n === 'block' ? home ? .9 : .2 : home ? .7 : .15; } else if (e.n === 'technical' || e.n === 'flagrant' || e.n === 'dq') this.cheer = G.p[e.i].team === host ? .2 : .8; else if (e.n === 'dunk') this.app.director.shake = 1; else if (e.n === 'mark') this.app.marks.add(e.x, e.z, e.ok); else if (e.n === 'end') this.ending(e.win); else if (e.n === 'score') this.basket(e);
     } G.ev.length = 0;
   }

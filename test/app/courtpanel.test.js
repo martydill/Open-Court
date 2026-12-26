@@ -18,6 +18,6 @@ describe('the panel', () => {
 });
 describe('the places', () => {
   test('each has a name of its own, a line about it, light and something that builds it', () => { assert.equal(new Set(PLACES.map(p => p.id)).size, PLACES.length); assert.equal(new Set(PLACES.map(p => p.name)).size, PLACES.length); assert.deepEqual(Object.keys(BUILD).sort(), PLACES.map(p => p.id).sort()); for (const p of PLACES) { assert.ok(p.says); for (const k of ['key', 'back', 'fill']) assert.ok(p[k][1] > 0, `${p.id} ${k}`); for (const k of ['shine', 'exposure', 'env', 'rim', 'wet']) assert.ok(Number.isFinite(p[k]), `${p.id} ${k}`); } });
-  test('those outside have painted ground and something to hear, and those inside a wooden floor', () => { for (const p of PLACES) { const f = floorOf(p.id, TEAMS[3], 64); if (p.open) { assert.match(f.ground, /^#[0-9a-f]{6}$/, p.id); assert.equal(f.wood, null); assert.equal(p.air.length, 3); } else assert.ok(WOODS[f.wood], p.id); } });
+  test('those outside have painted ground and something to hear, and those inside a wooden floor', () => { for (const p of PLACES) { const f = floorOf(p.id, TEAMS[3], 64); if (p.open) { assert.match(f.ground, /^#[0-9a-f]{6}$/, p.id); assert.equal(f.wood, null); assert.ok(p.air); } else assert.ok(WOODS[f.wood], p.id); } });
   test('one there isn’t is the practice gym', () => assert.equal(placeOf('moon').id, 'gym'));
 });

@@ -38,7 +38,7 @@ export class Scramble {
   // p throws himself at it. False if it isn't there to dive for. want: a kind to use whatever the distance
   dive(p, want) {
     if (!this.ready(p)) return false; const { G } = this, s = this.spot(), x = s.x - p.x, z = s.z - p.z, d = hyp(x, z), ux = x / d, uz = z / d, kind = want || chooseDive({ d }, G.rnd); p.sp = p.bk = p.hs = null;
-    p.act = { name: 'dive', kind, t: 0, rate: 1, end: UP, seen: true, yaw: Math.atan2(x, z), ux, uz, go: Math.max(.22, d - DIVES[kind].reach * p.s), touched: false, got: false, tied: false, held: 0 }; G.fatigue.spend(p, .06); G.emit('dive', { by: p.id, x: p.x }); return true;
+    p.act = { name: 'dive', kind, t: 0, rate: 1, end: UP, seen: true, yaw: Math.atan2(x, z), ux, uz, go: Math.max(.22, d - DIVES[kind].reach * p.s), touched: false, got: false, tied: false, held: 0 }; G.fatigue.spend(p, .06); G.emit('dive', { by: p.id, x: p.x, z: p.z }); return true;
   }
   // could he dive for it now? For the button on a touch screen
   ready(p) { if (!this.can(p)) return false; const s = this.spot(), d = hyp(s.x - p.x, s.z - p.z); return s.y <= LOW && d >= .75 && d <= FAR + .2; }
@@ -121,7 +121,7 @@ export class Scramble {
   move(p, a, dt) {
     const { G } = this, x = p.x, z = p.z; if (a.name === 'tie') { a.t += dt; const b = G.ball, k = Math.min(1, dt * 9); if (this.tie) { p.x += (a.x - p.x) * k; p.z += (a.z - p.z) * k; } p.yaw = wrap(p.yaw + clamp(wrap(Math.atan2(b.x - p.x, b.z - p.z) - p.yaw), -9 * dt, 9 * dt)); p.vx = p.vz = 0; if (!this.tie) p.act = null; return; }
     const was = this.gone(a); a.t += dt; if ((a.got || a.tied) && a.t > LIE) a.t = Math.max(LIE, a.t - dt); const d = this.gone(a) - was, m = a.got ? -.1 : .25; p.x = clamp(p.x + a.ux * d, -CT.X - m, CT.X + m); p.z = clamp(p.z + a.uz * d, -CT.Z - m, CT.Z + m); p.vx = (p.x - x) / dt; p.vz = (p.z - z) / dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -14 * dt, 14 * dt));
-    if (!a.hit && a.t >= DOWN) { a.hit = true; G.emit('land', { x: p.x, floor: true }); } if (a.got) this.lies(p, a, dt); if (a.t >= a.end) { p.act = null; p.jc = .35; }
+    if (!a.hit && a.t >= DOWN) { a.hit = true; G.emit('land', { x: p.x, z: p.z, floor: true }); } if (a.got) this.lies(p, a, dt); if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // how much of the ball's place is still on the floor in front of him: 1 while he lies on it, less as he gets up with it after a whistle
   ground(p) { return this.diving(p) ? 1 - sm(LIE, UP - .15, p.act.t) : 0; }

@@ -2,6 +2,7 @@
 import { clamp, hyp } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { choosePutback } from '../animation/dunks.js';
+import { SHORT } from './dunking.js';
 const HIGH = 2.55; // how high the ball has to be for a tip, in metres
 export class Putbacks {
   constructor(G) { this.G = G; this.seen = -9; } // seen: the last bounce off the rim the computer has thought about
@@ -31,12 +32,12 @@ export class Putbacks {
   dunk(p) {
     const { G } = this, b = G.ball; if (!this.near(p)) return false; const big = p.role > 2, plain = big ? 'putback2' : 'putback', like = choosePutback(() => G.acting.r(), { big, free: G.acting.nearest(p)[0], jmp: p.a.jmp }), up = style => { const a = G.dunks.build(p, false, style); return [a, this.time(p, a, G.t - b.rimT < .2 ? 2.4 : 1.2)]; };
     let [a, T] = up(like); if (!T && like !== plain) [a, T] = up(plain); if (!T || G.toGo < T + .2) return false;
-    p.act = a; a.put = true; p.cut = null; p.catchT = T + .4; G.fatigue.spend(p, .08); G.emit('squeak', { x: p.x }); b.st = 'pass'; b.own = null; b.shot = null; b.t = 0; b.last = p.team; b.pass = { from: p, to: p, T, t: 0, tried: new Set(), y: 3, lob: a, at: [b.x, b.y, b.z] }; return true;
+    p.act = a; a.put = true; p.cut = null; p.catchT = T + .4; G.fatigue.spend(p, .08); G.emit('squeak', { x: p.x, z: p.z }); b.st = 'pass'; b.own = null; b.shot = null; b.t = 0; b.last = p.team; b.pass = { from: p, to: p, T, t: 0, tried: new Set(), y: 3, lob: a, at: [b.x, b.y, b.z] }; return true;
   }
   // when he can meet it with the ball least disturbed, in seconds from now. give: how much its flight may be bent, in metres a second. Sets how far into the jump he starts
   time(p, a, give) {
     const { G } = this, b = G.ball, { D } = a, last = G.dunks.seconds({ ...a, t0: a.off0 }, D.meet); let best = 0, least = give; for (let T = last + .06; T < .84; T += .03) {
-      const t0 = a.off0 - (T - last) * a.rate, run = (G.dh(p) - (D.stand || .4)) / (T + (a.rel - D.meet) / a.air); if (t0 < .04 || run > 5.5) continue; a.t = a.t0 = t0; const to = G.dunks.meeting(p, a), v = [(to[0] - b.x) / T, (to[1] - b.y) / T + .5 * GRAVITY * T, (to[2] - b.z) / T], dv = hyp(v[0] - b.vx, v[1] - b.vy, v[2] - b.vz);
+      const t0 = a.off0 - (T - last) * a.rate, run = (G.dh(p) - (D.stand || SHORT)) / (T + (a.rel - D.meet) / a.air); if (t0 < .04 || run > 5.5) continue; a.t = a.t0 = t0; const to = G.dunks.meeting(p, a), v = [(to[0] - b.x) / T, (to[1] - b.y) / T + .5 * GRAVITY * T, (to[2] - b.z) / T], dv = hyp(v[0] - b.vx, v[1] - b.vy, v[2] - b.vz);
       if (dv < least && this.clear(v, T, G.hoop(p.team))) { least = dv; best = T; a.best = t0; }
     } if (best) a.t = a.t0 = a.best; return best;
   }
