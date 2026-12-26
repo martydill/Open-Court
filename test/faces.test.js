@@ -20,7 +20,7 @@ test('the league makes use of its heads', () => {
   const n = {}; for (const p of men) n[p.look.head] = (n[p.look.head] || 0) + 1; assert.ok(Object.keys(n).length > ALL.length * .85, `${Object.keys(n).length} of ${ALL.length}`); assert.ok(Math.max(...Object.values(n)) <= men.length * .05, JSON.stringify(n));
 });
 
-test('teammates have different faces, but for the few whose heads were settled one by one', () => {
+test('teammates have different faces, but for a few with heads that are never swapped', () => {
   const twins = TEAMS.map(t => t.roster.length - new Set(t.roster.map(p => p.look.head)).size); assert.ok(twins.filter(Boolean).length <= 3 && Math.max(...twins) <= 1, twins.join());
 });
 
