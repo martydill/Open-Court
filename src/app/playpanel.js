@@ -1,9 +1,10 @@
 // The playbook panel: a drawing of every play, which one comes next and for whom. Opened from the coaching panel.
 import { $ } from '../dom.js';
 import { PLAYS, playOf } from '../game/plays.js';
+import { tr } from '../i18n.js';
 const el = (tag, name, ...kids) => { const e = document.createElement(tag); if (name) e.className = name; e.append(...kids); return e; };
 // what the next play is, in a few words. c: what the coach has called; man: the one it is for
-export const nextPlay = (c, man) => { const p = playOf(c.set); return p ? p.name + (man && p.cast.s ? ` for ${man.name}` : '') : man ? `A screen for ${man.name}` : 'None'; };
+export const nextPlay = (c, man) => { const p = playOf(c.set); return p ? man && p.cast.s ? tr('{play} for {name}', { play: tr(p.name), name: man.name }) : tr(p.name) : man ? tr('A screen for {name}', { name: man.name }) : tr('None'); };
 // --------------------------------------------------------------- the drawings
 // The hoop is at the top. Everything is in metres, as in plays.js
 const n = v => +v.toFixed(2), at = ([x, o]) => `${n(x)} ${n(o)}`, away = (a, b, r) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) / l * r, a[1] + (b[1] - a[1]) / l * r]; };
@@ -25,9 +26,9 @@ export class PlayPanel {
   constructor(app) { this.app = app; this.back = null; $('plX').onclick = () => this.back(); }
   open(back) { this.back = back; this.draw(); this.app.match.show('playp'); $('playp').scrollTop = 0; $('plX').focus({ preventScroll: true }); }
   draw() {
-    const { G } = this.app, c = G.coaching.calls[0], us = G.team(0), man = us.find(p => p.key === c.play), men = [[null, 'Whoever suits it'], ...us.map(p => [p.key, p.name])];
+    const { G } = this.app, c = G.coaching.calls[0], us = G.team(0), man = us.find(p => p.key === c.play), men = [[null, tr('Whoever suits it')], ...us.map(p => [p.key, p.name])];
     $('plF').replaceChildren(...men.map(([key, text], i) => this.button(el('button', '', text), key === (man ? man.key : null), () => { G.coaching.call(0, { play: key }); this.draw(); $('plF').children[i].focus({ preventScroll: true }); })));
-    const none = el('button', 'play', el('b', '', man ? `A screen for ${man.name}` : 'No play'), el('span', '', man ? 'He gets the ball, and somebody comes to screen for him.' : 'They play as they see fit.')), all = [[none, ''], ...PLAYS.map(p => { const d = el('div', 'dg'); d.innerHTML = drawing(p); return [el('button', 'play', d, el('b', '', p.name), el('span', '', p.about)), p.id]; })];
+    const none = el('button', 'play', el('b', '', man ? tr('A screen for {name}', { name: man.name }) : tr('No play')), el('span', '', man ? tr('He gets the ball, and somebody comes to screen for him.') : tr('They play as they see fit.'))), all = [[none, ''], ...PLAYS.map(p => { const d = el('div', 'dg'); d.innerHTML = drawing(p); return [el('button', 'play', d, el('b', '', tr(p.name)), el('span', '', tr(p.about))), p.id]; })];
     $('plL').replaceChildren(...all.map(([b, id], i) => this.button(b, id === c.set, () => { G.coaching.call(0, { set: id }); if (id) G.plays.last = id; this.draw(); $('plL').children[i].focus({ preventScroll: true }); })));
   }
   button(b, on, pick) { b.setAttribute('aria-pressed', on); b.onclick = pick; return b; }

@@ -8,6 +8,8 @@ import { JUMPERS, bendOf, setOf, tipOf, turnOf } from '../animation/jumpers.js';
 import { LAYUPS } from '../animation/layups.js';
 import { guardArm, sweep } from './post.js';
 import { MOVES, askedMove, chooseMove, moveOf, suits } from '../animation/moves.js';
+import { tr } from '../i18n.js';
+import { distance } from '../units.js';
 const arm = sweep(curve);
 export class Shooting {
   constructor(G) { this.G = G; this.legs = []; this.arms = []; } // scratch space for two rows of the captured shot
@@ -61,7 +63,7 @@ export class Shooting {
   launch(p) {
     const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team); let P = this.chance(p, a, k.c, three); const over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
     const foul = G.o.solo || late ? null : this.fouledBy(p, a, three); if (foul && !a.dunk) P *= .42; const aim = this.aim(p, G.rnd() < clamp(P, .02, .985)), h = G.hoop(p.team), b = G.ball;
-    b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, late, mark: late ? null : G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, name: a.name, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (foul) G.fouls.onShot(foul, p, b.shot); if (late && over) G.say(`Too late, ${p.name}`, 'warn'); else if (late) { G.log.write(p.team, 'Shot clock violation'); G.dead('Shot clock violation', 1 - p.team); } this.throwAt(p, a, aim.x, h + aim.z);
+    b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, late, mark: late ? null : G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, name: a.name, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (foul) G.fouls.onShot(foul, p, b.shot); if (late && over) G.say(tr('Too late, {name}', { name: p.name }), 'warn'); else if (late) { G.log.write(p.team, tr('Shot clock violation')); G.dead(tr('Shot clock violation'), 1 - p.team); } this.throwAt(p, a, aim.x, h + aim.z);
   }
   // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to
   from(p, a) { return a.name === 'shot' ? [a.x, a.z] : [p.x, p.z]; }
@@ -69,7 +71,7 @@ export class Shooting {
   chance(p, a, c, three) {
     const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.name === 'layup') return a.dunk ? a.D.sure ?? .985 : a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c * this.nerve(p, false, true)), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true, true) * (moveOf(a).aim ?? 1) * (1 - .15 * tf);
     const m = moveOf(a), aim = m.aim ?? 1; c *= m.guard ?? 1; let P = aim * (m.touch ? this.touch(p, a.d, c) : this.odds(p, a.x, a.z, !a.user && three ? c * .35 : c, false, true)) * (1 - .16 * tf); P *= 1 - clamp((a.sp - 1.5) * .07, 0, .28); let { e, good, tag } = G.controls.grade(a, G.D.win * (1 - .35 * c) * (1 - .35 * tf)); if (!a.user) return P * ((1.14 - e * 2) * (p.team ? G.D.sh : 1));
-    if (good === 2) P = Math.max(P * 1.75, (three ? .80 : .90) * aim) * (1 - .45 * c * this.nerve(p, three)); else P *= good ? 1.18 : clamp(1 - (e - .08) * 3.4, .16, .85); if (c > .45) tag += ', contested'; else if (G.o.solo) tag += `, ${Math.round(hyp(a.x, h - a.z) * 3.281)} ft`; else if (c < .1) tag += ', wide open'; if (tf > .55) tag += ', tired'; G.controls.judge(a, good, tag); return P;
+    if (good === 2) P = Math.max(P * 1.75, (three ? .80 : .90) * aim) * (1 - .45 * c * this.nerve(p, three)); else P *= good ? 1.18 : clamp(1 - (e - .08) * 3.4, .16, .85); if (c > .45) tag += `, ${tr('contested')}`; else if (G.o.solo) tag += `, ${distance(hyp(a.x, h - a.z))}`; else if (c < .1) tag += `, ${tr('wide open')}`; if (tf > .55) tag += `, ${tr('tired')}`; G.controls.judge(a, good, tag); return P;
   }
   // which defender, if any, hits the shooter
   fouledBy(p, a, three) {

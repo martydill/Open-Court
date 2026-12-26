@@ -4,6 +4,7 @@ import { CT, GRAVITY, LANE } from './court.js';
 import { rash } from './ratings.js';
 import { own } from './traits.js';
 import { DIVES, DOWN, LIE, MEET, UP, chooseDive } from '../animation/dives.js';
+import { tr } from '../i18n.js';
 const FAR = 2.9, NEAR = 1, LOW = .8, HIGH = 1.8; // how far from his hips, in metres, a ball can be for him to dive at it, how near it has to be to stay on his feet, how high it can still be when he gets there, and how high when the computer makes up its mind
 export const TOUCH = .46; // how close to his hands the ball has to come
 const TUG = .8, APART = .56; // seconds until the whistle goes on a held ball; how far from the ball each of them stands
@@ -24,13 +25,13 @@ export class Scramble {
   // --------------------------------------------------------------- how it gets loose
   // p gets a hand on h's dribble. Not always to keep: often he only knocks it away, and it is a steal if his side comes up with it
   poke(p, h) {
-    const { G } = this, b = G.ball; if (b.st !== 'drib' || G.rnd() >= POKE) return false; this.free(p, Math.atan2(p.x - h.x, p.z - h.z) + G.gs() * .9, 2.5 + G.rnd() * 1.9, 1.1, h); h.stun = .3; G.emit('poke', { by: p.id }); G.say(`${p.name} pokes it loose`, p.team ? '' : 'big'); return true;
+    const { G } = this, b = G.ball; if (b.st !== 'drib' || G.rnd() >= POKE) return false; this.free(p, Math.atan2(p.x - h.x, p.z - h.z) + G.gs() * .9, 2.5 + G.rnd() * 1.9, 1.1, h); h.stun = .3; G.emit('poke', { by: p.id }); G.say(tr('{name} pokes it loose', { name: p.name }), p.team ? '' : 'big'); return true;
   }
   // e gets a hand on the pass q, but can't hold it
-  tipped(e, q) { const { G } = this, b = G.ball, from = q.from === q.to ? null : q.from; this.free(e, Math.atan2(b.vx, b.vz) + G.gs() * 1.1, 1.8 + G.rnd() * 2, .4 + G.rnd() * 1.2, from); G.passing.last = null; G.emit('poke', { by: e.id }); G.say(`${e.name} tips the pass`, e.team ? '' : 'big'); q.to.catchT = 0; }
+  tipped(e, q) { const { G } = this, b = G.ball, from = q.from === q.to ? null : q.from; this.free(e, Math.atan2(b.vx, b.vz) + G.gs() * 1.1, 1.8 + G.rnd() * 2, .4 + G.rnd() * 1.2, from); G.passing.last = null; G.emit('poke', { by: e.id }); G.say(tr('{name} tips the pass', { name: e.name }), e.team ? '' : 'big'); q.to.catchT = 0; }
   free(p, an, v, up, from) { const b = this.G.ball; Object.assign(b, { st: 'free', own: null, pass: null, shot: null, steal: null, t: 0, last: p.team, vx: Math.sin(an) * v, vz: Math.cos(an) * v, vy: up }); this.poked = { p, line: p.st, from }; this.asked.clear(); }
   // p has it now. If one of his side had knocked it loose, that was a steal
-  taken(p) { const q = this.poked, { G } = this; this.poked = null; if (q && q.p.team === p.team) { q.line.stl++; G.log.stolen({ name: q.line.pl.name, team: p.team }, q.from); G.emit('steal', { by: q.p.id }); G.say(`${q.p.name} with the steal`, p.team ? '' : 'big'); } }
+  taken(p) { const q = this.poked, { G } = this; this.poked = null; if (q && q.p.team === p.team) { q.line.stl++; G.log.stolen({ name: q.line.pl.name, team: p.team }, q.from); G.emit('steal', { by: q.p.id }); G.say(tr('{name} with the steal', { name: q.p.name }), p.team ? '' : 'big'); } }
   // --------------------------------------------------------------- going to the floor
   // where the ball will be when a man who leaves his feet now has his hands down, worked out once a step
   spot() { const { G } = this; if (this.soonAt === G.t) return this.soon; this.soonAt = G.t; const { x, y, z, vx, vy, vz } = G.ball, s = { x, y, z, vx, vy, vz }; for (let t = 0; t < MEET; t += 1 / 60) G.flight.integrate(s, 1 / 60, true); return this.soon = s; }
@@ -105,7 +106,7 @@ export class Scramble {
   pinned(b, dt) { const T = this.tie, w = Math.sin(T.t * 13) * .05 * sm(.1, .3, T.t), k = Math.min(1, dt * 14); b.x += (T.x + T.ax * w - b.x) * k; b.z += (T.z + T.az * w - b.z) * k; b.y += (T.y + Math.sin(T.t * 9) * .02 - b.y) * k; b.vx = b.vy = b.vz = 0; }
   // The whistle: the two of them jump for it at the nearest circle. The side that had it keeps what is left on the shot clock, and loses the ball if it loses the jump
   held() {
-    const { G } = this, { men } = this.tie, { had } = G.turnovers, t = G.poss, z = G.ball.z, end = CT.HZ - LANE.o, { sc } = G; G.log.held(...men); G.dead('Held ball', t); G.pt = 1.8; G.next.tip = { men, at: [0, Math.abs(z) > end / 2 ? Math.sign(z) * end : 0], poss: t, sc, had }; G.say(`Held ball. ${men[0].name} and ${men[1].name} jump for it`, 'warn'); G.emit('held', { by: men[0].id, on: men[1].id });
+    const { G } = this, { men } = this.tie, { had } = G.turnovers, t = G.poss, z = G.ball.z, end = CT.HZ - LANE.o, { sc } = G; G.log.held(...men); G.dead(tr('Held ball'), t); G.pt = 1.8; G.next.tip = { men, at: [0, Math.abs(z) > end / 2 ? Math.sign(z) * end : 0], poss: t, sc, had }; G.say(tr('Held ball. {name} and {other} jump for it', { name: men[0].name, other: men[1].name }), 'warn'); G.emit('held', { by: men[0].id, on: men[1].id });
   }
   // --------------------------------------------------------------- fouls
   // Two opponents ran into each other going after the ball. nx, nz: from a to c; v: how fast

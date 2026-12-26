@@ -8,6 +8,8 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 
 **Sound**, on the main menu and the pause screen, has a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. The practice gym has no crowd.
 
+**Language**, on the main menu, is English or French. The game starts in your browser's language if it has it. French covers single games, practice, the announcer's words and the team editor; the screens of [league mode](#league-mode) are still in English. Changing it loads the page again, so it is on the main menu only. **Metric units**, next to it, shows heights, weights and distances in meters and kilos in either language, and is on to begin with in French.
+
 **Controls**, on the main menu and the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
 
 | | Keyboard | Gamepad |

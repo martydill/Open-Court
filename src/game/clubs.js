@@ -3,6 +3,7 @@
 import { CONF, DIVS, LEAGUE, STYLE, TEAMS, kits, lin } from './league.js';
 import { PAY, rosters } from './rosters.js';
 import { clamp } from '../math.js';
+import { english, tr } from '../i18n.js';
 const copy = x => structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), uniq = l => [...new Set(l)];
 export const LETTERS = -1, KITS = ['home', 'away', 'alt'], ROOM = 5; // LETTERS: the emblem of a club that has none. ROOM: clubs in a division
 // How long each text may be
@@ -48,7 +49,7 @@ export class Clubs {
   // --------------------------------------------------------------- changing one
   draft(t) { return take(TEAMS[t]); }
   // what is wrong with a draft, or ''
-  wrong(d) { for (const [v, name] of [[d.city, 'a city'], [d.nick, 'a nickname'], [short(d.abbr), 'an abbreviation'], [d.arena.name, 'a name for its arena'], [d.coach.name, 'a name for its coach'], [d.words[0], 'its first slogan'], [d.words[1], 'its second slogan']]) if (!v.trim()) return `The club needs ${name}.`; return (d.owed || []).some(o => !o.name.trim() || !o.y.length) ? 'Every waived player needs a name and what he is owed.' : ''; }
+  wrong(d) { for (const [v, name] of [[d.city, english('a city')], [d.nick, english('a nickname')], [short(d.abbr), english('an abbreviation')], [d.arena.name, english('a name for its arena')], [d.coach.name, english('a name for its coach')], [d.words[0], english('its first slogan')], [d.words[1], english('its second slogan')]]) if (!v.trim()) return tr('The club needs {what}.', { what: tr(name) }); return (d.owed || []).some(o => !o.name.trim() || !o.y.length) ? tr('Every waived player needs a name and what he is owed.') : ''; }
   // Everything but the division, which takes two clubs to change
   save(t, d) { const { conf, div } = TEAMS[t]; this.put(t, sound({ ...d, conf, div })); }
   put(t, d) { const team = TEAMS[t], { col, ...rest } = d; if (!same(team.col, col)) rosters.recolour(t, col); Object.assign(team, copy(rest)); team.rev = ++this.turn; }

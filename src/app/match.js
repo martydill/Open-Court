@@ -11,6 +11,7 @@ import { BoxPanel } from './boxpanel.js';
 import { LogPanel } from './logpanel.js';
 import { SoundPanel } from './soundpanel.js';
 import { foulLimit } from '../game/fouls.js';
+import { clubWords, tr } from '../i18n.js';
 const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'ctlp', 'soundp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'ctlp', 'soundp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
@@ -31,8 +32,8 @@ export class Match {
   async say(s) { $('wT').textContent = s; announce(s); $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); }
   // get everything for the chosen match-up. False when it failed or was already going.
   async prepare(solo) {
-    if (this.busy) return false; this.busy = true; const { app } = this, a = TEAMS[app.fixture.me], b = TEAMS[app.fixture.op]; $('wL').replaceChildren(...(solo ? [badge(a, 120)] : [badge(a, 110), badge(b, 110)])); $('wS').textContent = solo ? '' : `${a.city} ${a.nick} against ${b.city} ${b.nick}`;
-    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say('Getting ready'); await app.openArena(say); } catch (e) { console.error(e); announce($('wT').textContent = 'Something did not load. Check your connection and try again.'); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
+    if (this.busy) return false; this.busy = true; const { app } = this, a = TEAMS[app.fixture.me], b = TEAMS[app.fixture.op]; $('wL').replaceChildren(...(solo ? [badge(a, 120)] : [badge(a, 110), badge(b, 110)])); $('wS').textContent = solo ? '' : tr('{one} against {two}', { one: `${a.city} ${a.nick}`, two: `${b.city} ${b.nick}` });
+    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say(tr('Getting ready')); await app.openArena(say); } catch (e) { console.error(e); announce($('wT').textContent = tr('Something did not load. Check your connection and try again.')); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
     for (const p of app.squad.players) if (!p.key) p.mesh.visible = false; return true;
   }
   soundOn() { try { if ($('sd').checked) sound(true); } catch (e) { } }
@@ -58,13 +59,13 @@ export class Match {
   subs(from) { this.menus.clear(); this.menus.subs(this.app.G); $('sbX').onclick = () => { if (from === 'coachp') this.coach.draw(); this.show(from); }; this.show('subp'); }
   menu() { const { app } = this; app.booked = app.night = null; document.body.classList.remove('career'); app.place(false); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }
   results() {
-    const { app } = this, { G, teams } = app, won = G.score[0] > G.score[1]; if (app.booked) { app.office.fullTime(); return; } if (!app.finale) app.director.snap = true; app.mode = 'end'; app.graphics.hideLower(); $('hud').classList.remove('cine', 'fin'); $('eT').textContent = `${teams[won ? 0 : 1].nick} win`; $('eS').textContent = G.score.join(' to ');
-    const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th>${['Pts', 'Reb', 'Ast', 'FG', 'FT'].map(x => `<td role="columnheader">${x}</td>`).join('')}</tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp'); $('eT').focus({ preventScroll: true });
+    const { app } = this, { G, teams } = app, won = G.score[0] > G.score[1]; if (app.booked) { app.office.fullTime(); return; } if (!app.finale) app.director.snap = true; app.mode = 'end'; app.graphics.hideLower(); $('hud').classList.remove('cine', 'fin'); $('eT').textContent = tr('{team} win', clubWords(teams[won ? 0 : 1])); $('eS').textContent = tr('{a} to {b}', { a: G.score[0], b: G.score[1] });
+    const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th>${['Pts', 'Reb', 'Ast', 'FG', 'FT'].map(x => `<td role="columnheader">${tr(x)}</td>`).join('')}</tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp'); $('eT').focus({ preventScroll: true });
   }
   // a game that is left is lost, so ask first. Practice has nothing to lose
   quit() {
     const { app } = this, { office } = app; if (app.G.o.solo) { this.menu(); return; }
-    if (app.booked) office.confirm('Leave this game?', 'What has happened so far won’t count. It stays on your schedule, to be played from the start.', 'Leave', () => office.abandon()); else office.confirm('Quit this game?', 'You will lose the game so far.', 'Quit', () => this.menu());
+    if (app.booked) office.confirm(tr('Leave this game?'), tr('What has happened so far won’t count. It stays on your schedule, to be played from the start.'), tr('Leave'), () => office.abandon()); else office.confirm(tr('Quit this game?'), tr('You will lose the game so far.'), tr('Quit'), () => this.menu());
   }
   // --------------------------------------------------------------- every button outside the game itself
   listen() {

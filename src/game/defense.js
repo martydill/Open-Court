@@ -2,6 +2,7 @@
 import { clamp, mix, hyp, wrap } from '../math.js';
 import { hop, rash } from './ratings.js';
 import { MOVES, moveOf } from '../animation/moves.js';
+import { tr } from '../i18n.js';
 export class Defense {
   constructor(G) { this.G = G; this.noSteal = 0; } // noSteal: seconds of safety left after a change of possession
   // how well the nearest defender bothers a shot by p, 0 to 1, and who it is. One who jumped at a fake is on his way down
@@ -18,7 +19,7 @@ export class Defense {
       if (e.team === p.team || !e.act || e.act.name !== 'block' || e.act.t < .16 || e.act.t > .72) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d > (a.name === 'layup' ? 1.0 : .92)) continue;
       const pr = ((moveOf(a) || a).block ?? 1) * (a.dunk ? a.D.base === 'shot' ? .17 : .10 : a.name === 'layup' ? .20 : .085) * (e.a.blk / 60) * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.45, .45) * 1.1) * clamp(1.5 - d, .3, 1.1) * (e.team ? G.D.def : G.mine(e) ? 1.12 : 1) * (G.mine(e) ? 1 : .65) * (e.act.bit ? .3 : 1) * (e.has.wall ? 1.25 : 1); if (G.rnd() >= pr) continue;
       b.st = 'free'; b.own = null; const an = Math.atan2(b.x - e.x, b.z - e.z) + G.gs() * .5; b.vx = Math.sin(an) * 3.6 + e.vx * .4; b.vz = Math.cos(an) * 3.6 + e.vz * .4; b.vy = 1.2 + G.rnd() * 1.6; G.heat.missed(p, { pts: three ? 3 : 2, d: G.dh(p) }); b.shot = null; b.t = 0; b.last = e.team; G.arms.hit(e, b);
-      G.acting.react(e, G.acting.r() < .5 ? 'pump' : 'angry', .9, 1.5); G.acting.react(p, 'deny', .8, 1.6); e.st.blk++; G.log.blocked(e, p, a, G.chart.take(p, ...G.shooting.from(p, a), three ? 3 : 2)); G.emit('block', { by: e.id }); G.say(`Blocked by ${e.name}`, 'big'); return true;
+      G.acting.react(e, G.acting.r() < .5 ? 'pump' : 'angry', .9, 1.5); G.acting.react(p, 'deny', .8, 1.6); e.st.blk++; G.log.blocked(e, p, a, G.chart.take(p, ...G.shooting.from(p, a), three ? 3 : 2)); G.emit('block', { by: e.id }); G.say(tr('Blocked by {name}', { name: e.name }), 'big'); return true;
     } return false;
   }
   reach(p) { if (p.act || p.stun > 0 || p.rt > 0) return; p.rt = .38; p.rhit = false; this.G.fatigue.spend(p, .02); }
@@ -30,7 +31,7 @@ export class Defense {
     const G = this.G, b = G.ball; let c = (b.st === 'hold' ? .08 : .16) * (p.a.def / h.a.han) * 1.05 * (p.team ? G.D.def : 1) * (p.has.pickpocket ? 1.25 : 1); for (const m of [h.cr && MOVES[h.cr.k || 'cross'], h.sp && MOVES.spin, h.bk && MOVES.stepback]) if (m) c = c * m.steal[0] + m.steal[1]; c *= 1 + .4 * G.fatigue.tired(h); if (b.st === 'drib' && b.y < .62) c += .08; if (G.mine(p)) c *= 1.7;
     if (Math.cos(wrap(Math.atan2(p.x - h.x, p.z - h.z) - h.yaw)) < -.3) c *= h.post ? .45 : .8; return c; // from behind is harder
   }
-  strip(p, h) { const G = this.G, b = G.ball; if (b.st === 'hold' && G.rnd() < .5) { G.scramble.grab(p, h); return; } if (G.scramble.poke(p, h)) return; const an = Math.atan2(p.x - b.x, p.z - b.z); p.st.stl++; G.log.stolen(p, h); b.st = 'free'; b.own = null; b.shot = null; b.t = 0; b.last = p.team; b.steal = p; b.vx = Math.sin(an) * 1.6 + p.vx * .8; b.vz = Math.cos(an) * 1.6 + p.vz * .8; b.vy = 1.4; h.stun = .5; G.emit('steal', { by: p.id }); G.say(`${p.name} with the steal`, p.team ? '' : 'big'); }
+  strip(p, h) { const G = this.G, b = G.ball; if (b.st === 'hold' && G.rnd() < .5) { G.scramble.grab(p, h); return; } if (G.scramble.poke(p, h)) return; const an = Math.atan2(p.x - b.x, p.z - b.z); p.st.stl++; G.log.stolen(p, h); b.st = 'free'; b.own = null; b.shot = null; b.t = 0; b.last = p.team; b.steal = p; b.vx = Math.sin(an) * 1.6 + p.vx * .8; b.vz = Math.cos(an) * 1.6 + p.vz * .8; b.vy = 1.4; h.stun = .5; G.emit('steal', { by: p.id }); G.say(tr('{name} with the steal', { name: p.name }), p.team ? '' : 'big'); }
   // --------------------------------------------------------------- where to be: the first of these that applies. h: who has the ball
   think(p, h) {
     const G = this.G, o = 1 - p.team; h = h || G.p[o * 5]; const man = G.man(p), f = { h, man, on: man === h, hz: G.hoop(o), md: G.dh(man), hd: G.dh(h), sk: p.team ? G.D.def : 1 }, zone = G.zone.on(p.team);

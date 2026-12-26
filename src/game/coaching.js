@@ -3,6 +3,7 @@ import { clamp } from '../math.js';
 import { CT } from './court.js';
 import { STYLE } from './league.js';
 import { SHOOTS } from './matchups.js';
+import { clubWords, tr } from '../i18n.js';
 export const REST = 4; // seconds a timeout lasts
 const PACE = { push: .9, slow: -.9 }, GUARD = { press: 1, paint: 0 }; // what a call does to the style of the team: its tempo, and its pressure on the ball
 const RUN = 8; // points without an answer that make a coach stop the game
@@ -15,14 +16,14 @@ export class Coaching {
   // --------------------------------------------------------------- timeouts
   // why team t can't have one now, or '' if it can. Its own ball, or a dead one, but not between quarters
   refusal(t) {
-    const { G } = this, b = G.ball, no = 'You need the ball, or a stoppage'; if (G.o.solo || G.over || this.now != null || G.brk || G.fouls.pending || G.toGo <= 0) return 'Not now'; if (this.left[t] < 1) return 'No timeouts left';
-    if (G.phase === 'dead') return G.next ? '' : 'Not now'; if (G.phase === 'made') return G.poss === t ? '' : no; if (G.phase === 'inb') return G.poss === t && b.own === G.inbounds.cur.p ? '' : no; return G.phase === 'live' && b.own && b.own.team === t && b.st !== 'act' ? '' : no;
+    const { G } = this, b = G.ball, no = tr('You need the ball, or a stoppage'); if (G.o.solo || G.over || this.now != null || G.brk || G.fouls.pending || G.toGo <= 0) return tr('Not now'); if (this.left[t] < 1) return tr('No timeouts left');
+    if (G.phase === 'dead') return G.next ? '' : tr('Not now'); if (G.phase === 'made') return G.poss === t ? '' : no; if (G.phase === 'inb') return G.poss === t && b.own === G.inbounds.cur.p ? '' : no; return G.phase === 'live' && b.own && b.own.team === t && b.st !== 'act' ? '' : no;
   }
   // whoever has the ball puts it down for a referee to look after
   timeout(t) {
     const { G } = this, b = G.ball, I = G.inbounds.cur; if (this.refusal(t)) return false; this.left[t]--; this.now = t; this.runs = [0, 0];
     if (G.phase !== 'dead') G.next = { t, s: G.phase === 'made' ? G.inbounds.spot(2.3, G.hoop(1 - t) * 1.1) : I ? { k: I.k, x: I.x, z: I.z } : G.inbounds.spot(b.x, b.z), sc: G.phase === 'made' ? 24 : G.sc };
-    if (G.next.t === t && !G.next.ft) G.next.s = this.advance(t, G.next.s); G.log.write(t, `${G.T[t].nick} timeout`); G.stop(`${G.T[t].nick} timeout`, REST); if (b.own) Object.assign(b, { own: null, st: 'free', shot: null, pass: null, t: 0, vx: 0, vy: 0, vz: 0 }); G.bench.recover(false); G.emit('whistle'); G.emit('timeout', { team: t }); return true;
+    if (G.next.t === t && !G.next.ft) G.next.s = this.advance(t, G.next.s); G.log.write(t, tr('{team} timeout', clubWords(G.T[t]))); G.stop(tr('{team} timeout', clubWords(G.T[t])), REST); if (b.own) Object.assign(b, { own: null, st: 'free', shot: null, pass: null, t: 0, vx: 0, vy: 0, vz: 0 }); G.bench.recover(false); G.emit('whistle'); G.emit('timeout', { team: t }); return true;
   }
   // near the end of the game the ball moves up into the front court
   advance(t, s) { const { G } = this, d = G.dir(t), z = CT.Z - 8.5; return G.per >= G.quarters && G.tactics.late && s.z * d < z ? { k: 'side', x: (s.x < 0 ? -1 : 1) * (CT.X + .6), z: d * z } : s; }

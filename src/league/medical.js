@@ -1,7 +1,7 @@
 // Injuries: who gets hurt, for how long, and what stays with him.
 import { clamp } from '../math.js';
 // [name, how common, fewest and most days out, what it may cost for good (points of speed and jumping)]
-const KINDS = [['Sprained ankle', 24, 2, 18], ['Sore knee', 11, 1, 12], ['Hamstring strain', 9, 7, 32], ['Bruised thigh', 8, 1, 7], ['Illness', 9, 1, 4], ['Back spasms', 7, 1, 12], ['Calf strain', 6, 7, 28], ['Groin strain', 5, 6, 26], ['Sprained finger', 5, 1, 9], ['Sprained wrist', 4, 4, 22], ['Shoulder strain', 4, 6, 34], ['Concussion', 3, 5, 12], ['High ankle sprain', 2.6, 21, 48], ['Sprained knee ligament', 2.2, 20, 50], ['Broken hand', 1.8, 28, 50], ['Plantar fasciitis', 1.8, 12, 50], ['Torn meniscus', 1.1, 40, 95, 2], ['Stress fracture in the foot', .9, 60, 125, 2], ['Torn ACL', .42, 270, 365, 6], ['Torn Achilles tendon', .24, 290, 390, 9]];
+export const KINDS = [['Sprained ankle', 24, 2, 18], ['Sore knee', 11, 1, 12], ['Hamstring strain', 9, 7, 32], ['Bruised thigh', 8, 1, 7], ['Illness', 9, 1, 4], ['Back spasms', 7, 1, 12], ['Calf strain', 6, 7, 28], ['Groin strain', 5, 6, 26], ['Sprained finger', 5, 1, 9], ['Sprained wrist', 4, 4, 22], ['Shoulder strain', 4, 6, 34], ['Concussion', 3, 5, 12], ['High ankle sprain', 2.6, 21, 48], ['Sprained knee ligament', 2.2, 20, 50], ['Broken hand', 1.8, 28, 50], ['Plantar fasciitis', 1.8, 12, 50], ['Torn meniscus', 1.1, 40, 95, 2], ['Stress fracture in the foot', .9, 60, 125, 2], ['Torn ACL', .42, 270, 365, 6], ['Torn Achilles tendon', .24, 290, 390, 9]];
 const WORDS = [, , 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 export const DTD = 6; // out for no longer than this: day to day
 export class Medical {

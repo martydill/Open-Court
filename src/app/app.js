@@ -34,6 +34,7 @@ import { Viewer } from '../debug/viewer.js';
 import { logos } from './logostore.js';
 import { loadChoice, store } from './settings.js';
 import { pickKits } from './uniforms.js';
+import { tr } from '../i18n.js';
 const STEP = .0185; // the longest step the game takes at once, in seconds
 export class App {
   // mode: menu, intro, play, pause, end, office (running a club or editing rosters; the court isn't drawn, only the men's pictures) or viewer (looking at animations, see debug/viewer.js). demo: the game behind the menu, which nobody controls. finale: the player of the game is on the screen.
@@ -64,7 +65,7 @@ export class App {
   // everything that belongs to a match-up: building, floor, uniforms, faces, coaches. say(text) reports progress when it will take a while.
   async openArena(say) {
     const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]], host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen; await Promise.all(teams.map(loadFont)); this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
-    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say('Building ' + teams[host].arena.name); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(false); } if (say) await say('Suiting up'); await Promise.all(faces); if (!first) await squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5))); if (moved || first) await squad.hireCoaches(this.lib, teams, host); this.opened = matchUp; this.match.nameBars();
+    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say(tr('Building {place}', { place: teams[host].arena.name })); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(false); } if (say) await say(tr('Suiting up')); await Promise.all(faces); if (!first) await squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5))); if (moved || first) await squad.hireCoaches(this.lib, teams, host); this.opened = matchUp; this.match.nameBars();
   }
   // the practice gym, or the arena
   place(gym) { this.stage.enter(gym, this.ball.mesh.material, this.teams[0]); this.picture.exposure = gym ? .98 : .86; this.marks.show(gym && $('mk').checked); room(gym); this.hud.resetBoard(); }
