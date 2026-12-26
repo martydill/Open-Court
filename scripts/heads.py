@@ -278,7 +278,8 @@ def crop(head):
     y, x = np.mgrid[0:1024, 0:1024].astype(np.float32) / 1024
     off = np.abs(x - .5)
     r = np.where(y < .30, ((off / .150) ** 2.6 + (np.maximum(0, .30 - y) / .118) ** 2.6), (off / .150) ** 2.6) ** (1 / 2.6)
-    mine = np.maximum(1 - ramp(.80, 1.02, r), ramp(.44, .475, y + 1.1 * np.maximum(0, .24 - off)))
+    low = .24 * ramp(.335, .375, y) if head == 'D2' else np.zeros_like(y)  # his painted sideburns reach the jaw
+    mine = np.maximum(1 - ramp(.80, 1.02, r + low), ramp(.44, .475, y + np.where(low > 0, -.03, 1.1 * np.maximum(0, .24 - off))))
     mine = np.maximum(mine, (y > .60).astype(np.float32))[..., None].astype(np.float32)
     skin = (np.abs(off - .10) < .035) & (np.abs(y - .325) < .03) | (off < .07) & (np.abs(y - .22) < .015)
     ratio, bright = None, None
