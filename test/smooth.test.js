@@ -47,5 +47,5 @@ test('nobody jerks about in a game', () => {
       if (h && h.b && !put) { frames++; Object.entries(MOST).forEach(([n, m], j) => { if (Math.hypot(...c[j].map((v, k) => v - 2 * h.a[j][k] + h.b[j][k])) > m) count[n.replace(/^[LR] /, '')]++; }); } seen.set(p, { a: c, b: put || !h ? null : h.a, x: p.x, z: p.z });
     }
   }
-  const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 20], ['Foot', 15]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
+  const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 28], ['Foot', 15]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
 });

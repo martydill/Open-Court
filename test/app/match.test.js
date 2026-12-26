@@ -18,8 +18,11 @@ describe('pausing', () => {
 });
 
 describe('substitutions by the user', () => {
-  test('happen at once, and are dressed once', () => { const { G, M, log } = start(), pl = G.bench.pool[0][6]; G.ev.length = 0; M.substitute(G.p[2], pl); assert.equal(G.p[2].pl, pl); assert.deepEqual(log, ['dress 2']); assert.ok(!G.ev.some(e => e.n === 'sub'), 'or he would be dressed again'); });
-  test('of a man who can’t come on do nothing', () => { const { G, M, log } = start(), pl = G.bench.pool[0][6], was = G.p[2].pl; G.bench.out.add(pl.key); M.substitute(G.p[2], pl); M.substitute(G.p[2], G.p[3].pl); assert.equal(G.p[2].pl, was); assert.deepEqual(log, []); });
+  const list = () => el('sbL').kids, line = p => list().find(b => b.classes.has('pl') && b.innerHTML.includes(`${p.first} ${p.name}<`)), press = name => list().find(b => b.classes.has('rat')).kids.find(b => b.innerHTML === name);
+  const swap = (a, b) => { line(a).onclick(); press('Swap').onclick(); line(b).onclick(); };
+  test('are asked for on the list, which says who is coming and going', () => { for (const turned of [false, true]) { const { G, M } = start(), p = G.p[2], was = p.pl, pl = G.bench.pool[0][6]; M.subs('pausep'); assert.deepEqual(shown(), ['subp']); assert.match(el('sbN').textContent, /next stoppage/); swap(...(turned ? [pl, was] : [was, pl])); assert.equal(p.pl, was, 'not yet'); assert.deepEqual([...G.bench.asked], [[was.key, pl]]); assert.match(line(was).innerHTML, /Coming off/); assert.match(line(pl).innerHTML, /Coming on/); } });
+  test('can be called off again', () => { const { G, M } = start(), was = G.p[2].pl, pl = G.bench.pool[0][6]; M.subs('pausep'); for (const who of [was, pl]) { swap(was, pl); line(who).onclick(); press('Cancel change').onclick(); assert.equal(G.bench.asked.size, 0); assert.doesNotMatch(line(was).innerHTML + line(pl).innerHTML, /Coming/); line(who).onclick(); assert.equal(press('Cancel change'), undefined); line(who).onclick(); } });
+  test('of a man who can’t come on do nothing', () => { const { G, M } = start(), pl = G.bench.pool[0][6]; G.bench.out.add(pl.key); M.subs('pausep'); swap(G.p[2].pl, pl); assert.equal(G.bench.asked.size, 0); });
 });
 
 describe('loading a match-up', () => {
