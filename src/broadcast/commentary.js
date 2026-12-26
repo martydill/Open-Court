@@ -29,7 +29,8 @@ export class Commentary {
       case 'board': return l.off ? say(1, `${by} keeps it alive!`, `Offensive rebound, ${by}.`, `${by} gets there first. Another chance!`) : say(1, `${by} with the rebound.`, `${by} pulls it down.`, `Rebound, ${by}.`);
       case 'steal': return from ? say(2, `Stolen by ${by}!`, `${by} takes it from ${from}!`, `${from} loses it to ${by}!`) : say(2, `${by} comes up with it!`, `Stolen by ${by}!`);
       case 'loose': return say(2, `${by} loses the ball!`, `${by} can’t hang on to it!`, `It gets away from ${by}!`);
-      case 'foul': { const who = l.shooting ? `${by} fouls ${on} on the shot.` : this.pick('foul', [`${by} fouls ${on}.`, `The whistle goes against ${by}.`, `Foul on ${by}.`]); return { text: who + this.trouble(l), weight: 2, team: l.team }; }
+      case 'foul': { const who = l.shooting ? `${by} fouls ${on} on the shot.` : l.loose ? this.pick('scramble', [`${by} runs into ${on} going after it. Loose-ball foul.`, `Loose-ball foul on ${by}.`]) : this.pick('foul', [`${by} fouls ${on}.`, `The whistle goes against ${by}.`, `Foul on ${by}.`]); return { text: who + this.trouble(l), weight: 2, team: l.team }; }
+      case 'held': return say(2, `Held ball! ${by} and ${on} will jump for it.`, `${by} has a hand on it, so does ${on}, and nobody lets go. Jump ball!`);
       case 'charge': { const { text } = say(2, `Offensive foul on ${by}! ${on} stood his ground.`, `${by} runs over ${on}. Offensive foul!`); return { text: text + this.trouble(l), weight: 2, team: l.team }; }
       case 'sub': return say(0, `${by} checks in for ${l.off}.`, `${l.off} sits down, and ${by} comes on.`);
       case 'end': return this.ended(G, l);

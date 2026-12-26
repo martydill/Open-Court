@@ -25,6 +25,7 @@ export class Atmosphere {
     if (e.n === 'score') { if (e.given) return; const big = e.dunk || e.pts === 3; if (e.team === host) { if (e.ft) this.say('yay', .5); else this.say(big ? 'cheer' : 'yay', Math.min(1, (big ? .8 : .7) + more)); } else if (e.dunk) this.say('ooh', .7); else if (!e.ft && r() < .45 + more * 2) this.say('groan', .5 + more * 2); }
     else if (e.n === 'block') { this.say('ooh', .85); if (home(e.by)) this.say('cheer', .75 + more, .3); }
     else if (e.n === 'steal') { if (home(e.by)) this.say('yay', .75); else if (r() < .4) this.say('groan', .5); }
+    else if (e.n === 'dive') this.say(home(e.by) ? 'yay' : 'ooh', .55);
     else if (e.n === 'ankle') this.say('ooh', .9);
     else if (e.n === 'rebound') { const s = G.p[e.by].team; if (!e.off && s !== host && r() < .2 + more * 2.4) this.say('groan', .35 + more * 2); }
     else if (e.n === 'charge') this.say(home(e.by) ? 'yay' : 'boo', .7);

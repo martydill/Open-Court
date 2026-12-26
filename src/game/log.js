@@ -40,8 +40,11 @@ export class Log {
   // his fouls so far, this one included. gone: that was his last. risk: the next one is
   tally(e) { const { G } = this, n = G.bench.line(e.pl).pf; return { n, gone: !!G.o.dq && n >= G.o.dq, risk: !!G.o.dq && n === G.o.dq - 1 }; }
   count(e) { const { n, gone } = this.tally(e); return `(${nth(n)} foul${gone ? ', and he is out' : ''})`; }
-  foul(e, p, shot) { this.write(e.team, `${e.name} fouls ${p.name}${shot ? ' on the shot' : ''} ${this.count(e)}`, { kind: 'foul', by: e.name, on: p.name, shooting: !!shot, ...this.tally(e) }); }
+  // loose: nobody had the ball, and both were after it
+  foul(e, p, shot, loose) { this.write(e.team, `${e.name} fouls ${p.name}${shot ? ' on the shot' : loose ? ' going for a loose ball' : ''} ${this.count(e)}`, { kind: 'foul', by: e.name, on: p.name, shooting: !!shot, loose: !!loose, ...this.tally(e) }); }
   charge(p, e) { this.write(p.team, `Offensive foul on ${p.name}, drawn by ${e.name} ${this.count(p)}`, { kind: 'charge', by: p.name, on: e.name, ...this.tally(p) }); }
+  // two men had hold of it. It is nobody's until they have jumped for it
+  held(p, e) { this.write(null, `Held ball, ${p.name} and ${e.name}`, { kind: 'held', by: p.name, on: e.name }); }
   // a change says nothing about a shot that was still up
   sub(t, on, off) { this.write(t, `${on.name} comes on for ${off.name}`, { aside: true, kind: 'sub', by: on.name, off: off.name }); }
   // --------------------------------------------------------------- the end of a period
