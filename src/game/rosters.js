@@ -80,7 +80,7 @@ export class Rosters {
     for (const p of this.men.values()) if (+(this.dress(p) ?? -1) === t) { p.look = usual.has(p.key) ? { ...p.look, ...copy(Object.fromEntries(GEAR.map(k => [k, this.first.get(p.key).look[k]]))) } : regear(p.look, was, col); touch(p); }
   }
   // one man for another, each into the other's place
-  trade(p, q) { const a = this.club(p), b = this.club(q); if (a === b) return ''; for (const [t, x, y] of [[a, p, q], [b, q, p]]) if (t < 0) this.free = this.free.map(z => z === x ? y : z); else TEAMS[t].roster = TEAMS[t].roster.map(z => z === x ? y : z); for (const [t, x] of [[a, q], [b, p]]) if (t >= 0) this.suit(x, t); this.done(a, b); return ''; }
+  trade(p, q) { const a = this.club(p), b = this.club(q); if (a === b) return ''; for (const [t, x, y] of [[a, p, q], [b, q, p]]) if (t < 0) this.free = this.free.map(z => z === x ? y : z); else TEAMS[t].roster = TEAMS[t].roster.map(z => z === x ? y : z); for (const [t, x, was] of [[a, q, b], [b, p, a]]) if (t >= 0) this.suit(x, t); else x.wears = was; this.done(a, b); return ''; }
   // two men of one club change places in its line-up
   exchange(p, q) { const t = this.club(p); TEAMS[t].roster = TEAMS[t].roster.map(z => z === p ? q : z === q ? p : z); this.done(t); }
   // --------------------------------------------------------------- editing men
@@ -113,7 +113,7 @@ export class Rosters {
       if (d.v !== 1) throw new Error('unknown kind of roster file'); for (const [k, o] of Object.entries(d.men || {})) if (this.first.has(k)) this.alter(this.men.get(k), this.first.get(k), o);
       for (const [k, m] of Object.entries(d.made || {})) { const p = check(copy(m)); p.key = k; if (d.bodies !== BODIES) p.look.b = remake(p); this.men.set(k, touch(p)); } this.made = Math.max(0, d.count | 0, ...Object.keys(d.made || {}).map(k => parseInt(k.slice(1)) || 0));
       this.cut = new Set((d.cut || []).filter(k => this.first.has(k))); const left = new Set([...this.men.keys()].filter(k => !this.cut.has(k))), take = l => l.filter(k => left.delete(k)).map(k => this.men.get(k)), lists = {}; for (const [i, l] of Object.entries(d.clubs || {})) lists[i] = take(l); TEAMS.forEach((t, i) => { t.roster = lists[i] || take(this.home[i]); for (const p of t.roster) p.wears = i; if (t.roster.length < SIZE.least || t.roster.length > SIZE.most) throw new Error(`${t.nick}: ${t.roster.length} players`); });
-      const last = new Map(d.free || []); this.free = take([...last.keys(), ...left]); for (const p of this.free) if (last.has(p.key)) p.wears = last.get(p.key); this.done(...TEAMS.keys()); return true;
+      const last = new Map(d.free || []); this.free = take([...last.keys(), ...left]); for (const p of this.free) p.wears = last.get(p.key) ?? this.dress(p); /* older files don't always say */ this.done(...TEAMS.keys()); return true;
     } catch (e) { console.warn(e); this.reset(); return false; }
   }
   alter(p, b, o) { const { a, look, fat, ...rest } = o, w = { ...b.look.w, lb: rest.lb ?? b.lb, type: rest.type ?? b.type, fat: fat ?? b.look.w.fat }; Object.assign(p, copy(rest)); p.a = { ...b.a, ...a }; p.look = { ...copy(b.look), ...copy(look || {}), w }; if (!p.look.who) delete p.look.who; check(p); p.look.b = body(p, b); touch(p); }

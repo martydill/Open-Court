@@ -10,24 +10,30 @@
 //
 // Situations. jumper: d metres to the hoop, con how well he is contested (0 to 1), mid his rating, back how far the stick points away
 // from the hoop (-1 to 1), post 1 if his back is to it, fond how much he likes to
-// make his own shot (-1 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
+// make his own shot (-1 to 1), run his speed toward the hoop and cross his speed across it, spot 1 if he isn't dribbling, one how much his shot is a
+// single motion (0 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
 // a forward or a center. change: near metres to a defender, speed, han his rating, sprint,
 // toward how far he is pushing to the side the ball is on already (-1 to 1), still 1 if he isn't pushing anywhere. pause: near, han.
 const far = d => d > 4.2 ? .08 : d > 2.6 ? .30 : .44;
+// A plain jump shot. rel the release, land and end; air is take-off, landing and the height of the jump in the clip.
+// two and one run the arms' clock against the legs' for a two-motion and a one-motion shot
+const SHOT = {
+  slot: 'jumper', clip: 'shot', rel: .636, land: .97, end: 1.22, air: [.40, .97, .34],
+  two: [[0, 0], [.22, .22], [.38, .42], [.54, .55], [.636, .636]], one: [[0, 0], [.20, .17], [.34, .255], [.46, .345], [.55, .46], [.60, .56], [.636, .636]]
+};
 export const MOVES = {
   // --------------------------------------------------------------- jump shots
-  // rel the release, land and end; air is take-off, landing and the height of the jump in the clip. two and one run the arms' clock
-  // against the legs' for a two-motion and a one-motion shot
-  jumper: {
-    slot: 'jumper', clip: 'shot', rel: .636, land: .97, end: 1.22, air: [.40, .97, .34], odds: 1,
-    two: [[0, 0], [.22, .22], [.38, .42], [.54, .55], [.636, .636]], one: [[0, 0], [.20, .17], [.34, .255], [.46, .345], [.55, .46], [.60, .56], [.636, .636]]
+  jumper: { ...SHOT, odds: 1 },
+  // How this one and the five after the hook look is drawn in jumpers.js; what they do is here, with the same fields as the fadeaway
+  onefoot: {
+    ...SHOT, end: 1.30, when: { d: [1.9, 6.4], mid: 78 }, ask: c => c.post && c.back > .5, odds: c => c.post ? .9 : c.con > .3 ? (c.con - .2) * 1.8 * (1 + .7 * (c.fond || 0)) : 0,
+    drift: [1.35, .28, 1.0], guard: .76, block: .50, aim: .89, say: n => `Off one leg, ${n}`
   },
   // Falling away from the hoop: the captured shot from the waist up, with the drift, the lean and the legs drawn on.
   // drift: [metres a second, seconds from and to]. lean: [time, radians forward]. legs: [time, thigh and knee on the shooting side, then the
   // other]. guard: how much of the contest counts. block: how easily it is blocked. aim: what it costs in accuracy
   fade: {
-    slot: 'jumper', clip: 'shot', rel: .636, land: .97, end: 1.30, air: [.40, .97, .34], when: { d: [1.9, 6.8], mid: 68 }, ask: c => c.back > .5, odds: c => (c.con > .3 ? (c.con - .15) * 1.6 : c.back > .4 ? .45 : .04) * (c.mid - 50) / 30 * (1 + .7 * (c.fond || 0)),
-    two: [[0, 0], [.22, .22], [.38, .42], [.54, .55], [.636, .636]], one: [[0, 0], [.20, .17], [.34, .255], [.46, .345], [.55, .46], [.60, .56], [.636, .636]],
+    ...SHOT, end: 1.30, when: { d: [1.9, 6.8], mid: 68 }, ask: c => c.back > .5, odds: c => (c.con > .3 ? (c.con - .15) * 1.6 : c.back > .4 ? .45 : .04) * (c.mid - 50) / 30 * (1 + .7 * (c.fond || 0)),
     drift: [1.55, .30, 1.0], lean: [[0, 0], [.20, .06], [.44, -.34], [.70, -.36], [.98, -.06], [1.2, 0]], legs: [[.36, 0, 0, 0, 0], [.60, .80, .95, .22, .16], [.76, .62, .70, .26, .20], [.94, .08, .10, .02, .06], [1.1, 0, 0, 0, 0]],
     guard: .80, block: .55, aim: .90, say: n => `Fadeaway by ${n}`
   },
@@ -37,6 +43,11 @@ export const MOVES = {
     lean: [[0, .10], [.30, .06], [.55, -.04], [1.0, 0]], legs: [[.34, 0, 0, 0, 0], [.56, .85, 1.25, .02, .06], [.72, .70, 1.0, .02, .06], [.94, .08, .12, 0, 0], [1.1, 0, 0, 0, 0]],
     touch: true, guard: .50, block: .40, say: n => `Hook shot by ${n}`
   },
+  leaner: { ...SHOT, end: 1.26, when: { d: [1.9, 5.8], con: .25, run: -.5, post: [0, 0] }, ask: c => c.back < -.5, odds: c => (c.con - .1) * 2 + (c.run > 1 ? 1 : 0), drift: [-.85, .32, .95], guard: .84, block: .85, aim: .93, say: n => `${n} leans in and scores` },
+  pullup: { ...SHOT, when: { run: 1.9, post: [0, 0] }, ask: c => c.run > 1.9 && c.run > c.cross, odds: 5, say: n => `Pull-up jumper by ${n}`, three: n => `Pull-up three, ${n}` },
+  drift: { ...SHOT, end: 1.26, when: { cross: 2.1, post: [0, 0] }, ask: c => c.cross > 2.1, odds: 3 },
+  over: { ...SHOT, when: { con: .35, post: [0, 0] }, ask: c => c.con > .5, odds: c => (c.con - .2) * 4, guard: .90, block: .75, aim: .96, say: n => `${n}, over the defender` },
+  quick: { ...SHOT, when: { d: 6.3, con: [0, .35], run: [-.8, .8], cross: [0, .8], spot: 1 }, ask: c => c.one > .5, odds: c => c.one * 2.4 },
   // --------------------------------------------------------------- on the way to the basket
   // start is how far into the clip he picks it up from d metres out. guard: how much of the contest counts. block: how easily it is
   // blocked, against others of its kind. knee: how high he drives it
