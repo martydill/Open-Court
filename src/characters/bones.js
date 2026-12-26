@@ -24,7 +24,7 @@ export function bones(p) {
     from, // whose part he has, and how much of it
     // in metres, at the place where each counts most, unless it says share
     jaw: n(.0050), angle: n(.0052), chin: { down: n(.0044), out: n(.0056), wide: n(.0042), cleft: r() < .16 ? .0005 + r() * .0009 : 0 },
-    cheek: { bone: n(.0046), up: n(.0025), full: n(.0040) + .0024 * fat }, under: .0014 * Math.max(0, fat),
+    cheek: { bone: n(.0046), up: n(.0025), full: Math.min(.0036, n(.0040) + .0024 * fat) }, under: .0014 * Math.max(0, fat),
     brow: { out: n(.0036), up: n(.0016), slope: n(.0050), temple: n(.0032) },
     nose: { wide: n(.18), root: n(.14), out: n(.0034), down: n(.0026), hump: n(.0022), up: n(.0016), bent: n(.0012) }, // wide, root: shares, at the nostrils and between the eyes
     eyes: { apart: n(.0013), deep: n(.0014), slant: n(.035) }, // slant: how much higher the outer corner is for each metre out

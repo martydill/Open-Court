@@ -11,9 +11,16 @@ const UNIT = { up: .054, low: .058, cran: .026, cheek: .031, jaw: .042, deep: .0
 export function skull(p) {
   let s = 89; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (s = s * 48271 % 2147483647) / 2147483647, n = () => clamp((r() + r() + r() + r() - 2) * 1.73, -2, 2); r(); r();
   let k = r() * ALL; const [face, [, ...way]] = Object.entries(SHAPES).find(([, l]) => (k -= l[0]) < 0) || Object.entries(SHAPES)[0], fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1), size = n() * .35, out = { face };
-  Object.keys(UNIT).forEach((m, i) => { out[m] = UNIT[m] * clamp(way[i] + n() * .72 + size + (m === 'cheek' || m === 'jaw' ? fat * .4 : 0), -2.3, m === 'jaw' ? 1.7 : 2.3); }); // a jaw much wider than that looks swollen
+  Object.keys(UNIT).forEach((m, i) => { out[m] = UNIT[m] * clamp(way[i] + n() * .72 + size + (m === 'cheek' || m === 'jaw' ? fat * .4 : 0), -2.3, 2.3); });
+  out.cheek = Math.min(out.cheek, out.cran + .040); // nor do cheekbones stand out far from a narrow skull
   // in metres: a crown that is domed or flat, one that is higher at the back, and a back of the head that sticks out or is flat
   return { ...out, dome: n() * .0026, rise: n() * .0026, back: n() * .0036 };
+}
+// Where a face is measured (the lowest and highest y, and the furthest back), the width in metres from which it is held back, and the most it can come to
+const WIDEST = { cheek: [1.840, 1.860, .03, .158, .166], jaw: [1.785, 1.810, -.02, .143, .153] };
+// The same skull, but with cheeks and jaw no wider than looks right. Some scans are broad already, and a broad shape on top of that looks swollen. P: his head before it is bent, rest: the shared one, which says where on the face a point is, at: which points to go by
+export function eased(k, P, rest, at) {
+  const out = { ...k }; for (const m in WIDEST) { const [low, high, back, from, most] = WIDEST[m]; let a = 9, b = -9; for (const v of at) { const x = P[v * 3], y = rest[v * 3 + 1]; if (y > low && y < high && rest[v * 3 + 2] > back) { a = Math.min(a, x); b = Math.max(b, x); } } const w = b - a, want = w * (1 + k[m]), room = most - from; if (want > from) out[m] = (from + room * (1 - Math.exp((from - want) / room))) / w - 1; } return out;
 }
 const soft = t => t > 0 ? t * t / (t + .010) : 0, bell = (d, r) => Math.exp(-(d / r) * (d / r)); // soft: grows from 0 without a corner
 function push(k, x, y, z, o) {
