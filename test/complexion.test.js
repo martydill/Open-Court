@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
-import { complexion, paint } from '../src/characters/complexion.js';
+import { complexion, paint, shaves } from '../src/characters/complexion.js';
 const men = TEAMS.flatMap(t => t.roster), key = p => JSON.stringify(complexion(p));
 
 test('no two players in the league have the same skin', () => { assert.equal(new Set(men.map(key)).size, men.length); });
@@ -11,7 +11,7 @@ test('a player keeps his skin when he changes club and number', () => { const p 
 
 test('every amount stays within what the shader expects', () => {
   for (const p of men) {
-    const s = complexion(p); for (const k of ['pores', 'uneven', 'brow', 'frown', 'eyes', 'smile', 'pits', 'bumps']) assert.ok(s[k] >= 0 && s[k] <= 1, `${p.name} ${k} ${s[k]}`);
+    const s = complexion(p); for (const k of ['pores', 'uneven', 'brow', 'frown', 'eyes', 'smile', 'pits', 'bumps', 'oil']) assert.ok(s[k] >= 0 && s[k] <= 1, `${p.name} ${k} ${s[k]}`);
     assert.ok(s.relief > .8 && s.relief < 1.2 && s.shine > .75 && s.shine < 1.25); assert.ok(Number.isInteger(s.rows) && s.rows >= 2 && s.rows <= 5); if (s.scar) assert.ok(s.scar.length === 4 && s.scar.every(Number.isFinite) && s.scar[3] > 0);
   }
 });
@@ -23,12 +23,12 @@ test('faces range from smooth to lined, and only some are marked', () => {
 
 test('beards and marks stay within what the shader expects, and a new shirt changes none', () => {
   for (const p of men) for (const pale of [true, false]) {
-    const d = paint(p, pale); assert.deepEqual(paint({ ...p, num: '99', key: 'L7' }, pale), d); assert.ok(d.beard.length === 4 && [...d.beard, d.thick, d.low, d.flush, d.freckles].every(v => v >= 0 && v <= 1), p.name); assert.ok(d.brows >= .6 && d.brows <= 1.4);
+    const d = paint(p, pale); assert.deepEqual(paint({ ...p, num: '99', key: 'L7' }, pale), d); assert.ok(d.beard.length === 4 && [...d.beard, d.thick, d.low, d.flush, d.freckles, d.rings, d.patchy].every(v => v >= 0 && v <= 1), p.name); assert.ok(Math.abs(d.lips) <= 1); assert.ok(d.brows >= .6 && d.brows <= 1.4);
     assert.ok(d.color.length === 3 && d.color.every(v => v >= 0 && v < 1)); assert.ok(d.moles.length <= 3); for (const [x, y, r] of d.moles) assert.ok(Math.abs(x) < .25 && y > .13 && y < .67 && r > .002 && r < .007);
   }
 });
 
 test('some are shaved, some have a beard, and a head that comes with one never gets a second', () => {
-  const kinds = {}, all = men.map(p => [p.look.head, paint(p, false)]); for (const [head, d] of all) { const k = d.beard.join(); kinds[k] = (kinds[k] || 0) + 1; if (['O5', 'a15', 'k15', 'k18'].includes(head)) assert.equal(k, '0,0,0,0', head); if (head === 'D1') assert.notEqual(k, '1,1,0,0'); }
+  const kinds = {}, all = men.map(p => [p.look.head, paint(p, false), shaves(p)]); for (const [head, d, off] of all) { const k = d.beard.join(); kinds[k] = (kinds[k] || 0) + 1; if (['O5', 'a15', 'k15', 'k18'].includes(head)) assert.equal(k, '0,0,0,0', head); if (head === 'D1' && !off) assert.notEqual(k, '1,1,0,0'); }
   assert.ok(Object.keys(kinds).length === 6, JSON.stringify(kinds)); assert.ok(kinds['0,0,0,0'] > men.length * .25 && kinds['0,0,0,0'] < men.length * .65, JSON.stringify(kinds)); assert.ok(new Set(all.map(([h, d]) => h + d.beard.join() + d.seed)).size === men.length);
 });

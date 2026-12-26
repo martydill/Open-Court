@@ -26,6 +26,15 @@ export function fillGaps(P, N, ix, [from, to], low = 1.6, high = 1.76, most = 8)
   return out;
 }
 
+// Across the forehead, above the eyebrows, the head's mesh is torn: two rows of points lie up to a millimetre apart, and light falls differently on either side. Puts each pair in one place, with one normal. Returns the pairs.
+export function knit(P, N, ix, [from, to]) {
+  const id = new Map(), of = v => { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!id.has(k)) id.set(k, []); const l = id.get(k); if (!l.includes(v)) l.push(v); return k; }, here = v => P[v * 3 + 2] > .085 && P[v * 3 + 1] > 1.89 && P[v * 3 + 1] < 1.91, E = new Map();
+  for (let i = from; i < to; i += 3) for (let q = 0; q < 3; q++) { const a = ix[i + q], b = ix[i + (q + 1) % 3]; if (here(a) && here(b)) { const k = [of(a), of(b)]; if (k[0] !== k[1]) { k.sort(); const j = k.join('|'); E.set(j, [(E.get(j)?.[0] || 0) + 1, k]); } } }
+  const rim = [...new Set([...E.values()].filter(e => e[0] === 1).flatMap(e => e[1]))], out = [], done = new Set(), far = (a, b) => Math.hypot(...[0, 1, 2].map(q => P[a * 3 + q] - P[b * 3 + q]));
+  for (const a of rim) { if (done.has(a)) continue; let best = null, m = .0011; for (const b of rim) { const l = b === a || done.has(b) ? 1 : far(id.get(a)[0], id.get(b)[0]); if (l < m) { m = l; best = b; } } if (!best) continue; done.add(a).add(best); const all = [...id.get(a), ...id.get(best)]; for (const F of [P, N]) for (let q = 0; q < 3; q++) { const v = (F[all[0] * 3 + q] + F[id.get(best)[0] * 3 + q]) / 2; for (const w of all) F[w * 3 + q] = v; } out.push(all); }
+  return out;
+}
+
 // write bone shares back as four bytes that add up to 255. W: a Map of bone to share. A fifth bone is let go gradually: were it just dropped, points side by side could drop different ones and part
 export function share(si, sw, v, W) { const A = [...W].sort((a, b) => b[1] - a[1]), less = A[4] ? A[4][1] : 0, L = A.slice(0, 4).map(([b, w]) => [b, w - less]).filter((q, i) => !i || q[1] > 0), sum = L.reduce((s, q) => s + q[1], 0) || 1; let left = 255; for (let i = 3; i >= 0; i--) { const w = i ? Math.round((L[i] ? L[i][1] : 0) / sum * 255) : left; si[v * 4 + i] = L[i] ? L[i][0] : L[0][0]; sw[v * 4 + i] = w; left -= w; } }
 
