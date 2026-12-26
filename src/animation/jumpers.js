@@ -9,16 +9,17 @@ import { curve } from './dunks.js';
    turn: [time, radians his body is turned with the shooting shoulder ahead]
    legs: [time, thigh forward and knee bent on the shooting side, then the same for the other]
    set:  [time, metres the ball is moved to the shooting side, up and forward]
+   point: how much his knees point at the hoop in the air, if not all the way. A bent leg goes back behind him then, and otherwise partly out to the side
    carry: how much of his run is left once he is in the air. hop: metres added to the jump
    end: how he follows through, below, if this shot has its own way
    sway: drawn for a drift to his free hand's side. The other way, the legs change places and he bends the other way */
 export const JUMPERS = {
   // Off the dribble: he sits back to stop himself, and the heel on the shooting side kicks up behind him with what is left of the run
-  pullup: { lean: [[0, .05], [.20, -.12], [.40, -.12], [.62, 0], [.94, .07], [1.18, 0]], turn: [[.10, 0], [.34, .14], [.70, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.20, .85, .10, .10], [.76, -.24, 1.0, .12, .12], [.92, -.04, .20, .05, .10], [1.04, 0, 0, 0, 0]], carry: .20 },
+  pullup: { lean: [[0, .05], [.20, -.12], [.40, -.12], [.62, 0], [.94, .07], [1.18, 0]], turn: [[.10, 0], [.34, .14], [.70, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.05, .22, .04, .06], [.76, -.06, .26, .05, .08], [.92, -.02, .08, .03, .05], [1.04, 0, 0, 0, 0]], carry: .20 },
   // Still moving across the floor when he goes up: he falls that way, and his legs come apart to balance him
-  drift: { sway: true, bend: [[.16, 0], [.40, -.16], [.62, -.26], [.76, -.26], [.94, -.09], [1.12, 0]], turn: [[.10, 0], [.36, .30], [.70, .34], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.60, -.34, .42, .42, .52], [.76, -.38, .50, .46, .50], [.93, -.08, .12, .12, .14], [1.05, 0, 0, 0, 0]], carry: .32, end: 'wide' },
+  drift: { sway: true, bend: [[.16, 0], [.40, -.16], [.62, -.26], [.76, -.26], [.94, -.09], [1.12, 0]], turn: [[.10, 0], [.36, .30], [.70, .34], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.60, -.26, .34, .32, .36], [.76, -.29, .40, .34, .36], [.93, -.07, .10, .10, .12], [1.05, 0, 0, 0, 0]], point: .5, carry: .32, end: 'wide' },
   // Into the man in front of him, chest first, with both legs left behind
-  leaner: { tip: [[.40, 0], [.60, .17], [.76, .17], [.96, 0]], lean: [[0, .06], [.30, .10], [.50, .27], [.68, .30], [.92, .10], [1.15, 0]], turn: [[.12, 0], [.40, .16], [.72, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.34, .62, -.24, .28], [.74, -.40, .78, -.30, .36], [.92, -.06, .14, -.04, .08], [1.04, 0, 0, 0, 0]], set: [[.30, 0, 0, 0], [.48, .02, .03, -.03], [.636, 0, .02, 0]] },
+  leaner: { tip: [[.40, 0], [.60, .17], [.76, .17], [.96, 0]], lean: [[0, .06], [.30, .10], [.50, .27], [.68, .30], [.92, .10], [1.15, 0]], turn: [[.12, 0], [.40, .16], [.72, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.24, .46, -.16, .22], [.74, -.28, .56, -.20, .28], [.92, -.05, .12, -.03, .06], [1.04, 0, 0, 0, 0]], set: [[.30, 0, 0, 0], [.48, .02, .03, -.03], [.636, 0, .02, 0]] },
   // Off one foot and away from the hoop, with the other knee up between him and his man
   onefoot: { tip: [[.38, 0], [.58, -.13], [.76, -.14], [.96, 0]], lean: [[0, 0], [.18, .05], [.42, -.24], [.68, -.30], [.94, -.06], [1.18, 0]], turn: [[.12, 0], [.40, .10], [.72, .08], [.98, 0]], legs: [[.28, 0, 0, 0, 0], [.42, .62, .85, 0, 0], [.56, 1.08, 1.30, .02, .04], [.72, 1.02, 1.22, .04, .08], [.90, .30, .42, .04, .08], [1.0, .03, .08, 0, 0], [1.1, 0, 0, 0, 0]] },
   // Over a hand in his face: straight up, and the ball goes back over the crown of his head before he lets it go
@@ -28,8 +29,8 @@ export const JUMPERS = {
 };
 // What a player's legs do in the air on a plain jump shot: thigh and knee on the shooting side, then the other
 export const KICKS = {
-  still: [.10, .10, .10, .10], tuck: [-.12, .62, -.12, .62], sweep: [.27, .14, .27, .14], split: [-.10, .50, .34, .22],
-  heels: [-.16, 1.12, -.12, .96], back: [-.02, .06, -.24, 1.05], knee: [.52, .82, .02, .10], long: [-.05, -.10, -.09, -.08]
+  still: [.05, .04, .05, .04], tuck: [-.10, .42, -.10, .42], sweep: [.22, .12, .22, .12], split: [-.10, .32, .24, .16],
+  heels: [-.12, .74, -.10, .62], back: [-.02, .04, -.16, .68], knee: [.36, .55, .02, .06], long: [-.05, -.10, -.09, -.08]
 };
 // How he follows through. guide: the free hand stays by the other and comes down slowly. wide: it opens out to the side at once. high: both arms stay
 // up until he lands. snap: the shooting hand comes straight down again
@@ -39,6 +40,15 @@ export const jumperOf = a => a.name === 'shot' && !a.ft && JUMPERS[a.kind] || nu
 export const endOf = a => (jumperOf(a) || a.f).end || a.f.end || 'guide';
 // how far his body is turned, in radians to his left: what he always does, unless this shot has its own
 export function turnOf(a) { const J = jumperOf(a), t = a.t - a.ph, g = a.hand ? 1 : -1; if (J && J.turn) return curve(J.turn, t, 1) * g * (J.sway && a.sway < 0 ? -.45 : 1); return (a.f.turn || 0) * sm(.06, .30, t) * (1 - sm(.74, 1.0, t)) * g; }
+/* The captured man swings his hips round to his free hand's side as he goes up, and lands almost side on. Real shooters stay close to square, so most of that is
+   taken out of his body again: [time, radians], against the way he turned. The ball isn't moved by it, so nothing about the shot changes, only how he stands behind it */
+const SQUARE = [[0, 0], [.14, -.10], [.26, -.02], [.38, .02], [.50, .07], [.60, .17], [.70, .28], [.80, .39], [.90, .46], [1.0, .54], [1.2, .66]], AHEAD = .6; // AHEAD: how much of his own turn shows
+export function stanceOf(a, t) { return turnOf(a) * AHEAD - curve(SQUARE, t, 1) * (a.hand ? 1 : -1); }
+/* The captured man also stays bent at the knees all the way up, and gets low before and after. In photographs the legs hang nearly straight.
+   HANG: [time, thigh and knee added to both legs in the air, how far the toes drop, all in radians]. TALL: [time, metres his hips ride above the captured ones while his feet are down] */
+export const HANG = [[.42, 0, 0, 0], [.52, -.05, -.32, .22], [.66, -.09, -.34, .50], [.80, -.08, -.38, .46], [.94, -.03, -.22, .06], [1.02, 0, 0, 0]];
+const TALL = [[0, 0], [.10, .03], [.20, .062], [.28, .062], [.38, 0], [.94, 0], [1.03, .055], [1.14, .05], [1.28, 0]];
+export const tallOf = t => curve(TALL, t, 1);
 // how far he bends to his left, in radians
 export function bendOf(a) { const J = jumperOf(a); return J && J.bend ? curve(J.bend, a.t - a.ph, 1) * (a.hand ? -1 : 1) * (J.sway && a.sway < 0 ? -1 : 1) : 0; }
 // how far his whole body is tipped forward

@@ -34,7 +34,7 @@ export const MOVES = {
   // other]. guard: how much of the contest counts. block: how easily it is blocked. aim: what it costs in accuracy
   fade: {
     ...SHOT, end: 1.30, when: { d: [1.9, 6.8], mid: 68 }, ask: c => c.back > .5, odds: c => (c.con > .3 ? (c.con - .15) * 1.6 : c.back > .4 ? .45 : .04) * (c.mid - 50) / 30 * (1 + .7 * (c.fond || 0)),
-    drift: [1.55, .30, 1.0], lean: [[0, 0], [.20, .06], [.44, -.34], [.70, -.36], [.98, -.06], [1.2, 0]], legs: [[.36, 0, 0, 0, 0], [.60, .80, .95, .22, .16], [.76, .62, .70, .26, .20], [.94, .08, .10, .02, .06], [1.1, 0, 0, 0, 0]],
+    drift: [1.55, .30, 1.0], lean: [[0, 0], [.20, .06], [.44, -.34], [.70, -.36], [.98, -.06], [1.2, 0]], legs: [[.36, 0, 0, 0, 0], [.60, .52, .66, .16, .14], [.76, .42, .50, .18, .16], [.94, .08, .10, .02, .06], [1.1, 0, 0, 0, 0]],
     guard: .80, block: .55, aim: .90, say: n => `Fadeaway by ${n}`
   },
   // Out of the post, side on to the hoop and over his head with one hand. touch: it is his finishing that counts, not his jump shot
