@@ -159,11 +159,11 @@ export class Rig {
     const v = at.map((x, k) => (x - o.at[k]) / dt), leap = !h.exact && !(h.soft < 30) && Math.hypot(...v.map((x, k) => (x - (o.fresh ? 0 : o.v[k])) * dt)) > (o.fresh ? .15 : h.on ? .12 : .08) * this.s; let { d, t } = o; t += dt; if (leap) { t = dt; d = [at.map((x, k) => o.p[k] - x), f.map((x, k) => o.f[k] - x), m.map((x, k) => o.n[k] - x)]; }
     if (h.exact) d = null; const k = d ? melt(h.on ? 24 : clamp(h.rate || 16, 9, 22), t) : 0, by = (x, j) => k > .004 ? x.map((y, l) => y + d[j][l] * k) : x, q = { at, v, p: by(at, 0), f: by(f, 1), n: by(m, 2), t, d: k > .004 ? d : null, fresh: leap }; all[i] = q; T[i] = k > .004 ? { ...h, p: place(q.p), f: back(q.f), n: back(q.n) } : h;
   }
-  // Thigh and knee added to the pose, the same for both legs or, with four numbers, his left and then his right; a fifth drops the toes of both. A leg swings and bends about its own
+  // Thigh and knee added to the pose, the same for both legs or, with four numbers, his left and then his right; a fifth drops the toes of both, and a sixth, 0 to 1, first turns each leg at the hip until its knee points the way he faces, or a bent one would kick out sideways. A leg swings and bends about its own
   // hinge, whichever way the clip has turned his hips: about any other line the shin folds out sideways.
   bendLegs(lg, w) {
     const C = this.L.C, G = this.G, m = this.tm, x = this.t0 || (this.t0 = V()); for (const q of ['L ', 'R ']) {
-      const four = lg.length > 2, o = four && q === 'R ' ? 2 : 0, f = lg[o] * w * (four ? 1 : q === 'L ' ? 1.08 : .92), k = lg[o + 1] * w * (four ? 1 : q === 'L ' ? .94 : 1.06); if (!f && !k) continue; const T = C[q + 'Thigh'] * 9, K = C[q + 'Calf'] * 9; x[0] = G[T]; x[1] = G[T + 3]; x[2] = G[T + 6];
+      const four = lg.length > 2, o = four && q === 'R ' ? 2 : 0, f = lg[o] * w * (four ? 1 : q === 'L ' ? 1.08 : .92), k = lg[o + 1] * w * (four ? 1 : q === 'L ' ? .94 : 1.06); if (!f && !k && !lg[5]) continue; const T = C[q + 'Thigh'] * 9, K = C[q + 'Calf'] * 9; if (lg[5]) this.aimLeg(q, lg[5] * w); x[0] = G[T]; x[1] = G[T + 3]; x[2] = G[T + 6];
       const col = (i, j) => [G[i + j], G[i + 3 + j], G[i + 6 + j]], y = col(K, 1), was = Math.atan2(dt3(y, col(T, 2)), dt3(y, col(T, 1))), kn = was + k > KNEE[1] ? Math.max(0, KNEE[1] - was) : was + k < KNEE[0] ? Math.min(0, KNEE[0] - was) : k;
       axm(x, -f, m); mm(m, 0, G, T, G, T); axm(x, kn - f, m); for (const b of ['Calf', 'Foot', 'Toe0']) mm(m, 0, G, C[q + b] * 9, G, C[q + b] * 9); if (lg[4]) { axm(x, lg[4] * w, m); for (const b of ['Foot', 'Toe0']) mm(m, 0, G, C[q + b] * 9, G, C[q + b] * 9); } } }
   // On his way to the floor, or on it: all of him tipped forward, his back arched and his legs as drawn. s.lie is { tip, arch, legs, air, nod }, see dives.js
@@ -172,6 +172,9 @@ export class Rig {
   }
   // Whatever is lowest of him, a knee, a toe or his chest, comes to lie on the floor, or L.air above it. The feet have to find their place again when he stands
   settle(L) { const { C, H } = this.L, P = this.P, S = this.s; let lo = 9; for (const [n, r] of LIES) lo = Math.min(lo, P[C[n] * 3 + 1] - r * S); for (const q of ['L', 'R']) lo = Math.min(lo, P[C[q + ' Toe0'] * 3 + 1] - H[q + ' Toe0'][1] * S, P[C[q + ' Foot'] * 3 + 1] - H[q + ' Foot'][1] * S * (1 - .5 * sm(.4, 1.2, L.tip))); for (let i = 0; i < this.L.n; i++) P[i * 3 + 1] += L.air - lo; this.ftOn = false; }
+  aimLeg(q, w) {
+    const C = this.L.C, G = this.G, T = C[q + 'Thigh'] * 9, x = [G[T], G[T + 3], G[T + 6]], u = [G[T + 1], G[T + 4], G[T + 7]], to = square([Math.cos(this.yaw), 0, -Math.sin(this.yaw)], u), a = Math.atan2(dt3(cr(x, to, [0, 0, 0]), u), dt3(x, to)), m = axm(u, clamp(a, -.8, .8) * w, M3()); for (const b of ['Thigh', 'Calf', 'Foot', 'Toe0']) mm(m, 0, G, C[q + b] * 9, G, C[q + b] * 9);
+  }
   // A thigh turns about its own length until the knee points the way the leg bends. Blends of clips and planted feet leave it looking elsewhere. No joint moves.
   hinge() {
     const C = this.L.C, G = this.G, P = this.P, u = this.lu0 || (this.lu0 = V()), v = this.lw0 || (this.lw0 = V()), x = this.t0 || (this.t0 = V()), h = this.t1 || (this.t1 = V()), m = this.tm; for (const q of ['L ', 'R ']) {

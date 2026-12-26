@@ -64,6 +64,10 @@ describe('as real shooters stand', () => {
   test('neither too low before it nor after it', () => { const l = look('jumper'), low = most(l, 0, .35, m => Math.max(...m.knees)); assert.ok(low > 50 && low < 68, `${low.toFixed(0)} degrees`); assert.ok(most(l, .98, 1.2, m => Math.max(...m.knees)) < 58); });
   test('legs nearly straight in the air', () => { for (const k of ['jumper', 'over', 'quick']) assert.ok(most(look(k), .62, .85, m => Math.max(...m.knees)) < 32, k); });
   test('and no heel kicked up high on a pull-up', () => { assert.ok(most(look('pullup'), .5, .9, m => Math.max(...m.knees)) < 65); });
+  test('a bent leg goes back behind him, not out to the side', () => {
+    const aside = (kind, o) => { let n = 0; for (const left of [false, true]) shoot(kind, { left, ...o }, (G, p, a) => { const t = a.t - a.ph, c = Math.cos(p.yaw), s = Math.sin(p.yaw); if (t < .6 || t > .85) return; for (const q of ['L', 'R']) { const e = unit(sub(at(p, q + ' Foot'), at(p, q + ' Calf'))); n = Math.max(n, Math.abs(Math.asin(c * e[0] - s * e[2])) * DEG); } }); return n; };
+    for (const k of ['jumper', 'fade', ...Object.keys(JUMPERS)]) assert.ok(aside(k) < (JUMPERS[k]?.point ? 22 : 12), `${k}: ${aside(k).toFixed(0)} degrees`); for (const kick in KICKS) assert.ok(aside('jumper', { form: { kick, amt: 1 } }) < 12, kick);
+  });
   test('his hips come down smoothly when he breaks a shot off', () => { const G = empty({}), p = put(G.p[0], 0, HOOP - 5); p.pl = { ...p.pl, form: PLAIN }; G.poss = 0; G.give(p, 'hold'); G.shooting.shoot(p); while (p.act.t < .24) G.step(DT); p.act = null; G.give(p, 'hold'); let y = at(p, 'Pelvis')[1]; for (let i = 0; i < 20; i++) { G.poseAll(DT); const n = at(p, 'Pelvis')[1]; assert.ok(Math.abs(n - y) < .02, `${((n - y) * 100).toFixed(1)} cm in a frame`); y = n; } });
 });
 

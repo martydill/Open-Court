@@ -9,6 +9,7 @@ import { curve } from './dunks.js';
    turn: [time, radians his body is turned with the shooting shoulder ahead]
    legs: [time, thigh forward and knee bent on the shooting side, then the same for the other]
    set:  [time, metres the ball is moved to the shooting side, up and forward]
+   point: how much his knees point at the hoop in the air, if not all the way. A bent leg goes back behind him then, and otherwise partly out to the side
    carry: how much of his run is left once he is in the air. hop: metres added to the jump
    end: how he follows through, below, if this shot has its own way
    sway: drawn for a drift to his free hand's side. The other way, the legs change places and he bends the other way */
@@ -16,7 +17,7 @@ export const JUMPERS = {
   // Off the dribble: he sits back to stop himself, and the heel on the shooting side kicks up behind him with what is left of the run
   pullup: { lean: [[0, .05], [.20, -.12], [.40, -.12], [.62, 0], [.94, .07], [1.18, 0]], turn: [[.10, 0], [.34, .14], [.70, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.14, .56, .06, .08], [.76, -.17, .66, .08, .10], [.92, -.04, .16, .04, .06], [1.04, 0, 0, 0, 0]], carry: .20 },
   // Still moving across the floor when he goes up: he falls that way, and his legs come apart to balance him
-  drift: { sway: true, bend: [[.16, 0], [.40, -.16], [.62, -.26], [.76, -.26], [.94, -.09], [1.12, 0]], turn: [[.10, 0], [.36, .30], [.70, .34], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.60, -.26, .34, .32, .36], [.76, -.29, .40, .34, .36], [.93, -.07, .10, .10, .12], [1.05, 0, 0, 0, 0]], carry: .32, end: 'wide' },
+  drift: { sway: true, bend: [[.16, 0], [.40, -.16], [.62, -.26], [.76, -.26], [.94, -.09], [1.12, 0]], turn: [[.10, 0], [.36, .30], [.70, .34], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.60, -.26, .34, .32, .36], [.76, -.29, .40, .34, .36], [.93, -.07, .10, .10, .12], [1.05, 0, 0, 0, 0]], point: .5, carry: .32, end: 'wide' },
   // Into the man in front of him, chest first, with both legs left behind
   leaner: { tip: [[.40, 0], [.60, .17], [.76, .17], [.96, 0]], lean: [[0, .06], [.30, .10], [.50, .27], [.68, .30], [.92, .10], [1.15, 0]], turn: [[.12, 0], [.40, .16], [.72, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.24, .46, -.16, .22], [.74, -.28, .56, -.20, .28], [.92, -.05, .12, -.03, .06], [1.04, 0, 0, 0, 0]], set: [[.30, 0, 0, 0], [.48, .02, .03, -.03], [.636, 0, .02, 0]] },
   // Off one foot and away from the hoop, with the other knee up between him and his man
