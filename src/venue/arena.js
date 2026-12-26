@@ -7,6 +7,7 @@ import { logo } from '../art/logos.js';
 import { canvas, ctex } from '../art/canvas.js';
 import { buildHoop } from './hoop.js';
 import { buildChairs } from './chairs.js';
+import { FLOOR, recede } from '../render/order.js';
 import { behindBench, buildCourtside } from './courtside.js';
 import { cutRows, edge, HX, HZ, seatAt } from './bowl.js';
 import { buildStairs, ushers } from './stairs.js';
@@ -27,7 +28,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   // ---- court
   const mid = ctex(centerArt(team, phone ? 768 : 1024)), art = ctex(courtArt(team, phone ? 1400 : 2048));
   const floorM = patchCourt(new THREE.MeshStandardMaterial({ map: tex.wood, roughness: 1, envMapIntensity: 1 }), Object.assign(U, { uWood: { value: tex.wood }, uLogo: { value: mid }, uArt: { value: art }, uTint: { value: new THREE.Vector3(...WOODS[team.court.wood]) }, uRimZ: { value: rimZ }, uZc: { value: zc } }));
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 42), floorM); floor.rotation.x = -Math.PI / 2; floor.position.z = zc; floor.receiveShadow = true; world.add(floor); out.floor = floor;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 42), floorM); floor.rotation.x = -Math.PI / 2; floor.position.z = zc; floor.receiveShadow = true; floor.renderOrder = FLOOR; world.add(floor); out.floor = floor;
 
   // ---- bowl: rounded-rectangle rings extruded into rows
   const hx = HX, hz = HZ;
@@ -109,7 +110,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const sbC = canvas(1024, 576, () => { }), sbT = ctex(sbC); out.per = 'GAME'; out.board = (h, v, clock) => { const g = sbC.getContext('2d'), f = FONT(team); g.fillStyle = '#05090c'; g.fillRect(0, 0, 1024, 576); const q = g.createLinearGradient(0, 0, 1024, 0); q.addColorStop(0, TEAL); q.addColorStop(1, away.court.paint); g.fillStyle = q; g.fillRect(0, 0, 1024, 116); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `62px ${f}`; g.fillText(A0.name.toUpperCase(), 512, 62, 940); logo(g, team, 150, 262, 210); logo(g, away, 874, 262, 210); g.font = '176px Anton, Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText(h, 352, 278, 190); g.fillText(v, 672, 278, 190); g.fillStyle = '#ffb347'; g.font = '104px Anton, Impact, sans-serif'; g.fillText(clock, 512, 478); g.fillStyle = '#c9d4da'; g.font = '58px Anton, Impact, sans-serif'; g.fillText(team.abbr, 150, 440); g.fillText(away.abbr, 874, 440); sbT.needsUpdate = true; };
   const sb = new THREE.Group(), sm = new THREE.MeshBasicMaterial({ map: sbT, color: new THREE.Color(1.5, 1.5, 1.5) }), dark = new THREE.MeshBasicMaterial({ color: 0x040506 }), bk = A0.board, scr = (w, h, r, y, t, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sm), g = new THREE.Group(); m.position.set(0, y, r); m.rotation.x = t; g.add(m); g.rotation.y = i * Math.PI / 2; sb.add(g); }, halo = (r, h, y, k, sc) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true), ledM(k, sc, high)); m.position.y = y; sb.add(m); };
   if (bk === 'wide') { for (const i of [0, 2]) scr(10.5, 4.4, 2.1, .2, .10, i); for (const i of [1, 3]) scr(4.0, 2.25, 5.2, 0, .10, i); sb.add(new THREE.Mesh(new THREE.BoxGeometry(10.2, 4.6, 3.9), dark)); halo(5.9, .5, 2.9, 1.6, 1); } else if (bk === 'drum') { for (let i = 0; i < 4; i++) { const g = new THREE.CylinderGeometry(4.3, 3.9, 3.5, 20, 1, true, -Math.PI / 4 + .06, Math.PI / 2 - .12), m = new THREE.Mesh(g, sm); m.rotation.y = i * Math.PI / 2; sb.add(m); } sb.add(new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.8, 3.9, 40), dark)); halo(4.6, .6, 2.3, 1.7, 1); halo(4.1, .5, -2.1, 1.5, 1); } else if (bk === 'ring') { for (let i = 0; i < 4; i++) scr(4.8, 2.7, 2.42, -.2, .14, i); sb.add(new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.2, 4.6), dark)); halo(6.6, 1.0, 1.9, 1.8, 2); halo(7.4, .35, 3.1, 1.4, 1); } else { for (let i = 0; i < 4; i++) scr(6.6, 3.7, 3.32, 0, .12, i); halo(4.6, .7, 2.5, 1.6, 1); sb.add(new THREE.Mesh(new THREE.BoxGeometry(6.4, 5.2, 6.4), dark)); }
-  sb.position.set(0, 11.6, zc); scene.add(sb); out.sb = sb;
+  sb.position.set(0, 11.6, zc); scene.add(sb); out.sb = sb; recede(scene);
 
   // ---- hoop
   const { hoop, clock } = buildHoop(team, rimZ, TEAL, ORG); world.add(hoop); out.clock = clock;
