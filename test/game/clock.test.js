@@ -21,7 +21,16 @@ describe('shot clock', () => {
     const G = held(); G.sc = DT / 2; G.step(DT); assert.equal(G.phase, 'dead'); assert.equal(G.msg.txt, 'Shot clock violation'); assert.ok(names(G).includes('whistle'));
     until(G, G => G.phase === 'inb', 3); assert.equal(G.poss, 1); assert.equal(G.sc, 24);
   });
-  test('a shot already going up beats it', () => { const G = held(); G.ball.st = 'act'; G.p[0].act = { name: 'shot', ...G.shooting.formOf(G.p[0]), t: .1, rate: 1, rel: .636, yaw: 0, x: 0, z: 0, mv: [0, 0], sp: 0, let: .576 }; G.sc = DT / 2; G.step(DT); assert.equal(G.phase, 'live'); });
+  // p[0] goes up `d` metres out with this much on the shot clock, and every shot he lets go would drop
+  const goUp = (left, d = 5) => { const G = held(), p = put(G.p[0], 0, HOOP - d); p.yaw = 0; G.shooting.aim = () => ({ make: true, x: 0, z: 0 }); G.shooting.shoot(p); G.ev.length = 0; G.sc = left; return G; };
+  test('a shot that has left the hand beats it', () => { const G = goUp(.8); until(G, () => G.phase !== 'live', 3); assert.equal(G.phase, 'made'); assert.deepEqual(G.score, [2, 0]); });
+  test('one still in the hand doesn’t, though he had gone up: the whistle goes as he lets go', () => {
+    for (const [d, name] of [[5, 'shot'], [8, 'shot'], [1.6, 'layup']]) {
+      const G = goUp(.2, d), p = G.p[0]; assert.equal(p.act.name, name); until(G, () => G.ball.st === 'free', 2); assert.equal(G.phase, 'dead'); assert.ok(p.act, 'he comes down as usual'); assert.equal(G.msg.txt, 'Shot clock violation'); assert.equal(events(G, 'whistle').length, 1);
+      until(G, () => G.phase === 'inb', 4); assert.deepEqual(G.score, [0, 0]); assert.equal(p.st.fga + p.st.pts, 0); assert.equal(G.chart.list.length, 0); assert.equal(G.heat.of(p), 0); assert.equal(G.poss, 1); assert.equal(G.sc, 24); assert.equal(events(G, 'score').length, 0);
+    }
+  });
+  test('when both clocks run out together the horn decides', () => { const G = goUp(.2); G.clock = G.after + .2; until(G, () => G.ball.st === 'free', 2); assert.equal(G.phase, 'live'); assert.equal(G.msg.txt, `Too late, ${G.p[0].name}`); until(G, () => G.per === 2, 6); assert.deepEqual(G.score, [0, 0]); });
   test('the team that keeps the ball after a stoppage has at least 14', () => {
     const G = held(); G.sc = 3; G.dead('Foul', 0); assert.equal(G.next.sc, 14); G.sc = 20; G.dead('Foul', 0); assert.equal(G.next.sc, 20); G.dead('Out of bounds', 1); assert.equal(G.next.sc, 24);
   });
