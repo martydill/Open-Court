@@ -21,7 +21,7 @@ describe('on the floor', () => {
   for (const k of Object.keys(DIVES)) test(`${k}: flat on the floor, then up again`, () => {
     let low = 9, last = 0; everybody('dive-' + k, (t, p) => { const a = p.act, y = at(p, 'Pelvis')[1]; if (a && a.name === 'dive' && a.t > .5 && a.t < LIE) { low = Math.min(low, y); assert.ok(y < .55, `hips at ${y.toFixed(2)}`); assert.ok(at(p, 'Head')[1] < .75); } last = y; }); assert.ok(low < .4, `${low.toFixed(2)}`); assert.ok(last > .8, `${last.toFixed(2)}`);
   });
-  test('he doesn\'t jump from one place to another', () => { for (const k of Object.keys(DIVES)) { let was = null, tag0 = ''; everybody('dive-' + k, (t, p, tag) => { const h = at(p, 'Pelvis'), who = tag.split(', at')[0]; if (who === tag0 && was) assert.ok(Math.hypot(...sub(h, was)) < .16, `${tag}: ${Math.hypot(...sub(h, was)).toFixed(2)} m`); was = h; tag0 = who; }); } });
+  test('he doesn\'t jump from one place to another', () => { for (const k of Object.keys(DIVES)) { let was = null, tag0 = ''; everybody('dive-' + k, (t, p, tag) => { const h = at(p, 'Pelvis'), who = tag.split(', at')[0]; if (who === tag0 && was) assert.ok(Math.hypot(...sub(h, was)) < .135, `${tag}: ${Math.hypot(...sub(h, was)).toFixed(2)} m`); was = h; tag0 = who; }); } });
   test('his hands are on the ball while he has it', () => { let n = 0; everybody('dive-pass', (t, p, tag) => { const b = t.G.ball; if (!t.G.scramble.down(p) || p.act.held < .3) return; n++; for (const q of ['L Hand', 'R Hand']) { const d = Math.hypot(...sub(at(p, q), [b.x, b.y, b.z])); assert.ok(d < .24, `${tag}: ${q} ${d.toFixed(2)} m from it`); } }); assert.ok(n > 60); });
 });
 describe('a held ball', () => {

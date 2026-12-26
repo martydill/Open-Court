@@ -8,7 +8,7 @@ import { DIVES, LIE, MEET, UP, chooseDive } from '../../src/animation/dives.js';
 // the ball lies still at the middle of the floor and everybody else is far away
 function spill(o = {}) { const G = empty(o); G.phase = 'live'; Object.assign(G.ball, { x: 0, y: CT.B, z: 0 }); return G; }
 // p has it, standing with it or dribbling
-function has(G, p, st = 'hold') { G.poss = p.team; G.give(p, st); G.ev.length = 0; return p; }
+function has(G, p, st = 'hold') { G.poss = p.team; G.turnovers.clear(); G.give(p, st); G.ev.length = 0; return p; }
 // p dives and comes up with it
 function lying(o = {}) { const G = spill(o), p = put(G.p[0], 0, -1.9); G.poss = 0; G.rnd = () => .1; if (o.user) G.ctrl = p; assert.ok(G.scramble.dive(p)); until(G, () => p.act.got, 1); return { G, p }; }
 const tie = (o = {}) => { const G = spill(o), a = put(G.p[0], -.5, 0), c = put(G.p[5], .5, 0); has(G, a); G.scramble.grab(c, a); return { G, a, c }; };
@@ -50,14 +50,14 @@ describe('on the floor with the ball', () => {
 });
 
 describe('a held ball', () => {
-  test('is nobody\'s until the whistle', () => { const { G, a, c } = tie(); assert.ok(!G.ball.own); assert.ok(names(G).includes('grab')); for (const p of [a, c]) assert.equal(p.act.name, 'tie'); for (let i = 0; i < 30; i++) { G.step(DT); assert.ok(!G.ball.own); assert.equal(G.phase, 'live'); } until(G, () => G.phase === 'dead', 1); assert.equal(events(G, 'held').length, 1); assert.match(G.msg.txt, /^Held ball/); });
+  test('is nobody\'s until the whistle', () => { const { G, a, c } = tie(); assert.ok(!G.ball.own); assert.ok(names(G).includes('grab')); for (const p of [a, c]) assert.equal(p.act.name, 'tie'); for (let i = 0; i < 30; i++) { G.step(DT); assert.ok(!G.ball.own); assert.equal(G.phase, 'live'); } until(G, () => G.phase === 'dead', 1); assert.equal(events(G, 'held').length, 1); assert.match(G.msg.txt, /^Held ball/); assert.deepEqual(G.log.list.map(l => l.txt), [`Held ball, ${a.name} and ${c.name}`]); });
   test('then the two of them jump for it at the nearest circle', () => {
     for (const [z, at] of [[1, 0], [9, 1], [-11, -1]]) { const { G, a, c } = tie(); for (const p of [a, c]) p.z += z; Object.assign(G.ball, { z }); G.scramble.tie.z += z; G.scramble.tie.men.forEach(p => { p.act.z += z; }); until(G, () => G.phase === 'tip', 6); const J = G.jumpBall.cur; assert.deepEqual(ids(J.men), ids([a, c])); assert.equal(Math.sign(J.z), at); assert.equal(G.ball.z, J.z); for (const p of [a, c]) assert.ok(dist(p, J) < .5); for (const p of G.p) if (!J.men.includes(p)) { assert.ok(dist(p, J) > 1.9); assert.ok(Math.abs(p.z) < CT.Z && Math.abs(p.x) < CT.X); } }
   });
   // t: who wins the jump
   const jump = t => { const x = tie(), { G, a, c } = x; G.sc = 11; G.first = 1; until(G, () => G.phase === 'tip', 6); x.left = G.sc; (t ? c : a).s = 1.2; (t ? a : c).s = .9; until(G, () => G.phase !== 'tip', 5); return x; };
   test('the side that had it keeps its shot clock if it wins the jump', () => { const { G, a, left } = jump(0); assert.equal(left, 11); assert.equal(events(G, 'tip')[0].by, a.id); assert.equal(G.poss, 0); assert.ok(Math.abs(G.sc - left) < .1); assert.match(G.msg.txt, /wins the jump/); until(G, () => G.ball.own, 3); if (G.ball.own.team === 0) assert.equal(a.st.tov, 0); });
-  test('and loses the ball if it doesn\'t: a new shot clock, and a turnover for whoever had it', () => { const { G, a } = jump(1); assert.equal(G.poss, 1); assert.ok(G.sc > 23.5); until(G, () => G.ball.own, 3); if (G.ball.own.team === 1) assert.equal(a.st.tov, 1); });
+  test('and loses the ball if it doesn\'t: a new shot clock, and a turnover for whoever had it', () => { const { G, a, c } = jump(1); assert.equal(G.poss, 1); assert.ok(G.sc > 23.5); until(G, () => G.ball.own, 3); if (G.ball.own.team === 1) assert.equal(a.st.tov, 1); assert.deepEqual(G.log.list.map(l => l.kind || l.txt).slice(0, 2), ['held', `${c.name} wins the jump`]); assert.ok(!G.log.list.some(l => l.kind === 'loose')); });
   test('it doesn\'t change who starts the next quarter', () => { for (const t of [0, 1]) assert.equal(jump(t).G.first, 1); });
   test('neither of them is taken off before the jump, however tired he is', () => { const { G, a, c } = tie(), who = [a.pl.key, c.pl.key]; for (const p of G.p) p.en = p.cap = .02; G.bench.played = 1e3; until(G, () => G.phase === 'tip', 6); assert.deepEqual(G.jumpBall.cur.men.map(p => p.pl.key), who); });
   test('a man stripped with the ball in his hands often holds on', () => { const G = spill(), h = has(G, put(G.p[0], 0, 0)), d = put(G.p[5], 0, .8); G.rnd = rolls([.3]); G.defense.strip(d, h); assert.ok(G.scramble.tie); assert.equal(d.st.stl, 0); });
@@ -67,7 +67,7 @@ describe('a held ball', () => {
 describe('a ball poked away', () => {
   const poked = () => { const G = spill(), h = has(G, put(G.p[0], 0, 0), 'drib'), d = put(G.p[5], 0, .9); G.rnd = rolls([.1]); assert.ok(G.scramble.poke(d, h)); return { G, h, d }; };
   test('is loose, and no steal yet', () => { const { G, d } = poked(); assert.ok(!G.ball.own); assert.equal(G.ball.st, 'free'); assert.equal(d.st.stl, 0); assert.ok(names(G).includes('poke')); });
-  test('is a steal and a turnover once the other side has it', () => { const { G, h, d } = poked(); G.give(G.p[6], 'hold'); assert.equal(d.st.stl, 1); assert.equal(h.st.tov, 1); assert.deepEqual(events(G, 'steal').map(e => e.by), [d.id]); G.give(G.p[7], 'hold'); assert.equal(d.st.stl, 1, 'only once'); });
+  test('is a steal and a turnover once the other side has it', () => { const { G, h, d } = poked(); G.give(G.p[6], 'hold'); assert.equal(d.st.stl, 1); assert.equal(h.st.tov, 1); assert.deepEqual(events(G, 'steal').map(e => e.by), [d.id]); G.give(G.p[7], 'hold'); assert.equal(d.st.stl, 1, 'only once'); assert.deepEqual(G.log.list.map(l => l.txt), [`${d.name} steals the ball from ${h.name}`]); });
   test('is nothing at all if they get it back', () => { const { G, h, d } = poked(); G.give(G.p[1], 'hold'); assert.equal(d.st.stl, 0); assert.equal(h.st.tov, 0); });
 });
 
@@ -76,12 +76,16 @@ describe('a loose-ball foul', () => {
   const crowd = (o = {}) => { const G = spill(o); return { G, e: put(G.p[5], 0, 1.2, { vz: -4 }), p: put(G.p[0], 0, .5) }; };
   test('is on whoever ran into the other, and that one\'s side gets the ball', () => { const { G, e, p } = crowd(); push(G, e, p); assert.equal(pf(G, e), 1); assert.equal(pf(G, p), 0); assert.equal(G.fouls.count(1), 1); assert.equal(G.phase, 'dead'); assert.equal(G.next.t, 0); assert.match(G.msg.txt, /^Loose-ball foul on/); });
   test('counts towards the bonus, and is worth two shots in it', () => { const { G, e, p } = crowd(); for (let i = 0; i < 4; i++) G.fouls.charge(G.p[6]); G.misconduct.argue = () => {}; push(G, e, p); assert.match(G.msg.txt, /Two shots/); until(G, () => G.phase === 'ft', 6); assert.ok(G.freeThrows.cur.p === p); });
-  test('can be on the side that had the ball last', () => { const { G, e, p } = crowd(); has(G, e); Object.assign(G.ball, { own: null, st: 'free', x: 0, z: 0 }); push(G, e, p); assert.equal(G.next.t, 0); assert.equal(e.st.tov, 1); assert.equal(pf(G, e), 1); });
+  test('can be on the side that had the ball last', () => { const { G, e, p } = crowd(); has(G, e); Object.assign(G.ball, { own: null, st: 'free', x: 0, z: 0 }); push(G, e, p); assert.equal(G.next.t, 0); assert.equal(e.st.tov, 1); assert.equal(pf(G, e), 1); assert.deepEqual(G.log.list.map(l => l.txt), [`${e.name} fouls ${p.name} going for a loose ball (1st foul)`]); });
   test('not between teammates, away from the ball, or when nobody is after it', () => { const a = crowd(); push(a.G, put(a.G.p[1], 0, 1.2, { vz: -4 }), a.p); assert.equal(a.G.phase, 'live'); const c = crowd(); c.G.ball.x = 6; push(c.G, c.e, c.p); assert.equal(c.G.phase, 'live'); const d = crowd(); has(d.G, put(d.G.p[1], 0, 0)); push(d.G, d.e, d.p); assert.equal(d.G.phase, 'live'); });
   test('nor on a man who already has his hands on the ball when he lands on somebody', () => { const { G, e, p } = crowd(); put(e, 0, 1.9); G.scramble.dive(e); e.act.touched = true; push(G, e, p); assert.equal(G.phase, 'live'); });
 });
 
-test('all of it comes up in real games, and none of it gets stuck', () => {
-  const n = {}; for (let seed = 1; seed <= 4; seed++) { const G = game({ seed, len: 200 }); let still = 0; for (let i = 0; i < 120 * 60 && !G.over; i++) { G.step(DT); for (const e of G.ev) n[e.n] = (n[e.n] || 0) + 1; G.ev.length = 0; still = G.scramble.tie || G.p.some(p => G.scramble.diving(p)) ? still + DT : 0; assert.ok(still < 6, `seed ${seed}: down for ${still.toFixed(1)} s at ${G.t.toFixed(1)}`); } }
-  assert.ok(n.poke > 2 && n.dive > 0, JSON.stringify(n));
+test('with the ball knocked loose again and again all of it comes up, and none of it gets stuck', () => {
+  const n = {}; for (let seed = 1; seed <= 2; seed++) {
+    const G = game({ seed, len: 240 }); let still = 0, next = 2; for (let i = 0; i < 100 * 60 && !G.over; i++) {
+      G.step(DT); for (const e of G.ev) n[e.n] = (n[e.n] || 0) + 1; G.ev.length = 0; const b = G.ball, h = b.own; if (G.phase === 'live' && b.st === 'drib' && (next -= DT) < 0) { next = 1.5; const d = G.team(1 - h.team).reduce((a, p) => dist(p, h) < dist(a, h) ? p : a); G.scramble.free(d, i, 3, 1, h); }
+      still = G.scramble.tie || G.p.some(p => G.scramble.diving(p)) ? still + DT : 0; assert.ok(still < 8, `seed ${seed}: down for ${still.toFixed(1)} s at ${G.t.toFixed(1)}`); for (const p of G.p) assert.ok(Number.isFinite(p.x + p.z + p.yaw), p.name);
+    } const line = Object.values(G.bench.box).reduce((a, l) => a + l.stl, 0); assert.equal(G.log.list.filter(l => l.kind === 'steal').length, line, 'every steal is in the play-by-play');
+  } assert.ok(n.dive > 3 && n.steal > 3 && n.grab > 0, JSON.stringify(n));
 });

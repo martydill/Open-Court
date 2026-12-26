@@ -1,12 +1,11 @@
 // Shot charts. One game is drawn shot by shot; a season by area, colored by how it compares with the league.
-import { AREAS, FIRST3, CLOSE, ARC, SIDE, CORNER, ELBOW, TOP, tally } from '../game/areas.js';
+import { AREAS, FIRST3, CLOSE, ARC, SIDE, CORNER, ELBOW, TOP, tally, feet } from '../game/areas.js';
 import { CT, LANE } from '../game/court.js';
 import { h, fill, seg, select, pc } from '../office/parts.js';
 // --------------------------------------------------------------- the court. The hoop is at the top, and everything is in metres from it, as in areas.js
 const n = v => +v.toFixed(2), BASE = CT.HZ - CT.Z, X = CT.X, END = 9.3, ray = (a, r) => [n(Math.sin(a) * r), n(Math.cos(a) * r)];
 const LINES = `<path class="ct" d="M${-X} ${END}V${n(BASE)}H${X}V${END}M${-LANE.x} ${n(BASE)}V${LANE.o}H${LANE.x}V${n(BASE)}M-1.8 ${LANE.o}A1.8 1.8 0 0 0 1.8 ${LANE.o}M${-SIDE} ${n(BASE)}V${CORNER}A${ARC} ${ARC} 0 0 0 ${SIDE} ${CORNER}V${n(BASE)}M-1.22 -.4V0A1.22 1.22 0 0 0 1.22 0V-.4M-.9 -.4H.9"/><circle class="ct" cy="0" r=".25"/>`;
 const court = (body, label) => `<svg viewBox="${-X - .1} ${n(BASE - .1)} ${X * 2 + .2} ${n(END - BASE + .1)}" role="img" aria-label="${label}">${body}</svg>`;
-export const feet = s => Math.round(Math.hypot(s.x, s.o) * 3.281);
 const missed = s => `<path class="miss" d="M${n(s.x - .15)} ${n(s.o - .15)}l.3 .3m0 -.3l-.3 .3"><title>${told(s, 'missed')}</title></path>`, made = s => `<circle class="made" cx="${n(s.x)}" cy="${n(s.o)}" r=".2"><title>${told(s, 'made')}</title></circle>`, told = (s, how) => `${s.name ? `${s.name}, ` : ''}${s.pts === 3 ? 'three-pointer ' : ''}from ${s.ft} ft, ${how}`;
 // every shot: [{ x, o, pts, made, name }]. Those from beyond the edge of the drawing are put on it. The misses are on top, where a cross still shows on a dot
 export function drawShots(shots) { const l = shots.map(s => ({ ...s, ft: feet(s), x: Math.max(-X + .2, Math.min(X - .2, s.x)), o: Math.max(BASE + .2, Math.min(END - .25, s.o)) })), all = l.length, inn = l.filter(s => s.made); return court(LINES + inn.map(made).join('') + l.filter(s => !s.made).map(missed).join(''), `${inn.length} of ${all} shots made`); }
@@ -29,7 +28,7 @@ const picture = svg => { const e = h('div', { class: 'court1' }); e.innerHTML = 
 // The same as numbers, next to the league's (lg), or without it how large a part of the shots came from there
 export function areaTable(z, lg = null) {
   const total = z.reduce((a, v, i) => a + (i % 2 ? v : 0), 0), cells = (m, a, M, A) => [`${m}-${a}`, a ? pc(m / a) : '-', lg ? A ? pc(M / A) : '-' : total ? whole(a / total) : '-'].map(x => h('td', null, x)), part = (from, to, of) => { let m = 0, a = 0; for (let i = from; i < to; i++) { m += of[i * 2]; a += of[i * 2 + 1]; } return [m, a]; }, sum = (name, from, to) => h('tr', { class: 'sum' }, h('th', null, name), cells(...part(from, to, z), ...(lg ? part(from, to, lg) : [])));
-  return h('div', { class: 'tbl' }, h('table', { class: 'stat', 'aria-label': 'Shooting by area' }, h('thead', null, h('tr', null, h('th', null, 'Area'), ['Made', '%', lg ? 'League' : 'Share'].map(x => h('td', null, x)))), h('tbody', null, AREAS.map((name, i) => z[i * 2 + 1] || lg ? h('tr', null, h('th', null, name), cells(z[i * 2], z[i * 2 + 1], ...(lg ? [lg[i * 2], lg[i * 2 + 1]] : []))) : null), sum('Twos', 0, FIRST3), sum('Threes', FIRST3, AREAS.length))));
+  return h('div', { class: 'tbl' }, h('table', { class: 'stat', 'aria-label': 'Shooting by area' }, h('thead', null, h('tr', null, h('th', null, 'Area'), ['Made', '%', lg ? 'League' : 'Share'].map(x => h('td', { role: 'columnheader' }, x)))), h('tbody', null, AREAS.map((name, i) => z[i * 2 + 1] || lg ? h('tr', null, h('th', null, name), cells(z[i * 2], z[i * 2 + 1], ...(lg ? [lg[i * 2], lg[i * 2 + 1]] : []))) : null), sum('Twos', 0, FIRST3), sum('Threes', FIRST3, AREAS.length))));
 }
 // --------------------------------------------------------------- one game
 // sides: [{ name, men: [{ id, name }], shots: [{ id, x, o, pts, made }] }]. at: what is chosen, { side, man }, kept from one time to the next

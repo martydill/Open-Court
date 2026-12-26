@@ -15,7 +15,7 @@ export class Misconduct {
   }
   // it goes against him; returns what the referee says about it, up to the shots
   flagrant(e, grade) {
-    const { G } = this, n = this.flagrants[e.key] = (this.flagrants[e.key] || 0) + 1, off = grade > 1 || n > 1; G.emit('flagrant', { i: e.id }); if (off) this.eject(e); return off ? `Flagrant foul, ${e.name} is ejected` : `Flagrant foul on ${e.name}`;
+    const { G } = this, n = this.flagrants[e.key] = (this.flagrants[e.key] || 0) + 1, off = grade > 1 || n > 1; G.log.write(e.team, `Flagrant foul on ${e.name}`); G.emit('flagrant', { i: e.id }); if (off) this.eject(e); return off ? `Flagrant foul, ${e.name} is ejected` : `Flagrant foul on ${e.name}`;
   }
   // the side that was hit keeps the ball, and throws it in level with the free-throw line. sc: what was on the shot clock
   keep(t, x, sc) { const { G } = this; return { t, s: { k: 'side', x: (x < 0 ? -1 : 1) * (CT.X + .6), z: G.hoop(t) - G.dir(t) * LANE.o }, sc: Math.max(sc, 14) }; }
@@ -23,7 +23,7 @@ export class Misconduct {
   // One shot for the best shooter on the other side, then whatever would have happened next. own: it is the man's own doing, and two of those are enough
   technical(e, txt, own = true) {
     const { G } = this, then = this.after(), n = own ? this.techs[e.key] = (this.techs[e.key] || 0) + 1 : 0, off = n > 1, p = G.team(1 - e.team).filter(q => !G.bench.out.has(q.key)).reduce((a, q) => !a || q.a.ft > a.a.ft ? q : a, null) || G.team(1 - e.team)[0];
-    this.gripe = null; G.emit('technical', { i: e.id, own }); if (off) this.eject(e); G.fouls.toLine(p, 1, off ? `Second technical, ${e.name} is ejected` : txt, then); G.emit('whistle');
+    this.gripe = null; G.log.write(e.team, own ? txt : `Defensive 3 seconds on ${e.name}`); G.emit('technical', { i: e.id, own }); if (off) this.eject(e); G.fouls.toLine(p, 1, off ? `Second technical, ${e.name} is ejected` : txt, then); G.emit('whistle');
   }
   // how the game would have gone on
   after() {
@@ -45,5 +45,5 @@ export class Misconduct {
   quiet() { const { G } = this; return G.phase === 'dead' && !!G.next && !G.next.tip && !G.brk && G.coaching.now == null; }
   step() { const { G, gripe: g } = this; if (!g || G.t < g.at) return; this.gripe = null; if (this.quiet() && g.e.key === g.key) this.technical(g.e, `Technical foul on ${g.e.name} for arguing`); }
   // --------------------------------------------------------------- sent off
-  eject(e) { const { G } = this; if (G.bench.out.has(e.key)) return; G.bench.out.add(e.key); G.emit('eject', { i: e.id, name: e.name }); }
+  eject(e) { const { G } = this; if (G.bench.out.has(e.key)) return; G.bench.out.add(e.key); G.log.write(e.team, `${e.name} is ejected`); G.emit('eject', { i: e.id, name: e.name }); }
 }

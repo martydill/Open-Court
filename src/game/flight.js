@@ -30,8 +30,8 @@ export class Flight {
   // he lies on the floor with it, in front of him
   grounded(b, p) { const { scramble: S } = this.G, k = S.ground(p); if (!k) return; const [x, z] = S.hands(p); b.x = mix(b.x, x, k); b.y = mix(b.y, CT.B + .02, k); b.z = mix(b.z, z, k); }
   held(b, p, at) {
-    const a = p.act, A = p.A, B = A.bp, k = a && a.name === 'pass' ? sm(0, .07, a.t) : 0; if (k) { const q = this.G.throws.path(p, a); at(mix(B[0], q[0], k), mix(B[1] * p.s, q[1], k), mix(B[2], q[2], k)); return; }
-    const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y); b.x = p.x + (A.ox || 0) + c * B[0] + s * B[2]; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * B[2]; if (!a) { this.G.throws.bring(p, b, at); this.G.arms.bring(p, b, at); }
+    const a = p.act, A = p.A, B = A.bp, k = a && a.name === 'pass' ? sm(0, .11, a.t) : 0; if (k) { const q = this.G.throws.path(p, a); at(mix(B[0], q[0], k), mix(B[1] * p.s, q[1], k), mix(B[2], q[2], k)); return; }
+    const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), z = B[2] + Math.max(0, .32 - B[2]) * sm(1.25, 1.45, B[1]) * (1 - sm(1.75, 1.95, B[1])); /* on its way up over his head it passes in front of his face and shoulders */ b.x = p.x + (A.ox || 0) + c * B[0] + s * z; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * z; if (!a) { this.G.throws.bring(p, b, at); this.G.arms.bring(p, b, at); }
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
   inAction(b, p, dt, at) {
@@ -52,8 +52,8 @@ export class Flight {
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {
       if (e.team === q.from.team || q.tried.has(e.id) || e.act || e.stun > 0) continue; const d = hyp(e.x - b.x, e.z - b.z); if (d >= .62 || b.y >= 2.15 || q.t <= .05) continue;
-      q.tried.add(e.id); const r = G.rnd(), c = .23 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : q.safe ?? 1) * (q.from.has.threader ? .6 : 1) * (e.has.pickpocket ? 1.25 : 1); if (r < c) { e.st.stl++; G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.throws.caught(e, b); G.give(e, 'hold'); return true; }
-      if (!q.lob && r < c * (1 + TIP)) { G.scramble.tipped(e, q.to); return true; }
+      q.tried.add(e.id); const r = G.rnd(), c = .23 * (1.48 - q.from.a.iq / 160) * (e.a.def / 80) * (e.team ? G.D.def : 1.05) * clamp(1.3 - d, .4, 1) * (G.mine(e) ? 1.84 : 1) * (q.lob ? .3 : q.safe ?? 1) * (q.from.has.threader ? .6 : 1) * (e.has.pickpocket ? 1.25 : 1); if (r < c) { e.st.stl++; G.log.stolen(e, q.from === q.to ? null : q.from); G.emit('steal', { by: e.id }); G.say(`${e.name} picks it off`, e.team ? '' : 'big'); G.throws.caught(e, b); G.give(e, 'hold'); return true; }
+      if (!q.lob && r < c * (1 + TIP)) { G.scramble.tipped(e, q); return true; }
     } return false;
   }
   // --------------------------------------------------------------- anybody's ball
@@ -73,12 +73,14 @@ export class Flight {
   }
   // after a foul on the shot the whistle has gone, and there is nothing to rebound. The shot clock went back to 14 if the ball touched the rim, in integrate(); after an airball it goes on from where it was. down: he is on the floor, and stays there
   pickUp(b, p, down = false) {
-    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && !s.late && s.by && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.emit('rebound', { by: p.id, off: p.team === s.team }); }
+    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && !s.late && s.by && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.log.rebound(p, p.team === s.team); G.emit('rebound', { by: p.id, off: p.team === s.team }); }
     if (!down) { G.arms.caught(p, b); p.act = null; } b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
   }
   // somebody in the front row, a photographer or the scorer's table sends a ball back that is no higher than they are
   offTheSeats(b) {
     if (b.y > 1.3) return false; const x = Math.abs(b.x) > ROW.x, low = b.y < PRESS.tall && Math.abs(b.x) > PRESS.from && Math.abs(b.x) < PRESS.to, z = Math.abs(b.z) > (low ? PRESS.z : ROW.z) && Math.abs(b.x) > ROW.gap; for (const [on, at, v] of [[x, 'x', 'vx'], [z, 'z', 'vz']]) if (on) { const s = Math.sign(b[at]); if (b[v] * s > -.8) b[v] = -s * Math.max(.8, Math.abs(b[v]) * .4); } return x || z;
   }
-  outOfBounds() { const G = this.G, b = G.ball; if (G.o.solo) { if (Math.abs(b.x) > 10.5) { b.x = Math.sign(b.x) * 10.5; b.vx *= -.55; } if (Math.abs(b.z) > 18.4) { b.z = Math.sign(b.z) * 18.4; b.vz *= -.55; } return; } const met = b.st === 'free' && this.offTheSeats(b); if (G.phase === 'live' && b.st !== 'dead' && (met || b.y < .3) && (Math.abs(b.x) > CT.X + .1 || Math.abs(b.z) > CT.Z + .1)) G.dead('Out of bounds', 1 - (b.last == null ? G.poss : b.last)); else if (Math.abs(b.x) > ROW.x + 1 || Math.abs(b.z) > 17.4) { b.vx *= -.4; b.vz *= -.4; b.x = clamp(b.x, -ROW.x - 1, ROW.x + 1); b.z = clamp(b.z, -17.4, 17.4); if (G.phase === 'live') G.dead('Out of bounds', 1 - (b.last == null ? G.poss : b.last)); } }
+  // it is over the line: the other side throws in
+  lost(b) { const { G } = this, t = 1 - (b.last == null ? G.poss : b.last); G.log.out(t); G.dead('Out of bounds', t); }
+  outOfBounds() { const G = this.G, b = G.ball; if (G.o.solo) { if (Math.abs(b.x) > 10.5) { b.x = Math.sign(b.x) * 10.5; b.vx *= -.55; } if (Math.abs(b.z) > 18.4) { b.z = Math.sign(b.z) * 18.4; b.vz *= -.55; } return; } const met = b.st === 'free' && this.offTheSeats(b); if (G.phase === 'live' && b.st !== 'dead' && (met || b.y < .3) && (Math.abs(b.x) > CT.X + .1 || Math.abs(b.z) > CT.Z + .1)) this.lost(b); else if (Math.abs(b.x) > ROW.x + 1 || Math.abs(b.z) > 17.4) { b.vx *= -.4; b.vz *= -.4; b.x = clamp(b.x, -ROW.x - 1, ROW.x + 1); b.z = clamp(b.z, -17.4, 17.4); if (G.phase === 'live') this.lost(b); } }
 }

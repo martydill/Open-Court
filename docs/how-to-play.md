@@ -20,7 +20,7 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
 
-In the menus and in league mode, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
+In the menus and in league mode, Tab and Shift with Tab move from one control to the next, Enter or Space chooses, and Esc goes back. On a gamepad, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
 
 On a touch screen, drag on the left to run and on the right to turn the camera, and tap a teammate to pass to him. The buttons say what they would do at that moment.
 
@@ -78,6 +78,10 @@ The computer's coach does the same. He stops the game after eight points in a ro
 
 **Shot chart** in the pause menu, and after the game, shows where every shot was taken, with a dot for a basket and a cross for a miss. Choose a team, or one player.
 
+**Play-by-play**, in the same two places, is the game in words: every shot, rebound, assist, steal, block, foul, lost ball, timeout and substitution, with the time left in the quarter and the score. During a game the latest play comes first; afterwards it starts at the beginning. You can cut it down to baskets, or to one team.
+
+**The announcer** calls the game while you play, in words at the bottom of the screen: shots on their way, baskets, rebounds, steals, blocks, fouls and the clock, with what a basket means for the score. In quiet moments he tells you how somebody is doing. He has no voice, only text. He is off to begin with: switch him on with **Announcer** on the main menu or in the pause menu.
+
 **Set plays** can be called during play too. Press Play (R, the left trigger or the button on a touch screen) for the one you ran last, and again for the next one. It starts a moment later, once you have the ball in front of the defense. A yellow ring shows where to take the ball, the line above your player says what to do, and Pass finds the man the play is for. Press Play again to call it off, or just do something else. There are six:
 
 | Play | What happens |
@@ -100,6 +104,8 @@ While you are on defense, the ring on the floor shows the man you are guarding.
 **Three seconds** is as long as anybody may stand in the painted lane while the ball is in that half. On offense it costs you the ball. A shot starts the count again, and the man with the ball is let off while he is on his way to the basket. On defense it is a technical foul, unless you are within reach of somebody you could be guarding or the ball is in the lane too. The game tells you when it is time to get out.
 
 **Loose-ball fouls** are for running or diving into an opponent while both of you go after a loose ball or a rebound. They count like any other foul: the other side gets the ball, or two free throws once your team is over the limit. A man who already has his hands on the ball when he lands on somebody is let off.
+
+**Fouling out** puts a player out for the rest of the game. In a single game it takes three fouls, or four in a 5-minute one, because six would never come up in so little time; league games use six, whatever their length. The game warns you when somebody is one foul away. Whoever is out leaves at the next stoppage, before any free throws, and somebody from the bench takes his place. Coaches sit a man who is one foul away until the last quarter; with Auto subs off, that is up to you. **Foul outs** on the main menu turns the rule off for single games.
 
 **Flagrant fouls** are hard hits on a man going to the basket, so jumping into him at full speed is a risk. He shoots his free throws and his team keeps the ball. The worst ones, or a second one in the same game, get a player sent off.
 
@@ -150,6 +156,7 @@ Press **League** on the main menu to take over one of the thirty clubs and run i
 - **Trades** can be between two clubs or three. A first-round pick can be protected (top 4, top 8 or the lottery) or offered as a right to swap, cash can go into a deal, and in free agency a club can sign its own free agent and trade him. Clubs look at which positions they need, trade up and down on draft night, and bring you offers of their own. If two clubs can’t agree or the rules stop them, the trade desk can look for a third.
 - **Statistics** go beyond averages: true shooting, usage, efficiency ratings, and every club’s offense and defense per 100 possessions with its place in the league. Every game has a box score until the next training camp, so each player has a game log. Records are kept for single games, playoff games, seasons and careers, for the league and for each club.
 - **Shot charts** show where every player and club shoots from, area by area, in orange where he does better than the league and blue where he does worse. A player’s is on his page. Those of the clubs, with the shots they allow, are under League, Statistics. Your own games, playoff games and the cup final also show every single shot under the box score.
+- **Play-by-play** of the game you have just played on the floor is under its box score too, until you play another or leave the league. It isn’t saved, and in a shorter game it tells what happened on the floor, not what the books make of it over 48 minutes.
 - **The books** keep box scores, awards, champions, career totals and a Hall of Fame.
 - **Your job**: the roster, starters and minutes, playing style, coaches and staff, contracts, trades, scouting, training and injuries. The owner sets a goal each year and can let you go.
 - **Coaches and staff**: a head coach, an assistant, a trainer and a head scout. The head coach helps at both ends of the floor, brings a playing style, and affects morale and how fast players improve. The assistant improves players, the trainer keeps them fit, and the scout sets how many scouting trips you get and how far to trust the reports. The owner gives you a staff budget. Anybody you let go is paid until the contract ends or another club hires them. Other clubs hire and fire too.

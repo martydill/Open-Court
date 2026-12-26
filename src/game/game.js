@@ -15,6 +15,7 @@ import { Fouls } from './fouls.js';
 import { FreeThrows } from './freethrows.js';
 import { Scoring } from './scoring.js';
 import { Chart } from './chart.js';
+import { Log } from './log.js';
 import { AI } from './ai.js';
 import { Offense } from './offense.js';
 import { Defense } from './defense.js';
@@ -62,7 +63,7 @@ export class Game {
     this.phase = 'live'; this.pt = 0; this.poss = 0; this.score = [0, 0]; this.clock = this.o.len; this.sc = 24; this.per = 1; this.first = 0; this.brk = false; this.next = null; this.over = false; this.t = 0; this.dt = 0; this.ev = []; this.msg = null;
     this.ball = { x: 0, y: 1.2, z: 0, vx: 0, vy: 0, vz: 0, st: 'free', own: null, t: 0, shot: null, spin: 0, ax: [1, 0, 0], rimT: -9 };
     this.bench = new Bench(this); this.fatigue = new Fatigue(this); this.controls = new Controls(this); this.practice = new Practice(this);
-    this.inbounds = new Inbounds(this); this.fouls = new Fouls(this); this.freeThrows = new FreeThrows(this); this.scoring = new Scoring(this); this.chart = new Chart(this);
+    this.inbounds = new Inbounds(this); this.fouls = new Fouls(this); this.freeThrows = new FreeThrows(this); this.scoring = new Scoring(this); this.chart = new Chart(this); this.log = new Log(this);
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
     this.movement = new Movement(this); this.contact = new Contact(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this); this.throws = new Throws(this); this.arms = new Arms(this);
     this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.finishing = new Finishing(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
@@ -97,7 +98,7 @@ export class Game {
     this.give(this.p[t * 5], 'hold'); this.sc = 24; this.phase = 'live'; this.poss = t; this.ball.shot = null;
   }
   give(p, m = 'hold') {
-    this.turnovers.to(p.team); this.turnovers.has(p); this.scramble.taken(p); const b = this.ball, old = this.poss; if (b.own !== p || b.st !== 'hold') { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = b.x - p.x, dz = b.z - p.z; p.A.bp = [clamp(c * dx - s * dz, -.4, .4), clamp(b.y / p.s, .5, 1.9), clamp(s * dx + c * dz, .1, .5)]; } // if he has it already it stays where it is in his hands, even when he has just been moved to the line
+    this.scramble.taken(p); this.turnovers.to(p.team); this.turnovers.has(p); const b = this.ball, old = this.poss; if (b.own !== p || b.st !== 'hold') { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = b.x - p.x, dz = b.z - p.z; p.A.bp = [clamp(c * dx - s * dz, -.4, .4), clamp(b.y / p.s, .5, 1.9), clamp(s * dx + c * dz, .1, .5)]; } // if he has it already it stays where it is in his hands, even when he has just been moved to the line
     if (b.own !== p) { p.used = false; p.fakes = 0; } b.last = p.team; if (this.phase === 'inb' && this.inbounds.cur && p !== this.inbounds.cur.p) this.playOn(); b.st = m; b.own = p; b.t = 0; b.vx = b.vy = b.vz = 0; b.pass = null; p.drp = 0; p.side = p.sd = p.pl.left ? 1 : -1; p.holdT = 0; p.pr = null; p.think = .25 + this.rnd() * .2;
     if (old !== p.team) { this.plain(); this.poss = p.team; this.offense.turn(p.team); this.sc = 24; this.p.forEach(q => { q.cut = null; }); this.defense.noSteal = 1.1; } if (p.team === 0 && !(this.o.user && this.phase === 'made')) this.ctrl = p; this.ctrl.cool = 0;
   }
@@ -116,12 +117,12 @@ export class Game {
   // time is up and the last shot has come down. s: that shot, if it went in
   finish(s) {
     if (this.over || this.fouls.pending || this.next && this.next.ft) return; this.turnovers.clear(); if (this.per < this.quarters) { this.quarterEnd(s); return; }
-    if (this.score[0] === this.score[1]) { this.per++; this.clock = 60; this.fouls.late = [0, 0]; this.coaching.overtime(); this.dead('Overtime', this.rnd() < .5 ? 0 : 1, { x: 7, z: 0 }); if (this.o.tip) this.next.tip = true; return; }
-    this.over = true; this.phase = 'end'; const w = this.score[0] > this.score[1] ? 0 : 1; this.acting.celebrate(w); this.emit('end', { win: w });
+    if (this.score[0] === this.score[1]) { this.log.end(); this.per++; this.clock = 60; this.fouls.late = [0, 0]; this.coaching.overtime(); this.dead('Overtime', this.rnd() < .5 ? 0 : 1, { x: 7, z: 0 }); if (this.o.tip) this.next.tip = true; return; }
+    this.over = true; this.phase = 'end'; this.log.end(); const w = this.score[0] > this.score[1] ? 0 : 1; this.acting.celebrate(w); this.emit('end', { win: w });
   }
   // whoever had the ball first starts the last quarter too; the other team starts the ones between
   quarterEnd(s) {
-    const k = ++this.per, half = k === this.quarters / 2 + 1;
+    this.log.end(); const k = ++this.per, half = k === this.quarters / 2 + 1;
     this.dead(half ? 'Halftime' : `End of the ${['1st', '2nd', '3rd'][k - 2]} quarter`, k === 4 ? this.first : 1 - this.first, { x: 7, z: 0 }); this.pt = 2.4; this.brk = true; this.bench.recover(half); this.heat.cool(); if (s) this.say(`${s.by.name} beats the buzzer`, 'big');
   }
   // --------------------------------------------------------------- one 1/60 s step
@@ -130,11 +131,11 @@ export class Game {
     if (this.o.solo) this.practice.step(dt); else if (live && !this.over) this.runClocks(dt);
     if (this.phase === 'dead' && (this.pt -= dt) <= 0 && this.next) this.resume(); if (this.phase === 'made' && (this.pt += dt) > 5) this.inbounds.setup(this.poss, this.inbounds.spot(2.3, this.hoop(1 - this.poss) * 1.1), 24);
     this.bench.rest(dt); if (this.phase === 'ft') this.freeThrows.step(dt); if (this.fouls.pending) this.fouls.settle();
-    this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); this.zone.step(); this.plays.step(dt); this.scramble.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.heat.step(dt); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.lane.step(dt); this.coaching.step(); this.misconduct.step(); this.poseAll(dt); this.controls.showMeter();
+    this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); this.zone.step(); this.plays.step(dt); this.scramble.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.heat.step(dt); this.log.step(); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.lane.step(dt); this.coaching.step(); this.misconduct.step(); this.poseAll(dt); this.controls.showMeter();
   }
   runClocks(dt) {
     const b = this.ball, was = this.toGo; if (this.phase === 'live' && !(b.shot && b.shot.ft)) { const c = this.clock; this.clock = Math.max(this.after, c - dt); this.bench.tick(c - this.clock); } if (was > 0 && this.toGo <= 0) this.emit('buzzer');
-    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) this.dead('Shot clock violation', 1 - this.poss); }
+    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) { this.log.write(this.poss, 'Shot clock violation'); this.dead('Shot clock violation', 1 - this.poss); } }
     if (this.toGo <= 0 && !(b.shot && b.st === 'free' && b.t < 3 && b.y > .3 && !b.shot.done) && b.st !== 'act') this.finish();
   }
   // the stoppage is over: free throws, or substitutions and a throw-in
