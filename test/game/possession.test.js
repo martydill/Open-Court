@@ -110,7 +110,7 @@ describe('holding the ball while play is stopped', () => {
       const G = game({ seed, len: 600 }), p = G.p[seed % 5]; for (let i = 0; i < 30; i++) G.step(DT); if (user) G.mine = q => q === p;
       G.freeThrows.setup({ p, n: 2, then: { t: 0, s: { x: 7, z: 0 } } }); const f = G.freeThrows.cur;
       for (let i = 0; i < 6 / DT && G.freeThrows.cur === f; i++) {
-        G.step(DT); G.ev.length = 0; const b = G.ball; if (b.own !== p || p.act || f.t < .6 || p.A.play) continue; held++;
+        G.step(DT); G.ev.length = 0; const b = G.ball; if (b.own !== p || p.act || f.gone || f.t < .6 || p.A.play) continue; held++; // gone: he is only just catching it
         for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - b.x, h[1] - b.y, h[2] - b.z); assert.ok(d < .19, `${user ? 'user, ' : ''}seed ${seed}: his ${n} is ${d.toFixed(2)} m from the middle of the ball`); }
       }
     }
