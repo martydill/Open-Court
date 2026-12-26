@@ -289,7 +289,7 @@ npm run test:coverage         # the same, with a coverage table
 npm run test:update-replays   # record the replays again
 ```
 
-- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/`, `test/broadcast/`, `test/camera/` and `test/render/` cover the parts of the program that don't draw. Those that need a page or three.js get stand-ins from `test/page.js`.
+- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/`, `test/broadcast/`, `test/camera/` and `test/render/` cover the parts of the program that don't draw. Those that need a page or three.js get stand-ins from `test/page.js`, and `test/app/screens.js` adds what it takes to press the editor's buttons and fill in its forms.
 - `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone, and so should a change to how players move their bodies: the recordings have the score, the clock, the box score, where everybody is and who has the ball, but no poses. Poses are checked by tests of their own, such as `test/feet.test.js`, `test/body.test.js` and `test/joints.test.js`. If you meant to change how the game plays, record them again and check the diff.
 - Tests marked `todo` describe known bugs. They are reported but don't fail the run.
 
