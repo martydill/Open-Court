@@ -4,6 +4,7 @@ import { TEAMS } from '../src/game/league.js';
 import { CT } from '../src/game/court.js';
 import { DUNKS } from '../src/animation/dunks.js';
 import { MOVES } from '../src/animation/moves.js';
+import { PASSES, CATCHES } from '../src/animation/passes.js';
 import { STANDS, TRICKS } from '../src/animation/idles.js';
 import { STEP, Take, catalogue, grouped, record, seam } from '../src/debug/takes.js';
 import { Orbit, smooth } from '../src/debug/orbit.js';
@@ -22,7 +23,7 @@ function play(id, man = GUARD, mirror = false) {
 describe('the list of animations', () => {
   test('has one of each, in groups', () => { assert.equal(new Set(LIST.map(i => i.id)).size, LIST.length); for (const [g, l] of grouped(LIST)) { assert.ok(g && l.every(i => i.name)); assert.equal(new Set(l.map(i => i.name)).size, l.length, `two of the same name under ${g}`); } });
   test('every dunk, stance, trick and clip is in it', () => {
-    for (const k in DUNKS) assert.ok(get('dunk-' + k), k); for (const k in STANDS) assert.ok(get('stand-' + k), k); for (const k in TRICKS) assert.ok(get('trick-' + k), k); for (const k in L.clips) if (!k.endsWith('~')) assert.ok(get('clip-' + k), k);
+    for (const k in DUNKS) assert.ok(get('dunk-' + k), k); for (const k in STANDS) assert.ok(get('stand-' + k), k); for (const k in PASSES) assert.ok(get('pass-' + k), k); for (const k in CATCHES) assert.ok(get('catch-' + k), k); for (const k in TRICKS) assert.ok(get('trick-' + k), k); for (const k in L.clips) if (!k.endsWith('~')) assert.ok(get('clip-' + k), k);
   });
   test('so is every move', () => { const by = { jumper: 'jumper', under: 'under', drop: 'drop-in' }; for (const k in MOVES) assert.ok(get(by[k] || k), `${k} is a new move: add it to src/debug/takes.js`); });
 });
@@ -42,7 +43,7 @@ describe('what is on the label is what he does', () => {
   test('a pump fake keeps the ball and the floor', () => { const s = play('pump'); assert.equal(s.t.G.ball.own, s.p); assert.ok(s.top < 1.2); });
   test('moves off the dribble', () => { for (const [id, k] of [['cross', 'cross'], ['cross-run', 'cross'], ['behind', 'behind'], ['switch', 'switch'], ['spin', 'sp'], ['hesitate', 'hs'], ['hang', 'hs'], ['legs', 'legs'], ['inout', 'inout'], ['double', 'double'], ['double-run', 'double'], ['push', 'push'], ['stepback', 'bk'], ['post', 'post'], ['drop-in', 'sp']]) assert.ok(play(id).moves.has(k), id); });
   test('gestures, and nothing besides', () => { for (const [id, k] of [['jab', 'jab'], ['sweep', 'sweep'], ['toss', 'toss'], ['call', 'call'], ...Object.keys(STANDS).map(k => ['stand-' + k, k]), ...Object.keys(TRICKS).map(k => ['trick-' + k, k])]) assert.deepEqual([...play(id).gestures], [k], id); });
-  test('a rebound and a catch end with the ball in his hands', () => { for (const id of ['rebound', 'catch']) { const s = play(id); assert.equal(s.t.G.ball.own, s.p, id); } });
+  test('a rebound and a catch end with the ball in his hands', () => { for (const id of ['rebound', 'catch-chest', 'catch-one']) { const s = play(id); assert.equal(s.t.G.ball.own, s.p, id); } });
   test('hanging on the rim takes longer than letting go', () => assert.ok(play('hang-two').frames.length > play('dunk-two').frames.length + 40));
 });
 

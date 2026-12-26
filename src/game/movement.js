@@ -14,7 +14,7 @@ export class Movement {
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
   timers(p, own, dt) {
-    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.cr) { const q = p.cr; q.t += dt; if (q.go && q.t >= MOVES[q.k].late) this.G.moves.go(p); if (q.t >= q.d) { p.sd = q.b; p.cr = null; } }
+    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.got) p.got.t += dt; if (p.cr) { const q = p.cr; q.t += dt; if (q.go && q.t >= MOVES[q.k].late) this.G.moves.go(p); if (q.t >= q.d) { p.sd = q.b; p.cr = null; } }
     if ((p.sp || p.bk || p.hs) && (!own || p.act)) p.sp = p.bk = p.hs = null; this.G.contact.sway(p, dt);
   }
   // --------------------------------------------------------------- running
@@ -41,7 +41,7 @@ export class Movement {
   }
   turn(p, face, own, dt) {
     const v = hyp(p.vx, p.vz); let ty = p.yaw; if (face && (v < 3.9 || hyp(face[0] - p.x, face[1] - p.z) < 3 || own)) ty = Math.atan2(face[0] - p.x, face[1] - p.z); else if (v > .5) ty = Math.atan2(p.vx, p.vz);
-    let dy = wrap(ty - p.yaw); p.heads = face && p.halts ? Math.atan2(face[0] - p.x, face[1] - p.z) : ty; const tr = (p.act ? 9 : v < .5 ? 4.6 : 8.5) * dt; if (v < .5 && !p.act && !own) { const e = Math.abs(dy); p.turn = !(p.turn ? e < .07 : e < .42); if (!p.turn) dy = 0; } else p.turn = false; p.yaw = wrap(p.yaw + clamp(dy * Math.min(1, dt * 13), -tr, tr)); // standing, he only turns once it is far enough to need a step
+    let dy = wrap(ty - p.yaw); p.heads = face && p.halts ? Math.atan2(face[0] - p.x, face[1] - p.z) : ty; const tr = (p.act ? 9 : v < .5 ? 4.6 : 8.5) * dt; if (v < .5 && !p.act && !own) { const e = Math.abs(dy); p.turn = !(p.turn ? e < .07 : e < .42); if (!p.turn) dy = 0; } else p.turn = false; if (p.act && p.act.name === 'pass') dy = 0; /* he turns to his man: see action */ p.yaw = wrap(p.yaw + clamp(dy * Math.min(1, dt * 13), -tr, tr)); // standing, he only turns once it is far enough to need a step
   }
   // the spin move: once round, over the way he is running
   spinRound(p, dt) {

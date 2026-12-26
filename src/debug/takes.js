@@ -7,6 +7,7 @@ import { CT, GRAVITY } from '../game/court.js';
 import { DUNKS, HANGS } from '../animation/dunks.js';
 import { ENDS, KICKS } from '../animation/jumpers.js';
 import { MOVES } from '../animation/moves.js';
+import { PASSES, CATCHES } from '../animation/passes.js';
 import { STANDS, TRICKS, LONG } from '../animation/idles.js';
 export const STEP = 1 / 60; // seconds between two frames of a take
 const LONGEST = 12; // seconds: a take that is not over by then is stopped
@@ -87,10 +88,22 @@ const hold = (id, name, pose, more = {}) => take('Handling the ball', id, name, 
 const plays = (group, id, name, n, more = {}) => take(group, id, name, { ball: !!more.ball, lead: 1 }, S => { const { G, p } = S; S.free(); if (more.at) S.foe(S.left ? more.at[0] : -more.at[0], more.at[1]); S.context(more.context || (more.ball ? 'openHold' : 'offIdle')); S.pose(more.ball ? 'ready' : 'idle', more.pose || 'low'); let len = 0; S.after(.25, () => { G.acting.begin(p, n + (more.sided && S.left ? '~' : ''), more.len); if (p.A.g) p.A.g.side = S.left ? 0 : 1; len = p.A.g ? p.A.g.len : 0; }); S.after(.3, () => S.after(len + .4, () => S.over())); });
 const HANDLING = [
   hold('hold', 'Hold it low', 'low'), hold('hold-chest', 'Hold it at the chest', 'chest'), take('Handling the ball', 'hold-hip', 'Hold it on one hip', { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.context('openHold'); S.pose('ready', S.left ? 'hip' : 'hip~'); }), take('Handling the ball', 'threat', 'Triple threat', { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.foe(0, 1.6); S.pose('ready', S.left ? 'triple' : 'triple~'); }),
-  take('Handling the ball', 'pass', 'Pass', { ball: true }, S => { const { G, p } = S, q = S.mate(0, 7); S.after(.4, () => G.passing.pass(p, q)); S.after(1.4, () => S.over()); }), take('Handling the ball', 'catch', 'Catch', { ball: true }, S => { S.away(0, 1.35, 7.5); S.after(.3, () => S.G.practice.ballBack()); S.when(() => S.G.ball.own === S.p, () => S.after(.9, () => S.over())); }),
   ...[['fake', 'Ball fake'], ['fake2', 'Ball fake, second style'], ['jab', 'Jab step']].map(([n, name]) => plays('Handling the ball', n, name, n, { ball: true, sided: true, context: 'guardHold', pose: 'triple' })), plays('Handling the ball', 'sweep', 'Rip through', 'sweep', { ball: true, context: 'guardHold', pose: 'triple' }), plays('Handling the ball', 'pivot', 'Pivot', 'pivot', { ball: true, sided: true, context: 'guardHold', pose: 'triple' }),
   plays('Handling the ball', 'twirl', 'Turn it over in his hands', 'twirl', { ball: true }), plays('Handling the ball', 'toss', 'Toss it to himself', 'toss', { ball: true })
 ];
+// --------------------------------------------------------------- passes and catches: every one in the tables
+// where his man is, to one side and in front of him, how fast he comes with a dribble, and where the man in his way stands
+const TO = { chest: [0, 7], bounce: [0, 5.5], over: [0, 8.5], push: [0, 7, 3], wrap: [0, 4.5, 0, [.35, .85]], baseball: [0, 17], behind: [4.4, 2.2, 3], blind: [4, 4], hook: [5, 2.6, 0, [.8, .45]], dump: [.4, 2.6, 2] };
+const throwing = k => take('Passes and catches', 'pass-' + k, PASSES[k].name, { ball: true, lead: 1 }, S => {
+  const { G, p } = S, [l, f, v, e] = TO[k] || TO.chest, g = S.left ? -1 : 1; G.passing.pick = k; if (k === 'baseball') S.at(0, -8); if (v) { S.drib(); S.run([0, 1], v, [0, -v * 1.4]); } if (e) S.foe(e[0] * g, e[1]);
+  S.after(.4, () => { p.sd = S.left ? 1 : -1; G.passing.pass(p, S.mate(l * g, f)); }); S.after(1.6, () => S.over());
+});
+// how far to his left it comes, and how much higher than his chest
+const AT = { chest: [0, 0], low: [0, 0], high: [0, .58], wide: [.31, 0], one: [.38, .2], ready: [0, .05] };
+const taking = k => take('Passes and catches', 'catch-' + k, CATCHES[k].name, { ball: true, lead: 1 }, S => {
+  const { G, p } = S, [l, u] = AT[k] || AT.chest, q = S.mate(0, 7.5); S.context('offReady'); p.A.seed = k === 'one' ? .6 : .3; S.lose(); S.after(.3, () => { delete G.flight.step; S.hidden = false; S.loose({ x: q.x, y: 1.35, z: q.z - .5 }); G.passing.wild = () => [S.left ? l : -l, u]; G.passing.ready = () => k === 'ready'; G.passing.toHands(q, p, { d: 7, kind: k === 'low' ? 'bounce' : 'chest' }); }); S.when(() => G.ball.own === p, () => S.after(.9, () => S.over()));
+});
+const PASSING = [...Object.keys(PASSES).map(throwing), ...Object.keys(CATCHES).map(taking)];
 // --------------------------------------------------------------- defense and rebounds
 const guards = (id, name, way, speed) => take('Defense and rebounds', id, name, { loop: [1, 3], lead: 1 }, S => { S.context('onBall'); S.pose('stance'); if (speed) S.run(way, speed, [way[0] * -3, way[1] * -3], [0, FAR]); S.holder(way[0] < 0 ? -.35 : .35, 1.5); }); // the ball is plainly to one side of him: that hand is the low one, and right in front of him he would keep changing his mind
 const DEFENDING = [
@@ -112,7 +125,7 @@ const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal',
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
-export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...DEFENDING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
 export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
 
 // One performance: the stage, the man on it and his script.
@@ -123,11 +136,11 @@ export class Take {
     const pl = { ...man, left: this.left, a: { ...man.a, mid: Math.max(man.a.mid, 75), dunk: true } }, five = l => l.filter(q => q.key !== man.key).slice(0, 4); // a man who can't dunk is shown how it would look
     const G = this.G = new Game(lib, { solo: true, who: 0, user: true, ret: false, len: 1e9, seed: 1, line: [[pl, ...five(TEAMS[0].roster)], TEAMS[1].roster.filter(q => q.key !== man.key).slice(0, 5)] }), p = this.p = G.p[0];
     G.acting.r = () => .5; p.rig.phase = 0; p.rig.idleT = 0; p.A.seed = .3; p.A.dv = p.A.dvT = .5; p.sty = { walk2: 0, jog2: 0 }; // no dice: a take is the same every time
-    G.movement.wish = q => q === p ? { ...this.want } : { x: 0, z: 0, face: [p.x, p.z], sprint: false }; const top = G.movement.topSpeed; G.movement.topSpeed = (q, ...a) => q === p && !q.post ? q.act ? 0 : this.speed * (q.bk ? 1.4 : 1) : top.call(G.movement, q, ...a);
+    G.movement.wish = q => q === p ? { ...this.want } : { x: 0, z: 0, face: [p.x, p.z], sprint: false }; const top = G.movement.topSpeed; G.movement.topSpeed = (q, ...a) => q === p && !q.post ? q.act && q.act.name !== 'pass' ? 0 : this.speed * (q.bk ? 1.4 : 1) : top.call(G.movement, q, ...a);
     if (!item.ball) this.lose(); item.play(this);
   }
   // which clip the animator is in, and where; or which move he is making off the dribble
-  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs; return act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
+  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs, { act: a, got } = this.p; return a && a.name === 'pass' ? `${a.kind} ${a.t.toFixed(2)}` : got ? `${got.kind} ${got.t.toFixed(2)}` : act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
   // is there a ball to be seen?
   get seen() { return this.item.ball && !this.hidden && !(this.G.ball.own && this.G.ball.own !== this.p); }
   // the next frame
