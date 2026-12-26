@@ -34,6 +34,19 @@ describe('a stoppage', () => {
   test('cancels whatever the ball handler was doing', () => { const G = held(); G.p[0].act = { name: 'shot' }; G.ball.st = 'act'; G.controls.hold = {}; G.controls.meter = {}; G.dead('x', 1); assert.equal(G.p[0].act, null); assert.equal(G.ball.st, 'hold'); assert.equal(G.controls.hold, null); assert.equal(G.controls.meter, null); });
 });
 
+describe('the horn', () => {
+  // p[0] goes up `d` metres out with this much time left, and every shot he lets go would drop. more: changes to the game before he does
+  const goUp = (left, d = 5, more = () => { }) => { const G = empty({ len: 180 }), p = put(G.p[0], 0, HOOP - d); G.poss = 0; G.give(p, 'hold'); G.per = 1; G.clock = G.after + left; p.yaw = 0; G.shooting.aim = () => ({ make: true, x: 0, z: 0 }); more(G); G.shooting.shoot(p); G.ev.length = 0; return G; };
+  const played = G => { until(G, () => G.per === 2, 6); return G; };
+  test('a shot still in his hand when it goes doesn’t count, and isn’t in the box score', () => {
+    for (const [d, name] of [[5, 'shot'], [1.6, 'layup'], [8, 'shot']]) { const G = goUp(.2, d), p = G.p[0]; assert.equal(p.act.name, name); until(G, () => G.ball.st === 'free', 2); assert.equal(G.toGo, 0); assert.equal(G.msg.txt, `Too late, ${p.name}`); assert.equal(G.per, 1, 'the ball still flies'); played(G); assert.deepEqual(G.score, [0, 0]); assert.equal(p.st.fga + p.st.tpa + p.st.pts, 0); assert.equal(G.chart.list.length, 0); assert.equal(events(G, 'score').length, 0); assert.equal(G.msg.txt, 'End of the 1st quarter'); }
+  });
+  test('one that has left it does', () => { const G = played(goUp(.8)); assert.deepEqual(G.score, [2, 0]); assert.equal(G.p[0].st.fga, 1); assert.equal(G.msg.txt, `${G.p[0].name} beats the buzzer`); });
+  test('a late shot is no basket at the very end either', () => { const G = goUp(.2, 5, G => { G.per = 4; G.clock = .2; G.score = [0, 1]; }); until(G, () => G.over, 6); assert.deepEqual(G.score, [0, 1]); assert.equal(events(G, 'end')[0].win, 1); });
+  test('nobody blocks, fouls, goaltends or rebounds after it', () => { const G = goUp(.2, 5, G => { put(G.p[5], 0, HOOP - 4.4); G.defense.blocks = () => assert.fail('blocked'); G.shooting.fouledBy = () => assert.fail('fouled'); }); until(G, () => G.ball.st === 'free', 2); assert.equal(G.goaltending.up(), false); played(G); for (const p of G.p) assert.equal(p.st.reb + p.st.blk, 0); assert.equal(G.heat.of(G.p[0]), 0); });
+  test('a free throw is never too late', () => { const G = empty(); G.per = 4; G.clock = 0; G.score = [0, 1]; G.fouls.toLine(G.p[0], 1, 'x'); until(G, () => G.phase === 'ft', 4); G.rnd = () => .3; until(G, () => G.per === 5, 15); assert.deepEqual(G.score, [1, 1]); });
+});
+
 describe('quarters', () => {
   const last = (per, o = {}) => { const G = held(o), Q = G.quarters; G.per = per; G.clock = G.o.len * (1 - per / Q) + DT / 2; return G; };
   test('the horn goes when the quarter is up, not at the next stoppage', () => {

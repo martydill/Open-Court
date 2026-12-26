@@ -13,7 +13,7 @@ export class Goaltending {
     const t = (b.vy + Math.sqrt(b.vy * b.vy + 2 * GRAVITY * (b.y - CT.RIM))) / GRAVITY; return hyp(b.x + b.vx * t, b.z + b.vz * t - Math.sign(b.z) * CT.HZ) < WIDE;
   }
   // a shot in the air that nothing has happened to
-  up() { const { G } = this, b = G.ball, s = b.shot; return !G.o.solo && G.phase === 'live' && b.st === 'free' && !!s && !s.ft && !s.dunk && !s.hit && !s.done && !s.scored; }
+  up() { const { G } = this, b = G.ball, s = b.shot; return !G.o.solo && G.phase === 'live' && b.st === 'free' && !!s && !s.ft && !s.late && !s.dunk && !s.hit && !s.done && !s.scored; }
   // as high as q, who is in the air, has his fingers now
   fingers(q) { return 2.38 * q.s + airY(q.act) * 1.15 + TIPS; }
   reaches(q) { const b = this.G.ball, a = q.act; return !q.off && !!a && a.name === 'block' && this.fingers(q) > b.y && hyp(q.x - b.x, q.z - b.z) < .62; }
