@@ -27,8 +27,8 @@ export class Flight {
     if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); }
   }
   held(b, p, at) {
-    const a = p.act, A = p.A, B = A.bp; if (a && a.name === 'pass') { const k = sm(0, a.rel, a.t), q = sm(0, .06, a.t); at(mix(B[0], -.04, q), mix(B[1], 1.26, q) * p.s, mix(B[2], .30, q) + .30 * k); return; }
-    const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y); b.x = p.x + (A.ox || 0) + c * B[0] + s * B[2]; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * B[2];
+    const a = p.act, A = p.A, B = A.bp; if (a && a.name === 'pass') { const k = sm(0, a.rel, a.t), q = sm(0, .11, a.t); at(mix(B[0], -.04, q), mix(B[1], 1.26, q) * p.s, mix(B[2], .30, q) + .30 * k); return; }
+    const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), z = B[2] + Math.max(0, .32 - B[2]) * sm(1.25, 1.45, B[1]) * (1 - sm(1.75, 1.95, B[1])); /* on its way up over his head it passes in front of his face and shoulders */ b.x = p.x + (A.ox || 0) + c * B[0] + s * z; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * z;
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
   inAction(b, p, dt, at) {

@@ -1,0 +1,51 @@
+// He moves from one thing to the next without a jump: hands, hips and feet carry on from where they are.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Rig } from '../src/animation/anim.js';
+import { DT, game, lib } from './helpers.js';
+
+const L = lib(), at = (r, n) => r.bone(n, [0, 0, 0]), far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), DEG = 180 / Math.PI;
+const rig = () => { const r = new Rig(L); r.phase = 0; r.idleT = 1; return r; };
+const still = { x: 0, z: 0, yaw: 0, vf: 0, vl: 0, mode: 'idle' };
+const hand = (p, more = {}) => ({ p, f: [0, 0, 1], n: [1, 0, 0], w: 1, pole: [.5, -.5, 0], rate: 20, ...more });
+// the furthest a bone gets from where it was heading, in metres a frame, over n frames of s(i)
+function jerk(r, bone, n, s) { let a = null, b = null, most = 0; for (let i = 0; i < n; i++) { const o = s(i); r.update(o, DT); const c = at(r, bone).map((v, k) => v - [o.x, 0, o.z][k]); if (b) most = Math.max(most, Math.hypot(...c.map((v, k) => v - 2 * a[k] + b[k]))); b = a; a = c; } return most; }
+// the turn of a bone from the way he faces, in degrees to his left
+const turned = (r, bone, yaw = 0) => { const i = L.C[bone] * 9, y = Math.atan2(r.G[i + 2], r.G[i + 8]) - yaw; return Math.atan2(Math.sin(y), Math.cos(y)) * DEG; };
+
+describe('a hand sent somewhere else', () => {
+  const HIGH = [-.2, 2.1, .3], LOW = [-.15, 1.2, .4], settle = (r, h) => { for (let i = 0; i < 40; i++) r.update({ ...still, hands: [null, h] }, DT); };
+  test('goes there from where it is', () => { const r = rig(); settle(r, hand(HIGH)); assert.ok(far(at(r, 'R Hand'), HIGH) < .05, 'he never got there'); const was = at(r, 'R Hand'); r.update({ ...still, hands: [null, hand(LOW)] }, DT); assert.ok(far(at(r, 'R Hand'), was) < .12, `${far(at(r, 'R Hand'), was)} m in one frame`); });
+  test('and is there in a third of a second', () => { const r = rig(); settle(r, hand(HIGH)); for (let i = 0; i < 20; i++) r.update({ ...still, hands: [null, hand(LOW)] }, DT); assert.ok(far(at(r, 'R Hand'), LOW) < .06, `${far(at(r, 'R Hand'), LOW)} m off`); });
+  test('unless the way there has been drawn', () => { const r = rig(); settle(r, hand(HIGH)); r.update({ ...still, hands: [null, hand(LOW, { exact: true })] }, DT); assert.ok(far(at(r, 'R Hand'), LOW) < .06); });
+  test('stays with him when it is let go on the run', () => {
+    const r = rig(), v = 7, s = i => ({ ...still, z: i * v * DT, vf: v }); for (let i = 0; i < 60; i++) r.update({ ...s(i), hands: [null, hand([-.2, 1.3, i * v * DT + .4])] }, DT);
+    for (let i = 60; i < 72; i++) { r.update(s(i), DT); const z = at(r, 'R Hand')[2] - i * v * DT; assert.ok(z > -.45, `${z} m behind him`); }
+  });
+});
+
+describe('from one movement to the next', () => {
+  for (const bone of ['Pelvis', 'Head']) test(`a crouch does not drop his ${bone.toLowerCase()} at once`, () => { const r = rig(), v = 5, m = jerk(r, bone, 120, i => ({ ...still, z: i * v * DT, vf: v, crouch: i > 80 ? .08 : 0 })); assert.ok(m < .03, `${m} m`); });
+  test('one clip takes over from another where that one was', () => { const r = rig(), m = jerk(r, 'R Hand', 90, i => ({ ...still, act: i < 30 ? null : i < 45 ? { name: 'behind', t: (i - 30) * DT } : { name: 'shot', t: (i - 45) * DT } })); assert.ok(m < .15, `${m} m`); });
+  test('his arms come down one way round after a block', () => { const r = rig(), v = 2, m = jerk(r, 'R Hand', 110, i => ({ ...still, x: i * v * DT, vl: v, act: i >= 40 && i < 70 ? { name: 'block', t: (i - 40) * DT } : null })); assert.ok(m < .12, `${m} m`); });
+});
+
+describe('sideways at a run', () => {
+  const go = (v, a, more) => { const r = rig(), vf = Math.cos(a) * v, vl = Math.sin(a) * v; let n = 0, was = 0; for (let i = 0; i < 180; i++) { r.update({ ...still, x: vl * i * DT, z: vf * i * DT, vf, vl, ...more }, DT); if (i > 60) n += (r.phase - was + 1) % 1; was = r.phase; } return { r, pace: n / (119 * DT) }; };
+  for (const g of [1, -1]) test(`he turns his hips and runs, and his chest stays with his man (${g > 0 ? 'left' : 'right'})`, () => { const { r, pace } = go(3.9, g * Math.PI / 2); assert.ok(g * turned(r, 'Pelvis') > 55, `hips ${turned(r, 'Pelvis')}`); assert.ok(Math.abs(turned(r, 'Spine2')) < 65, `chest ${turned(r, 'Spine2')}`); assert.ok(pace < 2.4, `${pace} strides a second`); });
+  test('but slides when there is time for it', () => assert.ok(Math.abs(go(1.6, Math.PI / 2).r.hips) < .05));
+  test('and stays square to the ball when he has it', () => assert.equal(go(3.9, Math.PI / 2, { drib: { w: 1, ph: 0, left: 1, mix: { dbA: 1 } } }).r.hips, 0));
+  test('straight back he backpedals', () => assert.ok(Math.abs(go(3.2, Math.PI).r.hips) < .05));
+});
+
+// The whole game, watched for a while: how often somebody's hips, a hand or a foot leaves the way it was going by more than any stride would make it
+test('nobody jerks about in a game', () => {
+  const MOST = { Pelvis: .03, 'L Hand': .12, 'R Hand': .12, 'L Foot': .09, 'R Foot': .09 }, count = { Pelvis: 0, Hand: 0, Foot: 0 }, seen = new Map(); let frames = 0; const G = game({ seed: 4, len: 1200 });
+  for (let i = 0; i < 60 / DT; i++) {
+    G.step(DT); G.ev.length = 0; for (const p of G.p) {
+      if (p.off) { seen.delete(p); continue; } const h = seen.get(p), c = Object.keys(MOST).map(n => at(p.rig, n).map((v, k) => v - [p.x, 0, p.z][k])), put = h && Math.hypot(p.x - h.x, p.z - h.z) > .4; // put: a stoppage has moved him
+      if (h && h.b && !put) { frames++; Object.entries(MOST).forEach(([n, m], j) => { if (Math.hypot(...c[j].map((v, k) => v - 2 * h.a[j][k] + h.b[j][k])) > m) count[n.replace(/^[LR] /, '')]++; }); } seen.set(p, { a: c, b: put || !h ? null : h.a, x: p.x, z: p.z });
+    }
+  }
+  const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 20], ['Foot', 15]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
+});
