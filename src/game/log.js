@@ -11,13 +11,13 @@ export function shotName(s, mark) {
 }
 export class Log {
   // list: [{ per, clock, team, txt, score, end }], oldest first. clock is what was left of the period; team is whose doing it was, or null; score is there when it changed or a period ended, and end is true for the latter
-  // open: the shot in the air, which is a miss unless we hear otherwise
-  constructor(G) { this.G = G; this.list = []; this.open = null; }
+  // open: the shot in the air, which is a miss unless we hear otherwise. seen: the last one we have had, so that none is written down twice
+  constructor(G) { this.G = G; this.list = []; this.open = this.seen = null; }
   // aside: it has nothing to do with the shot in the air, if there is one. Otherwise that has been decided by now
   write(team, txt, { aside = false, ...more } = {}) { const { G } = this; if (G.o.solo) return; if (!aside) this.missed(); this.list.push({ per: G.per, clock: G.toGo, team, txt, ...more }); }
   // --------------------------------------------------------------- shots
   // every step, once the ball has moved
-  step() { const s = this.G.ball.shot; if (this.open && (this.open !== s || s.done)) this.missed(); if (s && s.by && !s.late && !s.done && !s.scored) this.open = s; }
+  step() { const s = this.G.ball.shot; if (this.open && (this.open !== s || s.done)) this.missed(); if (s === this.seen) return; this.seen = s; if (s && s.by && !s.late && !s.scored) this.open = s; }
   // whoever took it, even if somebody else has come on in his place since
   shooter(s) { return (s.line || s.by.st).pl.name; }
   what(s) { return s.ft ? s.of ? `free throw ${s.of[0]} of ${s.of[1]}` : 'free throw' : a(shotName(s, s.mark)); }
@@ -38,7 +38,7 @@ export class Log {
   count(e) { const { G } = this, n = G.bench.line(e.pl).pf; return `(${nth(n)} foul${G.o.dq && n >= G.o.dq ? ', and he is out' : ''})`; }
   foul(e, p, shot) { this.write(e.team, `${e.name} fouls ${p.name}${shot ? ' on the shot' : ''} ${this.count(e)}`); }
   charge(p, e) { this.write(p.team, `Offensive foul on ${p.name}, drawn by ${e.name} ${this.count(p)}`); }
-  // the bench can be told to change at any time, even with a shot on its way
+  // a change says nothing about a shot that was still up
   sub(t, on, off) { this.write(t, `${on.name} comes on for ${off.name}`, { aside: true }); }
   // --------------------------------------------------------------- the end of a period
   end() { const { G } = this; this.write(null, G.over ? 'Final' : `End of ${G.per < G.quarters ? `the ${periodName(G.per, G.quarters)}` : G.per === G.quarters ? 'regulation' : periodName(G.per, G.quarters).toLowerCase()}`, { score: G.score.slice(), end: true }); }

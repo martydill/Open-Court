@@ -1,7 +1,7 @@
 // Energy, substitutions and the computer's rotation.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { game, empty, put, events, DT } from '../helpers.js';
+import { game, empty, put, run, until, events, HOOP, DT } from '../helpers.js';
 
 const rate = (p, a) => { p.a = { ...p.a, ...a }; };
 const tire = (G, p, v, sec) => { p.vx = v; p.vz = 0; for (let i = 0; i < sec / DT; i++) G.fatigue.step(p, DT); return p.en; };
@@ -24,6 +24,28 @@ describe('substitutions', () => {
   test('refuse someone who is already playing', () => { const G = empty(); assert.equal(G.bench.bring(G.p[2], G.p[3].pl), false); assert.equal(G.bench.bring(G.p[2], G.p[2].pl), false); assert.equal(G.ev.length, 0); });
   test('the box score follows the player, not the slot', () => { const G = empty(), p = G.p[2], out = p.pl; p.st.pts = 9; G.bench.bring(p, sub(G)); assert.equal(p.st.pts, 0); p.st.pts = 2; G.bench.bring(p, out); assert.equal(p.st.pts, 9); assert.equal(G.bench.box[sub(G).key].pts, 2); });
   test('the bench recovers and players on the floor do not', () => { const G = empty(), p = G.p[2], out = p.pl; p.en = .3; p.cap = .5; G.bench.bring(p, sub(G)); G.bench.fuel[p.key] = { en: .1, cap: .1 }; for (let i = 0; i < 600; i++) G.bench.rest(DT); assert.ok(G.bench.energy(out) > .55 && G.bench.fuel[out.key].cap > .5); assert.equal(G.bench.fuel[p.key].en, .1); assert.ok(G.bench.fuel[out.key].en <= G.bench.fuel[out.key].cap); });
+});
+
+describe('the user’s changes', () => {
+  const mine = (o = {}) => { const G = empty({ user: true, auto: false, len: 180, ...o }); G.poss = 0; return G; }, res = (G, i = 7) => G.bench.pool[0][i];
+  const goUp = (G, d, make) => { const p = put(G.p[0], 0, HOOP - d); G.give(p, 'hold'); G.ctrl = p; p.yaw = 0; G.shooting.aim = () => ({ make, x: make ? 0 : .3, z: 0 }); G.shooting.shoot(p); until(G, () => G.ball.st === 'free', 3); return p; };
+  test('wait for the next stoppage', () => { const G = mine(), p = G.p[2], was = p.pl; assert.equal(G.bench.ask(p, res(G)), true); run(G, 1); assert.equal(p.pl, was); assert.equal(events(G, 'sub').length, 0); G.dead('Out of bounds', 1); assert.equal(p.pl, was); until(G, () => G.phase === 'inb', 3); assert.equal(p.pl, res(G)); assert.deepEqual(events(G, 'sub').map(e => e.i), [2]); assert.equal(G.bench.asked.size, 0); });
+  test('a timeout will do', () => { const G = mine(), p = G.p[2]; G.give(G.p[0], 'hold'); G.bench.ask(p, res(G)); assert.equal(G.coaching.timeout(0), true); until(G, () => G.phase === 'inb', 6); assert.equal(p.pl, res(G)); });
+  test('a shot in the air stays the shooter’s, and the pass its passer’s', () => {
+    const G = mine(), [p, q] = G.p, a = p.pl, b = q.pl; G.passing.last = { from: q, to: p, t: G.t + .5 }; goUp(G, 8, true); G.bench.ask(p, res(G)); G.bench.ask(q, res(G, 8)); until(G, () => G.phase === 'made', 4);
+    assert.equal(G.msg.txt, `${a.name} for three`); assert.equal(G.bench.line(a).pts, 3); assert.equal(G.bench.line(b).ast, 1); assert.ok(G.heat.by[a.key] > 0); assert.equal(G.heat.by[res(G).key] || 0, 0);
+  });
+  test('whoever was fouled shoots his own free throws, and is changed at the stoppage after them', () => {
+    const G = mine(), a = G.p[0].pl, q = G.p[1]; put(G.p[5], 0, HOOP - 4.5); G.shooting.fouledBy = () => G.p[5]; G.defense.blocks = () => false; const p = goUp(G, 5, false); G.bench.ask(p, res(G)); G.bench.ask(q, res(G, 8)); until(G, () => G.phase === 'ft', 8);
+    assert.equal(G.freeThrows.cur.p.pl, a); assert.equal(q.pl, res(G, 8), 'the others come on before them'); until(G, () => G.phase !== 'ft', 40); if (G.phase !== 'dead') G.dead('Out of bounds', 1); until(G, () => G.phase === 'inb', 4); assert.equal(p.pl, res(G)); assert.ok(G.bench.line(a).fta > 0); assert.equal(G.bench.line(res(G)).fta, 0);
+  });
+  test('unless he can’t go on', () => { const G = mine(), p = G.p[0]; G.bench.ask(p, res(G)); G.bench.out.add(p.key); G.bench.carryOut(p); assert.equal(p.pl, res(G)); });
+  test('the last word counts, and a change can be called off from either end', () => {
+    const G = mine(), B = G.bench, [p, q] = G.p, was = p.pl; B.ask(p, res(G)); B.ask(p, res(G, 8)); assert.deepEqual([...B.asked], [[p.key, res(G, 8)]]); B.ask(q, res(G, 8)); assert.deepEqual([...B.asked], [[q.key, res(G, 8)]], 'one man can’t come on twice'); B.forget(q.pl); assert.equal(B.asked.size, 0); B.ask(p, res(G)); B.forget(res(G)); assert.equal(B.asked.size, 0); B.rotate(false); assert.equal(p.pl, was);
+  });
+  test('nobody who is on already, or out, can be asked for', () => { const G = mine(); assert.equal(G.bench.ask(G.p[0], G.p[1].pl), false); assert.equal(G.bench.ask(G.p[0], G.p[0].pl), false); G.bench.out.add(res(G).key); assert.equal(G.bench.ask(G.p[0], res(G)), false); assert.equal(G.bench.asked.size, 0); });
+  test('the coach does not undo them at the same stoppage', () => { const G = mine({ auto: true }), p = G.p[2]; G.clock = 10; G.per = 4; G.bench.ask(p, res(G)); G.bench.rotate(false); assert.equal(p.pl, res(G)); });
+  test('whoever is to come on is due, once, along with the coach’s own', () => { const G = mine({ auto: true }), B = G.bench; G.p[3].en = .2; const [coach] = B.due(0); assert.ok(coach); const own = B.pool[0].find(q => !B.on(q) && q !== coach); B.ask(G.p[2], own); assert.deepEqual(B.due(0), [own, coach]); B.ask(G.p[3], coach); assert.deepEqual(B.due(0), [own, coach]); assert.ok(!B.due(1).includes(own)); });
 });
 
 describe('the computer rotation', () => {
