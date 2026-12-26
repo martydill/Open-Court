@@ -41,7 +41,7 @@ export class Goaltending {
     const q = this.G.p.find(q => this.reaches(q) && (this.G.mine(q) || this.late && this.late.q === q)); if (!q) return false; this.call(q); return true;
   }
   call(q) {
-    const { G } = this, b = G.ball, s = b.shot, t = s.team, off = q.team === t, X = G.acting; s.done = true; this.late = null; G.emit('goaltend', { by: q.id, off }); if (!off) G.scoring.fieldGoal(t, s, true);
+    const { G } = this, b = G.ball, s = b.shot, t = s.team, off = q.team === t, X = G.acting; s.done = true; this.late = null; G.emit('goaltend', { by: q.id, off }); if (!off) G.scoring.fieldGoal(t, s, true); G.log.write(q.team, `${off ? 'Offensive goaltending' : 'Goaltending'} on ${q.name}`);
     const x = b.x - q.x, z = b.z - q.z, l = hyp(x, z) || 1; Object.assign(b, { vx: x / l * 2.6, vz: z / l * 2.6 - Math.sign(b.z) * 1.6, vy: 1.4, t: 0, last: q.team }); X.react(q, 'deny', .8, 1.6);
     G.dead(off ? `Offensive goaltending on ${q.name}. No basket` : `Goaltending on ${q.name}. The basket counts`, 1 - t, { x: 2.3, z: G.hoop(t) * 1.1 });
   }

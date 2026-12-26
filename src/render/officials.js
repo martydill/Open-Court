@@ -32,7 +32,7 @@ export class Officials extends Company {
   sync(G, dt) {
     const { mode, intro } = this.app; if (!this.open(G)) return; const { crew } = this, b = G.ball; if (G !== this.G) { this.G = G; crew.clear(); } if (mode === 'intro' && intro.now) crew.lineUp(); else crew.step(G, dt); const has = crew.held(G);
     for (const c of this.men) {
-      const { me } = c, first = !c.ran; if (!(dt > 0) && !first) continue; if (c.ref < 0) this.stand(me, b, dt); const eye = crew.phase === 'tip' && G.jumpBall.waiting && c.ref >= 0 ? [0, 1.7, 0] : [b.x, Math.min(3.4, b.y), b.z], k = first ? 1 : 1 - Math.exp(-dt * 6); c.look = c.look.map((v, i) => v + (eye[i] - v) * k);
+      const { me } = c, first = !c.ran; if (!(dt > 0) && !first) continue; if (c.ref < 0) this.stand(me, b, dt); const eye = crew.phase === 'tip' && G.jumpBall.waiting && c.ref >= 0 ? [G.jumpBall.cur.x, 1.7, G.jumpBall.cur.z] : [b.x, Math.min(3.4, b.y), b.z], k = first ? 1 : 1 - Math.exp(-dt * 6); c.look = c.look.map((v, i) => v + (eye[i] - v) * k);
       const mine = has && crew.ball.m === me; pose(c.rig, me, dt || 1 / 60, { look: mine && !crew.ball.toss ? [me.x + Math.sin(me.yaw) * 5, 1.6, me.z + Math.cos(me.yaw) * 5] : c.look, gest: me.gest && me.gest.t >= 0 ? me.gest : null, ball: mine ? has : null, hip: mine ? crew.ball.hip : 0, up: crew.up === me, stroll: G.phase === 'live' ? 0 : .6 }); c.ran = true;
     }
   }
