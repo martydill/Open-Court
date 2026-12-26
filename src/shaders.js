@@ -436,6 +436,11 @@ export function patchBall(m, u) {
 
 export const COURT_PARS = `
  uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34]; uniform int uBlobN; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
+ #ifdef OPEN
+ uniform vec3 uLine; uniform float uWorn,uPool;
+ // asphalt or concrete: how light it is, about 1. x: every grain, y: only what is broad enough to be seen from afar
+ vec2 stone(vec2 p){ float fw=length(fwidth(p)),near=smoothstep(.030,.004,fw),mid=smoothstep(.25,.03,fw); float broad=.80+.24*vn(p*.31+7.)+.16*vn(p*1.3)+(vn(p*5.)-.5)*.16*mid; return vec2(broad+near*((vn(p*52.)-.5)*.34+(vn(p*131.)-.5)*.46),broad); }
+ #endif
  float ln(float d,float w){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(w-a,w+a,abs(d));}
  float fill(float d){float a=fwidth(d)*.75+1e-5;return 1.-smoothstep(-a,a,d);}
  float bx(vec2 p,vec2 b){vec2 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,q.y),0.);}
@@ -450,6 +455,7 @@ export const COURT_PARS = `
   for(int i=0;i<4;i++){float yy=2.13+(i>0?.30:0.)+float(i)*.91-(i>0?.30:0.);L=max(L,(1.-step(.05,abs(p.y-yy)*(i==0?.33:1.)))*step(2.44,abs(p.x))*step(abs(p.x),2.62));}
   return vec2(L,fill(key));}
 `;
+// The floor's material. With OPEN among its defines it is bare ground with paint on it: uTint is then the ground's colour, uLine that of the lines, uWorn how far the paint has gone, and uPool 1 where lamps leave the edges dark.
 export function patchCourt(m, u) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -457,6 +463,12 @@ export function patchCourt(m, u) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${COURT_PARS}`)
       .replace('#include <map_fragment>', `
       float base=uRimZ+1.6; float zc=base-14.325; vec2 q=vec2(vW.x,vW.z-zc); float sgn=q.y>0.?1.:-1.; vec2 p=vec2(q.x*sgn,14.325-abs(q.y));
+      #ifdef OPEN
+      // paint on the bare ground, thin where it has been played on
+      vec2 st=stone(vW.xz); vec2 mk=marks(p); float inC=fill(bx(q,vec2(7.62,14.325))); vec3 col=uTint*st.x; float lum=st.x;
+      float worn=smoothstep(.50,.98,vn(vW.xz*.33+3.)*.36+vn(vW.xz*1.7)*.14+vn(vW.xz*11.)*.18+vn(vW.xz*47.)*.32)*uWorn; vec2 au=vec2(.5-p.x/20.,1.-(p.y+3.2)/17.525); vec4 ar=texture2D(uArt,au);
+      if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.42+.55*st.x)*.86,ar.a*(1.-worn)); vec3 white=uLine*(.45+.55*st.x);
+      #else
       vec2 wuv=vW.xz/3.42; vec3 wood=texture2D(uWood,wuv).rgb; vec3 wl=textureLod(uWood,wuv,6.).rgb;
       float far=smoothstep(.002,.02,length(fwidth(wuv))); float macro=vn(vW.xz*vec2(.55,.16)+3.)*.10+.95; wood*=macro;
       wood=wood*vec3(.62,.555,.49)*uTint;
@@ -464,14 +476,29 @@ export function patchCourt(m, u) {
       float lum=dot(wood,vec3(.33))/max(1e-4,dot(wl*uTint*vec3(.62,.555,.49),vec3(.33))); vec3 col=wood; vec2 au=vec2(.5-p.x/20.,1.-(p.y+3.2)/17.525); vec4 ar=texture2D(uArt,au);
       if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.70+.40*lum)*.86,ar.a); else col=texture2D(uArt,vec2(.004,.995)).rgb*.55;
       vec3 white=vec3(.80,.80,.77)*(.86+.14*lum);
+      #endif
       float L=mk.x*inC; L=max(L,ln(bx(q,vec2(7.645,14.35)),.025)); L=max(L,ln(q.y,.0254)*inC); L=max(L,ln(length(q)-1.83,.0254));
       vec4 lg=texture2D(uLogo,vec2(-q.x,q.y)/7.2+.5); if(abs(q.y)<3.55&&abs(q.x)<3.55) col=mix(col,lg.rgb*(.75+.3*lum)*.92,lg.a);
+      #ifdef OPEN
+      L*=1.-.75*worn;
+      #endif
             col=mix(col,white,L);
       diffuseColor.rgb=mix(col,vec3(.13),uClay);`)
-      .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; float roughnessFactor=.17+.20*scuff;`)
+      .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; float roughnessFactor=.17+.20*scuff;
+      #ifdef OPEN
+      roughnessFactor=.84;
+      #endif`)
       .replace('#include <aomap_fragment>', `
       float occ=1.; float tight=1.; for(int i=0;i<34;i++){if(i>=uBlobN)break;vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}
-      reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc); reflectedLight.indirectDiffuse*=pool; pool*=mix(1.,.07+.93*smoothstep(uSpot.z,uSpot.z*.72,length(vW.xz-uSpot.xy)),uSpot.w); reflectedLight.indirectDiffuse*=mix(1.,.35,uSpot.w); reflectedLight.directDiffuse*=mix(1.,occ,.60)*tight*pool*mix(1.,.76,smoothstep(.34,.66,dot(diffuseColor.rgb,vec3(.30,.55,.15)))); reflectedLight.directSpecular*=.42;
+      reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc);
+      #ifdef OPEN
+      pool=mix(1.,1.-.8*smoothstep(-1.,8.,oc),uPool);
+      #endif
+      reflectedLight.indirectDiffuse*=pool; pool*=mix(1.,.07+.93*smoothstep(uSpot.z,uSpot.z*.72,length(vW.xz-uSpot.xy)),uSpot.w); reflectedLight.indirectDiffuse*=mix(1.,.35,uSpot.w); reflectedLight.directDiffuse*=mix(1.,occ,.60)*tight*pool*mix(1.,.76,smoothstep(.34,.66,dot(diffuseColor.rgb,vec3(.30,.55,.15)))); reflectedLight.directSpecular*=.42;
+      #ifdef OPEN
+      // painted ground only shines a little, and only seen from low down
+      { vec3 V=normalize(cameraPosition-vW); vec4 rp=uReflM*vec4(vW,1.); reflectedLight.indirectSpecular=texture2D(uSoft,rp.xy/rp.w).rgb*pow(1.-clamp(V.y,0.,1.),3.)*uReflOn*occ*tight; }
+      #else
       { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
         vec2 n=vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5; vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w+n*.0032;
         // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
@@ -480,7 +507,8 @@ export function patchCourt(m, u) {
         float lod=.15+1.5*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); vec3 r=vec3(0.); float wsum=0.;
         for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;wsum+=w;}
         r=mix(r,far4.rgb*wsum,smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x));
-        reflectedLight.indirectSpecular=r/wsum*F*uReflOn*mix(.40,1.,occ*tight); }`);
+        reflectedLight.indirectSpecular=r/wsum*F*uReflOn*mix(.40,1.,occ*tight); }
+      #endif`);
   };
   return m;
 }

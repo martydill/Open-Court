@@ -51,8 +51,8 @@ export class Movement {
   // --------------------------------------------------------------- the lines
   // everyone stays on the court, except the user with the ball, who can step out, and whoever fetches it for a free throw
   keepIn(p, free) { if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (!free && !p.ob && !this.G.o.solo) { p.x = clamp(p.x, -CT.X + .12, CT.X - .12); p.z = clamp(p.z, -CT.Z + .12, CT.Z - .12); } }
-  // in practice he can walk round the basket stands and up to the walls
-  keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); if (Math.abs(p.x) < .95 && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * .95; } }
+  // in practice he can walk round the basket stands and up to the walls. How wide the stands are depends on the place
+  keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); const wide = this.G.o.stand ?? .95; if (Math.abs(p.x) < wide && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * wide; } }
   sideline(p, own) { const G = this.G; if (own && G.playing && !p.ob && G.toGo > 0 && G.ball.st !== 'hold' && (Math.abs(p.x) > CT.X + .05 || Math.abs(p.z) > CT.Z + .05)) G.dead('Out of bounds', 1 - p.team); }
   // --------------------------------------------------------------- shots, passes, dunks and blocks
   action(p, dt) {

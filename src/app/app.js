@@ -62,10 +62,10 @@ export class App {
   // everything that belongs to a match-up: building, floor, uniforms, faces, coaches. say(text) reports progress when it will take a while.
   async openArena(say) {
     const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]], host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen; await Promise.all(teams.map(loadFont)); this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
-    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say('Building ' + teams[host].arena.name); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(false); } if (say) await say('Suiting up'); await Promise.all(faces); if (!first) await squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5))); if (moved || first) await squad.hireCoaches(this.lib, teams, host); this.opened = matchUp; this.match.nameBars();
+    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say('Building ' + teams[host].arena.name); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(null); } if (say) await say('Suiting up'); await Promise.all(faces); if (!first) await squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5))); if (moved || first) await squad.hireCoaches(this.lib, teams, host); this.opened = matchUp; this.match.nameBars();
   }
-  // the practice gym, or the arena
-  place(gym) { this.stage.enter(gym, this.ball.mesh.material, this.teams[0]); this.picture.exposure = gym ? .98 : .86; this.marks.show(gym && $('mk').checked); room(gym); this.hud.resetBoard(); }
+  // somewhere to practice, by its id in venue/practice/places.js, or the arena without one
+  place(id) { this.stage.enter(id, this.ball.mesh.material, this.teams[0]); const { place } = this.stage; this.picture.exposure = place ? place.exposure : .86; this.picture.steady.cut(); this.marks.show(!!place && $('mk').checked); room(place); this.hud.resetBoard(); }
   // --------------------------------------------------------------- one frame
   step(dt) {
     const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } if (this.mode === 'viewer') { this.viewer.step(dt); return; } reactions.settle(dt); if (this.mode === 'pause') { if (!replay.now) director.play(dt); this.draw(0); return; } this.graphics.step(dt, !!replay.now); if (this.mode === 'intro') { this.intro.step(dt); return; }

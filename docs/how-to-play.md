@@ -118,6 +118,8 @@ They work for the player you control too. **Leanings** are what a player likes t
 
 **Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
 
+**Practice**, on the main menu, is one player with a ball and no clock. Choose where first: the practice gym, the team's training facility, a school gym, a park court, a rooftop at night or a court on the beach. The game remembers your choice. The gym and the facility have your club's colors on the floor. Every court has the same lines, rims and backboards, so the ball plays the same everywhere. **Change court**, on the pause screen, moves you to another court and keeps your count of makes and misses.
+
 ## Editing teams and players
 
 Press **Edit** on the main menu, or **Edit team and roster** on a club's page.

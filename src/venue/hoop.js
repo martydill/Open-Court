@@ -8,7 +8,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AHEAD = V(0,
 
 // --------------------------------------------------------------- shapes
 // A box with rounded edges. Its texture coordinates are in metres, so a grain is the same size on every part.
-function slab(w, h, d, r = .01, s = 2) {
+export function slab(w, h, d, r = .01, s = 2) {
   const n = 2 * s + 1, g = new THREE.BoxGeometry(1, 1, 1, n, n, n), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, p = V(), q = V(), size = V(w, h, d); r = Math.min(r, w / 2, h / 2, d / 2);
   for (let i = 0; i < P.count; i++) {
     p.fromBufferAttribute(P, i); const side = Math.abs(N.getX(i)) > .5 ? 0 : Math.abs(N.getY(i)) > .5 ? 1 : 2;
@@ -20,13 +20,13 @@ function slab(w, h, d, r = .01, s = 2) {
 // anything drawn along z, laid between two points
 const along = (g, a, b) => g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(AHEAD, b.clone().sub(a).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 // a square tube that keeps its sides upright
-function beam(a, b, w, h, r = .008) { const d = b.clone().sub(a), g = slab(w, h, d.length(), r, 1); g.rotateX(-Math.atan2(d.y, Math.hypot(d.x, d.z))); g.rotateY(Math.atan2(d.x, d.z)); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }
-const rod = (a, b, r, n = 14) => along(new THREE.CylinderGeometry(r, r, a.distanceTo(b), n).rotateX(Math.PI / 2), a, b);
-const hose = (pts, r, n = 40, k = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, k);
+export function beam(a, b, w, h, r = .008) { const d = b.clone().sub(a), g = slab(w, h, d.length(), r, 1); g.rotateX(-Math.atan2(d.y, Math.hypot(d.x, d.z))); g.rotateY(Math.atan2(d.x, d.z)); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); }
+export const rod = (a, b, r, n = 14) => along(new THREE.CylinderGeometry(r, r, a.distanceTo(b), n).rotateX(Math.PI / 2), a, b);
+export const hose = (pts, r, n = 40, k = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, k);
 const bolt = (p, dir, r = .009, h = .008) => along(new THREE.CylinderGeometry(r, r, h, 6).rotateX(Math.PI / 2), p.clone().addScaledVector(dir, -h / 2), p.clone().addScaledVector(dir, h / 2));
 
 // Collects shapes by material, so that a basket of a few hundred parts takes about one draw call for each material.
-class Parts {
+export class Parts {
   constructor() { this.by = new Map(); }
   add(m, g, x = 0, y = 0, z = 0) { if (x || y || z) g.translate(x, y, z); if (!this.by.has(m)) this.by.set(m, []); this.by.get(m).push(g); return g; }
   into(group, behind = false) {
@@ -62,7 +62,7 @@ function haze() {
   })); smears.anisotropy = 8; smears.keep = true; return smears;
 }
 // Clear where nothing is reflected and bright where something is; ordinary transparency would fade the reflections too.
-function glassy() {
+export function glassy() {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xbfdcd6, roughness: .42, roughnessMap: haze(), alphaMap: haze(), opacity: .24, ior: 1.68, transparent: true, premultipliedAlpha: true, depthWrite: false });
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor=vec4(totalDiffuse*diffuseColor.a+totalSpecular,diffuseColor.a);').replace('#include <premultiplied_alpha_fragment>', ''); }; return m;
 }
@@ -98,31 +98,16 @@ function drawClock(g, shot, time) {
   g.fillStyle = 'rgba(0,0,0,.42)'; for (let i = 0; i < DW; i += 6) g.fillRect(i, 0, 1.6, DH); for (let i = 0; i < DH; i += 6) g.fillRect(0, i, DW, 1.6); // the gaps between the lamps
 }
 
-// --------------------------------------------------------------- the basket
-// paint: the club's court colour, for the padding. accent: its trim. Returns the basket at the +z end and clock(shot, time).
-// Parts marked userData.behind stand between the glass and the crowd, and are hidden when the camera is back there.
-export function buildHoop(team, rimZ, paint, accent) {
-  const hoop = new THREE.Group(), std = (color, roughness, metalness = 0, o) => new THREE.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true, ...o }), dye = (c, k) => new THREE.Color(...lin(c).map(x => x * k + .004)), soft = { normalMap: grain(), normalScale: new THREE.Vector2(.5, .5) }, dark = lum(paint) > .36;
-  const pad = std(dye(paint, .66), .5, 0, soft), trim = std(dye(accent, .7), .5, 0, soft), steel = std(0x4a5259, .38, .55), black = std(0x0b0c0d, .62), chrome = std(0xc3c9cd, .2, 1), alloy = std(0x9da4a8, .34, .85), iron = std(0x6b747b, .45, .6);
-  const enamel = new THREE.MeshPhysicalMaterial({ color: 0xdb3f0b, roughness: .42, metalness: .1, clearcoat: .55, clearcoatRoughness: .22 }), white = std(0xf0f0ee, .5, 0, { vertexColors: false, side: THREE.DoubleSide }), glass = glassy(), lamp = new THREE.MeshBasicMaterial();
-  const art = new THREE.MeshStandardMaterial({ map: printed(team, dark ? '#111111' : '#f4f4f1'), roughness: .5, transparent: true, alphaTest: .15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const face = canvas(DW, DH, () => { }), lit = ctex(face), screen = new THREE.MeshBasicMaterial({ map: lit, color: new THREE.Color(3.2, 3.2, 3.2) });
-  const Z = rimZ + .381, front = new Parts(), rear = new Parts(), ring = new Parts(), F = front.add.bind(front), B = rear.add.bind(rear), P = (x, y, z) => V(x, y, Z + z), both = fn => { fn(-1); fn(1); };
-  const W = 1.83, H = 1.067, y0 = 2.9, yc = y0 + H / 2, y1 = y0 + H;
-
-  // ---- the board: glass in an alloy frame, painted lines on its face, and a strip of lamps round the edge
-  { const g = new THREE.Mesh(new THREE.BoxGeometry(W, H, .013), glass); g.position.set(0, yc, Z + .0085); hoop.add(g); }
-  const outline = (w, h, y, t) => { for (const s of [-1, 1]) { F(white, new THREE.PlaneGeometry(w, t), 0, y + s * (h - t) / 2, Z - .001); F(white, new THREE.PlaneGeometry(t, h - 2 * t), s * (w - t) / 2, y, Z - .001); } }; outline(W - .034, H - .034, yc, .05); outline(.61, .457, 3.048 + .457 / 2, .05);
-  both(s => { F(alloy, slab(.016, H + .032, .05, .004, 1), s * (W / 2 + .008), yc, Z + .021); F(alloy, slab(W, .016, .05, .004, 1), 0, yc + s * (H / 2 + .008), Z + .021); F(lamp, new THREE.BoxGeometry(.013, H - .008, .008), s * (W / 2 - .0085), yc, Z + .003); });
-  F(lamp, new THREE.BoxGeometry(W - .03, .013, .008), 0, y1 - .0085, Z + .003);
-  F(art, panel(ART.glass, .20, .04), .70, y0 + .105, Z - .002);
-
+// --------------------------------------------------------------- the rim
+// The rim, and the plate it hangs from. It is the same on every basket, because the nets were recorded hanging from this one. front: what the plate is added to
+export function buildRim(hoop, front, rimZ, enamel, iron) {
+  const Z = rimZ + .381, F = front.add.bind(front), P = (x, y, z) => V(x, y, Z + z), both = fn => { fn(-1); fn(1); };
   // ---- the plate the rim hangs from. Its top is level with the top of the ring, and its bolts are under the cover, as on an NBA rim.
   F(enamel, slab(.27, .175, .013, .005, 1), 0, 3.057 - .175 / 2, Z - .0075);
   both(s => F(enamel, slab(.012, .10, .034, .004, 1), s * .093, 3.0, Z - .029)); F(enamel, rod(P(-.099, 3.0, -.027), P(.099, 3.0, -.027), .0065)); // ears that hold the hinge pin
 
   // ---- the rim, built around its hinge so that it can bend. It hangs 12 hooks for the net.
-  const rg = new THREE.Group(); rg.name = 'rim'; rg.position.set(0, 3.0, rimZ + .36); const E = (m, g, x = 0, y = 0, z = 0) => ring.add(m, g, x, y - 3.0, z - .36), RR = .2376; // z counts from the middle of the ring
+  const ring = new Parts(), rg = new THREE.Group(); rg.name = 'rim'; rg.position.set(0, 3.0, rimZ + .36); const E = (m, g, x = 0, y = 0, z = 0) => ring.add(m, g, x, y - 3.0, z - .36), RR = .2376; // z counts from the middle of the ring
   E(enamel, new THREE.TorusGeometry(RR, .009, 14, 88).rotateX(Math.PI / 2), 0, 3.048, 0);
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; E(enamel, new THREE.TorusGeometry(.0085, .0024, 6, 12).rotateY(-a), Math.cos(a) * (RR - .008), 3.0395, Math.sin(a) * (RR - .008)); }
   { // the plate from the ring back to the spring box, cut to the curve of the ring
@@ -132,6 +117,30 @@ export function buildHoop(team, rimZ, paint, accent) {
   E(enamel, slab(.150, .078, .062, .008), 0, 3.008, .318); E(iron, slab(.118, .004, .040, .001, 1), 0, 2.968, .318); // the spring box
   both(s => { const a = .98; E(enamel, hose([V(s * Math.sin(a) * RR, 3.043, Math.cos(a) * RR), V(s * .155, 3.012, .205), V(s * .105, 2.984, .268), V(s * .066, 2.980, .312)], .0072, 18, 10)); });
   ring.into(rg); hoop.add(rg);
+}
+// what a rim is painted with, and the steel in it
+export const rimPaint = () => [new THREE.MeshPhysicalMaterial({ color: 0xdb3f0b, roughness: .42, metalness: .1, clearcoat: .55, clearcoatRoughness: .22 }), new THREE.MeshStandardMaterial({ color: 0x6b747b, roughness: .45, metalness: .6, vertexColors: true })];
+
+// --------------------------------------------------------------- the basket
+// paint: the club's court colour, for the padding. accent: its trim. Returns the basket at the +z end and clock(shot, time).
+// Parts marked userData.behind stand between the glass and the crowd, and are hidden when the camera is back there.
+export function buildHoop(team, rimZ, paint, accent) {
+  const hoop = new THREE.Group(), std = (color, roughness, metalness = 0, o) => new THREE.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true, ...o }), dye = (c, k) => new THREE.Color(...lin(c).map(x => x * k + .004)), soft = { normalMap: grain(), normalScale: new THREE.Vector2(.5, .5) }, dark = lum(paint) > .36;
+  const pad = std(dye(paint, .66), .5, 0, soft), trim = std(dye(accent, .7), .5, 0, soft), steel = std(0x4a5259, .38, .55), black = std(0x0b0c0d, .62), chrome = std(0xc3c9cd, .2, 1), alloy = std(0x9da4a8, .34, .85);
+  const [enamel, iron] = rimPaint(), white = std(0xf0f0ee, .5, 0, { vertexColors: false, side: THREE.DoubleSide }), glass = glassy(), lamp = new THREE.MeshBasicMaterial();
+  const art = new THREE.MeshStandardMaterial({ map: printed(team, dark ? '#111111' : '#f4f4f1'), roughness: .5, transparent: true, alphaTest: .15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const face = canvas(DW, DH, () => { }), lit = ctex(face), screen = new THREE.MeshBasicMaterial({ map: lit, color: new THREE.Color(3.2, 3.2, 3.2) });
+  const Z = rimZ + .381, front = new Parts(), rear = new Parts(), F = front.add.bind(front), B = rear.add.bind(rear), P = (x, y, z) => V(x, y, Z + z), both = fn => { fn(-1); fn(1); };
+  const W = 1.83, H = 1.067, y0 = 2.9, yc = y0 + H / 2, y1 = y0 + H;
+
+  // ---- the board: glass in an alloy frame, painted lines on its face, and a strip of lamps round the edge
+  { const g = new THREE.Mesh(new THREE.BoxGeometry(W, H, .013), glass); g.position.set(0, yc, Z + .0085); hoop.add(g); }
+  const outline = (w, h, y, t) => { for (const s of [-1, 1]) { F(white, new THREE.PlaneGeometry(w, t), 0, y + s * (h - t) / 2, Z - .001); F(white, new THREE.PlaneGeometry(t, h - 2 * t), s * (w - t) / 2, y, Z - .001); } }; outline(W - .034, H - .034, yc, .05); outline(.61, .457, 3.048 + .457 / 2, .05);
+  both(s => { F(alloy, slab(.016, H + .032, .05, .004, 1), s * (W / 2 + .008), yc, Z + .021); F(alloy, slab(W, .016, .05, .004, 1), 0, yc + s * (H / 2 + .008), Z + .021); F(lamp, new THREE.BoxGeometry(.013, H - .008, .008), s * (W / 2 - .0085), yc, Z + .003); });
+  F(lamp, new THREE.BoxGeometry(W - .03, .013, .008), 0, y1 - .0085, Z + .003);
+  F(art, panel(ART.glass, .20, .04), .70, y0 + .105, Z - .002);
+
+  buildRim(hoop, front, rimZ, enamel, iron);
 
   // ---- padding along the bottom edge and up the corners
   for (const [a, b] of [[-.952, -.462], [-.460, -.001], [.001, .460], [.462, .952]]) B(pad, slab(b - a, .072, .086, .024), (a + b) / 2, 2.884, Z + .012); both(s => B(pad, slab(.058, .30, .086, .022), s * .931, 3.066, Z + .012));

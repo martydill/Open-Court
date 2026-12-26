@@ -11,6 +11,7 @@ import { behindBench, buildCourtside } from './courtside.js';
 import { cutRows, edge, HX, HZ, seatAt } from './bowl.js';
 import { buildStairs, ushers } from './stairs.js';
 import { buildClutter } from './clutter.js';
+import { free } from './practice/site.js';
 import { CUSHION, Press } from '../animation/press.js';
 import { paintSponsor, sponsorsOf } from '../art/sponsors.js';
 import { lum, lin } from '../game/league.js';
@@ -19,7 +20,6 @@ import { CONF, DIVS, LEAGUE } from '../game/league.js';
 const DV = t => DIVS[t.conf][t.div].toUpperCase(), CONFN = t => CONF[t.conf].toUpperCase();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-const free = o => o.traverse(m => { if (m.geometry) m.geometry.dispose(); for (const q of [].concat(m.material || [])) { for (const k in q) if (q[k] && q[k].isTexture && !q[k].keep) q[k].dispose(); if (q.uniforms) for (const k in q.uniforms) { const t = q.uniforms[k].value; if (t && t.isTexture && !t.keep) t.dispose(); } q.dispose(); } if (m.isInstancedMesh) m.dispose(); });
 const FONT = t => `"${t.kit.font}", Anton, Impact, sans-serif`, mixc = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
 export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const A0 = team.arena, TEAL = team.court.paint, ORG = lum(team.col[1]) > .02 && lum(team.col[1]) < .75 ? team.col[1] : team.col[2], seatC = lin(A0.seat), warm = lin(A0.light), club = lin(lum(team.col[0]) < .02 ? ORG : team.col[0]), scene = new THREE.Group(); world.add(scene); tex.wood.keep = tex.crowd.keep = true;
