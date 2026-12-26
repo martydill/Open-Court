@@ -53,7 +53,9 @@ const SHOTS = [
 // --------------------------------------------------------------- layups
 const layup = (id, name, d, go, more = {}) => take('Layups', id, name, { ball: true, lead: 1, ...more }, S => { S.scores(); S.drive(more.speed || 4.6, d, more.x || 0); S.near(d, () => { S.G.shooting.layup(S.p, go(S)); S.halt(); }); S.lands(1); });
 const LAYUPS = [
-  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? -1 : 1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), layup('under', 'Up and under', 2.6, () => ({ k: 'under' }), { speed: 1.6 })
+  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? -1 : 1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), layup('under', 'Up and under', 2.6, () => ({ k: 'under' }), { speed: 1.6 }),
+  layup('roll', 'Finger roll', 3.6, () => ({ k: 'roll' })), layup('stretch', 'Stretched out, one hand high', 3.8, () => ({ k: 'stretch' }), { speed: 5.2 }), layup('scoop', 'Scoop round a blocker', 3.4, () => ({ k: 'scoop' })), layup('reverse', 'Reverse layup', 3, () => ({ k: 'reverse' }), { x: 2.4 }),
+  layup('clutch', 'Double clutch layup', 3.8, () => ({ k: 'clutch' })), layup('power', 'Power layup off two feet', 1.8, () => ({ k: 'power' }), { speed: 2 })
 ];
 // --------------------------------------------------------------- dunks: every one in the table
 const NAMES = { one: 'One hand', two: 'Two hands', reverse: 'Reverse, two hands', double: 'Double clutch', spin360: '360', cradle: 'Rock the cradle', reverse1: 'Reverse, one hand', between: 'Between the legs', glass: 'Off the backboard', alley: 'Alley-oop, one hand', alley2: 'Alley-oop, two hands', putback: 'Putback, one hand', putback2: 'Putback, two hands', statue: 'Statue of Liberty', mill360: '360 windmill', pump: 'Double clutch reverse', stand: 'Power dunk, standing' };
@@ -71,7 +73,7 @@ const POSTING = [
 ];
 // --------------------------------------------------------------- the ball in his hands
 const hold = (id, name, pose, more = {}) => take('Handling the ball', id, name, { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.context(more.context || 'openHold'); S.pose(more.base || 'ready', pose); });
-const plays = (group, id, name, n, more = {}) => take(group, id, name, { ball: !!more.ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.context(more.context || (more.ball ? 'openHold' : 'offIdle')); S.pose(more.ball ? 'ready' : 'idle', more.pose || 'low'); let len = 0; S.after(.25, () => { G.acting.begin(p, n + (more.sided && S.left ? '~' : ''), more.len); if (p.A.g) p.A.g.side = S.left ? 0 : 1; len = p.A.g ? p.A.g.len : 0; }); S.after(.3, () => S.after(len + .4, () => S.over())); });
+const plays = (group, id, name, n, more = {}) => take(group, id, name, { ball: !!more.ball, lead: 1 }, S => { const { G, p } = S; S.free(); if (more.at) S.foe(S.left ? more.at[0] : -more.at[0], more.at[1]); S.context(more.context || (more.ball ? 'openHold' : 'offIdle')); S.pose(more.ball ? 'ready' : 'idle', more.pose || 'low'); let len = 0; S.after(.25, () => { G.acting.begin(p, n + (more.sided && S.left ? '~' : ''), more.len); if (p.A.g) p.A.g.side = S.left ? 0 : 1; len = p.A.g ? p.A.g.len : 0; }); S.after(.3, () => S.after(len + .4, () => S.over())); });
 const HANDLING = [
   hold('hold', 'Hold it low', 'low'), hold('hold-chest', 'Hold it at the chest', 'chest'), take('Handling the ball', 'hold-hip', 'Hold it on one hip', { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.context('openHold'); S.pose('ready', S.left ? 'hip' : 'hip~'); }), take('Handling the ball', 'threat', 'Triple threat', { ball: true, loop: [1.5, 3.5], lead: 1.5 }, S => { S.foe(0, 1.6); S.pose('ready', S.left ? 'triple' : 'triple~'); }),
   take('Handling the ball', 'pass', 'Pass', { ball: true }, S => { const { G, p } = S, q = S.mate(0, 7); S.after(.4, () => G.passing.pass(p, q)); S.after(1.4, () => S.over()); }), take('Handling the ball', 'catch', 'Catch', { ball: true }, S => { S.away(0, 1.35, 7.5); S.after(.3, () => S.G.practice.ballBack()); S.when(() => S.G.ball.own === S.p, () => S.after(.9, () => S.over())); }),
@@ -91,7 +93,7 @@ const DEFENDING = [
 const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
 const STANDING = [
   ...all(STANDS, { folded: 'Arms folded', held: 'Arms folded, a hand on his arm', low: 'Arms folded low', chin: 'Hand to his chin', behind: 'Hands behind his back', front: 'Hands in front', hips: 'Hands on his hips', one: 'One hand on his hip', neck: 'Loosen his neck', bob: 'Nod to the music' }).map(([k, n]) => strike('Standing about', 'stand-' + k, n, k, false)),
-  take('Standing about', 'knees', 'Hands on his knees', { loop: [1.3, 3], lead: 2.5 }, S => { S.free(); S.dead(); S.G.fatigue.tired = () => 1; }), plays('Standing about', 'call', 'Call for the ball', 'call'), plays('Standing about', 'point', 'Point', 'point')
+  take('Standing about', 'knees', 'Hands on his knees', { loop: [1.3, 3], lead: 2.5 }, S => { S.free(); S.dead(); S.G.fatigue.tired = () => 1; }), plays('Standing about', 'call', 'Call for the ball', 'call'), plays('Standing about', 'point', 'Point', 'point', { at: [4, 3] })
 ];
 const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin it on a finger', palm: 'Palm it', tuck: 'Tuck it under an arm' }).map(([k, n]) => strike('Tricks with the ball', 'trick-' + k, n, k, true));
 // --------------------------------------------------------------- the captured clips, just as they are
@@ -130,7 +132,7 @@ export class Take {
   lands(s) { const { p } = this; this.when(() => p.act, () => this.when(() => !p.act, () => this.after(s, () => this.over()))); }
   near(d, go) { this.when(() => this.G.dh(this.p) <= d, go); }
   // --------------------------------------------------------------- the man
-  at(x, z, yaw = 0) { const { p, G } = this; Object.assign(p, { x, z, yaw, vx: 0, vz: 0 }); if (G.ball.own === p) G.give(p, 'hold'); }
+  at(x, z, yaw = 0) { const { p, G } = this; Object.assign(p, { x, z, yaw, vx: 0, vz: 0 }); if (G.ball.own !== p) return; const drib = G.ball.st === 'drib'; G.give(p, 'hold'); if (drib) this.drib(); } // a dribble goes on from the new place
   // off he goes, already at speed: way is a direction on the court, from a place on it, facing the way he goes or a point
   run(way, speed, [x, z], face = null) { const { p } = this; this.at(x, z, face ? 0 : Math.atan2(way[0], way[1])); this.speed = speed; Object.assign(this.want, { x: way[0], z: way[1], face }); p.vx = way[0] * speed; p.vz = way[1] * speed; }
   // at the basket, to be d metres from it half a second after the first frame; x: how far to his side he comes from

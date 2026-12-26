@@ -14,6 +14,7 @@ export class Hands {
   place(f) {
     const G = this.G, { p, a, near, ball: b } = f, h = b.own;
     if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
+    else if (a && a.D && a.name === 'layup' && !a.dunk) this.finishing(f, G.finishing.ball(p, a));
     else if (a && (a.name === 'pass' || a.out != null)) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && (a.both || a.one != null)) this.rebounding(f);
     else if (!a && !p.emo && b.st === 'pass' && b.pass.to === p && near < 4.5) this.catching(f); else if (!a && p.rt > 0 && h) this.swiping(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
     if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
@@ -37,7 +38,15 @@ export class Hands {
   shooting(f) {
     const { a, H, ball: b } = f, bp = [b.x, b.y, b.z]; f.F = [1, 1];
     if (a.k) { const k = a.k, o = 1 - a.hand; H[a.hand] = { p: [0, 1, 2].map(i => bp[i] - k.n[i] * .142 - k.h[i] * .085), f: k.h, n: k.n, w: 1, on: GRIP, pole: k.pole, rate: 34 }; H[o] = { p: [0, 1, 2].map(i => bp[i] + k.go[i]), f: k.gh, n: k.gn, w: 1 - .4 * sm(a.rel - .05, a.rel, a.t), pole: [.75, -.55, .30], rate: 26 }; }
-    if (a.dunk) this.dunking(f, bp);
+    if (a.dunk) this.dunking(f, bp); else if (a.D) this.finishing(f, { b: bp, sh: a.sh });
+  }
+  // A drawn layup. One hand under or behind the ball all the way, and on along its path once it has gone; the other on the side of it until he goes up,
+  // then out for balance or up between him and a blocker. b: the ball, or where it would be, and sh the middle of his shoulders
+  finishing({ p, a, dv, H, F }, { b, sh }) {
+    const D = a.D, K = D.ball, t = a.t, g = sign(a.hand), first = K[0][0], w = sm(Math.max(a.t0, first - .22), Math.max(a.t0 + .08, first - .08), t) * (1 - sm(a.rel + .16, a.land - .02, t)); if (w <= 0 || !sh) return; const joint = i => p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]), dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, flat = (v, n) => unit(v.map((q, k) => q - n[k] * dot(v, n)));
+    { const i = a.hand, an = curve(K, t, 4) * Math.PI / 180, up = clamp(curve(K, t, 2) / .5, 0, 1), under = sm(30, 80, curve(K, t, 4)), n = unit(dv(-g * curve(K, t, 5), Math.sin(an), Math.cos(an))), f = flat(unit(b.map((v, k) => v - joint(i)[k])).map((v, k) => v + dv(0, .1, .25)[k]), n); H[i] = { p: b.map((v, k) => v - n[k] * GRIP[0] - f[k] * GRIP[1]), f, n, w, on: GRIP, pole: [mix(mix(.45, .60, up), mix(.30, .12, up), under), mix(-.75, -.20, up), mix(mix(-.30, .25, up), mix(-.10, .60, up), under)], rate: 40 }; F[i] = a.done ? 2 : 1; }
+    const i = 1 - a.hand, e = -g, q = this.G.finishing.at(p, sh, p.yaw, 0, 0, 0).map((v, k) => v + dv(e * curve(D.free, t, 1), curve(D.free, t, 2), curve(D.free, t, 3))[k] * p.s), off = sm(D.off, D.off + .16, t), an = curve(D.free, t, 4) * Math.PI / 180, arm = unit(q.map((v, k) => v - joint(i)[k])), n1 = unit(dv(-e * .35, Math.sin(an), Math.cos(an))), f1 = flat(arm, n1), n0 = unit(dv(-e * .92, .25, .10)), f0 = flat(unit(b.map((v, k) => v - joint(i)[k])), n0), on = b.map((v, k) => v - n0[k] * GRIP[0] - f0[k] * GRIP[1]);
+    const n = unit(n0.map((v, k) => mix(v, n1[k], off))); H[i] = { p: on.map((v, k) => mix(v, q[k], off)), f: flat(f0.map((v, k) => mix(v, f1[k], off)), n), n, w: Math.min(w, sm(Math.max(a.t0, first - .12), Math.max(a.t0 + .12, first + .02), t)), pole: [.60, -.60, -.15], rate: mix(34, 18, off) }; F[i] = 1 - .65 * off;
   }
   // the arm reaches from the shoulder through the ball, and the palm turns over it on the way to the rim
   dunking({ p, a, c, s, dv, H }, at) {
@@ -55,7 +64,7 @@ export class Hands {
   // --------------------------------------------------------------- the ball has just gone
   afterPass({ p, a, W, dv, H }) { const k = 1 - sm(.22, .42, a.out == null ? a.t : .13 + a.out); for (const i of BOTH) { const g = sign(i); H[i] = { p: W(g * .13, 1.30 * p.s, .66), f: dv(g * .12, -.05, 1), n: dv(g * .7, -.6, .2), w: k, pole: [.55, -.4, 0], rate: 20 }; } }
   followThrough(f) {
-    const { p, a, W, dv, H } = f, k = a.k, l = a.hand ? 1 : -1, o = 1 - a.hand, e = a.end, up = airY(a), w = sm(a.rel + .02, a.rel + .17, a.t) * (1 - sm(e - .20, e, a.t)), dn = sm(a.rel + .06, a.rel + .34, a.t); f.F = [0, 0]; f.F[a.hand] = a.t < a.land + .03 ? 2 : 0;
+    const { p, a, W, dv, H } = f, k = a.k, l = a.hand ? 1 : -1, o = 1 - a.hand, e = a.end, up = airY(a), w = sm(a.rel + .02, a.rel + .17, a.t) * (1 - sm(e - .20, e, a.t)), dn = sm(a.rel + .20, a.rel + .50, a.t); f.F = [0, 0]; f.F[a.hand] = a.t < a.land + .03 ? 2 : 0;
     H[o] = { p: W(l * mix(.19, .34, dn), (mix(1.93, 1.28, dn) + a.f.hi * (1 - dn)) * p.s + up, mix(.20, .30, dn)), f: dv(l * mix(.10, .25, dn), mix(.98, .30, dn), mix(.15, .85, dn)), n: dv(l * mix(-.95, -.55, dn), .0, mix(.2, -.2, dn)), w, pole: [.85, -.35, .10], rate: 13 }; H[a.hand] = { p: k.q, f: k.h, n: k.n, w: k.fade, pole: k.pole, rate: 30 };
   }
   // over the front of the rim, slide back, hook the fingers; or slap it and let go
@@ -90,7 +99,12 @@ export class Hands {
     const G = this.G, { p, ag, c, s, W, dv } = f; if (ag.clip) f.H = [null, null]; const H = f.H, k = sm(0, .18, ag.t / ag.len) * (1 - sm(.86, 1, ag.t / ag.len));
     if (STANDS[ag.n]) this.standing(f, STANDS[ag.n]);
     else if (ag.n === 'call') { const i = p.A.who && c * (p.A.who.x - p.x) - s * (p.A.who.z - p.z) > 0 ? 1 : 0, g = sign(i); H[i] = { p: W(g * .30, (1.93 + Math.sin(ag.t * 9) * .03) * p.s, .20 + Math.sin(ag.t * 9) * .03), f: dv(0, 1, .12), n: dv(-g * .15, -.1, 1), w: k, pole: [.6, -.2, .1], rate: 9 }; }
-    else if (ag.n === 'point') { const m = G.man(p), dx = m.x - p.x, dz = m.z - p.z, l = hyp(dx, dz) || 1, i = c * dx - s * dz > 0 ? 0 : 1; H[i] = { p: [p.x + dx / l * .62, 1.34 * p.s, p.z + dz / l * .62], f: [dx / l, .05, dz / l], n: dv(0, -1, .1), w: k, pole: [.5, -.5, -.1], rate: 8 }; }
+    else if (ag.n === 'point') this.pointing(f, k);
+  }
+  // Out he goes with the arm on that side, and a finger, at the man he guards; at the ball if that man is behind him, where no arm goes. ag.at: which of them, settled as he begins
+  pointing({ p, ag, c, s, H, dv }, k) {
+    const G = this.G, to = q => Math.atan2(c * (q.x - p.x) - s * (q.z - p.z), s * (q.x - p.x) + c * (q.z - p.z)); if (!ag.at) { const m = G.man(p); ag.at = Math.abs(to(m)) < 1.6 ? m : G.ball; ag.hand = to(ag.at) > 0 ? 0 : 1; }
+    const i = ag.hand, g = sign(i), a = g * clamp(g * to(ag.at), -.35, 1.6), d = dv(Math.sin(a), .04, Math.cos(a)), sh = p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]); H[i] = { p: sh.map((v, j) => v + d[j] * .56 * p.s), f: d, n: dv(0, -1, .1), w: k, pole: [.5, -.6, -.2], rate: 8, tip: 1 };
   }
   // arms folded, behind him, on his hips: see animation/idles.js
   standing({ p, ag, H, GR }, S) {
@@ -113,7 +127,7 @@ export class Hands {
     }
   }
   // bent over with his hands on his knees
-  onKnees({ p, c, s, dv, H }) { for (const i of BOTH) { const g = sign(i), k = p.rig.bone(i ? 'R Calf' : 'L Calf', [0, 0, 0]); H[i] = { p: [k[0] + s * .05, k[1] + .20 * p.s, k[2] + c * .05], f: dv(-g * .25, -.75, .6), n: dv(0, -.6, -.75), w: 1, pole: [.6, .1, -.5], rate: 6 }; } }
+  onKnees({ p, c, s, dv, H, GR }) { for (const i of BOTH) { const g = sign(i), q = i ? 'R ' : 'L ', k = p.rig.bone(q + 'Calf', [0, 0, 0]), h = p.rig.bone(q + 'Thigh', [0, 0, 0]), at = k.map((v, j) => mix(v, h[j], .27) + dv(g * .02, .02, .085)[j] * p.s); H[i] = { p: at, f: dv(-g * .10, -.90, .42), n: dv(-g * .12, -.42, -.90), w: 1, pole: [.7, .15, -.35], rate: 6 }; GR[i] = .3; } }
   // hands with nothing to do close a little, more when he runs
   relax({ H, GR, sp }) { for (const i of BOTH) if (!H[i] || H[i].w < .2) GR[i] = Math.max(GR[i], .16 + .40 * sm(2.2, 5, sp)); }
 }

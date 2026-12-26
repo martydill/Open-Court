@@ -35,12 +35,12 @@ export class Movement {
     if (w.face && !own) { const d = hyp(p.vx, p.vz); if (d > .4) { const fy = Math.atan2(w.face[0] - p.x, w.face[1] - p.z), c = (Math.sin(fy) * p.vx + Math.cos(fy) * p.vz) / d; top = Math.min(top, c < -.3 ? 3.3 : c < .5 ? 3.9 : 9); } } return top; // slower backwards and sideways
   }
   accelerate(p, w, top, dt) {
-    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), dec = tx * p.vx + tz * p.vz < 0 || hyp(tx, tz) < .3, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
+    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), halt = p.halts = hyp(tx, tz) < .3 /* he means to stop, which his feet have to know (posing.js) */, dec = tx * p.vx + tz * p.vz < 0 || halt, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
     if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
   }
   turn(p, face, own, dt) {
     const v = hyp(p.vx, p.vz); let ty = p.yaw; if (face && (v < 3.9 || hyp(face[0] - p.x, face[1] - p.z) < 3 || own)) ty = Math.atan2(face[0] - p.x, face[1] - p.z); else if (v > .5) ty = Math.atan2(p.vx, p.vz);
-    let dy = wrap(ty - p.yaw); const tr = (p.act ? 9 : v < .5 ? 4.6 : 8.5) * dt; if (v < .5 && !p.act && !own) { const e = Math.abs(dy); p.turn = !(p.turn ? e < .07 : e < .42); if (!p.turn) dy = 0; } else p.turn = false; p.yaw = wrap(p.yaw + clamp(dy * Math.min(1, dt * 13), -tr, tr)); // standing, he only turns once it is far enough to need a step
+    let dy = wrap(ty - p.yaw); p.heads = face && p.halts ? Math.atan2(face[0] - p.x, face[1] - p.z) : ty; const tr = (p.act ? 9 : v < .5 ? 4.6 : 8.5) * dt; if (v < .5 && !p.act && !own) { const e = Math.abs(dy); p.turn = !(p.turn ? e < .07 : e < .42); if (!p.turn) dy = 0; } else p.turn = false; p.yaw = wrap(p.yaw + clamp(dy * Math.min(1, dt * 13), -tr, tr)); // standing, he only turns once it is far enough to need a step
   }
   // the spin move: once round, over the way he is running
   spinRound(p, dt) {
@@ -73,7 +73,7 @@ export class Movement {
     else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); } else { const k = a.dunk ? (a.hg ? 0 : .06) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
     p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
   }
-  along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
+  along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = a.D && !a.dunk ? this.G.finishing.gone(a, t) : q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
   approach(p, a) {
     const q = clamp((a.t - a.t0) / (a.rel - a.t0), 0, 1); [p.x, p.z] = this.along(a, a.t); if (!a.eu) return;
     const L = a.eu * .74 * (sm(0, .36, q) - sm(.44, .90, q)); p.x += Math.cos(a.ea) * L; p.z -= Math.sin(a.ea) * L; if (!a.eb && q > .42) { a.eb = 1; this.G.contact.jolt(p, -Math.cos(a.ea) * a.eu, Math.sin(a.ea) * a.eu, 3.4); this.G.emit('squeak', { x: p.x }); } // the euro step, one way and back
