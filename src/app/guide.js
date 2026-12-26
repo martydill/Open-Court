@@ -10,7 +10,7 @@ export const GUIDE = [
     ['Turn the camera', '{look}'], ['Zoom', 'Mouse wheel', ['keys']], ['Camera angle', '{camera*}'], ['Timeout', '{timeout*}'], ['Pause', '{pause*}']
   ]],
   ['Shooting', [
-    ['Jump shot', 'Hold {shoot}, let go at the top'], ['Layup or dunk', '{shoot} on the way to the hoop'], ['Euro step', '{shoot} at a run, pushing to one side'], ['Fadeaway', '{shoot}, pushing away from the hoop'],
+    ['Jump shot', 'Hold {shoot}, let go at the top'], ['Layup or dunk', '{shoot} on the way to the hoop'], ['Euro step', '{shoot} at a run, pushing to one side'], ['Fadeaway', '{shoot}, pushing away from the hoop'], ['Lean into a defender', '{shoot}, pushing toward the hoop'],
     ['Shot fake', 'Tap {shoot}'], ['Free throw', 'Hold {shoot}, let go at the top']
   ]],
   ['Passing', [

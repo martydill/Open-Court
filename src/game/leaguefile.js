@@ -5,6 +5,7 @@ import { TYPES, heft, inches, remake, scale, typical } from './physique.js';
 import { ARMS, FACES, HAIR, LEGS, RANGE, SIZE, TALL, check, number, rosters, setPosition, setDeal, setRating, setTendency, tidy, tints, wear, wearing } from './rosters.js';
 import { CHOICES, LETTERS, LONG, ROOM, clubs, colour, hex, place, seats, short, sound, title } from './clubs.js';
 import { CUTS, FINISHES, PANELS, SOLES } from './shoes.js';
+import { ENDS, KICKS } from '../animation/jumpers.js';
 import { clamp, dice } from '../math.js';
 export const FORMAT = 'loose-ball-league', VERSION = 1;
 const copy = x => structuredClone(x), flat = s => String(s ?? '').normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), object = x => x && typeof x === 'object' && !Array.isArray(x), list = x => Array.isArray(x) ? x : [], real = x => x !== '' && x != null && typeof x !== 'boolean' && Number.isFinite(+x), fix = (x, n = 3) => +x.toFixed(n);
@@ -13,7 +14,7 @@ const RATES = { threePoint: 'three', midRange: 'mid', finishing: 'fin', freeThro
 const LEANS = { threes: 'three', drives: 'drive', postUps: 'post', stepBacks: 'step' };
 const SETS = { home: 'home', away: 'away', alternate: 'alt' }, PARTS = ['shirt', 'panels', 'trim', 'lettering', 'outline'], ARM = { sleeve: 'sleeve', wristband: 'wrist', 'elbow pad': 'pad' }, LEG = { 'knee sleeve': 'knee', 'calf sleeve': 'calf', tights: 'tights' };
 const SKIN = { light: ['light', .98], tan: ['light', .84], brown: ['brown', .90], dark: ['deep', .80] }; // for whoever doesn't want to choose a face: a kind of head, and how dark it is painted
-const SHOT = { one: [0, 1], hi: [-.1, .08], out: [-.06, .12], side: [-.05, .05], flare: [-1, 1], dip: [0, 1], tempo: [.95, 1.07], arc: [-2.3, 2.3], hold: [.8, 1.2], amt: [.4, 1] }, KICKS = ['still', 'tuck', 'sweep', 'split']; // how he shoots: see form() in league.js
+const SHOT = { one: [0, 1], hi: [-.1, .08], out: [-.06, .12], side: [-.05, .05], flare: [-1, 1], dip: [0, 1], tempo: [.95, 1.07], arc: [-2.3, 2.3], hold: [.8, 1.2], amt: [.4, 1], turn: [0, .42], back: [0, 1] }; // how he shoots: see form() in league.js
 const KNOWN = {
   file: ['format', 'version', 'name', 'conferences', 'teams', 'freeAgents'], team: ['city', 'nickname', 'abbreviation', 'conference', 'division', 'colors', 'logo', 'emblem', 'slogans', 'arena', 'court', 'uniform', 'coach', 'players', 'waived'], arena: ['name', 'shape', 'roof', 'scoreboard', 'seats', 'light'], court: ['wood', 'paint', 'apron', 'pattern'], uniform: ['cut', 'font', ...Object.keys(SETS)], coach: ['name', 'style', 'look'],
   player: ['first', 'last', 'name', 'number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'experience', 'contract', 'shoots', 'overall', 'ratings', 'tendencies', 'dunks', 'look', 'body', 'shot'], look: ['face', 'skin', 'hair', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']
@@ -74,7 +75,7 @@ function readMan(x, i, col, made) {
   const given = object(x.ratings) ? x.ratings : {}, set = new Set(); for (const [n, k] of Object.entries(RATES)) if (real(given[n])) { setRating(p, k, k === 'spd' ? clamp(+given[n], 40, RANGE[1]) : clamp(Math.round(given[n]), ...RANGE)); set.add(k); } if (!set.size && !real(x.overall)) made.ratings++;
   if (real(x.overall)) for (let n = 0; n < 90; n++) { const by = Math.sign(Math.round(clamp(+x.overall, 30, 99)) - rate(p)); if (!by) break; for (const k of Object.values(RATES)) if (!set.has(k)) setRating(p, k, clamp(show(p, k) + by, k === 'spd' ? 40 : RANGE[0], RANGE[1])); }
   if (object(x.tendencies)) for (const [n, k] of Object.entries(LEANS)) if (real(x.tendencies[n])) setTendency(p, k, x.tendencies[n]);
-  if (typeof x.dunks === 'boolean') p.a.dunk = x.dunks ? 1 : 0; setRating(p, 'jmp', p.a.jmp); if (object(x.shot)) { for (const [k, [lo, hi]] of Object.entries(SHOT)) if (real(x.shot[k])) p.form[k] = clamp(+x.shot[k], lo, hi); if (KICKS.includes(x.shot.kick)) p.form.kick = x.shot.kick; }
+  if (typeof x.dunks === 'boolean') p.a.dunk = x.dunks ? 1 : 0; setRating(p, 'jmp', p.a.jmp); if (object(x.shot)) { for (const [k, [lo, hi]] of Object.entries(SHOT)) if (real(x.shot[k])) p.form[k] = clamp(+x.shot[k], lo, hi); if (Object.hasOwn(KICKS, x.shot.kick)) p.form.kick = x.shot.kick; if (ENDS.includes(x.shot.end)) p.form.end = x.shot.end; }
   p.num ||= '0'; check(p); p.ovr = rate(p); return p;
 }
 // nobody at a club shares a number: whoever comes later on the list takes the next one
