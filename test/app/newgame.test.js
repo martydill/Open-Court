@@ -22,7 +22,7 @@ describe('a wipe on its way over the screen', () => {
 
 // a program in the building of the first match-up. built: whose arena stands; coached: whose coaches are there; faces: what loading the faces comes to
 async function building() {
-  const choice = { me: 0, op: 1, home: true, kit: { me: 'auto', op: 'auto' } }, at = { built: 0, coached: null, times: 0, faces: async () => { } }; const app = Object.assign(Object.create(App.prototype), { opened: '', booked: null, choice, match: { heads: () => ['a01'], nameBars() { } }, place() { }, stage: { rebuild(t, h) { at.built = t[h].id; at.times++; } }, squad: { faces: { load: () => at.faces() }, hireCoaches: async (lib, t, h) => { at.coached = t[h].id; } } }); await app.openArena(null); return { app, at, choice };
+  const choice = { me: 0, op: 1, home: true, kit: { me: 'auto', op: 'auto' } }, at = { built: 0, coached: null, times: 0, faces: async () => { } }; const app = Object.assign(Object.create(App.prototype), { opened: '', booked: null, choice, match: { heads: () => ['a01'], roster: i => Array.from({ length: 12 }, (_, k) => i * 100 + k), nameBars() { } }, place() { }, stage: { rebuild(t, h) { at.built = t[h].id; at.times++; } }, squad: { faces: { load: () => at.faces() }, features: async l => { at.features = l; }, hireCoaches: async (lib, t, h) => { at.coached = t[h].id; } } }); await app.openArena(null); return { app, at, choice };
 }
 const lost = async () => { throw new Error('503'); };
 describe('a match-up that does not load', () => {
@@ -30,3 +30,4 @@ describe('a match-up that does not load', () => {
   test('and then the same one again: its building and its coaches', async () => { const { app, at, choice } = await building(); choice.me = 5; at.faces = lost; await assert.rejects(app.openArena(null), /503/); at.faces = async () => { }; await app.openArena(null); assert.equal(at.built, 5); assert.equal(at.coached, 5); assert.ok(app.isOpen); });
 });
 test('the arena is only built again for another match-up', async () => { const { app, at, choice } = await building(); assert.equal(at.times, 0); await app.openArena(null); assert.equal(at.times, 0); choice.op = 2; await app.openArena(null); await app.openArena(null); assert.equal(at.times, 1); });
+test('the features the starters have from others are there before the game starts', async () => { const { app, at, choice } = await building(); assert.equal(at.features, undefined, 'the first match-up is behind the menu, and need not wait'); choice.op = 2; await app.openArena(null); assert.deepEqual(at.features, [0, 1, 2, 3, 4, 100, 101, 102, 103, 104]); });

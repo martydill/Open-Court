@@ -6,13 +6,14 @@ import { Face } from '../animation/face.js';
 import { json, tex } from '../assets.js';
 import { clamp } from '../math.js';
 import { FaceCache } from './faces.js';
+import { kin } from '../characters/bones.js';
 import { SkinPress } from './skinpress.js';
 import { Sideline } from './sideline.js';
 import { Officials } from './officials.js';
 import { PressRow } from './press.js';
 export class Squad {
   constructor(app, { pack, tx }, phone) {
-    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get)); this.sideline = new Sideline(app, make, phone); this.officials = new Officials(app, phone); this.press = new PressRow(app, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
+    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); this.lend = phone ? null : this.faces.lend; const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get, false, this.lend)); this.sideline = new Sideline(app, make, phone); this.officials = new Officials(app, phone); this.press = new PressRow(app, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 2.4); this.o = [0, 0, 0];
   }
   meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash, p.band]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes(), ...this.officials.meshes(), ...this.press.meshes()]; }
@@ -20,6 +21,8 @@ export class Squad {
   // --------------------------------------------------------------- clothes and faces
   // Players are dressed one at a time so a change of line-up never stalls a frame for long.
   dress(i) { const { G, teams, kits } = this.app, p = G.p[i], look = p.pl.look; if (!this.faces.ready(look.head)) { this.faces.load(look.head).then(() => this.dressSoon(i)); return; } this.players[i].dress(p.pl, teams[p.team], kits[p.team]); if (p.face) p.face.mood = look.mood; }
+  // fetch the features these men have from others, so that nobody's face changes in front of the camera. Doing without them is no reason to stop.
+  features(men) { return this.lend ? Promise.all(men.map(p => this.lend(kin(p)))).catch(e => { console.warn(e); }) : null; }
   dressSoon(i) { if (!this.queue.includes(i)) this.queue.push(i); }
   // everybody on the floor; in practice your five, since you can change places with any of them
   dressAll() { const { G } = this.app; this.queue.length = 0; G.p.forEach((p, i) => { if (G.o.solo ? i < 5 : !p.off) this.dress(i); }); this.sideline.dressAll(); }

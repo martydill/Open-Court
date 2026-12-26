@@ -21,3 +21,15 @@ describe('a face that did not load', () => {
 test('a face is fetched once, however often it is asked for', async () => {
   let n = 0; net.tex = u => { n++; return up(u); }; const F = new FaceCache(4, false); await Promise.all([F.load('a01'), F.load('a01')]); await F.load('a01'); assert.equal(n, 1);
 });
+
+describe('features lent to somebody', () => {
+  test('come with null for his own, straight away once they are here, and are fetched once', async () => {
+    let n = 0; net.tex = u => { n++; return up(u); }; const F = new FaceCache(4, true), l = F.lend(['a01', null, 'b02']); assert.ok(l instanceof Promise); const [a, none, b] = await l; assert.equal(a.near.u, 'assets/heads/close/a01.webp'); assert.equal(b.relief.u, 'assets/heads/close/b02_n.jpg'); assert.equal(none, null);
+    assert.equal(n, 4); assert.ok(Array.isArray(F.lend(['a01', null, 'b02']))); assert.equal(n, 4);
+  });
+  test('are borrowed from a head somebody on the floor wears', async () => { const F = new FaceCache(4, true); net.tex = up; const f = await F.load('a01'); net.tex = down; assert.equal(F.lend(['a01', null, null])[0].near, f.near); });
+  test('one that fails can be asked for again', async () => { const F = new FaceCache(4, true); net.tex = down; await assert.rejects(F.lend(['a01', null, null]), /503/); net.tex = up; assert.ok((await F.lend(['a01', null, null]))[0].near); });
+  test('only the last few are kept, and none that somebody is waiting for', async () => {
+    let gone = 0; net.tex = async u => ({ u, dispose() { gone++; } }); const F = new FaceCache(4, true), ids = Array.from({ length: 30 }, (_, i) => 'h' + i), all = await Promise.all(ids.map(h => F.lend([h, null, null]))); assert.ok(all.every(l => l[0].near)); F.lend(['h29', null, null]); assert.equal(F.parts.size, 12); assert.equal(gone, 36);
+  });
+});
