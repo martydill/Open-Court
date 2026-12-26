@@ -49,7 +49,8 @@ src/
   office/             League mode's screens
   debug/              The animation viewer
   ui.js               Menus: clubs, line-ups, substitutions
-  audio.js            Synthesised sound
+  audio.js            The sound, as the rest of the program uses it
+  sound/              How every sound is made and mixed (plain maths, except the mixer)
   shaders.js          Shared GLSL
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
   game/               Rules, ball physics and AI; clubs, rosters, league files, and players' weights, builds and shoes
@@ -85,7 +86,9 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - Keys and gamepad buttons are listed in `src/app/bindings.js`. The controls page is drawn from that list and from the lines in `guide.js`, so a new button or move needs a line there.
 - `PadMenu` in `src/app/padmenu.js` takes a gamepad round every menu, by looking at where the buttons are on the page. A new screen works without doing anything, as long as it uses real buttons and lists and marks the one that leaves it with `data-back`. Escape presses that button too.
 - `KeyFocus` in `src/app/keyfocus.js` does the same for the keyboard and screen readers: when a screen is drawn afresh or another comes, it finds the control he was on, or a good one to begin with. A message for somebody who can't see the page goes through `announce` in `src/dom.js`.
-- `App` in `src/app/app.js` owns the game being shown and the parts that show it, and `step()` runs one frame. `reactions.js` turns the game's events into sounds, captions and replays.
+- `App` in `src/app/app.js` owns the game being shown and the parts that show it, and `step()` runs one frame. `reactions.js` turns the game's events into sounds, captions and replays, and `atmosphere.js` adds what the stands, the organist and the arena make of them.
+- There are no sound files. `src/sound/bank.js` lists every sound: which slider it belongs to, how many versions it has and how loud it is. `court.js`, `crowd.js` and `music.js` make them with the tools in `wave.js`, a few milliseconds at a time while the menu is up. Anything that takes long is a generator that yields often, so that it holds up no frame. `mixer.js` plays them: it picks a version that wasn't just heard, puts it on the side where it happened and adds the echo of the arena or the gym. For a recording in place of a made-up sound, `make` only has to return its channels, at `RATE` samples a second. The numbers for how loud are measured, not guessed, so listen to a whole game after changing one.
+- `Atmosphere` in `src/app/atmosphere.js` has dice of its own and only listens, so a game plays out the same with the sound on or off. Chants are decided once for each trip down the floor. `src/app/soundpanel.js` is the page with the volumes; a new kind of sound needs a line in `KINDS`, `VOLUMES`, `SLIDERS`, `WET` and `index.html`.
 
 - `Picture` in `src/render/picture.js` draws a frame, and `quality.js` says at what size. With Ultra on, `steady.js` shifts the camera a fraction of a pixel each frame and blends the result into the last picture. To find where each thing was, it needs to know how far it has moved: `motion.js` works that out for the players, hair, coaches, benches and ball, and the camera's own movement covers the rest. Anything new that moves by itself and isn't added there will look a little softer. `smear.js` uses the same movement for motion blur.
 - `gloss.js` draws the floor's reflection a second time, spread out as lacquer spreads whatever is far above it. The floor blends from the sharp one to that by distance, so shoes stay crisp and the lamps in the roof become long streaks. `shade.js` darkens where men stand close or an arm lies against a chest, from the depths of the finished picture; phones and the lower quality levels go without.
@@ -171,7 +174,7 @@ npm run test:coverage         # the same, with a coverage table
 npm run test:update-replays   # record the replays again
 ```
 
-- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/`, `test/broadcast/`, `test/camera/` and `test/render/` cover the parts of the program that don't draw. Those that need a page or three.js get stand-ins from `test/page.js`, and `test/app/screens.js` adds what it takes to press the editor's buttons and fill in its forms.
+- `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/`, `test/broadcast/`, `test/camera/` and `test/render/` cover the parts of the program that don't draw. `test/sound/` measures every sound (how loud, how high, how long, whether it clicks) and checks the mixer against a stand-in for the browser's audio. Those that need a page or three.js get stand-ins from `test/page.js`, and `test/app/screens.js` adds what it takes to press the editor's buttons and fill in its forms.
 - `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone, and so should a change to how players move their bodies: the recordings have the score, the clock, the box score, where everybody is and who has the ball, but no poses. Poses are checked by tests of their own, such as `test/smooth.test.js`, `test/feet.test.js`, `test/body.test.js` and `test/joints.test.js`. If you meant to change how the game plays, record them again and check the diff.
 - Tests marked `todo` describe known bugs. They are reported but don't fail the run.
 

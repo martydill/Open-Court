@@ -18,7 +18,7 @@ export class Post {
   can(p) { const { G } = this, d = G.dh(p); return !p.post && G.phase === 'live' && G.moves.free(p) && d > NEAR + .3 && d < FAR && G.out(p) > .3 && (!!G.o.solo || G.acting.nearest(p)[0] < 2.4); }
   start(p) {
     const { G } = this; if (!this.can(p)) return false; G.moves.putDown(p); if (G.picks.cur && G.picks.cur.h === p) G.picks.clear(); p.drv = 0; p.cut = null; const e = this.behind(p, 2.4), [, , lx, lz] = this.axes(p); if (e) { const l = (e.x - p.x) * lx + (e.z - p.z) * lz; if (Math.abs(l) > .25) p.sd = p.side = l > 0 ? 1 : -1; } // with his back turned, his left is the other way round: the ball goes on the side away from his man
-    p.post = { t: 0, shove: 0, top: 0, run: G.controls.stick.sprint, wait: 1.2 + G.rnd() * 1.6, think: .3 }; this.trap = null; G.emit('squeak', { x: p.x }); return true;
+    p.post = { t: 0, shove: 0, top: 0, run: G.controls.stick.sprint, wait: 1.2 + G.rnd() * 1.6, think: .3 }; this.trap = null; G.emit('squeak', { x: p.x, z: p.z }); return true;
   }
   end(p) { p.post = null; this.trap = null; p.posted = this.G.t; }
   step(dt) {
@@ -32,13 +32,13 @@ export class Post {
     q.t += dt; let v = f > 0 ? 1.7 : 1.9; if (e && f > .3) { G.fatigue.spend(p, dt * .08); G.fatigue.spend(e, dt * .08); q.shove += dt / SHOVE; if (q.shove >= 1) { q.shove = 0; this.shove(p, e, x, z); } v = clamp(.85 + (this.push(p) - this.push(e)) * 2, .2, 1.7) * (.45 + 1.1 * Math.sin(Math.PI * q.shove)); } else q.shove = .5;
     if (d < NEAR && f > 0) v = 0; const a = f * v, b = l * 1.6, m = hyp(a, b), yaw = Math.atan2(x, z) + p.sd * (Math.PI - BLADE); q.top = m; return { x: m ? (x * a + lx * b) / m : 0, z: m ? (z * a + lz * b) / m : 0, sprint: false, face: [p.x + Math.sin(yaw) * 5, p.z + Math.cos(yaw) * 5] };
   }
-  shove(p, e, x, z) { const { G } = this; G.fatigue.spend(p, .025); G.fatigue.spend(e, .025); G.contact.jolt(e, x, z, 1.5 * clamp(this.push(p) / this.push(e), .5, 1.6)); G.contact.jolt(p, x, z, .9); G.emit('bump', { v: 1.9, x: p.x }); }
+  shove(p, e, x, z) { const { G } = this; G.fatigue.spend(p, .025); G.fatigue.spend(e, .025); G.contact.jolt(e, x, z, 1.5 * clamp(this.push(p) / this.push(e), .5, 1.6)); G.contact.jolt(p, x, z, .9); G.emit('bump', { v: 1.9, x: p.x, z: p.z }); }
   // --------------------------------------------------------------- the drop step
   // One long step past him and half a turn to face the hoop. side: 1 to go by on the left of the way to the hoop, -1 on the right
   drop(p, side) {
     const { G } = this, m = MOVES.drop; if (!p.post || !G.moves.free(p)) return; const e = this.behind(p, 1.6), [x, z, lx, lz] = this.axes(p); this.end(p); G.fatigue.spend(p, m.cost);
     if (e && !e.act) { const off = ((e.x - p.x) * lx + (e.z - p.z) * lz) * -side, k = m.bite[1] * p.a.fin / e.a.def * (1.32 - e.a.iq / 235) * (1 + clamp(off, -.4, .4)) * (G.mine(e) ? .6 : 1); if (G.rnd() < k) e.stun = Math.max(e.stun, m.bite[2] + G.rnd() * (m.bite[3] - m.bite[2])); }
-    const ux = x * .62 + lx * side * .78, uz = z * .62 + lz * side * .78, by = wrap(Math.atan2(lx * side, lz * side) - p.yaw), to = by + wrap(Math.atan2(x, z) - p.yaw - by); p.sp = { t: 0, d: m.d, g: Math.sign(by) || 1, y0: p.yaw, a: p.sd, half: to, x: ux, z: uz }; p.vx = ux * m.kick; p.vz = uz * m.kick; p.burst = .7; G.emit('squeak', { x: p.x });
+    const ux = x * .62 + lx * side * .78, uz = z * .62 + lz * side * .78, by = wrap(Math.atan2(lx * side, lz * side) - p.yaw), to = by + wrap(Math.atan2(x, z) - p.yaw - by); p.sp = { t: 0, d: m.d, g: Math.sign(by) || 1, y0: p.yaw, a: p.sd, half: to, x: ux, z: uz }; p.vx = ux * m.kick; p.vz = uz * m.kick; p.burst = .7; G.emit('squeak', { x: p.x, z: p.z });
   }
   // the way he goes during the step: round his man, then at the hoop
   round(p) { const q = p.sp, [x, z] = this.axes(p), k = sm(.25, .65, q.t / q.d), a = q.x * (1 - k) + x * k, b = q.z * (1 - k) + z * k, l = hyp(a, b) || 1; return { x: a / l, z: b / l, face: null, sprint: true }; }

@@ -12,7 +12,7 @@ export class Flight {
       if (s.y > 2.5 && s.y < 4.3 && r < 1.6) { // rim torus
         const cr = CT.R + .009, k = r > 1e-5 ? cr / r : 0, nx = dx - dx * k, ny = s.y - CT.RIM, nz = dz - dz * k, d = r > 1e-5 ? hyp(nx, ny, nz) : 1, R = B + .009; if (d < R && d > 1e-5) { const ux = nx / d, uy = ny / d, uz = nz / d, vn = s.vx * ux + s.vy * uy + s.vz * uz; s.x += ux * (R - d); s.y += uy * (R - d); s.z += uz * (R - d); if (vn < 0) { const e = 1.50; s.vx -= e * vn * ux; s.vy -= e * vn * uy; s.vz -= e * vn * uz; s.vx *= .985; s.vz *= .985; if (!ghost && G.t - s.rimT > .07) { s.rimT = G.t; s.rc = G.t - (s.rl || -9) < .5 ? (s.rc || 0) + 1 : 0; s.rl = G.t; if (s.rc > 5) { s.vx += (G.rnd() - .5) * 2.4; s.vz -= Math.sign(s.z) * (1 + G.rnd()); s.vy += .8; s.rc = 0; } if (s.shot) s.shot.hit = true; if (-vn > .35) G.emit('rim', { v: -vn }); if (s.shot) G.sc = Math.max(G.sc, 14); } } }
         const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) G.emit('glass'); } s.z = bz - sg * B; } } }
-      if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x }); } } }
+      if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x, z: s.z }); } } }
   step(dt) {
     const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null;
     b.spin += (b.w || 0) * dt; if (b.st === 'pass') this.passed(b, dt); else this.loose(b, dt);
@@ -42,8 +42,8 @@ export class Flight {
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {
     const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } this.aside(b, q, -1); q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
-    b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
-    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x }); return; }
+    b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
+    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } else this.aside(b, q, 1); this.outOfBounds();
   }
   // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves. The difference is gone after a moment
