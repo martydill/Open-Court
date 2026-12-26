@@ -76,7 +76,7 @@ The computer's coach does the same. He stops the game after eight points in a ro
 
 **Play-by-play**, in the same two places, is the game in words: every shot, rebound, assist, steal, block, foul, lost ball, timeout and substitution, with the time left in the quarter and the score. During a game the latest play comes first; afterwards it starts at the beginning. You can cut it down to baskets, or to one team.
 
-**The announcer** calls the game while you play, in words at the bottom of the screen: shots on their way, baskets, rebounds, steals, blocks, fouls and the clock, with what a basket means for the score. In quiet moments he tells you how somebody is doing. He has no voice, only text. Switch him off with **Announcer** on the main menu or in the pause menu.
+**The announcer** calls the game while you play, in words at the bottom of the screen: shots on their way, baskets, rebounds, steals, blocks, fouls and the clock, with what a basket means for the score. In quiet moments he tells you how somebody is doing. He has no voice, only text. He is off to begin with: switch him on with **Announcer** on the main menu or in the pause menu.
 
 **Set plays** can be called during play too. Press Play (R, the left trigger or the button on a touch screen) for the one you ran last, and again for the next one. It starts a moment later, once you have the ball in front of the defense. A yellow ring shows where to take the ball, the line above your player says what to do, and Pass finds the man the play is for. Press Play again to call it off, or just do something else. There are six:
 

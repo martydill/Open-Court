@@ -54,8 +54,8 @@ describe('the choices on the menu', () => {
   }
   const boxes = () => ['sd', 'sd2', 'rp', 'rp2', 'an1', 'an2', 'ft', 'fo', 'as'].map(id => el(id).checked);
   test('are there again on the next visit', () => {
-    storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['180'], Array(9).fill(true)]); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('an2', false); a.tick('ft', false); a.tick('fo', false); a.tick('as', false);
-    const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['300'], Array(9).fill(false)]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 300); storage.kept.clear();
+    storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['180'], [true, true, true, true, false, false, true, true, true]], 'all but the announcer'); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('an2', true); a.tick('ft', false); a.tick('fo', false); a.tick('as', false);
+    const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['300'], [false, false, false, false, true, true, false, false, false]]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 300); storage.kept.clear();
   });
   test('foul outs are for single games of the chosen length, or for none', async () => {
     const a = menu(), { M, app } = a; let o; M.prepare = async () => true; M.begin = x => { o = x; }; M.soundOn = () => { }; app.place = () => { }; app.wantsIntro = false; globalThis.window ||= globalThis; window.scrollTo = () => { };

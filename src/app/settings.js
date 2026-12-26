@@ -7,5 +7,5 @@ export function loadChoice(fresh) {
   const c = { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {}, ...(fresh ? {} : store('league') || {}) }; if (!TEAMS[c.me]) c.me = 0; if (!TEAMS[c.op] || c.op === c.me) c.op = (c.me + 15) % 30; return c;
 }
 // how games are played, and what is shown and heard. Anything missing, or that isn't a choice any more, is as it was on a first visit
-const OPTIONS = { diff: ['Pro', 'Rookie', 'All-Star'], len: [180, 60, 300], sound: [true, false], replays: [true, false], announcer: [true, false], fatigue: [true, false], fouls: [true, false], subs: [true, false] }; // the first of each is what a first visit has
+const OPTIONS = { diff: ['Pro', 'Rookie', 'All-Star'], len: [180, 60, 300], sound: [true, false], replays: [true, false], announcer: [false, true], fatigue: [true, false], fouls: [true, false], subs: [true, false] }; // the first of each is what a first visit has
 export function loadOptions(fresh) { const had = !fresh && store('options') || {}; return Object.fromEntries(Object.entries(OPTIONS).map(([k, l]) => [k, l.includes(had[k]) ? had[k] : l[0]])); }
