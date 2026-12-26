@@ -34,15 +34,15 @@ export const KICKS = {
 // How he follows through. guide: the free hand stays by the other and comes down slowly. wide: it opens out to the side at once. high: both arms stay
 // up until he lands. snap: the shooting hand comes straight down again
 export const ENDS = ['guide', 'wide', 'high', 'snap'];
-const drawn = a => a.name === 'shot' && !a.ft && JUMPERS[a.kind] || null;
-export { drawn as jumperOf };
-export const endOf = a => (drawn(a) || a.f).end || a.f.end || 'guide';
+// how this shot is drawn, if it is one of those above
+export const jumperOf = a => a.name === 'shot' && !a.ft && JUMPERS[a.kind] || null;
+export const endOf = a => (jumperOf(a) || a.f).end || a.f.end || 'guide';
 // how far his body is turned, in radians to his left: what he always does, unless this shot has its own
-export function turnOf(a) { const J = drawn(a), t = a.t - a.ph, g = a.hand ? 1 : -1; if (J && J.turn) return curve(J.turn, t, 1) * g * (J.sway && a.sway < 0 ? -.45 : 1); return (a.f.turn || 0) * sm(.06, .30, t) * (1 - sm(.74, 1.0, t)) * g; }
+export function turnOf(a) { const J = jumperOf(a), t = a.t - a.ph, g = a.hand ? 1 : -1; if (J && J.turn) return curve(J.turn, t, 1) * g * (J.sway && a.sway < 0 ? -.45 : 1); return (a.f.turn || 0) * sm(.06, .30, t) * (1 - sm(.74, 1.0, t)) * g; }
 // how far he bends to his left, in radians
-export function bendOf(a) { const J = drawn(a); return J && J.bend ? curve(J.bend, a.t - a.ph, 1) * (a.hand ? -1 : 1) * (J.sway && a.sway < 0 ? -1 : 1) : 0; }
+export function bendOf(a) { const J = jumperOf(a); return J && J.bend ? curve(J.bend, a.t - a.ph, 1) * (a.hand ? -1 : 1) * (J.sway && a.sway < 0 ? -1 : 1) : 0; }
 // how far his whole body is tipped forward
-export function tipOf(a) { const J = drawn(a); return J && J.tip ? curve(J.tip, a.t - a.ph, 1) : 0; }
+export function tipOf(a) { const J = jumperOf(a); return J && J.tip ? curve(J.tip, a.t - a.ph, 1) : 0; }
 // Where the ball is moved to: [to the shooting side, up, forward]. back: how far he likes to take it over his head, which wants it high and clear of
 // his face however close he holds it otherwise. A shot in one motion never stops up there
-export function setOf(a, t) { const J = drawn(a), k = J && J.set ? 0 : (a.f.back || 0) * (1 - a.f.one) * sm(.26, .42, t) * (1 - sm(.52, .636, t)); return J && J.set ? [1, 2, 3].map(i => curve(J.set, t, i)) : [0, (.06 + Math.max(0, -a.f.hi) * .8) * k, (Math.max(0, .02 - a.f.out) - .13) * k]; }
+export function setOf(a, t) { const J = jumperOf(a), k = J && J.set ? 0 : (a.f.back || 0) * (1 - a.f.one) * sm(.26, .42, t) * (1 - sm(.52, .636, t)); return J && J.set ? [1, 2, 3].map(i => curve(J.set, t, i)) : [0, (.06 + Math.max(0, -a.f.hi) * .8) * k, (Math.max(0, .02 - a.f.out) - .13) * k]; }
