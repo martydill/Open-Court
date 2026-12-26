@@ -11,7 +11,7 @@ export class AI {
     while (t < 2.2) { G.flight.integrate(s, st, true); t += st; if (s.y < 2.25 && s.vy < 0 && !(hyp(s.x, Math.abs(s.z) - CT.HZ) < .3 && s.y > 2.4)) break; if (s.y < .3) break; } return this.spot = { x: clamp(s.x, -7.4, 7.4), z: clamp(s.z, -14.1, 14.1), t };
   }
   think(p, dt, user) {
-    const G = this.G, b = G.ball, h = b.own; if (G.o.solo && b.st !== 'pass') return { x: 0, z: 0, face: [b.x, b.z] }; if (!h && b.st === 'free') return this.loose(p, dt, user);
+    const G = this.G, b = G.ball, h = b.own; if (G.o.solo && b.st !== 'pass') return { x: 0, z: 0, face: [b.x, b.z] }; if (G.scramble.tie) return { x: 0, z: 0, face: [b.x, b.z] }; if (!h && b.st === 'free') return this.loose(p, dt, user);
     if (b.st === 'pass') { if (p === b.pass.to) return this.meet(p); return p.team === b.pass.to.team ? G.offense.offBall(p, dt) : G.defense.think(p, b.pass.to); }
     if (!h) return null; if (h === p) return G.offense.handler(p, dt); return h.team === p.team ? G.offense.offBall(p, dt) : G.defense.think(p, h);
   }

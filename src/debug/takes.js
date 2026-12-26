@@ -11,6 +11,7 @@ import { PASSES, CATCHES } from '../animation/passes.js';
 import { CONTESTS, HANDS_UP } from '../animation/contests.js';
 import { BOARDS, WAITING } from '../animation/boards.js';
 import { REACHES } from '../animation/steals.js';
+import { DIVES } from '../animation/dives.js';
 import { STANDS, TRICKS, LONG } from '../animation/idles.js';
 export const STEP = 1 / 60; // seconds between two frames of a take
 const LONGEST = 12; // seconds: a take that is not over by then is stopped
@@ -132,6 +133,15 @@ const DEFENDING = [
   ...Object.keys(BOARDS).map(boarding), ...Object.keys(WAITING).map(waiting),
   take('Defense and rebounds', 'tip', 'Tip-in', { ball: true }, S => { S.at(0, CT.HZ - 1.1); S.context('loose'); S.scores(); S.clear = false; S.when(() => S.p.act && S.p.act.tipped, () => { S.clear = true; }); S.open(); S.drop(.1, .38, .72); S.after(.4, () => { S.G.defense.jump(S.p); S.G.controls.held = true; }); S.lands(.9); })
 ];
+// --------------------------------------------------------------- on the floor for a loose ball
+// how far ahead of him the ball is when he goes for it. luck: what the dice say when he gets there, so that he holds it or only gets a hand on it
+const AWAY = { low: 1.2, flat: 1.9, stretch: 2.5 };
+const sprawls = (id, name, k, luck, then) => take('Loose balls', id, name, { ball: true, lead: .8 }, S => { const { G, p } = S; S.context('loose'); S.lose(); S.run([0, 1], 3.6, [0, -4]); S.after(.3, () => { delete G.flight.step; S.hidden = false; S.open(); S.away(0, CT.B, AWAY[k]); G.scramble.dive(p, k); G.rnd = () => luck; S.halt(); }); (then || (() => S.lands(.7)))(S); });
+const tugs = (id, name, low) => take('Loose balls', id, name, { ball: true, lead: .8 }, S => { const { G, p } = S; S.context('loose'); S.at(0, 0); S.lose(); S.after(.2, () => { delete G.flight.step; S.hidden = false; S.away(0, low ? CT.B : 1.1, .4); const e = S.foe(0, low ? 1.4 : .8); S.open(); if (low) { G.scramble.dive(e, 'flat'); Object.assign(e.act, { t: .6, touched: true }); } G.scramble.grab(p, e); }); S.after(1.4, () => S.over()); });
+const SCRAMBLING = [
+  ...Object.keys(DIVES).map(k => sprawls('dive-' + k, DIVES[k].name, k, .97)), sprawls('dive-pass', 'Pass from the floor', 'flat', .1, S => { S.when(() => S.G.scramble.down(S.p) && S.p.act.t > .9, () => S.after(.7, () => { const q = S.mate(1, 5); q.off = false; S.G.scramble.shovel(S.p, q); q.off = true; })); S.lands(.7); }),
+  tugs('held', 'Held ball', false), tugs('held-low', 'Held ball, the other man on the floor', true)
+];
 // --------------------------------------------------------------- waiting about
 const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
 const STANDING = [
@@ -144,7 +154,7 @@ const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal',
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
-export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
 export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
 
 // One performance: the stage, the man on it and his script.
@@ -159,7 +169,7 @@ export class Take {
     if (!item.ball) this.lose(); item.play(this);
   }
   // which clip the animator is in, and where; or which move he is making off the dribble, or the reach, the jump or the rebound he is in
-  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs, { act: a, got, rq: q, up, board: own } = this.p; return a && a.name === 'pass' ? `${a.kind} ${a.t.toFixed(2)}` : got ? `${got.kind} ${got.t.toFixed(2)}` : q ? `${q.kind} ${q.t.toFixed(2)}` : up ? `${up.kind} ${up.t.toFixed(2)}` : own && own.t < 2 ? `down ${own.t.toFixed(2)}` : a && a.show ? `${a.show.kind} ${a.t.toFixed(2)}` : act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
+  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs, { act: a, got, rq: q, up, board: own } = this.p; return a && (a.name === 'pass' || a.name === 'dive') ? `${a.kind} ${a.t.toFixed(2)}` : got ? `${got.kind} ${got.t.toFixed(2)}` : q ? `${q.kind} ${q.t.toFixed(2)}` : up ? `${up.kind} ${up.t.toFixed(2)}` : own && own.t < 2 ? `down ${own.t.toFixed(2)}` : a && a.show ? `${a.show.kind} ${a.t.toFixed(2)}` : act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
   // is there a ball to be seen?
   get seen() { return this.item.ball && !this.hidden && !(this.G.ball.own && this.G.ball.own !== this.p); }
   // the next frame
