@@ -19,6 +19,8 @@ export class Squad {
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.o = [0, 0, 0];
   }
   meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash, p.band]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes(), ...this.officials.meshes(), ...this.press.meshes()]; }
+  // everybody made of several materials
+  bodies() { return [...this.players.map(p => p.mesh), ...this.coaches.map(c => c.mesh), ...this.sideline.crew.map(c => c.S.mesh), ...this.sideline.staff.map(c => c.suit.mesh), ...this.officials.men.map(c => c.suit.mesh), ...this.press.men.map(c => c.suit.mesh)]; }
   shells(k) { for (const p of this.players) p.shells(k); this.sideline.shells(k); }
   // --------------------------------------------------------------- clothes and faces
   // Players are dressed one at a time so a change of line-up never stalls a frame for long.

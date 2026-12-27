@@ -2,13 +2,14 @@
 import { clamp, hyp } from '../math.js';
 import { zone } from './ratings.js';
 import { TAP } from './fakes.js';
+import { tr } from '../i18n.js';
 export class Controls {
   // stick: which way he pushes, in court directions. held: the shoot button is down. hold: the shot being timed. meter: what the release meter shows. later: a button waiting for the ball to come round.
   constructor(G) { this.G = G; this.stick = { x: 0, z: 0, sprint: false }; this.held = false; this.hold = null; this.meter = null; this.later = null; }
   clear() { this.hold = null; this.meter = null; this.later = null; }
   // --------------------------------------------------------------- the release meter
   // how well a shot was timed: e is seconds off, good 2 is perfect and 1 is close; w widens or narrows the window
-  grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = a.eased ? 1 : e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? 'Perfect release' : good ? err < 0 ? 'Slightly early' : 'Slightly late' : err < 0 ? 'Early' : 'Late' }; }
+  grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = a.eased ? 1 : e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? tr('Perfect release') : good ? err < 0 ? tr('Slightly early') : tr('Slightly late') : err < 0 ? tr('Early') : tr('Late') }; }
   judge(a, good, res) { this.meter = { ...this.meter, res, good, rt: 0, val: clamp((a.let == null ? a.t : a.let) / .576, 0, 1.3) }; }
   fadeMeter(dt) { const m = this.meter; if (m && m.res && (m.rt += dt) > 1.15) this.meter = null; }
   showMeter() { const G = this.G, h = this.hold, p = G.ctrl; if (h) this.meter = { t: h.t, v: clamp(h.t / .576, 0, 1.3), w: .032 * G.D.win * zone(p, h) * (1 - .35 * G.fatigue.tired(p)) / .576, w2: .08 * G.D.win / .576, p }; }

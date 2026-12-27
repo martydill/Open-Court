@@ -4,6 +4,7 @@ import { TEAMS, HEADS, INKED, NEUTRAL, POS, RATINGS, STYLES, five, newcomer, qui
 import { TENDENCIES } from './traits.js';
 import { BODIES, TYPES, heft, inches, remake, scale, typical } from './physique.js';
 import { clamp } from '../math.js';
+import { clubWords, tr } from '../i18n.js';
 export const SIZE = { least: 8, most: 15 }, TALL = [69, 90], RANGE = [25, 99], AGES = [19, 42], JUMP = 56, FACES = Object.values(HEADS).flat(); // TALL: inches. JUMP: how well a man has to jump to dunk at all. AGES: how old the user can say he is
 // How long each cut can be, in metres
 export const HAIR = { crop: [.002, .014], fade: [.002, .012], twist: [.012, .044], top: [.012, .048], fro: [.016, .064], braids: [.012, .012], swept: [.009, .034] };
@@ -59,9 +60,9 @@ export class Rosters {
   // whether there is anything to undo for him. A number or colours that came with a move don't count
   edited(p) { const b = this.origin(p), d = b && this.difference(p, b), moved = b && this.club(p) !== +p.key.split('-')[0]; if (!d) return false; if (moved) { delete d.num; if (d.look) for (const k of GEAR) delete d.look[k]; if (d.look && !Object.keys(d.look).length) delete d.look; } return Object.keys(d).length > 0; }
   // --------------------------------------------------------------- rules. Each returns why something can't be done, or ''
-  leave(p) { const t = TEAMS[this.club(p)]; return t && t.roster.length <= SIZE.least ? `The ${t.nick} need at least ${SIZE.least} players.` : ''; }
-  join(t) { return TEAMS[t].roster.length >= SIZE.most ? `The ${TEAMS[t].nick} already have ${SIZE.most} players.` : ''; }
-  wrong(d, t) { if (!d.first.trim() || !d.name.trim()) return 'He needs a first and a last name.'; if (!/^\d{1,2}$/.test(d.num)) return 'He needs a number from 0 to 99.'; const o = t >= 0 && TEAMS[t].roster.find(q => q.num === d.num && q.key !== d.key); return o ? `${o.first} ${o.name} already wears number ${d.num}.` : ''; }
+  leave(p) { const t = TEAMS[this.club(p)]; return t && t.roster.length <= SIZE.least ? tr('The {team} need at least {n} players.', { ...clubWords(t), n: SIZE.least }) : ''; }
+  join(t) { return TEAMS[t].roster.length >= SIZE.most ? tr('The {team} already have {n} players.', { ...clubWords(TEAMS[t]), n: SIZE.most }) : ''; }
+  wrong(d, t) { if (!d.first.trim() || !d.name.trim()) return tr('He needs a first and a last name.'); if (!/^\d{1,2}$/.test(d.num)) return tr('He needs a number from 0 to 99.'); const o = t >= 0 && TEAMS[t].roster.find(q => q.num === d.num && q.key !== d.key); return o ? tr('{name} already wears number {n}.', { name: `${o.first} ${o.name}`, n: d.num }) : ''; }
   // --------------------------------------------------------------- moving men
   done(...clubs) { for (const t of clubs) if (t >= 0) TEAMS[t].ovr = five(TEAMS[t].roster); this.turn++; }
   // he puts on a club's colours, and another number if somebody there has his
@@ -93,7 +94,7 @@ export class Rosters {
   create(t, pos, r = Math.random) { const names = new Set([...this.men.values()].map(p => p.first + ' ' + p.name)), p = newcomer(r, 'n' + ++this.made, pos + 5, 74, t < 0 ? NEUTRAL : TEAMS[t].col, (f, n) => names.has(f + ' ' + n)); p.wears = t < 0 ? null : t; if (t >= 0) this.suit(p, t); return p; }
   add(p, t) { const why = t < 0 ? '' : this.join(t); if (why) return why; this.men.set(p.key, p); if (t < 0) this.free = [...this.free, p]; else TEAMS[t].roster = [...TEAMS[t].roster, p]; touch(p); this.done(t); return ''; }
   // only somebody the user made up can go for good
-  remove(p) { const why = this.origin(p) ? 'Only players you created or imported can be deleted.' : this.leave(p); if (why) return why; const t = this.pull(p); this.men.delete(p.key); this.done(t); return ''; }
+  remove(p) { const why = this.origin(p) ? tr('Only players you created or imported can be deleted.') : this.leave(p); if (why) return why; const t = this.pull(p); this.men.delete(p.key); this.done(t); return ''; }
   // A club gets these men in place of all it had, and `free` those who are without a club. The ones who came with the game are kept out of the way until a reset; the others are gone
   replace(t, men) {
     const was = t < 0 ? this.free : TEAMS[t].roster; for (const p of was) if (this.origin(p)) this.cut.add(p.key); else this.men.delete(p.key); for (const p of men) { p.key = 'n' + ++this.made; p.wears = t < 0 ? null : t; this.men.set(p.key, touch(p)); }

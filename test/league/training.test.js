@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { FOCUS } from '../../src/league/people.js';
 import { trait } from '../../src/league/locker.js';
 import { league, days, started, season, sum, year } from './helpers.js';
+import { told } from '../../src/i18n.js';
 const young = (L, o = {}) => { const t = 3, p = L.people.create(2, 20, 72, 86, { exp: 1 }); L.contracts.sign(p, t, { pay: 2000, years: 2 }, { how: 'min', raise: .05 }); L.training.fresh(); return Object.assign(p, o); };
 describe('the season', () => {
   const L = season(league(5)), T = L.training, men = L.people.all.filter(p => p.tid >= 0), by = f => sum(men.filter(f), T.since.bind(T)) / men.filter(f).length, age = p => L.people.age(p);
   // in one season the young ones gain .3 to 1 on average, depending on the seed
   test('young men with promise get better, old ones slip, and most change little', () => { assert.ok(by(p => age(p) < 23 && p.pot - (p.base ?? p.ovr) > 5) > .25); assert.ok(by(p => age(p) > 33) < -.4); assert.ok(men.every(p => Math.abs(T.since(p)) < 7)); assert.ok(men.filter(p => T.since(p)).length > men.length * .3); assert.ok(men.filter(p => Math.abs(T.since(p)) > 2).length < men.length * .15); });
   test('nobody passes what he may become, and the ratings add up', () => { for (const p of men) assert.ok(p.pot >= p.ovr && p.ovr <= 99); });
-  test('the user reads about his own men', () => { const t = L.s.user, moved = L.roster(t).filter(p => T.since(p)); for (const p of moved) assert.ok(L.s.news.some(n => n.people[0] === p.id && /getting better|slipping/.test(n.text)) || p.hurts || p.inj, p.name); });
+  test('the user reads about his own men', () => { const t = L.s.user, moved = L.roster(t).filter(p => T.since(p)); for (const p of moved) assert.ok(L.s.news.some(n => n.people[0] === p.id && /getting better|slipping/.test(told(n.text))) || p.hurts || p.inj, p.name); });
 });
 test('four weeks pass between one count and the next', () => { const L = started(5), n = []; const month = L.training.month; L.training.month = function () { n.push(L.s.day); return month.call(this); }; season(L); assert.deepEqual(n, [27, 55, 83, 111, 139, 167]); });
 test('minutes, teachers, work and an older leader all help', () => {

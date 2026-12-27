@@ -2,15 +2,23 @@
 import { pct, per } from './books.js';
 import { shooting, CLUB } from './stats.js';
 import { seasonName } from './rules.js';
+import { english, phrase, small, tr } from '../i18n.js';
 // what a man can hold a record in. A night: one game's line. A year: an average or a share
-export const NIGHT = { pts: 'Points', reb: 'Rebounds', ast: 'Assists', stl: 'Steals', blk: 'Blocks', tpm: 'Threes made', fgm: 'Field goals made', ftm: 'Free throws made' };
-export const YEAR = { pts: 'Points a game', reb: 'Rebounds a game', ast: 'Assists a game', stl: 'Steals a game', blk: 'Blocks a game', tpm: 'Threes a game', fg: 'Field goal %', tp: 'Three-point %', ft: 'Free throw %', ts: 'True shooting %', per: 'Efficiency rating' };
-export const CAREER = { pts: 'Points', reb: 'Rebounds', ast: 'Assists', stl: 'Steals', blk: 'Blocks', tpm: 'Threes made', gp: 'Games' };
+export const NIGHT = { pts: english('Points'), reb: english('Rebounds'), ast: english('Assists'), stl: english('Steals'), blk: english('Blocks'), tpm: english('Threes made'), fgm: english('Field goals made'), ftm: english('Free throws made') };
+export const YEAR = { pts: english('Points a game'), reb: english('Rebounds a game'), ast: english('Assists a game'), stl: english('Steals a game'), blk: english('Blocks a game'), tpm: english('Threes a game'), fg: english('Field goal %'), tp: english('Three-point %'), ft: english('Free throw %'), ts: english('True shooting %'), per: english('Efficiency rating') };
+export const CAREER = { pts: english('Points'), reb: english('Rebounds'), ast: english('Assists'), stl: english('Steals'), blk: english('Blocks'), tpm: english('Threes made'), gp: english('Games') };
 // and a club. low: the smallest number is the record
-export const TEAM = { pts: { name: 'Most points' }, few: { name: 'Fewest points', low: true }, by: { name: 'Biggest win' }, tpm: { name: 'Most threes made' } };
-export const TEAMYEAR = { w: { name: 'Most wins' }, run: { name: 'Longest winning run' }, off: { name: 'Best offense' }, def: { name: 'Best defense', low: true } };
+export const TEAM = { pts: { name: english('Most points') }, few: { name: english('Fewest points'), low: true }, by: { name: english('Biggest win') }, tpm: { name: english('Most threes made') } };
+export const TEAMYEAR = { w: { name: english('Most wins') }, run: { name: english('Longest winning run') }, off: { name: english('Best offense') }, def: { name: english('Best defense'), low: true } };
 export const SHARES = ['fg', 'tp', 'ft', 'ts'], ENOUGH = 58; // ENOUGH: games in a season for its averages to count
 const RATE = { fg: ['fgm', 'fga', 5], tp: ['tpm', 'tpa', 2.4], ft: ['ftm', 'fta', 1.8] }, KEEP = 10, book = () => ({ night: {}, post: {}, year: {}, team: {}, teamPost: {}, teamYear: {} });
+// how the news puts them: one man's night, his season, and a club's night
+const HAS = { pts: english('{name} has {n} points'), reb: english('{name} has {n} rebounds'), ast: english('{name} has {n} assists'), stl: english('{name} has {n} steals'), blk: english('{name} has {n} blocks'), tpm: english('{name} makes {n} threes'), fgm: english('{name} makes {n} field goals'), ftm: english('{name} makes {n} free throws') };
+const ENDS = {
+  pts: english('{name} finishes the season with {n} points a game'), reb: english('{name} finishes the season with {n} rebounds a game'), ast: english('{name} finishes the season with {n} assists a game'), stl: english('{name} finishes the season with {n} steals a game'), blk: english('{name} finishes the season with {n} blocks a game'), tpm: english('{name} finishes the season with {n} threes a game'),
+  fg: english('{name} finishes the season with {n}% from the field'), tp: english('{name} finishes the season with {n}% from three'), ft: english('{name} finishes the season with {n}% at the line'), ts: english('{name} finishes the season with {n}% true shooting'), per: english('{name} finishes the season with an efficiency rating of {n}')
+};
+const against = (what, post, team) => post ? phrase('{what} in a playoff game against the {team}', { what, team }) : phrase('{what} against the {team}', { what, team });
 // How the lists look in the saved league. since: the first season in which every game was looked at. all: ten deep for the league; clubs: the record alone for each club.
 // An entry is { v, t, o, y, d } and for a man { id, name }: how much, for whom, against whom, in which season and on which day of it
 export const empty = since => ({ since, all: book(), clubs: Array.from({ length: 30 }, book) });
@@ -24,29 +32,31 @@ export class Records {
   enter(kind, k, e, low, say) {
     const { L } = this, { s } = L, R = s.records, last = R.all[kind][k]?.[KEEP - 1], own = e.t != null && R.clubs[e.t][kind][k]?.[0], beats = x => low ? e.v < x.v : e.v > x.v; if (last && !beats(last) && (e.t == null || own && !beats(own))) return;
     const was = this.into(R.all[kind], k, e, KEEP, low), mine = e.t != null ? this.into(R.clubs[e.t][kind], k, e, 1, low) : null; if (!say || s.season <= R.since) return; // in the first season everything is a record
-    if (was) L.news(e.t === s.user ? 'mine' : 'night', `${say(e)}, a league record. ${this.before(was, e)}`, [e.t], e.id != null ? [e.id] : [], 97); else if (mine && e.t === s.user) L.news('mine', `${say(e)}, a club record. ${this.before(mine, e)}`, [e.t], e.id != null ? [e.id] : [], 90);
+    if (was) L.news(e.t === s.user ? 'mine' : 'night', phrase('{what}, a league record. {before}', { what: say(e), before: this.before(was, e) }), [e.t], e.id != null ? [e.id] : [], 97); else if (mine && e.t === s.user) L.news('mine', phrase('{what}, a club record. {before}', { what: say(e), before: this.before(mine, e) }), [e.t], e.id != null ? [e.id] : [], 90);
   }
-  before(x, { v, id }) { const digits = Number.isInteger(v) && Number.isInteger(x.v) ? 0 : 1, n = v < 1 ? (x.v * 100).toFixed(1) + '%' : x.v.toFixed(digits); return `The old one was ${n}${!x.name ? '' : x.id === id ? ', his own' : `, by ${x.name}`}${x.y != null ? ` in ${seasonName(x.y)}` : ''}.`; }
+  before(x, { v, id }) { const digits = Number.isInteger(v) && Number.isInteger(x.v) ? 0 : 1, n = v < 1 ? phrase('{share}%', { share: { v: x.v * 100, d: 1 } }) : { v: x.v, d: digits }, who = { n, name: x.name || '', year: x.y != null ? seasonName(x.y) : '' };
+    return x.y != null ? !x.name ? phrase('The old one was {n} in {year}.', who) : x.id === id ? phrase('The old one was {n}, his own in {year}.', who) : phrase('The old one was {n}, by {name} in {year}.', who) : !x.name ? phrase('The old one was {n}.', who) : x.id === id ? phrase('The old one was {n}, his own.', who) : phrase('The old one was {n}, by {name}.', who);
+  }
   // --------------------------------------------------------------- after a game
   night(g, r) {
-    const { L } = this, { s } = L, post = !!g.po, kind = post ? 'post' : 'night', where = { y: s.season, d: g.d }, when = post ? ' in a playoff game' : '';
-    r.box.forEach((l, i) => { const t = i ? g.a : g.h, o = i ? g.h : g.a, vs = ` against the ${L.clubs[o].nick}`; for (const q of l) for (const k in NIGHT) if (q[k] > 1) this.enter(kind, k, { v: q[k], id: q.id, name: this.name(q.id), t, o, ...where }, false, e => `${e.name} ${/made$/.test(NIGHT[k]) ? 'makes' : 'has'} ${e.v} ${NIGHT[k].toLowerCase().replace(' made', '')}${when}${vs}`);
-      const c = post ? 'teamPost' : 'team', say = what => e => `The ${L.clubs[t].nick} ${what(e.v)}${when}${vs}`, pts = r.score[i], by = pts - r.score[1 - i], e = v => ({ v, t, o, ...where }); this.enter(c, 'pts', e(pts), false, say(v => `score ${v}`)); this.enter(c, 'few', e(pts), true, null); if (by > 0) this.enter(c, 'by', e(by), false, say(v => `win by ${v}`)); this.enter(c, 'tpm', e(l.reduce((a, q) => a + q.tpm, 0)), false, say(v => `make ${v} threes`)); });
+    const { L } = this, { s } = L, post = !!g.po, kind = post ? 'post' : 'night', where = { y: s.season, d: g.d };
+    r.box.forEach((l, i) => { const t = i ? g.a : g.h, o = i ? g.h : g.a, vs = L.clubs[o].nick; for (const q of l) for (const k in NIGHT) if (q[k] > 1) this.enter(kind, k, { v: q[k], id: q.id, name: this.name(q.id), t, o, ...where }, false, e => against(phrase(HAS[k], { name: e.name, n: e.v }), post, vs));
+      const c = post ? 'teamPost' : 'team', say = what => e => against(phrase(what, { team: L.clubs[t].nick, n: e.v }), post, vs), pts = r.score[i], by = pts - r.score[1 - i], e = v => ({ v, t, o, ...where }); this.enter(c, 'pts', e(pts), false, say(english('The {team} score {n}'))); this.enter(c, 'few', e(pts), true, null); if (by > 0) this.enter(c, 'by', e(by), false, say(english('The {team} win by {n}'))); this.enter(c, 'tpm', e(l.reduce((a, q) => a + q.tpm, 0)), false, say(english('The {team} make {n} threes'))); });
   }
   name(id) { const p = this.L.people.get(id); return `${p.first} ${p.name}`; }
   // --------------------------------------------------------------- after 82 games
   year() {
     const { L } = this, { s } = L; const men = L.people.all.filter(p => p.tid >= 0 && p.st && p.st.gp >= ENOUGH); for (const k in YEAR) for (const [, p] of men.map(p => [this.figure(p.st, k) || 0, p]).sort((a, b) => b[0] - a[0])) this.season(p, p.st, s.season, p.tid, false, [k]); // the best first, so that only he makes the news
-    for (const t of s.teams) { const e = v => ({ v, t: t.id, o: null, y: s.season, d: null }), nick = L.clubs[t.id].nick; this.enter('teamYear', 'w', e(t.w), false, x => `The ${nick} finish with ${x.v} wins`); if (t.long > 1) this.enter('teamYear', 'run', e(t.long), false, x => `The ${nick} won ${x.v} in a row this season`); if (t.tot && t.tot.gp === t.w + t.l) for (const k of ['off', 'def']) this.enter('teamYear', k, e(L.stats.club(t.id, k)), TEAMYEAR[k].low, x => `The ${nick} ${k === 'off' ? 'score' : 'allow'} ${x.v.toFixed(1)} points per 100 possessions`); }
+    for (const t of s.teams) { const e = v => ({ v, t: t.id, o: null, y: s.season, d: null }), nick = L.clubs[t.id].nick; this.enter('teamYear', 'w', e(t.w), false, x => phrase('The {team} finish with {n} wins', { team: nick, n: x.v })); if (t.long > 1) this.enter('teamYear', 'run', e(t.long), false, x => phrase('The {team} won {n} in a row this season', { team: nick, n: x.v })); if (t.tot && t.tot.gp === t.w + t.l) for (const k of ['off', 'def']) this.enter('teamYear', k, e(L.stats.club(t.id, k)), TEAMYEAR[k].low, x => k === 'off' ? phrase('The {team} score {n} points per 100 possessions', { team: nick, n: { v: x.v, d: 1 } }) : phrase('The {team} allow {n} points per 100 possessions', { team: nick, n: { v: x.v, d: 1 } })); }
   }
   // one man's season. quiet: it is old news
-  season(p, q, y, t, quiet = false, keys = Object.keys(YEAR)) { for (const k of keys) { const v = this.figure(q, k); if (v) this.enter('year', k, { v, id: p.id, name: `${p.first} ${p.name}`, t: t >= 0 ? t : null, o: null, y, d: null }, false, quiet ? null : e => `${e.name} finishes the season with ${SHARES.includes(k) ? `${(v * 100).toFixed(1)}% ${{ fg: 'from the field', tp: 'from three', ft: 'at the line', ts: 'true shooting' }[k]}` : k === 'per' ? `an efficiency rating of ${v.toFixed(1)}` : `${v.toFixed(1)} ${YEAR[k].toLowerCase()}`}`); } }
+  season(p, q, y, t, quiet = false, keys = Object.keys(YEAR)) { for (const k of keys) { const v = this.figure(q, k); if (v) this.enter('year', k, { v, id: p.id, name: `${p.first} ${p.name}`, t: t >= 0 ? t : null, o: null, y, d: null }, false, quiet ? null : e => phrase(ENDS[k], { name: e.name, n: { v: SHARES.includes(k) ? v * 100 : v, d: 1 } })); } }
   // a share only counts for somebody who has tried often enough
   figure(q, k) { const r = RATE[k]; return r ? q[r[1]] >= r[2] * q.gp ? pct(q[r[0]], q[r[1]]) : 0 : k === 'ts' ? q.fga >= RATE.fg[2] * q.gp ? shooting(q).ts : 0 : k === 'per' ? q.min >= 20 * q.gp ? q.per ?? this.L.stats.rating(q, false) : 0 : per(q, k); }
   // --------------------------------------------------------------- careers, of the men still playing and the greats who have retired
   careers(k, n = 10) { const { L } = this; return [...L.people.all.filter(p => p.tid > -2).map(p => ({ v: L.books.career(p)[k], id: p.id, name: `${p.first} ${p.name}`, t: p.tid >= 0 ? p.tid : p.lastTid })), ...L.s.legends.map(x => ({ v: x[k] || 0, name: x.name, t: x.t, gone: true }))].filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, n); }
   // whether a man who retires with these totals is among the first ten in anything
   lasting(p, c) { return Object.keys(CAREER).some(k => { let n = 0; for (const q of this.L.people.all) if (q !== p && this.L.books.career(q)[k] >= c[k] && ++n > 9) return false; return this.L.s.legends.filter(x => (x[k] || 0) >= c[k]).length + n < 10; }); }
-  // the league records he holds, in words
-  held(id) { const { all } = this.L.s.records, first = l => l && l[0] && l[0].id === id, out = []; for (const [kind, names, how] of [['night', NIGHT, ' in a game'], ['post', NIGHT, ' in a playoff game'], ['year', YEAR, ' over a season']]) for (const k in names) if (first(all[kind][k])) out.push(names[k].toLowerCase() + how); return out; }
+  // the league records he holds, each as a whole line
+  held(id) { const { all } = this.L.s.records, first = l => l && l[0] && l[0].id === id, out = []; for (const [kind, names, how] of [['night', NIGHT, english('{what} in a game')], ['post', NIGHT, english('{what} in a playoff game')], ['year', YEAR, english('{what} over a season')]]) for (const k in names) if (first(all[kind][k])) out.push(tr(how, { what: small(tr(names[k])) })); return out; }
 }

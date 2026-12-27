@@ -1,7 +1,10 @@
 // The play-in and the playoffs: who meets whom, the games of a series and the champion.
 import { PLAYIN, PLAYOFFS } from './rules.js';
 import { worth } from './books.js';
-export const ROUNDS = ['Play-in', 'First round', 'Conference semifinals', 'Conference finals', 'Finals'], HOME = [1, 1, 0, 0, 1, 0, 1]; // whether the better club is at home
+import { english, phrase } from '../i18n.js';
+export const ROUNDS = [english('Play-in'), english('First round'), english('Conference semifinals'), english('Conference finals'), english('Finals')], HOME = [1, 1, 0, 0, 1, 0, 1]; // whether the better club is at home
+const PLACES = [english('You finish first in the conference and go straight to the playoffs.'), english('You finish second in the conference and go straight to the playoffs.'), english('You finish third in the conference and go straight to the playoffs.'), english('You finish fourth in the conference and go straight to the playoffs.'), english('You finish fifth in the conference and go straight to the playoffs.'), english('You finish sixth in the conference and go straight to the playoffs.')];
+const BEAT = [, english('The {team} beat the {other} {score} in the first round.'), english('The {team} beat the {other} {score} in the conference semifinals.'), english('The {team} beat the {other} {score} in the conference finals.'), english('The {team} beat the {other} {score} and are champions.')];
 export class Playoffs {
   constructor(L) { this.L = L; }
   get po() { return this.L.s.playoffs; }
@@ -11,12 +14,12 @@ export class Playoffs {
   game(x, d) { const { s } = this.L, n = x.w[0] + x.w[1], home = x.need === 1 ? 1 : HOME[n], g = { i: s.games.length, d, h: home ? x.hi : x.lo, a: home ? x.lo : x.hi, po: x.id, n: n + 1 }; s.games.push(g); this.L.index(g); }
   start() {
     const { L } = this, { s } = L; s.playoffs = { round: 0, seeds: [0, 1].map(c => L.books.table(c).map(t => t.id)), series: [], champion: null }; for (const c of [0, 1]) { const k = this.po.seeds[c]; this.add(0, c, k[6], k[7], PLAYIN + c, 1, '7'); this.add(0, c, k[8], k[9], PLAYIN + c, 1, '9'); }
-    const at = this.po.seeds.flat().indexOf(s.user) % 15; L.news('mine', at < 6 ? `You finish ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][at]} in the conference and go straight to the playoffs.` : at < 10 ? 'You are in the play-in. Win and the playoffs are still on.' : 'Your season is over. You missed the playoffs.', [s.user], []);
+    const at = this.po.seeds.flat().indexOf(s.user) % 15; L.news('mine', at < 6 ? phrase(PLACES[at]) : at < 10 ? phrase('You are in the play-in. Win and the playoffs are still on.') : phrase('Your season is over. You missed the playoffs.'), [s.user], []);
   }
   // a result has come in
   result(g) {
     const { L } = this, x = this.series(g.po), won = g.hs > g.as ? g.h : g.a; x.w[won === x.hi ? 0 : 1]++; const over = Math.max(...x.w) >= x.need; if (!over) { this.game(x, g.d + 2); return; } x.won = won; x.lost = won === x.hi ? x.lo : x.hi; x.end = g.d;
-    if (x.r > 0) L.news(won === L.s.user || x.lost === L.s.user ? 'mine' : 'series', `The ${L.clubs[won].nick} beat the ${L.clubs[x.lost].nick} ${Math.max(...x.w)}-${Math.min(...x.w)}${x.r === 4 ? ' and are champions' : ` in the ${ROUNDS[x.r].toLowerCase()}`}.`, [won, x.lost], [], 90);
+    if (x.r > 0) L.news(won === L.s.user || x.lost === L.s.user ? 'mine' : 'series', phrase(BEAT[x.r], { team: L.clubs[won].nick, other: L.clubs[x.lost].nick, score: `${Math.max(...x.w)}-${Math.min(...x.w)}` }), [won, x.lost], [], 90);
   }
   // once a day: the next round, when this one is done. True when there is a champion.
   next(d) {
@@ -27,10 +30,10 @@ export class Playoffs {
   }
   pair(r, c, a, b, d) { const { s } = this.L, rank = t => c != null ? this.po.seeds[c].indexOf(t) : -s.teams[t].w * 1000 - (s.teams[t].pf - s.teams[t].pa); const first = rank(a) <= rank(b); this.add(r, c, first ? a : b, first ? b : a, d); }
   crown(x) {
-    const { L } = this, { s } = L, men = L.roster(x.won), tot = {}; for (const g of s.games) if (g.po === x.id && g.box) for (const q of g.box[g.h === x.won ? 0 : 1]) tot[q.id] = (tot[q.id] || 0) + worth(q); const best = Object.keys(tot).sort((a, b) => tot[b] - tot[a])[0], p = L.people.get(best); this.po.mvp = p ? p.id : null; if (p) { p.acc.push(`Finals MVP ${s.season + 1}`); L.news('award', `${p.first} ${p.name} is the Finals MVP.`, [x.won], [p.id], 98); } for (const q of men) q.acc.push(`Champion ${s.season + 1}`);
+    const { L } = this, { s } = L, men = L.roster(x.won), tot = {}; for (const g of s.games) if (g.po === x.id && g.box) for (const q of g.box[g.h === x.won ? 0 : 1]) tot[q.id] = (tot[q.id] || 0) + worth(q); const best = Object.keys(tot).sort((a, b) => tot[b] - tot[a])[0], p = L.people.get(best); this.po.mvp = p ? p.id : null; if (p) { p.acc.push(`${english('Finals MVP')} ${s.season + 1}`); L.news('award', phrase('{name} is the Finals MVP.', { name: `${p.first} ${p.name}` }), [x.won], [p.id], 98); } for (const q of men) q.acc.push(`${english('Champion')} ${s.season + 1}`);
   }
   alive(t) { return !!this.po && this.po.series.some(x => x.won == null && (x.hi === t || x.lo === t)); }
   // how far a club got: 0 missed, 1 lost in the first round, ... 4 lost the finals, 5 champions; .5 for the play-in
   reached(t) { if (!this.po) return 0; if (this.po.champion === t) return 5; const l = this.po.series.filter(x => x.hi === t || x.lo === t); return l.length ? Math.max(.5, ...l.map(x => x.r)) : 0; }
-  round(t) { return ['Missed the playoffs', 'Lost in the first round', 'Lost in the semifinals', 'Lost the conference finals', 'Lost the finals', 'Champions'][Math.floor(this.reached(t))]; }
+  round(t) { return [english('Missed the playoffs'), english('Lost in the first round'), english('Lost in the semifinals'), english('Lost the conference finals'), english('Lost the finals'), english('Champions')][Math.floor(this.reached(t))]; }
 }

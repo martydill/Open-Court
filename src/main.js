@@ -3,22 +3,24 @@ import * as THREE from 'three';
 import { setChunks } from './shaders.js';
 import { $, TEST, wait } from './dom.js';
 import { clamp } from './math.js';
-import { loadAssets, loadFonts } from './assets.js';
+import { json, loadAssets, loadFonts } from './assets.js';
 import { App } from './app/app.js';
 import { hooks } from './app/testing.js';
 import { byCost } from './render/order.js';
 import { prepare } from './audio.js';
 import { FrameRate } from './debug/framerate.js';
+import { languageMenu, openLanguage } from './app/language.js';
+import { tr } from './i18n.js';
 function createRenderer(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; r.info.autoReset = false; r.setOpaqueSort(byCost); return r;
 }
 async function start() {
-  setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c')); await loadFonts(); const assets = await loadAssets(); $('msg').textContent = 'Building the arena'; await wait(30); const app = await App.create(renderer, assets);
+  await openLanguage(json); setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c')); await loadFonts(); const assets = await loadAssets(); $('msg').textContent = tr('Building the arena'); await wait(30); const app = await App.create(renderer, assets); languageMenu();
   if (TEST) { window.T = hooks(app); app.sync(); $('load').remove(); window.READY = 1; return; }
-  $('msg').textContent = 'Compiling shaders'; await wait(30); await app.compile(); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); run(app, renderer);
+  $('msg').textContent = tr('Compiling shaders'); await wait(30); await app.compile(); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); run(app, renderer);
 }
 function run(app, renderer) {
   const { pace, picture } = app, rate = new FrameRate(); let last = performance.now(); app.onresume = () => { last = performance.now(); };
   renderer.setAnimationLoop(now => { const ms = now - last; last = now; app.step(clamp(ms / 1000, .001, .05)); if (pace.frame(ms)) app.resize(); if (pace.frames % 30 === 0) rate.show(pace.avg, picture.level); });
 }
-start().catch(e => { console.error(e); $('load').classList.add('err'); $('msg').textContent = 'The game needs WebGL 2 and could not start here. ' + (e.message || e); });
+start().catch(e => { console.error(e); $('load').classList.add('err'); $('msg').textContent = tr('The game needs WebGL 2 and could not start here. {why}', { why: e.message || e }); });

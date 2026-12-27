@@ -3,15 +3,16 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAP } from '../../src/league/rules.js';
 import { league, started, user } from './helpers.js';
+import { told } from '../../src/i18n.js';
 
 describe('the goal', () => {
   const L = league(4), at = rank => { L.powerRank = () => rank; return L.owner.goal(); };
   test('is higher for a better club', () => { const rounds = [1, 3, 4, 8, 9, 15, 16, 21].map(n => at(n).round); assert.deepEqual(rounds, [3, 3, 2, 2, 1, 1, .5, .5]); });
-  test('of a poor one is a number of wins it can reach', () => { L.hope = () => 26; const g = at(22); assert.equal(g.wins, 22); assert.match(g.text, /at least 22 games/); assert.equal(g.round, 0); L.hope = () => 16; assert.equal(at(30).wins, 18, 'but never fewer than 18'); });
+  test('of a poor one is a number of wins it can reach', () => { L.hope = () => 26; const g = at(22); assert.equal(g.wins, 22); assert.match(told(g.text), /at least 22 games/); assert.equal(g.round, 0); L.hope = () => 16; assert.equal(at(30).wins, 18, 'but never fewer than 18'); });
 });
 
 // the end of a season: how far the user's club got, its wins and what was hoped for, and the profit
-function end({ goal = { text: 'Make the playoffs', round: 1, wins: 0 }, got = 1, cup = 0, w = 41, hope = 41, profit = 0, trust = 50 } = {}) { const L = league(4), t = L.mine; Object.assign(t, { w, l: 82 - w, hope }); Object.assign(L.s, { goal, trust }); L.playoffs.reached = () => got; L.cup.reached = () => cup; const { finances } = L.owner; L.owner.finances = u => ({ ...finances.call(L.owner, u), profit }); const r = L.owner.review(); return { ...r, L, said: r.lines.map(l => l[0]), change: r.now - r.was }; }
+function end({ goal = { text: 'Make the playoffs', round: 1, wins: 0 }, got = 1, cup = 0, w = 41, hope = 41, profit = 0, trust = 50 } = {}) { const L = league(4), t = L.mine; Object.assign(t, { w, l: 82 - w, hope }); Object.assign(L.s, { goal, trust }); L.playoffs.reached = () => got; L.cup.reached = () => cup; const { finances } = L.owner; L.owner.finances = u => ({ ...finances.call(L.owner, u), profit }); const r = L.owner.review(); return { ...r, L, said: r.lines.map(l => told(l[0])), change: r.now - r.was }; }
 describe('his verdict', () => {
   test('is about the goal first', () => { const a = end(), b = end({ got: .5 }); assert.equal(a.met, true); assert.ok(a.change > 0); assert.deepEqual(a.said, ['Goal met: make the playoffs']); assert.equal(b.met, false); assert.ok(b.change < 0); assert.deepEqual(b.said, ['Goal missed: make the playoffs']); });
   test('a goal in wins is judged by wins, however far the club got', () => { const goal = { text: 'Win at least 25 games', round: 0, wins: 25 }; assert.equal(end({ goal, w: 25, hope: 28 }).met, true); assert.equal(end({ goal, w: 24, hope: 28, got: 2 }).met, false); });

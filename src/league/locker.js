@@ -5,27 +5,28 @@
 import { gift } from './quick.js';
 import { DAYS, DEADLINE } from './rules.js';
 import { clamp } from '../math.js';
+import { english, num, phrase, tr } from '../i18n.js';
 const YEAR = 365 * 864e5; export const STRONG = .5; // beyond STRONG a trait is worth a name
 // key: [number for the dice, what a man with a lot of it is called and what that means, and the same for one with little]
 export const TRAITS = {
-  work: [20, ['Hard worker', 'Improves faster when young and lasts longer when old'], ['Coasts', 'Improves more slowly and fades sooner']],
-  loyal: [21, ['Loyal', 'Asks his own club for less and is slow to want out'], ['Follows the money', 'Cares most about his pay, and leaves for more of it']],
-  team: [22, ['Team man', 'Doesn’t mind a smaller role, and is good for the locker room'], ['Wants the ball', 'Takes a small role badly. Several of his kind get in each other’s way']],
-  calm: [23, ['Level-headed', 'His mood changes slowly'], ['Hothead', 'His mood changes fast, and he upsets others']],
-  win: [24, ['Hates losing', 'Cares about winning more than most'], ['Easygoing', 'Winning and losing matter less to him']],
-  lead: [25, ['Leader', 'Brings the men together, and teaches young men who play near his position'], null]
+  work: [20, [english('Hard worker'), english('Improves faster when young and lasts longer when old')], [english('Coasts'), english('Improves more slowly and fades sooner')]],
+  loyal: [21, [english('Loyal'), english('Asks his own club for less and is slow to want out')], [english('Follows the money'), english('Cares most about his pay, and leaves for more of it')]],
+  team: [22, [english('Team man'), english('Doesn’t mind a smaller role, and is good for the locker room')], [english('Wants the ball'), english('Takes a small role badly. Several of his kind get in each other’s way')]],
+  calm: [23, [english('Level-headed'), english('His mood changes slowly')], [english('Hothead'), english('His mood changes fast, and he upsets others')]],
+  win: [24, [english('Hates losing'), english('Cares about winning more than most')], [english('Easygoing'), english('Winning and losing matter less to him')]],
+  lead: [25, [english('Leader'), english('Brings the men together, and teaches young men who play near his position')], null]
 };
 // how much of a trait a man has, -1 to 1, most near 0
 export const trait = (p, k) => gift(p, TRAITS[k][0]);
 // how much of a leader he is by now, 0 to 1: nobody follows a rookie
 export const leads = (L, p) => Math.max(0, trait(p, 'lead')) * clamp((L.people.age(p) - 21) / 7, 0, 1);
 // the traits worth a name: [[name, what it means, 'good', 'warn' or '']]
-export function character(L, p) { return Object.entries(TRAITS).flatMap(([k, [, up, down]]) => { const v = trait(p, k); if (k === 'lead') return v > STRONG && L.people.age(p) > 26 ? [[...up, 'good']] : []; return v > STRONG ? [[...up, k === 'win' ? '' : 'good']] : v < -STRONG ? [[...down, k === 'win' ? '' : 'warn']] : []; }); }
+export function character(L, p) { return Object.entries(TRAITS).flatMap(([k, [, up, down]]) => { const v = trait(p, k); if (k === 'lead') return v > STRONG && L.people.age(p) > 26 ? [[...up, 'good']] : []; return v > STRONG ? [[...up, k === 'win' ? '' : 'good']] : v < -STRONG ? [[...down, k === 'win' ? '' : 'warn']] : []; }).map(([name, what, kind]) => [tr(name), tr(what), kind]); }
 // what can be promised. base: how much it is worth to a man who trusts you, as a share of his pay; done: whether it is being kept, from the vow; so far: how that reads
 export const VOWS = {
-  start: { name: 'A starting place', brief: 'To start', text: 'he will start', base: .07, most: 5, rate: v => v.gs / v.n, least: .5, far: v => `Started ${v.gs} of ${v.n} games` },
-  play: { name: 'Twenty minutes a night', brief: '20 minutes', text: 'he will play twenty minutes a night', base: .05, most: 8, rate: v => v.m / v.n / 20, least: .85, far: v => `${(v.m / v.n).toFixed(1)} minutes a game` },
-  stay: { name: 'You won’t trade or waive him', brief: 'To stay', text: 'he will not be traded or waived', base: .04, most: 15, rate: () => 1, least: 0, far: () => 'Kept so far' }
+  start: { name: english('A starting place'), brief: english('To start'), broken: english('{name} says you broke your promise that he will start.'), base: .07, most: 5, rate: v => v.gs / v.n, least: .5, far: v => tr({ one: 'Started {starts} of {n} game', other: 'Started {starts} of {n} games' }, { starts: v.gs, n: v.n }) },
+  play: { name: english('Twenty minutes a night'), brief: english('20 minutes'), broken: english('{name} says you broke your promise that he will play twenty minutes a night.'), base: .05, most: 8, rate: v => v.m / v.n / 20, least: .85, far: v => tr('{n} minutes a game', { n: num(v.m / v.n, 1) }) },
+  stay: { name: english('You won’t trade or waive him'), brief: english('To stay'), broken: english('{name} says you broke your promise that he will not be traded or waived.'), base: .04, most: 15, rate: () => 1, least: 0, far: () => tr('Kept so far') }
 };
 const ENOUGH = 12, WAIT = 30 * 864e5; // games before a promise is judged; how long before a man who said no will talk again
 export class Locker {
@@ -38,8 +39,8 @@ export class Locker {
   // what brings them together and what drives them apart: [[text, points]]
   why(t) {
     const { L } = this, men = this.men(t); if (!men.length) return []; const team = L.s.teams[t], l = [], sum = men.reduce((a, _, i) => a + 14 - i, 0), mean = f => men.reduce((a, p, i) => a + f(p) * (14 - i), 0) / sum, know = (mean(p => Math.min(3, this.here(p))) - 1.3) * 10, first = men.map(p => [leads(L, p), p]).sort((a, b) => b[0] - a[0]), lead = first[0][0] * 11 + (first[1] ? first[1][0] : 0) * 5 - 6, ball = men.slice(0, 8).filter(p => trait(p, 'team') < -STRONG).length, kind = men.filter(p => trait(p, 'team') > STRONG).length, hot = men.filter(p => trait(p, 'calm') < -STRONG).length, mood = (mean(p => p.mor) - 70) * .55, boss = L.staff.lead(t) * .5;
-    l.push([know > 3 ? 'They have played together for years' : know < -3 ? 'They hardly know each other yet' : 'They are getting to know each other', know]); l.push(lead > 1 ? [`${first[0][1].first} ${first[0][1].name} leads by example`, lead] : ['Nobody takes the lead', lead]); if (ball > 1) l.push([`${['', '', 'Two', 'Three', 'Four'][ball] || 'Many'} men want the ball`, (ball - 1) * -6]); if (kind) l.push([kind > 1 ? 'Men who put the team first' : 'A man who puts the team first', kind * 2.5]); if (hot) l.push([hot > 1 ? 'Hotheads' : 'A hothead', hot * -3]);
-    l.push([mood > 0 ? 'Happy men' : 'Unhappy men', mood]); if (Math.abs(boss) > 1) l.push([boss > 0 ? 'They believe in the coach' : 'They don’t believe in the coach', boss]); if (team.sore > 1) l.push(['A broken promise', -team.sore]); return l;
+    l.push([know > 3 ? tr('They have played together for years') : know < -3 ? tr('They hardly know each other yet') : tr('They are getting to know each other'), know]); l.push(lead > 1 ? [tr('{name} leads by example', { name: `${first[0][1].first} ${first[0][1].name}` }), lead] : [tr('Nobody takes the lead'), lead]); if (ball > 1) l.push([ball === 2 ? tr('Two men want the ball') : ball === 3 ? tr('Three men want the ball') : ball === 4 ? tr('Four men want the ball') : tr('Many men want the ball'), (ball - 1) * -6]); if (kind) l.push([kind > 1 ? tr('Men who put the team first') : tr('A man who puts the team first'), kind * 2.5]); if (hot) l.push([hot > 1 ? tr('Hotheads') : tr('A hothead'), hot * -3]);
+    l.push([mood > 0 ? tr('Happy men') : tr('Unhappy men'), mood]); if (Math.abs(boss) > 1) l.push([boss > 0 ? tr('They believe in the coach') : tr('They don’t believe in the coach'), boss]); if (team.sore > 1) l.push([tr('A broken promise'), -team.sore]); return l;
   }
   aim(t) { return clamp(50 + this.why(t).reduce((a, x) => a + x[1], 0), 0, 100); }
   settle(rate) { for (const t of this.L.s.teams) { const a = this.aim(t.id); t.chem = +(t.chem == null ? a : t.chem + (a - t.chem) * rate).toFixed(1); } }
@@ -58,7 +59,7 @@ export class Locker {
   worth(p, k) { if (!k || !VOWS[k]) return 0; const need = this.L.people.expects(p), sure = k === 'start' && need > 25 || k === 'play' && need > 23 ? .35 : 1, own = k === 'stay' ? 1 + trait(p, 'loyal') * .6 : 1 - trait(p, 'team') * .4; return VOWS[k].base * sure * own * clamp((this.word - 15) / 55, 0, 1.4); }
   // why it can't be promised now, or ''
   bar(k, p) {
-    const { s } = this.L, V = VOWS[k], out = Object.entries(s.bids).filter(([id, b]) => b.vow === k && +id !== p.id).length, n = this.L.roster(s.user).filter(q => q !== p && q.vow && q.vow.k === k).length + out; if (!['pre', 'reg', 'fa'].includes(s.phase)) return 'Not until the summer'; if (s.phase === 'reg' && s.day > (k === 'stay' ? DEADLINE : DAYS - 40)) return 'Too late in the season'; if (n >= V.most) return `You have promised that to ${n} men already`; return '';
+    const { s } = this.L, V = VOWS[k], out = Object.entries(s.bids).filter(([id, b]) => b.vow === k && +id !== p.id).length, n = this.L.roster(s.user).filter(q => q !== p && q.vow && q.vow.k === k).length + out; if (!['pre', 'reg', 'fa'].includes(s.phase)) return tr('Not until the summer'); if (s.phase === 'reg' && s.day > (k === 'stay' ? DEADLINE : DAYS - 40)) return tr('Too late in the season'); if (n >= V.most) return tr('You have promised that to {n} men already', { n }); return '';
   }
   give(p, k) { const { L } = this; p.vow = { k, y: L.s.season, n: 0, gs: 0, m: 0 }; p.mor = Math.min(100, p.mor + this.worth(p, k) * 90); }
   // a game of the user's club has been played. line: its box score
@@ -66,18 +67,18 @@ export class Locker {
   // 'broken', 'risk' when it soon will be, or 'kept'
   state(p) { const v = p.vow, V = VOWS[v.k], bad = v.n && V.rate(v) < V.least; return !bad ? 'kept' : v.n >= ENOUGH ? 'broken' : 'risk'; }
   judge() { for (const p of this.L.roster(this.L.s.user)) if (p.vow && this.state(p) === 'broken') this.breach(p); }
-  breach(p) { const { L } = this, { s } = L, V = VOWS[p.vow.k], text = `${p.first} ${p.name} says you broke your promise that ${V.text}.`; p.vow = null; p.sour = s.season; p.mor = Math.max(0, p.mor - 14); this.word -= 14; L.mine.sore = (L.mine.sore || 0) + 9; L.news('mine', text, [s.user], [p.id], 85); L.flag('vow', `${text} The others have heard about it.`); }
+  breach(p) { const { L } = this, { s } = L, news = phrase(VOWS[p.vow.k].broken, { name: `${p.first} ${p.name}` }); p.vow = null; p.sour = s.season; p.mor = Math.max(0, p.mor - 14); this.word -= 14; L.mine.sore = (L.mine.sore || 0) + 9; L.news('mine', news, [s.user], [p.id], 85); L.flag('vow', phrase('{news} The others have heard about it.', { news })); }
   // he goes to another club, or to none. Only one promise says he wouldn't
   gone(p) { if (p.vow && p.tid === this.L.s.user && p.vow.k === 'stay') this.breach(p); p.vow = null; p.sour = null; p.plea = null; }
   // the last game has been played: promises kept are remembered
-  close() { const { L } = this, { s } = L, l = L.roster(s.user).filter(p => p.vow), good = l.filter(p => p.vow.k === 'stay' || p.vow.n >= ENOUGH && this.state(p) === 'kept'); for (const p of l) p.vow = null; if (!good.length) return; for (const p of good) p.mor = Math.min(100, p.mor + 6); this.word += Math.min(15, good.length * 5); L.news('mine', `You kept your word to ${good.map(p => p.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`, [s.user], good.map(p => p.id)); }
+  close() { const { L } = this, { s } = L, l = L.roster(s.user).filter(p => p.vow), good = l.filter(p => p.vow.k === 'stay' || p.vow.n >= ENOUGH && this.state(p) === 'kept'); for (const p of l) p.vow = null; if (!good.length) return; for (const p of good) p.mor = Math.min(100, p.mor + 6); this.word += Math.min(15, good.length * 5); L.news('mine', phrase('You kept your word to {names}.', { names: good.map(p => p.name) }), [s.user], good.map(p => p.id)); }
   // the user takes over another club, where nobody has been promised anything
   start(old) { for (const p of this.L.roster(old)) p.vow = null; this.L.s.word = 60; }
   // --------------------------------------------------------------- a man who has asked for a trade can be asked to stay
   // the day he will talk again, or 0
   waits(p) { return p.plea && p.plea + WAIT > this.L.now() ? p.plea + WAIT : 0; }
   odds(p) { const t = this.L.s.teams[p.tid], n = t.w + t.l; return clamp(.35 + trait(p, 'loyal') * .3 + (this.word - 60) * .006 + (this.chem(p.tid) - 50) * .005 + (n > 7 ? (t.w / n - .5) * .6 : 0) + (p.vow ? .2 : 0), .05, .9); }
-  plead(p) { const { L } = this, yes = L.dice.chance(this.odds(p)); p.plea = L.now(); if (yes) { p.asked = false; p.mor = Math.max(p.mor, 50) + 4; L.news('mine', `${p.first} ${p.name} takes back his request for a trade.`, [p.tid], [p.id], 70); } else p.mor = Math.max(0, p.mor - 4); return yes; }
+  plead(p) { const { L } = this, yes = L.dice.chance(this.odds(p)); p.plea = L.now(); if (yes) { p.asked = false; p.mor = Math.max(p.mor, 50) + 4; L.news('mine', phrase('{name} takes back his request for a trade.', { name: `${p.first} ${p.name}` }), [p.tid], [p.id], 70); } else p.mor = Math.max(0, p.mor - 4); return yes; }
 }
-export const chemWord = v => v >= 72 ? 'Very close' : v >= 58 ? 'Good' : v >= 43 ? 'Fair' : v >= 28 ? 'Uneasy' : 'Falling apart';
-export const wordWord = v => v >= 80 ? 'They trust you completely' : v >= 55 ? 'They believe you' : v >= 30 ? 'They have their doubts' : 'Nobody believes you';
+export const chemWord = v => v >= 72 ? tr('Very close##chemistry') : v >= 58 ? tr('Good##chemistry') : v >= 43 ? tr('Fair##chemistry') : v >= 28 ? tr('Uneasy') : tr('Falling apart');
+export const wordWord = v => v >= 80 ? tr('They trust you completely') : v >= 55 ? tr('They believe you') : v >= 30 ? tr('They have their doubts') : tr('Nobody believes you');

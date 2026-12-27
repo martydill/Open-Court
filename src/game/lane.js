@@ -1,6 +1,7 @@
 // Three seconds: nobody may stand in the painted lane under the basket for longer than that, on either side.
 import { hyp } from '../math.js';
 import { CT, LANE } from './court.js';
+import { tr } from '../i18n.js';
 export const THREE = 3;
 const NEAR = 1.5, NOTICE = 1.2; // how near an opponent he must be to count as guarding him, in metres; when a computer player starts to think about the count, in seconds
 export class Lane {
@@ -19,7 +20,7 @@ export class Lane {
     const { G } = this, b = G.ball, h = b.own, t = G.poss; if (G.o.solo || G.phase !== 'live' || !G.halfcourt.front || b.st === 'free') { this.clear(); return; } if (b.st === 'act') return;
     if (G.o.user && G.ctrl !== this.was) { this.was = G.ctrl; G.ctrl.lane = Math.min(G.ctrl.lane, 1); } // time to see where he is, when the user has just been given him
     const low = !!h && this.holds(h, t); for (const p of G.p) { if (p.off || !this.holds(p, t) || p.team !== t && (low || this.guards(p))) this.out(p); else if (p !== h || !this.going(p)) p.lane += dt; }
-    const p = h && b.st !== 'pact' && G.p.find(p => p.lane > THREE); if (!p) return; this.clear(); if (p.team === t) { G.turnovers.has(p); G.log.write(t, `3 seconds on ${p.name}`); G.dead(`3 seconds on ${p.name}`, 1 - t); } else G.misconduct.camping(p);
+    const p = h && b.st !== 'pact' && G.p.find(p => p.lane > THREE); if (!p) return; this.clear(); if (p.team === t) { G.turnovers.has(p); G.log.write(t, tr('3 seconds on {name}', { name: p.name })); G.dead(tr('3 seconds on {name}', { name: p.name }), 1 - t); } else G.misconduct.camping(p);
   }
   // the user has to be told
   warns(p) { return this.G.phase === 'live' && p.lane > 1.6; }

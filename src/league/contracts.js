@@ -3,6 +3,7 @@
 // from is the season it starts; opt says who may end it early and optAt which season is the first they may refuse (a rookie's last two).
 import { ROSTER, limits, minimum, maximum, taxBill } from './rules.js';
 import { clamp } from '../math.js';
+import { english, phrase, tr } from '../i18n.js';
 export const until = c => c.from + c.y.length - 1; // the last season of a contract
 export class Contracts {
   constructor(L) { this.L = L; }
@@ -25,25 +26,25 @@ export class Contracts {
   ceiling(t) { const h = this.L.s.teams[t].hard; return h ? this.lines[h] : Infinity; }
   // what a club with fewer than the least number of men must keep back to fill its places
   keep(t, n = this.L.s.teams[t].men.length + 1) { return Math.max(0, ROSTER.min - n) * minimum(2, this.L.s.cap); }
-  status(t) { const p = this.payroll(t), l = this.lines; return p > l.apron2 ? ['Over the second apron', 'bad'] : p > l.apron1 ? ['Over the first apron', 'bad'] : p > l.tax ? ['Paying luxury tax', 'warn'] : this.figure(t) > l.cap ? ['Over the cap', 'mid'] : ['Under the cap', 'good']; }
+  status(t) { const p = this.payroll(t), l = this.lines; return p > l.apron2 ? [tr('Over the second apron'), 'bad'] : p > l.apron1 ? [tr('Over the first apron'), 'bad'] : p > l.tax ? [tr('Paying luxury tax'), 'warn'] : this.figure(t) > l.cap ? [tr('Over the cap'), 'mid'] : [tr('Under the cap'), 'good']; }
   // --------------------------------------------------------------- ways to sign a man: [{ how, name, max, years, raise, hard }], cheapest first
   ways(t, p) {
     const { s } = this.L, l = this.lines, team = s.teams[t], used = team.used, top = maximum(p.exp, s.cap), pay = this.payroll(t), least = this.least(p), own = p.rights === t, out = [];
-    out.push({ how: 'min', name: 'Minimum contract', max: least, years: 2, raise: .05 });
-    if (own) { const was = p.last || 0; out.push({ how: 'bird', name: p.bird >= 3 ? 'Bird rights' : p.bird === 2 ? 'Early Bird rights' : 'Non-Bird rights', max: Math.max(least, Math.round(Math.min(top, p.bird >= 3 ? top : p.bird === 2 ? Math.max(was * 1.75, l.average * 1.05) : was * 1.2))), years: p.bird >= 3 ? 5 : 4, raise: p.bird >= 2 ? .08 : .05 }); }
-    const room = this.room(t) + (own && s.phase === 'fa' ? this.hold(p) : 0); if (room > least) out.push({ how: 'space', name: 'Cap space', max: Math.min(top, room), years: 4, raise: .05 });
-    else if (team.usedSpace) out.push({ how: 'room', name: 'Room exception', max: l.room - (used.room || 0), years: 3, raise: .05 });
-    else { if (pay < l.apron1 && !used.tmle) { out.push({ how: 'bae', name: 'Bi-annual exception', max: used.bae ? 0 : l.bae, years: 2, raise: .05, hard: 'apron1' }, { how: 'mle', name: 'Mid-level exception', max: l.mle - (used.mle || 0), years: 4, raise: .05, hard: 'apron1' }); } if (pay < l.apron2 && !used.mle && !used.bae) out.push({ how: 'tmle', name: 'Taxpayer mid-level', max: l.tmle - (used.tmle || 0), years: 2, raise: .05, hard: 'apron2' }); }
+    out.push({ how: 'min', name: english('Minimum contract'), max: least, years: 2, raise: .05 });
+    if (own) { const was = p.last || 0; out.push({ how: 'bird', name: p.bird >= 3 ? english('Bird rights') : p.bird === 2 ? english('Early Bird rights') : english('Non-Bird rights'), max: Math.max(least, Math.round(Math.min(top, p.bird >= 3 ? top : p.bird === 2 ? Math.max(was * 1.75, l.average * 1.05) : was * 1.2))), years: p.bird >= 3 ? 5 : 4, raise: p.bird >= 2 ? .08 : .05 }); }
+    const room = this.room(t) + (own && s.phase === 'fa' ? this.hold(p) : 0); if (room > least) out.push({ how: 'space', name: english('Cap space'), max: Math.min(top, room), years: 4, raise: .05 });
+    else if (team.usedSpace) out.push({ how: 'room', name: english('Room exception'), max: l.room - (used.room || 0), years: 3, raise: .05 });
+    else { if (pay < l.apron1 && !used.tmle) { out.push({ how: 'bae', name: english('Bi-annual exception'), max: used.bae ? 0 : l.bae, years: 2, raise: .05, hard: 'apron1' }, { how: 'mle', name: english('Mid-level exception'), max: l.mle - (used.mle || 0), years: 4, raise: .05, hard: 'apron1' }); } if (pay < l.apron2 && !used.mle && !used.bae) out.push({ how: 'tmle', name: english('Taxpayer mid-level'), max: l.tmle - (used.tmle || 0), years: 2, raise: .05, hard: 'apron2' }); }
     return out.filter(w => w.how === 'min' || w.max > least).map(w => ({ ...w, max: Math.min(top, w.max) }));
   }
   // The least a man with his experience may be paid this season; in mid-season only for the days that are left.
   least(p) { const { s } = this.L, m = minimum(p.exp, s.cap); return s.phase === 'reg' ? Math.round(m * clamp((174 - s.day) / 174, .05, 1)) : m; }
-  // the way to pay this much for this long, or why there is none
+  // the way to pay this much for this long, or why there is none, as a line to save
   how(t, p, pay, years) {
-    const { s } = this.L, l = this.lines, ways = this.ways(t, p), least = this.least(p); if (pay < least) return { why: 'That is below the minimum salary.' }; if (pay > maximum(p.exp, s.cap)) return { why: 'That is over the most he may be paid.' };
-    const order = ['min', 'bird', 'space', 'room', 'tmle', 'bae', 'mle'], fits = ways.filter(w => pay <= w.max + 1 && years <= w.years).sort((a, b) => order.indexOf(a.how) - order.indexOf(b.how)); if (!fits.length) return { why: ways.some(w => pay <= w.max + 1) ? 'The rules do not allow that many years at that price.' : 'You have neither the cap space nor an exception for that.' };
+    const { s } = this.L, l = this.lines, ways = this.ways(t, p), least = this.least(p); if (pay < least) return { why: phrase('That is below the minimum salary.') }; if (pay > maximum(p.exp, s.cap)) return { why: phrase('That is over the most he may be paid.') };
+    const order = ['min', 'bird', 'space', 'room', 'tmle', 'bae', 'mle'], fits = ways.filter(w => pay <= w.max + 1 && years <= w.years).sort((a, b) => order.indexOf(a.how) - order.indexOf(b.how)); if (!fits.length) return { why: ways.some(w => pay <= w.max + 1) ? phrase('The rules do not allow that many years at that price.') : phrase('You have neither the cap space nor an exception for that.') };
     // a club with too few men to go on may always sign one for the minimum
-    const after = this.payroll(t) + pay, short = this.L.roster(t).length < ROSTER.min - 1, ok = fits.find(w => short && w.how === 'min' || after <= (w.hard ? Math.min(l[w.hard], this.ceiling(t)) : this.ceiling(t))); return ok ? { way: ok } : { why: 'That would take you over an apron you may not cross this season.' };
+    const after = this.payroll(t) + pay, short = this.L.roster(t).length < ROSTER.min - 1, ok = fits.find(w => short && w.how === 'min' || after <= (w.hard ? Math.min(l[w.hard], this.ceiling(t)) : this.ceiling(t))); return ok ? { way: ok } : { why: phrase('That would take you over an apron you may not cross this season.') };
   }
   // salaries year by year
   spread(pay, years, raise) { return Array.from({ length: years }, (_, i) => Math.round(pay * (1 + raise * i))); }
@@ -56,6 +57,6 @@ export class Contracts {
   waive(p, stretch) {
     const L = this.L, { s } = L, t = p.tid, yr = Math.max(s.season, p.con.from), rest = this.sure(p, yr), out = L.market.claim(p); let owed = 0;
     if (!out && rest.length && s.phase !== 'opts') { let y = rest; if (stretch) { const now = s.phase === 'reg' || s.phase === 'post' ? [rest[0]] : [], sum = rest.slice(now.length).reduce((a, b) => a + b, 0), n = (rest.length - now.length) * 2 + 1; if (sum) y = [...now, ...Array(n).fill(Math.round(sum / n))]; } owed = y.reduce((a, b) => a + b, 0); s.teams[t].dead.push({ id: p.id, name: `${p.first} ${p.name}`, from: yr, y }); }
-    p.last = this.salary(p); if (out) { p.bird = 0; L.move(p, out.id); } else { p.con = null; p.rights = null; p.rfa = false; p.bird = 0; L.move(p, -1); } L.news('waive', out ? `${L.clubs[t].nick} waive ${p.first} ${p.name}. The ${L.clubs[out.id].nick} claim him and his contract.` : `${L.clubs[t].nick} waive ${p.first} ${p.name}.`, [t], [p.id]); return { claimed: out, owed };
+    p.last = this.salary(p); if (out) { p.bird = 0; L.move(p, out.id); } else { p.con = null; p.rights = null; p.rfa = false; p.bird = 0; L.move(p, -1); } L.news('waive', out ? phrase('{team} waive {name}. The {other} claim him and his contract.', { team: L.clubs[t].nick, name: `${p.first} ${p.name}`, other: L.clubs[out.id].nick }) : phrase('{team} waive {name}.', { team: L.clubs[t].nick, name: `${p.first} ${p.name}` }), [t], [p.id]); return { claimed: out, owed };
   }
 }

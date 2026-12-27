@@ -2,7 +2,7 @@
 
 Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
 
-**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, and the ways to the controls and the volumes. The line under Play says how the next game would be played. Most of it is on the pause screen too.
+**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, the ways to the controls and the volumes, and the language. The line under Play says how the next game would be played. Most of it is on the pause screen too.
 
 **Ultra graphics**, in the options and on the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
 
@@ -10,7 +10,9 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 
 **Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. When the ball is well behind him it backs away a little so that you can see it. It doesn't sway or lean if your system asks for reduced motion.
 
-**Volumes**, in the options, and **Sound**, on the pause screen, have a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. The practice gym has no crowd.
+**Language**, in the options, is English or French. The game starts in your browser's language if it has it. Changing it loads the page again, so it is only in the options on the main menu. **Metric units**, next to it, shows heights, weights and distances in meters and kilos in either language, and is on to begin with in French.
+
+**Volumes**, in the options, and **Sound**, on the pause screen, have a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. Nobody watches practice. On the outdoor courts you hear the street, the city at night or the waves, and the crowd's volume sets those too.
 
 **Replays** show dunks, winning shots and shots at the horn, and also baskets that came from a block, a steal or a move that left a defender standing, with that play first. A block gets one of its own if the whistle goes right after it. They never cut into live play. Press any button to go on, or switch them off under **Intros, replays**. There are none if your system asks for reduced motion.
 
@@ -141,6 +143,8 @@ While you are on defense, the ring on the floor shows the man you are guarding.
 They work for the player you control too. **Leanings** are what a player likes to do when the computer plays him: take threes, attack the rim, post up, or make his own shot with stepbacks and fadeaways. Two players with the same ratings can lean different ways. Both are on a player's card in the menus and in league mode, where a prospect has to be watched twice before you know them. They follow from his ratings, so he can earn a badge as he improves and lose it as he fades. You can also set what a player likes to do yourself, under Tendencies in the player editor or in a league file, and then it stays that way. In a simulated league game only the liking for threes counts.
 
 **Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
+
+**Practice**, on the main menu, is one player with a ball and no clock. Choose where first: the practice gym, the team's training facility, a school gym, a park court, a rooftop at night or a court on the beach. The game remembers your choice. The gym and the facility have your club's colors on the floor. Every court has the same lines, rims and backboards, so the ball plays the same everywhere. **Change court**, on the pause screen, moves you to another court and keeps your count of makes and misses.
 
 ## Editing teams and players
 

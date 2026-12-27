@@ -3,6 +3,7 @@ import { hyp } from '../math.js';
 import { GRAVITY } from './court.js';
 import { hop } from './ratings.js';
 import { airY } from './jumps.js';
+import { tr } from '../i18n.js';
 export const TOSS = 9, FROM = 1.1, WAIT = 1; // how fast it goes up, and from how high; how long everybody stands ready first, in seconds
 const APART = .36, RATE = 1.12, TOP = .47, LOW = .14; // how far from the middle each jumper stands; how fast the captured jump is played, and when in it he is highest; how far under the top of his reach he taps it
 // Where the other four stand, for the team that attacks +z: at the back, one on each side of the circle, and one up ahead. The other team is the same turned half round
@@ -36,7 +37,7 @@ export class JumpBall {
   won(t) {
     const { G } = this, b = G.ball, p = this.cur.men[t], q = this.target(p), d = hyp(q.x - b.x, q.z - b.z), T = .38 + d * .075, { held } = this.cur; this.open(); if (!held && G.per === 1) G.first = t; if (held && G.poss !== t) G.offense.turn(t); G.poss = t; G.sc = held && held.poss === t ? held.sc : 24; G.halfcourt.reset();
     Object.assign(b, { st: 'pass', own: null, last: t, t: 0, vx: (q.x - b.x) / T, vz: (q.z - b.z) / T, vy: (1.35 - b.y) / T + .5 * GRAVITY * T, pass: { from: p, to: q, T, t: 0, tried: new Set(G.p.map(e => e.id)) } });
-    G.log.write(t, `${p.name} wins the ${held ? 'jump' : 'tip'}`); G.emit('tip', { by: p.id }); G.say(`${p.name} wins the ${held ? 'jump' : 'tip'}`, t ? '' : 'big'); if (G.o.user) G.ctrl = t ? G.guard(q) : q;
+    G.log.write(t, held ? tr('{name} wins the jump', { name: p.name }) : tr('{name} wins the tip', { name: p.name })); G.emit('tip', { by: p.id }); G.say(held ? tr('{name} wins the jump', { name: p.name }) : tr('{name} wins the tip', { name: p.name }), t ? '' : 'big'); if (G.o.user) G.ctrl = t ? G.guard(q) : q;
   }
   // somebody open, for choice behind him
   target(p) { const { G } = this, l = G.team(p.team).filter(q => q !== p), s = l.map((q, i) => Math.min(2.5, G.spacing.openness(q)) * .5 + LIKES[i] + G.rnd() * .9); return l[s.indexOf(Math.max(...s))]; }

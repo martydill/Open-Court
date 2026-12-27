@@ -2,8 +2,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { dice } from '../../src/math.js';
-import { KINDS, SOUNDS, names } from '../../src/sound/bank.js';
+import { AIR, KINDS, SOUNDS, names } from '../../src/sound/bank.js';
 import { Mixer, gainOf } from '../../src/sound/mixer.js';
+import { PLACES, placeOf } from '../../src/venue/practice/places.js';
 import { FakeContext } from './audio.js';
 
 // a bank whose sounds are short and silent
@@ -27,8 +28,10 @@ describe('the sliders', () => {
 });
 
 describe('the place', () => {
-  test('has the echo of the arena, or of the gym', () => { const { M } = start(), g = () => M.rooms.map(r => r.g.gain.value); assert.deepEqual(g(), [1, 0]); M.room(true); assert.deepEqual(g(), [0, 1]); M.room(false); assert.deepEqual(g(), [1, 0]); });
-  test('is louder the more excited the crowd is, holds its breath, and is empty in practice', () => { const { M } = start(), at = (...a) => { M.crowd(...a); return ['murmur', 'roar', 'clapping'].map(k => M.loops[k].gain.gain.value); }, calm = at(.15), wild = at(1), hush = at(.15, .4); assert.ok(wild[1] > calm[1] * 15 && wild[2] > 0 && calm[2] === 0); assert.ok(Math.abs(hush[0] / calm[0] - .4) < 1e-9); M.room(true); assert.deepEqual(at(1), [0, 0, 0]); });
+  test('has the echo of the arena, or of the gym, and none outside', () => { const { M } = start(), g = () => M.rooms.map(r => r.g.gain.value); assert.deepEqual(g(), [1, 0]); M.room(placeOf('gym')); assert.deepEqual(g(), [0, 1]); M.room(placeOf('park')); assert.deepEqual(g(), [0, 0]); M.room(null); assert.deepEqual(g(), [1, 0]); });
+  test('is louder the more excited the crowd is, holds its breath, and is empty in practice', () => { const { M } = start(), at = (...a) => { M.crowd(...a); return ['murmur', 'roar', 'clapping'].map(k => M.loops[k].gain.gain.value); }, calm = at(.15), wild = at(1), hush = at(.15, .4); assert.ok(wild[1] > calm[1] * 15 && wild[2] > 0 && calm[2] === 0); assert.ok(Math.abs(hush[0] / calm[0] - .4) < 1e-9); M.room(placeOf('gym')); assert.deepEqual(at(1), [0, 0, 0]); });
+  test('outside has a sound of its own, which stops when he leaves', () => { for (const p of PLACES) assert.equal(AIR.includes(p.air), !!p.open, p.id); const { M } = start(), left = () => AIR.map(k => M.loops[k] ? M.loops[k].gain.gain.value : 0); M.crowd(.5); assert.deepEqual(left(), [0, 0, 0]); M.room(placeOf('beach')); M.crowd(.5); assert.deepEqual(left(), [0, 0, 1]); assert.equal(M.loops.murmur.gain.gain.value, 0); M.room(placeOf('park')); M.crowd(.5); assert.deepEqual(left(), [1, 0, 0]); M.room(null); M.crowd(.5); assert.deepEqual(left(), [0, 0, 0]); assert.ok(M.loops.murmur.gain.gain.value > 0); });
+  test('soles squeak on wood and scrape outside', () => { const { M } = start(); assert.equal(M.play('squeak').name, 'squeak'); M.room(placeOf('rooftop')); assert.equal(M.play('squeak').name, 'scuff'); });
   test('keeps one of each going', () => { const { M, ctx } = start(); for (let i = 0; i < 50; i++) M.crowd(i / 50); assert.equal(ctx.started.length, 3); });
 });
 
