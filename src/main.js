@@ -14,7 +14,7 @@ function createRenderer(canvas) {
 async function start() {
   setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c')); await loadFonts(); const assets = await loadAssets(); $('msg').textContent = 'Building the arena'; await wait(30); const app = await App.create(renderer, assets);
   if (TEST) { window.T = hooks(app); app.sync(); $('load').remove(); window.READY = 1; return; }
-  $('msg').textContent = 'Compiling shaders'; await wait(30); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); run(app, renderer);
+  $('msg').textContent = 'Compiling shaders'; await wait(30); await app.compile(); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); run(app, renderer);
 }
 function run(app, renderer) {
   const { pace, picture } = app; let last = performance.now(); app.onresume = () => { last = performance.now(); };
