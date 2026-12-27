@@ -2,20 +2,21 @@
 // Worked out from his name, so it is always the same for the same man. look.who: the name he had before the user gave him another.
 import { clamp, sm } from '../math.js';
 import { age } from './complexion.js';
-const MOUTH = { y: 1.8035, z: .131, x: .0245 }; // where the lips meet on every head: height, how far forward, and how far out the corners are, in metres
+import { MOUTH } from './expressions.js';
 const LIFT = .0046; // how far a full closed smile raises the corners
+const TIP = .0017; // how far the very ends of the mouth are raised, in metres
 // Ways to look at rest: how usual, then how strongly the expressions in animation/face.js show, at least and at most. A minus turns one round. lift: the corners of the mouth and the cheeks over them, 1 for a smile with the lips closed. lid: how far the eyes are closed; open: how far the mouth is.
 export const LOOKS = {
   calm: [2, { lift: [0, .3] }],
   easy: [2.2, { lift: [.40, .78], brow: [0, .30] }],
   smirk: [1.4, { lift: [.10, .30], focus: [0, .30] }, .30],
-  stern: [2, { focus: [.55, .90], sad: [.05, .25], lift: [-.25, .05] }],
-  glum: [.8, { sad: [.25, .45], brow: [.20, .50], lift: [-.6, -.3] }],
+  stern: [2, { focus: [.50, .85], sad: [0, .12], lift: [-.12, .12] }],
+  glum: [.8, { sad: [.25, .45], brow: [.20, .50], lift: [-.35, -.10] }],
   doubtful: [1.1, { focus: [.30, .50], lift: [-.15, .15] }, .15, .8],
   sleepy: [1.2, { focus: [0, .30], sad: [0, .12], lift: [0, .3] }, 0, 0, [.24, .38], [0, .45]],
   open: [1.6, { brow: [.05, .45], lift: [0, .45] }, 0, 0, [.04, .14], [.65, 1.2]],
   keen: [1.1, { brow: [.65, 1.05], lift: [.2, .6] }, 0, 0, [-.05, .03]],
-  tight: [1.3, { blow: [-.75, -.40], focus: [.20, .60], lift: [-.05, .3] }]
+  tight: [1.3, { blow: [-.45, -.20], focus: [.20, .60], lift: [-.05, .3] }]
 };
 const AT_REST = Object.entries(LOOKS), ALL = AT_REST.reduce((t, [, l]) => t + l[0], 0);
 export const YELLS = ['grin', 'roar', 'cool']; // how he takes a good play
@@ -38,8 +39,10 @@ export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
   const ways = names.map((n, i) => [E[i], face[0][n] || 0, face[1][n] || 0]).filter(([, a, b]) => a || b);
   for (let i = 0; i < at.length; i++) {
     const o = i * 3, v = at[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2]; if (y < 1.72 || z < 0) continue; const left = sm(-.012, .012, x); for (const [e, a, b] of ways) { const w = a + (b - a) * left; d[o] += e[o] * w; d[o + 1] += e[o + 1] * w; d[o + 2] += e[o + 2] * w; }
+    // on the shared head the line between the lips drops in its last few millimetres, which makes any mouth look sour
+    const tip = Math.exp(-(((Math.abs(x) - .0268) / .0048) ** 2) - ((y - MOUTH.y) / .0075) ** 2) * sm(.095, .115, z);
     // A smile without teeth: the corners go up, out and back, and take the cheeks with them. Spread wide, so that it doesn't crease.
-    const high = m.corner + LIFT * ((face[0].lift || 0) + ((face[1].lift || 0) - (face[0].lift || 0)) * left), far = Math.hypot((Math.abs(x) - MOUTH.x * 1.12) / .0175, (y - MOUTH.y - .004) / .021), k = high * Math.exp(-far * far) * sm(.05, .085, z), c = .0024 * high / .0078 * Math.exp(-(((Math.abs(x) - .042) / .017) ** 2) - ((y - 1.846) / .013) ** 2) * sm(.05, .085, z); d[o] += Math.sign(x) * k * .30; d[o + 1] += k + c; d[o + 2] += c - k * .22;
+    const high = m.corner + LIFT * ((face[0].lift || 0) + ((face[1].lift || 0) - (face[0].lift || 0)) * left), far = Math.hypot((Math.abs(x) - MOUTH.x * 1.12) / .0175, (y - MOUTH.y - .004) / .021), k = high * Math.exp(-far * far) * sm(.05, .085, z), c = .0024 * high / .0078 * Math.exp(-(((Math.abs(x) - .042) / .017) ** 2) - ((y - 1.846) / .013) ** 2) * sm(.05, .085, z); d[o] += Math.sign(x) * k * .30; d[o + 1] += k + c + TIP * tip; d[o + 2] += c - k * .22;
     const u = Math.abs(x) / MOUTH.x, h = y - MOUTH.y, near = sm(2.1, .9, Math.hypot(u, h / .013)) * sm(.085, .110, z); if (!(near > 0)) continue; const lip = h > 0 ? m.upper : m.lower, flat = clamp(1 - u * u, 0, 1), mid = sm(.0004, .003, Math.abs(h));
     d[o] += x * m.wide * near; d[o + 1] += (h * lip * flat * mid * .55 + m.up) * near; d[o + 2] += (m.out + .0028 * lip * flat * mid) * near;
   } return d;

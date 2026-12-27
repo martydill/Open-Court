@@ -5,9 +5,9 @@ export const EX = ['blink', 'jaw', 'smile', 'effort', 'sad', 'brow', 'focus', 'b
 const GLAD = new Set(['clap', 'clap2', 'pump', 'arms', 'wave']), DOWN = new Set(['deny', 'angry', 'face', 'sad']);
 // Small things a face does while nothing much happens: how usual, how long in seconds, and what it does at strength k with t seconds gone
 const TICS = [
-  [2.2, 1.1, (g, k) => { g[I.blow] = Math.min(g[I.blow], -.45 * k); }], // presses his lips together
-  [1.4, 1.0, (g, k) => { g[I.blow] = Math.max(g[I.blow], .45 * k); }], // purses them
-  [1.8, .9, (g, k) => { g[I.brow] += .55 * k; }], [1.3, 1.6, (g, k) => { g[I.smile] += .40 * k; }], [1.0, 1.2, (g, k) => { g[I.effort] += .30 * k; g[I.focus] += .3 * k; }],
+  [2.2, 1.1, (g, k) => { g[I.blow] = Math.min(g[I.blow], -.30 * k); }], // presses his lips together
+  [.6, 1.0, (g, k) => { g[I.blow] = Math.max(g[I.blow], .25 * k); }], // purses them
+  [1.8, .9, (g, k) => { g[I.brow] += .55 * k; }], [1.3, 1.6, (g, k) => { g[I.smile] += .40 * k; }], [1.0, 1.2, (g, k) => { g[I.effort] += .15 * k; g[I.focus] += .3 * k; }],
   [2.4, 2.2, (g, k, t) => { const s = Math.max(0, Math.sin(t * 13) * .6 + Math.sin(t * 7.7 + 1) * .5); g[I.jaw] += .26 * k * s; g[I.part] += .30 * k * (1 - s); g[I.brow] += .15 * k; }], // says something
   [1.2, 3.0, (g, k, t) => { g[I.jaw] += .07 * k * (.5 + .5 * Math.sin(t * 9)); g[I.blow] -= .12 * k; }] // chews
 ], USUAL = TICS.reduce((t, l) => t + l[0], 0);
@@ -30,16 +30,16 @@ export class Face {
     // sweat builds over the whole game with work and tiredness, dries slowly, and stays with the man when he sits down
     { const W = G.wet || (G.wet = {}), id = p.pl.key, n = G.o.len > 1e6 ? 200 : G.o.len; let v = W[id] ?? .10; v += dt * (live || G.o.solo ? .30 + 1.0 * hard + .9 * tired : -.10) / (n * .85); W[id] = p.wet = clamp(v, .08, 1); }
     this.br += dt * (2 + 5.5 * this.heat); const br = Math.sin(this.br) * .5 + .5, H = this.heat, J = this.joy * clamp(this.mood, .6, 1.4), L = this.low;
-    const B = this.b, sour = (B.rest[0].sad || 0) + (B.rest[1].sad || 0), sweet = clamp(((B.rest[0].lift || 0) + (B.rest[1].lift || 0)) / 2, 0, 1); // what his face at rest shows already
-    g[I.focus] = live ? (A.ctx === 'onBall' || own ? .50 : .26) * B.keen : 0; g[I.jaw] = Math.max(H * (.10 + .20 * br), B.open * .07); g[I.part] = Math.max(H * .45, B.open * .55); g[I.brow] = tired * .25; g[I.sad] = tired * .20;
-    if ((this.sigh -= dt) < 0) { if (this.sigh < -.9) this.sigh = 7 + Math.random() * 12; else if (!live || H > .35) { const s = Math.sin(Math.PI * -this.sigh / .9); g[I.blow] = s; g[I.jaw] *= 1 - s; g[I.part] *= 1 - s; } }
+    const B = this.b, sour = (B.rest[0].sad || 0) + (B.rest[1].sad || 0), hardly = 1 - .7 * clamp(((B.rest[0].focus || 0) + (B.rest[1].focus || 0)) / 2, 0, 1), sweet = clamp(((B.rest[0].lift || 0) + (B.rest[1].lift || 0)) / 2, 0, 1); // what his face at rest shows already
+    g[I.focus] = live ? (A.ctx === 'onBall' || own ? .50 : .26) * B.keen * hardly : 0; g[I.jaw] = Math.max(H * (.10 + .20 * br), B.open * .07); g[I.part] = Math.max(H * .45, B.open * .55); g[I.brow] = tired * .25; g[I.sad] = tired * .12;
+    if ((this.sigh -= dt) < 0) { if (this.sigh < -.9) this.sigh = 7 + Math.random() * 12; else if (!live || H > .35) { const s = Math.sin(Math.PI * -this.sigh / .9); g[I.blow] = .6 * s; g[I.jaw] *= 1 - s; g[I.part] *= 1 - s; } }
     if ((this.idle -= dt * (live ? .5 : 1)) < 0) { this.idle = (2 + Math.random() * 7) / B.restless; let k = Math.random() * USUAL; this.tic = [TICS.find(l => (k -= l[0]) < 0) || TICS[0], 0]; }
     if (this.tic) { const [[, long, make]] = this.tic, t = this.tic[1] += dt; if (t > long) this.tic = null; else make(g, sm(0, .22, t) * sm(long, long - .3, t) * (1 - H * .6), t); }
-    if (a) { const n = a.name, t = a.t; if (n === 'shot') { g[I.focus] = .75; g[I.jaw] *= .4; g[I.part] = .25 * sm(.4, .8, t); } else if (n === 'layup' && a.dunk) { const k = sm(.15, .55, t); g[I.effort] = k; g[I.jaw] = .55 * k; g[I.focus] = 0; } else if (n === 'layup') { g[I.effort] = .55; g[I.jaw] = .22; } else if (n === 'block') { const k = sm(.05, .3, t); g[I.effort] = .8 * k; g[I.jaw] = .30 * k; } else if (n === 'pass') g[I.focus] = .5; }
-    if (p.stun > 0) { g[I.effort] = .7; g[I.jaw] = .3; } if (live && sp > 5.2 && !a) g[I.effort] = Math.max(g[I.effort], .30 + .12 * br);
+    if (a) { const n = a.name, t = a.t; if (n === 'shot') { g[I.focus] = .65 * hardly; g[I.jaw] *= .4; g[I.part] = .25 * sm(.4, .8, t); } else if (n === 'layup' && a.dunk) { const k = sm(.15, .55, t); g[I.effort] = .8 * k; g[I.jaw] = .45 * k; g[I.focus] = 0; } else if (n === 'layup') { g[I.effort] = .40; g[I.jaw] = .16; } else if (n === 'block') { const k = sm(.05, .3, t); g[I.effort] = .60 * k; g[I.jaw] = .24 * k; } else if (n === 'pass') g[I.focus] = .5; }
+    if (p.stun > 0) { g[I.effort] = .7; g[I.jaw] = .3; } if (live && sp > 5.2 && !a) g[I.effort] = Math.max(g[I.effort], .18 + .10 * br);
     if (gst === 'call') { const k = Math.max(0, Math.sin(A.g.t * 9)) * sm(0, .2, A.g.t); g[I.jaw] = .25 + .55 * k; g[I.brow] = .55; g[I.focus] = 0; } else if (gst === 'point') { g[I.jaw] = .15 + .5 * Math.max(0, Math.sin(A.g.t * 11)); g[I.focus] = .4; }
-    if (J > .01) { const y = emo ? .5 + .5 * Math.sin(this.br * .7) : .5; const Y = this.yell, roar = Y === 'roar', cool = Y === 'cool'; g[I.smile] = (cool ? .45 : roar ? .20 : 1) * J * (1 - .6 * sweet); g[I.jaw] = Math.max(g[I.jaw] * (1 - J), cool ? 0 : J * (roar ? .28 + .32 * y : .08 + .30 * y * y)); g[I.brow] = Math.max(g[I.brow], J * (cool ? .15 : roar ? 0 : .4)); g[I.effort] = roar ? .60 * J : g[I.effort] * (1 - J * .8); g[I.focus] = roar ? .5 * J : g[I.focus] * (1 - J); g[I.sad] *= 1 - J; }
-    if (L > .01) { g[I.sad] = Math.max(g[I.sad], L * (1 - .5 * sour)); g[I.smile] *= 1 - L; g[I.focus] = Math.max(g[I.focus], mad ? .9 * L : .2 * L); if (mad) { g[I.effort] = .8 * L; g[I.jaw] = .3 * L; } }
+    if (J > .01) { const y = emo ? .5 + .5 * Math.sin(this.br * .7) : .5; const Y = this.yell, roar = Y === 'roar', cool = Y === 'cool'; g[I.smile] = (cool ? .45 : roar ? .50 : 1) * J * (1 - .6 * sweet); g[I.jaw] = Math.max(g[I.jaw] * (1 - J), cool ? 0 : J * (roar ? .28 + .32 * y : .08 + .30 * y * y)); g[I.brow] = Math.max(g[I.brow], J * (cool ? .15 : roar ? 0 : .4)); g[I.effort] = roar ? .45 * J : g[I.effort] * (1 - J * .8); g[I.focus] = roar ? .5 * J : g[I.focus] * (1 - J); g[I.sad] *= 1 - J; }
+    if (L > .01) { g[I.sad] = Math.max(g[I.sad], L * (mad ? .35 : 1) * (1 - .5 * sour)); g[I.smile] *= 1 - L; g[I.focus] = Math.max(g[I.focus], mad ? 1.1 * L * hardly : .2 * L); if (mad) { g[I.effort] = .50 * L; g[I.jaw] = .12 * L; } }
     g[I.down] = sm(.02, -.36, this.eye[1]) * .9; g[I.brow] += sm(.12, .32, this.eye[1]) * .35; g[I.shut] = clamp(1 - g[I.jaw] * 5 - g[I.part] * 2 - g[I.smile] * 1.2 - g[I.effort] * 2, 0, 1);
     for (let i = 1; i < NE; i++) { const r = i === I.down ? 30 : i === I.jaw || i === I.effort ? 13 : 7; w[i] += (g[i] - w[i]) * (1 - Math.exp(-dt * r)); } { const lid = B.lid * (1 - w[I.down]); w[I.blink] = lid + (1 - lid) * clamp(bk, 0, 1) * (1 - .45 * w[I.down]); } p.rig.eye[2] = w[I.blink];
   }
