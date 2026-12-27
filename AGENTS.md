@@ -15,7 +15,7 @@ Opening the repository's own `index.html` straight from disk won't work, because
 
 three.js and the fonts load from CDNs, so you need to be online.
 
-URL options: `?fps` shows the frame rate; `?debug` adds the [animation viewer](#animation-viewer) to the main menu; `?test` skips the render loop and exposes the game's internals as `window.T`.
+URL options: `?debug` adds a Debug section to the main menu, with the [animation viewer](#animation-viewer) and a box that shows the frame rate; `?test` skips the render loop and exposes the game's internals as `window.T`.
 
 ## Teams and players
 
@@ -47,7 +47,7 @@ src/
   broadcast/          Replays, introductions, cutaways and on-screen graphics
   league/             League mode without a page: contracts, trades, simulation, draft, the calendar
   office/             League mode's screens
-  debug/              The animation viewer
+  debug/              The animation viewer and the frame rate
   ui.js               Menus: clubs, line-ups, substitutions
   audio.js            The sound, as the rest of the program uses it
   sound/              How every sound is made and mixed (plain maths, except the mixer)
@@ -147,7 +147,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - What holds up a basket is only left out of the picture when the camera looks down from above (`cam.above`, which `Director.play` sets). From any other angle `passPost` in `src/camera/director.js` takes the camera round it.
 - `src/venue/bowl.js` is the shape of the stands: the rings of seats, the lines the stairs run along and the two tunnels in the corners by the benches. `venue/stairs.js` builds the stairs, handrails, tunnels and their signs from it and says where the ushers stand, and `venue/arena.js` leaves those places free of seats. Every other stretch of the boards is a sponsor's, from the made-up companies in `src/art/sponsors.js`; each club has eight of them.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
-- `src/debug/` is the animation viewer. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
+- `src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 
 The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay. A league has its own dice (`L.dice`), saved with it.
 
