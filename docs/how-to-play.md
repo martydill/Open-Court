@@ -2,13 +2,15 @@
 
 Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
 
-**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, and the ways to the controls and the volumes. The line under Play says how the next game would be played. Most of it is on the pause screen too.
+**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, the ways to the controls and the volumes, and the language. The line under Play says how the next game would be played. Most of it is on the pause screen too.
 
 **Ultra graphics**, in the options and on the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
 
 **Full screen** is the button with four corners: at the top right of the main menu, by the pause and camera buttons during a game, and on the pause screen. Press it again to leave. In Chrome and Edge, Esc still pauses and goes back, and holding it down leaves full screen; in other browsers Esc leaves full screen and pauses the game. An iPhone may not have the button, as not every browser there can do it.
 
 **Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. When the ball is well behind him it backs away a little so that you can see it. It doesn't sway or lean if your system asks for reduced motion.
+
+**Language**, in the options, is English or French. The game starts in your browser's language if it has it. Changing it loads the page again, so it is only in the options on the main menu. **Metric units**, next to it, shows heights, weights and distances in meters and kilos in either language, and is on to begin with in French.
 
 **Volumes**, in the options, and **Sound**, on the pause screen, have a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. Nobody watches practice. On the outdoor courts you hear the street, the city at night or the waves, and the crowd's volume sets those too.
 

@@ -5,7 +5,7 @@ import { TEAMS, STYLE } from '../game/league.js';
 import { BODIES, remake } from '../game/physique.js';
 import { clamp } from '../math.js';
 import { Dice } from './dice.js';
-import { CAP, ROSTER, DAYS, DEADLINE, TRADEABLE, PLAYIN, CAMP, dateOf, money, minimum, maximum, rookieScale, seasonName } from './rules.js';
+import { CAP, ROSTER, DAYS, DEADLINE, TRADEABLE, PLAYIN, CAMP, cost, dateOf, minimum, maximum, rookieScale, seasonName } from './rules.js';
 import { schedule } from './schedule.js';
 import { People } from './people.js';
 import { founders, unsigned } from './founders.js';
@@ -30,6 +30,7 @@ import { Staff } from './staff.js';
 import { Locker, trait } from './locker.js';
 import { Training, WEEKS } from './training.js';
 import { simulate, settle } from './live.js';
+import { english, phrase, small, told, tr } from '../i18n.js';
 export const VERSION = 1, FIRST = 2026, AHEAD = 7, SUMMER = 21; // SUMMER: days of free agency that are played out
 const PHASES = ['pre', 'reg', 'post', 'end', 'draft', 'opts', 'fa'];
 const WEIGHT = [36, 35, 33, 31, 29, 25, 19, 15, 11, 6].map(m => m / 240);
@@ -56,9 +57,15 @@ export class Franchise {
   style(t) { return STYLE[this.s.teams[t].style]; }
   now() { return dateOf(this.s); }
   star(t) { return Math.max(60, ...this.roster(t).map(p => p.ovr)); }
-  terms({ pay, years, opt, raise = .05 }) { const sum = this.contracts.spread(pay, years, raise).reduce((a, b) => a + b, 0); return `${money(sum)} over ${years} year${years > 1 ? 's' : ''}${opt ? `, ${opt} option` : ''}`; }
+  // what a contract comes to and what a pick is called: pact and picked as lines to save, the others in words
+  pact({ pay, years, opt, raise = .05 }) { const deal = phrase({ one: '{sum} over {n} year', other: '{sum} over {n} years' }, { sum: cost(this.contracts.spread(pay, years, raise).reduce((a, b) => a + b, 0)), n: years }); return opt === 'player' ? phrase('{deal}, player option', { deal }) : opt ? phrase('{deal}, team option', { deal }) : deal; }
+  terms(o) { return told(this.pact(o)); }
   // term: how many places are protected, or 'swap', when it is changing hands on those terms
-  pickName(k, term) { const prot = term ?? (k.own !== k.from ? k.prot : null), l = [k.from !== k.own && this.clubs[k.from].abbr, typeof prot === 'number' && guardName(prot)].filter(Boolean); return term === 'swap' ? `${k.y} first-round swap` : `${k.y} ${k.r === 1 ? 'first' : 'second'}-round pick${l.length ? ` (${l.join(', ')})` : ''}`; }
+  picked(k, term) {
+    const prot = term ?? (k.own !== k.from ? k.prot : null), from = k.from !== k.own && this.clubs[k.from].abbr, guard = typeof prot === 'number' && guardName(prot), year = k.y; if (term === 'swap') return phrase('{year} first-round swap', { year }); const pick = k.r === 1 ? phrase('{year} first-round pick', { year }) : phrase('{year} second-round pick', { year });
+    return from && guard ? phrase('{pick} ({from}, {guard})', { pick, from, guard }) : from || guard ? phrase('{pick} ({more})', { pick, more: from || guard }) : pick;
+  }
+  pickName(k, term) { return told(this.picked(k, term)); }
   // how strong a club is with everybody fit, on the ratings scale
   power(t) { return this.powers()[t]; }
   powers() { if (!this.ranks) this.ranks = this.s.teams.map(t => { const l = this.roster(t.id).map(p => p.ovr).sort((a, b) => b - a); return WEIGHT.reduce((a, w, i) => a + w * (l[i] ?? 60), 0); }); return this.ranks; }
@@ -91,7 +98,7 @@ export class Franchise {
   // risk: how hard they went at it
   injuries(r, risk) { for (const q of r.box.flat()) this.tell(this.people.get(q.id), this.medical.roll(this.people.get(q.id), q.min * risk)); }
   hurt(list) { for (const o of list) { const p = this.people.get(o.id); this.tell(p, this.medical.hurt(p, o.injury)); } }
-  tell(p, j) { if (j && p.tid === this.s.user && this.rotation.auto && (p.ovr >= 78 && j.days > 3 || p.ovr >= 72 && j.days > 14)) this.flag('injury', `${p.first} ${p.name}: ${j.name.toLowerCase()}, ${this.medical.outFor(j)}.`); }
+  tell(p, j) { if (j && p.tid === this.s.user && this.rotation.auto && (p.ovr >= 78 && j.days > 3 || p.ovr >= 72 && j.days > 14)) this.flag('injury', phrase('{name}: {what}, {out}.', { name: `${p.first} ${p.name}`, what: small(phrase(j.name)), out: this.medical.away(j) })); }
   // how many men a club may have: one more for each man who can't play beyond the sixth, as many as three
   places(t) { return ROSTER.max + clamp(this.roster(t).length - this.rotation.fit(t).length - 6, 0, 3); }
   // and how few: one less for a hard-capped club that can't pay even a newcomer the minimum
@@ -107,18 +114,19 @@ export class Franchise {
   // after the last game of the day
   night() {
     const { s } = this; this.medical.pass(1); s.offers = s.offers.filter(o => o.until > this.now()); if (s.phase === 'reg') {
-      if (s.day % 7 === 6) { this.people.stir(); this.locker.week(); this.restless(); this.staff.week(); } if (s.day % WEEKS === WEEKS - 1) this.training.month(); if (s.day % 3 === 0) this.pickUps(); this.trades.day(); this.cup.night(s.day); this.weekend.night(s.day); this.form.night(s.day); if (s.day === DEADLINE - 1) this.flag('deadline', 'Today is the last day for trades.'); if (s.day === DEADLINE) { s.offers = []; this.news('mine', 'The trade deadline has passed.', []); }
-      if (s.day === TRADEABLE - 1) this.news('sign', 'Men who signed in the summer can now be traded.', []); if (++s.day >= DAYS) { this.books.awards(); this.records.year(); s.phase = 'post'; s.day = PLAYIN; s.offers = []; this.playoffs.start(); this.flag('post', 'The regular season is over.'); }
-    } else if (s.phase === 'pre') s.day++; else if (s.phase === 'post') { const inIt = this.playoffs.alive(s.user), champion = this.playoffs.next(s.day); s.day++; if (champion) this.finish(); else if (!inIt && this.playoffs.alive(s.user)) this.flag('round', 'The next round is set.'); }
+      if (s.day % 7 === 6) { this.people.stir(); this.locker.week(); this.restless(); this.staff.week(); } if (s.day % WEEKS === WEEKS - 1) this.training.month(); if (s.day % 3 === 0) this.pickUps(); this.trades.day(); this.cup.night(s.day); this.weekend.night(s.day); this.form.night(s.day); if (s.day === DEADLINE - 1) this.flag('deadline', phrase('Today is the last day for trades.')); if (s.day === DEADLINE) { s.offers = []; this.news('mine', phrase('The trade deadline has passed.'), []); }
+      if (s.day === TRADEABLE - 1) this.news('sign', phrase('Men who signed in the summer can now be traded.'), []); if (++s.day >= DAYS) { this.books.awards(); this.records.year(); s.phase = 'post'; s.day = PLAYIN; s.offers = []; this.playoffs.start(); this.flag('post', phrase('The regular season is over.')); }
+    } else if (s.phase === 'pre') s.day++; else if (s.phase === 'post') { const inIt = this.playoffs.alive(s.user), champion = this.playoffs.next(s.day); s.day++; if (champion) this.finish(); else if (!inIt && this.playoffs.alive(s.user)) this.flag('round', phrase('The next round is set.')); }
   }
   // a man unhappy enough asks out
-  restless() { for (const p of this.people.all) if (p.tid >= 0 && p.ovr >= 78 && p.mor < 47 - trait(p, 'loyal') * 7 && !p.asked && this.s.day < DEADLINE - 5 && this.dice.chance(.02 + Math.max(0, 47 - p.mor) * .012)) { p.asked = true; const mine = p.tid === this.s.user; this.news(mine ? 'mine' : 'trade', `${p.first} ${p.name} has asked the ${this.clubs[p.tid].nick} for a trade.`, [p.tid], [p.id], 88); if (mine) this.flag('ask', `${p.first} ${p.name} has asked for a trade.`); } }
+  restless() { for (const p of this.people.all) if (p.tid >= 0 && p.ovr >= 78 && p.mor < 47 - trait(p, 'loyal') * 7 && !p.asked && this.s.day < DEADLINE - 5 && this.dice.chance(.02 + Math.max(0, 47 - p.mor) * .012)) { p.asked = true; const mine = p.tid === this.s.user; this.news(mine ? 'mine' : 'trade', phrase('{name} has asked the {team} for a trade.', { name: `${p.first} ${p.name}`, team: this.clubs[p.tid].nick }), [p.tid], [p.id], 88); if (mine) this.flag('ask', phrase('{name} has asked for a trade.', { name: `${p.first} ${p.name}` })); } }
   // good men without a club don't stay that way
-  pickUps() { const { s } = this, p = this.market.agents().find(q => !q.inj && !s.bids[q.id] && q.ovr >= 71); if (!p || !this.dice.chance(.5)) return; const t = this.dice.shuffle(s.teams.filter(x => x.id !== s.user && x.men.length < ROSTER.max)).find(x => { const l = this.roster(x.id).sort((a, b) => a.ovr - b.ovr); return l[Math.min(4, l.length - 1)].ovr < p.ovr && this.contracts.payroll(x.id) + this.contracts.least(p) < this.contracts.ceiling(x.id); }); if (!t) return; this.market.hire(p, t.id); this.news('sign', `The ${this.clubs[t.id].nick} sign ${p.first} ${p.name} for the rest of the season.`, [t.id], [p.id], p.ovr); }
+  pickUps() { const { s } = this, p = this.market.agents().find(q => !q.inj && !s.bids[q.id] && q.ovr >= 71); if (!p || !this.dice.chance(.5)) return; const t = this.dice.shuffle(s.teams.filter(x => x.id !== s.user && x.men.length < ROSTER.max)).find(x => { const l = this.roster(x.id).sort((a, b) => a.ovr - b.ovr); return l[Math.min(4, l.length - 1)].ovr < p.ovr && this.contracts.payroll(x.id) + this.contracts.least(p) < this.contracts.ceiling(x.id); }); if (!t) return; this.market.hire(p, t.id); this.news('sign', phrase('The {team} sign {name} for the rest of the season.', { team: this.clubs[t.id].nick, name: `${p.first} ${p.name}` }), [t.id], [p.id], p.ovr); }
   // why the user can't play a game with the roster he has, or ''
-  illegal() { const n = this.mine.men.length, most = this.places(this.s.user), least = this.fewest(this.s.user), fit = this.rotation.fit(this.s.user).length; return n > most ? `You have ${n} players. Waive or trade ${n - most} to get down to ${most}.` : n < least ? `You have ${n} players and need at least ${least}. Sign ${least - n} more.` : fit < ROSTER.dress ? `Only ${fit} of your men are fit to play. You need ${ROSTER.dress}.` : ''; }
+  illegal() { const n = this.mine.men.length, most = this.places(this.s.user), least = this.fewest(this.s.user), fit = this.rotation.fit(this.s.user).length; return n > most ? tr('You have {n} players. Waive or trade {over} to get down to {most}.', { n, over: n - most, most }) : n < least ? tr('You have {n} players and need at least {least}. Sign {more} more.', { n, least, more: least - n }) : this.unfit(fit); }
+  unfit(n) { return n < ROSTER.dress ? tr('Only {n} of your men are fit to play. You need {least}.', { n, least: ROSTER.dress }) : ''; }
   // the same for a game today. In preseason the roster may still be too long or too short
-  barred() { const fit = this.rotation.fit(this.s.user).length; return this.s.phase !== 'pre' ? this.illegal() : fit < ROSTER.dress ? `Only ${fit} of your men are fit to play. You need ${ROSTER.dress}.` : ''; }
+  barred() { const fit = this.rotation.fit(this.s.user).length; return this.s.phase !== 'pre' ? this.illegal() : this.unfit(fit); }
   // the front office puts the roster right by itself
   tidy() { const { s } = this, t = s.user; if (s.phase === 'fa') this.market.trim(t, ROSTER.camp); else this.cut(t); this.market.fill(t, this.fewest(t)); if (this.rotation.fit(t).length < ROSTER.dress) this.cover(t); }
   // --------------------------------------------------------------- through the year
@@ -127,15 +135,15 @@ export class Franchise {
   // the calendar jumps to another part of the year, and the injured get that much better
   pass(phase, day = 0) { const { s } = this, was = this.now(); s.phase = phase; s.day = day; const n = (this.now() - was) / 864e5; if (n > 0) this.medical.pass(n); this.rotation.memo.clear(); }
   finish() {
-    const { s } = this, P = s.playoffs, last = P.series.find(x => x.r === 4), t = this.mine, boss = this.staff.at(P.champion, 'coach'); if (boss) { boss.titles++; boss.acc.push(`Champion ${s.season + 1}`); } this.pass('end'); s.review = this.owner.review(); s.history.push({ y: s.season, champ: P.champion, second: last.lost, score: `${Math.max(...last.w)}-${Math.min(...last.w)}`, fmvp: this.named(P.mvp), mvp: this.named(s.awards.mvp), dpoy: this.named(s.awards.dpoy), roy: this.named(s.awards.roy), six: this.named(s.awards.six), mip: this.named(s.awards.mip), coach: s.awards.boss, cup: s.cup && s.cup.champ, cmvp: s.cup && this.named(s.cup.mvp), amvp: s.weekend && s.weekend.game ? this.named(s.weekend.game.mvp) : null, user: s.user, w: t.w, l: t.l, got: this.playoffs.round(s.user) }); this.locker.close(); this.staff.verdicts(); this.flag('end', `The ${this.clubs[P.champion].nick} are champions.`);
+    const { s } = this, P = s.playoffs, last = P.series.find(x => x.r === 4), t = this.mine, boss = this.staff.at(P.champion, 'coach'); if (boss) { boss.titles++; boss.acc.push(`${english('Champion')} ${s.season + 1}`); } this.pass('end'); s.review = this.owner.review(); s.history.push({ y: s.season, champ: P.champion, second: last.lost, score: `${Math.max(...last.w)}-${Math.min(...last.w)}`, fmvp: this.named(P.mvp), mvp: this.named(s.awards.mvp), dpoy: this.named(s.awards.dpoy), roy: this.named(s.awards.roy), six: this.named(s.awards.six), mip: this.named(s.awards.mip), coach: s.awards.boss, cup: s.cup && s.cup.champ, cmvp: s.cup && this.named(s.cup.mvp), amvp: s.weekend && s.weekend.game ? this.named(s.weekend.game.mvp) : null, user: s.user, w: t.w, l: t.l, got: this.playoffs.round(s.user) }); this.locker.close(); this.staff.verdicts(); this.flag('end', phrase('The {team} are champions.', { team: this.clubs[P.champion].nick }));
   }
   named(id) { const p = this.people.get(id); return p ? { id: p.id, name: `${p.first} ${p.name}`, t: p.tid >= 0 ? p.tid : p.lastTid } : null; }
   toDraft() { const { s } = this; if (s.phase !== 'end') return; for (const p of this.people.all) if (p.tid >= -1 && this.people.retires(p)) this.retire(p); this.staff.search(.5); this.pass('draft'); this.draft.lottery(); this.trades.eve(); if (!this.draft.done) this.trades.clock(); }
-  retire(p) { const { s } = this, c = this.books.career(p), hall = greatness({ ...c, acc: p.acc }) >= HALL; if (hall || p.ovr > 77 || c.pts > 8000) this.news('award', `${p.first} ${p.name} retires at ${this.people.age(p) + 1}${hall ? ' and goes into the Hall of Fame' : ''}.`, p.tid >= 0 ? [p.tid] : [], [], hall ? 95 : 70); if (c.pts > 6000 || p.acc.length > 2 || this.records.lasting(p, c)) s.legends.push({ name: `${p.first} ${p.name}`, pos: p.pos, y: s.season, t: p.tid >= 0 ? p.tid : p.lastTid, gp: c.gp, pts: c.pts, reb: c.reb, ast: c.ast, stl: c.stl, blk: c.blk, tpm: c.tpm, acc: p.acc.slice() }); this.staff.join(p, c); this.move(p, -1); delete s.players[p.id]; s.offers = []; }
+  retire(p) { const { s } = this, c = this.books.career(p), hall = greatness({ ...c, acc: p.acc }) >= HALL; if (hall || p.ovr > 77 || c.pts > 8000) this.news('award', hall ? phrase('{name} retires at {n} and goes into the Hall of Fame.', { name: `${p.first} ${p.name}`, n: this.people.age(p) + 1 }) : phrase('{name} retires at {n}.', { name: `${p.first} ${p.name}`, n: this.people.age(p) + 1 }), p.tid >= 0 ? [p.tid] : [], [], hall ? 95 : 70); if (c.pts > 6000 || p.acc.length > 2 || this.records.lasting(p, c)) s.legends.push({ name: `${p.first} ${p.name}`, pos: p.pos, y: s.season, t: p.tid >= 0 ? p.tid : p.lastTid, gp: c.gp, pts: c.pts, reb: c.reb, ast: c.ast, stl: c.stl, blk: c.blk, tpm: c.tpm, acc: p.acc.slice() }); this.staff.join(p, c); this.move(p, -1); delete s.players[p.id]; s.offers = []; }
   // options and offers to keep restricted free agents
   toOptions() {
     const { s } = this; if (s.phase !== 'draft' || !this.draft.done) return; this.staff.search(.5); this.draft.close(); this.pass('opts'); s.todo = []; const y = s.season + 1; for (const p of this.people.all) {
-      const c = p.con; if (!c || p.tid < 0 || c.from > s.season) continue; const i = y - c.from, mine = p.tid === s.user; if (c.opt === 'player' && i === c.optAt) { const out = this.market.price(p) > c.y[i] * 1.06 && this.dice.chance(.9); if (out) c.y.length = i; c.opt = null; if (mine || p.ovr > 82) this.news(mine ? 'mine' : 'sign', `${p.first} ${p.name} ${out ? 'turns down his option and will be a free agent' : 'takes up his player option'}.`, [p.tid], [p.id], p.ovr); }
+      const c = p.con; if (!c || p.tid < 0 || c.from > s.season) continue; const i = y - c.from, mine = p.tid === s.user; if (c.opt === 'player' && i === c.optAt) { const out = this.market.price(p) > c.y[i] * 1.06 && this.dice.chance(.9); if (out) c.y.length = i; c.opt = null; if (mine || p.ovr > 82) this.news(mine ? 'mine' : 'sign', out ? phrase('{name} turns down his option and will be a free agent.', { name: `${p.first} ${p.name}` }) : phrase('{name} takes up his player option.', { name: `${p.first} ${p.name}` }), [p.tid], [p.id], p.ovr); }
       else if (c.opt === 'team' && i >= c.optAt && i < c.y.length) { const keep = this.market.price(p) + (this.people.age(p) < 24 ? (p.pot - p.ovr) * s.cap * .006 : 0) >= c.y[i] * .92; if (mine) s.todo.push({ id: p.id, kind: 'option', pay: c.y[i], take: keep }); else this.option(p, keep); }
       if (until(c) === s.season && !(c.opt === 'team') && (c.rookie || p.exp <= 3) && p.exp >= 1) { const pay = this.qualifying(p), keep = this.market.price(p) >= pay * .9; if (mine) s.todo.push({ id: p.id, kind: 'qualify', pay, take: keep }); else p.tender = keep; }
     }
@@ -157,7 +165,7 @@ export class Franchise {
     const { s } = this; if (s.phase !== 'fa') return; const gone = []; for (const p of this.market.agents()) if (p.sheet && s.day - p.sheet.day >= 2) this.market.answer(p, false);
     if (s.day >= 3) for (const t of s.teams) if (t.id !== s.user || s.settings.gm) { const held = this.contracts.holds(t.id); if (held.length && this.contracts.room(t.id) + held.reduce((a, p) => a + this.contracts.hold(p), 0) > this.contracts.lines.mle * 1.6) for (const p of held) if (p.ovr < 80) this.renounce(p); }
     this.market.day(); if (s.day >= 14) for (const p of this.market.agents()) if (p.rfa && !p.sheet && p.rights != null && this.dice.chance(.4)) { const w = this.contracts.how(p.rights, p, Math.max(this.contracts.least(p), Math.round(p.last * 1.3)), 1).way; if (w && this.roster(p.rights).length < 17) { delete s.bids[p.id]; this.market.close(p, p.rights, { pay: Math.max(this.contracts.least(p), Math.round(p.last * 1.3)), years: 1 }, w); } }
-    this.trades.day(); this.pass('fa', s.day + 1); s.offers = s.offers.filter(o => o.until > this.now()); if (this.market.agents().some(p => p.sheet)) this.flag('sheet', 'You have an offer sheet to match.'); if (s.day >= SUMMER) this.camp(); return gone;
+    this.trades.day(); this.pass('fa', s.day + 1); s.offers = s.offers.filter(o => o.until > this.now()); if (this.market.agents().some(p => p.sheet)) this.flag('sheet', phrase('You have an offer sheet to match.')); if (s.day >= SUMMER) this.camp(); return gone;
   }
   // training camp: a year older, better or worse, and a new season to look forward to
   camp() {
@@ -165,14 +173,14 @@ export class Franchise {
     for (const p of this.people.all) { if (p.tid === -2) continue; p.rights = null; p.rfa = false; p.cold = 0; const last = p.hist.filter(h => h.y === s.season - 1 && !h.po)[0], d = this.people.grow(p, last ? clamp(last.min / 2600, 0, 1) : .15, lean); if (p.tid === s.user) report.push({ id: p.id, d }); p.asked = false; p.mor += (62 - p.mor) * .5; p.tir = 0; }
     for (const p of this.market.agents().slice(75)) delete s.players[p.id]; // the rest find work in another league
     s.report = report; for (let y = s.season + 1; y <= s.season + AHEAD; y++) this.makePicks(y); s.picks = s.picks.filter(k => k.y > s.season);
-    this.pass('pre', -CAMP); this.fresh(); this.locker.settle(.5); const free = this.market.agents().length; for (let i = free; i < 60; i++) this.spareMan(); for (const t of s.teams) if (t.id !== s.user && t.men.length > ROSTER.max) this.market.trim(t.id, ROSTER.max); this.news('mine', `Training camp opens for the ${seasonName(s.season)} season.`, [s.user]);
+    this.pass('pre', -CAMP); this.fresh(); this.locker.settle(.5); const free = this.market.agents().length; for (let i = free; i < 60; i++) this.spareMan(); for (const t of s.teams) if (t.id !== s.user && t.men.length > ROSTER.max) this.market.trim(t.id, ROSTER.max); this.news('mine', phrase('Training camp opens for the {season} season.', { season: seasonName(s.season) }), [s.user]);
   }
   // records, fixtures and the next draft class
   fresh() { const { s } = this; s.map = TEAMS.map(t => [t.conf, t.div]); this.align(); for (const t of s.teams) { Object.assign(t, record(), { hope: this.hope(t.id) }); } s.games = schedule(s.season, this.dice, this.cup.draw().map(g => g.clubs), this.clubs); this.preseason.open(); s.weekend = null; s.form = null; s.playoffs = null; s.awards = null; s.stars = null; s.review = null; s.offers = []; this.reindex(); this.ranks = null; this.market.modes = null; this.draft.open(); s.goal = this.owner.goal(); this.rotation.memo.clear(); this.training.fresh(); }
   makePicks(y) { const { s } = this; if (s.picks.some(k => k.y === y)) return; for (const t of s.teams) for (const r of [1, 2]) s.picks.push({ id: s.nextId++, y, r, from: t.id, own: t.id }); }
   spareMan() { const { dice } = this, age = 21 + dice.int(12), ovr = clamp(66 + dice.norm() * 3, 58, 73); return this.people.create(dice.int(5), age, ovr, age < 25 ? ovr + dice.next() * 8 : ovr, { exp: Math.max(0, age - 21 - dice.int(2)) }); }
   // the user is let go, or walks away, and takes over another club
-  takeOver(t) { const { s } = this; this.locker.start(s.user); s.user = t; s.fired = false; s.trust = 55; s.offers = []; s.bids = {}; s.goal = this.owner.goal(); this.news('mine', `You take charge of the ${this.clubs[t].city} ${this.clubs[t].nick}.`, [t]); }
+  takeOver(t) { const { s } = this; this.locker.start(s.user); s.user = t; s.fired = false; s.trust = 55; s.offers = []; s.bids = {}; s.goal = this.owner.goal(); this.news('mine', phrase('You take charge of the {city} {team}.', { city: this.clubs[t].city, team: this.clubs[t].nick }), [t]); }
   // --------------------------------------------------------------- a new league
   static create({ user = 0, seed = Math.floor(Math.random() * 2 ** 31), name = '', settings = {} } = {}) {
     const s = { v: VERSION, bodies: BODIES, name, rng: seed | 0, nextId: 1, season: FIRST, phase: 'pre', day: -CAMP, user, cap: CAP, players: {}, teams: TEAMS.map(t => ({ id: t.id, men: [], plan: null, style: t.coach.style, dead: (t.owed || []).map(o => ({ id: null, name: o.name, from: FIRST, y: o.y.slice() })), used: {}, usedSpace: false, hard: null, hype: 50, books: { gate: 0 }, ...record() })), picks: [], map: TEAMS.map(t => [t.conf, t.div]), games: [], extra: [], news: [], offers: [], bids: {}, todo: [], history: [], legends: [], records: empty(FIRST), playoffs: null, awards: null, stars: null, report: null, draft: null, trust: 60, goal: null, level0: 0, settings: { len: 300, diff: 'Pro', fat: true, auto: true, stopInjury: true, stopOffer: true, stopEvent: true, ...settings } }, L = new Franchise(s); L.founding(); return L;

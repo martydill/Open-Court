@@ -5,6 +5,7 @@ import { Franchise } from '../../src/league/franchise.js';
 import { DEADLINE } from '../../src/league/rules.js';
 import { gets } from '../../src/league/trades.js';
 import { league, playoffs, season, sum, year } from './helpers.js';
+import { told } from '../../src/i18n.js';
 
 const firsts = (L, t) => L.trades.picksOf(t).filter(k => k.r === 1), first = (L, t, y) => L.picks.first(t, y), second = (L, t) => L.trades.picksOf(t).find(k => k.r === 2), two = (L, t, picks, more = {}) => ({ t: [L.s.user, t], men: [[], []], picks, ...more });
 // every place in the draft of the coming summer, with club t's pick at n
@@ -36,7 +37,7 @@ describe('three clubs', () => {
   const L = league(2), T = L.trades, u = L.s.user, men = t => L.roster(t).slice().sort((a, b) => b.ovr - a.ovr);
   test('everything goes where it is sent', () => {
     const [a, b, c] = [u, 7, 9].map(t => men(t)[9]), ks = [u, 7, 9].map(t => second(L, t)), l = league(2), d = { t: [u, 7, 9], men: [[a.id], [b.id], [c.id]], picks: ks.map(k => [k.id]), to: { [a.id]: 1, [b.id]: 2, [c.id]: 0, [ks[0].id]: 2, [ks[1].id]: 0, [ks[2].id]: 1 } }; assert.deepEqual(gets(d, 0), { men: [c.id], picks: [ks[1].id], cash: 0 });
-    l.trades.make(d); assert.deepEqual([a, b, c].map(p => l.people.get(p.id).tid), [7, 9, u]); assert.deepEqual(ks.map(k => l.trades.pick(k.id).own), [9, u, 7]); assert.match(l.s.news[0].text, /Three clubs/); assert.equal(sum(l.s.teams, t => t.men.length), sum(L.s.teams, t => t.men.length));
+    l.trades.make(d); assert.deepEqual([a, b, c].map(p => l.people.get(p.id).tid), [7, 9, u]); assert.deepEqual(ks.map(k => l.trades.pick(k.id).own), [9, u, 7]); assert.match(told(l.s.news[0].text), /Three clubs/); assert.equal(sum(l.s.teams, t => t.men.length), sum(L.s.teams, t => t.men.length));
   });
   test('a club that only gives, or only gets, isn’t part of a deal', () => { const a = men(u)[9], b = men(7)[9], c = second(L, 9); assert.ok(T.check({ t: [u, 7, 9], men: [[a.id], [b.id], []], picks: [[], [], []], to: { [a.id]: 1, [b.id]: 0 } }).empty); assert.ok(T.check({ t: [u, 7, 9], men: [[a.id], [b.id], []], picks: [[], [], [c.id]], to: { [a.id]: 1, [b.id]: 0, [c.id]: 0 } }).empty); });
   test('a third club can make a deal two can’t agree on, and everybody stands by it', () => {

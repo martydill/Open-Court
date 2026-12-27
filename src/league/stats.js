@@ -1,6 +1,7 @@
 // What the box scores add up to beyond averages: a club's totals for and against, how efficient a man is, how much of the play goes through him, and his games one by one.
 import { blank, STATS } from './quick.js';
 import { pct } from './books.js';
+import { english } from '../i18n.js';
 // A box score as text, to keep a whole season of them: a man's numbers with commas, men with semicolons, the home side first and then the visitors.
 const FIELDS = ['id', 'gs', ...STATS];
 export const pack = box => box.map(l => l.map(q => FIELDS.map(k => +(q[k] || 0).toFixed(1)).join()).join(';')).join('|');
@@ -13,10 +14,10 @@ export const shooting = q => ({ ts: q.fga || q.fta ? q.pts / (2 * (q.fga + q.fta
 // What a club can be ranked by. of: the figure from its totals, u its own and o its opponents'. low: small is good
 const each = k => ({ u, gp }) => u[k] / gp, rate = (m, a) => ({ u }) => pct(u[m], u[a]), share = q => plays(q) ? q.tov / plays(q) : 0;
 export const CLUB = {
-  off: { name: 'Offense', tip: 'Points scored per 100 possessions', of: x => x.u.pts / x.n * 100 }, def: { name: 'Defense', tip: 'Points allowed per 100 possessions', of: x => x.o.pts / x.n * 100, low: true }, net: { name: 'Net', tip: 'Offense less defense', of: x => (x.u.pts - x.o.pts) / x.n * 100 }, pace: { name: 'Pace', tip: 'Possessions in 48 minutes', of: x => x.n / (x.u.min / 240) },
-  efg: { name: 'eFG%', tip: 'Field goals, with a three counted as one and a half', pc: true, of: x => shooting(x.u).efg || 0 }, tos: { name: 'TO%', tip: 'Turnovers per 100 plays', pc: true, low: true, of: x => share(x.u) }, orbs: { name: 'ORB%', tip: 'Share of their own misses they get back', pc: true, of: x => pct(x.u.orb, x.u.orb + x.o.reb - x.o.orb) }, ftr: { name: 'FT rate', tip: 'Free throws made for every 100 shots', pc: true, of: x => pct(x.u.ftm, x.u.fga) },
-  oefg: { name: 'Opp eFG%', tip: 'The same for their opponents’ shots', pc: true, low: true, of: x => shooting(x.o).efg || 0 }, otos: { name: 'Opp TO%', tip: 'Turnovers they force per 100 plays', pc: true, of: x => share(x.o) },
-  pts: { name: 'Pts', of: each('pts') }, reb: { name: 'Reb', of: each('reb') }, ast: { name: 'Ast', of: each('ast') }, stl: { name: 'Stl', of: each('stl') }, blk: { name: 'Blk', of: each('blk') }, tov: { name: 'TO', low: true, of: each('tov') }, tpm: { name: '3PM', tip: 'Threes made', of: each('tpm') }, fg: { name: 'FG%', pc: true, of: rate('fgm', 'fga') }, tp: { name: '3P%', pc: true, of: rate('tpm', 'tpa') }, ft: { name: 'FT%', pc: true, of: rate('ftm', 'fta') }
+  off: { name: english('Offense'), tip: english('Points scored per 100 possessions'), of: x => x.u.pts / x.n * 100 }, def: { name: english('Defense'), tip: english('Points allowed per 100 possessions'), of: x => x.o.pts / x.n * 100, low: true }, net: { name: english('Net'), tip: english('Offense less defense'), of: x => (x.u.pts - x.o.pts) / x.n * 100 }, pace: { name: english('Pace'), tip: english('Possessions in 48 minutes'), of: x => x.n / (x.u.min / 240) },
+  efg: { name: english('eFG%'), tip: english('Field goals, with a three counted as one and a half'), pc: true, of: x => shooting(x.u).efg || 0 }, tos: { name: english('TO%'), tip: english('Turnovers per 100 plays'), pc: true, low: true, of: x => share(x.u) }, orbs: { name: english('ORB%'), tip: english('Share of their own misses they get back'), pc: true, of: x => pct(x.u.orb, x.u.orb + x.o.reb - x.o.orb) }, ftr: { name: english('FT rate'), tip: english('Free throws made for every 100 shots'), pc: true, of: x => pct(x.u.ftm, x.u.fga) },
+  oefg: { name: english('Opp eFG%'), tip: english('The same for their opponents’ shots'), pc: true, low: true, of: x => shooting(x.o).efg || 0 }, otos: { name: english('Opp TO%'), tip: english('Turnovers they force per 100 plays'), pc: true, of: x => share(x.o) },
+  pts: { name: english('Pts'), of: each('pts') }, reb: { name: english('Reb'), of: each('reb') }, ast: { name: english('Ast'), of: each('ast') }, stl: { name: english('Stl'), of: each('stl') }, blk: { name: english('Blk'), of: each('blk') }, tov: { name: english('TO'), low: true, of: each('tov') }, tpm: { name: english('3PM'), tip: english('Threes made'), of: each('tpm') }, fg: { name: english('FG%'), pc: true, of: rate('fgm', 'fga') }, tp: { name: english('3P%'), pc: true, of: rate('tpm', 'tpa') }, ft: { name: english('FT%'), pc: true, of: rate('ftm', 'fta') }
 };
 export class Stats {
   constructor(L) { this.L = L; this.base = [null, null]; } // base: what the average man did, in the season and in the playoffs

@@ -15,7 +15,7 @@ import { Fouls } from './fouls.js';
 import { FreeThrows } from './freethrows.js';
 import { Scoring } from './scoring.js';
 import { Chart } from './chart.js';
-import { Log } from './log.js';
+import { Log, nth } from './log.js';
 import { AI } from './ai.js';
 import { Offense } from './offense.js';
 import { Defense } from './defense.js';
@@ -54,6 +54,7 @@ import { Sprawl } from './sprawl.js';
 import { Flight } from './flight.js';
 import { Hoops } from './hoops.js';
 import { Posing } from './posing.js';
+import { tr } from '../i18n.js';
 export class Game {
   // lib: the motion library. opt: len (seconds), diff, user (somebody is playing team 0), auto (substitute for him too), fat (fatigue),
   // teams, line (line-ups), solo and who (practice), ret (practice: the ball comes back), stand (practice: half the width of what a basket stands on, .95 if left out), seed, dunk (always this style), dq (personal fouls that put a man out; none if left out),
@@ -119,13 +120,13 @@ export class Game {
   // time is up and the last shot has come down. s: that shot, if it went in
   finish(s) {
     if (this.over || this.fouls.pending || this.next && this.next.ft) return; this.turnovers.clear(); if (this.per < this.quarters) { this.quarterEnd(s); return; }
-    if (this.score[0] === this.score[1]) { this.log.end(); this.per++; this.clock = 60; this.fouls.late = [0, 0]; this.coaching.overtime(); this.dead('Overtime', this.rnd() < .5 ? 0 : 1, { x: 7, z: 0 }); if (this.o.tip) this.next.tip = true; return; }
+    if (this.score[0] === this.score[1]) { this.log.end(); this.per++; this.clock = 60; this.fouls.late = [0, 0]; this.coaching.overtime(); this.dead(tr('Overtime'), this.rnd() < .5 ? 0 : 1, { x: 7, z: 0 }); if (this.o.tip) this.next.tip = true; return; }
     this.over = true; this.phase = 'end'; this.log.end(); const w = this.score[0] > this.score[1] ? 0 : 1; this.acting.celebrate(w); this.emit('end', { win: w });
   }
   // whoever had the ball first starts the last quarter too; the other team starts the ones between
   quarterEnd(s) {
     this.log.end(); const k = ++this.per, half = k === this.quarters / 2 + 1;
-    this.dead(half ? 'Halftime' : `End of the ${['1st', '2nd', '3rd'][k - 2]} quarter`, k === 4 ? this.first : 1 - this.first, { x: 7, z: 0 }); this.pt = 2.4; this.brk = true; this.bench.recover(half); this.heat.cool(); if (s) this.say(`${s.by.name} beats the buzzer`, 'big');
+    this.dead(half ? tr('Halftime') : tr('End of the {nth} quarter', { nth: nth(k - 1), n: k - 1 }), k === 4 ? this.first : 1 - this.first, { x: 7, z: 0 }); this.pt = 2.4; this.brk = true; this.bench.recover(half); this.heat.cool(); if (s) this.say(tr('{name} beats the buzzer', { name: s.by.name }), 'big');
   }
   // --------------------------------------------------------------- one 1/60 s step
   step(dt) {
@@ -137,7 +138,7 @@ export class Game {
   }
   runClocks(dt) {
     const b = this.ball, was = this.toGo; if (this.phase === 'live' && !(b.shot && b.shot.ft)) { const c = this.clock; this.clock = Math.max(this.after, c - dt); this.bench.tick(c - this.clock); } if (was > 0 && this.toGo <= 0) this.emit('buzzer');
-    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) { this.log.write(this.poss, 'Shot clock violation'); this.dead('Shot clock violation', 1 - this.poss); this.emit('horn'); } }
+    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) { this.log.write(this.poss, tr('Shot clock violation')); this.dead(tr('Shot clock violation'), 1 - this.poss); this.emit('horn'); } }
     if (this.toGo <= 0 && !(b.shot && b.st === 'free' && b.t < 3 && b.y > .3 && !b.shot.done) && b.st !== 'act') this.finish();
   }
   // the stoppage is over: free throws, or substitutions and a throw-in

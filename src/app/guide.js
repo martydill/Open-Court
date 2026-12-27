@@ -1,7 +1,8 @@
 // The controls page: what every button does, on a keyboard, a gamepad or a touch screen. Opened from the options and from the pause screen.
 import { $, touch } from '../dom.js';
 import { KEYS, MENU, PAD, gamepad, keyName, padName } from './bindings.js';
-export const DEVICES = [['keys', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Touch']];
+import { english, tr } from '../i18n.js';
+export const DEVICES = [['keys', english('Keyboard')], ['pad', english('Gamepad')], ['touch', english('Touch')]];
 // Each line is what he does and how. {shoot} is that button, {shoot*} is all there are for it, and {shoot|Jump} is one whose button on a touch screen says something else just then.
 // A third entry names the only devices the line is for.
 export const GUIDE = [
@@ -38,18 +39,18 @@ export const GUIDE = [
   ].map(l => [...l, ['pad']]).concat([['Move around', 'Tab, and Shift with Tab to go back', ['keys']], ['Choose', 'Enter or Space', ['keys']], ['Back', '{pause}', ['keys']]])]
 ];
 // how each device does what isn't a plain button, and the words on the touch buttons. Those in TAPS are drawn as buttons
-const WORDS = {
-  keys: { run: `${['up', 'left', 'down', 'right'].map(k => keyName(KEYS[k][0])).join(' ')} or the arrow keys`, look: 'Drag with the mouse' }, pad: { run: 'Left stick', look: 'Right stick' },
-  touch: { run: 'Drag on the left', sprint: 'drag farther', look: 'Drag on the right', camera: 'The camera button', timeout: 'Coaching, on the pause screen', pause: 'The pause button' }
-}, TAPS = { shoot: ['Shoot', 'Jump'], pass: ['Pass', 'Switch'], move: ['Move', 'Steal', 'Dive'], screen: ['Screen', 'Post up'], play: ['Play'] };
+const words = () => ({
+  keys: { run: tr('{keys} or the arrow keys', { keys: ['up', 'left', 'down', 'right'].map(k => keyName(KEYS[k][0])).join(' ') }), look: tr('Drag with the mouse') }, pad: { run: tr('Left stick'), look: tr('Right stick') },
+  touch: { run: tr('Drag on the left'), sprint: tr('drag farther'), look: tr('Drag on the right'), camera: tr('The camera button'), timeout: tr('Coaching, on the pause screen'), pause: tr('The pause button') }
+}), TAPS = { shoot: [english('Shoot'), english('Jump')], pass: [english('Pass'), english('Switch')], move: [english('Move'), english('Steal'), english('Dive')], screen: [english('Screen'), english('Post up')], play: [english('Play##button')] };
 // the buttons for something on a device, as [name, is it a button]
 function named(device, what, all, says, id) {
-  const word = WORDS[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? says ? [says] : TAPS[what] : device === 'pad' ? (PAD[what] || MENU[what]).map(i => padName(i, id)) : KEYS[what].map(keyName);
+  const word = words()[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? (says ? [says] : TAPS[what]).map(s => tr(s)) : device === 'pad' ? (PAD[what] || MENU[what]).map(i => padName(i, id)) : KEYS[what].map(keyName);
   l = [...new Set(l)]; return (all ? l : l.slice(0, 1)).map(n => [n, true]);
 }
 // a line of the guide in pieces, each [text, is it a button]
 export function spell(line, device, id = '') {
-  return line.split(/(\{[^}]+\})/).filter(Boolean).flatMap(s => { const m = s.match(/^\{(\w+)(\*)?(?:\|(.+))?\}$/); return m ? named(device, m[1], !!m[2], m[3], id).flatMap((n, i) => i ? [[' or ', false], n] : [n]) : [[s, false]]; });
+  return tr(line).split(/(\{[^}]+\})/).filter(Boolean).flatMap(s => { const m = s.match(/^\{(\w+)(\*)?(?:\|(.+))?\}$/); return m ? named(device, m[1], !!m[2], m[3], id).flatMap((n, i) => i ? [[tr(' or '), false], n] : [n]) : [[s, false]]; });
 }
 export const linesFor = (lines, device) => lines.filter(([, , only]) => !only || only.includes(device));
 export const pageFor = device => GUIDE.map(([title, lines]) => [title, linesFor(lines, device)]).filter(([, lines]) => lines.length);
@@ -58,13 +59,13 @@ export class Guide {
   // from: the panel to go back to while the page is open
   constructor(app) {
     this.app = app; this.from = null; $('ctM').onclick = () => this.open('optp'); $('ctP').onclick = () => this.open('pausep'); $('ctX').onclick = () => this.close();
-    $('ctD').replaceChildren(...DEVICES.map(([k, text]) => { const b = el('button', text); b.dataset.v = k; b.onclick = () => this.draw(k); return b; }));
+    $('ctD').replaceChildren(...DEVICES.map(([k, text]) => { const b = el('button', tr(text)); b.dataset.v = k; b.onclick = () => this.draw(k); return b; }));
   }
   // it starts with whatever he has been playing with
   open(from) { const { app } = this; this.from = from; this.draw(app.input.last || (touch ? 'touch' : gamepad() ? 'pad' : 'keys')); app.match.show('ctlp'); $('ctlp').scrollTop = 0; $('ctX').focus({ preventScroll: true }); }
   close() { const { from } = this; this.from = null; this.app.match.show(from); $(from === 'optp' ? 'ctM' : 'ctP').focus({ preventScroll: true }); }
   draw(device) {
     const id = (gamepad() || {}).id; for (const b of $('ctD').children) b.setAttribute('aria-pressed', b.dataset.v === device);
-    $('ctL').replaceChildren(...pageFor(device).map(([title, lines]) => el('section', el('h3', title), el('dl', ...lines.flatMap(([what, how]) => [el('dt', what), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))])))));
+    $('ctL').replaceChildren(...pageFor(device).map(([title, lines]) => el('section', el('h3', tr(title)), el('dl', ...lines.flatMap(([what, how]) => [el('dt', tr(what)), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))])))));
   }
 }

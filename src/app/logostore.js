@@ -4,9 +4,10 @@ import { pictures } from '../art/logos.js';
 import { TEAMS } from '../game/league.js';
 import { digest } from '../math.js';
 import { database } from './database.js';
+import { tr } from '../i18n.js';
 const run = database('looseball-logos', 'logos'), SIDE = 512, SMALL = 200e3, HUGE = 12e6, ASIS = ['image/png', 'image/webp', 'image/jpeg', 'image/gif']; // SIDE: the longest side of a picture we make, in pixels. SMALL: one with a shorter address than this is kept as it came
 let kept = null, busy = Promise.resolve(); // kept: ids in the database, or null when we couldn't look
-const decode = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('That is not a picture this browser can show.')); i.src = src; });
+const decode = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(tr('That is not a picture this browser can show.'))); i.src = src; });
 const text = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 const used = () => new Set(TEAMS.map(t => t.logo).filter(Boolean));
 async function shrink(blob) {
@@ -21,7 +22,7 @@ export const logos = {
   },
   // a picture from a file or the net, ready to be drawn. Returns its id; it is only kept once a club has it and keep() is called
   async take(blob) {
-    if (blob.size > HUGE) throw new Error('That picture is too big.'); const { type, size } = blob; let url = ASIS.includes(type) && size < SMALL * .7 ? await text(blob) : null, image = url && await decode(url); if (!image || Math.max(image.naturalWidth, image.naturalHeight) > SIDE) { url = await shrink(blob); image = await decode(url); } const id = digest(url); pictures.set(id, { url, image }); return id;
+    if (blob.size > HUGE) throw new Error(tr('That picture is too big.')); const { type, size } = blob; let url = ASIS.includes(type) && size < SMALL * .7 ? await text(blob) : null, image = url && await decode(url); if (!image || Math.max(image.naturalWidth, image.naturalHeight) > SIDE) { url = await shrink(blob); image = await decode(url); } const id = digest(url); pictures.set(id, { url, image }); return id;
   },
   // the same for an address: https, or a picture written out in full
   async fetch(url) { const r = await fetch(url, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(String(r.status)); return this.take(await r.blob()); },

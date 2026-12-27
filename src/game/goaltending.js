@@ -2,6 +2,7 @@
 import { clamp, hyp } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { airY } from './jumps.js';
+import { tr } from '../i18n.js';
 export const TIPS = .15, WIDE = .65; // how far his fingertips are past his palm, and how far from the middle of the hoop a shot may be heading and still be on its way in, in metres
 const MEET = 3.26, RISE = .366, SPRING = .22; // how high up he means to get it; seconds from his jump to the top of it; how much higher than usual he can go for one
 export class Goaltending {
@@ -41,8 +42,8 @@ export class Goaltending {
     const q = this.G.p.find(q => this.reaches(q) && (this.G.mine(q) || this.late && this.late.q === q)); if (!q) return false; this.call(q); return true;
   }
   call(q) {
-    const { G } = this, b = G.ball, s = b.shot, t = s.team, off = q.team === t, X = G.acting; s.done = true; this.late = null; G.emit('goaltend', { by: q.id, off }); if (!off) G.scoring.fieldGoal(t, s, true); G.log.write(q.team, `${off ? 'Offensive goaltending' : 'Goaltending'} on ${q.name}`);
+    const { G } = this, b = G.ball, s = b.shot, t = s.team, off = q.team === t, X = G.acting; s.done = true; this.late = null; G.emit('goaltend', { by: q.id, off }); if (!off) G.scoring.fieldGoal(t, s, true); G.log.write(q.team, off ? tr('Offensive goaltending on {name}', { name: q.name }) : tr('Goaltending on {name}', { name: q.name }));
     const x = b.x - q.x, z = b.z - q.z, l = hyp(x, z) || 1; Object.assign(b, { vx: x / l * 2.6, vz: z / l * 2.6 - Math.sign(b.z) * 1.6, vy: 1.4, t: 0, last: q.team }); X.react(q, 'deny', .8, 1.6);
-    G.dead(off ? `Offensive goaltending on ${q.name}. No basket` : `Goaltending on ${q.name}. The basket counts`, 1 - t, { x: 2.3, z: G.hoop(t) * 1.1 });
+    G.dead(off ? tr('Offensive goaltending on {name}. No basket', { name: q.name }) : tr('Goaltending on {name}. The basket counts', { name: q.name }), 1 - t, { x: 2.3, z: G.hoop(t) * 1.1 });
   }
 }
