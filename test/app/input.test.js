@@ -12,7 +12,7 @@ function start({ mode = 'play', yaw = 0, mates = [] } = {}) {
     mode, skips: false, skip() { if (app.skips) log.push('skip'); return app.skips; }, replay: { now: null }, intro: { end: () => log.push('intro over') }, stage: { project: x => mates[x] },
     G: { ctrl: team[0], team: () => team, controls: { stick: {}, press: n => log.push(n), release: n => log.push('-' + n), ease: () => log.push('eased'), tapPass: q => log.push(`to ${team.indexOf(q)}`) } },
     director: { at: { yaw }, orbit: (x, y) => log.push(['orbit', x, y]), angles: { next: () => log.push('angle'), zoomBy: k => log.push(['zoom', k]), save: () => log.push('saved') } },
-    match: { pause: () => log.push('pause'), back: () => log.push('back'), coach: { timeout: () => log.push('timeout') } }, office: { dialogs: [] }
+    match: { pause: () => log.push('pause'), back: () => log.push('back'), coach: { timeout: () => log.push('timeout') } }, office: { dialogs: [] }, shift: { running: false, press: () => false }
   };
   const canvas = new Element('canvas'), own = globalThis.addEventListener; program = { heard: {} }; globalThis.addEventListener = (n, fn) => { program.heard[n] = fn; }; const input = app.input = new Input(app, canvas); globalThis.addEventListener = own;
   const finger = (n, x, y, o = {}) => canvas.fire('pointer' + n, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, ...o }), key = (code, o) => press('keydown', { code, ...o }), up = code => press('keyup', { code });

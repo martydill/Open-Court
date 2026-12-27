@@ -169,6 +169,22 @@ Single games, practice and every league you start from then on use these teams a
 
 The game comes with made-up teams only. Real teams, players and logos aren't part of this repository and shouldn't be added to it: keep them in a league file of your own.
 
+## Career
+
+Press **Career** on the main menu to be one player from the day he is drafted until he retires. It is played in the same league as league mode, with its seasons, cup, playoffs, awards and money, but the coach sets the line-up and the front office signs and trades.
+
+- **Your player** gets a name, position, style, build and look of your own. You choose whether he comes in as a top pick, a first-round pick or a second-round pick, and which club drafts him if you don't want to leave it to the draft.
+- **On the floor** you play only him. When a teammate has the ball, Pass asks for it. There are no line-ups, plays or timeouts to call.
+- **On the bench** you can watch, or press Shoot to skip to your next turn. If you are out of the game for good, it skips to the end.
+- **The coach's trust** decides how much you play. It goes up and down with how well you play for somebody of your ratings, with winning, and with the two things he asks of you before each game. A new coach or a new club means winning somebody over again.
+- **Points** come from games, from what the coach asks and from practice. You spend them on ratings, under **My player**. High ratings cost more, and everything costs twice as much once you are as good as you were ever expected to be. From about thirty on, age takes some of it back.
+- **Your free days** go into practice, film with the coach, time with the team or rest.
+- **Contracts**: your club may offer an extension, and as a free agent you hear from clubs and can ask each of them once for more. You can also ask for a trade, to any club or to one of your choice, which costs you some of the coach's trust.
+- **Games you don't play** are simulated and count just the same. A short game on the floor is worked out for 48 minutes, as in league mode.
+- **The end**: you can retire after any season, and at 43 you have to.
+
+Careers are saved in the browser and can be exported to a file, like leagues.
+
 ## League mode
 
 Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.

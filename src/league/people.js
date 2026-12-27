@@ -48,7 +48,7 @@ export class People {
   // what a bad injury leaves behind: points of speed and jumping
   harm(p, n) { bump(p, 'spd', -n); bump(p, 'jmp', -n * 1.3); if (p.a.dunk && p.a.jmp < 56) p.a.dunk = 0; p.ovr = rate(p); p.pot = Math.max(p.ovr, Math.round(p.pot - n * .35)); }
   // nobody walks away from a year's pay
-  retires(p) { const age = this.age(p), { dice } = this.L; if (p.tid >= 0 && p.con && this.L.contracts.left(p) > 1 && age < 40) return false; if (age < 32) return p.tid === -1 && p.ovr < 66 && dice.chance(age < 24 ? .1 : .4); return dice.chance(clamp((age - 33) * .09 + Math.max(0, age - 37) * .1 + (74 - p.ovr) * .05 + (p.tid === -1 ? .25 : 0), 0, .97)); }
+  retires(p) { if (this.L.career.is(p)) return false; const age = this.age(p), { dice } = this.L; if (p.tid >= 0 && p.con && this.L.contracts.left(p) > 1 && age < 40) return false; if (age < 32) return p.tid === -1 && p.ovr < 66 && dice.chance(age < 24 ? .1 : .4); return dice.chance(clamp((age - 33) * .09 + Math.max(0, age - 37) * .1 + (74 - p.ovr) * .05 + (p.tid === -1 ? .25 : 0), 0, .97)); }
   // --------------------------------------------------------------- how he feels about it
   // minutes a man of his quality expects
   expects(p) { return clamp((p.ovr - 71) * 2.35, 4, 34); }

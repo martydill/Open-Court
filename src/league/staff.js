@@ -80,7 +80,7 @@ export class Staff {
   // good clubs are easier to work for, and somebody out of work for years asks for less
   ask(p, t) { const { L } = this, pull = clamp((L.power(t) - L.averagePower()) / 9 + (L.s.teams[t].hype - 50) / 110, -1, 1); return Math.max(50, Math.round(this.price(p) * (1 - pull * .12) * (p.tid === -1 ? Math.max(.7, .93 ** p.idle) : 1) / 50) * 50); }
   // what the owner allows for the staff in a season, and what is promised already, to those who work here and to those who were let go
-  budget(t) { const { s } = this.L; return Math.round((7500 + s.teams[t].hype * 80 + (t === s.user ? s.trust : 60) * 20) * this.k / 50) * 50; }
+  budget(t) { const { s } = this.L; return Math.round((7500 + s.teams[t].hype * 80 + (t === this.L.boss ? s.trust : 60) * 20) * this.k / 50) * 50; }
   owed(t, y = this.year) { return this.L.s.teams[t].owed.filter(o => o.until >= y).reduce((a, o) => a + o.pay, 0); }
   wages(t, y = this.year) { return KEYS.map(k => this.at(t, k)).filter(p => p && p.con.until >= y).reduce((a, p) => a + p.con.pay, 0) + this.owed(t, y); }
   left(t, y = this.year) { return this.budget(t) - this.wages(t, y); }
@@ -105,14 +105,14 @@ export class Staff {
   extend(p, years) { const { L } = this, { s } = L, t = p.tid, pay = this.ask(p, t); if (!this.closing(p)) return { why: tr('Not until the last year of the contract.') }; if (pay > this.left(t, s.season + 1)) return { why: tr('That is more than the owner allows for the staff.') }; p.con = { until: s.season + years, pay }; if (t === s.user) L.news('mine', phrase('{name} stays on as {post} until {year}.', { name: called(p), post: this.title(p.post), year: s.season + years + 1 }), [t]); return { done: true, pay }; }
   // --------------------------------------------------------------- the year
   result(t, won) { const p = this.at(t, 'coach'); if (p) p[won ? 'w' : 'l']++; }
-  runs(t) { const { s } = this.L; return t !== s.user || !!s.settings.gm; } // clubs that look after themselves
+  runs(t) { const { s } = this.L; return t !== this.L.boss || !!s.settings.gm; } // clubs that look after themselves
   // once a week in the season: a club having a terrible year may not wait for the summer
-  week() { const { L } = this, { s, dice } = L; if (s.day < 35 || s.day > 130) return; for (const t of s.teams) { const p = this.at(t.id, 'coach'), n = t.w + t.l; if (t.id === s.user || !p || p.since === s.season || t.w / n * 82 > t.hope - 17 || !dice.chance(.07)) continue; this.fire(t.id, 'coach'); this.fill(t.id, 'coach'); } }
+  week() { const { L } = this, { s, dice } = L; if (s.day < 35 || s.day > 130) return; for (const t of s.teams) { const p = this.at(t.id, 'coach'), n = t.w + t.l; if (t.id === L.boss || !p || p.since === s.season || t.w / n * 82 > t.hope - 17 || !dice.chance(.07)) continue; this.fire(t.id, 'coach'); this.fill(t.id, 'coach'); } }
   // the last game has been played: the old retire, clubs decide who has done well enough, and new faces look for work
   verdicts() {
     const { L } = this, { s, dice } = L; for (const p of this.all) { const age = this.age(p); if (p.tid === -1) { if (++p.idle > 3 || age > 67) delete s.staff.people[p.id]; continue; } if (age < 64 || !dice.chance((age - 62) * .07)) continue; const t = p.tid; this.part(p); delete s.staff.people[p.id]; if (t === s.user || p.post === 'coach') L.news(t === s.user ? 'mine' : 'staff', phrase('{name}, {post} of the {team}, retires at {n}.', { name: called(p), post: this.title(p.post), team: L.clubs[t].nick, n: age + 1 }), [t], [], 66); }
     for (const t of s.teams) {
-      const got = L.playoffs.reached(t.id), c = this.at(t.id, 'coach'); t.heat = (t.heat || 0) * .5 + (t.hope - t.w) / 4 - (got > 4 ? 7 : got > 3 ? 4 : got > 2 ? 2 : got > 1 ? .7 : 0); if (t.id !== s.user && c && t.heat > (c.since === s.season ? 3.6 : 1.7) + dice.norm() * .7) this.fire(t.id, 'coach');
+      const got = L.playoffs.reached(t.id), c = this.at(t.id, 'coach'); t.heat = (t.heat || 0) * .5 + (t.hope - t.w) / 4 - (got > 4 ? 7 : got > 3 ? 4 : got > 2 ? 2 : got > 1 ? .7 : 0); if (t.id !== L.boss && c && t.heat > (c.since === s.season ? 3.6 : 1.7) + dice.norm() * .7) this.fire(t.id, 'coach');
       for (const post of KEYS) { const p = this.at(t.id, post); if (!p || !this.closing(p)) continue; if (!this.runs(t.id)) { L.news('mine', phrase('The contract of {name}, your {post}, ends on 30 June.', { name: called(p), post: this.title(post) }), [t.id]); continue; } if (dice.chance(post !== 'coach' ? .78 : t.heat < .5 ? .93 : .5) && this.extend(p, 2 + dice.int(2)).done) continue; this.part(p); if (post === 'coach') L.news('staff', phrase('{name} and the {team} go their separate ways.', { name: called(p), team: L.clubs[t.id].nick }), [t.id], [], 78); }
     } this.restock();
   }
@@ -124,7 +124,7 @@ export class Staff {
   // clubs with places to fill go looking, the best first. share: how many get round to it now
   search(share = 1) { const { L } = this, { s, dice } = L; for (const t of [...s.teams].sort((a, b) => L.power(b.id) - L.power(a.id))) if (this.runs(t.id)) for (const post of this.empty(t.id)) if (dice.chance(share)) this.fill(t.id, post); this.restock(); }
   // 1 July: contracts that have run out end, the user's too
-  expire() { const { L } = this, { s } = L; for (const t of s.teams) { t.owed = t.owed.filter(o => o.until >= s.season); for (const post of KEYS) { const p = this.at(t.id, post); if (!p || p.con.until >= s.season) continue; this.part(p); if (t.id === s.user) L.news('mine', phrase('{name}’s contract is up. You need a new {post}.', { name: called(p), post: this.title(post) }), [t.id]); } } this.search(); }
+  expire() { const { L } = this, { s } = L; for (const t of s.teams) { t.owed = t.owed.filter(o => o.until >= s.season); for (const post of KEYS) { const p = this.at(t.id, post); if (!p || p.con.until >= s.season) continue; this.part(p); if (t.id === L.boss) L.news('mine', phrase('{name}’s contract is up. You need a new {post}.', { name: called(p), post: this.title(post) }), [t.id]); } } this.search(); }
   // a year older: the young learn and the old begin to slip
   grow() { const { dice } = this.L; for (const p of this.all) { const age = this.age(p), d = age < 46 ? .7 : age > 60 ? -.9 : 0; for (const k in p.r) p.r[k] = Math.round(clamp(p.r[k] + d + dice.norm() * 1.5, 35, 97)); p.ovr = whole(p); } this.pars = {}; }
 }

@@ -17,9 +17,9 @@ export class Input {
   // the window is no longer in front, so nobody will say when the keys come up
   leave() { this.down = false; this.clear(); if (this.app.mode !== 'pause') this.controls.ease(); }
   // the first press of anything skips what is showing
-  act(n) { if (this.app.skip()) return; if (this.app.mode !== 'play') return; if (n === 'shoot') this.down = true; this.controls.press(n); }
+  act(n) { if (this.app.skip()) return; if (this.app.mode !== 'play' || this.app.shift.press(n)) return; if (n === 'shoot') this.down = true; this.controls.press(n); }
   letGo(n) { if (n === 'shoot') this.down = false; if (this.app.mode !== 'pause') this.controls.release(n); }
-  timeout() { if (!this.app.skip() && this.app.mode === 'play') this.app.match.coach.timeout(); }
+  timeout() { if (this.app.shift.running) return; if (!this.app.skip() && this.app.mode === 'play') this.app.match.coach.timeout(); }
   // --------------------------------------------------------------- every frame: which way he pushes, turned from the screen to the court
   read() {
     let v = this.touch(); v = this.arrows() || v; v = this.gamepad(v); const l = Math.max(1, hyp(v.x, v.y)), x = v.x / l, y = v.y / l, { yaw } = this.app.director.at, s = Math.sin(yaw), c = Math.cos(yaw); Object.assign(this.controls.stick, { x: s * y - c * x, z: c * y + s * x, sprint: v.run });
