@@ -1,7 +1,7 @@
 // The introductions before a game: who is shown, in what order, and how they end.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { el, clearPage } from '../page.js';
+import { clearPage } from '../page.js';
 import { game, DT } from '../helpers.js';
 const { Intro } = await import('../../src/broadcast/intro.js'), { Vector3 } = await import('three');
 

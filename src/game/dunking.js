@@ -27,7 +27,7 @@ export class Dunking {
     if (a.done && !a.lost && !a.dropped && !a.late && (a.hang > 0 || held || a.hg)) {
       if (hips(a.t) < top + .001 && (a.user ? held && a.hg < 1.7 : a.hg < a.hang)) {
         if (!a.hg) { let lo = a.t - dt * a.air, hi = a.t; if (hips(lo) > top) { for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (hips(m) > top) lo = m; else hi = m; } a.t = hi; } }
-        on = true; if (!a.hg) { a.hx = p.x; a.hz = p.z; a.hq = 0; G.emit('hang', { by: p.id }); } a.hg += dt; G.misconduct.hanging(p); const m = dt * .34 * Math.exp(-a.hg * 3.4); a.hx += a.ux * m; a.hz += a.uz * m; a.th = .50 * Math.sin(4.3 * a.hg) * Math.exp(-.85 * a.hg);
+        on = true; if (!a.hg) { a.hx = p.x; a.hz = p.z; G.emit('hang', { by: p.id }); } a.hg += dt; G.misconduct.hanging(p); const m = dt * .34 * Math.exp(-a.hg * 3.4); a.hx += a.ux * m; a.hz += a.uz * m; a.th = .50 * Math.sin(4.3 * a.hg) * Math.exp(-.85 * a.hg);
       } else if (a.hg) { a.dropped = true; a.dt = 0; G.emit('drop', { by: p.id }); }
     } if (!on && a.th) a.th *= Math.exp(-dt * 7); return on;
   }

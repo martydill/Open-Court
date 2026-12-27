@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../../src/game/league.js';
-import { game, empty, put, run, until, rolls, HOOP, DT, CT, dist } from '../helpers.js';
+import { empty, put, run, rolls, HOOP, DT, dist } from '../helpers.js';
 
 const rate = (p, a) => { p.a = { ...p.a, ...a }; return p; };
 const handler = (d, x = 0, o) => { const G = empty(o), p = put(G.p[0], x, HOOP - d); G.poss = 0; G.give(p, 'drib'); p.think = -1; p.holdT = 1; G.sc = 18; G.rnd = () => .5; return [G, p]; };

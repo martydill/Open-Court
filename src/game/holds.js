@@ -37,7 +37,7 @@ export class Holds {
   // The arm that touches him: the one on his side. The man with the ball only gives him a shoulder on the side he dribbles on
   side({ p, own }, e, kind, l) { if (own && (kind === 'back' || Math.abs(l) < .25)) return -p.sd; if (Math.abs(l) > .10) return Math.sign(l); return p.hd && p.hd.of === e ? p.hd.side : p.pl.left ? -1 : 1; }
   hands(f) {
-    const { G } = this, { p, own, W, dv, H, F } = f, { q, D, reel } = f.hold, S = p.s, m = G.throws.mid(p); if (reel) { for (const i of BOTH) this.own(f, i, REEL.arms, [.40, -.75, -.40], reel, m); return; } const i = q.side > 0 ? 0 : 1, k = q.k; if (own && p.dw && p.dw.i === i) return;
+    const { G } = this, { p, own, H, F } = f, { q, D, reel } = f.hold, m = G.throws.mid(p); if (reel) { for (const i of BOTH) this.own(f, i, REEL.arms, [.40, -.75, -.40], reel, m); return; } const i = q.side > 0 ? 0 : 1, k = q.k; if (own && p.dw && p.dw.i === i) return;
     if (D.free) { this.own(f, i, D.free, [.55, -.35, .10], k, m); } else {
       const A = D.arm, g = sign(i), t = this.surface(p, q.of, A.y, A.round * -g), n = t.out.map(v => -v), across = [t.out[2] * g, 0, -t.out[0] * g], d = unit([0, 1, 2].map(j => across[j] * A.across + (j === 1 ? A.up : 0) - t.out[j] * .15)), a = d.reduce((s, v, j) => s + v * n[j], 0), v = unit(d.map((x, j) => x - n[j] * a)), to = t.at.map((x, j) => x + t.out[j] * PALM - v[j] * KNUCKLES), w = G.arms.within(p, i, to);
       H[i] = { p: w, f: v, n, w: own ? Math.max(k, H[i] ? H[i].w * (1 - k) : 0) : k, pole: A.pole, rate: 16, soft: 26, arc: true }; F[i] = .8;

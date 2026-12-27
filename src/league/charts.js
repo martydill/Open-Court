@@ -1,7 +1,7 @@
 // Where everybody shoots from. A game played on the floor knows that; for the others every shot is given a place that goes with what kind it was and who took it.
 // A man's line and a club's totals keep how many went in from each area (see areas.js): z, and for a club also zo, what its opponents did.
 import { dice, digest } from '../math.js';
-import { AREAS, ARC, SIDE, CORNER, areaOf, none, count, plus } from '../game/areas.js';
+import { ARC, SIDE, CORNER, areaOf, none, count, plus } from '../game/areas.js';
 import { gift } from './quick.js';
 // --------------------------------------------------------------- places for shots nobody saw
 const CORNERS = [.15, .24, .33, .33, .18]; // how many of his threes a man of each position takes from the corners

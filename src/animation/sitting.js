@@ -45,12 +45,11 @@ const ONE = {
   wave: (c, i, t) => { const a = t * Math.PI * 2 * 5.5 * -sign(i), x = Math.cos(a), z = Math.sin(a); return { p: c.out(i, .08 + .18 * x, .43, .06 + .18 * z), f: c.dir(sign(i) * (.12 + .42 * x), .86, .10 + .42 * z), n: c.dir(-sign(i) * .25, -.15, .95), e: c.out(i, .26, .16, .10), fold: .92, w: sm(.0, .12, t) * (1 - sm(.88, 1, t)), tip: 0 }; },
   head: (c, i, t) => ({ p: c.face(sign(i) * .125, .085, -.015), f: c.turnHead(-sign(i) * .80, .52, -.10), n: c.turnHead(-sign(i) * .60, -.75, 0), e: c.out(i, .30, .10, .10), fold: .12, w: sm(.03, .16, t) * (1 - sm(.84, .98, t)), tip: 0 })
 };
-export const TRICKS = Object.keys(ONE);
 const lerp3 = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 export class Sitter extends Rig {
   // seat: { x, z, yaw, h } the middle of the chair, the way it faces and how high it is
   constructor(lib, scale, build, seat) {
-    super(lib, scale, build); this.seat = seat; this.from = this.to = POSES.back; this.fromA = this.toA = 0; this.mixT = 1; this.up = 0; this.breath = Math.random() * 6; this.tip = 0; this.soft = [null, null]; const a = this.t3 = V(); this.leg0 = null; this.fr0 = [M3(), M3()]; a.fill(0);
+    super(lib, scale, build); this.seat = seat; this.from = this.to = POSES.back; this.fromA = this.toA = 0; this.mixT = 1; this.up = 0; this.breath = Math.random() * 6; this.tip = 0; this.soft = [null, null]; this.leg0 = null;
   }
   // the rest directions of thigh and shin, for the length and set of this man's own legs
   legs() {
@@ -66,7 +65,7 @@ export class Sitter extends Rig {
   }
   // places on his body, in world space, for the hands
   places() {
-    const { P, G, s: S, L } = this, C = L.C, H = L.H, W = this.Y, O = this.seat, up = this.up, on = (b, x, y, z) => { const v = mv(G, C[b] * 9, [x, y, z], [0, 0, 0]), i = C[b] * 3; return [P[i] + v[0] * S, P[i + 1] + v[1] * S, P[i + 2] + v[2] * S]; }, dir = (x, y, z) => mv(W, 0, [x, y, z], [0, 0, 0]), bone = n => { const i = C[n] * 3; return [P[i], P[i + 1], P[i + 2]]; };
+    const { P, G, s: S, L } = this, C = L.C, W = this.Y, O = this.seat, up = this.up, on = (b, x, y, z) => { const v = mv(G, C[b] * 9, [x, y, z], [0, 0, 0]), i = C[b] * 3; return [P[i] + v[0] * S, P[i + 1] + v[1] * S, P[i + 2] + v[2] * S]; }, dir = (x, y, z) => mv(W, 0, [x, y, z], [0, 0, 0]), bone = n => { const i = C[n] * 3; return [P[i], P[i + 1], P[i + 2]]; };
     const knee = SIDES.map(q => bone(q + ' Calf')), hip = SIDES.map(q => bone(q + ' Thigh')), girth = 1 + ((this.girth || 1) - 1) * .7, add = (a, x, y, z) => { const d = dir(x, y, z); return [a[0] + d[0] * S, a[1] + d[1] * S, a[2] + d[2] * S]; };
     return { dir, up, at: (x, y, z) => { const d = dir(x, 0, z); return [O.x + d[0], y, O.z + d[2]]; }, thigh: (i, t, h, x) => add(lerp3(hip[i], knee[i], t), sign(i) * x, h * girth, 0), knees: (x, y, z) => add(lerp3(knee[0], knee[1], .5), x, y, z), chest: (x, y, z) => { const h = (L.like || L).H.Spine2, k = L.size || 1; return on('Spine2', (x - h[0]) * this.broad.chest * k, (y - h[1]) * k, (z - h[2] + swell(this.broad, y)) * k); }, turn: (x, y, z) => mv(G, C.Spine2 * 9, [x, y, z], [0, 0, 0]),
       face: (x, y, z) => on('Head', x, y + .095, z + .035), turnHead: (x, y, z) => mv(G, C.Head * 9, [x, y, z], [0, 0, 0]), out: (i, x, y, z) => { const a = bone(SIDES[i] + ' UpperArm'); return add(a, sign(i) * x, y, z); } };

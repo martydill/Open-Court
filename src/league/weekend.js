@@ -28,7 +28,7 @@ export class Weekend {
   // --------------------------------------------------------------- the games. Nobody guards anybody very hard
   // a, b: men, the first five starting. first: how long those play
   match(a, b, first, loose) {
-    const { L } = this, make = l => { const five = l.slice(0, 5), rest = l.slice(5); return side(l.map((p, i) => ({ p: { ...p, tir: 0, inj: null, mor: 65 }, min: i < 5 ? first : (240 - first * 5) / rest.length, slot: i < 5 ? p.pos : null })), [2, 2, -2, 0, 1], loose); }, r = play(make(a), make(b), L.dice, { neutral: true }), i = r.score[0] > r.score[1] ? 0 : 1, best = r.box[i].reduce((x, y) => worth(y) > worth(x) ? y : x);
+    const { L } = this, make = l => { const rest = l.slice(5); return side(l.map((p, i) => ({ p: { ...p, tir: 0, inj: null, mor: 65 }, min: i < 5 ? first : (240 - first * 5) / rest.length, slot: i < 5 ? p.pos : null })), [2, 2, -2, 0, 1], loose); }, r = play(make(a), make(b), L.dice, { neutral: true }), i = r.score[0] > r.score[1] ? 0 : 1, best = r.box[i].reduce((x, y) => worth(y) > worth(x) ? y : x);
     return { score: r.score, ot: r.ot, q: r.quarters, log: pack(r.box), mvp: best.id, line: { pts: best.pts, reb: best.reb, ast: best.ast } };
   }
   // rookies against men in their second year

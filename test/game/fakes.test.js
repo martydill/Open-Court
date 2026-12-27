@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TAP } from '../../src/game/fakes.js';
-import { empty, put, run, until, events, HOOP, DT, dist } from '../helpers.js';
+import { empty, put, run, until, events, HOOP, DT } from '../helpers.js';
 
 const mine = (d = 6, st = 'hold', o = {}) => { const G = empty({ user: true, ...o }), p = put(G.p[0], 0, HOOP - d); G.poss = 0; G.give(p, st); G.offense.offBall = G.defense.think = () => ({ x: 0, z: 0 }); G.ev.length = 0; return [G, p]; };
 const rate = p => { p.a = { ...p.a, three: 90 }; return p; };
@@ -58,5 +58,5 @@ describe('the computer', () => {
   test('fakes when a man runs at him', () => { const [G, p, e] = cpu(); e.vz = -3; p.holdT = .3; G.offense.handler(p, DT); assert.ok(p.act.fake); });
   test('and drives by if it works', () => { const [G, p] = cpu(); p.sold = G.t; p.think = 1; const w = G.offense.handler(p, DT); assert.equal(G.ball.st, 'drib'); assert.ok(p.drv > 0); assert.ok(w.sprint); });
   test('with his dribble gone he shoots or passes', () => { const [G, p] = cpu(); p.used = true; p.sold = G.t; p.think = -1; G.offense.handler(p, DT); assert.equal(p.act.name, 'shot'); const [H, r, e] = cpu(9.3); put(H.p[1], 4, HOOP - 7); r.used = true; r.think = -1; r.sold = -9; e.z = r.z + .8; r.a.three = 40; H.rnd = () => .5; H.offense.handler(r, DT); assert.equal(r.act.name, 'pass'); });
-  test('passes out of a shot that is smothered, if somebody is open', () => { const f = open => { const [G, p, e] = cpu(6); G.shooting.shoot(p); p.act.t = .3; put(e, -.4, p.z + .4); e.act = { name: 'block', t: .3 }; const q = rate(put(G.p[1], 6.9, HOOP - 1)); if (!open) put(G.p[6], 6.6, HOOP - 1.4); G.offense.rethink(p, p.act); return p.act.name; }; assert.equal(f(true), 'pass'); assert.equal(f(false), 'shot'); });
+  test('passes out of a shot that is smothered, if somebody is open', () => { const f = open => { const [G, p, e] = cpu(6); G.shooting.shoot(p); p.act.t = .3; put(e, -.4, p.z + .4); e.act = { name: 'block', t: .3 }; rate(put(G.p[1], 6.9, HOOP - 1)); if (!open) put(G.p[6], 6.6, HOOP - 1.4); G.offense.rethink(p, p.act); return p.act.name; }; assert.equal(f(true), 'pass'); assert.equal(f(false), 'shot'); });
 });
