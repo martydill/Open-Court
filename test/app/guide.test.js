@@ -44,7 +44,7 @@ describe('the page', () => {
   test('opens on what he plays with, and goes back where it came from', () => {
     const { app, key, log } = program('pause'), { guide } = app.match, on = () => page.ctD.kids.find(b => b.attrs['aria-pressed']).dataset.v; page.ctP.onclick(); assert.equal(app.match.shown, 'ctlp'); assert.equal(on(), 'keys'); assert.equal(focused, page.ctX);
     page.ctD.kids[1].onclick(); assert.equal(on(), 'pad'); assert.match(page.ctL.text, /Left stick/); assert.doesNotMatch(page.ctL.text, /Mouse wheel/); key('Escape'); assert.equal(app.match.shown, 'pausep'); assert.deepEqual(log, [], 'still paused'); key('Escape'); assert.deepEqual(log, ['back']);
-    app.input.last = 'touch'; page.ctM.onclick(); assert.equal(on(), 'touch'); page.ctX.onclick(); assert.equal(app.match.shown, 'menu'); assert.equal(guide.from, null); app.input.last = null; pads = [{ id: 'DualSense' }]; page.ctM.onclick(); assert.equal(on(), 'pad'); assert.match(page.ctL.text, /Square/); pads = [];
+    app.input.last = 'touch'; page.ctM.onclick(); assert.equal(on(), 'touch'); page.ctX.onclick(); assert.equal(app.match.shown, 'optp'); assert.equal(guide.from, null); app.input.last = null; pads = [{ id: 'DualSense' }]; page.ctM.onclick(); assert.equal(on(), 'pad'); assert.match(page.ctL.text, /Square/); pads = [];
   });
 });
 

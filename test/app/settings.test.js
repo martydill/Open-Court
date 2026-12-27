@@ -20,8 +20,8 @@ describe('the match-up on the menu', () => {
 });
 
 describe('how games are played', () => {
-  const first = { diff: 'Pro', len: 180, sound: true, replays: true, announcer: false, fatigue: true, fouls: true, subs: true };
+  const first = { diff: 'Pro', len: 180, sound: true, replays: true, announcer: false, rumble: true, fatigue: true, fouls: true, subs: true };
   test('on a first visit', () => assert.deepEqual(loadOptions(), first));
-  test('is as it was left', () => { const o = { diff: 'Rookie', len: 300, sound: false, replays: false, announcer: true, fatigue: false, fouls: false, subs: false }; store('options', o); assert.deepEqual(loadOptions(), o); assert.deepEqual(loadOptions(true), first, 'except on a fresh start'); });
+  test('is as it was left', () => { const o = { diff: 'Rookie', len: 300, sound: false, replays: false, announcer: true, rumble: false, fatigue: false, fouls: false, subs: false }; store('options', o); assert.deepEqual(loadOptions(), o); assert.deepEqual(loadOptions(true), first, 'except on a fresh start'); });
   test('what is missing or makes no sense is as on a first visit', () => { store('options', { diff: 'Legend', len: '300', sound: 0, subs: false }); assert.deepEqual(loadOptions(), { ...first, subs: false }); });
 });

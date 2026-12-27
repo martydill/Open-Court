@@ -2,13 +2,19 @@
 
 Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
 
-**Ultra graphics**, on the main menu and the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
+**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, and the ways to the controls and the volumes. The line under Play says how the next game would be played. Most of it is on the pause screen too.
 
-**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
+**Ultra graphics**, in the options and on the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
 
-**Sound**, on the main menu and the pause screen, has a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. The practice gym has no crowd.
+**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. When the ball is well behind him it backs away a little so that you can see it. It doesn't sway or lean if your system asks for reduced motion.
 
-**Controls**, on the main menu and the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
+**Volumes**, in the options, and **Sound**, on the pause screen, have a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. The practice gym has no crowd.
+
+**Replays** show dunks, winning shots and shots at the horn, and also baskets that came from a block, a steal or a move that left a defender standing, with that play first. A block gets one of its own if the whistle goes right after it. They never cut into live play. Press any button to go on, or switch them off under **Intros, replays**. There are none if your system asks for reduced motion.
+
+**Gamepad vibration** is on to begin with, in browsers and on gamepads that have it. You feel what your own player does and what is done to him: dunks, blocks, steals, hard contact, dives, a perfect release, and the horn. Switch it off in the options or on the pause screen.
+
+**Controls**, in the options and on the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -82,7 +88,7 @@ The computer's coach does the same. He stops the game after eight points in a ro
 
 **Play-by-play**, in the same two places, is the game in words: every shot, rebound, assist, steal, block, foul, lost ball, timeout and substitution, with the time left in the quarter and the score. During a game the latest play comes first; afterwards it starts at the beginning. You can cut it down to baskets, or to one team.
 
-**The announcer** calls the game while you play, in words at the bottom of the screen: shots on their way, baskets, rebounds, steals, blocks, fouls and the clock, with what a basket means for the score. In quiet moments he tells you how somebody is doing. He has no voice, only text. He is off to begin with: switch him on with **Announcer** on the main menu or in the pause menu.
+**The announcer** calls the game while you play, in words at the bottom of the screen: shots on their way, baskets, rebounds, steals, blocks, fouls and the clock, with what a basket means for the score. In quiet moments he tells you how somebody is doing. He has no voice, only text. He is off to begin with: switch him on with **Announcer** in the options or in the pause menu.
 
 **Set plays** can be called during play too. Press Play (R, the left trigger or the button on a touch screen) for the one you ran last, and again for the next one. It starts a moment later, once you have the ball in front of the defense. A yellow ring shows where to take the ball, the line above your player says what to do, and Pass finds the man the play is for. Press Play again to call it off, or just do something else. There are six:
 
