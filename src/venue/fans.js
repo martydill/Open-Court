@@ -13,7 +13,8 @@ export function fanData(J, map) { // once, when the game loads
 export const CREW = 4, STAFF = [5, 6]; // for people at work, who don't cheer: black shirts, or the polos of the hosts' bench and the visitors'
 const STANDS = [7, 9, 10]; // the men who look right on their feet all evening: one hand down, the other up by the ear
 // seats: [x, y, z, yaw, light, side, team, stands] with side = which stretch of the building, so stretches out of view are skipped, and team: 2 the hosts' colours, 3 the visitors', CREW or one of STAFF. stands: he is on his feet; everybody on that side is, then
-export function buildFans(scene, D, seats, U, rnd) {
+// low: they are close enough to the floor to be reflected in it, and are kept a second time for that. Returns the group, how many there are, look(frustum) to leave out whoever isn't in the picture, and the same for the reflection
+export function buildFans(scene, D, seats, U, rnd, low) {
   const { J, geo } = D, mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: D.map }, tP: { value: D.pos }, uLo: { value: new THREE.Vector3(...J.lo) }, uSz: { value: new THREE.Vector3(...J.hi.map((h, i) => h - J.lo[i])) }, uT: U.uT, uHype: U.uHype, uClay: U.uClay, uDim: U.uDim, uTm: U.uTm, uTa: U.uTa },
     vertexShader: `precision highp int; attribute vec3 n0,n1; attribute float tee; attribute vec4 iP,iA; attribute vec4 iT; attribute vec2 iB; uniform sampler2D tP; uniform vec3 uLo,uSz; uniform float uT,uHype; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH; flat varying vec3 vK;
     vec3 fp(float f){ int i=int(iB.x)+int(f)*int(iB.y)+gl_VertexID; return uLo+uSz*texelFetch(tP,ivec2(i%${W},i/${W}),0).rgb; }
@@ -29,10 +30,23 @@ export function buildFans(scene, D, seats, U, rnd) {
   // light reaches the stands from the floor in front of them and the rig above
   mat.vertexShader = mat.vertexShader.replace('varying float vTee,vL,vH;', 'varying float vTee,vL,vH,vF,vBody;').replace('vTee=tee;', 'vTee=tee; vBody=step(fract(uv.x*4.),.6667); vF=dot(normalize(n+vec3(0.,1e-3,0.)),normalize(vec3(sin(iP.w)*.8,.45,cos(iP.w)*.8)));');
   mat.fragmentShader = mat.fragmentShader.replace('varying float vTee,vL,vH;', 'varying float vTee,vL,vH,vF,vBody;').replace(/float lit=.*?\.3;/, 'float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF);');
-  const group = new THREE.Group(), sec = new Map(); seats.forEach(q => { const s = q[5]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
+  const crowds = geo.map(() => []), sec = new Map(); seats.forEach(q => { const s = q[5]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
   for (const L of sec.values()) { const cast = L[0][7] ? STANDS : geo.map((g, i) => i).sort(() => rnd() - .5).slice(0, 6), by = cast.map(() => []); let last = -1; L.forEach(q => { let c = Math.floor(rnd() * cast.length); if (c === last) c = (c + 1) % cast.length; last = c; by[c].push(q); });
-    by.forEach((Q, c) => { if (!Q.length) return; const m = geo[cast[c]], g = new THREE.InstancedBufferGeometry(), P = [], A = [], T = [], B = [], box = new THREE.Box3(); g.index = m.idx; g.setAttribute('position', m.n0); g.setAttribute('uv', m.uv); g.setAttribute('n0', m.n0); g.setAttribute('n1', m.n1); g.setAttribute('tee', m.tee);
+    by.forEach((Q, c) => { if (!Q.length) return; const m = geo[cast[c]], P = [], A = [], T = [], B = [], box = new THREE.Box3();
       for (const [x, y, z, yaw, light, , team, stands] of Q) { const w = rnd(); P.push(x, y, z, yaw); A.push(.95 + rnd() * .1, rnd() * 9, stands ? -1 : team >= CREW ? 9 : rnd(), stands ? 0 : rnd()); T.push(light * (.85 + rnd() * .3), team || (w < .46 ? 2 : w < .50 ? 3 : w < .86 ? 1 : 0), rnd(), rnd()); B.push(m.at, m.n); box.expandByPoint(new THREE.Vector3(x, y + 1, z)); n++; }
-      for (const [k, a, z] of [['iP', P, 4], ['iA', A, 4], ['iT', T, 4], ['iB', B, 2]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(a), z)); g.instanceCount = Q.length; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius += 1.6; group.add(new THREE.Mesh(g, mat)); }); }
-  scene.add(group); return { group, n };
+      const room = box.getBoundingSphere(new THREE.Sphere()); room.radius += 1.6; crowds[cast[c]].push({ n: Q.length, room, iP: P, iA: A, iT: T, iB: B }); }); }
+  const made = () => new Figures(geo, crowds, mat), all = made(), out = { group: all.group, n, look: f => all.look(f) }; scene.add(all.group); if (low) { const under = made(); under.group.visible = false; scene.add(under.group); Object.assign(out, { under: under.group, lookUnder: f => under.look(f) }); } return out;
+}
+const PARTS = [['iP', 4], ['iA', 4], ['iT', 4], ['iB', 2]];
+// Everybody with the same figure is drawn in one go, whichever stretch of the stands he is in. Only those in stretches that are in the picture are handed over, and handed over again when that changes.
+// crowds: for each figure the stretches it is in, as { n: how many, room: what they keep within, iP, iA, iT, iB: their numbers one after the other }
+export class Figures {
+  constructor(geo, crowds, mat) {
+    this.group = new THREE.Group(); this.all = []; crowds.forEach((list, i) => { if (!list.length) return; const m = geo[i], g = new THREE.InstancedBufferGeometry(), n = list.reduce((a, s) => a + s.n, 0); g.index = m.idx; for (const [k, a] of [['position', m.n0], ['uv', m.uv], ['n0', m.n0], ['n1', m.n1], ['tee', m.tee]]) g.setAttribute(k, a);
+      for (const [k, z] of PARTS) { const a = new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(s => s[k])), z); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } g.instanceCount = n; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; this.group.add(mesh); let at = 0; this.all.push({ mesh, whole: PARTS.map(([k]) => g.attributes[k].array.slice()), list: list.map(({ n, room }) => { at += n; return { from: at - n, n, room, on: true }; }) }); });
+  }
+  // frustum: what the camera sees
+  look(frustum) {
+    for (const { mesh, whole, list } of this.all) { let same = true; for (const s of list) { const on = frustum.intersectsSphere(s.room); if (on !== s.on) { s.on = on; same = false; } } if (same) continue; let n = 0; const g = mesh.geometry; for (const s of list) if (s.on) { PARTS.forEach(([k, z], i) => g.attributes[k].array.set(whole[i].subarray(s.from * z, (s.from + s.n) * z), n * z)); n += s.n; } for (const [k] of PARTS) g.attributes[k].needsUpdate = true; g.instanceCount = n; mesh.visible = n > 0; }
+  }
 }

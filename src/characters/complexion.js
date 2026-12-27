@@ -28,6 +28,8 @@ export const bearded = head => FULL.has(head) || ROUND_MOUTH.has(head);
 // Some whose head came with a goatee shave it off, and may then grow something else. The rest of ROUND_MOUTH have stubble too far up the cheeks for that.
 const GOATEE = new Set(['D1', 'a17', 'w01', 'k14', 'k16', 'k17']);
 export const shaves = p => GOATEE.has(p.look?.head) && dice(p, 83)() < .62;
+// whether his beard goes up to his ears
+export const whiskers = p => FULL.has(p.look?.head) || paint(p).beard[2] + paint(p).beard[3] > 0;
 export function paint(p, pale) {
   const r = dice(p, 41), more = dice(p, 67), { head, hair } = p.look, some = (k, lo) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }, kinds = FULL.has(head) ? BEARDS.slice(0, 1) : ROUND_MOUTH.has(head) && !shaves(p) ? [BEARDS[0], BEARDS[1], BEARDS[2], BEARDS[5]] : BEARDS;
   let n = r() * kinds.reduce((t, k) => t + k[0], 0); const [, parts, lo = 0, hi = 0] = kinds.find(k => (n -= k[0]) < 0) || kinds[0];

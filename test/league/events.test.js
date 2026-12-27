@@ -7,6 +7,7 @@ import { CAMP, CUP, DAYS, STARS, fullDate, opening } from '../../src/league/rule
 import { schedule } from '../../src/league/schedule.js';
 import { unpack } from '../../src/league/stats.js';
 import { NAMED } from '../../src/league/weekend.js';
+import { told } from '../../src/i18n.js';
 import { Dice } from '../../src/league/dice.js';
 import { days, league, playoffs, season, started, sum } from './helpers.js';
 
@@ -40,7 +41,7 @@ describe('one season', () => {
 });
 describe('along the way', () => {
   test('an All-Star who is hurt is replaced, and stays one', () => { const L = until(started(8), STARS - 1), { s } = L, p = L.people.get(s.stars[1][0]); assert.ok(s.day > NAMED); p.inj = { name: 'Broken hand', days: 40, was: 40, cost: 0, dtd: false, play: false }; L.rotation.dirty(p.tid); until(L, STARS + 3); assert.ok(s.weekend.out.includes(p.id)); assert.equal(s.stars[1].length, 12 + s.weekend.out.filter(id => s.stars[1].includes(id)).length); assert.ok(!unpack(s.weekend.game.log).flat().some(q => q.id === p.id)); assert.ok(p.acc.some(a => /^All-Star \d/.test(a))); });
-  test('the owner likes a cup', () => { const L = league(2), { s } = L; s.goal = { text: 'Win', wins: 1, round: 0 }; s.playoffs = { champion: null, series: [] }; s.cup.champ = s.user; assert.ok(L.owner.review().lines.some(([t, n]) => /League Cup/.test(t) && n > 0)); });
+  test('the owner likes a cup', () => { const L = league(2), { s } = L; s.goal = { text: 'Win', wins: 1, round: 0 }; s.playoffs = { champion: null, series: [] }; s.cup.champ = s.user; assert.ok(L.owner.review().lines.some(([t, n]) => /League Cup/.test(told(t)) && n > 0)); });
   test('a season begun before there was any of this plays on without a cup', () => {
     const old = state => { for (const k of ['cup', 'extra', 'weekend', 'form']) delete state[k]; delete state.settings.stopEvent; for (const g of state.games) delete g.cup; return new Franchise(JSON.parse(JSON.stringify(state))); };
     const a = old(until(started(5), 60).s); assert.equal(a.s.settings.stopEvent, true); season(a); assert.equal(a.cup.reached(3), 0); assert.ok(a.s.weekend.game); playoffs(a); assert.equal(a.s.phase, 'end'); for (const t of a.s.teams) assert.equal(t.w + t.l, 82);

@@ -3,6 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEADLINE } from '../../src/league/rules.js';
 import { league, started } from './helpers.js';
+import { told } from '../../src/i18n.js';
 
 const L = league(2), T = L.trades, u = L.s.user, best = t => L.roster(t).slice().sort((a, b) => b.ovr - a.ovr), deal = (t, mine, his, a = [], b = []) => ({ t: [u, t], men: [mine.map(p => p.id), his.map(p => p.id)], picks: [a.map(k => k.id), b.map(k => k.id)] });
 describe('the rules', () => {
@@ -31,7 +32,7 @@ test('a trade moves men and picks, and old offers for them lapse', () => {
 describe('clubs that call the user', () => {
   // as many days before the deadline. The clubs do no deals among themselves, so whatever turns up is for him
   const ring = (n, stop = () => false) => { const l = started(2), { s } = l; l.trades.between = () => { }; s.day = DEADLINE - 1; for (let i = 0; i < n && !stop(s); i++) l.trades.day(); return l; };
-  test('want one of his men, for something they may give and mean', () => { const l = ring(60, s => s.offers.length), { s } = l, [o] = s.offers; assert.ok(o, 'nobody called'); const { t, men } = o.deal; assert.equal(t[0], s.user); assert.notEqual(t[1], s.user); assert.ok(men[0].length && men[0].every(id => l.people.get(id).tid === s.user)); assert.ok(l.trades.check(o.deal).ok); assert.ok(l.trades.judge(o.deal, 1).ok); assert.ok(o.until > l.now()); assert.match(s.news[0].text, new RegExp(`^The ${l.clubs[t[1]].nick} call about `)); assert.ok(l.flags.some(f => f.kind === 'offer')); });
+  test('want one of his men, for something they may give and mean', () => { const l = ring(60, s => s.offers.length), { s } = l, [o] = s.offers; assert.ok(o, 'nobody called'); const { t, men } = o.deal; assert.equal(t[0], s.user); assert.notEqual(t[1], s.user); assert.ok(men[0].length && men[0].every(id => l.people.get(id).tid === s.user)); assert.ok(l.trades.check(o.deal).ok); assert.ok(l.trades.judge(o.deal, 1).ok); assert.ok(o.until > l.now()); assert.match(told(s.news[0].text), new RegExp(`^The ${l.clubs[t[1]].nick} call about `)); assert.ok(l.flags.some(f => f.kind === 'offer')); });
   test('never leave more than four offers on his desk', () => assert.equal(ring(150).s.offers.length, 4));
   test('wait for an answer before they call again', () => { const l = ring(60, s => s.offers.length), { s } = l, [first] = s.offers, others = new Set(); for (let i = 0; i < 120; i++) { l.trades.approach(); for (const o of s.offers.splice(1)) others.add(o.deal.t[1]); } assert.ok(others.size > 10, `${others.size}`); assert.ok(!others.has(first.deal.t[1])); });
   test('don’t call when trading is over', () => { const l = started(2); l.s.day = DEADLINE + 1; for (let i = 0; i < 60; i++) l.trades.day(); assert.equal(l.s.offers.length, 0); });

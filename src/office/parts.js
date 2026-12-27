@@ -4,6 +4,8 @@ import { POS } from '../game/league.js';
 import { money } from '../league/rules.js';
 import { grade } from '../league/people.js';
 import { DTD } from '../league/medical.js';
+import { nth } from '../game/log.js';
+import { num, tr } from '../i18n.js';
 // an element: h('div', { class: 'x', onclick: fn }, child, [more], 'text')
 export function h(tag, props, ...kids) {
   const e = document.createElement(tag); for (const k in props) { const v = props[k]; if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e[k] = v; else if (k.startsWith('--')) e.style.setProperty(k, v); else if (k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else e.setAttribute(k, v === true ? '' : v); } add(e, kids); return e;
@@ -15,8 +17,10 @@ export const btn = (text, onclick, cls = '', more = {}) => h('button', { type: '
 export const tint = t => { const d = deep(t); return { '--k': d, '--i': ink(d) }; };
 export const logo = (t, px) => badge(t, px);
 export const full = p => `${p.first} ${p.name}`, short = p => `${p.first[0]}. ${p.name}`;
-export const f1 = v => v.toFixed(1), pc = v => (v * 100).toFixed(1), signed = v => (v > 0 ? '+' : '') + v;
-export const plus = v => (v > .049 ? '+' : '') + v.toFixed(1).replace('-0.0', '0.0'); // the same with one decimal, always
+export const f1 = v => num(v, 1), pc = v => num(v * 100, 1), signed = v => (v > 0 ? '+' : '') + v;
+export const plus = v => (v > .049 ? '+' : '') + num(+v.toFixed(1) || 0, 1); // the same with one decimal, always
+export const rank = n => tr('{nth}##place', { nth: nth(n), n }), of = (n, all) => tr('{n} of {all}', { n, all }); // 3rd, and 3 of 30
+export const score = v => tr('{word} ({n} of 100)', v); // a word for how good something is, and the number behind it
 export const tier = v => v >= 87 ? 'q5' : v >= 82 ? 'q4' : v >= 77 ? 'q3' : v >= 72 ? 'q2' : 'q1';
 export const ovr = v => h('b', { class: 'ovr ' + tier(v) }, String(v));
 export const section = (title, ...kids) => h('section', { class: 'box' }, title && h('h3', null, title), ...kids);
@@ -40,9 +44,9 @@ export function portrait(app, p, team, px) {
   const e = h('span', { class: 'face', style: `width:${px}px;height:${px}px`, 'aria-hidden': 'true', ...tint(team) }, h('em', { style: `font-size:${px * .42}px` }, p.num)), put = url => { e.replaceChildren(h('img', { src: url, alt: '' })); }; put.wanted = () => e.isConnected; const had = app.portraits.get(p, team, put); if (had) put(had); return e;
 }
 // what is wrong with a man, in a word
-export const hurt = p => p.inj && tag(p.inj.dtd ? p.inj.play ? 'Playing hurt' : 'Day to day' : `Out ${p.inj.days > 13 ? Math.round(p.inj.days / 7) + ' wk' : Math.ceil(p.inj.days) + ' d'}`, p.inj.days > DTD ? 'bad' : 'warn');
-export const place = p => POS[p.pos];
+export const hurt = p => p.inj && tag(p.inj.dtd ? p.inj.play ? tr('Playing hurt') : tr('Day to day') : p.inj.days > 13 ? tr('Out {n} wk', { n: Math.round(p.inj.days / 7) }) : tr('Out {n} d', { n: Math.ceil(p.inj.days) }), p.inj.days > DTD ? 'bad' : 'warn');
+export const place = p => tr(POS[p.pos]);
 export const salary = v => v ? money(v) : '-';
 export const potential = (L, p) => L.people.age(p) < 26 ? grade(p.pot) : '-';
-export const moodWord = v => v >= 75 ? 'Very happy' : v >= 58 ? 'Content' : v >= 42 ? 'Unsettled' : v >= 25 ? 'Unhappy' : 'Wants out';
+export const moodWord = v => v >= 75 ? tr('Very happy') : v >= 58 ? tr('Content') : v >= 42 ? tr('Unsettled') : v >= 25 ? tr('Unhappy') : tr('Wants out');
 export const moodKind = v => v >= 58 ? 'good' : v >= 42 ? '' : v >= 25 ? 'warn' : 'bad';

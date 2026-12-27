@@ -3,7 +3,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DTD } from '../../src/league/medical.js';
 import { league, sum, user } from './helpers.js';
-const injury = (days, more = {}) => ({ name: 'Sore knee', days, cost: 0, ...more }), news = (L, kind) => L.s.news.filter(n => n.kind === kind).map(n => n.text);
+import { told } from '../../src/i18n.js';
+const injury = (days, more = {}) => ({ name: 'Sore knee', days, cost: 0, ...more }), news = (L, kind) => L.s.news.filter(n => n.kind === kind).map(n => told(n.text));
 // a league and one healthy man of the user's club, or of another
 const start = (mine = true) => { const L = league(4), M = L.medical, t = mine ? user(L) : (user(L) + 1) % 30, p = L.roster(t)[3]; Object.assign(p, { inj: null, tir: 0 }); L.s.news.length = 0; return { L, M, p }; };
 

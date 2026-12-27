@@ -2,7 +2,7 @@
 
 Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
 
-**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, and the ways to the controls and the volumes. The line under Play says how the next game would be played. Most of it is on the pause screen too.
+**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, the ways to the controls and the volumes, and the language. The line under Play says how the next game would be played. Most of it is on the pause screen too.
 
 **Ultra graphics**, in the options and on the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
 
@@ -10,13 +10,15 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 
 **Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. When the ball is well behind him it backs away a little so that you can see it. It doesn't sway or lean if your system asks for reduced motion.
 
-**Volumes**, in the options, and **Sound**, on the pause screen, have a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. The practice gym has no crowd.
+**Language**, in the options, is English or French. The game starts in your browser's language if it has it. Changing it loads the page again, so it is only in the options on the main menu. **Metric units**, next to it, shows heights, weights and distances in meters and kilos in either language, and is on to begin with in French.
+
+**Volumes**, in the options, and **Sound**, on the pause screen, have a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. Nobody watches practice. On the outdoor courts you hear the street, the city at night or the waves, and the crowd's volume sets those too.
 
 **Replays** show dunks, winning shots and shots at the horn, and also baskets that came from a block, a steal or a move that left a defender standing, with that play first. A block gets one of its own if the whistle goes right after it. They never cut into live play. Press any button to go on, or switch them off under **Intros, replays**. There are none if your system asks for reduced motion.
 
 **Gamepad vibration** is on to begin with, in browsers and on gamepads that have it. You feel what your own player does and what is done to him: dunks, blocks, steals, hard contact, dives, a perfect release, and the horn. Switch it off in the options or on the pause screen.
 
-**Controls**, in the options and on the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
+**Controls**, in the options and on the pause screen, lists every move for a keyboard, a gamepad or a touch screen. To begin with, the buttons are:
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -29,6 +31,8 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 | Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
+
+**Change buttons**, on the Controls page, puts any of these on another key or gamepad button. Each can have two. Choose a place in the list, then press what you want there; if it was for something else, the two trade places. Delete or Backspace empties a place, as long as there is something in the other one. Esc always pauses, Ctrl, Alt and the F keys belong to the browser, and the sticks and the buttons in the menus stay as they are. Your browser remembers the changes, the keyboard's and the gamepad's apart, and **Reset buttons** takes them back for the one you are looking at.
 
 In the menus and in league mode, Tab and Shift with Tab move from one control to the next, Enter or Space chooses, and Esc goes back. On a gamepad, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
 
@@ -142,6 +146,8 @@ They work for the player you control too. **Leanings** are what a player likes t
 
 **Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
 
+**Practice**, on the main menu, is one player with a ball and no clock. Choose where first: the practice gym, the team's training facility, a school gym, a park court, a rooftop at night or a court on the beach. The game remembers your choice. The gym and the facility have your club's colors on the floor. Every court has the same lines, rims and backboards, so the ball plays the same everywhere. **Change court**, on the pause screen, moves you to another court and keeps your count of makes and misses.
+
 ## Editing teams and players
 
 Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
@@ -150,7 +156,7 @@ Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
 - **The league**: its name, its conferences and divisions, and which teams play in them.
 
 - **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.
-- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
+- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair, tattoos and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
 - **New players**: **Create a player** makes one up for you to change.
 - **Import and export**: a league file holds teams, players and logos, one team or all thirty. You see what a file would change before it does. [league-files.md](league-files.md) describes the format, so you can make your own.
 - **Taking it back**: undo the edits to one team or player, delete somebody you created, or reset the teams, the rosters or both.

@@ -2,7 +2,9 @@
 import { $ } from '../dom.js';
 import { MatchPanel } from './matchpanel.js';
 import { PlayPanel, nextPlay } from './playpanel.js';
-const PACE = [['slow', 'Slow down'], ['', 'Our style'], ['push', 'Push it']], GUARD = [['', 'Our style'], ['press', 'Pressure'], ['paint', 'Protect the paint'], ['zone', '2-3 zone'], ['star', '']], SCREEN = [['', 'Our style'], ['drop', 'Drop back'], ['switch', 'Switch'], ['hedge', 'Hedge']];
+import { english, tr } from '../i18n.js';
+const PACE = [['slow', english('Slow down')], ['', english('Our style')], ['push', english('Push it')]], GUARD = [['', english('Our style')], ['press', english('Pressure')], ['paint', english('Protect the paint')], ['zone', english('2-3 zone')], ['star', '']], SCREEN = [['', english('Our style')], ['drop', english('Drop back')], ['switch', english('Switch##defense')], ['hedge', english('Hedge')]];
+const words = list => list.map(([v, text]) => [v, tr(text)]);
 export class CoachPanel {
   constructor(app) {
     this.app = app; this.called = false; // called: a timeout was just called, so Done goes back to the floor
@@ -14,8 +16,8 @@ export class CoachPanel {
   close() { const { match } = this.app; if (this.called) match.resume(); else match.show('pausep'); }
   choices(id, list, now, pick) { $(id).replaceChildren(...list.map(([v, text]) => { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', v === now); b.onclick = () => { pick(v); this.draw(); }; return b; })); }
   draw() {
-    const { G } = this.app, C = G.coaching, c = C.calls[0], n = C.left[0], why = C.refusal(0), all = G.p.slice(5), foe = all.find(p => p.key === c.on) || C.star(1), on = C.now === 0; $('chH').textContent = on ? 'Timeout' : 'Coaching';
-    $('chT').hidden = on; $('chT').disabled = !!why; $('chT').textContent = `Call a timeout (${n} left)`; $('chN').textContent = on ? `${n} left after this one.` : why && n ? `${why}.` : '';
-    this.choices('chP', PACE, c.pace, pace => C.call(0, { pace })); this.choices('chD', GUARD.map(([v, text]) => [v, text || `Double ${foe.name}`]), c.guard, guard => C.call(0, { guard })); this.choices('chK', SCREEN, G.matchups.screen[0], v => { G.matchups.screen[0] = v; }); $('chF').textContent = nextPlay(c, C.named(0));
+    const { G } = this.app, C = G.coaching, c = C.calls[0], n = C.left[0], why = C.refusal(0), all = G.p.slice(5), foe = all.find(p => p.key === c.on) || C.star(1), on = C.now === 0; $('chH').textContent = on ? tr('Timeout') : tr('Coaching');
+    $('chT').hidden = on; $('chT').disabled = !!why; $('chT').textContent = tr('Call a timeout ({n} left)', { n }); $('chN').textContent = on ? tr('{n} left after this one.', { n }) : why && n ? `${why}.` : '';
+    this.choices('chP', words(PACE), c.pace, pace => C.call(0, { pace })); this.choices('chD', GUARD.map(([v, text]) => [v, tr(text) || tr('Double {name}', { name: foe.name })]), c.guard, guard => C.call(0, { guard })); this.choices('chK', words(SCREEN), G.matchups.screen[0], v => { G.matchups.screen[0] = v; }); $('chF').textContent = nextPlay(c, C.named(0));
   }
 }

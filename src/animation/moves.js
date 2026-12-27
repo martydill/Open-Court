@@ -14,6 +14,7 @@
 // single motion (0 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
 // a forward or a center. change: near metres to a defender, speed, han his rating, sprint,
 // toward how far he is pushing to the side the ball is on already (-1 to 1), still 1 if he isn't pushing anywhere. pause: near, han.
+import { tr } from '../i18n.js';
 const far = d => d > 4.2 ? .08 : d > 2.6 ? .30 : .44;
 // A plain jump shot. rel the release, land and end; air is take-off, landing and the height of the jump in the clip.
 // two and one run the arms' clock against the legs' for a two-motion and a one-motion shot
@@ -27,7 +28,7 @@ export const MOVES = {
   // How this one and the five after the hook look is drawn in jumpers.js; what they do is here, with the same fields as the fadeaway
   onefoot: {
     ...SHOT, end: 1.30, when: { d: [1.9, 6.4], mid: 78 }, ask: c => c.post && c.back > .5, odds: c => c.post ? .9 : c.con > .3 ? (c.con - .2) * 1.8 * (1 + .7 * (c.fond || 0)) : 0,
-    drift: [1.35, .28, 1.0], guard: .76, block: .50, aim: .89, say: n => `Off one leg, ${n}`
+    drift: [1.35, .28, 1.0], guard: .76, block: .50, aim: .89, say: n => tr('Off one leg, {name}', { name: n })
   },
   // Falling away from the hoop: the captured shot from the waist up, with the drift, the lean and the legs drawn on.
   // drift: [metres a second, seconds from and to]. lean: [time, radians forward]. legs: [time, thigh and knee on the shooting side, then the
@@ -35,18 +36,18 @@ export const MOVES = {
   fade: {
     ...SHOT, end: 1.30, when: { d: [1.9, 6.8], mid: 68 }, ask: c => c.back > .5, odds: c => (c.con > .3 ? (c.con - .15) * 1.6 : c.back > .4 ? .45 : .04) * (c.mid - 50) / 30 * (1 + .7 * (c.fond || 0)),
     drift: [1.55, .30, 1.0], lean: [[0, 0], [.20, .06], [.44, -.34], [.70, -.36], [.98, -.06], [1.2, 0]], legs: [[.36, 0, 0, 0, 0], [.60, .52, .66, .16, .14], [.76, .42, .50, .18, .16], [.94, .08, .10, .02, .06], [1.1, 0, 0, 0, 0]],
-    guard: .80, block: .55, aim: .90, say: n => `Fadeaway by ${n}`
+    guard: .80, block: .55, aim: .90, say: n => tr('Fadeaway by {name}', { name: n })
   },
   // Out of the post, side on to the hoop and over his head with one hand. touch: it is his finishing that counts, not his jump shot
   hook: {
     slot: 'jumper', clip: 'shot', rel: .636, land: .97, end: 1.24, air: [.40, .97, .34], when: { post: 1, d: [1.2, 4.6] }, ask: c => c.back < .5, odds: c => c.d < 3.8 ? 4 : 1.4,
     lean: [[0, .10], [.30, .06], [.55, -.04], [1.0, 0]], legs: [[.34, 0, 0, 0, 0], [.56, .85, 1.25, .02, .06], [.72, .70, 1.0, .02, .06], [.94, .08, .12, 0, 0], [1.1, 0, 0, 0, 0]],
-    touch: true, guard: .50, block: .40, say: n => `Hook shot by ${n}`
+    touch: true, guard: .50, block: .40, say: n => tr('Hook shot by {name}', { name: n })
   },
-  leaner: { ...SHOT, end: 1.26, when: { d: [1.9, 5.8], con: .25, run: -.5, post: [0, 0] }, ask: c => c.back < -.5, odds: c => (c.con - .1) * 2 + (c.run > 1 ? 1 : 0), drift: [-.85, .32, .95], guard: .84, block: .85, aim: .93, say: n => `${n} leans in and scores` },
-  pullup: { ...SHOT, when: { run: 1.9, post: [0, 0] }, ask: c => c.run > 1.9 && c.run > c.cross, odds: 5, say: n => `Pull-up jumper by ${n}`, three: n => `Pull-up three, ${n}` },
+  leaner: { ...SHOT, end: 1.26, when: { d: [1.9, 5.8], con: .25, run: -.5, post: [0, 0] }, ask: c => c.back < -.5, odds: c => (c.con - .1) * 2 + (c.run > 1 ? 1 : 0), drift: [-.85, .32, .95], guard: .84, block: .85, aim: .93, say: n => tr('{name} leans in and scores', { name: n }) },
+  pullup: { ...SHOT, when: { run: 1.9, post: [0, 0] }, ask: c => c.run > 1.9 && c.run > c.cross, odds: 5, say: n => tr('Pull-up jumper by {name}', { name: n }), three: n => tr('Pull-up three, {name}', { name: n }) },
   drift: { ...SHOT, end: 1.26, when: { cross: 2.1, post: [0, 0] }, ask: c => c.cross > 2.1, odds: 3 },
-  over: { ...SHOT, when: { con: .35, post: [0, 0] }, ask: c => c.con > .5, odds: c => (c.con - .2) * 4, guard: .90, block: .75, aim: .96, say: n => `${n}, over the defender` },
+  over: { ...SHOT, when: { con: .35, post: [0, 0] }, ask: c => c.con > .5, odds: c => (c.con - .2) * 4, guard: .90, block: .75, aim: .96, say: n => tr('{name}, over the defender', { name: n }) },
   quick: { ...SHOT, when: { d: 6.3, con: [0, .35], run: [-.8, .8], cross: [0, .8], spot: 1 }, ask: c => c.one > .5, odds: c => c.one * 2.4 },
   // --------------------------------------------------------------- on the way to the basket
   // start is how far into the clip he picks it up from d metres out. guard: how much of the contest counts. block: how easily it is
@@ -54,18 +55,18 @@ export const MOVES = {
   layup: { slot: 'finish', clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : d > 2.6 ? .30 : .52, guard: .85, odds: 2.4 },
   // The rest of this slot use the captured run-up and take-off, with everything above the hips and the legs in the air drawn: see layups.js.
   // aim: what it costs in accuracy, against a plain layup
-  roll: { slot: 'finish', clip: 'layup', rel: .97, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .82, block: .95, when: { d: [1.9, 6], speed: 1.7, fin: 55 }, odds: c => c.con < .35 ? 2.2 : .8, say: n => `Finger roll by ${n}` },
-  stretch: { slot: 'finish', clip: 'layup', rel: .99, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .80, block: .85, aim: .99, when: { d: [2.5, 6], speed: 2.6, jmp: 55 }, odds: c => (c.jmp - 40) / 22, say: n => `${n} stretches out and lays it in` },
-  scoop: { slot: 'finish', clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .70, block: .65, aim: .96, when: { d: [1.9, 5.4], speed: 1.7, con: .22, fin: 60 }, odds: c => 1 + 3 * c.con, say: n => `${n} scoops it in` },
-  reverse: { slot: 'finish', clip: 'layup', rel: 1.05, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .70, block: .60, aim: .96, when: { d: [1.7, 4.8], speed: 1.7, side: [.8, 1.75], fin: 60 }, odds: c => c.side > 1.1 ? 6 : 3, say: n => `Reverse layup by ${n}` },
-  clutch: { slot: 'finish', clip: 'layup', rel: 1.10, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .62, block: .60, aim: .93, when: { d: [2.3, 5.4], speed: 2, con: .32, fin: 68, jmp: 62 }, odds: c => 4 * c.con, say: n => `${n} hangs, and gets it to go` },
-  power: { slot: 'finish', clip: 'shot', rel: .66, land: .965, end: 1.2, air: [.40, .97, .34], rate: 1.12, start: () => .04, guard: .78, block: 1, when: { d: [0, 2.1], speed: [-9, 2.4] }, odds: c => c.big ? 6 : 2.4, say: n => `${n} goes up strong` },
-  euro: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : .20, guard: .58, when: { d: [1.7, 5.4] }, say: n => `Euro step by ${n}` },
-  float: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: () => .42, guard: .30, block: .4, knee: .55, when: { d: [2.5, 5.6] }, say: n => `Floater by ${n}` },
+  roll: { slot: 'finish', clip: 'layup', rel: .97, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .82, block: .95, when: { d: [1.9, 6], speed: 1.7, fin: 55 }, odds: c => c.con < .35 ? 2.2 : .8, say: n => tr('Finger roll by {name}', { name: n }) },
+  stretch: { slot: 'finish', clip: 'layup', rel: .99, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .80, block: .85, aim: .99, when: { d: [2.5, 6], speed: 2.6, jmp: 55 }, odds: c => (c.jmp - 40) / 22, say: n => tr('{name} stretches out and lays it in', { name: n }) },
+  scoop: { slot: 'finish', clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .70, block: .65, aim: .96, when: { d: [1.9, 5.4], speed: 1.7, con: .22, fin: 60 }, odds: c => 1 + 3 * c.con, say: n => tr('{name} scoops it in', { name: n }) },
+  reverse: { slot: 'finish', clip: 'layup', rel: 1.05, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .70, block: .60, aim: .96, when: { d: [1.7, 4.8], speed: 1.7, side: [.8, 1.75], fin: 60 }, odds: c => c.side > 1.1 ? 6 : 3, say: n => tr('Reverse layup by {name}', { name: n }) },
+  clutch: { slot: 'finish', clip: 'layup', rel: 1.10, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: far, guard: .62, block: .60, aim: .93, when: { d: [2.3, 5.4], speed: 2, con: .32, fin: 68, jmp: 62 }, odds: c => 4 * c.con, say: n => tr('{name} hangs, and gets it to go', { name: n }) },
+  power: { slot: 'finish', clip: 'shot', rel: .66, land: .965, end: 1.2, air: [.40, .97, .34], rate: 1.12, start: () => .04, guard: .78, block: 1, when: { d: [0, 2.1], speed: [-9, 2.4] }, odds: c => c.big ? 6 : 2.4, say: n => tr('{name} goes up strong', { name: n }) },
+  euro: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: d => d > 4.2 ? .08 : .20, guard: .58, when: { d: [1.7, 5.4] }, say: n => tr('Euro step by {name}', { name: n }) },
+  float: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: () => .42, guard: .30, block: .4, knee: .55, when: { d: [2.5, 5.6] }, say: n => tr('Floater by {name}', { name: n }) },
   // past a man who jumped at a fake in the post
-  under: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: () => .40, guard: .60, block: .7, say: n => `Up and under by ${n}` },
+  under: { clip: 'layup', rel: .95, land: 1.36, end: 1.5, air: [.66, 1.36, .62], rate: 1.12, start: () => .40, guard: .60, block: .7, say: n => tr('Up and under by {name}', { name: n }) },
   // a miss tapped back in, see game/putbacks.js
-  tip: { say: n => `${n} tips it in` },
+  tip: { say: n => tr('{name} tips it in', { name: n }) },
   block: { clip: 'block', air: [.21, .73, .40] },
   // --------------------------------------------------------------- off the dribble
   // cost: energy. bite: how near a defender has to be, how likely he is to fall for it, and the least and most seconds it holds him.
@@ -80,7 +81,7 @@ export const MOVES = {
   push: { slot: 'change', d: .90, cost: .06, bite: [2.1, .52, .32, .68], steal: [1, .14], kick: 2.4, late: .46, busy: [.22, .80], when: { han: 80, speed: 1.4, near: [0, 2.8], toward: [-1, .35] }, ask: c => c.sprint && c.toward < -.35, odds: c => 1.6 * (c.han - 65) / 30 },
   behind: { slot: 'change', clip: 'behind', d: .70, cost: .05, bite: [1.9, .42, .30, .62], steal: [.6, 0], kick: 1.7, busy: [.08, .74], when: { han: 70, speed: .8 }, ask: c => c.sprint, odds: c => (c.near < 2.2 ? 2 : .8) * (c.han - 55) / 30 },
   switch: { d: .52, steal: [1, .16] },
-  stepback: { d: .36, cost: .06, bite: [2.0, .62, .26, .58], steal: [.5, 0], say: n => `Stepback by ${n}`, three: n => `Stepback three, ${n}` },
+  stepback: { d: .36, cost: .06, bite: [2.0, .62, .26, .58], steal: [.5, 0], say: n => tr('Stepback by {name}', { name: n }), three: n => tr('Stepback three, {name}', { name: n }) },
   spin: { d: .56, cost: .07, bite: [1.7, .50, .24, .52], steal: [.55, 0] },
   // half a turn past the man on his back, see game/post.js
   drop: { d: .46, cost: .06, bite: [1.6, .56, .35, .65], steal: [.6, 0], kick: 3.1 },

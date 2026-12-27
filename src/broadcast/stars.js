@@ -1,9 +1,10 @@
 // Who is having the best game, and how the graphics put it. Works on box-score lines.
+import { tr } from '../i18n.js';
 export const worth = q => q.pts + q.reb * .8 + q.ast + q.stl * 1.4 + q.blk * 1.4;
-export const statLine = q => [`${q.pts} points`, q.reb && `${q.reb} rebound${q.reb > 1 ? 's' : ''}`, q.ast && `${q.ast} assist${q.ast > 1 ? 's' : ''}`].filter(Boolean).slice(0, 3).join(', ');
+export const statLine = q => [tr('{n} points', { n: q.pts }), q.reb && tr({ one: '{n} rebound', other: '{n} rebounds' }, { n: q.reb }), q.ast && tr({ one: '{n} assist', other: '{n} assists' }, { n: q.ast })].filter(Boolean).slice(0, 3).join(', ');
 // what the bar says in a replay: how many he has of whatever he just did, or else his line
-const FEATS = { block: ['blk', 'block'], steal: ['stl', 'steal'] };
-export function feat(kind, q) { const f = FEATS[kind]; if (!f) return kind === 'ankle' ? 'Leaves his man behind' : statLine(q); const n = q[f[0]]; return `${n} ${f[1]}${n === 1 ? '' : 's'}`; }
+const FEATS = { block: q => tr({ one: '{n} block', other: '{n} blocks' }, { n: q.blk }), steal: q => tr({ one: '{n} steal', other: '{n} steals' }, { n: q.stl }) };
+export function feat(kind, q) { const f = FEATS[kind]; if (!f) return kind === 'ankle' ? tr('Leaves his man behind') : statLine(q); return f(q); }
 // the best man on the winning side: team, his line, and the player if he is on the floor
 export function playerOfTheGame(G) { const team = G.score[0] > G.score[1] ? 0 : 1, line = Object.values(G.bench.box).filter(q => G.T[team].roster.includes(q.pl)).sort((a, b) => worth(b) - worth(a))[0]; return { team, line, p: line && G.p.find(p => p.pl === line.pl && !p.off) }; }
 // the best of the ten on the floor: [line, player]

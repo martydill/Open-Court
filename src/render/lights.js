@@ -4,6 +4,7 @@ import { lin } from '../game/league.js';
 const WIDE = 9.5; // metres from the middle to the edge of the area with shadows
 const SOFT = .035; // metres a shadow's edge spreads for each metre between a thing and its shadow
 const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.userData.o = new THREE.Vector3(x, y, z); return l; };
+const HALL = { key: [null, 5.3, 5, 14, -3.7], back: [null, 6.2, -5, 13.6, 3.7], fill: [0xeaf2ff, 1.3, -5, 9, -10] }; // the arena's lamps: colour, or none where it is the club's, power and where they shine from
 export class Lights {
   constructor(scene, phone) {
     this.key = lamp(0xfff1e0, 4.6, 5, 14, -3.7); this.back = lamp(0xdcebff, 5.2, -5, 13.6, 3.7); this.fill = lamp(0xeaf2ff, 1.7, -5, 9, -10); this.all = [this.key, this.back, this.fill]; this.odd = 0; this.fine = false; // fine: shadows for a close-up. odd: which lamp's shadows are drawn when they take turns
@@ -13,7 +14,8 @@ export class Lights {
   // take on the home club's arena light
   tint(hex) { const c = lin(hex), k = 1 / Math.max(...c); this.keyC.setRGB(...c.map(x => (x * k) ** .8)); this.backC.set(0xdcebff).lerp(this.keyC, .35); }
   colour() { this.key.color.copy(this.keyC); this.back.color.copy(this.backC); }
-  setUp(gym) { this.key.intensity = gym ? 3.3 : 5.3; this.back.intensity = gym ? 2.9 : 6.2; this.fill.intensity = gym ? 1.1 : 1.3; if (gym) { this.key.color.set(0xfff4e2); this.back.color.set(0xdcebff); } else this.colour(); }
+  // place: somewhere to practice, from venue/practice/places.js, or nothing for the arena
+  setUp(place) { this.colour(); for (const n of ['key', 'back', 'fill']) { const l = this[n], [color, power, ...from] = (place || HALL)[n], o = from.length ? from : HALL[n].slice(2); if (color != null) l.color.set(color); l.intensity = power; l.userData.o.set(...o); } }
   // the colour of the light along a player's edges
   rim(k) { const { r, g, b } = this.backC; return [r, g, b].map(x => x * k); }
   // shadows are only drawn near what the camera looks at

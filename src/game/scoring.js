@@ -1,6 +1,7 @@
 // What happens when the ball goes through.
 import { DUNKS } from '../animation/dunks.js';
 import { MOVES } from '../animation/moves.js';
+import { tr } from '../i18n.js';
 export class Scoring {
   constructor(G) { this.G = G; }
   // sg: which hoop, 1 or -1
@@ -17,7 +18,7 @@ export class Scoring {
     G.emit('score', { team: t, pts: s.pts, by: p.id, dunk: s.dunk, d: s.d, clean: G.t - b.rimT > .5, assist: helped ? l.from.id : null, given, beat: G.toGo <= 0 }); G.say(this.call(s, p.name), 'big'); if (s.dunk && p.act) { b.vx += p.act.ux * 2.4 + (G.rnd() - .5) * 3; b.vz += p.act.uz * 2.4; } this.react(s, p);
   }
   // what the announcer says
-  call(s, name) { const m = MOVES[s.kind] || {}; if (s.dunk) return DUNKS[s.style].say(name, s.from && s.from.name); if (s.pts === 3) return m.three ? m.three(name) : `${name} for three`; return m.say ? m.say(name) : `${name} scores`; }
+  call(s, name) { const m = MOVES[s.kind] || {}; if (s.dunk) return DUNKS[s.style].say(name, s.from && s.from.name); if (s.pts === 3) return m.three ? m.three(name) : tr('{name} for three', { name }); return m.say ? m.say(name) : tr('{name} scores', { name }); }
   // the scorer celebrates, his teammates clap, his man hangs his head
   react(s, p) {
     const G = this.G, X = G.acting, R = () => X.r(), df = G.guard(p); if (s.dunk || s.pts === 3 || R() < .4) X.react(p, X.pick(s.dunk ? [['pump', 3], ['arms', 2]] : [['clap', 2], ['pump', 2], ['arms', 1]], p.A.last), s.dunk ? .5 : .25, 1.7 + R() * .8);

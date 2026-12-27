@@ -1,7 +1,7 @@
 // Getting round the menus with a gamepad. It works with whatever is on the page: the stick moves to the nearest control in that direction, so a new screen needs nothing
 // but data-back on the button that leaves it, data-tabs on a row of tabs, data-look on a screen that uses the right stick for something else, and data-start on the safe answer to a question about something that can't be undone. While a game is on, input.js reads the gamepad instead.
 import { $ } from '../dom.js';
-import { MENU, gamepad } from './bindings.js';
+import { MENU, PAD, gamepad } from './bindings.js';
 const WAIT = .36, AGAIN = .10, SETTLE = .3; // seconds a direction is held before it repeats, between repeats, and before a new screen takes a press
 export const CONTROLS = 'button,select,input,summary,a[href]', AXIS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // Which of these boxes is next in a direction: the index, or -1. To the left and right, anything in the same row comes first; up and down, a box straight ahead beats a nearer one off to the side
@@ -24,10 +24,10 @@ export class PadMenu {
   step(dt) {
     const g = gamepad(), { app, was } = this; if (!g) { was.clear(); return; } const now = new Set([...g.buttons.keys()].filter(i => g.buttons[i].value > .4)), fresh = [...now].filter(i => !was.has(i)), pressed = n => MENU[n].some(i => fresh.includes(i)); this.was = now;
     if (app.mode === 'play' && !app.replay.now) { this.at = null; if (fresh.length) this.use(); return; } app.input.hold(now); if (app.mode === 'intro' || app.replay.now) { if (fresh.length) { this.use(); app.skip(); } return; }
-    const root = this.root(), [x, y, rx, ry] = [0, 1, 2, 3].map(i => g.axes[i] || 0), dir = this.heading(now, x, y); if (root !== this.at) this.enter(root); if (!root) { this.dir = dir; return; } this.quiet -= dt;
+    const root = this.root(), [x, y, rx, ry] = [0, 1, 2, 3].map(i => g.axes[i] || 0), dir = this.heading(now, x, y); if (app.capture) { this.dir = dir; if (fresh.length) { this.use(); app.capture.button(fresh[0]); } return; } if (root !== this.at) this.enter(root); if (!root) { this.dir = dir; return; } this.quiet -= dt;
     const shown = this.on || !!document.activeElement?.matches(':focus-visible'), turned = dir !== this.dir; if (fresh.length || dir || Math.hypot(rx, ry) > .25) this.use(); if (!this.on) return; const f = this.keep(root);
     this.dir = dir; if (turned) this.next = WAIT; else this.next -= dt; if (dir && (turned || this.next <= 0)) { if (!turned) this.next = AGAIN; if (shown) this.move(root, f, dir); } this.scroll(root, f, rx, ry, dt);
-    if (pressed('choose')) { if (shown && f && this.quiet <= 0) this.choose(f); } else if (pressed('back')) this.back(root); else if (pressed('before')) this.tab(root, -1); else if (pressed('after')) this.tab(root, 1); else if (pressed('main')) this.main(root);
+    if (pressed('choose')) { if (shown && f && this.quiet <= 0) this.choose(f); } else if (pressed('back')) this.back(root); else if (pressed('before')) this.tab(root, -1); else if (pressed('after')) this.tab(root, 1); else if (pressed('main') || PAD.pause.some(i => fresh.includes(i))) this.main(root);
   }
   heading(now, x, y) { for (const n in AXIS) if (MENU[n].some(i => now.has(i))) return n; if (Math.max(Math.abs(x), Math.abs(y)) < .5) return null; return Math.abs(x) > Math.abs(y) ? x > 0 ? 'right' : 'left' : y > 0 ? 'down' : 'up'; }
   // --------------------------------------------------------------- the screen, and where he is on it
