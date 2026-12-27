@@ -7,7 +7,7 @@ import { curve } from '../animation/dunks.js';
 import { CONTESTS, SWAT, HANDS_UP, chooseContest, chooseHandsUp } from '../animation/contests.js';
 import { BOARDS, DOWN, WAITING, chooseBoard } from '../animation/boards.js';
 import { REACHES, LANE, chooseReach } from '../animation/steals.js';
-const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, sign = i => i ? -1 : 1; // REACH: from the shoulder to the wrist, with the elbow a little bent; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by
+const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, sign = i => i ? -1 : 1; // REACH: from the shoulder to the wrist, with the elbow a little bent; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
 const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, flat = (v, n) => { const d = dot(v, n); return unit(v.map((q, k) => q - n[k] * d)); }, blend = (a, b, k) => a.map((v, j) => mix(v, b[j], k)), key = (K, t) => [1, 2, 3].map(i => curve(K, t, i));
 const raise = u => { const k = sm(-.15, .25, u); return [mix(.55, .45, k), mix(-.65, -.15, k), mix(-.40, .40, k)]; }; // where the elbow points with the hand u above the shoulders: down and back, and out in front once it is up
 export class Arms {
@@ -44,12 +44,12 @@ export class Arms {
   // a hand on somebody's shot: the arm goes on through it
   hit(p, b) { if (p.act) p.act.hit = { t: p.act.t, at: [b.x, b.y, b.z] }; }
   inTheAir(f, { D, s, t }) {
-    const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, to = s.board && free ? 1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2])) : 0, exact = to > 0 && Math.abs(to - (a.near || 0)) < .4; if (a) a.near = to; // exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose
+    const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, goal = s.board && free ? 1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2])) : 0, was = a && a.near, by = was ? Math.max(0, t - was.t) : 1, to = was ? clamp(goal, was.k - by * LET, was.k + by * RISE) : goal, exact = goal > 0 && Math.abs(goal - (was ? was.k : 0)) < .4; if (a) a.near = { k: to, t }; // exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose. to: once somebody else has it, or it has gone by, they come away from it, but not at once
     for (const i of BOTH) {
       const g = sign(i), on = i === near; if (!on && !D.two) { this.arm(f, i, key(D.off, t), [.55, -.60, -.30], k, 34); continue; } const K = key(!on && D.far || D.arm, t), n0 = unit(dv(g * D.palm[0], D.palm[1], D.palm[2])); let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k;
       if (to) { const v = this.along(p, i, [b.x, b.y, b.z], n0); q = blend(q, [b.x, b.y, b.z].map((x, j) => x - n0[j] * GRIP[0] - v[j] * GRIP[1]), to); w = 1; }
       else if (a && a.hit && on) { const u = t - a.hit.t, [z, l, y, d] = [1, 2, 3, 4].map(j => curve(SWAT, u, j)); if (u < .38) { const at = a.hit.at.map((x, j) => x - n0[j] * .12), go = W(m[0] + g * l * S, m[1] + y * S, m[2] + d * S); q = blend(q, blend(at, go, sm(0, .10, u)), z); } }
-      q = this.within(p, i, q, mix(REACH, FULL + .08, to)); H[i] = { p: q, f: this.along(p, i, q, n0), n: n0, w, pole: raise((q[1] - m[1]) / S), rate: 20 + 25 * to, exact, arc: t > .8, soft: 20 + 60 * to + (a && a.hit ? 40 * (1 - sm(.12, .34, t - a.hit.t)) : 0) }; F[i] = s.board ? 1 : .9;
+      q = this.within(p, i, q, mix(REACH, FULL + .08, to)); H[i] = { p: q, f: this.along(p, i, q, n0), n: n0, w, pole: raise((q[1] - m[1]) / S), rate: 20 + 25 * to, exact, quick: a && a.hit && on ? 45 : 0, arc: t > .8, soft: 20 + 60 * to + (a && a.hit ? 40 * (1 - sm(.12, .34, t - a.hit.t)) : 0) }; F[i] = s.board ? 1 : .9;
     }
   }
   // --------------------------------------------------------------- down with a rebound

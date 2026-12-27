@@ -46,7 +46,7 @@ export class Flight {
   // he lies on the floor with it, in front of him
   grounded(b, p) { const { scramble: S } = this.G, k = S.ground(p); if (!k) return; const [x, y, z] = S.lain(p); b.x = mix(b.x, x, k); b.y = mix(b.y, y, k); b.z = mix(b.z, z, k); }
   held(b, p, at) {
-    const a = p.act, A = p.A, B = A.bp, k = a && a.name === 'pass' ? sm(0, .11, a.t) : 0; if (k) { const q = this.G.throws.path(p, a, true); this.lead(p, this.G.throws.path(p, a).map((v, i) => (v - q[i]) * k)); at(mix(B[0], q[0], k), mix(B[1] * p.s, q[1], k), mix(B[2], q[2], k)); return; }
+    const a = p.act, A = p.A, B = A.bp, k = a && a.name === 'pass' ? sm(0, .11, a.t) : 0; if (k) { const q = this.G.throws.path(p, a, true); const l = mix(B[0], q[0], k), y = mix(B[1] * p.s, q[1], k), z = mix(B[2], q[2], k), out = B[1] * p.s > q[1] ? Math.max(0, .36 * p.s - z) * sm(1.30, 1.45, y / p.s) * (1 - sm(1.80, 2.05, y / p.s)) * (1 - sm(.12, .30, Math.abs(l))) : 0; /* from over his head it comes down in front of his face */ this.lead(p, this.G.throws.path(p, a).map((v, i) => (v - q[i]) * k + (i === 2 ? out : 0))); at(l, y, z); return; }
     const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), z = B[2] + Math.max(0, .32 - B[2]) * sm(1.25, 1.45, B[1]) * (1 - sm(1.75, 1.95, B[1])); /* on its way up over his head it passes in front of his face and shoulders */ b.x = p.x + (A.ox || 0) + c * B[0] + s * z; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * z; if (!a) { this.G.throws.bring(p, b, at); this.G.arms.bring(p, b, at); }
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
