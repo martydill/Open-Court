@@ -37,3 +37,19 @@ export function palm({ kind, t }, g) {
 }
 // Two men who both have hold of the ball: how each sinks, bends and swings his shoulders t seconds into it. low: it is on the floor, and he is down there after it
 export function tug(t, low, g) { const w = Math.sin(t * 13) * sm(.05, .3, t); return { sink: low ? .30 : .10, bow: low ? .88 : .06, lean: low ? .30 : -.03, twist: g * w * .16, bend: 0, turn: 0, shrug: .12, feet: low ? { wide: .58, stag: .22, fore: .06 } : { wide: .56, stag: g * .26, fore: 0 } }; }
+/* Knocked over backwards, or down on his backside: the same table the other way round, with everything tipped back. slide: how far he goes on the floor, in metres.
+   He sits up on his hands and looks at the referee, and gets to his feet if nothing stops play for longer */
+export const SEAT = .46, SITS = 1.70, STANDS = 2.60;
+export const FALLS = {
+  flat: {
+    name: 'Knocked over', slide: .85, body: [[0, 0, 0, 0, 0], [.12, -14, -6, 0, .10], [.28, -36, -14, .02, .30], [SEAT, -60, -22, 0, .42], [.64, -80, -16, 0, .42], [.90, -72, -22, 0, .40], [1.25, -48, -28, 0, .20], [SITS, -44, -26, 0, .10], [2.05, -14, -24, 0, .15], [2.32, 20, -16, 0, .10], [STANDS, 0, 0, 0, 0]],
+    legs: [[0, 0, .15, 0, .15], [.12, .35, .60, .15, .50], [.28, .95, 1.10, .70, 1.0], [SEAT, 1.20, .90, 1.05, .90], [.64, 1.30, .80, 1.05, 1.00], [.90, 1.05, 1.10, .80, .75], [1.25, 1.36, 1.22, 1.03, .56], [SITS, 1.42, 1.22, 1.09, .56], [2.05, 1.55, 1.80, 1.20, 1.90], [2.32, 1.55, 1.75, .85, 1.55], [STANDS, 0, 0, 0, 0]]
+  },
+  seat: {
+    name: 'Down on his backside', slide: .50, body: [[0, 0, 0, 0, 0], [.12, -10, -8, 0, .05], [.28, -28, -18, .01, .15], [SEAT, -46, -26, 0, .22], [.64, -54, -24, 0, .25], [.90, -46, -26, 0, .18], [1.25, -42, -26, 0, .10], [SITS, -42, -26, 0, .10], [2.05, -14, -24, 0, .15], [2.32, 20, -16, 0, .10], [STANDS, 0, 0, 0, 0]],
+    legs: [[0, .10, .40, 0, .30], [.12, .50, .90, .30, .80], [.28, 1.05, 1.40, .85, 1.35], [SEAT, 1.34, 1.12, 1.09, .63], [.64, 1.22, 1.12, .97, .63], [.90, 1.34, 1.12, 1.09, .63], [1.25, 1.42, 1.14, 1.16, .63], [SITS, 1.42, 1.14, 1.16, .63], [2.05, 1.55, 1.80, 1.20, 1.90], [2.32, 1.55, 1.75, .85, 1.55], [STANDS, 0, 0, 0, 0]]
+  }
+};
+export function fallen({ kind, t }, side = 1) { const { body: B, legs: K } = FALLS[kind], R = Math.PI / 180, L = [1, 2, 3, 4].map(i => curve(K, t, i)); return { tip: curve(B, t, 1) * R, arch: curve(B, t, 2) * R, air: Math.max(0, curve(B, t, 3)), nod: curve(B, t, 4), legs: side > 0 ? L : [L[2], L[3], L[0], L[1]] }; }
+// The hand on side g on the way down: out for balance, then on the floor beside and behind him, and off it again. As palm() above
+export function brace({ kind, t }, g) { const down = sm(.10, SEAT, t), flat = kind === 'flat' ? sm(.44, .62, t) * (1 - sm(.80, 1.20, t)) : 0; return { at: [g * (.48 - .16 * down + .22 * flat), 1.15 + (.045 + .078 * sm(.80, 1.10, t) + (kind === 'seat' ? .05 * (1 - sm(.80, 1.10, t)) : 0) - 1.15) * down, .28 - .60 * down + .30 * flat], w: sm(0, .12, t) * (1 - sm(1.80, 2.05, t)) }; }

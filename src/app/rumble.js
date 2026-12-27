@@ -5,7 +5,7 @@ const GAP = .22; // seconds between two knocks, so that a crowd under the basket
 // [the heavy motor, the light one, milliseconds]. me: he did it; hit: it was done to him
 const me = (e, i) => e.by === i, hit = (e, i) => e.on === i, FEEL = {
   dunk: (e, i) => me(e, i) && [1, .7, 260], hang: (e, i) => me(e, i) && [.25, .35, 200], block: (e, i) => me(e, i) ? [.8, .6, 170] : hit(e, i) && [.6, .4, 150], steal: (e, i) => me(e, i) && [.25, .7, 110], poke: (e, i) => me(e, i) && [.1, .5, 80], ankle: (e, i) => me(e, i) && [.1, .6, 150],
-  bump: (e, i) => e.men && e.men.includes(i) && e.v > 1.6 && [Math.min(.8, e.v / 6), .25, 110], charge: (e, i) => me(e, i) && [.8, .4, 200], dive: (e, i) => me(e, i) && [.6, .4, 160], grab: (e, i) => (me(e, i) || hit(e, i)) && [.35, .55, 140], buzzer: () => [.5, .3, 320]
+  bump: (e, i) => e.men && e.men.includes(i) && e.v > 1.6 && [Math.min(.8, e.v / 6), .25, 110], charge: (e, i) => me(e, i) && [.8, .4, 200], fall: (e, i) => me(e, i) && [.7, .4, 180], dive: (e, i) => me(e, i) && [.6, .4, 160], grab: (e, i) => (me(e, i) || hit(e, i)) && [.35, .55, 140], buzzer: () => [.5, .3, 320]
 };
 export class Rumble {
   constructor(app) { this.app = app; this.last = -1; } // last: when it last shook, by the program's clock

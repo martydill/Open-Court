@@ -7,7 +7,7 @@ export class Post {
   // seal: a teammate asking for the ball near the hoop { by, side, t, set }. trap: who has left his own man to help on the one posting up { h, by }
   constructor(G) { this.G = G; this.seal = null; this.trap = null; }
   // his weight, and what is left in his legs
-  push(p) { return this.G.contact.mass(p) * (1 - .18 * this.G.fatigue.tired(p)); }
+  push(p) { return this.G.contact.push(p); }
   // how much better off he is than the man on him, about -.5 to .5
   edge(p, e = this.G.guard(p)) { return (p.a.fin - e.a.def) / 100 + (this.push(p) - this.push(e)) * .7 + (p.role > 2 ? .10 : -.12); }
   // toward the hoop, and to the left of that

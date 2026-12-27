@@ -65,6 +65,16 @@ export function around(rig, U, F, W, h, l1, l2, near, firm, side) {
     if (most < .001) break; moved = true; joint(U, f, w, l1, l2, near);
   } return loosen(rig, U, f, w, side, moved) || moved ? [f, w] : null;
 }
+/* The same for another man, whom he leans on: his arm lies on that man and not in him. rig: the other man's, dx and dz: how far that man has moved since his rig last did, share: how much of the way out he goes.
+   Returns [elbow, wrist], or nothing if the arm is clear of him already */
+export function offHim(rig, dx, dz, share, U, F, W, h, l1, l2, near) {
+  const S = rig.s, u = [U[0] - dx, U[1], U[2] - dz], f = [F[0] - dx, F[1], F[2] - dz], w = [W[0] - dx, W[1], W[2] - dz]; let moved = false;
+  const push = (x, y, z, room, a, b) => { let most = 0; for (const depth of [depthIn, depthInHead]) { const d = depth(rig, x, y, z, room); if (d <= 0) continue; const k = d * S * share / (a * a + b * b); most = Math.max(most, d); for (let j = 0; j < 3; j++) { f[j] += way[j] * k * a; w[j] += way[j] * k * b; } } return most; };
+  for (let n = 0; n < 8; n++) {
+    let most = 0; for (const k of UPPER) most = Math.max(most, push(mix(u[0], f[0], k), mix(u[1], f[1], k), mix(u[2], f[2], k), ROOM[0], k, 0)); for (const k of FORE) most = Math.max(most, push(mix(f[0], w[0], k), mix(f[1], w[1], k), mix(f[2], w[2], k), ROOM[1], 1 - k, k)); most = Math.max(most, push(w[0] + h[0], w[1] + h[1], w[2] + h[2], 0, 0, 1));
+    if (most < .002) break; moved = true; joint(u, f, w, l1, l2, near); if (share < 1) break;
+  } return moved ? [[f[0] + dx, f[1], f[2] + dz], [w[0] + dx, w[1], w[2] + dz]] : null;
+}
 /* Round him, but no further than his shoulder likes: his elbow turns about the line from shoulder to wrist until it neither strains him nor lies in him, as far as it can have both */
 function loosen(rig, U, f, w, g, moved) {
   const o = rig.L.C.Spine2 * 9, G = rig.G, ax = [0, 1, 2].map(k => [G[o + k], G[o + 3 + k], G[o + 6 + k]]), l = Math.hypot(...w.map((v, j) => v - U[j])) || 1, d = w.map((v, j) => (v - U[j]) / l), e = f.map((v, j) => v - U[j]), at = t => turned(e, d, t), was = rig.swv && rig.swv[g > 0 ? 0 : 1] || 0; // was: how far it is turned already. Where two ways are as good, he keeps to the one he is on

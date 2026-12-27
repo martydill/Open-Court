@@ -14,12 +14,12 @@ export class Hands {
   constructor(G) { this.G = G; }
   // the first of these that applies
   place(f) {
-    const G = this.G, { p, a, near, ball: b } = f, h = b.own; if (a && (a.name === 'tie' || a.name === 'dive')) { G.sprawl.hands(f); return; }
+    const G = this.G, { p, a, near, ball: b } = f, h = b.own; if (a && (a.name === 'tie' || a.name === 'dive' || a.name === 'fall')) { G.sprawl.hands(f); return; }
     if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.arm) G.arms.hands(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
     else if (a && a.D && a.name === 'layup' && !a.dunk) this.finishing(f, G.finishing.ball(p, a));
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f, h); }
-    if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !f.arm && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
+    if (f.hold) G.holds.hands(f); if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !f.arm && !f.hold && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
     if (a && a.name !== 'block' || f.own && (p.cr || f.arm)) for (const h of f.H) if (h) h.exact = h.join = true;
   }
   // --------------------------------------------------------------- with the ball
