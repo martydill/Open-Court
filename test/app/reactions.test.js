@@ -11,7 +11,7 @@ const { Reactions } = await import('../../src/app/reactions.js');
 function start({ host = 0, demo = false, solo = false, broadcast = true } = {}) {
   clearPage(); const G = game(solo ? { solo: true } : {}), log = [], strips = [], app = {
     G, demo, host, broadcast, finale: false, teams: [{ nick: 'Reds' }, { nick: 'Blues' }], squad: { coaches: [{ event: n => log.push('coach saw ' + n) }], sideline: { event: n => log.push('bench saw ' + n) }, officials: { event: n => log.push('referees saw ' + n) }, press: { event: n => log.push('press saw ' + n) }, dressSoon: i => log.push('dress ' + i) }, marks: { add: (...a) => log.push(['mark', ...a]) }, director: { shake: 0, pushTo: 0 },
-    graphics: { wiping: null, strip: (...a) => strips.push(a), lower: (...a) => { app.bar = a; }, wipe(t, fn) { app.wiped = t; fn(); } }, replay: { busy: false, consider: e => log.push('look at ' + e.pts) }, match: { results: () => log.push('results') }
+    graphics: { wiping: null, strip: (...a) => strips.push(a), lower: (...a) => { app.bar = a; }, wipe(t, fn) { app.wiped = t; fn(); } }, replay: { busy: false, consider: e => { if (e.n === 'score') log.push('look at ' + e.pts); else (app.asked ||= []).push(e.n); } }, rumble: { event: e => { (app.felt ||= []).push(e.n); } }, match: { results: () => log.push('results') }
   }; G.ev.length = 0; const R = app.reactions = new Reactions(app); return { app, G, R, log, strips, say(...ev) { G.ev.push(...ev); R.events(); }, score(team, pts = 2, more = {}) { this.say({ n: 'score', team, pts, by: team * 5, ...more }); }, pass(sec) { for (let i = 0; i < sec * 60; i++) R.due(1 / 60); } };
 }
 const seen = (s, w) => s.log.filter(x => x === w).length;
@@ -38,6 +38,7 @@ describe('foul trouble', () => {
 });
 
 describe('what is passed on', () => {
+  test('the gamepad and the replays hear of everything too, but no gamepad shakes behind the menu', () => { const s = start(); s.say({ n: 'block', by: 2 }, { n: 'whistle' }); s.score(0); assert.deepEqual(s.app.felt, ['block', 'whistle', 'score']); assert.deepEqual(s.app.asked, ['block', 'whistle']); const d = start({ demo: true }); d.say({ n: 'block', by: 2 }); assert.equal(d.app.felt, undefined); });
   test('everybody on the sidelines sees everything, once', () => { const s = start(); s.say({ n: 'steal', by: 0 }); assert.equal(seen(s, 'coach saw steal'), 1); assert.equal(seen(s, 'bench saw steal'), 1); assert.equal(seen(s, 'referees saw steal'), 1); assert.equal(seen(s, 'press saw steal'), 1); assert.equal(s.G.ev.length, 0); s.R.events(); assert.equal(seen(s, 'bench saw steal'), 1); });
   test('a man who comes on is dressed; a dunk shakes the camera; shots in practice leave a mark; baskets may be shown again', () => { const s = start(); s.say({ n: 'sub', i: 3 }, { n: 'dunk' }, { n: 'mark', x: 1, z: 2, ok: true }); assert.ok(s.log.includes('dress 3')); assert.equal(s.app.director.shake, 1); assert.deepEqual(s.log.find(Array.isArray), ['mark', 1, 2, true]); s.score(0); assert.equal(seen(s, 'look at 2'), 1); });
 });
