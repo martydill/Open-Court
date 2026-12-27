@@ -96,6 +96,7 @@ describe('the end', () => {
   test('a tie goes to a one-minute overtime, with either side starting', () => {
     for (const [r, t] of [[.4, 0], [.6, 1]]) { const G = held(); G.per = 4; G.rnd = () => r; G.finish(); assert.equal(G.over, false); assert.equal(G.clock, 60); assert.equal(G.msg.txt, 'Overtime'); assert.equal(G.next.t, t); until(G, G => G.phase === 'inb', 3); assert.equal(G.poss, t); }
   });
+  test('overtime is five minutes in a full game, and in proportion in a shorter one, down to one', () => { for (const [len, ot] of [[60, 60], [180, 60], [720, 75], [1440, 150], [2880, 300]]) { const G = empty({ len }); G.per = G.quarters; G.clock = 0; G.finish(); assert.equal(G.clock, ot, `${len} s`); assert.equal(G.toGo, ot); } });
   test('a shot in the air at the buzzer counts', () => { const G = empty(); G.per = 4; G.score = [0, 1]; G.clock = DT / 2; inAir(G); until(G, G => G.over, 2); assert.deepEqual(G.score, [2, 1]); assert.equal(events(G, 'end')[0].win, 0); assert.equal(events(G, 'buzzer').length, 1); });
   test('a miss at the buzzer ends it', () => { const G = empty(); G.per = 4; G.score = [0, 1]; G.clock = DT / 2; inAir(G, { x: 2 }); until(G, G => G.over, 2); assert.deepEqual(G.score, [0, 1]); });
   test('free throws are still taken after time runs out', () => {
