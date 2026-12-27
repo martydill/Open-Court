@@ -1,7 +1,6 @@
 // The pieces the office screens are built from.
 import { badge, deep, ink } from '../ui.js';
 import { POS } from '../game/league.js';
-import { money } from '../league/rules.js';
 import { grade } from '../league/people.js';
 import { DTD } from '../league/medical.js';
 import { nth } from '../game/log.js';
@@ -46,7 +45,6 @@ export function portrait(app, p, team, px) {
 // what is wrong with a man, in a word
 export const hurt = p => p.inj && tag(p.inj.dtd ? p.inj.play ? tr('Playing hurt') : tr('Day to day') : p.inj.days > 13 ? tr('Out {n} wk', { n: Math.round(p.inj.days / 7) }) : tr('Out {n} d', { n: Math.ceil(p.inj.days) }), p.inj.days > DTD ? 'bad' : 'warn');
 export const place = p => tr(POS[p.pos]);
-export const salary = v => v ? money(v) : '-';
 export const potential = (L, p) => L.people.age(p) < 26 ? grade(p.pot) : '-';
 export const moodWord = v => v >= 75 ? tr('Very happy') : v >= 58 ? tr('Content') : v >= 42 ? tr('Unsettled') : v >= 25 ? tr('Unhappy') : tr('Wants out');
 export const moodKind = v => v >= 58 ? 'good' : v >= 42 ? '' : v >= 25 ? 'warn' : 'bad';

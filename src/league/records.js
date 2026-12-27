@@ -1,6 +1,6 @@
 // The best there has been: single games, seasons and careers, for the whole league and for each club.
 import { pct, per } from './books.js';
-import { shooting, CLUB } from './stats.js';
+import { shooting } from './stats.js';
 import { seasonName } from './rules.js';
 import { english, phrase, small, tr } from '../i18n.js';
 // what a man can hold a record in. A night: one game's line. A year: an average or a share

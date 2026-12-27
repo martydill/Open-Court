@@ -1,7 +1,6 @@
 // Grows the trees and bushes of the courts outside with EZ-Tree (github.com/dgreenheck/ez-tree, MIT) and writes assets/outside/trees.json.
 // Neither EZ-Tree nor three.js is kept in the repository: node scripts/trees.js <folder whose node_modules has @dgreenheck/ez-tree and three>
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 

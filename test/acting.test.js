@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { empty, game, put, run, HOOP, DT, rolls } from './helpers.js';
+import { empty, game, put, run, DT } from './helpers.js';
 
 const ctx = (G, p, sp = 0) => G.acting.context(p, sp, G.acting.nearest(p)[0]);
 

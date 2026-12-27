@@ -1,7 +1,7 @@
 // Post play: turning his back to the basket, backing a man down, and the hook, drop step and up-and-under that come out of it.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { CT, DT, HOOP, empty, events, put, rolls, run, until } from '../helpers.js';
+import { DT, HOOP, empty, events, put, run, until } from '../helpers.js';
 import { MOVES, askedMove, chooseMove } from '../../src/animation/moves.js';
 
 const rate = (p, a) => { p.a = { ...p.a, ...a }; return p; };

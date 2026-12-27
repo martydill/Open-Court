@@ -18,7 +18,7 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 
 **Gamepad vibration** is on to begin with, in browsers and on gamepads that have it. You feel what your own player does and what is done to him: dunks, blocks, steals, hard contact, dives, a perfect release, and the horn. Switch it off in the options or on the pause screen.
 
-**Controls**, in the options and on the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
+**Controls**, in the options and on the pause screen, lists every move for a keyboard, a gamepad or a touch screen. To begin with, the buttons are:
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -31,6 +31,8 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 | Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
+
+**Change buttons**, on the Controls page, puts any of these on another key or gamepad button. Each can have two. Choose a place in the list, then press what you want there; if it was for something else, the two trade places. Delete or Backspace empties a place, as long as there is something in the other one. Esc always pauses, Ctrl, Alt and the F keys belong to the browser, and the sticks and the buttons in the menus stay as they are. Your browser remembers the changes, the keyboard's and the gamepad's apart, and **Reset buttons** takes them back for the one you are looking at.
 
 In the menus and in league mode, Tab and Shift with Tab move from one control to the next, Enter or Space chooses, and Esc goes back. On a gamepad, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
 

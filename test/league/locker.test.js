@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Franchise } from '../../src/league/franchise.js';
-import { TRAITS, VOWS, character, trait, leads } from '../../src/league/locker.js';
+import { TRAITS, character, trait, leads } from '../../src/league/locker.js';
 import { simulate, squadFor } from '../../src/league/live.js';
 import { league, days, started, season, playoffs, sum } from './helpers.js';
 // a man of the user's club with more, or less, of a trait than all the others there
@@ -29,7 +29,7 @@ describe('promises', () => {
   test('one that is broken costs his mood, the others’ trust and the locker room', () => { const { L, p, K } = set(); K.give(p, 'start'); const mor = p.mor, word = K.word; play(L, p, 6, 0, 15); assert.ok(p.vow); assert.equal(K.state(p), 'risk'); play(L, p, 8, 0, 15); assert.equal(p.vow, null); assert.ok(p.mor < mor - 10 && K.word < word && L.mine.sore > 0); assert.ok(L.flags.some(f => f.kind === 'vow')); assert.ok(L.people.mood(p).some(x => /broke a promise/.test(x[0]))); });
   test('the games he plays decide, and somebody looks every week', () => { const L = started(6), { s } = L, men = L.roster(s.user).sort((a, b) => b.ovr - a.ovr), [star, sub] = [men[0], men[9]], K = L.locker; for (const p of [star, sub]) K.give(p, 'start'); const word = K.word; days(L, x => x.day >= 42); assert.equal(sub.vow, null); assert.equal(sub.sour, s.season); assert.equal(K.word, word - 14, 'one promise broken, not two'); assert.equal(K.state(star), 'kept'); assert.ok(star.vow.n > 0 && star.vow.gs === star.st.gs); });
   test('one that is kept is remembered at the end of the season', () => { const { L, p, K } = set(), word = K.word; K.give(p, 'play'); play(L, p, 20, 0, 24); assert.equal(K.state(p), 'kept'); K.close(); assert.ok(K.word > word); assert.equal(p.vow, null); });
-  test('games he is hurt for don’t count', () => { const { L, p, K } = set(); K.give(p, 'start'); p.inj = { name: 'Sore knee', days: 40, was: 40 }; for (let i = 0; i < 20; i++) K.night([]); assert.equal(p.vow.n, 0); p.inj = null; for (let i = 0; i < 3; i++) K.night([]); assert.equal(p.vow.n, 3); });
+  test('games he is hurt for don’t count', () => { const { p, K } = set(); K.give(p, 'start'); p.inj = { name: 'Sore knee', days: 40, was: 40 }; for (let i = 0; i < 20; i++) K.night([]); assert.equal(p.vow.n, 0); p.inj = null; for (let i = 0; i < 3; i++) K.night([]); assert.equal(p.vow.n, 3); });
   test('trading or waiving a man who was told he would stay breaks it, and nothing else does', () => { for (const [k, broken] of [['stay', true], ['start', false]]) { const { L, p, K } = set(), word = K.word; K.give(p, k); L.move(p, 9); assert.equal(K.word < word, broken); assert.equal(p.vow, null); assert.equal(p.sour, null); } });
   test('it helps in contract talks, and less from somebody who isn’t believed', () => { const { L, p, K } = set(), u = L.s.user, deal = { pay: L.market.ask(p, u), years: 2, opt: null }, score = vow => L.market.weigh(p, u, { ...deal, vow }).score; const plain = score(null), good = score('start'); assert.ok(good > plain + .01); K.word = 5; assert.equal(score('start'), plain); });
   test('only five men can be promised a start', () => { const { L, K } = set(), men = L.roster(L.s.user); men.slice(0, 5).forEach(p => K.give(p, 'start')); assert.match(K.bar('start', men[6]), /already/); assert.equal(K.bar('play', men[6]), ''); });

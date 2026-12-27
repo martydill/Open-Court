@@ -1,7 +1,7 @@
 // Dribble moves, and the pick and roll.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { empty, put, run, until, events, rolls, HOOP, DT, CT, dist } from '../helpers.js';
+import { empty, put, run, until, events, rolls, DT, CT, dist } from '../helpers.js';
 
 const handler = (o = {}, z = 5) => { const G = empty(o), p = put(G.p[0], 0, z); G.poss = 0; G.give(p, 'drib'); G.rnd = () => .99; G.ev.length = 0; return [G, p]; };
 const rate = (p, a) => { p.a = { ...p.a, ...a }; };

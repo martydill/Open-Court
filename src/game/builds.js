@@ -1,6 +1,6 @@
 // Who each player is physically: proportions, hair, and what he wears. Used by the simulation (reach, stride) and the renderer.
 // b: leg, arm: limb length · hd: head size. w: weight in pounds, share of body fat, frame from -1 narrow to 1 broad. physique.js works out the rest of him.
-const B = (leg, arm, hd) => ({ leg, arm, hd }), W = (type, lb, fat, frame) => ({ type, lb, fat, frame }), hex = h => [16, 8, 0].map(s => ((h >> s & 255) / 255) ** 2.2), TEAL = hex(0x0d5e66), WHITE = hex(0xe9e9e4), BLACK = hex(0x17181c), ORANGE = hex(0xe8622a), RED = hex(0x8e1532), GOLD = hex(0xc79a3b), GREY = hex(0x8b9096), NAVY = hex(0x1b2440);
+const B = (leg, arm, hd) => ({ leg, arm, hd }), W = (type, lb, fat, frame) => ({ type, lb, fat, frame }), hex = h => [16, 8, 0].map(s => ((h >> s & 255) / 255) ** 2.2), TEAL = hex(0x0d5e66), WHITE = hex(0xe9e9e4), BLACK = hex(0x17181c), ORANGE = hex(0xe8622a), RED = hex(0x8e1532), GOLD = hex(0xc79a3b), GREY = hex(0x8b9096);
 // hair: [cut (see CUTS in characters/hair.js), height in metres, colour]  arm: [left, right] each [from, to, colour] in metres from the shoulder  leg: [left, right] each [from, to] in metres above the floor
 // shoe: colours of the upper, the panels and the sole  kicks: [cut, panel, sole, finish], from the lists in shoes.js
 const SLV = c => [.145, .575, c], WB = c => [.535, .592, c], PAD = c => [.245, .395, c], KNEE = c => [.45, .665, c], CALF = c => [.17, .50, c], LONG = c => [.17, .72, c];

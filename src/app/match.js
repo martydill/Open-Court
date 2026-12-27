@@ -6,6 +6,7 @@ import { badge, menus } from '../ui.js';
 import { loadOptions, store } from './settings.js';
 import { CoachPanel } from './coachpanel.js';
 import { Guide } from './guide.js';
+import { Remap } from './remap.js';
 import { ShotPanel } from './shotpanel.js';
 import { BoxPanel } from './boxpanel.js';
 import { LogPanel } from './logpanel.js';
@@ -14,11 +15,11 @@ import { placeOf } from '../venue/practice/places.js';
 import { SoundPanel } from './soundpanel.js';
 import { foulLimit } from '../game/fouls.js';
 import { clubWords, small, tr } from '../i18n.js';
-const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'pracp', 'ctlp', 'soundp', 'optp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'optp', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'pracp', 'ctlp', 'soundp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
+const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'pracp', 'ctlp', 'bindp', 'soundp', 'optp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'optp', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'pracp', 'ctlp', 'bindp', 'soundp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
   constructor(app) {
     this.app = app; this.busy = false; this.opts = loadOptions(TEST); // busy: a match-up is loading
-    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app); this.log = new LogPanel(app); this.courts = new CourtPanel(app); this.sounds = new SoundPanel(app, TEST);
+    this.menus = menus(app.choice, { show: n => this.show(n), save: () => store('league', app.choice), edit: (t, p, back) => app.editor.enter(t, p, back) }); this.coach = new CoachPanel(app); this.remap = new Remap(app, TEST); this.guide = new Guide(app); this.shots = new ShotPanel(app); this.box = new BoxPanel(app); this.log = new LogPanel(app); this.courts = new CourtPanel(app); this.sounds = new SoundPanel(app, TEST);
   }
   // while a match-up loads, nothing behind the loading screen can be pressed
   get busy() { return this.loading; } set busy(on) { this.loading = on; for (const p of PANELS) $(p).inert = on; }

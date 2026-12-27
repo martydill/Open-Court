@@ -1,14 +1,14 @@
 // The people in the stands. One voice is made as a throat makes it: a buzz with a pitch, shaped by the mouth into vowels. A few dozen of them, laid over each other hundreds of times with small differences, are an arena.
 // What takes long is written as a generator that stops every few voices, so that it can be done in the gaps between frames. See bank.js.
 import { TAU, clamp } from '../math.js';
-import { Filter, RATE, along, between, blank, decay, fade, filter, lay, noise, pick, put, shape, vary } from './wave.js';
+import { Filter, RATE, along, between, blank, decay, fade, filter, lay, noise, pick, put, shape } from './wave.js';
 // where the mouth puts its three strongest bands, for a man
 const MOUTH = { a: [740, 1150, 2500], o: [560, 860, 2450], u: [330, 880, 2250], i: [290, 2250, 2950], e: [540, 1800, 2500], n: [260, 1250, 2250], x: [500, 1450, 2450] }, WIDTH = [95, 130, 190], STRONG = [1, .62, .34];
 // somebody: how high his voice is, and how short his throat
 export const person = r => { const w = r() < .42; return { f: (w ? 205 : 118) * Math.pow(2, (r() - .5) * .75), size: w ? between(r, 1.10, 1.22) : between(r, .94, 1.06) }; };
 // One voice. pitch: points [seconds, times his own], loud: points, mouth: [seconds, vowel] in order, air: how much breath is in it, hoarse: how rough, hiss: consonants as [from, to, hertz, gain]
 export function voice(r, who, { sec, pitch, loud, mouth, air = .08, hoarse = .15, hiss = [] }) {
-  const x = blank(sec), n = x.length, breath = noise(sec, r), F = [0, 1, 2].map(k => new Filter('band', 500, 5)), at = [0, 1, 2].map(k => mouth.map(([t, v]) => [t, MOUTH[v][k] * who.size])), trem = between(r, 4.5, 6.5), ph = r() * TAU; let p = r(), w = 0, dp = 0, g = 0, dg = 0, low = 0;
+  const x = blank(sec), n = x.length, breath = noise(sec, r), F = [0, 1, 2].map(() => new Filter('band', 500, 5)), at = [0, 1, 2].map(k => mouth.map(([t, v]) => [t, MOUTH[v][k] * who.size])), trem = between(r, 4.5, 6.5), ph = r() * TAU; let p = r(), w = 0, dp = 0, g = 0, dg = 0, low = 0;
   for (let i = 0; i < n; i++) {
     if (i % 64 === 0) { const t = i / RATE; w += (r() - .5) * .02 - w * .1; dp = who.f * along(pitch, t) * (1 + w + .012 * Math.sin(t * trem * TAU + ph)) / RATE; const to = along(loud, t) * (1 - hoarse * r()); dg = (to - g) / 64; for (let k = 0; k < 3; k++) { const f = along(at[k], t); F[k].tune(f, f / (WIDTH[k] * 1.5)); } }
     g += dg; p += dp; if (p >= 1) p -= 1; low += ((p < .62 ? p / .62 : (1 - p) / .38) * 2 - 1 - low) * .7; const s = low + breath[i] * air * 3; x[i] = (F[0].next(s) + F[1].next(s) * STRONG[1] * 1.6 + F[2].next(s) * STRONG[2] * 2.4) * g;

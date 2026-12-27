@@ -1,13 +1,14 @@
 // Entry point: loads everything, builds the program and keeps it running.
 import * as THREE from 'three';
 import { setChunks } from './shaders.js';
-import { $, query, TEST, wait } from './dom.js';
+import { $, TEST, wait } from './dom.js';
 import { clamp } from './math.js';
 import { json, loadAssets, loadFonts } from './assets.js';
 import { App } from './app/app.js';
 import { hooks } from './app/testing.js';
 import { byCost } from './render/order.js';
 import { prepare } from './audio.js';
+import { FrameRate } from './debug/framerate.js';
 import { languageMenu, openLanguage } from './app/language.js';
 import { tr } from './i18n.js';
 function createRenderer(canvas) {
@@ -19,7 +20,7 @@ async function start() {
   $('msg').textContent = tr('Compiling shaders'); await wait(30); await app.compile(); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); run(app, renderer);
 }
 function run(app, renderer) {
-  const { pace, picture } = app; let last = performance.now(); app.onresume = () => { last = performance.now(); };
-  renderer.setAnimationLoop(now => { const ms = now - last; last = now; app.step(clamp(ms / 1000, .001, .05)); if (pace.frame(ms)) app.resize(); if (query.has('fps') && pace.frames % 30 === 0) $('fps').textContent = `${Math.round(1000 / pace.avg)} fps, level ${picture.level}`; });
+  const { pace, picture } = app, rate = new FrameRate(); let last = performance.now(); app.onresume = () => { last = performance.now(); };
+  renderer.setAnimationLoop(now => { const ms = now - last; last = now; app.step(clamp(ms / 1000, .001, .05)); if (pace.frame(ms)) app.resize(); if (pace.frames % 30 === 0) rate.show(pace.avg, picture.level); });
 }
 start().catch(e => { console.error(e); $('load').classList.add('err'); $('msg').textContent = tr('The game needs WebGL 2 and could not start here. {why}', { why: e.message || e }); });
