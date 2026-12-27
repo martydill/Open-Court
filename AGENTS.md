@@ -15,7 +15,7 @@ Opening the repository's own `index.html` straight from disk won't work, because
 
 three.js and the fonts load from CDNs, so you need to be online.
 
-URL options: `?fps` shows the frame rate; `?debug` adds the [animation viewer](#animation-viewer) to the main menu; `?test` skips the render loop and exposes the game's internals as `window.T`; `?lang=fr` opens it in French, whatever was chosen before.
+URL options: `?debug` adds a Debug section to the main menu, with the [animation viewer](#animation-viewer) and a box that shows the frame rate; `?test` skips the render loop and exposes the game's internals as `window.T`; `?lang=fr` opens it in French, whatever was chosen before.
 
 ## Teams and players
 
@@ -47,7 +47,7 @@ src/
   broadcast/          Replays, introductions, cutaways and on-screen graphics
   league/             League mode without a page: contracts, trades, simulation, draft, the calendar
   office/             League mode's screens
-  debug/              The animation viewer
+  debug/              The animation viewer and the frame rate
   ui.js               Menus: clubs, line-ups, substitutions
   i18n.js, units.js   Words in the user's language, and heights, weights and distances in his units; see "Languages"
   audio.js            The sound, as the rest of the program uses it
@@ -159,7 +159,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `PLACES` in `src/venue/practice/places.js` lists where you can practice, with the light and sound of each. The file with a place's name in the same folder builds it, out of what `site.js` (shapes, walls, doors), and `baskets.js` offer, and outdoors what is in `open/`; `Site` hides what would stand between the camera and the player, and throws everything away when another place comes. Floors are in `src/art/groundcourts.js`. Those outside are painted ground, drawn by the floor's own shader with `OPEN` set (`src/shaders.js`). `Stage.enter` in `src/render/stage.js` puts a place up and keeps only the last one, and `src/app/courtpanel.js` is the screen that lists them. To add one, add an entry to `PLACES`, a floor to `FLOORS` and a builder to `BUILD` in `build.js`; `test/app/courtpanel.test.js` fails if one is missing. A place changes nothing about the ball or the rims, only how wide the basket's stand is to walk round (`stand`).
 - `src/venue/practice/open/` is what the courts outside are made of. `stock.js` fetches the pictures and shapes a place needs (`NEEDS`; `Stage.fetch` before `Stage.enter`) and keeps those of the last one. What stands still goes on a `Heap` (`heap.js`), one mesh for each material, and `pile` in `surfaces.js` makes the meshes. `facades.js`, `street.js`, `cars.js`, `furniture.js`, `planting.js` and `shore.js` add houses, streets, cars, benches and fences, trees and grass, and the sea; `things.js` puts down scanned objects, and `folk.js` people and birds. Windows have rooms behind them that are only drawn in the shader (`panes.js`). `Daylight` in `daylight.js` works out the shadows of everything that stands still once, when the place is built, because the game's own lamps only reach a few meters around the player; every material outside has to go through its `dress`, or it gets no shadow and no haze. Mark what should throw none, such as the sky and distant buildings, with `userData.air`. `heavens.js` turns the photographed sky so that its sun is where the lamp is (`key` in `places.js`). `far` there says how far one can see. `test/venue/outside.test.js` checks that every file a place needs is there and that none is left over.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
-- `src/debug/` is the animation viewer. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
+- `src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 
 The game rolls its own seeded dice (`G.rnd`), and gestures use a second set (`G.acting.r`). Adding, removing or reordering rolls changes every recorded replay. A league has its own dice (`L.dice`), saved with it.
 
