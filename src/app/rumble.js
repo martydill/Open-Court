@@ -11,7 +11,7 @@ export class Rumble {
   constructor(app) { this.app = app; this.last = -1; } // last: when it last shook, by the program's clock
   // he plays with a gamepad and wants to feel it
   get on() { const { app } = this; return $('vb').checked && !app.demo && app.mode === 'play' && app.input.last === 'pad'; }
-  event(e) { const feel = this.on && FEEL[e.n], f = feel && feel(e, this.app.G.ctrl.id); if (f) this.shake(...f); }
+  event(e) { const feel = this.on && FEEL[e.n], f = feel && feel(e, this.app.G.o.lock && !this.app.G.me ? -1 : this.app.G.ctrl.id); if (f) this.shake(...f); }
   // let go at the very top
   perfect() { if (this.on) this.shake(0, .45, 45); }
   shake(strongMagnitude, weakMagnitude, duration) {

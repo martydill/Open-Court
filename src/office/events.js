@@ -17,7 +17,7 @@ export function preseason(O, L) {
   return section(tr('Preseason'), h('div', { class: 'results' }, mine.map(x => { const o = TEAMS[x.h === s.user ? x.a : x.h], done = x.hs != null; if (done) { const e = O.result(x), b = h('button', { type: 'button', class: 'res ' + e.className, onclick: () => boxScore(O, x) }); b.append(...e.childNodes); return b; } return h('div', { class: 'res wait2' }, logo(o, 26), h('span', null, against(x.h === s.user, o.nick)), h('em', null, when(L, x.d))); })),
     next ? h('div', { class: 'row' }, g ? [btn(tr('Play the game'), () => O.play(), 'go'), btn(tr('Simulate it'), () => O.sim(1, true), 'go alt')] : btn(tr('Go to the next game'), () => O.sim(() => !!L.today() || !L.moving), 'go'), btn(tr('Simulate the rest##preseason'), () => O.sim(() => !L.moving), 'quiet')) : null,
     men.length ? table([nameCol(O), { t: tr('Ovr'), v: p => p.ovr, c: p => ovr(p.ovr), n: 1 }, { t: tr('GP'), v: p => p.pre.gp, n: 1 }, col(tr('Min'), 'min'), col(tr('Pts'), 'pts'), col(tr('Reb'), 'reb'), col(tr('Ast'), 'ast'), { ...col('+/-', 'pm', tr('How the score moved while he was on the floor, a game')), c: p => plus(p.pre.pm / p.pre.gp) }], men, { by: 4, state: O.state('home').pre ||= {}, cls: 'first', label: tr('Preseason numbers') }) : null,
-    h('p', { class: 'note' }, tr('These games don’t count, and everybody gets minutes. You don’t have to be down to 15 players until opening night.')));
+    h('p', { class: 'note' }, s.me ? tr('These games don’t count, and everybody gets minutes.') : tr('These games don’t count, and everybody gets minutes. You don’t have to be down to 15 players until opening night.')));
 }
 // --------------------------------------------------------------- the cup
 export function cup(O, L) {
