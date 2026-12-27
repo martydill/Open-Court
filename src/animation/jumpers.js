@@ -17,7 +17,7 @@ export const JUMPERS = {
   // Off the dribble: he sits back to stop himself, and the heel on the shooting side comes up a little with what is left of the run
   pullup: { lean: [[0, .05], [.20, -.14], [.40, -.17], [.62, -.09], [.94, .06], [1.18, 0]], turn: [[.10, 0], [.34, .14], [.70, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.04, .20, .06, .04], [.76, -.05, .23, .07, .05], [.92, -.01, .06, .03, .03], [1.04, 0, 0, 0, 0]], carry: .20 },
   // Still moving across the floor when he goes up: he falls that way, and his legs come apart to balance him
-  drift: { sway: true, bend: [[.16, 0], [.40, -.16], [.62, -.26], [.76, -.26], [.94, -.09], [1.12, 0]], turn: [[.10, 0], [.36, .30], [.70, .34], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.60, -.18, .22, .24, .26], [.76, -.20, .26, .26, .26], [.93, -.05, .07, .08, .09], [1.05, 0, 0, 0, 0]], point: .5, carry: .32, end: 'wide' },
+  drift: { sway: true, bend: [[.16, 0], [.40, -.16], [.62, -.26], [.76, -.26], [.94, -.09], [1.12, 0]], turn: [[.10, 0], [.36, .30], [.70, .34], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.60, -.12, .10, .20, .12], [.76, -.14, .14, .22, .14], [.93, -.05, .07, .08, .09], [1.05, 0, 0, 0, 0]], point: .5, carry: .32, end: 'wide' },
   // Into the man in front of him, chest first, with both legs left behind
   leaner: { tip: [[.40, 0], [.60, .17], [.76, .17], [.96, 0]], lean: [[0, .06], [.30, .10], [.50, .27], [.68, .30], [.92, .10], [1.15, 0]], turn: [[.12, 0], [.40, .16], [.72, .12], [.98, 0]], legs: [[.40, 0, 0, 0, 0], [.58, -.15, .28, -.10, .12], [.74, -.18, .34, -.12, .16], [.92, -.04, .08, -.02, .04], [1.04, 0, 0, 0, 0]], set: [[.30, 0, 0, 0], [.48, .02, .03, -.03], [.636, 0, .02, 0]] },
   // Off one foot and away from the hoop, with the other knee up between him and his man

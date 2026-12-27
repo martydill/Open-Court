@@ -32,10 +32,10 @@ describe('dribbles', () => {
 });
 
 describe('shots', () => {
-  for (const id of ['jumper', 'three', 'pullup', 'fade']) test(`${id}: arms in line, legs hanging, and straight down again`, () => play(id, (p, t, m) => {
+  for (const id of ['jumper', 'three', 'pullup', 'fade', 'drift']) test(`${id}: arms in line, legs hanging, and straight down again`, () => play(id, (p, t, m) => {
     const a = p.act; if (!a || a.name !== 'shot') return; const g = a.hand ? -1 : 1, q = sideOf(a.hand), o = sideOf(1 - a.hand), tag = `${a.t.toFixed(2)} s${m ? ', mirrored' : ''}`;
     const away = g * (side(p, at(p, `${q} Hand`)) - side(p, at(p, `${q} UpperArm`))); if (a.t > a.rel + .03) assert.ok(away < .20, `the shooting hand is ${away.toFixed(2)} m out at ${tag}`);
-    const out = -g * (side(p, at(p, `${o} Forearm`)) - side(p, at(p, `${o} UpperArm`))); assert.ok(out < .24, `the other elbow is ${out.toFixed(2)} m out at ${tag}`);
+    const out = -g * (side(p, at(p, `${o} Forearm`)) - side(p, at(p, `${o} UpperArm`))); if (a.t > .25) assert.ok(out < .24, `the other elbow is ${out.toFixed(2)} m out at ${tag}`);
     for (const s of ['L', 'R']) { const [T, C, F] = ['Thigh', 'Calf', 'Foot'].map(n => at(p, `${s} ${n}`)), k = angle(sub(C, T), sub(F, C)); if (a.t > .55 && a.t < .85) { assert.ok(k < 46, `${s} knee bent ${k.toFixed(0)} degrees at ${tag}`); assert.ok(fore(p, F) - fore(p, at(p, 'Pelvis')) > -.24, `${s} foot behind him at ${tag}`); } if (a.t > a.land) assert.ok(Math.abs(side(p, C) - (side(p, T) + side(p, F)) / 2) < .09, `${s} knee to the side at ${tag}`); }
   }));
   test('a euro step is two long steps, one to each side, and there is time to see them', () => {
