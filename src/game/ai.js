@@ -17,7 +17,7 @@ export class AI {
     if (!h) return null; if (h === p) return G.offense.handler(p, dt); return h.team === p.team ? G.offense.offBall(p, dt) : G.defense.think(p, h);
   }
   // go to the pass
-  meet(p) { const G = this.G, b = { ...G.ball }; G.flight.aside(b, b.pass, -1); const T = Math.max(.01, b.pass.T - b.pass.t), x = b.x + b.vx * T - (b.pass.ox || 0), z = b.z + b.vz * T - (b.pass.oz || 0); return this.go(p, x, z, { slow: .5, stop: .1, sprint: hyp(x - p.x, z - p.z) > 1.5, face: [b.x, b.z] }); }
+  meet(p) { const G = this.G, b = G.ball, T = Math.max(.01, b.pass.T - b.pass.t), x = b.x + b.vx * T - (b.pass.ox || 0), z = b.z + b.vz * T - (b.pass.oz || 0); return this.go(p, x, z, { slow: .5, stop: .1, sprint: hyp(x - p.x, z - p.z) > 1.5, face: [b.x, b.z] }); }
   // nobody has it: the closest few go after it, the rest take their places
   loose(p, dt, user) {
     const G = this.G, b = G.ball, t = p.team, made = G.phase === 'made', late = G.goaltending.late; if (late && late.q === p) return this.go(p, late.x, late.z, { slow: .5, stop: .25, face: [b.x, b.z] }); const L = this.land(), miss = b.shot && !b.shot.done, d = hyp(L.x - p.x, L.z - p.z); if (made && t !== G.poss) return G.defense.think(p, null);

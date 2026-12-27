@@ -24,12 +24,15 @@ describe('the tables', () => {
   });
 });
 
+// where the ball is drawn: its hands go by how he stands, but the game doesn't, see lead() in src/game/flight.js
+const seen = b => { const [x, y, z] = b.drawn || [b.x, b.y, b.z]; return { x, y, z }; };
+
 describe('passes', () => {
   for (const [k, D] of Object.entries(PASSES)) test(`${k}: no joint is forced, his hand is on the ball, and it goes when it should`, () => {
     let was = null, now = null, left = 0; everybody('pass-' + k, (t, p, tag) => {
       const a = p.act, b = t.G.ball; if (!a || a.name !== 'pass') { was = null; return; } assert.equal(a.kind, k); if (a !== now) { now = a; was = null; }
       for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 143.5, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); }
-      if (b.own === p) { if (a.t > .10) for (const i of D.two ? [0, 1] : [a.hand]) { const g = gap(p, i, b); assert.ok(g < .12, `${tag}: the ball is ${(g * 100).toFixed(0)} cm from his ${i ? 'right' : 'left'} hand`); } assert.ok(a.t < D.rel + .02, tag); } else left++;
+      if (b.own === p) { if (a.t > .10) for (const i of D.two ? [0, 1] : [a.hand]) { const g = gap(p, i, seen(b)); assert.ok(g < .12, `${tag}: the ball is ${(g * 100).toFixed(0)} cm from his ${i ? 'right' : 'left'} hand`); } assert.ok(a.t < D.rel + .02, tag); } else left++;
       const h = [b.x, b.y, b.z]; if (was) assert.ok(Math.hypot(...sub(h, was)) < .36, `${tag}: the ball jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); was = h;
     }); assert.ok(left > 0);
   });
@@ -41,10 +44,10 @@ describe('passes', () => {
 
 describe('catches', () => {
   for (const k of Object.keys(CATCHES)) test(`${k}: his hands are there before the ball, and bring it in`, () => {
-    let was = null, own = false; const seen = new Set(); everybody('catch-' + k, (t, p, tag) => {
-      const b = t.G.ball, h = [b.x, b.y, b.z], mine = b.own === p; if (!mine) own = false; if (!mine && !(b.st === 'pass' && b.pass.to === p)) { was = null; return; } for (const i of [0, 1]) { const m = arm(p, i); assert.ok(m.elbow < 143.5 && m.cost < .6, `${tag}: ${m.elbow.toFixed(0)} ${m.cost.toFixed(2)}`); }
-      if (mine) { seen.add(p.got.kind); if (!own) { const near = p.got.at[0] >= 0 ? 0 : 1; for (const i of k === 'one' ? [near] : [0, 1]) assert.ok(gap(p, i, b) < .16, `${tag}: ${(gap(p, i, b) * 100).toFixed(0)} cm away as he catches it`); } if (was) assert.ok(Math.hypot(...sub(h, was)) < .26, `${tag}: it jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); own = true; } was = h;
-    }); assert.deepEqual([...seen], [k]);
+    let was = null, own = false; const kinds = new Set(); everybody('catch-' + k, (t, p, tag) => {
+      const b = { ...t.G.ball, ...seen(t.G.ball) }, h = [b.x, b.y, b.z], mine = b.own === p; if (!mine) own = false; if (!mine && !(b.st === 'pass' && b.pass.to === p)) { was = null; return; } for (const i of [0, 1]) { const m = arm(p, i); assert.ok(m.elbow < 143.5 && m.cost < .6, `${tag}: ${m.elbow.toFixed(0)} ${m.cost.toFixed(2)}`); }
+      if (mine) { kinds.add(p.got.kind); if (!own) { const near = p.got.at[0] >= 0 ? 0 : 1; for (const i of k === 'one' ? [near] : [0, 1]) assert.ok(gap(p, i, b) < .16, `${tag}: ${(gap(p, i, b) * 100).toFixed(0)} cm away as he catches it`); } if (was) assert.ok(Math.hypot(...sub(h, was)) < .26, `${tag}: it jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); own = true; } was = h;
+    }); assert.deepEqual([...kinds], [k]);
   });
   test('low he goes down for it, and high he reaches up', () => { const go = k => { const t = new Take(L, GUARD, LIST.find(i => i.id === 'catch-' + k)); let r = null; record(t, () => { if (!r && t.G.ball.own === t.p) r = { hip: at(t.p, 'Pelvis')[1], hand: at(t.p, 'L Hand')[1] }; }); return r; }, low = go('low'), chest = go('chest'), high = go('high'); assert.ok(low.hip < chest.hip - .05); assert.ok(low.hand < chest.hand - .25 && high.hand > chest.hand + .3); });
 });

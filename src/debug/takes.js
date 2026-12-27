@@ -46,7 +46,7 @@ const DRIBBLING = [
   beat('cross', 'Crossover', 0, S => change(S, 'cross'), { guarded: true }), beat('cross-run', 'Crossover on the run', 3.4, S => change(S, 'cross')), beat('behind', 'Behind the back', 3, S => change(S, 'behind')),
   beat('switch', 'Change of hands', 0, S => { const { p } = S; p.cr = { t: 0, d: MOVES.switch.d, a: p.sd, b: -p.sd, k: 'switch' }; }), beat('spin', 'Spin move', 3.6, S => S.G.moves.spin(S.p)),
   beat('legs', 'Between the legs', 0, S => change(S, 'legs'), { guarded: true }), beat('inout', 'In and out', 3.4, S => change(S, 'inout')), beat('double', 'Double crossover', 0, S => change(S, 'double'), { guarded: true }), beat('double-run', 'Double crossover on the run', 3, S => change(S, 'double')),
-  beat('push', 'Push and pull', 3, S => change(S, 'push')), beat('hesitate', 'Hesitation', 4, S => S.G.moves.hesitate(S.p, 'hesitate')), beat('hang', 'Hesitation, ball hung high', 4, S => S.G.moves.hesitate(S.p, 'hang')), beat('stepback', 'Stepback', 2.4, S => { S.G.moves.stepback(S.p); S.halt(); })
+  beat('push', 'Push and pull', 3, S => change(S, 'push')), beat('hesitate', 'Hesitation', 4.6, S => S.G.moves.hesitate(S.p, 'hesitate')), beat('hang', 'Hesitation, ball hung high', 4.6, S => S.G.moves.hesitate(S.p, 'hang')), beat('stepback', 'Stepback', 2.4, S => { S.G.moves.stepback(S.p); S.halt(); })
 ];
 // --------------------------------------------------------------- jump shots
 const shot = (id, name, d, go, more = {}) => take('Shots', id, name, { ball: true, ...more }, S => { S.at(0, CT.HZ - d); S.scores(); go(S); });
@@ -70,7 +70,7 @@ const FORM = [...all(KICKS, IN_AIR).map(([k, name]) => form('legs-' + k, `Legs: 
 // --------------------------------------------------------------- layups
 const layup = (id, name, d, go, more = {}) => take('Layups', id, name, { ball: true, lead: 1, ...more }, S => { S.scores(); S.drive(more.speed || 4.6, d, more.x || 0); S.near(d, () => { S.G.shooting.layup(S.p, go(S)); S.halt(); }); S.lands(1); });
 const LAYUPS = [
-  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? -1 : 1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), layup('under', 'Up and under', 2.6, () => ({ k: 'under' }), { speed: 1.6 }),
+  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? 1 : -1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), take('Layups', 'under', 'Up and under', { ball: true }, S => { const { G, p } = S; S.at(0, CT.HZ - 2.7); S.scores(); S.after(.3, () => { shoots(S, 'jumper'); G.fakes.start(p); S.when(() => !p.act, () => { G.shooting.layup(p, { k: 'under' }); S.lands(1); }); }); }),
   layup('roll', 'Finger roll', 3.6, () => ({ k: 'roll' })), layup('stretch', 'Stretched out, one hand high', 3.8, () => ({ k: 'stretch' }), { speed: 5.2 }), layup('scoop', 'Scoop round a blocker', 3.4, () => ({ k: 'scoop' })), layup('reverse', 'Reverse layup', 3, () => ({ k: 'reverse' }), { x: 2.4 }),
   layup('clutch', 'Double clutch layup', 3.8, () => ({ k: 'clutch' })), layup('power', 'Power layup off two feet', 1.8, () => ({ k: 'power' }), { speed: 2 })
 ];
@@ -137,7 +137,7 @@ const DEFENDING = [
 ];
 // --------------------------------------------------------------- on the floor for a loose ball
 // how far ahead of him the ball is when he goes for it. luck: what the dice say when he gets there, so that he holds it or only gets a hand on it
-const AWAY = { low: 1.2, flat: 1.9, stretch: 2.5 };
+const AWAY = { low: 1.4, flat: 2.3, stretch: 2.9 };
 const sprawls = (id, name, k, luck, then) => take('Loose balls', id, name, { ball: true, lead: .8 }, S => { const { G, p } = S; S.context('loose'); S.lose(); S.run([0, 1], 3.6, [0, -4]); S.after(.3, () => { delete G.flight.step; S.hidden = false; S.open(); S.away(0, CT.B, AWAY[k]); G.scramble.dive(p, k); G.rnd = () => luck; S.halt(); }); (then || (() => S.lands(.7)))(S); });
 const tugs = (id, name, low) => take('Loose balls', id, name, { ball: true, lead: .8 }, S => { const { G, p } = S; S.context('loose'); S.at(0, 0); S.lose(); S.after(.2, () => { delete G.flight.step; S.hidden = false; S.away(0, low ? CT.B : 1.1, .4); const e = S.foe(0, low ? 1.4 : .8); S.open(); if (low) { G.scramble.dive(e, 'flat'); Object.assign(e.act, { t: .6, touched: true }); } G.scramble.grab(p, e); }); S.after(1.4, () => S.over()); });
 const SCRAMBLING = [
@@ -177,7 +177,7 @@ export class Take {
     const pl = { ...man, left: this.left, a: { ...man.a, mid: Math.max(man.a.mid, 75), dunk: true } }, five = l => l.filter(q => q.key !== man.key).slice(0, 4); // a man who can't dunk is shown how it would look
     const G = this.G = new Game(lib, { solo: true, who: 0, user: true, ret: false, len: 1e9, seed: 1, line: [[pl, ...five(TEAMS[0].roster)], TEAMS[1].roster.filter(q => q.key !== man.key).slice(0, 5)] }), p = this.p = G.p[0];
     G.acting.r = () => .5; p.rig.phase = 0; p.rig.idleT = 0; p.A.seed = .3; p.A.dv = p.A.dvT = .5; p.sty = { walk2: 0, jog2: 0 }; // no dice: a take is the same every time
-    G.movement.wish = q => q === p ? { ...this.want } : { x: 0, z: 0, face: [p.x, p.z], sprint: false }; const top = G.movement.topSpeed; G.movement.topSpeed = (q, ...a) => q === p && !q.post ? q.act && q.act.name !== 'pass' ? 0 : this.speed * (q.bk ? 1.4 : 1) : top.call(G.movement, q, ...a);
+    G.movement.wish = q => q === p ? { ...this.want } : { x: 0, z: 0, face: [p.x, p.z], sprint: false }; const top = G.movement.topSpeed; G.movement.topSpeed = (q, ...a) => q === p && !q.post ? q.act && q.act.name !== 'pass' ? 0 : this.speed * (q.bk ? 1.4 : q.hs ? a[2] : q.burst > 0 ? 1.16 : 1) : top.call(G.movement, q, ...a);
     if (!item.ball) this.lose(); item.play(this);
   }
   // which clip the animator is in, and where; or which move he is making off the dribble, or the reach, the jump or the rebound he is in

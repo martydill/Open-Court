@@ -7,7 +7,7 @@ const club = nick => TEAMS.find(t => t.nick === nick);
 export const REPLAYS = {
   'computer game': { opts: { seed: 5, len: 60 } },
   'three minutes with substitutions': { opts: { seed: 11, len: 180, diff: 'All-Star', teams: [club('Scorpions'), club('Orcas')] } },
-  'overtime': { opts: { seed: 8, len: 60, diff: 'Rookie', tip: true }, must: ['go to overtime', G => G.per > G.quarters] }, // with jump balls
+  'overtime': { opts: { seed: 4, len: 60, diff: 'Rookie', tip: true }, must: ['go to overtime', G => G.per > G.quarters] }, // with jump balls
   'user game': { opts: { seed: 8, len: 60, user: true, teams: [club('Couriers'), club('Goats')] }, play: hands },
   'practice': { opts: { seed: 3, user: true, solo: true }, play: hands, seconds: 45 }
 };

@@ -4,14 +4,15 @@ import assert from 'node:assert/strict';
 import { empty, put, run, until, events, rolls, DT, CT, dist } from '../helpers.js';
 
 const handler = (o = {}, z = 5) => { const G = empty(o), p = put(G.p[0], 0, z); G.poss = 0; G.give(p, 'drib'); G.rnd = () => .99; G.ev.length = 0; return [G, p]; };
+const goes = (G, p) => until(G, () => !p.cr.go, 1); // sold to one side first, and only then off to the other
 const rate = (p, a) => { p.a = { ...p.a, ...a }; };
 
 describe('dribble moves', () => {
   test('a crossover changes hands and gives a burst', () => {
-    const [G, p] = handler({ user: true }); const sd = p.sd; G.controls.stick = { x: 1, z: 0 }; G.moves.cross(p); assert.equal(p.cr.b, -sd); assert.ok(p.vx > 2); assert.ok(p.burst > 0); assert.ok(p.en < 1); G.controls.stick = { x: 0, z: 0 }; until(G, () => !p.cr, 1); assert.equal(p.sd, -sd);
+    const [G, p] = handler({ user: true }); const sd = p.sd; G.controls.stick = { x: 1, z: 0 }; G.moves.cross(p); assert.equal(p.cr.b, -sd); assert.ok(p.vx < 1.5); goes(G, p); assert.ok(p.vx > 2); assert.ok(p.burst > 0); assert.ok(p.en < 1); G.controls.stick = { x: 0, z: 0 }; until(G, () => !p.cr, 1); assert.equal(p.sd, -sd);
   });
   test('without the stick he goes toward the new hand, whichever way he faces', () => {
-    for (const sd of [1, -1]) for (const yaw of [0, 1, 2.5, -2]) { const [G, p] = handler({ user: true }); p.yaw = yaw; p.sd = sd; G.moves.cross(p); const left = Math.cos(yaw) * p.vx - Math.sin(yaw) * p.vz, ahead = Math.sin(yaw) * p.vx + Math.cos(yaw) * p.vz; assert.ok(Math.abs(left - p.cr.b * 2.6) < 1e-9, `from ${sd} facing ${yaw}`); assert.ok(Math.abs(ahead) < 1e-9); }
+    for (const sd of [1, -1]) for (const yaw of [0, 1, 2.5, -2]) { const [G, p] = handler({ user: true }); p.yaw = yaw; p.sd = sd; G.moves.cross(p); G.moves.go(p); const left = Math.cos(yaw) * p.vx - Math.sin(yaw) * p.vz, ahead = Math.sin(yaw) * p.vx + Math.cos(yaw) * p.vz; assert.ok(Math.abs(left - p.cr.b * 2.6) < 1e-9, `from ${sd} facing ${yaw}`); assert.ok(Math.abs(ahead) < 1e-9); }
   });
   test('a stepback moves away from the hoop and sets up the shot', () => { const [G, p] = handler(); G.moves.stepback(p); assert.ok(p.vz < -3); assert.ok(p.bk && p.sbT > 1); const d = G.dh(p); until(G, () => !p.bk, 1); assert.ok(G.dh(p) > d + .3); });
   test('a shot off the stepback is remembered as one', () => { const [G, p] = handler(); G.moves.stepback(p); p.bk = null; G.shooting.shoot(p); assert.equal(p.act.name, 'shot'); p.act.t = .64; Object.assign(G.ball, { y: 2.5 }); G.shooting.launch(p); assert.equal(G.ball.shot.kind, 'stepback'); });
@@ -61,7 +62,7 @@ describe('does the defender bite?', () => {
   test('handling against defence, brains and tired legs decide it', () => { const c = chance(); assert.ok(chance(p => rate(p, { han: 50 })) < c); assert.ok(chance((p, e) => rate(e, { def: 99 })) < c); assert.ok(chance((p, e) => rate(e, { iq: 98 })) < c); assert.ok(chance((p, e) => { e.en = .1; }) > c); assert.ok(chance(p => { p.en = .1; }) < c); });
   test('the user is harder to fool', () => assert.ok(chance((p, e, G) => { G.ctrl = e; }, { user: true }) < chance()));
   test('a long freeze is an ankle breaker', () => { const [G, p] = handler(); put(G.p[5], 0, 6); G.rnd = () => .1; G.moves.bite(p, 2, .6, .7, .9); assert.deepEqual(events(G, 'ankle'), [{ n: 'ankle', by: 0 }]); });
-  test('a crossover can freeze him too', () => { const [G, p] = handler(), e = put(G.p[5], 0, 6); G.rnd = () => 0; G.moves.cross(p); assert.ok(e.stun > .3); });
+  test('a crossover can freeze him too', () => { const [G, p] = handler(), e = put(G.p[5], 0, 6); G.rnd = () => 0; G.moves.cross(p); goes(G, p); assert.ok(e.stun > .3); });
 });
 
 describe('pick and roll', () => {
