@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
-import { complexion, paint, shaves } from '../src/characters/complexion.js';
+import { age, complexion, paint, shaves } from '../src/characters/complexion.js';
 const men = TEAMS.flatMap(t => t.roster), key = p => JSON.stringify(complexion(p));
 
 test('no two players in the league have the same skin', () => { assert.equal(new Set(men.map(key)).size, men.length); });
@@ -16,9 +16,15 @@ test('every amount stays within what the shader expects', () => {
   }
 });
 
+test('most players look young, and a few like veterans', () => {
+  const ages = men.map(age), share = f => ages.filter(f).length / ages.length; assert.ok(ages.every(a => a >= 0 && a <= 1)); assert.ok(share(a => a < .2) > .7 && share(a => a < .2) < .9, `${share(a => a < .2)}`); assert.ok(share(a => a > .6) > .04, `${share(a => a > .6)}`);
+  const lines = l => l.map(complexion).reduce((t, s) => t + s.brow + s.frown + s.eyes + s.smile, 0) / l.length; assert.ok(lines(men.filter(p => age(p) > .6)) > 4 * lines(men.filter(p => age(p) < .2)));
+  for (const p of men) { assert.equal(complexion(p).young, 1 - age(p)); assert.equal(age({ ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } }), age(p)); }
+});
+
 test('faces range from smooth to lined, and only some are marked', () => {
   const all = men.map(complexion), share = f => all.filter(f).length / all.length;
-  assert.ok(share(s => s.brow < .05) > .1 && share(s => s.brow > .5) > .1); for (const f of [s => s.scar, s => s.pits, s => s.bumps]) assert.ok(share(f) > .08 && share(f) < .45, `${share(f)}`);
+  assert.ok(share(s => s.brow < .05) > .4 && share(s => s.brow > .3) > .03); for (const f of [s => s.scar, s => s.pits, s => s.bumps]) assert.ok(share(f) > .08 && share(f) < .45, `${share(f)}`);
 });
 
 test('beards and marks stay within what the shader expects, and a new shirt changes none', () => {

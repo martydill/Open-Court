@@ -2,7 +2,7 @@
 // First he is given the eyes, nose and mouth of three others (render/skinpress.js puts the same features on his picture), and a share of two more men's jaw and brow. Then his proportions are moved a little; skull.js does the rest, once this is done. Worked out from his name, so it is always the same for the same man. look.who: the name he had before the user gave him another.
 import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
-import { bearded, shaves } from './complexion.js';
+import { age, bearded, shaves } from './complexion.js';
 import { EYE, free } from './skull.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
 // Who can lend a feature: the scans themselves, not the faces scripts/heads.py made out of them, and only to somebody of about the same colouring. A mouth can't be lent by a man with a beard, or to one.
@@ -20,13 +20,14 @@ export function bones(p) {
   const head = p.look?.head, kin = (HEADS.light.includes(head) ? SCANS(HEADS.light) : HEADS.east.includes(head) ? HEADS.east : DARK).filter(h => h !== head), from = {};
   for (const k in PARTS) { const own = k === 'mouth' && bearded(head) && !shaves(p), l = k === 'mouth' ? kin.filter(h => !bearded(h)) : kin, who = l[Math.floor(r() * l.length)], share = r(); from[k] = [own ? null : who, own ? 0 : k === 'jaw' || k === 'brow' ? .25 + .50 * share : .75 + .25 * share]; }
   const fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1); // the face goes with the body
+  const young = 1 - age(p); // a young man's cheeks are fuller, his jaw and chin lighter, his brow flatter and his nose shorter
   return {
     from, // whose part he has, and how much of it
     // in metres, at the place where each counts most, unless it says share
-    jaw: n(.0050), angle: n(.0052), chin: { down: n(.0044), out: n(.0056), wide: n(.0042), cleft: r() < .16 ? .0005 + r() * .0009 : 0 },
-    cheek: { bone: n(.0046), up: n(.0025), full: Math.min(.0036, n(.0040) + .0024 * fat) }, under: .0014 * Math.max(0, fat),
-    brow: { out: n(.0036), up: n(.0016), slope: n(.0050), temple: n(.0032) },
-    nose: { wide: n(.18), root: n(.14), out: n(.0034), down: n(.0026), hump: n(.0022), up: n(.0016), bent: n(.0012) }, // wide, root: shares, at the nostrils and between the eyes
+    jaw: n(.0050) - .0010 * young, angle: n(.0052) - .0008 * young, chin: { down: n(.0044) - .0026 * young, out: n(.0056), wide: n(.0042), cleft: r() < .16 ? .0005 + r() * .0009 : 0 },
+    cheek: { bone: n(.0046), up: n(.0025), full: Math.min(.0036, n(.0040) + .0024 * fat) + .0016 * young }, under: .0014 * Math.max(0, fat),
+    brow: { out: n(.0036) - .0016 * young, up: n(.0016), slope: n(.0050), temple: n(.0032) },
+    nose: { wide: n(.18), root: n(.14), out: n(.0034), down: n(.0026) - .0012 * young, hump: n(.0022) - .0006 * young, up: n(.0016), bent: n(.0012) }, // wide, root: shares, at the nostrils and between the eyes
     eyes: { apart: n(.0013), deep: n(.0014), slant: n(.035) }, // slant: how much higher the outer corner is for each metre out
     ears: { out: n(.0050), size: n(.11), up: n(.0025) },
     odd: { chin: n(.0014), jaw: n(.0013), eye: n(.0006), ear: n(.0014) } // nobody's two halves are quite alike
