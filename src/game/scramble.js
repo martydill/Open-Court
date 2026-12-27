@@ -3,9 +3,10 @@ import { clamp, hyp, mix, sm, wrap } from '../math.js';
 import { CT, GRAVITY, LANE } from './court.js';
 import { rash } from './ratings.js';
 import { own } from './traits.js';
-import { DIVES, DOWN, LIE, MEET, UP, chooseDive } from '../animation/dives.js';
+import { DIVES, DOWN, LIE, MEET, SHOVE, UP, chooseDive, shove } from '../animation/dives.js';
 import { tr } from '../i18n.js';
 const FAR = 2.9, NEAR = 1, LOW = .8, HIGH = 1.8; // how far from his hips, in metres, a ball can be for him to dive at it, how near it has to be to stay on his feet, how high it can still be when he gets there, and how high when the computer makes up its mind
+const LEAST = .55, SHORT = .70, SLIDE = .26; // how far forward a dive takes his hips at least, in metres, though his hands then come down on the ball nearer to him, but not nearer than this; seconds in which the floor stops him
 export const TOUCH = .46; // how close to his hands the ball has to come
 const TUG = .8, APART = .56; // seconds until the whistle goes on a held ball; how far from the ball each of them stands
 const PATIENT = 2.4; // seconds the user may lie there with the ball before the pass goes by itself
@@ -38,14 +39,14 @@ export class Scramble {
   can(p) { return this.loose && !p.act && !p.off && !(p.stun > 0) && !p.ob; }
   // p throws himself at it. False if it isn't there to dive for. want: a kind to use whatever the distance
   dive(p, want) {
-    if (!this.ready(p)) return false; const { G } = this, s = this.spot(), x = s.x - p.x, z = s.z - p.z, d = hyp(x, z), ux = x / d, uz = z / d, kind = want || chooseDive({ d }, G.rnd); p.sp = p.bk = p.hs = null;
-    p.act = { name: 'dive', kind, t: 0, rate: 1, end: UP, seen: true, yaw: Math.atan2(x, z), ux, uz, go: Math.max(.22, d - DIVES[kind].reach * p.s), touched: false, got: false, tied: false, held: 0 }; G.fatigue.spend(p, .06); G.emit('dive', { by: p.id, x: p.x, z: p.z }); return true;
+    if (!this.ready(p)) return false; const { G } = this, s = this.spot(), x = s.x - p.x, z = s.z - p.z, d = hyp(x, z), ux = x / d, uz = z / d, kind = want || chooseDive({ d }, G.rnd), reach = clamp((d - LEAST) / p.s, SHORT, DIVES[kind].reach); p.sp = p.bk = p.hs = null;
+    p.act = { name: 'dive', kind, t: 0, rate: 1, end: UP, seen: true, yaw: Math.atan2(x, z), ux, uz, go: Math.max(.22, d - reach * p.s), reach, shove: null, touched: false, got: false, tied: false, held: 0 }; G.fatigue.spend(p, .06); G.emit('dive', { by: p.id, x: p.x, z: p.z }); return true;
   }
   // could he dive for it now? For the button on a touch screen
   ready(p) { if (!this.can(p)) return false; const s = this.spot(), d = hyp(s.x - p.x, s.z - p.z); return s.y <= LOW && d >= .75 && d <= FAR + .2; }
   // how far his hips have come t seconds after he left his feet: through the air, then a slide
-  gone(a, t = a.t) { return t < MEET ? a.go * t / MEET : a.go + Math.min(.55, a.go / MEET * .15) * (1 - Math.exp(-(t - MEET) / .15)); }
-  hands(p, a = p.act) { const k = DIVES[a.kind].reach * p.s * sm(0, MEET * .8, a.t); return [p.x + a.ux * k, p.z + a.uz * k]; }
+  gone(a, t = a.t) { return t < MEET ? a.go * t / MEET : a.go + a.go / MEET * SLIDE * (1 - Math.exp(-(t - MEET) / SLIDE)); }
+  hands(p, a = p.act) { const k = a.reach * p.s * sm(0, MEET * .8, a.t); return [p.x + a.ux * k, p.z + a.uz * k]; }
   // Should the computer send him? Only if somebody else will have it otherwise, or it is on its way out, and no teammate is better placed. Then it depends on the man, and he decides once
   tempted(p) {
     const { G } = this, b = G.ball; if (this.asked.has(p.id) || G.mine(p) || !this.can(p)) return false; const s = this.spot(); if (s.y > LOW || b.y > HIGH) return false; const far = q => hyp(s.x - q.x, s.z - q.z), d = far(p); if (d < NEAR || d > FAR) return false;
@@ -75,13 +76,16 @@ export class Scramble {
   // --------------------------------------------------------------- on the floor with the ball
   // He can't get up without walking, so he has to find a teammate before somebody gets hold of it too
   lies(p, a, dt) {
-    const { G } = this; a.held += dt; if (a.tied || a.t < LIE - .15 || G.phase !== 'live') return; if (G.mine(p)) { if (a.held > PATIENT) this.shovel(p, G.passing.best(p)); return; } if ((a.look = (a.look || 0) - dt) > 0) return; a.look = .16;
+    const { G } = this; a.held += dt; if (a.tied) a.shove = null; if (a.shove) { if ((a.shove.t += dt) >= SHOVE.go) this.push(p, a.shove.q); return; } if (a.tied || a.t < LIE - .15 || G.phase !== 'live') return; if (G.mine(p)) { if (a.held > PATIENT) this.shovel(p, G.passing.best(p)); return; } if ((a.look = (a.look || 0) - dt) > 0) return; a.look = .16;
     let best = null, bs = -9; for (const q of G.team(p.team)) { const d = hyp(q.x - p.x, q.z - p.z), s = Math.min(2.5, G.spacing.openness(q)) - G.spacing.laneRisk(p, q) * 2 - Math.max(0, d - 4) * .25; if (q !== p && !q.off && !q.act && s > bs) { bs = s; best = q; } } if (best && bs > 1.4 - a.held * 1.3) this.shovel(p, best);
   }
-  // a pass from the floor. False if he isn't lying there with the ball
+  // A pass from the floor: he winds up for it, and push() lets it go. False if he isn't lying there with the ball
   shovel(p, q) {
-    const { G } = this, b = G.ball; if (!this.down(p) || p.act.tied || !q || q === p || q.team !== p.team || q.off || G.phase !== 'live') return false; if (p.act.t < LIE - .2) return true; const d = hyp(q.x - b.x, q.z - b.z), T = .24 + d * .085; p.act.got = false; p.act.sent = true;
-    Object.assign(b, { st: 'pass', own: null, last: p.team, t: 0, shot: null, vx: (q.x + q.vx * T * .8 - b.x) / T, vz: (q.z + q.vz * T * .8 - b.z) / T, vy: (1.15 - b.y) / T + .5 * GRAVITY * T, pass: { from: p, to: q, T, t: 0, tried: new Set() } }); q.catchT = T + .4; G.passing.thrown(p, q); return true;
+    const { G } = this, b = G.ball; if (!this.down(p) || p.act.tied || !q || q === p || q.team !== p.team || q.off || G.phase !== 'live') return false; if (p.act.t < LIE - .2 || p.act.shove) return true; p.act.shove = { q, t: 0, at: clamp(wrap(Math.atan2(q.x - p.x, q.z - p.z) - p.yaw), -1.3, 1.3) }; return true;
+  }
+  push(p, q) {
+    const { G } = this, b = G.ball, d = hyp(q.x - b.x, q.z - b.z), T = .24 + d * .085; p.act.got = false; p.act.sent = true;
+    Object.assign(b, { st: 'pass', own: null, last: p.team, t: 0, shot: null, vx: (q.x + q.vx * T * .8 - b.x) / T, vz: (q.z + q.vz * T * .8 - b.z) / T, vy: (1.15 - b.y) / T + .5 * GRAVITY * T, pass: { from: p, to: q, T, t: 0, tried: new Set() } }); q.catchT = T + .4; G.passing.thrown(p, q);
   }
   // The nearest opponent goes down after it. The user has to press Steal for that. Null if it isn't his job
   pounce(p, h) {
@@ -122,8 +126,10 @@ export class Scramble {
   move(p, a, dt) {
     const { G } = this, x = p.x, z = p.z; if (a.name === 'tie') { a.t += dt; const b = G.ball, k = Math.min(1, dt * 9); if (this.tie) { p.x += (a.x - p.x) * k; p.z += (a.z - p.z) * k; } p.yaw = wrap(p.yaw + clamp(wrap(Math.atan2(b.x - p.x, b.z - p.z) - p.yaw), -9 * dt, 9 * dt)); p.vx = p.vz = 0; if (!this.tie) p.act = null; return; }
     const was = this.gone(a); a.t += dt; if ((a.got || a.tied) && a.t > LIE) a.t = Math.max(LIE, a.t - dt); const d = this.gone(a) - was, m = a.got ? -.3 : .25; p.x = clamp(p.x + a.ux * d, -CT.X - m, CT.X + m); p.z = clamp(p.z + a.uz * d, -CT.Z - m, CT.Z + m); p.vx = (p.x - x) / dt; p.vz = (p.z - z) / dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -14 * dt, 14 * dt));
-    if (!a.hit && a.t >= DOWN) { a.hit = true; G.emit('land', { x: p.x, z: p.z, floor: true }); } if (a.got) this.lies(p, a, dt); if (a.t >= a.end) { p.act = null; p.jc = .35; }
+    if (!a.hit && a.t >= DOWN) { a.hit = true; G.emit('land', { x: p.x, z: p.z, floor: true }); } if (a.got) this.lies(p, a, dt); else if (a.shove) a.shove.t += dt; if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
+  // where he has the ball, on the floor in front of him or on its way out of his hands, and where that would be after he has let go
+  lain(p) { const a = p.act, c = Math.cos(p.yaw), s = Math.sin(p.yaw), S = p.s; if (!a.shove) { const [x, z] = this.hands(p); return [x, CT.B + .02, z]; } const [l, u, f] = shove(a.shove.t, a.shove.at, a.reach).map(v => v * S); return [p.x + c * l + s * f, Math.max(CT.B, u), p.z - s * l + c * f]; }
   // how much of the ball's place is still on the floor in front of him: 1 while he lies on it, less as he gets up with it after a whistle
   ground(p) { return this.diving(p) ? 1 - sm(LIE, UP - .15, p.act.t) : 0; }
 }

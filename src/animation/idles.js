@@ -1,6 +1,7 @@
 // How a man stands about when nothing is happening: arms folded, hands behind his back, on his hips, or busy with the ball. These are drawn, not captured:
 // the hands are placed on his own body and the rest of him goes on breathing as the clip has him. Plain maths, no three.js.
 import { clamp, mix, sm, TAU } from '../math.js';
+import { curve } from './dunks.js';
 const sign = i => i ? -1 : 1; export const EASE = .55; // seconds to get into one of these and out of it again
 /* A stance is made of
    feet: metres between his ankles, how far the leading foot is ahead, and how far each turns out, in radians
@@ -57,9 +58,13 @@ function onHip(c, i) { const g = sign(i); return { p: c.at(g * .262, 1.075, -.01
 export function beat(t) { const u = t * 1.55, k = u - Math.floor(u), n = Math.floor(u) % 2, down = Math.exp(-k * 3.2) * sm(0, .16, k); return [.05 + (n ? .17 : .25) * down, .035 * Math.sin(u * Math.PI), .03 * Math.sin(u * Math.PI / 2)]; }
 // Up and across, then into the other hand, which gives under it and sends it back the way it came. Speed carries over from the air to the hand.
 const FLY = .36, HAND = .30, SPAN = .165, G = 9.8; export const BEAT = FLY + HAND;
-function tossed(t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, s = g * (n % 2 ? -1 : 1); if (u < FLY) return [s * SPAN * (1 - 2 * u / FLY), 1.10 + G * u * (FLY - u) / 2, .37]; const w = (u - FLY) / HAND, k = w * (1 - w) * HAND; return [-s * (SPAN + 2 * SPAN / FLY * k), 1.10 - G * FLY / 2 * k, .37]; }
-// Whether a hand has the ball at that moment. The free one waits where it will come down.
-export function juggling(i, t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, s = g * (n % 2 ? -1 : 1), mine = sign(i) === -s; if (u >= FLY && mine) return null; return [sign(i) * SPAN, 1.10 + (mine ? 0 : .055 * Math.sin(Math.PI * Math.min(1, u / BEAT))), .37]; }
+function tossed(t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, s = g * (n % 2 ? -1 : 1); if (u < FLY) return [s * SPAN * (1 - 2 * u / FLY), 1.30 + G * u * (FLY - u) / 2, .37]; const w = (u - FLY) / HAND, k = w * (1 - w) * HAND; return [-s * (SPAN + 2 * SPAN / FLY * k), 1.30 - G * FLY / 2 * k, .37]; }
+// What each hand does between one catch and its next, two beats later: it meets the ball with the palm turned in to it, gives, and rolls under it; then the wrist flicks it across and the fingers go after it;
+// the hand drops with its fingers half closed, and opens again for the next. [seconds since it caught it, metres it is moved in and up while it has nothing in it, degrees the palm is turned in from facing up,
+// how far the fingers point in, and up, how open they are]
+const TOSS = [[0, 0, 0, 56, .06, .02, 1], [.13, 0, 0, 20, .04, -.12, 1], [.23, 0, 0, 30, .22, .02, 1], [HAND, 0, 0, 52, .46, .24, 1], [HAND + .08, .035, .045, 78, .80, .06, .80], [HAND + .26, .01, -.045, 74, .46, -.36, .20], [HAND + .62, -.01, -.055, 58, .20, -.24, .30], [2 * BEAT - .16, -.005, -.01, 60, .10, .04, .95], [2 * BEAT, 0, 0, 56, .06, .02, 1]];
+// Hand i at that moment: whether it has the ball, and if not where the middle of one would be, and the rest of the line above
+export function juggling(i, t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, mine = sign(i) !== g * (n % 2 ? -1 : 1), since = mine ? u >= FLY ? u - FLY : u - FLY + 2 * BEAT : u + HAND, k = j => curve(TOSS, since, j); return { held: mine && u >= FLY, at: [sign(i) * (SPAN - k(1)), 1.30 + k(2), .37], roll: k(3) * Math.PI / 180, in: k(4), up: k(5), open: k(6) }; }
 // how far into it he is, from 0 to 1; late: a hand that waits for the other, and lets go first
 export const into = (g, late = 0) => sm(0, EASE, g.t - late) * sm(late, EASE + late, g.len - g.t);
 // How much further out the front of his shirt is at height u than on the man the crossed arms were drawn on: chest and waist, and what he carries over his belt.

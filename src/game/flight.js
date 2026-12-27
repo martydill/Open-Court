@@ -12,12 +12,14 @@ export class Flight {
   constructor(G) { this.G = G; this.both = null; this.taken = 0; this.off = [0, 0]; }
   // A ball in his hands goes round him and not through him, but that is only how it is drawn. b.drawn is where, if not at x, y and z. The game goes on from where it really is, so how a man is
   // built or bends changes nothing in it. as(p, f): calls f, which puts his hands on the ball, with the ball where it is drawn
-  as(p, f) { const b = this.G.ball, was = [b.x, b.y, b.z], q = b.own === p ? clearBall(p.rig, p, was, CT.B, b.st === 'drib') : null; b.drawn = q || b.drawn; if (q) [b.x, b.y, b.z] = q; f(); if (q) [b.x, b.y, b.z] = was; }
+  // lead: metres to his left, up and in front of him between where the game has the ball and where his arms, the way he stands just now, take it
+  lead(p, [l, u, f]) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); this.G.ball.lead = [c * l + s * f, u, c * f - s * l]; }
+  as(p, f) { const b = this.G.ball, was = [b.x, b.y, b.z], own = b.own === p, near = was.map((v, i) => v + (b.lead ? b.lead[i] : 0)), q = own ? clearBall(p.rig, p, near, CT.B, b.st === 'drib') || (b.lead ? near : null) : null; b.drawn = q || b.drawn; if (q) [b.x, b.y, b.z] = q; f(); if (q) [b.x, b.y, b.z] = was; }
   // his rig has moved since: when he turns or jumps fast, a ball that was clear of him needn't be any more
   settle(p) { const b = this.G.ball; if (b.own !== p) return; const was = b.drawn || [b.x, b.y, b.z], to = clearBall(p.rig, p, was, CT.B, b.st === 'drib'); if (!to) return; b.drawn = to; p.rig.along(to.map((v, i) => v - was[i])); }
   // Nobody's ball, falling out of the net or bouncing up where somebody hangs or stands: it slides off him. off: how far it has been moved so far. A pass or a shot is too fast for that
   brush(dt) {
-    const { G } = this, b = G.ball, off = this.off, k = Math.exp(-dt * 8), q = [b.x + off[0] * k, 0, b.z + off[1] * k]; let near = false; // it goes on from where it is seen, or it would come out of him on another side each time
+    const { G } = this, b = G.ball, off = this.off, k = Math.exp(-dt * 8), w = off[1] < 0 === off[0] < 0 ? dt * 6 : -dt * 6 /* and a little way round him, or it would stay stuck behind his back */, q = [b.x + off[0] * k + off[1] * w, 0, b.z + off[1] * k - off[0] * w]; let near = false; // it goes on from where it is seen, or it would come out of him on another side each time
     if (!b.own && b.st !== 'pass' && hyp(b.vx, b.vz) < 3.5) for (const t of AHEAD) for (const p of G.p) { if (p.off || hyp(p.x - b.x, p.z - b.z) > .8) continue; q[1] = Math.max(CT.B, b.y + b.vy * t); const to = clearBall(p.rig, p, q, CT.B, true); if (to) { q[0] = to[0]; q[2] = to[2]; near = true; } } // where it is and where it will be, so that it is out of his way by the time it gets there
     const e = near ? 1 - Math.exp(-dt * 30) : 1; off[0] += (q[0] - b.x - off[0]) * e; off[1] += (q[2] - b.z - off[1]) * e; if (hyp(...off) < .003) { off[0] = off[1] = 0; return; } if (b.own && b.drawn) return; b.drawn = [b.x + off[0], b.y, b.z + off[1]];
   }
@@ -33,18 +35,18 @@ export class Flight {
   }
   // --------------------------------------------------------------- in somebody's hands
   carried(b, p, dt) {
-    b.px = b.x; b.py = b.y; b.pz = b.z; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (l, y, f) => { b.x = p.x + c * l + s * f; b.y = y; b.z = p.z - s * l + c * f; }; // l to his left, f in front of him
+    b.px = b.x; b.py = b.y; b.pz = b.z; b.lead = null; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (l, y, f) => { b.x = p.x + c * l + s * f; b.y = y; b.z = p.z - s * l + c * f; }; // l to his left, f in front of him
     if (b.st === 'drib') this.G.dribble.step(p, dt, at); else if (b.st === 'hold' || b.st === 'pact') { this.held(b, p, at); this.grounded(b, p); this.gather(b, p, dt); } else if (b.st === 'act' && p.act) this.inAction(b, p, dt, at);
     const v = hyp(b.x - b.px, b.z - b.pz) / dt; b.spin += clamp(v, 0, 12) * dt * (b.st === 'drib' ? 1.4 : .4); if (b.st === 'drib' || b.st === 'act') this.both = null;
   }
   // Off the floor or out of the air it comes to his hands in a moment, instead of being there at once. From farther away he has been put somewhere else, and has it already
   gather(b, p, dt) {
-    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); }
+    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k > 0) { if (b.lead) b.lead = b.lead.map(v => v * (1 - k)); b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); }
   }
   // he lies on the floor with it, in front of him
-  grounded(b, p) { const { scramble: S } = this.G, k = S.ground(p); if (!k) return; const [x, z] = S.hands(p); b.x = mix(b.x, x, k); b.y = mix(b.y, CT.B + .02, k); b.z = mix(b.z, z, k); }
+  grounded(b, p) { const { scramble: S } = this.G, k = S.ground(p); if (!k) return; const [x, y, z] = S.lain(p); b.x = mix(b.x, x, k); b.y = mix(b.y, y, k); b.z = mix(b.z, z, k); }
   held(b, p, at) {
-    const a = p.act, A = p.A, B = A.bp, k = a && a.name === 'pass' ? sm(0, .11, a.t) : 0; if (k) { const q = this.G.throws.path(p, a); at(mix(B[0], q[0], k), mix(B[1] * p.s, q[1], k), mix(B[2], q[2], k)); return; }
+    const a = p.act, A = p.A, B = A.bp, k = a && a.name === 'pass' ? sm(0, .11, a.t) : 0; if (k) { const q = this.G.throws.path(p, a, true); this.lead(p, this.G.throws.path(p, a).map((v, i) => (v - q[i]) * k)); at(mix(B[0], q[0], k), mix(B[1] * p.s, q[1], k), mix(B[2], q[2], k)); return; }
     const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), z = B[2] + Math.max(0, .32 - B[2]) * sm(1.25, 1.45, B[1]) * (1 - sm(1.75, 1.95, B[1])); /* on its way up over his head it passes in front of his face and shoulders */ b.x = p.x + (A.ox || 0) + c * B[0] + s * z; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * z; if (!a) { this.G.throws.bring(p, b, at); this.G.arms.bring(p, b, at); }
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
@@ -55,13 +57,13 @@ export class Flight {
   }
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {
-    const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } this.aside(b, q, -1); q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
+    const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
     b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
     const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
-    if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } else this.aside(b, q, 1); this.outOfBounds();
+    if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
   // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves. The difference is gone after a moment
-  aside(b, q, g) { if (!q.off) return; const k = g * (1 - sm(0, Math.min(.2, q.T * .7), q.t)); b.x += q.off[0] * k; b.y += q.off[1] * k; b.z += q.off[2] * k; }
+  aside(b) { const q = b.st === 'pass' && b.pass; if (!q || !q.off) return; const k = 1 - sm(0, Math.min(.2, q.T * .7), q.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
   // each defender gets one try at a pass that comes within reach
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {

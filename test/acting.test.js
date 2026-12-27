@@ -71,6 +71,7 @@ describe('gestures', () => {
 
 test('nobody stands as if he held a ball unless he has it', () => {
   const G = game({ seed: 6, len: 60 }), seen = new Set(); let n = 0;
-  for (let i = 0; i < 60 / DT && !G.over; i++) { G.step(DT); for (const p of G.p) if (p !== G.ball.own && G.picks.cur?.by !== p) { n++; for (const k in p.mode) { seen.add(k); assert.doesNotMatch(k, /^(ready|holdB|d[bl])/, `${p.name}, ${p.A.ctx}`); } } }
+  for (let i = 0; i < 60 / DT && !G.over; i++) { G.step(DT); for (const p of G.p) if (p !== G.ball.own && G.picks.cur?.by !== p && p.act?.name !== 'tie') { // two men who pull at it both have hold of it
+      n++; for (const k in p.mode) { seen.add(k); assert.doesNotMatch(k, /^(ready|holdB|d[bl])/, `${p.name}, ${p.A.ctx}`); } } }
   assert.ok(n > 1000); for (const k of ['idle', 'idle2', 'stance']) assert.ok(seen.has(k), k);
 });

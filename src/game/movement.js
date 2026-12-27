@@ -2,7 +2,8 @@
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT, EDGE } from './court.js';
 import { airY } from './jumps.js';
-import { MOVES, moveOf } from '../animation/moves.js';
+import { EURO, MOVES, moveOf } from '../animation/moves.js';
+import { curve } from '../animation/dunks.js';
 import { jumperOf } from '../animation/jumpers.js';
 import { tr as said } from '../i18n.js'; // tr is a rate of turning here
 const BRAKE = 9; // how hard somebody slows down for a line, in m/s²
@@ -33,7 +34,7 @@ export class Movement {
   pivot(p, w) { return { x: 0, z: 0, sprint: false, face: hyp(w.x, w.z) > .2 ? [p.x + w.x * 5, p.z + w.z * 5] : w.face }; }
   // how much a stepback, a hesitation or a defender caught on a screen is slowed
   slowdown(p, dt) {
-    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = .42; if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } else if (p.cr && this.G.ball.own === p && MOVES[p.cr.k || 'cross'].plant && p.cr.t < MOVES[p.cr.k].late) k = .1; if (p.hu > 0) k *= .38; return k;
+    let k = 1; if (p.bk) { p.bk.t += dt; k = p.bk.t < p.bk.d * .8 ? .98 : .3; if (p.bk.t >= p.bk.d) p.bk = null; } else if (p.hs) { p.hs.t += dt; k = p.hs.t < p.hs.d * .70 ? .04 : .8; /* all but a stop, and off again */ if (p.hs.t >= p.hs.d) { p.hs = null; p.burst = .70; } } else if (p.cr && this.G.ball.own === p && MOVES[p.cr.k || 'cross'].plant && p.cr.t < MOVES[p.cr.k].late) k = .1; if (p.hu > 0) k *= .38; return k;
   }
   topSpeed(p, w, own, slow) {
     const G = this.G; if (p.post) return p.post.top * slow; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
@@ -98,7 +99,7 @@ export class Movement {
   }
   along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = a.D && !a.dunk ? this.G.finishing.gone(a, t) : q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
   approach(p, a) {
-    const q = clamp((a.t - a.t0) / (a.rel - a.t0), 0, 1); [p.x, p.z] = this.along(a, a.t); if (!a.eu) return;
-    const L = a.eu * .74 * (sm(0, .36, q) - sm(.44, .90, q)); p.x += Math.cos(a.ea) * L; p.z -= Math.sin(a.ea) * L; if (!a.eb && q > .42) { a.eb = 1; this.G.contact.jolt(p, -Math.cos(a.ea) * a.eu, Math.sin(a.ea) * a.eu, 3.4); this.G.emit('squeak', { x: p.x, z: p.z }); } // the euro step, one way and back
+    [p.x, p.z] = this.along(a, a.t); if (!a.eu) return;
+    const L = a.eu * curve(EURO.side, a.t, 1); p.x += Math.cos(a.ea) * L; p.z -= Math.sin(a.ea) * L; if (!a.eb && a.t > EURO.back) { a.eb = 1; this.G.contact.jolt(p, -Math.cos(a.ea) * a.eu, Math.sin(a.ea) * a.eu, 3.4); this.G.emit('squeak', { x: p.x, z: p.z }); } // the euro step, one way and back
   }
 }

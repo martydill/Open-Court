@@ -16,7 +16,7 @@ const shin = (p, q) => Math.abs(Math.asin(dot(unit(sub(at(p, q + ' Foot'), at(p,
 // goes in for one from (x, d in front of the hoop) and calls each(G, p, a) every step until he is down
 function finish(k, d, x, { left = false, man = 0 } = {}, each = () => {}) {
   const G = empty({}), p = put(G.p[man], x, HOOP - d), l = Math.hypot(x, d), v = k === 'power' ? 1.5 : 4.4; p.yaw = Math.atan2(-x, d); G.poss = 0; G.give(p, 'hold'); G.poseAll(DT); G.flight.step(DT); p.vx = -x / l * v; p.vz = d / l * v;
-  G.shooting.handed = () => left; G.shooting.layup(p, { k }); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) each(G, p, a); }); return { G, p, a };
+  G.shooting.handed = () => left; G.shooting.layup(p, { k, side: left ? 1 : -1 }); const a = p.act; until(G, () => p.act !== a, 4, () => { if (p.act === a) each(G, p, a); }); return { G, p, a };
 }
 // from everywhere it is used, with either hand, by a guard and a center
 function everywhere(k, each) {
@@ -24,10 +24,12 @@ function everywhere(k, each) {
   for (const [d, x] of from) for (const left of [false, true]) for (const man of [0, 4]) finish(k, d, x, { left, man }, (G, p, a) => each(G, p, a, `${k}, ${left ? 'left' : 'right'}, player ${man}, from ${x}, ${d} at ${a.t.toFixed(2)}`));
 }
 
+const OWN = ['euro', 'under']; // these two are never picked from the slot: he does the one to get round a man, and the other after a fake
+
 describe('drawn layups', () => {
   test('every one has a place in the table, and paths that run forward in time', () => {
     for (const [k, D] of Object.entries(LAYUPS)) {
-      assert.equal(MOVES[k].slot, 'finish', k); assert.equal(moveOf({ name: 'layup', kind: k }), MOVES[k]); for (const f of ['ball', 'free', 'turn', 'lean', 'bend', 'legs', 'go']) if (D[f]) D[f].forEach((r, i) => { assert.ok(!i || r[0] > D[f][i - 1][0], `${k}: ${f}`); assert.equal(r.length, { ball: 6, free: 5, legs: 5 }[f] || 2, `${k}: ${f}`); });
+      if (!OWN.includes(k)) assert.equal(MOVES[k].slot, 'finish', k); assert.equal(moveOf({ name: 'layup', kind: k }), MOVES[k]); for (const f of ['ball', 'free', 'turn', 'lean', 'bend', 'legs', 'go']) if (D[f]) D[f].forEach((r, i) => { assert.ok(!i || r[0] > D[f][i - 1][0], `${k}: ${f}`); assert.equal(r.length, { ball: 6, free: 5, legs: 5 }[f] || 2, `${k}: ${f}`); });
       assert.ok(D.ball.at(-1)[0] > MOVES[k].rel && D.off < MOVES[k].rel, `${k}: one hand lets it go, and follows through`);
     }
   });
@@ -39,7 +41,7 @@ describe('drawn layups', () => {
   });
   for (const k of Object.keys(LAYUPS)) test(`${k}: ball and head stay clear of the rim, the net and the board`, () => {
     everywhere(k, (G, p, a, tag) => {
-      const b = G.ball, h = at(p, 'Head'); if (!a.done) { assert.ok(Math.hypot(Math.hypot(b.x, b.z - HOOP) - RIM, b.y - TOP) > BALL + .02, `${tag}: the ball is in the rim`); assert.ok(Math.hypot(b.x, b.y - h[1] - .1, b.z - h[2]) > BALL + .11, `${tag}: the ball is in his face`); }
+      const b = G.ball, h = at(p, 'Head'); if (!a.done) { assert.ok(Math.hypot(Math.hypot(b.x, b.z - HOOP) - RIM, b.y - TOP) > BALL + .02, `${tag}: the ball is in the rim`); assert.ok(Math.hypot(b.x - h[0], b.y - h[1] - .1, b.z - h[2]) > BALL + .11, `${tag}: the ball is in his face`); }
       if (h[1] + .22 > 2.55) assert.ok(Math.hypot(h[0], h[2] - HOOP) > RIM + .12, `${tag}: his head is in the net`); assert.ok(h[2] < HOOP + .38 || h[1] + .22 < 2.9, `${tag}: his head is in the board`);
     });
   });
@@ -53,7 +55,7 @@ describe('drawn layups', () => {
 });
 
 describe('which one', () => {
-  const now = (o = {}) => ({ d: 3.4, con: 0, near: 3, speed: 4, side: .2, fin: 80, jmp: 80, big: 0, ...o }), open = s => Object.keys(LAYUPS).filter(k => suits(MOVES[k], s)), share = (k, s) => { let n = 0; for (let i = 0; i < 200; i++) if (chooseMove('finish', s, () => (i + .5) / 200) === k) n++; return n / 200; };
+  const now = (o = {}) => ({ d: 3.4, con: 0, near: 3, speed: 4, side: .2, fin: 80, jmp: 80, big: 0, ...o }), open = s => Object.keys(LAYUPS).filter(k => MOVES[k].slot && suits(MOVES[k], s)), share = (k, s) => { let n = 0; for (let i = 0; i < 200; i++) if (chooseMove('finish', s, () => (i + .5) / 200) === k) n++; return n / 200; };
   test('a plain one is always there', () => { assert.equal(Object.values(MOVES).find(m => m.slot === 'finish'), MOVES.layup); assert.equal(MOVES.layup.when, undefined); assert.equal(chooseMove('finish', now({ fin: 30, jmp: 30, d: 3.4 }), () => .99), 'layup'); });
   test('round or away from a blocker only when there is one', () => { for (const k of ['scoop', 'clutch']) { assert.ok(!open(now()).includes(k), k); assert.ok(open(now({ con: .6 })).includes(k), k); } assert.ok(share('roll', now()) > share('roll', now({ con: .7 }))); });
   test('a reverse only from the side', () => { assert.ok(!open(now()).includes('reverse')); assert.ok(open(now({ side: 1.2 })).includes('reverse')); assert.ok(share('reverse', now({ side: 1.3 })) > .25); });

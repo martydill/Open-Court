@@ -1,0 +1,55 @@
+// What tells one move from another at a glance, measured on the finished body: a crossover is low and wide, a hesitation stops, a dunk is at the end of a long arm.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { DIVES, MEET, SHOVE } from '../src/animation/dives.js';
+import { DUNKS } from '../src/animation/dunks.js';
+import { TEAMS } from '../src/game/league.js';
+import { CT } from '../src/game/court.js';
+import { Take, catalogue, record } from '../src/debug/takes.js';
+import { lib } from './helpers.js';
+
+const L = lib(), LIST = catalogue(L), DEG = 180 / Math.PI, sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.reduce((s, v, i) => s + v * b[i], 0) / len(a) / len(b)))) * DEG;
+// plays it in the viewer, with either hand, and calls each(p, t, take) for every picture
+const play = (id, each, mirrors = [false, true]) => { for (const m of mirrors) { const t = new Take(L, TEAMS[0].roster[0], LIST.find(i => i.id === id), m); record(t, () => each(t.p, t, m)); } };
+const at = (p, n) => p.rig.bone(n, [0, 0, 0]), side = (p, v) => Math.cos(p.yaw) * (v[0] - p.x) - Math.sin(p.yaw) * (v[2] - p.z), fore = (p, v) => Math.sin(p.yaw) * (v[0] - p.x) + Math.cos(p.yaw) * (v[2] - p.z);
+const elbow = (p, q) => { const [U, F, H] = ['UpperArm', 'Forearm', 'Hand'].map(n => at(p, `${q} ${n}`)); return angle(sub(F, U), sub(H, F)); }, seen = b => b.drawn || [b.x, b.y, b.z], sideOf = i => i ? 'R' : 'L';
+
+describe('hands', () => {
+  // joints and tips of the fingers, from the matrices the mesh is drawn with
+  const bm = new Float32Array(L.bones.length * 16), fingers = p => { p.rig.write(bm); return L.bones.flatMap((b, i) => /Finger/.test(b.n) ? [[0, 1, 2].map(k => bm[i * 16 + k] * b.H[0] + bm[i * 16 + 4 + k] * b.H[1] + bm[i * 16 + 8 + k] * b.H[2] + bm[i * 16 + 12 + k])] : []); };
+  // the hand comes round from somewhere else in the first moments, and may brush it then
+  for (const id of ['hold', 'hold-hip', 'trick-palm', 'trick-tuck', 'trick-juggle', 'trick-finger', 'jumper', 'three', 'fade', 'layup', 'roll', 'euro', 'dunk-one', 'dunk-two', 'dunk-tomahawk', 'catch-chest']) test(`${id}: the fingers lie on the ball and not in it`, () => {
+    let n = 0, bad = 0; play(id, (p, t) => { const b = t.G.ball; if (b.own !== p || b.st === 'drib' || t.t < -.5) return; n++; const d = Math.min(...fingers(p).map(v => len(sub(v, seen(b))))); if (d < CT.B - .015) bad++; assert.ok(d > CT.B - .07, `${((CT.B - d) * 100).toFixed(1)} cm deep at ${t.t.toFixed(2)}`); }); assert.ok(n > 20); assert.ok(bad < n * .02 + 18, `${bad} of ${n} pictures`);
+  });
+  test('his hands turn over as he throws the ball from one to the other', () => { let lo = 180, hi = 0; play('trick-juggle', (p, t) => { if (t.t < 1 || t.t > 5) return; const r = p.rig, A = r.L.arm[1], g = A.Ha * 9, a = Math.acos(Math.max(-1, Math.min(1, [0, 1, 2].reduce((q, k) => q + r.G[g + 3 + k] * A.pn[k], 0)))) * DEG; lo = Math.min(lo, a); hi = Math.max(hi, a); }, [false]); assert.ok(hi - lo > 25, `${(hi - lo).toFixed(0)} degrees`); });
+});
+
+describe('dribbles', () => {
+  const swing = id => { let wide = 0, high = 0, low = 9, hip = 9; play(id, (p, t) => { const q = p.cr; if (!q) return; const b = seen(t.G.ball); wide = Math.max(wide, Math.abs(side(p, b))); high = Math.max(high, b[1]); hip = Math.min(hip, at(p, 'Pelvis')[1]); }); return { wide, high, hip }; };
+  test('a crossover is lower and wider than a change of hands', () => { const c = swing('cross'), s = swing('switch'); assert.ok(c.wide > s.wide + .08, `${c.wide} against ${s.wide}`); assert.ok(c.hip < s.hip - .06, `${c.hip} against ${s.hip}`); assert.ok(c.high < s.high + .02, `${c.high} against ${s.high}`); });
+  test('between the legs he stands with one foot well ahead as the ball goes through', () => { let far = 0; play('legs', (p, t) => { if (p.cr && t.G.ball.y < .3) far = Math.max(far, Math.abs(fore(p, at(p, 'L Foot')) - fore(p, at(p, 'R Foot')))); }); assert.ok(far > .5, `${far.toFixed(2)} m`); });
+  for (const id of ['hesitate', 'hang']) test(`${id}: he all but stops, and then goes`, () => { let before = 0, slow = 9, after = 0; play(id, p => { const v = Math.hypot(p.vx, p.vz); if (p.hs) slow = Math.min(slow, v); else if (slow === 9) before = v; else after = Math.max(after, v); }, [false]); assert.ok(slow < before * .35, `${before.toFixed(1)} to ${slow.toFixed(1)} m/s`); assert.ok(after > before * .9, `${after.toFixed(1)} m/s after`); });
+});
+
+describe('shots', () => {
+  for (const id of ['jumper', 'three', 'pullup', 'fade']) test(`${id}: arms in line, legs hanging, and straight down again`, () => play(id, (p, t, m) => {
+    const a = p.act; if (!a || a.name !== 'shot') return; const g = a.hand ? -1 : 1, q = sideOf(a.hand), o = sideOf(1 - a.hand), tag = `${a.t.toFixed(2)} s${m ? ', mirrored' : ''}`;
+    const away = g * (side(p, at(p, `${q} Hand`)) - side(p, at(p, `${q} UpperArm`))); if (a.t > a.rel + .03) assert.ok(away < .20, `the shooting hand is ${away.toFixed(2)} m out at ${tag}`);
+    const out = -g * (side(p, at(p, `${o} Forearm`)) - side(p, at(p, `${o} UpperArm`))); assert.ok(out < .24, `the other elbow is ${out.toFixed(2)} m out at ${tag}`);
+    for (const s of ['L', 'R']) { const [T, C, F] = ['Thigh', 'Calf', 'Foot'].map(n => at(p, `${s} ${n}`)), k = angle(sub(C, T), sub(F, C)); if (a.t > .55 && a.t < .85) { assert.ok(k < 46, `${s} knee bent ${k.toFixed(0)} degrees at ${tag}`); assert.ok(fore(p, F) - fore(p, at(p, 'Pelvis')) > -.24, `${s} foot behind him at ${tag}`); } if (a.t > a.land) assert.ok(Math.abs(side(p, C) - (side(p, T) + side(p, F)) / 2) < .09, `${s} knee to the side at ${tag}`); }
+  }));
+  test('a euro step is two long steps, one to each side, and there is time to see them', () => {
+    play('euro', (p, t, m) => { const a = p.act; if (!a || a.kind !== 'euro') return; t.steps ||= { L: [], R: [] }; for (const q of ['L', 'R']) if (a.t < 1.05 && at(p, `${q} Toe0`)[1] < .07) t.steps[q].push([a.t, at(p, `${q} Foot`)]); if (a.done && !t.told) { t.told = true; const c = Math.cos(a.ea), s = Math.sin(a.ea), across = v => c * v[0] - s * v[2], [l, r] = ['L', 'R'].map(q => t.steps[q].filter(([u]) => u > .2)), mid = l => across(l[l.length >> 1][1]); for (const f of [l, r]) assert.ok(f.length * f.length > 80, `${f.length} pictures of it`); assert.ok(Math.abs(mid(l) - mid(r)) > .45, `${Math.abs(mid(l) - mid(r)).toFixed(2)} m apart${m ? ', mirrored' : ''}`); } });
+  });
+  test('up and under: down under the arm he drew, and then up on the other side of it', () => play('under', (p, t) => { const a = p.act; if (!a || a.kind !== 'under') return; const y = at(p, 'Head')[1]; t.low = Math.min(t.low ?? 9, y); if (a.done && !t.told) { t.told = true; assert.ok(t.low < 1.62 * p.s, `head at ${t.low.toFixed(2)} m`); assert.ok(y > t.low + .7); } }));
+  for (const id of ['layup', 'roll', 'stretch', 'reverse', 'clutch', 'power', 'euro', 'under']) test(`${id}: at the end of a long arm`, () => play(id, (p, t, m) => { const a = p.act; if (!a || a.name !== 'layup' || a.done || a.t < a.rel - .06) return; t.least = Math.min(t.least ?? 180, elbow(p, sideOf(a.hand))); if (a.t > a.rel - .02) assert.ok(t.least < 45, `elbow bent ${t.least.toFixed(0)} degrees${m ? ', mirrored' : ''}`); }));
+  // some are cocked behind the head on purpose
+  for (const k of Object.keys(DUNKS)) if (LIST.some(i => i.id === `dunk-${k}`)) test(`${k}: he brings it down with a long arm`, () => { let least = 180; play(`dunk-${k}`, p => { const a = p.act; if (a && a.dunk && !a.done && a.t > a.rel - .14) least = Math.min(least, elbow(p, sideOf(a.hand))); }); assert.ok(least < 40, `never straighter than ${least.toFixed(0)} degrees`); });
+});
+
+describe('on the floor', () => {
+  for (const k of Object.keys(DIVES)) test(`${k}: he goes forward as he dives`, () => play(`dive-${k}`, (p, t) => { const a = p.act; if (!a || a.name !== 'dive') return; t.from ||= at(p, 'Pelvis'); if (a.t > MEET + .2 && !t.told) { t.told = true; const v = sub(at(p, 'Pelvis'), t.from), d = Math.hypot(v[0], v[2]); assert.ok(d > .55, `${d.toFixed(2)} m`); } }));
+  test('a pass from there leaves both hands, and not before his arms go out', () => {
+    let went = 0; play('dive-pass', (p, t) => { const a = p.act, b = t.G.ball; if (!a || !a.shove) return; if (b.own === p) { t.had = a.shove.t; t.near = Math.max(...['L', 'R'].map(q => len(sub(at(p, `${q} Hand`), seen(b))))); } else if (!t.told) { t.told = true; went++; assert.ok(t.had > SHOVE.go - .03, `${t.had.toFixed(2)} s`); assert.ok(t.near < .25, `${t.near.toFixed(2)} m from his hands`); } }); assert.equal(went, 2);
+  });
+});
