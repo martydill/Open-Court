@@ -122,7 +122,7 @@ export class Rig {
   // A new one works without being in the list, but belongs in it. test/shapes.test.js checks
   declare() {
     this.parts = this.limbs = this.dt = this.yaw0 = this.lag = this.ahead = this.hips = this.pyaw = this.yr = this.dip = this.dw = this.dm = this.dph = this.kept = this.jumped = this.kin = this.melts = this.turn = this.tl = this.gup = this.sq = this.tws = this.bw = this.shr = this.rnd = this.rise = this.br = this.bz = this.bm0 = this.b = this.hsm = undefined;
-    this.ft = this.ftOn = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = this.offs = this.so = this.cutOff = this.eve = this.va = this.vb = undefined;
+    this.ft = this.ftOn = this.ly = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = this.offs = this.so = this.cutOff = this.eve = this.va = this.vb = undefined;
     this.Y = this.Yt = this.tm = this.ax = this.sm = this.gm = this.gm2 = this.t0 = this.t1 = this.v0 = this.v1 = this.ru0 = this.ru1 = this.rz = this.rd0 = this.rd1 = this.lt = this.ld = this.lp = this.lu0 = this.lu1 = this.lw0 = this.lw1 = this.lz = this.rt = this.rd = this.rp = this.re = this.ru = this.rf = this.rh = this.rm = this.rm2 = this.hf = this.hn = this.hm = this.wa = this.wb = this.wc = undefined; // to work in
     this.wv = this.wx = this.wy = this.wz = this.FP = this.fq = this.hh = this.p1 = this.p2 = this.sw = undefined; // the same, for write()
   }
@@ -347,14 +347,15 @@ export class Rig {
     // sit the hips a little when a planted leg would have to stretch
     for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k]; if (!f.on) continue; const a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, l = (len3(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) + len3(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2])) * .996, hx = P[c] + f.ox - P[a], hz = P[c + 2] + f.oz - P[a + 2], H = P[a + 1] - P[c + 1] - Math.min(0, f.up) + tall, m2 = l * l - hx * hx - hz * hz; need = Math.max(need, m2 > 0 ? H - Math.sqrt(m2) : .07); }
     this.sk = (this.sk || 0) + ((s.sink || 0) * S * (1 - this.aw) - (this.sk || 0)) * (1 - Math.exp(-dt * 10)); this.pd = (this.pd || 0) + (clamp(need, 0, .07 * S) - (this.pd || 0)) * (1 - Math.exp(-dt * 16)); const drop = Math.max(this.pd, this.sk) - tall; if (Math.abs(drop) > .0008) for (let i = 0; i < L.n; i++) P[i * 3 + 1] -= drop;
-    for (let k = 0; k < 2; k++) { const f = F[k], n = C[k ? 'R Foot' : 'L Foot'] * 3, [ex, ey, ez] = this.unhurried(f, P[n] + f.ox - s.x, P[n + 1] + f.up + drop, P[n + 2] + f.oz - s.z, dt, cut); if (Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + Math.abs(drop) + Math.abs(ex) + Math.abs(ey) + Math.abs(ez) > .001) this.leg2(k ? 'R' : 'L', f.ox + ex, f.up + drop + ey, f.oz + ez); }
+    const spun = 2 * Math.abs(Math.sin((s.yaw - (this.ly ?? s.yaw)) / 2)); this.ly = s.yaw;
+    for (let k = 0; k < 2; k++) { const f = F[k], n = C[k ? 'R Foot' : 'L Foot'] * 3, [ex, ey, ez] = this.unhurried(f, P[n] + f.ox - s.x, P[n + 1] + f.up + drop, P[n + 2] + f.oz - s.z, dt, cut, spun); if (Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + Math.abs(drop) + Math.abs(ex) + Math.abs(ey) + Math.abs(ez) > .001) this.leg2(k ? 'R' : 'L', f.ox + ex, f.up + drop + ey, f.oz + ez); }
     for (let k = 0; k < 2; k++) { const t = C[k ? 'R Toe0' : 'L Toe0'] * 3, f = F[k]; if (dt > 0 && f.ex != null) { f.vx = cut ? 0 : (P[t] - f.ex) / dt; f.vz = cut ? 0 : (P[t + 2] - f.ez) / dt; } f.ex = P[t]; f.ez = P[t + 2]; f.eh = f.h + f.up; }
     const still = (s.step && !s.step.still ? 0 : 1) * Math.max(0, 1 - this.wm * 1.6) * (this.gn && this.gn.startsWith('shakeleg') ? 1 - this.gw : 1); for (let k = 0; k < 2; k++) this.rest(k ? 'R' : 'L', F[k], still, cut ? 0 : dt); }
   // A foot that would leap from one step to the next, or as a captured step begins or ends, goes on the way it was going instead, and gets to where it should be in a moment. x, y and z: where that is, from the
-  // spot he is on. Returns how far off it still is. Only where it should be is watched for leaps, or its own catching up would count as another
-  unhurried(f, x, y, z, dt, cut) {
+  // spot he is on. Returns how far off it still is. Only where it should be is watched for leaps, or its own catching up would count as another. spun: how far he has turned in this step, since his feet whirl round with him
+  unhurried(f, x, y, z, dt, cut, spun) {
     const q = f.soft || (f.soft = { to: null, go: [0, 0, 0], o: [0, 0, 0], v: [0, 0, 0] }), { o, v, go } = q, to = [x, y, z], was = q.to; q.to = to; if (cut || !was || !dt) { for (let i = 0; i < 3; i++) o[i] = v[i] = go[i] = 0; return o; }
-    const e = Math.exp(-SETTLE * dt), d = to.map((n, i) => n - was[i]), leap = len3(d[0] - go[0], d[1] - go[1], d[2] - go[2]) > LEAP * this.s && !this.act, far = len3(...d) > .2 * this.s;
+    const e = Math.exp(-SETTLE * dt), d = to.map((n, i) => n - was[i]), leap = len3(d[0] - go[0], d[1] - go[1], d[2] - go[2]) > (LEAP + .5 * spun) * this.s && !this.act, far = len3(...d) > .2 * this.s;
     for (let i = 0; i < 3; i++) { const c = v[i] + SETTLE * o[i]; o[i] = (o[i] + c * dt) * e; v[i] = (v[i] - SETTLE * c * dt) * e; if (leap) { const n = d[i] - go[i]; o[i] -= n; if (!far) v[i] -= n / dt; } if (!leap || !far) go[i] = d[i]; } // far: he is on another foot altogether, and that one goes as fast as the last
     o[1] = Math.max(o[1], -Math.max(0, f.h + f.up)); return o;
   }

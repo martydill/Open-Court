@@ -13,8 +13,8 @@ import { distance } from '../units.js';
 const arm = sweep(curve);
 // how far he bends forward during a shot, in radians
 export const leanOf = (a, t = a.t) => (jumperOf(a) || moveOf(a)).lean ? curve((jumperOf(a) || moveOf(a)).lean, t - a.ph, 1) : (a.lean || 0) * (1 - sm(.95, 1.2, t));
-// The same a moment later, as his body follows, and with what is left of how he leaned over his dribble. It is worked out here and not read from his body, so that the shot goes by nothing but the game
-const LATE = .12, leaning = a => { const t = Math.max(0, a.t - LATE), left = Math.exp(-a.t / LATE); return leanOf(a, t) * (1 - left) + (a.drib ? .18 : .05) * left; };
+// The same as his body follows, 8 being how fast (see lean in anim.js), from how he leaned over his dribble. It is worked out here and not read from his body, so that the shot goes by nothing but the game
+export const leaning = a => { const n = 12, d = a.t / n, k = 1 - Math.exp(-d * 8); let l = a.drib ? .18 : 0; for (let i = 0; i < n; i++) { const t = (i + .5) * d, w = Math.min(1, t / (a.fade || .13)); l += (leanOf(a, t) * w + (a.drib ? .18 : 0) * (1 - w) - l) * k; } return l; };
 export class Shooting {
   constructor(G) { this.G = G; this.legs = []; this.arms = []; } // scratch space for two rows of the captured shot
   // how much of a contest he feels, by his badges
