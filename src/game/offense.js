@@ -105,7 +105,7 @@ export class Offense {
   }
   // the teammate whose shot would be worth most, if the pass gets there
   bestMate(p, plan = this.G.tactics.plan(p.team)) {
-    const G = this.G; let best = null, bv = 0; for (const q of G.team(p.team)) { if (q === p || G.out(q) > 10.5) continue; const v = G.shooting.odds(q, q.x, q.z, clamp(1.15 - (G.spacing.openness(q) - .45) / 1.9, 0, .9), G.dh(q) < 2.4) * this.val(q, q.x, q.z) * (G.is3(q.x, q.z, q.team) ? plan.three : plan.two) * (1 - G.spacing.laneRisk(p, q) ** 2 * .95); if (v > bv) { bv = v; best = q; } } return [best, bv];
+    const G = this.G; let best = null, bv = 0; for (const q of G.team(p.team)) { if (q === p || q.ob || G.out(q) > 10.5) continue; const v = G.shooting.odds(q, q.x, q.z, clamp(1.15 - (G.spacing.openness(q) - .45) / 1.9, 0, .9), G.dh(q) < 2.4) * this.val(q, q.x, q.z) * (G.is3(q.x, q.z, q.team) ? plan.three : plan.two) * (1 - G.spacing.laneRisk(p, q) ** 2 * .95); if (v > bv) { bv = v; best = q; } } return [best, bv];
   }
   // a screen, a stepback or a crossover
   makeRoom(p, op, dh, el, eager = 1) {

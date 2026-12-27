@@ -1,6 +1,6 @@
 // Decides what everybody the user isn't controlling wants to do.
 import { clamp, hyp } from '../math.js';
-import { CT } from './court.js';
+import { CT, EDGE } from './court.js';
 export class AI {
   constructor(G) { this.G = G; this.spot = null; this.spotAt = null; } // where the loose ball will land, worked out once a step
   // head for a spot: slows down from `slow` metres out, stops within `stop`
@@ -8,7 +8,7 @@ export class AI {
   // where and when the loose ball comes down to rebounding height
   land() {
     const G = this.G, { x, y, z, vx, vy, vz } = G.ball; if (this.spotAt === G.t) return this.spot; this.spotAt = G.t; const s = { x, y, z, vx, vy, vz }, st = 1 / 60; let t = 0;
-    while (t < 2.2) { G.flight.integrate(s, st, true); t += st; if (s.y < 2.25 && s.vy < 0 && !(hyp(s.x, Math.abs(s.z) - CT.HZ) < .3 && s.y > 2.4)) break; if (s.y < .3) break; } return this.spot = { x: clamp(s.x, -7.4, 7.4), z: clamp(s.z, -14.1, 14.1), t };
+    while (t < 2.2) { G.flight.integrate(s, st, true); t += st; if (s.y < 2.25 && s.vy < 0 && !(hyp(s.x, Math.abs(s.z) - CT.HZ) < .3 && s.y > 2.4)) break; if (s.y < .3) break; } return this.spot = { x: clamp(s.x, EDGE.stay - CT.X, CT.X - EDGE.stay), z: clamp(s.z, EDGE.stay - CT.Z, CT.Z - EDGE.stay), t };
   }
   think(p, dt, user) {
     const G = this.G, b = G.ball, h = b.own; if (G.o.solo && b.st !== 'pass') return { x: 0, z: 0, face: [b.x, b.z] }; if (G.scramble.tie) return { x: 0, z: 0, face: [b.x, b.z] }; if (!h && b.st === 'free') return this.loose(p, dt, user);

@@ -4,6 +4,7 @@
 import { TEAMS } from '../game/league.js';
 import { Game } from '../game/game.js';
 import { CT, GRAVITY } from '../game/court.js';
+import { clearBall } from '../animation/trunk.js';
 import { DUNKS, HANGS } from '../animation/dunks.js';
 import { ENDS, KICKS } from '../animation/jumpers.js';
 import { MOVES } from '../animation/moves.js';
@@ -228,7 +229,7 @@ export class Take {
   roll() {
     const { p, G, clip: { name, C, v, way } } = this, t = this.t + (C.loop ? this.item.lead : 0); if (!C.loop && this.t >= C.dur - STEP) this.ended = true; G.t += STEP; p.x += way[0] * v * STEP; p.z += way[1] * v * STEP; p.vx = way[0] * v; p.vz = way[1] * v;
     const at = C.loop ? (t + C.dur) % C.dur : Math.min(Math.max(0, t), C.dur); p.rig.update({ x: p.x, z: p.z, yaw: p.yaw, vf: v * way[1], vl: v * way[0], mode: 'idle', act: { name, t: at, fade: .001 }, lift: 0 }, STEP);
-    if (G.L.ball[name]) { const b = G.L.ballAt(name, at, [0, 0, 0]), r = C.loop ? [0, 0, 0] : G.L.root(name, at, [0, 0, 0]); Object.assign(G.ball, { x: p.x + (b[0] - r[0]) * p.s, y: b[1] * p.s, z: p.z + (b[2] - r[2]) * p.s }); }
+    if (G.L.ball[name]) { const b = G.L.ballAt(name, at, [0, 0, 0]), r = C.loop ? [0, 0, 0] : G.L.root(name, at, [0, 0, 0]); Object.assign(G.ball, { x: p.x + (b[0] - r[0]) * p.s, y: b[1] * p.s, z: p.z + (b[2] - r[2]) * p.s }); G.ball.drawn = clearBall(p.rig, p, [G.ball.x, G.ball.y, G.ball.z], CT.B); }
   }
 }
 

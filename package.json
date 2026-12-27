@@ -9,7 +9,7 @@
     "motion": "node scripts/import-motion.js",
     "strings": "node scripts/strings.js",
     "test": "node --test \"test/**/*.test.js\"",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/{app,broadcast,camera,game,league,sound}/**\" --test-coverage-include=\"src/{math,render/quality,render/faces}.js\" --test-coverage-include=\"src/animation/{acting,anim,dunks,handles,idles,joints,jumpers,layups,moves,referees,reserve,sitting,upright}.js\" \"test/**/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/{app,broadcast,camera,game,league,sound}/**\" --test-coverage-include=\"src/{math,render/quality,render/faces}.js\" --test-coverage-include=\"src/animation/{acting,anim,dunks,handles,idles,joints,jumpers,layups,moves,referees,reserve,sitting,trunk,upright}.js\" \"test/**/*.test.js\"",
     "test:update-replays": "node test/update-replays.js"
   }
 }

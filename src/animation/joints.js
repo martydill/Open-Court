@@ -1,7 +1,7 @@
 // What a man's joints allow. The clips keep to it by themselves; poses that are drawn, reached for or blended have to be held to it.
 // Angles are in radians and vectors are in world space.
-import { clamp, sm } from '../math.js';
-const R = Math.PI / 180, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+import { clamp, len, len2, sm } from '../math.js';
+const R = Math.PI / 180, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, asin = x => Math.asin(clamp(x, -1, 1));
 // v turned by t about the unit vector k
 export const turned = (v, k, t) => { const c = Math.cos(t), s = Math.sin(t), x = cross(k, v), d = dot(k, v) * (1 - c); return [v[0] * c + x[0] * s + k[0] * d, v[1] * c + x[1] * s + k[1] * d, v[2] * c + x[2] * s + k[2] * d]; };
@@ -27,6 +27,6 @@ export function strain(x, y, z, u, f, g) {
 export function wristed(fore, zero, f, n, g) {
   let k = cross(fore, f), s = len(k), a = Math.atan2(s, dot(fore, f)); k = s > 1e-6 ? unit(k) : unit(cross(fore, zero)); const flat = turned(n, k, -a), z0 = square(zero, fore), z1 = cross(fore, z0);
   let t = Math.atan2(dot(flat, z1), dot(flat, z0)) * g - FOREARM.mid; t = Math.atan2(Math.sin(t), Math.cos(t)); const m = Math.abs(t), T = FOREARM.twist; if (m > T) t = Math.sign(t) * T * (1 - sm(140 * R, 180 * R, m)); // half a turn out, either way round is as good: ease over from one to the other
-  t = (t + FOREARM.mid) * g; const palm = turned(z0, fore, t), side = cross(fore, palm), dir = cross(k, fore), fl = a * dot(dir, palm), dv = a * dot(dir, side), o = Math.hypot(fl / WRIST.flex, dv / WRIST.side), q = o > 1 ? 1 / o : 1, b = Math.hypot(fl, dv) * q; if (b < 1e-6) return [fore, palm];
+  t = (t + FOREARM.mid) * g; const palm = turned(z0, fore, t), side = cross(fore, palm), dir = cross(k, fore), fl = a * dot(dir, palm), dv = a * dot(dir, side), o = len2(fl / WRIST.flex, dv / WRIST.side), q = o > 1 ? 1 / o : 1, b = len2(fl, dv) * q; if (b < 1e-6) return [fore, palm];
   const ax = unit(cross(fore, [0, 1, 2].map(i => palm[i] * fl + side[i] * dv))); return [turned(fore, ax, b), turned(palm, ax, b)];
 }

@@ -72,7 +72,7 @@ export class Dribble {
     if (t > last) { const u = clamp((t - last) / (q.d - last), 0, 1), w = sm(.1, 1, u), [a, b] = H.phase || [PHC, .80], ph = mix(a, b, u), o = this.hand(p, p.drp = ph % 1, v, {}), to = (x, y) => x.map((a, m) => mix(a, y[m], w)); B = to(B, o.b); D.w = to(D.w, o.w); D.f = to(D.f, o.f); D.n = to(D.n, o.n); } else p.drp = (H.phase || [PHC])[0]; at(B[0], B[1], B[2]);
   }
   // where a shoulder is, as the ball is measured: to his left, up, in front. side: 1 his left
-  shoulder(p, side) { const j = p.rig.bone(side > 0 ? 'L UpperArm' : 'R UpperArm', [0, 0, 0]), l = this.local(p, { x: j[0], y: j[1], z: j[2] }); return l; }
+  shoulder(p, side) { const j = p.rig.shoulder(side > 0 ? 0 : 1), l = this.local(p, { x: j[0], y: j[1], z: j[2] }); return l; }
   bounce(p, dt, v, at) {
     const G = this.G, A = p.A, D = p.dw, per = v > 2 ? clamp(.80 - v * .032, .56, .74) : mix(.84, .60, A.gk), was = p.drp, u = p.drp = (was + dt / per) % 1; if (u < was && (!A.dn || --A.dn <= 0)) { A.dvT = G.acting.r(); A.dn = 1 + Math.floor(G.acting.r() * 3); }
     let B = this.hand(p, u, v, D).b; if (u > PHR && u < PHC) B = this.flight(this.hand(p, PHR, v, {}).b, this.hand(p, PHC, v, {}).b, u, PHR, PHF, PHC, per);

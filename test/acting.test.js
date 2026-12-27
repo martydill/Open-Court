@@ -60,7 +60,7 @@ describe('gestures', () => {
       const step = k => { while (k-- > 0) { Object.assign(p.A, { next: 99, baseT: 9, base: open ? 'idle' : 'ready' }); for (const q of G.p) if (q !== p) G.acting.still(q); G.t += DT; G.dt = DT; G.flight.step(DT); G.poseAll(DT); } };
       step(6); p.A.pose = open ? 'low' : 'triple'; step(110); G.acting.begin(p, n); let steps = 0;
       while (p.A.g) {
-        step(1); steps++; const b = [G.ball.x, G.ball.y, G.ball.z];
+        step(1); steps++; const b = G.ball.drawn || [G.ball.x, G.ball.y, G.ball.z]; // where it is seen: see trunk.js
         for (const s of ['L', 'R']) { const [U, F, H] = ['UpperArm', 'Forearm', 'Hand'].map(q => p.rig.bone(`${s} ${q}`, [0, 0, 0])), d = Math.hypot(...to(H, b)), e = angle(to(U, F), to(F, H)), at = `${n}: ${p.name}'s ${s}`; if (!p.A.air) assert.ok(d < .19, `${at} hand is ${d.toFixed(2)} m from the middle of the ball`); assert.ok(e > 25, `${at} elbow bends only ${e.toFixed()} degrees`); }
       }
       assert.ok(steps > 40, `${n} was cut short`);

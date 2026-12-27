@@ -121,7 +121,7 @@ export class Scramble {
   // moves a man who dives, lies there or pulls at the ball
   move(p, a, dt) {
     const { G } = this, x = p.x, z = p.z; if (a.name === 'tie') { a.t += dt; const b = G.ball, k = Math.min(1, dt * 9); if (this.tie) { p.x += (a.x - p.x) * k; p.z += (a.z - p.z) * k; } p.yaw = wrap(p.yaw + clamp(wrap(Math.atan2(b.x - p.x, b.z - p.z) - p.yaw), -9 * dt, 9 * dt)); p.vx = p.vz = 0; if (!this.tie) p.act = null; return; }
-    const was = this.gone(a); a.t += dt; if ((a.got || a.tied) && a.t > LIE) a.t = Math.max(LIE, a.t - dt); const d = this.gone(a) - was, m = a.got ? -.1 : .25; p.x = clamp(p.x + a.ux * d, -CT.X - m, CT.X + m); p.z = clamp(p.z + a.uz * d, -CT.Z - m, CT.Z + m); p.vx = (p.x - x) / dt; p.vz = (p.z - z) / dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -14 * dt, 14 * dt));
+    const was = this.gone(a); a.t += dt; if ((a.got || a.tied) && a.t > LIE) a.t = Math.max(LIE, a.t - dt); const d = this.gone(a) - was, m = a.got ? -.3 : .25; p.x = clamp(p.x + a.ux * d, -CT.X - m, CT.X + m); p.z = clamp(p.z + a.uz * d, -CT.Z - m, CT.Z + m); p.vx = (p.x - x) / dt; p.vz = (p.z - z) / dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -14 * dt, 14 * dt));
     if (!a.hit && a.t >= DOWN) { a.hit = true; G.emit('land', { x: p.x, z: p.z, floor: true }); } if (a.got) this.lies(p, a, dt); if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // how much of the ball's place is still on the floor in front of him: 1 while he lies on it, less as he gets up with it after a whistle

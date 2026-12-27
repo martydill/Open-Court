@@ -1,4 +1,4 @@
-// Points the camera: following play, behind a free throw, round the winner or drifting past the menu.
+// Points the camera: following play, behind a free throw, or round the winner.
 // Court z runs from -14.3 to 14.3, and the player always attacks +z, up the screen.
 import * as THREE from 'three';
 import { clamp, sm, mix, hyp } from '../math.js';
@@ -66,11 +66,6 @@ export class Director {
     const dx = p.x - x, dz = p.z - z, dy = p.y - 1.4, r = hyp(dx, dz), R = hyp(r, dy) * L.zoom, e = clamp(Math.atan2(dy, r) + L.el, -.10, 1.30), g = Math.cos(e) * R / r, away = Math.max(clamp((Math.abs(L.yaw) - .5) / 1.2, 0, 1), clamp(L.el / .9, 0, 1)); p.set(clamp(x + dx * g, -X, X), Math.max(.5, 1.4 + Math.sin(e) * R), clamp(z + dz * g, -Z, Z)); t.x = mix(t.x, x, away * .8); t.z = mix(t.z, z, away * .8); t.y = mix(t.y, 1.3, away); // from the side or above, aim at him instead of the hoop
   }
   // --------------------------------------------------------------- everything else
-  // behind the menu: courtside, drifting with the ball
-  drift(dt) {
-    const { cam, goal, tall } = this, b = this.app.G.ball, a = this.app.time * .05, z = clamp(b.z, -9, 9); goal.p.set(9 + Math.sin(a) * .6, 2.6 + Math.sin(a * 1.7) * .4, z * .55 + Math.cos(a) * 1.2); goal.t.set(clamp(b.x * .3, -2, 2), tall ? -1.5 : 1.5, z); cam.p.lerp(goal.p, this.ease(dt, 1.5)); cam.t.lerp(goal.t, this.ease(dt, 2.2)); this.snap = false;
-    cam.fov = tall ? 46 : 30; this.shallow(7, cam.p.distanceTo(v3(cam.t.x, 1, cam.t.z)));
-  }
   // round the player of the game when it is over
   winner(p, dt) { const { cam, goal, tall } = this, r = tall ? 4.6 : 4, a = p.yaw + Math.sin(this.app.time * .22) * .5; cam.roll = 0; goal.t.set(p.x, 1.35, p.z); goal.p.set(p.x + Math.sin(a) * r, 1.25, p.z + Math.cos(a) * r); cam.p.lerp(goal.p, this.ease(dt, 3)); cam.t.lerp(goal.t, this.ease(dt, 4)); this.snap = false; cam.fov = tall ? 44 : 34; this.shallow(7); }
   // a slow swing round one man's head at time t: from angle a at speed w, r metres away and y above, aiming d above, through lens f
