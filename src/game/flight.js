@@ -26,7 +26,7 @@ export class Flight {
   integrate(s, dt, ghost) { // gravity, rim, glass, floor
     const G = this.G, n = 4, h = dt / n, B = CT.B; for (let i = 0; i < n; i++) { s.vy -= GRAVITY * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; const sg = s.z > 0 ? 1 : -1, hz = sg * CT.HZ, dx = s.x, dz = s.z - hz, r = hyp(dx, dz);
       if (s.y > 2.5 && s.y < 4.3 && r < 1.6) { // rim torus
-        const cr = CT.R + .009, k = r > 1e-5 ? cr / r : 0, nx = dx - dx * k, ny = s.y - CT.RIM, nz = dz - dz * k, d = r > 1e-5 ? hyp(nx, ny, nz) : 1, R = B + .009; if (d < R && d > 1e-5) { const ux = nx / d, uy = ny / d, uz = nz / d, vn = s.vx * ux + s.vy * uy + s.vz * uz; s.x += ux * (R - d); s.y += uy * (R - d); s.z += uz * (R - d); if (vn < 0) { const e = 1.50; s.vx -= e * vn * ux; s.vy -= e * vn * uy; s.vz -= e * vn * uz; s.vx *= .985; s.vz *= .985; if (!ghost && G.t - s.rimT > .07) { s.rimT = G.t; s.rc = G.t - (s.rl || -9) < .5 ? (s.rc || 0) + 1 : 0; s.rl = G.t; if (s.rc > 5) { s.vx += (G.rnd() - .5) * 2.4; s.vz -= Math.sign(s.z) * (1 + G.rnd()); s.vy += .8; s.rc = 0; } if (s.shot) s.shot.hit = true; if (-vn > .35) G.emit('rim', { v: -vn }); if (s.shot) G.sc = Math.max(G.sc, 14); } } }
+        const cr = CT.R + .009, k = r > 1e-5 ? cr / r : 0, nx = dx - dx * k, ny = s.y - CT.RIM, nz = dz - dz * k, d = r > 1e-5 ? hyp(nx, ny, nz) : 1, R = B + .009; if (d < R && d > 1e-5) { const ux = nx / d, uy = ny / d, uz = nz / d, vn = s.vx * ux + s.vy * uy + s.vz * uz; s.x += ux * (R - d); s.y += uy * (R - d); s.z += uz * (R - d); if (vn < 0) { const e = 1.50; s.vx -= e * vn * ux; s.vy -= e * vn * uy; s.vz -= e * vn * uz; s.vx *= .985; s.vz *= .985; if (!ghost && G.t - s.rimT > .07) { s.rimT = G.t; s.rc = G.t - (s.rl || -9) < .5 ? (s.rc || 0) + 1 : 0; s.rl = G.t; if (s.rc > 5) { s.vx += (G.rnd() - .5) * 2.4; s.vz -= Math.sign(s.z) * (1 + G.rnd()); s.vy += .8; s.rc = 0; } if (s.shot) s.shot.hit = true; if (-vn > .35) G.emit('rim', { v: -vn }); if (s.shot && G.phase === 'live') G.sc = 14; } } }
         const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) G.emit('glass'); } s.z = bz - sg * B; } } }
       if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x, z: s.z }); } } }
   step(dt) {
@@ -83,13 +83,13 @@ export class Flight {
   nearestHands(b) {
     const G = this.G; let best = null, bd = 9; for (const q of G.p) {
       if (q.off || q.stun > .15 || (G.phase === 'made' && (q.team !== G.poss || b.y > 1.5 || G.mine(q))) || (q.act && q.act.name !== 'block')) continue; if (b.shot && b.shot.by === q && b.t < .55) continue; if (b.t < .16 && b.steal !== q) continue; if (b.shot && !b.shot.done && b.y > CT.RIM - .1 && hyp(b.x, Math.abs(b.z) - CT.HZ) < .5) continue;
-      const air = q.act ? airY(q.act) : 0, reach = 2.38 * q.s + air * 1.15, d = hyp(q.x - b.x, q.z - b.z), rk = G.phase === 'live' && b.shot && !b.shot.scored ? (q.a.reb - 65) / 100 + (q.has.glass ? .12 : 0) : 0, rr = (b.y > 1.7 ? .62 : .58) * (1 + rk * .55);
+      const air = q.act ? airY(q.act) : 0, reach = 2.38 * q.s + air * 1.15, d = hyp(q.x - b.x, q.z - b.z), rk = G.phase === 'live' && b.shot && !b.shot.scored ? (q.a.reb - 65) / 250 + (q.has.glass ? .12 : 0) : 0, rr = (b.y > 1.7 ? .62 : .58) * (1 + rk * .55);
       if (d < rr && b.y < reach && !(b.shot && b.vy > .5 && b.y > 2.6)) { const v = d - (q.act ? .25 : 0) - (q === G.ctrl ? .10 : 0) - rk * .75; if (v < bd) { bd = v; best = q; } }
     } return best;
   }
-  // after a foul on the shot the whistle has gone, and there is nothing to rebound. The shot clock went back to 14 if the ball touched the rim, in integrate(); after an airball it goes on from where it was. down: he is on the floor, and stays there
+  // A blocked shot is a miss to be rebounded like any other, though b.shot is gone by then. After a foul on the shot the whistle has gone, and there is nothing to rebound. The shot clock went to 14 if the ball touched the rim, in integrate(); after an airball it goes on from where it was. down: he is on the floor, and stays there
   pickUp(b, p, down = false) {
-    const G = this.G, s = b.shot, made = G.phase === 'made'; if (s && !s.scored && !s.late && s.by && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.log.rebound(p, p.team === s.team); G.emit('rebound', { by: p.id, off: p.team === s.team }); }
+    const G = this.G, s = b.shot, made = G.phase === 'made', miss = s ? !s.scored && !s.late && s.by : b.blocked, off = miss && p.team === (s || b.blocked).team; if (miss && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.log.rebound(p, off); G.emit('rebound', { by: p.id, off }); }
     if (!down) { G.arms.caught(p, b); p.act = null; } b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
   }
   // somebody in the front row, a photographer or the scorer's table sends a ball back that is no higher than they are

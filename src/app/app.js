@@ -24,6 +24,7 @@ import { Hud } from './hud.js';
 import { Input } from './input.js';
 import { Rumble } from './rumble.js';
 import { Match } from './match.js';
+import { Shift } from './shift.js';
 import { KeyFocus } from './keyfocus.js';
 import { PadMenu } from './padmenu.js';
 import { FullScreen } from './fullscreen.js';
@@ -47,7 +48,7 @@ export class App {
     this.onresume = () => { };
     this.teams = [TEAMS[choice.me], TEAMS[choice.op]]; this.kits = ['home', 'away']; this.host = choice.home ? 0 : 1; const stage = this.stage = new Stage(renderer, assets, this.teams, this.host, phone), { scene, skin, zc } = stage;
     this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone); this.ball = new BallMesh(scene, assets.tx.wood, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()]; castTogether(renderer, () => this.squad.bodies());
-    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this); this.fullScreen = new FullScreen(this);
+    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.shift = new Shift(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this); this.fullScreen = new FullScreen(this);
     addEventListener('resize', () => this.resize()); this.resize(); this.match.listen();
   }
   static async create(renderer, assets) { if (!TEST) { clubs.load(store('clubs')); rosters.load(store('rosters')); await logos.load(); } const choice = loadChoice(TEST); await Promise.all([choice.me, choice.op].map(i => loadFont(TEAMS[i]))); const app = new App(renderer, assets, choice); await app.openArena(null); app.squad.dressAll(); app.squad.faces.trim(new Set()); return app; }
@@ -78,7 +79,7 @@ export class App {
   // --------------------------------------------------------------- one frame
   step(dt) {
     const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } if (this.mode === 'viewer') { this.viewer.step(dt); return; } reactions.settle(dt); this.atmosphere.step(dt, this.mode !== 'pause'); if (this.mode === 'pause') { if (!replay.now) director.play(dt); this.draw(0); return; } this.graphics.step(dt, !!replay.now); this.announcer.step(dt); if (this.mode === 'intro') { this.intro.step(dt); return; } if (this.mode === 'menu') { this.showcase.step(dt); return; }
-    if (replay.now) { replay.step(dt); this.draw(dt); return; } if (this.mode === 'play') this.input.read(); if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
+    if (this.shift.running) { this.shift.step(); return; } if (replay.now) { replay.step(dt); this.draw(dt); return; } if (this.mode === 'play') this.input.read(); if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
   }
   // a slow frame is played as several short steps
   eachStep(dt, fn) { if (!(dt > 0)) return; const n = Math.ceil(dt / STEP); for (let i = 0; i < n; i++) fn(dt / n); }

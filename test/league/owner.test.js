@@ -3,11 +3,14 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAP } from '../../src/league/rules.js';
 import { league, started, user } from './helpers.js';
+import { rung } from '../../src/league/owner.js';
+import { depth, founders } from '../../src/league/founders.js';
 import { told } from '../../src/i18n.js';
 
 describe('the goal', () => {
   const L = league(4), at = rank => { L.powerRank = () => rank; return L.owner.goal(); };
   test('is higher for a better club', () => { const rounds = [1, 3, 4, 8, 9, 15, 16, 21].map(n => at(n).round); assert.deepEqual(rounds, [3, 3, 2, 2, 1, 1, .5, .5]); });
+  test('is the one the user was told of when he chose the club', () => { const M = league(3), d = founders().map(depth), rank = M.s.teams.map(t => 1 + d.filter(v => v > d[t.id]).length); for (const t of M.s.teams) assert.equal(rung(M.powerRank(t.id)), rung(rank[t.id]), `club ${t.id}`); });
   test('of a poor one is a number of wins it can reach', () => { L.hope = () => 26; const g = at(22); assert.equal(g.wins, 22); assert.match(told(g.text), /at least 22 games/); assert.equal(g.round, 0); L.hope = () => 16; assert.equal(at(30).wins, 18, 'but never fewer than 18'); });
 });
 

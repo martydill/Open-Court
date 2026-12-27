@@ -56,6 +56,10 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 
 **On defense**, how a player goes about it depends on the moment too. Close to the hoop he goes straight up with both arms; away from it he goes up with one, reaches across if the shot is to one side, and comes from behind if he has been beaten. On his feet he puts a hand in the shooter's face. He pokes at a dribble, slaps down or digs with both hands at a ball that is held, and reaches round a man who has gone past him. When a shot goes up he boxes out whoever is behind him, and with somebody close he grabs the rebound with one hand and holds the man off with the other. These only change how it looks: whether a shot is blocked or a ball is stolen depends on where he is, when he goes and how good he is at it.
 
+**Steals** are a matter of timing. The ball is easiest to get at while a man changes hands with it. A reach that misses warns him: for some seconds the next one is less likely to work and likelier to be a foul, and you stand still a little longer after it.
+
+**Rebounds** go to whoever gets to them. When a shot goes up, the defenders drop back towards the hoop and get between their men and the ball. Whoever has a man near the basket holds him off first, which leaves many rebounds to his teammates.
+
 **Contact** counts for something. Drive close by a defender and your player lowers his shoulder into him, while the defender rides along with a forearm on his hip. If somebody is in the way of a layup or a dunk, the two of them collide: a heavy, strong finisher goes through a smaller man and still scores, a light one is thrown off his shot by a bigger one, and both tire of it over a game. The faster you come in, the more it matters, and the likelier a foul is. Whoever takes a charge, is dunked on by a much stronger man or is fouled hard in the air ends up on the floor and needs a moment to get up. Players' weights are in the [editor](#editing-teams-and-players).
 
 **Loose balls** are anybody's. A hand on a dribble often only knocks the ball away, and some passes are tipped but not caught; it is a steal if the side that did it comes up with the ball. If the ball is low and out of reach, press Move and your player throws himself on the floor for it (on a touch screen the button says Dive). If he can't hold it, he knocks it to a teammate. Once he has it he can't get up without walking, so press Pass before somebody ties him up. When an opponent is on the floor with the ball, press Steal beside him to get your hands on it too. The computer's players do the same: good defenders and men who hustle more than others, tired ones less.
@@ -64,7 +68,7 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 
 **The jump ball** starts every game, and any overtime. You play the man who jumps: press Shoot as the ball comes down, so that he is at the top of his jump when it gets to him. Height helps, but good timing beats it. If you don't press anything he jumps by himself, a little late.
 
-**Quarters** end when the clock says so, or when a shot already on its way comes down. The ball has to have left the shooter’s hand before the horn: a shot let go after it doesn’t count. The same goes for the 24 seconds of the shot clock. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, overtime lasts a minute.
+**Quarters** end when the clock says so, or when a shot already on its way comes down. The ball has to have left the shooter’s hand before the horn: a shot let go after it doesn’t count. The same goes for the 24 seconds of the shot clock. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, there is overtime: five minutes in a full 48-minute game, less in a shorter one, but always at least a minute. After a miss that touches the rim, the side that shot has 14 seconds if it gets the ball back.
 
 **On offense** the computer’s teams spread the floor, with men on the wings and in one corner or both, and line up either way round from one trip to the next. When somebody drives and the way is shut, he looks for an open man outside or pulls up for a shot from mid-range if he is good at it. An open three straight from a pass is what they like best. A guarded one off the dribble is for when the clock runs down.
 
@@ -164,6 +168,22 @@ Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
 Single games, practice and every league you start from then on use these teams and players. A league already under way shows the new names, colors and logos but keeps its players, and new divisions begin with its next season. Edits and logos are saved in the browser.
 
 The game comes with made-up teams only. Real teams, players and logos aren't part of this repository and shouldn't be added to it: keep them in a league file of your own.
+
+## Career
+
+Press **Career** on the main menu to be one player from the day he is drafted until he retires. It is played in the same league as league mode, with its seasons, cup, playoffs, awards and money, but the coach sets the line-up and the front office signs and trades.
+
+- **Your player** gets a name, position, style, build and look of your own. You choose whether he comes in as a top pick, a first-round pick or a second-round pick, and which club drafts him if you don't want to leave it to the draft.
+- **On the floor** you play only him. When a teammate has the ball, Pass asks for it. There are no line-ups, plays or timeouts to call.
+- **On the bench** you can watch, or press Shoot to skip to your next turn. If you are out of the game for good, it skips to the end.
+- **The coach's trust** decides how much you play. It goes up and down with how well you play for somebody of your ratings, with winning, and with the two things he asks of you before each game. A new coach or a new club means winning somebody over again.
+- **Points** come from games, from what the coach asks and from practice. You spend them on ratings, under **My player**. High ratings cost more, and everything costs twice as much once you are as good as you were ever expected to be. From about thirty on, age takes some of it back.
+- **Your free days** go into practice, film with the coach, time with the team or rest.
+- **Contracts**: your club may offer an extension, and as a free agent you hear from clubs and can ask each of them once for more. You can also ask for a trade, to any club or to one of your choice, which costs you some of the coach's trust.
+- **Games you don't play** are simulated and count just the same. A short game on the floor is worked out for 48 minutes, as in league mode.
+- **The end**: you can retire after any season, and at 43 you have to.
+
+Careers are saved in the browser and can be exported to a file, like leagues.
 
 ## League mode
 

@@ -1,6 +1,7 @@
 // Decides what everybody the user isn't controlling wants to do.
 import { clamp, hyp } from '../math.js';
 import { CT, EDGE } from './court.js';
+const SEAL = .7; // how far from his man, towards the ball, somebody who boxes him out stands, in metres
 export class AI {
   constructor(G) { this.G = G; this.spot = null; this.spotAt = null; } // where the loose ball will land, worked out once a step
   // head for a spot: slows down from `slow` metres out, stops within `stop`
@@ -20,11 +21,14 @@ export class AI {
   // nobody has it: the closest few go after it, the rest take their places
   loose(p, dt, user) {
     const G = this.G, b = G.ball, t = p.team, made = G.phase === 'made', late = G.goaltending.late; if (late && late.q === p) return this.go(p, late.x, late.z, { slow: .5, stop: .25, face: [b.x, b.z] }); const L = this.land(), miss = b.shot && !b.shot.done, d = hyp(L.x - p.x, L.z - p.z); if (made && t !== G.poss) return G.defense.think(p, null);
+    if (miss && this.boxes(p, d)) { const m = G.man(p), e = hyp(L.x - m.x, L.z - m.z) || 1, k = Math.min(e, SEAL) / e; return this.go(p, m.x + (L.x - m.x) * k, m.z + (L.z - m.z) * k, { sprint: false, slow: .5, stop: .06, face: [b.x, b.z] }); }
     const ahead = this.ahead(p, L, d), few = miss ? (t === b.shot.team ? 2 + (G.C[t][3] > .45) - (G.C[t][3] < -.35) : 3) : 2; if (ahead < few && !(miss && b.vy > 0 && b.t < .45)) {
       if (b.shot && !p.act && d < 1.0 && p.jc <= 0 && b.y > 2.35 && b.y < 3.5 && b.vy < 0 && b.t > .5 && G.rnd() < dt * 9 * (p.a.reb / 65) && !user) G.defense.jump(p); return this.go(p, L.x * (ahead === 0 ? 1 : .9), L.z, { sprint: d > 1.4, slow: .7, face: d < 2.6 ? [b.x, b.z] : null, stop: .12 });
     }
     if (made) { const [x, o] = G.offense.place(p); return this.go(p, x * G.dir(t), G.hoop(t) - G.dir(t) * o, { sprint: G.out(p) > 14, slow: 1.4 }); } return b.shot && t !== b.shot.team || G.poss !== t ? G.defense.think(p, null) : G.offense.offBall(p, dt);
   }
-  // how many teammates are better placed to get it. Good rebounders count as nearer, and the user only when he is close.
-  ahead(p, L, d) { const G = this.G, shot = G.ball.shot, k = q => shot ? 1.45 - q.a.reb / 150 : 1; return G.team(p.team).filter(q => { if (q === p) return false; const e = hyp(L.x - q.x, L.z - q.z); return !(G.mine(q) && (G.phase === 'made' || e > 1.5)) && e * k(q) < d * k(p) - .1; }).length; }
+  // With his man near the basket he stands between him and where the ball will come down, and leaves it to the others, unless it comes down right beside him. d: how far away that is
+  boxes(p, d) { const G = this.G, s = G.ball.shot; return s.team !== p.team && !G.mine(p) && d > .7 && G.dh(G.man(p)) < 5; }
+  // how many teammates are better placed to get it. Good rebounders count as a little nearer, whoever is boxing out not at all, and the user only when he is close.
+  ahead(p, L, d) { const G = this.G, shot = G.ball.shot, k = q => shot ? 1.06 - q.a.reb / 1000 : 1; return G.team(p.team).filter(q => { if (q === p) return false; const e = hyp(L.x - q.x, L.z - q.z); return !(shot && !shot.done && this.boxes(q, e)) && !(G.mine(q) && (G.phase === 'made' || e > 1.5)) && e * k(q) < d * k(p) - .1; }).length; }
 }

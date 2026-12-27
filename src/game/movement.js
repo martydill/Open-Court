@@ -19,17 +19,19 @@ export class Movement {
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
   timers(p, own, dt) {
-    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); if (p.got) p.got.t += dt; if (p.board) { p.board.t += dt; p.board.a.t += dt * p.board.a.rate; } if (p.cr) { const q = p.cr; q.t += dt; if (q.go && q.t >= MOVES[q.k].late) this.G.moves.go(p); if (q.t >= q.d) { p.sd = q.b; p.cr = null; } }
+    for (const k of ['stun', 'rt', 'chT', 'plant', 'plT', 'burst', 'catchT', 'jc']) p[k] = Math.max(0, (p[k] || 0) - dt); p.missed = Math.max(0, (p.missed || 0) - dt * .2); if (p.got) p.got.t += dt; if (p.board) { p.board.t += dt; p.board.a.t += dt * p.board.a.rate; } if (p.cr) { const q = p.cr; q.t += dt; if (q.go && q.t >= MOVES[q.k].late) this.G.moves.go(p); if (q.t >= q.d) { p.sd = q.b; p.cr = null; } }
     if ((p.sp || p.bk || p.hs) && (!own || p.act)) p.sp = p.bk = p.hs = null; this.G.contact.sway(p, dt);
   }
   // --------------------------------------------------------------- running
   // where he wants to go: the user's stick, or the computer's decision
   wish(p, dt, user, own) {
-    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) return w; // stick at rest: he stands exactly as you left him
+    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) return this.screens(p) || w; // stick at rest: he stands exactly as you left him
     if (!G.playing) { if (!user) w.face = [b.x, b.z]; return G.freeThrows.errand(p) || w; } if (!user) return G.ai.think(p, dt, user) || w;
     const k = clamp((m - .1) / .8, 0, 1); w.x = i.x / (m || 1) * k; w.z = i.z / (m || 1) * k; w.sprint = i.sprint; const def = G.poss !== p.team || (!b.own && b.st === 'free'); if (def && b.own) { const d = hyp(b.own.x - p.x, b.own.z - p.z); if (d < 5.5 && !i.sprint) w.face = [b.own.x, b.own.z]; } if (b.st === 'free' && !i.sprint) w.face = null;
     if (own && p.A.ctx === 'guardDrib' && p.A.who) { const e = p.A.who, a = Math.atan2(e.x - p.x, e.z - p.z) - p.sd * -.75 * p.A.gk; w.face = [p.x + Math.sin(a) * 5, p.z + Math.cos(a) * 5]; } if (own && G.phase === 'live' && b.st === 'hold' && !p.used && m > .2) { b.st = 'drib'; p.drp = 0; } return w;
   }
+  // the one man the user plays has said he will set a screen: he does it by himself for as long as the stick is at rest
+  screens(p) { const { G } = this, P = G.picks.cur; return G.o.lock && P && P.by === p && G.phase === 'live' && G.ball.own ? G.picks.screener(p) : null; }
   // his dribble is gone: he can turn, but not go anywhere
   pivot(p, w) { return { x: 0, z: 0, sprint: false, face: hyp(w.x, w.z) > .2 ? [p.x + w.x * 5, p.z + w.z * 5] : w.face }; }
   // how much a stepback, a hesitation or a defender caught on a screen is slowed

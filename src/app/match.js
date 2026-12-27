@@ -52,7 +52,7 @@ export class Match {
     const { app } = this; this.busy = true; try { if (!app.stage.has(place)) await this.say(tr('Opening the {place}', { place: small(tr(placeOf(place).name)) })); await app.stage.fetch(place); const fresh = !app.stage.has(place); app.place(place); if (fresh) await app.compile(); return true; } catch (e) { console.error(e); app.place(null); announce($('wT').textContent = tr('That court did not open. Try another one.')); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
   }
   begin(o) {
-    const { app } = this; app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
+    const { app } = this; document.body.classList.toggle('locked', !!o.lock); app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
   }
   loadFaces() { for (const k of this.heads(10)) this.app.squad.faces.load(k); }
   // --------------------------------------------------------------- practice
@@ -61,11 +61,11 @@ export class Match {
   restart() { const { app } = this, P = app.G.practice; P.reset(); P.start(app.G.p.indexOf(P.man)); app.marks.clear(); this.refresh(); }
   refresh() { const { app } = this; app.hud.reset(); app.sync(); app.hud.update(); }
   // --------------------------------------------------------------- pausing and finishing
-  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over) return; app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
+  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over || app.shift.running) return; app.office.remind(); app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
   resume() { const { app } = this; app.mode = 'play'; app.input.resume(); app.onresume(); this.show(null); }
   // from: the panel to go back to
   subs(from) { this.menus.clear(); this.menus.subs(this.app.G); $('sbX').onclick = () => { if (from === 'coachp') this.coach.draw(); this.show(from); }; this.show('subp'); }
-  menu() { const { app } = this; app.booked = app.night = null; document.body.classList.remove('career'); app.place(null); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }
+  menu() { const { app } = this; app.booked = app.night = null; document.body.classList.remove('career', 'locked'); app.place(null); document.body.classList.remove('solo'); app.newGame(); this.menus.cards(); app.demo = true; app.mode = 'menu'; app.markers.hide(); this.show('menu'); }
   results() {
     const { app } = this, { G, teams } = app, won = G.score[0] > G.score[1]; if (app.booked) { app.office.fullTime(); return; } if (!app.finale) app.director.snap = true; app.mode = 'end'; app.graphics.hideLower(); $('hud').classList.remove('cine', 'fin'); $('eT').textContent = tr('{team} win', clubWords(teams[won ? 0 : 1])); $('eS').textContent = tr('{a} to {b}', { a: G.score[0], b: G.score[1] });
     const row = p => `<tr><th><i>${p.pl.num} </i>${p.pl.name}</th><td>${p.pts}</td><td>${p.reb}</td><td>${p.ast}</td><td>${p.fgm}/${p.fga}</td><td>${p.ftm}/${p.fta}</td></tr>`, table = t => `<table><thead><tr><th>${t.nick}</th>${['Pts', 'Reb', 'Ast', 'FG', 'FT'].map(x => `<td role="columnheader">${tr(x)}</td>`).join('')}</tr></thead><tbody>${Object.values(G.bench.box).filter(q => t.roster.includes(q.pl)).sort((a, b) => b.pts - a.pts).map(row).join('')}</tbody></table>`; $('eB').innerHTML = teams.map(table).join(''); this.show('endp'); $('eT').focus({ preventScroll: true });

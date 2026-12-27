@@ -20,3 +20,6 @@ export function founders() { if (turn !== rosters.turn) { turn = rosters.turn; m
 export const unsigned = () => rosters.free.map(p => ({ ...begin(p), gear: rosters.colours(p).slice() }));
 // how good a club's five starters are, as shown when choosing one
 export const strength = t => five(founders()[t]);
+// how good a club is with everybody fit, on the ratings scale: its ten best men, each by the minutes he gets
+const WEIGHT = [36, 35, 33, 31, 29, 25, 19, 15, 11, 6].map(m => m / 240);
+export function depth(men) { const l = men.map(p => p.ovr).sort((a, b) => b - a); return WEIGHT.reduce((a, w, i) => a + w * (l[i] ?? 60), 0); }

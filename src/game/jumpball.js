@@ -23,7 +23,7 @@ export class JumpBall {
     Object.assign(G.ball, { x: X, y: FROM, z: Z, vx: 0, vy: 0, vz: 0, st: 'free', own: null, shot: null, pass: null, last: null, t: 0, w: 3 }); this.cur = { men, x: X, z: Z, held: J, t: -WAIT, at: men.map(p => this.leaves(p)) }; G.passing.last = null; if (G.o.user) G.ctrl = men[0];
   }
   // The best moment to jump, give or take. Left to himself, the user's man goes a little late
-  leaves(p) { const { G } = this, best = this.time(this.height(p)) - (TOP - .06) / RATE; return best + (G.mine(p) || G.o.user && p.team === 0 ? .19 : G.gs() * .14 / (p.team ? G.D.def : 1)); }
+  leaves(p) { const { G } = this, best = this.time(this.height(p)) - (TOP - .06) / RATE; return best + (G.mine(p) || !G.coaching.bot(p.team) ? .19 : G.gs() * .14 / (p.team ? G.D.def : 1)); }
   // each of them goes up once
   jump(p) { const { G, cur: J } = this, t = J ? J.men.indexOf(p) : -1; if (t < 0 || J.t < 0 || J.at[t] == null) return; J.at[t] = null; G.defense.jump(p); if (p.act) { p.act.both = false; p.act.one = p.pl.left ? 0 : 1; } }
   step(dt) {
