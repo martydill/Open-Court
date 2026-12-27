@@ -34,6 +34,10 @@ test('beards and marks stay within what the shader expects, and a new shirt chan
   }
 });
 
+test('eyebrows go with the hair of a man with light skin, and stay as they are on others', () => {
+  for (const p of men) { const { hair } = p.look, a = paint(p, true).arch; assert.equal(a[3], hair ? 1 : 0); if (hair) hair[2].forEach((v, i) => assert.ok(a[i] < v && a[i] > v * .4, p.name)); assert.equal(paint(p, false).arch[3], 0); }
+});
+
 test('some are shaved, some have a beard, and a head that comes with one never gets a second', () => {
   const kinds = {}, all = men.map(p => [p.look.head, paint(p, false), shaves(p)]); for (const [head, d, off] of all) { const k = d.beard.join(); kinds[k] = (kinds[k] || 0) + 1; if (['O5', 'a15', 'k15', 'k18'].includes(head)) assert.equal(k, '0,0,0,0', head); if (head === 'D1' && !off) assert.notEqual(k, '1,1,0,0'); }
   assert.ok(Object.keys(kinds).length === 6, JSON.stringify(kinds)); assert.ok(kinds['0,0,0,0'] > men.length * .25 && kinds['0,0,0,0'] < men.length * .65, JSON.stringify(kinds)); assert.ok(new Set(all.map(([h, d]) => h + d.beard.join() + d.seed)).size === men.length);

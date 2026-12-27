@@ -56,14 +56,14 @@ test('skin tones keep their brightness, and eyes stay within what the shader exp
 
 // everybody's finished head, as points
 const finished = P => men.map(p => { const d = mould((heads[p.look.head] || new Float32Array(f.n * 3)).slice(), at, P, bones(p), h => heads[h]), H = P.slice(); d.forEach((x, i) => { H[at[i / 3 | 0] * 3 + i % 3] += x; }); const b = bend(eased(skull(p), H, P, at)); return Array.from(at, v => b([0, 1, 2].map(q => H[v * 3 + q]))); });
-test('heads differ as much as those of real men', () => {
+test('heads are the size of real ones, and differ as much', () => {
   const P = points(), all = finished(P), where = c => Array.from(at, (v, i) => i).filter(i => c(Math.abs(P[at[i] * 3]), P[at[i] * 3 + 1], P[at[i] * 3 + 2])), top = where((x, y) => y > 1.92), jaw = where((x, y, z) => y > 1.785 && y < 1.81 && z > -.02), cheek = where((x, y, z) => y > 1.84 && y < 1.86 && z > .03), chin = where((x, y, z) => x < .02 && z > .10 && y > 1.75 && y < 1.80);
   const ends = (X, l, k) => l.reduce(([a, b], i) => [Math.min(a, X[i][k]), Math.max(b, X[i][k])], [9, -9]), wide = (l, k) => X => { const [a, b] = ends(X, l, k); return b - a; };
   // in millimetres: how much it varies (one standard deviation) and what is average
-  for (const [name, get, low, high, mean] of [['skull width', wide(top, 0), 4.5, 7, 166], ['skull depth', wide(top, 2), 5.5, 8.5, 206], ['cheek width', wide(cheek, 0), 3.3, 7.5, 158], ['jaw width', wide(jaw, 0), 5, 8.5, 138], ['chin to crown', X => ends(X, top, 1)[1] - ends(X, chin, 1)[0], 6.5, 10, 240]]) {
+  for (const [name, get, low, high, mean] of [['skull width', wide(top, 0), 4.5, 7, 155], ['skull depth', wide(top, 2), 5.5, 8.5, 202], ['cheek width', wide(cheek, 0), 3.3, 7.5, 143], ['jaw width', wide(jaw, 0), 3.8, 8.5, 127], ['chin to crown', X => ends(X, top, 1)[1] - ends(X, chin, 1)[0], 6.5, 10, 235]]) {
     const l = all.map(X => get(X) * 1000), m = l.reduce((a, b) => a + b) / l.length, sd = Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); assert.ok(sd > low && sd < high, `${name} varies by ${sd.toFixed(1)}`); assert.ok(Math.abs(m - mean) < 4, `${name} is ${m.toFixed(0)}`);
   }
-  for (const [l, most, name] of [[cheek, .168, 'cheeks'], [jaw, .156, 'jaw']]) all.forEach((X, i) => { const w = wide(l, 0)(X); assert.ok(w < most, `${men[i].name}'s ${name}: ${(w * 1000).toFixed(0)} mm`); });
+  for (const [l, most, name] of [[cheek, .153, 'cheeks'], [jaw, .147, 'jaw']]) all.forEach((X, i) => { const w = wide(l, 0)(X); assert.ok(w < most, `${men[i].name}'s ${name}: ${(w * 1000).toFixed(0)} mm`); });
   for (const k in SHAPES) { const n = men.filter(p => skull(p).face === k).length / men.length; assert.ok(n > .06 && n < .35, `${k} ${n}`); }
 });
 

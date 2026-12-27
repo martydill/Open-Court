@@ -41,6 +41,7 @@ export function paint(p, pale) {
     seed: r() * 90, beard: parts, thick: lo + (hi - lo) * r(), low: r(), // low: how far down the cheeks it stops
     color: !pale ? [.0085, .0062, .0048] : hair ? hair[2].map(v => v * .8) : [.030, .018, .011],
     brows: .70 + r() * .65, // 1 is as scanned, less is fainter
+    arch: pale && hair ? [...hair[2].map(v => v * .62), 1] : [0, 0, 0, 0], // the colour of his eyebrows, and how much of it: a shade darker than his hair
     flush: pale ? r() * .8 : r() * .35, // red in the cheeks, nose and ears
     freckles: some(pale ? .28 : .10, .3),
     lips: more() * 2 - 1, // paler or darker than on the scan
