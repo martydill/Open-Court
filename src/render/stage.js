@@ -7,18 +7,19 @@ import { placeOf } from '../venue/practice/places.js';
 import { sm } from '../math.js';
 import { Lights } from './lights.js';
 import { Baskets } from './baskets.js';
+import { cast } from './casting.js';
 const SHADOWS = 34, v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 export class Stage {
   // teams: yours and theirs. host: 0 or 1, whose building it is.
   constructor(renderer, { pack, tx, crowd, fans }, teams, host, phone) {
-    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, .15, 140); this.scene.background = new THREE.Color(0x020304); this.tex = { wood: tx.wood, crowd, fans }; this.rimZ = pack.net.rim[2]; this.phone = phone;
+    this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, .15, 140); this.scene.background = new THREE.Color(0x020304); this.tex = { wood: tx.wood, crowd, fans }; this.rimZ = pack.net.rim[2]; this.phone = phone; this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4();
     this.skin = { uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 } }; // shared by the players' materials
     this.court = { uClay: this.skin.uClay, uRefl: { value: null }, uReflD: { value: null }, uSoft: { value: null }, uReach: { value: new THREE.Vector2(this.camera.near, this.camera.far) }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlob: { value: Array.from({ length: SHADOWS }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(13).fill(.30)] }, uBlobFar: { value: Array(10).fill(0) } }; // and by the floor's
     this.site = null; this.siteEnv = null; this.place = null; this.actors = () => []; // site: the last place to practice in that was built, and siteEnv the light in it. place: the one we are in, from places.js, or null in the arena. actors: everything that comes and goes, left out of the captured light
     this.build(teams, host); this.zc = this.arena.zc; this.baskets = new Baskets(this.scene, pack, this.zc); this.baskets.attach(this.arena); this.lights = new Lights(this.scene, phone);
     this.renderer = renderer; this.pmrem = new THREE.PMREMGenerator(renderer); this.court.uRefl.value = new THREE.DataTexture(new Uint8Array(4), 1, 1); this.court.uRefl.value.needsUpdate = true; this.blankBoards(); this.env = this.capture(4); this.scene.environment = this.env.texture; this.lights.tint(teams[host].arena.light); this.lights.colour();
   }
-  build(teams, host) { this.arena = buildArena(this.scene, this.tex, this.rimZ, this.court, teams[host], teams[1 - host], this.phone); }
+  build(teams, host) { this.arena = buildArena(this.scene, this.tex, this.rimZ, this.court, teams[host], teams[1 - host], this.phone); this.scene.traverse(cast); }
   get inGym() { return !!this.place; }
   get floor() { return this.place && this.site.floor || this.arena.floor; }
   // a different match-up: a new arena, and the place to practice is built again next time it is needed, as it may have the club's colours. Call enter() afterwards.
@@ -41,7 +42,7 @@ export class Stage {
   fetch(id) { return stock(id); }
   // into a place to practice, by its id, or back to the arena without one. The first visit builds it, and only the last one is kept. ball, team: the ball's material, and whose colours it has
   enter(id, ball, team) {
-    const { scene, lights } = this, place = id ? placeOf(id) : null, built = place && !this.has(place.id); if (built) { this.swap(); this.clear(); this.site = buildPlace(scene, place, { zc: this.zc, rimZ: this.rimZ, court: this.court, tex: this.tex, ball, phone: this.phone, team }); }
+    const { scene, lights } = this, place = id ? placeOf(id) : null, built = place && !this.has(place.id); if (built) { this.swap(); this.clear(); this.site = buildPlace(scene, place, { zc: this.zc, rimZ: this.rimZ, court: this.court, tex: this.tex, ball, phone: this.phone, team }); scene.traverse(cast); }
     this.swap(place && this.site); this.camera.far = place && place.far || 140; this.camera.updateProjectionMatrix(); this.court.uReach.value.y = this.camera.far; if (built) { if (this.site.daylight) this.site.daylight.bake(this.renderer); this.siteEnv = this.capture(5); } this.court.uReflOn.value = place ? place.shine : 1; scene.environment = (place ? this.siteEnv : this.env).texture; scene.environmentIntensity = place ? place.env : .84; lights.setUp(place); this.skin.uRim.value.set(...(place ? [place.rim, place.rim, place.rim] : lights.rim(2.3)));
   }
   // --------------------------------------------------------------- the introductions
@@ -56,7 +57,9 @@ export class Stage {
     const size = cam.p.distanceTo(cam.t) * cam.fov / 45, near = sm(4, 1, size); this.skin.uFace.value = (this.inGym ? .14 : .22) * near; this.lights.focus(size);
     this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && cam.p.y < 7.6; if (this.inGym) this.site.update(cam.p, this.time); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
   // for the picture reflected in the floor: no floor and no fans, but for those in the seats on the floor, and not even them on a phone
-  mirrored(fn) { const { floor } = this, { fans, guests } = this.arena, far = [fans, this.phone && guests].flatMap(f => f ? f.group.children : []); floor.visible = false; for (const o of far) o.visible = false; fn(); for (const o of far) o.visible = true; floor.visible = true; }
+  mirrored(fn) { const { floor } = this, { fans, guests } = this.arena, low = guests && guests.under, far = [floor, fans && fans.group, guests && guests.group].filter(Boolean), was = far.map(o => o.visible); if (low) low.visible = guests.group.visible; for (const o of far) o.visible = false; fn(); if (low) low.visible = false; far.forEach((o, i) => { o.visible = was[i]; }); }
+  // leave out the people in the front rows who aren't in the picture, or, with under, in its reflection
+  see(camera, under) { const { fans, guests } = this.arena, f = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); if (under) { if (guests && guests.under) guests.lookUnder(f); } else for (const c of [fans, guests]) if (c) c.look(f); }
   // where a spot on the court is in the window, in pixels, and whether it is in front of the camera
   project(x, y, z) { const p = v3(x, y, z + this.zc).project(this.camera); return [(p.x * .5 + .5) * innerWidth, (-p.y * .5 + .5) * innerHeight, p.z < 1]; }
 }

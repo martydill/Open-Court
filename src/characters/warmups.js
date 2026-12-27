@@ -7,6 +7,8 @@ import { lin, lum } from '../game/league.js';
 import { patchShell } from '../shaders.js';
 import { coarsen } from './coarse.js';
 import { reuse } from '../render/reuse.js';
+import { kind as sorted } from '../render/order.js';
+import { cast } from '../render/casting.js';
 const armT = (x, y, z) => (Math.abs(x) - .2335) * .694 - (y - 1.598) * .704 + (z + .027) * .153;
 // the club's shooting shirt: badge and name on the chest, name across the back. Drawn once for each club
 function print(team, ink) {
@@ -23,7 +25,7 @@ export class Warmups {
   fit(body, skeleton, sphere) {
     const badge = (t, ink) => this.badge(t, ink), group = new THREE.Group(), geo = i => { const g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', 'aAO']) g.setAttribute(n, body.attributes[n]); g.setAttribute('aOff', this.offA); g.setIndex(i); return g; };
     const u = { uClay: this.U0.uClay, uRim: this.U0.uRim, uFace: this.U0.uFace, tWr: { value: this.creases }, uCol: { value: new THREE.Vector3(1, 1, 1) }, uTrim: { value: new THREE.Vector3(1, 1, 1) }, uSleeve: { value: .2 }, tPrint: { value: null } }, v = { ...u, uCol: { value: new THREE.Vector3(.62, .62, .60) }, uTrim: { value: new THREE.Vector3(1, 1, 1) }, uLong: { value: 1.2 } };
-    const add = (i, kind, un) => { const m = new THREE.SkinnedMesh(geo(i[0]), patchShell(new THREE.MeshStandardMaterial({ roughness: kind === 'towel' ? .97 : .82, side: THREE.DoubleSide, envMapIntensity: .95 }), kind, un)); m.bindMode = 'detached'; m.bind(skeleton, new THREE.Matrix4()); m.boundingSphere = sphere; m.receiveShadow = true; m.visible = false; group.add(m); return m; }, shirt = add(this.shirtIx, 'shirt', u), towel = add(this.towelIx, 'towel', v); shirt.castShadow = true;
+    const add = (i, kind, un) => { const m = new THREE.SkinnedMesh(geo(i[0]), sorted(patchShell(new THREE.MeshStandardMaterial({ roughness: kind === 'towel' ? .97 : .82, side: THREE.DoubleSide, envMapIntensity: .95 }), kind, un), kind)); m.bindMode = 'detached'; m.bind(skeleton, new THREE.Matrix4()); m.boundingSphere = sphere; m.receiveShadow = true; m.visible = false; group.add(m); return m; }, shirt = add(this.shirtIx, 'shirt', u), towel = add(this.towelIx, 'towel', v); shirt.castShadow = true; cast(shirt);
     return { group, shirt, towel,
       detail: k => { shirt.geometry.setIndex(this.shirtIx[k]); towel.geometry.setIndex(this.towelIx[k]); }, // 0 full, 1 less, 2 least
       // long: sleeves to the wrist

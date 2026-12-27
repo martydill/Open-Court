@@ -6,7 +6,11 @@ export const FLOOR = 1, FAR = 2, SKY = 3; // places in the queue, as renderOrder
 export function recede(group, all) { group.traverse(o => { const m = o.material; if (m && (all || !m.isMeshStandardMaterial) && !m.transparent && o.renderOrder !== SKY) o.renderOrder = FAR; }); }
 // Cloth goes before the skin it covers. Not for clothes that lie exactly on the skin anywhere, as the warm-ups do: there the later one is seen.
 export function early(material) { material.userData.early = 1; return material; }
-export const byCost = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (b.material.userData.early || 0) - (a.material.userData.early || 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
+// People come before anything else in their place in the queue, one kind of material after the other: every man's head, then every man's skin. Going from man to man instead would change the shader for each part of him, and that costs more than drawing it.
+// The kinds are in the order in which they lie on a man, so that where two are in exactly the same place the later one is seen.
+const KINDS = ['head', 'skin', 'shoe', 'eye', 'sock', 'shirt', 'towel', 'band', 'hair', 'inside', 'suit'];
+export function kind(material, k) { material.userData.kind = KINDS.indexOf(k) - KINDS.length; return material; }
+export const byCost = (a, b) => { if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder; if (a.renderOrder !== b.renderOrder) return a.renderOrder - b.renderOrder; const m = a.material, n = b.material; if (m !== n) { const p = m.userData, q = n.userData; const d = (q.early || 0) - (p.early || 0) || (p.kind || 0) - (q.kind || 0) || m.id - n.id; if (d) return d; } return a.z - b.z || a.id - b.id; };
 // The part of the picture a level rectangle takes up, as [left, bottom, right, top] in shares of it, or null when it is out of sight. m: from the world to the picture, x and z: the rectangle's edges, at height 0.
 export function extent(m, [x0, x1], [z0, z1]) {
   const e = m.elements, at = (x, z) => [0, 1, 3].map(k => e[k] * x + e[8 + k] * z + e[12 + k]), P = [at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)], NEAR = 1e-3, box = [Infinity, Infinity, -Infinity, -Infinity];

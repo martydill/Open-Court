@@ -41,5 +41,5 @@ export function buildCourtside(scene, zc, { team, fans, crowdU, ledM, shade, pla
   // drinks on the floor by the seats: bottles, and paper cups under the chairs
   const mine = rows.filter(() => rnd() < .3), drink = [[bottle(), mat(.28, { transparent: true, opacity: .86, color: 0xb9c4cc })], [cap(), mat(.5, { color: 0xe8e8e8 })]].map(([q, m]) => { const k = new THREE.InstancedMesh(q, m, mine.length); scene.add(k); return k; }); mine.forEach(s => { const i = mine.indexOf(s), a = Math.sin(s.yaw), e = Math.cos(s.yaw), m = at({ x: s.x + a * .22 + e * .30, z: s.z + e * .22 - a * .30, yaw: rnd() * 6 }); for (const k of drink) k.setMatrixAt(i, m); });
   const sips = rows.filter(s => !mine.includes(s) && rnd() < .45), tub = new THREE.CylinderGeometry(.045, .032, .13, 10), cups = new THREE.InstancedMesh(tub, mat(.7), sips.length); sips.forEach((s, i) => { const a = Math.sin(s.yaw), e = Math.cos(s.yaw), w = rnd() < .5 ? -1 : 1; cups.setMatrixAt(i, at({ x: s.x + a * .16 + e * .26 * w, z: s.z + e * .16 - a * .26 * w, yaw: 0 }, .065)); if (rnd() < .5) c.setRGB(.60, .59, .56); else c.setRGB(.42, .025, .025); cups.setColorAt(i, c); }); scene.add(cups);
-  return { arrow, fans: fans ? buildFans(scene, fans, people, crowdU, rnd) : null };
+  return { arrow, fans: fans ? buildFans(scene, fans, people, crowdU, rnd, !plain) : null };
 }
