@@ -1,7 +1,7 @@
 // The body of somebody on his feet who isn't playing, a referee or one of the staff: how he walks, what his arms do, and how he holds the ball. Plain maths, no three.js.
-import { sm } from '../math.js';
+import { len, len2, sm } from '../math.js';
 import { STANDS, into, places } from './idles.js';
-const GRIP = [.142, .085], sign = i => i ? -1 : 1, unit = v => { const l = Math.hypot(...v); return v.map(a => a / l); }; // GRIP: from the wrist to the middle of a ball in the hand, out of the palm and along the fingers
+const GRIP = [.142, .085], sign = i => i ? -1 : 1, unit = v => { const l = len(v); return v.map(a => a / l); }; // GRIP: from the wrist to the middle of a ball in the hand, out of the palm and along the fingers
 // how much of a signal shows at time t of it
 const shown = s => s.t < 0 ? 0 : sm(0, .22, s.t) * (1 - sm(s.len - .3, s.len, s.t));
 /* Both hands, for rig.update. m: { x, z, yaw, pose, sig: { n, t, len, way } } as in referees.js; ball: where the ball in his hands is, or null; hip: 0 to 1, how far it is from both hands to one hip, his right;
@@ -23,6 +23,6 @@ export function hands(rig, m, { ball = null, hip = 0, up = false, tool = null } 
 }
 // Everything rig.update needs. look: what he watches; stroll: how much of his walk is an amble, 0 to 1; gest: a captured gesture { clip, t, len }
 export function pose(rig, m, dt, { look, stroll = 0, gest = null, ...more }) {
-  const c = Math.cos(m.yaw), s = Math.sin(m.yaw), vf = s * m.vx + c * m.vz, vl = c * m.vx - s * m.vz, P = m.pose, S = P && STANDS[P.n], sp = Math.hypot(vf, vl), [wide, ahead, out] = S ? S.feet : [];
+  const c = Math.cos(m.yaw), s = Math.sin(m.yaw), vf = s * m.vx + c * m.vz, vl = c * m.vx - s * m.vz, P = m.pose, S = P && STANDS[P.n], sp = len2(vf, vl), [wide, ahead, out] = S ? S.feet : [];
   const H = hands(rig, m, more); return rig.update({ x: m.x, z: m.z, yaw: m.yaw, vf, vl, mode: S && S.base || (m.i % 2 ? 'idle2' : 'idle'), base: S && sp < .3 ? { wide, stag: P.side ? -ahead : ahead, out } : null, gest, stroll, look, lookW: .9, round: S && S.round ? S.round * into(P) : 0, pitch: sp > 4.6 ? .08 : 0, hands: H, grip: H.map(h => h && h.fold ? h.fold * (h.w ?? 1) : 0) }, dt);
 }
