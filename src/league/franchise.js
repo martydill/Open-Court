@@ -8,7 +8,7 @@ import { Dice } from './dice.js';
 import { CAP, ROSTER, DAYS, DEADLINE, TRADEABLE, PLAYIN, CAMP, cost, dateOf, minimum, maximum, rookieScale, seasonName } from './rules.js';
 import { schedule } from './schedule.js';
 import { People } from './people.js';
-import { founders, unsigned } from './founders.js';
+import { depth, founders, unsigned } from './founders.js';
 import { Contracts, until } from './contracts.js';
 import { Market } from './market.js';
 import { Trades } from './trades.js';
@@ -33,7 +33,6 @@ import { simulate, settle } from './live.js';
 import { english, phrase, small, told, tr } from '../i18n.js';
 export const VERSION = 1, FIRST = 2026, AHEAD = 7, SUMMER = 21; // SUMMER: days of free agency that are played out
 const PHASES = ['pre', 'reg', 'post', 'end', 'draft', 'opts', 'fa'];
-const WEIGHT = [36, 35, 33, 31, 29, 25, 19, 15, 11, 6].map(m => m / 240);
 export class Franchise {
   // What a saved league can't be without. Throws when something is wrong. What is missing only because a league was saved long ago is put right below
   static check(s) {
@@ -68,7 +67,7 @@ export class Franchise {
   pickName(k, term) { return told(this.picked(k, term)); }
   // how strong a club is with everybody fit, on the ratings scale
   power(t) { return this.powers()[t]; }
-  powers() { if (!this.ranks) this.ranks = this.s.teams.map(t => { const l = this.roster(t.id).map(p => p.ovr).sort((a, b) => b - a); return WEIGHT.reduce((a, w, i) => a + w * (l[i] ?? 60), 0); }); return this.ranks; }
+  powers() { if (!this.ranks) this.ranks = this.s.teams.map(t => depth(this.roster(t.id))); return this.ranks; }
   averagePower() { return this.powers().reduce((a, b) => a + b, 0) / 30; }
   powerRank(t) { const l = this.powers(), v = l[t]; return 1 + l.filter((x, i) => x > v || x === v && i < t).length; } // 1 is the best
   standing(conf) { return this.books.table(conf); }

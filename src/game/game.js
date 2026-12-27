@@ -102,14 +102,14 @@ export class Game {
   }
   give(p, m = 'hold') {
     this.scramble.taken(p); this.turnovers.to(p.team); this.turnovers.has(p); const b = this.ball, old = this.poss; if (b.own !== p || b.st !== 'hold') { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), dx = b.x - p.x, dz = b.z - p.z; p.A.bp = [clamp(c * dx - s * dz, -.4, .4), clamp(b.y / p.s, .5, 1.9), clamp(s * dx + c * dz, .1, .5)]; } // if he has it already it stays where it is in his hands, even when he has just been moved to the line
-    if (b.own !== p) { p.used = false; p.fakes = 0; } b.last = p.team; if (this.phase === 'inb' && this.inbounds.cur && p !== this.inbounds.cur.p) this.playOn(); b.st = m; b.own = p; b.t = 0; b.vx = b.vy = b.vz = 0; b.pass = null; p.drp = 0; p.side = p.sd = p.pl.left ? 1 : -1; p.holdT = 0; p.pr = null; p.think = .25 + this.rnd() * .2;
+    if (b.own !== p) { p.used = false; p.fakes = 0; } b.last = p.team; if (this.phase === 'inb' && this.inbounds.cur && p !== this.inbounds.cur.p) this.playOn(); b.st = m; b.own = p; b.t = 0; b.vx = b.vy = b.vz = 0; b.pass = b.blocked = null; p.drp = 0; p.side = p.sd = p.pl.left ? 1 : -1; p.holdT = 0; p.pr = null; p.think = .25 + this.rnd() * .2;
     if (old !== p.team) { this.plain(); this.poss = p.team; this.offense.turn(p.team); this.sc = 24; this.p.forEach(q => { q.cut = null; }); this.defense.noSteal = 1.1; } if (p.team === 0 && !(this.o.user && this.phase === 'made')) this.ctrl = p; this.ctrl.cool = 0;
   }
   playOn() { this.phase = 'live'; this.inbounds.cur = null; } // the throw-in is over
   made(t) { this.phase = 'made'; this.pt = 0; this.poss = 1 - t; this.offense.turn(1 - t); this.sc = 24; } // team t scored
   // --------------------------------------------------------------- stoppages
   // a pass on its way is dropped: nobody catches it or picks it off after the whistle. A man on the floor gets up by himself
-  stop(txt, sec) { const b = this.ball, o = b.own; this.turnovers.clear(); this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); this.scramble.clear(); if (o) { if (!this.scramble.diving(o)) o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass') { b.st = 'free'; b.pass = null; b.t = 0; } }
+  stop(txt, sec) { const b = this.ball, o = b.own; b.blocked = null; this.turnovers.clear(); this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); this.scramble.clear(); if (o) { if (!this.scramble.diving(o)) o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass') { b.st = 'free'; b.pass = null; b.t = 0; } }
   // the whistle: team t throws in from the place nearest `at`
   dead(txt, t, at) { this.turnovers.to(t); const l = at || this.ball; this.next = { t, s: this.inbounds.spot(l.x, l.z), sc: t === this.poss && !at ? Math.max(this.sc, 14) : 24 }; this.stop(txt, 1.5); this.emit('whistle'); }
   // --------------------------------------------------------------- quarters
@@ -117,10 +117,11 @@ export class Game {
   get quarters() { return this.o.len > 60 ? 4 : 2; } // a one-minute game has two halves
   get after() { return this.per < this.quarters ? this.o.len * (1 - this.per / this.quarters) : 0; } // time in the quarters still to come
   get toGo() { return this.clock - this.after; }
+  get extra() { return Math.max(60, this.o.len * 5 / 48); } // how long overtime lasts: five minutes of a full game, less of a short one, but never under a minute
   // time is up and the last shot has come down. s: that shot, if it went in
   finish(s) {
     if (this.over || this.fouls.pending || this.next && this.next.ft) return; this.turnovers.clear(); if (this.per < this.quarters) { this.quarterEnd(s); return; }
-    if (this.score[0] === this.score[1]) { this.log.end(); this.per++; this.clock = 60; this.fouls.late = [0, 0]; this.coaching.overtime(); this.dead(tr('Overtime'), this.rnd() < .5 ? 0 : 1, { x: 7, z: 0 }); if (this.o.tip) this.next.tip = true; return; }
+    if (this.score[0] === this.score[1]) { this.log.end(); this.per++; this.clock = this.extra; this.fouls.late = [0, 0]; this.coaching.overtime(); this.dead(tr('Overtime'), this.rnd() < .5 ? 0 : 1, { x: 7, z: 0 }); if (this.o.tip) this.next.tip = true; return; }
     this.over = true; this.phase = 'end'; this.log.end(); const w = this.score[0] > this.score[1] ? 0 : 1; this.acting.celebrate(w); this.emit('end', { win: w });
   }
   // whoever had the ball first starts the last quarter too; the other team starts the ones between

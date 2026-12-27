@@ -9,7 +9,7 @@ export class Putbacks {
   // a shot by his own team that has come off the rim and is still up there
   loose(p) { const { G } = this, b = G.ball, s = b.shot; return G.phase === 'live' && !G.o.solo && b.st === 'free' && !!s && s.team === p.team && !!s.hit && !s.scored && !s.done && !G.fouls.pending && G.toGo > 0; }
   // the rebound counts, and so does the shot that follows. A pass before the miss is no assist any more
-  credit(p) { const { G } = this; p.st.reb++; G.log.rebound(p, true); G.emit('rebound', { by: p.id, off: true }); G.sc = Math.max(G.sc, 14); G.passing.last = null; }
+  credit(p) { const { G } = this; p.st.reb++; G.log.rebound(p, true); G.emit('rebound', { by: p.id, off: true }); G.sc = 14; G.passing.last = null; }
   // --------------------------------------------------------------- tip-ins
   // p is in the air with a hand on the ball: does he tap it back instead of bringing it down? True if he did
   tip(p) {

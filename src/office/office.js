@@ -2,7 +2,8 @@
 import { $, announce, wait } from '../dom.js';
 import { sound, isOn } from '../audio.js';
 import { TEAMS, CONF, DIVS } from '../game/league.js';
-import { founders, strength } from '../league/founders.js';
+import { depth, founders, strength } from '../league/founders.js';
+import { rung } from '../league/owner.js';
 import { Franchise, SUMMER } from '../league/franchise.js';
 import { DEADLINE, STARS, DAYS, CUP, dayText, fullDate, seasonName } from '../league/rules.js';
 import { squadFor, omens } from '../league/live.js';
@@ -26,6 +27,8 @@ import { english, language, phrase, small, told, tr } from '../i18n.js';
 const PAGES = [['home', english('Home##page'), home], ['roster', english('Roster'), roster], ['rotation', english('Rotation'), rotation], ['staff', english('Staff'), staff], ['schedule', english('Schedule'), schedule], ['standings', english('Standings'), standings], ['trade', english('Trades'), trade], ['market', english('Free agents'), market], ['draft', english('Draft'), draft], ['world', english('League'), world], ['finance', english('Finances'), finance], ['settings', english('Settings'), settings]];
 const STAGE = { pre: english('Training camp'), reg: english('Regular season'), post: english('Playoffs'), end: english('Season review'), draft: english('Draft'), opts: english('Contract options'), fa: english('Free agency') };
 const LOOK_FOR = { injury: 'stopInjury', offer: 'stopOffer', cup: 'stopEvent', stars: 'stopEvent' }; // what the user may choose not to be stopped for
+// what is said of a club before the user takes it over, one for each of the owner's goals, best first
+const OUTLOOK = [[english('Contender'), english('The owner expects a deep playoff run.')], [english('Contender'), english('The owner expects to win a playoff series.')], [english('Playoff club'), english('Good enough for the playoffs. Now take the next step.')], [english('On the edge'), english('A few moves away from the playoffs.')], [english('Rebuilding'), english('Low expectations, high picks and time to do it your way.')]];
 export class Office {
   constructor(app) { this.app = app; this.L = null; this.id = null; this.page = 'home'; this.view = {}; this.running = false; this.root = $('office'); $('league').onclick = () => this.enter(); $('simrest').onclick = () => this.simulateRest(); this.dialogs = []; this.told = null; } // told: the play-by-play of the last game on the floor, { g, sheet }. It isn't saved
   // --------------------------------------------------------------- in and out
@@ -42,7 +45,7 @@ export class Office {
   leaveLobby() { this.root.replaceChildren(); this.app.match.menu(); }
   // which club? The strength shown is this league's own, before anything is made
   choose() {
-    const pick = { t: null }, detail = h('aside', { class: 'choice' }, h('p', { class: 'none' }, tr('Pick a club to see what you would be taking on.'))), rank = TEAMS.slice().sort((a, b) => strength(b.id) - strength(a.id)), word = t => { const n = rank.indexOf(t); return n < 6 ? [tr('Contender'), tr('The owner expects a deep playoff run.')] : n < 15 ? [tr('Playoff club'), tr('Good enough for the playoffs. Now take the next step.')] : n < 23 ? [tr('On the edge'), tr('A few moves away from the playoffs.')] : [tr('Rebuilding'), tr('Low expectations, high picks and time to do it your way.')]; };
+    const pick = { t: null }, detail = h('aside', { class: 'choice' }, h('p', { class: 'none' }, tr('Pick a club to see what you would be taking on.'))), rank = founders().map((men, id) => ({ id, v: depth(men) })).sort((a, b) => b.v - a.v).map(r => r.id), word = t => OUTLOOK[rung(rank.indexOf(t.id) + 1)].map(l => tr(l)); // ranked as the owner ranks them, so that this agrees with the goal he sets
     const show = (t, b) => { pick.t = t; grid.querySelectorAll('.tm').forEach(x => x.setAttribute('aria-pressed', String(x === b))); const [a, c] = word(t), best = founders()[t.id].slice().sort((x, y) => y.ovr - x.ovr)[0]; detail.replaceChildren(h('div', { class: 'cover', ...tint(t) }, logo(t, 96), h('div', null, h('small', null, tr('{conf} Conference, {div} Division', { conf: CONF[t.conf], div: DIVS[t.conf][t.div] })), h('h2', null, `${t.city} ${t.nick}`))), h('dl', { class: 'pairs' }, h('dt', null, tr('Outlook')), h('dd', null, a), h('dt', null, tr('Best player')), h('dd', null, `${full(best)}, ${best.ovr}`), h('dt', null, tr('Coach')), h('dd', null, `${t.coach.name}, ${small(tr(t.coach.style))}`), h('dt', null, tr('Arena')), h('dd', null, t.arena.name)), h('p', null, c), btn(tr('Run the {team}', { team: t.nick }), () => this.found(t.id), 'go')); detail.scrollIntoView({ block: 'nearest' }); };
     const grid = h('div', { class: 'clubs' }, [0, 1].map(c => [h('h3', null, tr('{conf} Conference', { conf: CONF[c] })), h('div', { class: 'gr' }, TEAMS.filter(t => t.conf === c).map(t => { const b = h('button', { type: 'button', class: 'tm', 'aria-pressed': 'false' }, logo(t, 54), h('span', null, h('small', null, t.city), t.nick), h('i', null, String(strength(t.id)))); b.onclick = () => show(t, b); return b; }))])); this.root.replaceChildren(h('div', { class: 'lobby wide' }, h('header', null, h('h1', null, tr('Choose your club')), btn(tr('Back'), () => this.lobby(), 'quiet', { 'data-back': true })), h('div', { class: 'choosing' }, grid, detail))); this.root.scrollTop = 0;
   }
