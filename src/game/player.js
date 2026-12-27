@@ -8,6 +8,12 @@ export class Player {
     this.cut = null; this.cutT = 2 + rnd() * 5;
     this.used = false; this.fakes = 0; this.sold = -9; this.set = 0; // used: he has picked up his dribble. fakes: since he got the ball, and when one last sold. set: seconds he has stood his ground
     this.post = null; this.posted = -9; // his back is to the basket, see post.js, and when that last ended
+    this.declare();
+  }
+  // everything he only gets once it is needed, named here so that all ten are alike to the browser: see Rig.declare in animation/anim.js
+  declare() {
+    this.pr = this.think = this.sd = this.sty = this.mode = this.cr = this.emo = this.emoT = this.sp = this.drv = this.burst = this.sbT = this.halts = this.heads = this.turn = this.heed = this.holdT = this.lane = this.rt = this.chT = this.catchT = this.hs = this.bk = this.up = this.down = this.got = this.hx = this.rx = this.rhit = this.rq = undefined;
+    this.plant = this.plT = this.mis = this.jc = this.jt = this.hu = this.bt = this.sq = this.hl = this.yd = this.dw = this.rest = this.board = this.A = this.face = this.wet = this.off = this.e0 = this.tapT = this._sw = this.cool = this.st = this.hd = this.reel = undefined;
   }
   // everything that belongs to the man rather than the place
   identify(pl) { this.pl = pl; this.key = pl.key; this.num = pl.num; this.name = pl.name; this.s = pl.s; this.a = pl.a; Object.assign(this, traits(pl)); } // has and leans: his badges and leanings

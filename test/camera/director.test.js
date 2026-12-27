@@ -2,7 +2,7 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, clearPage, storage } from '../page.js';
-import { empty, game, put, DT, HOOP } from '../helpers.js';
+import { empty, put, DT, HOOP } from '../helpers.js';
 const { Director } = await import('../../src/camera/director.js'), { Angles, VIEWS } = await import('../../src/camera/angles.js'), { store } = await import('../../src/app/settings.js');
 beforeEach(() => { storage.kept.clear(); clearPage(); });
 
@@ -21,6 +21,8 @@ describe('following play', () => {
   test('and with the camera turned, tilted or zoomed', () => { for (const view of ALL.filter(v => v !== 'film')) for (const yaw of [0, .8, 2, -2.5]) for (const tilt of [-.2, 0, .3]) for (const zoom of [.7, 1.4]) for (const [x, z] of [[-7, 13], [7, -13], [0, 6]]) { store('view', { n: view, yaw, el: tilt, zoom }); const s = start(), [me, mate] = s.G.p; holds(s.G, mate, -x, -z * .8); s.G.ctrl = me; put(me, x, z); s.cut(); s.play(1.5); const at = sees(s.cam, me, 1.78); assert.ok(!at.behind && at.h <= 1 && at.v <= 1, `${view} turned ${yaw} tilted ${tilt} zoom ${zoom}, he at ${x} ${z}: ${JSON.stringify(at)}`); } });
   test('a cut goes there at once; otherwise it eases, and gets to the same place', () => { const s = start(); holds(s.G, s.G.p[0], 0, -10); s.cut(); const from = s.cam.p.z; put(s.G.p[0], 0, 8); s.play(DT); const one = s.cam.p.z; assert.ok(one > from && one < from + 2); s.play(4); const eased = s.cam.p.z; s.cut(); assert.ok(eased - from > 10); assert.ok(Math.abs(s.cam.p.z - eased) < .05); });
   test('it never leaves the building, or sinks into the rows by the floor', () => { for (const view of Object.keys(VIEWS)) for (const yaw of [0, 1, 2, 3, -1.5]) for (const [x, z] of [[7, 14], [-7, -14]]) { store('view', { n: view, yaw, el: -.6, zoom: 1.4 }); const s = start(); holds(s.G, s.G.p[0], x, z); s.cut(); s.play(1); const { p } = s.cam; assert.ok(Math.abs(p.x) <= 14.6 && Math.abs(p.z) <= 20.4 && p.y >= .5, JSON.stringify(p)); if (Math.abs(p.x) > 10.7 || Math.abs(p.z) > 17.8) assert.ok(p.y > 1.95); } });
+  test('only the high angle looks from above, or one that is tilted as far', () => { for (const view of ALL) for (const aspect of [.46, 1.78]) for (const z of [-13.9, 0, 13.9]) { store('view', { n: view, yaw: 0, el: 0, zoom: 1 }); const s = start({ aspect }); holds(s.G, s.G.p[0], 0, z); s.cut(); assert.equal(s.cam.above, view === 'high', `${view} ${aspect} at ${z}`); } store('view', { n: 'behind', yaw: 0, el: .7, zoom: 1 }); const s = start(); holds(s.G, s.G.p[0], 0, -9); s.cut(); assert.equal(s.cam.above, true); s.D.shallow(5); assert.equal(s.cam.above, false, 'not in a replay or a portrait'); });
+  test('it goes round the post of a basket, on one side of it', () => { for (const view of ['behind', 'close', 'film']) for (const x of [-.6, -.1, 0, .3, .8]) { const s = start({ view }), [p] = s.G.p; holds(s.G, p, x, -4); s.cut(); let was = s.cam.p.x; for (let z = -4; z > -13.5; z -= .1) { put(p, x, z); s.play(DT); assert.ok(Math.abs(s.cam.p.x - was) < .15, `${view} jumps at ${z}`); was = s.cam.p.x; } s.play(1); assert.ok(Math.abs(s.cam.p.x) > .84, `${view} at ${x}: ${s.cam.p.x}`); } });
   test('a big basket pushes in for a moment', () => { const s = start(); holds(s.G, s.G.p[0], 0, 0); s.cut(); s.play(1); const { fov } = s.cam; s.D.pushTo = 1; s.play(.3); assert.ok(s.cam.fov < fov * .95); s.play(5); assert.ok(Math.abs(s.cam.fov - fov) < .1); });
   test('zooming moves it nearer or farther', () => { const at = zoom => { store('view', { n: 'behind', yaw: 0, el: 0, zoom }); const s = start(); holds(s.G, s.G.p[0], 0, 0); s.cut(); return s.cam.p.distanceTo(s.cam.t); }; assert.ok(at(.7) < at(1) && at(1) < at(1.4)); });
 });
@@ -41,7 +43,6 @@ describe('at the line', () => {
 });
 
 describe('everything else', () => {
-  test('behind the menu it drifts by the side of the floor, turned to the ball', () => { const s = start({ demo: true, G: game() }); s.G.ball.z = 9; s.D.drift(DT); const { t } = s.cam, z = t.z; assert.ok(s.cam.p.x > 8); s.G.ball.z = -9; for (let i = 0; i < 600; i++) s.D.drift(DT); assert.ok(z > 5 && t.z < -5); });
   test('the winner is seen from the front', () => { const s = start(), p = s.G.p[2]; put(p, 3, -4, { yaw: 1 }); s.D.winner(p, DT); const a = Math.atan2(s.cam.p.x - p.x, s.cam.p.z - p.z); assert.ok(Math.abs(a - p.yaw) < .6); assert.ok(flat(s.cam.t, p) < 1e-9); });
 });
 

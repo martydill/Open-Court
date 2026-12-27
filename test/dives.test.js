@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
-import { DIVES, DOWN, LIE, MEET, UP, lying, tug } from '../src/animation/dives.js';
+import { DIVES, DOWN, FALLS, LIE, MEET, SEAT, SITS, STANDS, UP, fallen, lying, tug } from '../src/animation/dives.js';
 import { strain } from '../src/animation/joints.js';
 import { Take, catalogue, record } from '../src/debug/takes.js';
 import { DT, empty, lib, put } from './helpers.js';
@@ -23,6 +23,14 @@ describe('on the floor', () => {
   });
   test('he doesn\'t jump from one place to another', () => { for (const k of Object.keys(DIVES)) { let was = null, tag0 = ''; everybody('dive-' + k, (t, p, tag) => { const h = at(p, 'Pelvis'), who = tag.split(', at')[0]; if (who === tag0 && was) assert.ok(Math.hypot(...sub(h, was)) < .135, `${tag}: ${Math.hypot(...sub(h, was)).toFixed(2)} m`); was = h; tag0 = who; }); } });
   test('his hands are on the ball while he has it', () => { let n = 0; everybody('dive-pass', (t, p, tag) => { const b = t.G.ball; if (!t.G.scramble.down(p) || p.act.held < .3) return; n++; for (const q of ['L Hand', 'R Hand']) { const d = Math.hypot(...sub(at(p, q), [b.x, b.y, b.z])); assert.ok(d < .24, `${tag}: ${q} ${d.toFixed(2)} m from it`); } }); assert.ok(n > 60); });
+});
+describe('knocked down', () => {
+  test('the table: times run forward, everything starts and ends on his feet', () => { for (const [k, D] of Object.entries(FALLS)) { for (const f of ['body', 'legs']) { D[f].forEach((r, i) => assert.ok(!i || r[0] > D[f][i - 1][0], `${k}: ${f}`)); assert.equal(D[f].at(-1)[0], STANDS); } const e = fallen({ kind: k, t: STANDS }); assert.ok(Math.abs(e.tip) < .01 && e.air === 0, k); assert.ok(fallen({ kind: k, t: SEAT }).tip < -.7, `${k}: backwards`); } });
+  for (const k of Object.keys(FALLS)) test(`${k}: joints hold and nothing goes through the floor`, () => sound('fall-' + k));
+  for (const k of Object.keys(FALLS)) test(`${k}: he sits on the floor, his feet in front of him, and gets up`, () => { let n = 0, last = 0; everybody('fall-' + k, (t, p, tag) => { const a = p.act, y = at(p, 'Pelvis')[1]; if (a && a.name === 'fall' && a.t > SEAT + .05 && a.t < SITS) { n++; assert.ok(y < .3, `${tag}: hips at ${y.toFixed(2)}`); assert.ok(at(p, 'Head')[1] > .25, `${tag}: his head hits the floor`); } last = y; }); assert.ok(n > 200); assert.ok(last > .8, `${last.toFixed(2)}`); });
+  for (const k of [...Object.keys(FALLS).map(k => 'fall-' + k), ...Object.keys(DIVES).map(k => 'dive-' + k)]) test(`${k}: he leans on his palms and not on the backs of his hands`, () => {
+    let n = 0; everybody(k, (t, p, tag) => { const a = p.act, fall = a && a.name === 'fall'; if (!a || (fall ? a.t < SEAT + .1 || a.t > SITS : a.name !== 'dive' || a.t < .5 || a.t > LIE)) return; for (const i of [0, 1]) { if (at(p, i ? 'R Hand' : 'L Hand')[1] > .1) continue; n++; const A = p.rig.L.arm[i], down = dot([3, 4, 5].map(j => p.rig.G[A.Ha * 9 + j]), Array.from(A.pn)); assert.ok(down < -.85, `${tag}: the palm looks ${down.toFixed(2)} up`); } }); assert.ok(n > 100, `${n}`);
+  });
 });
 describe('a held ball', () => {
   for (const k of ['held', 'held-low']) test(`${k}: joints hold`, () => sound(k));

@@ -1,16 +1,19 @@
 // Moves each player for one step: running, or the shot, pass, dunk or block he is in the middle of.
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
-import { CT } from './court.js';
+import { CT, EDGE } from './court.js';
+import { airY } from './jumps.js';
 import { MOVES, moveOf } from '../animation/moves.js';
 import { jumperOf } from '../animation/jumpers.js';
+const BRAKE = 9; // how hard somebody slows down for a line, in m/s²
+const OUTWARD = .5; // how much of the way the user steers has to be towards a line before he runs over it with the ball: .5 is 30 degrees
 export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
-    const G = this.G, own = G.ball.own === p; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) return; }
+    const G = this.G, own = G.ball.own === p; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) { this.sideline(p, G.ball.own === p); return; } }
     G.fatigue.step(p, dt); if (G.phase === 'inb' && G.inbounds.cur.p === p) { G.inbounds.step(p, dt); return; }
     const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.post) w = G.post.back(p, w, dt); if (p.sp && p.sp.half != null) w = G.post.round(p); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
-    const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; this.accelerate(p, w, this.topSpeed(p, w, own, slow), dt);
-    p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, own && user || G.phase === 'ft' && G.freeThrows.cur.man === p); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, own);
+    const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; const top = this.topSpeed(p, w, own, slow), free = this.free(p, w, user, own), x = p.x, z = p.z; this.accelerate(p, free ? w : this.mind(p, w, top, user, own), top, dt);
+    p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, free, x, z); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, G.ball.own === p);
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
   timers(p, own, dt) {
@@ -49,20 +52,37 @@ export class Movement {
   }
   spun(p, q) { p.sd = p.side = -q.a; p.sp = null; p.drp = 0; }
   // --------------------------------------------------------------- the lines
-  // everyone stays on the court, except the user with the ball, who can step out, and whoever fetches it for a free throw
-  keepIn(p, free) { if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (!free && !p.ob && !this.G.o.solo) { p.x = clamp(p.x, -CT.X + .12, CT.X - .12); p.z = clamp(p.z, -CT.Z + .12, CT.Z - .12); } }
+  // Whom the lines don't stop: the user with the ball, if he steers him straight at one, whoever comes back from a throw-in and whoever fetches the ball for a free throw. Running along a line, letting go of the stick or a stepback doesn't take the user out
+  free(p, w, user, own) {
+    const G = this.G; if (G.o.solo || p.ob || G.phase === 'ft' && G.freeThrows.cur.man === p) return true; if (!(own && user) || p.bk || p.sp) return false;
+    const m = hyp(w.x, w.z) * OUTWARD, out = (at, v, L) => Math.abs(at) > L - 2 && v * Math.sign(at) > m; return m > 0 && (out(p.x, w.x, CT.X) || out(p.z, w.z, CT.Z));
+  }
+  // He sees the line coming and slows down for it, and walks back if something has taken him past the place where he stops
+  mind(p, w, top, user, own) {
+    if (!this.G.playing) return w; const stay = own && !user ? EDGE.ball : EDGE.stay, one = (at, v, L) => { const s = Math.sign(at) || 1, room = L - stay - Math.abs(at); if (room < 0 && !(own && user)) return s * Math.min(v * s, Math.max(-1, room * 4 - .1)); return s * Math.min(v * s, Math.sqrt(2 * BRAKE * Math.max(0, room)) / (top || 1)); };
+    return { ...w, x: one(p.x, w.x, CT.X), z: one(p.z, w.z, CT.Z) };
+  }
+  // Nobody gets any further out than that by running. x, z: where he was
+  keepIn(p, free, x, z) {
+    if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (free || p.ob) return;
+    for (const [k, v, was, L] of [['x', 'vx', x, CT.X], ['z', 'vz', z, CT.Z]]) { const most = Math.max(L - (this.G.playing ? EDGE.stay : .12), Math.abs(was)), s = Math.sign(p[k]); if (Math.abs(p[k]) > most) { p[k] = s * most; if (p[v] * s > 0) p[v] = 0; } }
+  }
   // in practice he can walk round the basket stands and up to the walls. How wide the stands are depends on the place
   keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); const wide = this.G.o.stand ?? .95; if (Math.abs(p.x) < wide && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * wide; } }
-  sideline(p, own) { const G = this.G; if (own && G.playing && !p.ob && G.toGo > 0 && G.ball.st !== 'hold' && (Math.abs(p.x) > CT.X + .05 || Math.abs(p.z) > CT.Z + .05)) { G.log.write(p.team, `${p.name} steps out of bounds`); G.dead('Out of bounds', 1 - p.team); } }
+  // Out of bounds: a man with the ball has a foot on a line or over it. That goes by where he is and not by how his feet are drawn, so that a pose never changes a game. In the air he may be anywhere
+  sideline(p, own) {
+    const G = this.G, a = p.act; if (!own || G.o.solo || G.phase !== 'live' || G.toGo <= 0 || Math.abs(p.x) < CT.X - EDGE.foot && Math.abs(p.z) < CT.Z - EDGE.foot || a && !a.overlay && airY(a) > 0) return;
+    G.log.write(p.team, `${p.name} steps out of bounds`); G.dead('Out of bounds', 1 - p.team, p);
+  }
   // --------------------------------------------------------------- shots, passes, dunks and blocks
   action(p, dt) {
-    if (p.act.name === 'dive' || p.act.name === 'tie') { this.G.scramble.move(p, p.act, dt); return; }
+    if (p.act.name === 'fall') { this.G.falls.move(p, p.act, dt); return; } if (p.act.name === 'dive' || p.act.name === 'tie') { this.G.scramble.move(p, p.act, dt); return; }
     const G = this.G, a = p.act, own = G.ball.own === p, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done && !a.lost) G.dunks.bendRim(p, a, dt);
     if (a.out != null) a.out += dt; if (!hang && !a.fake) a.t += dt * (a.dunk && a.t > a.off0 ? a.air : a.rate); if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return;
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * 2.2); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
-    if (a.name !== 'layup') { const m = G.o.solo ? 2.3 : 0; p.x = clamp(p.x, -CT.X - .3 - m, CT.X + .3 + m); p.z = clamp(p.z, -CT.Z - m, CT.Z + m); } if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.t >= a.end) { p.act = null; p.jc = .35; }
+    if (a.name !== 'layup') { const m = G.o.solo ? 2.3 : 0; p.x = clamp(p.x, -CT.X - .3 - m, CT.X + .3 + m); p.z = clamp(p.z, -CT.Z - m, CT.Z + m); } if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {

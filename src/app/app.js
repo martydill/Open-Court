@@ -1,5 +1,5 @@
 // The whole program: owns the game being shown and the parts that show it, and runs one frame.
-import { $, calm, query, TEST, touch } from '../dom.js';
+import { $, calm, query, TEST, touch, wait } from '../dom.js';
 import { TEAMS } from '../game/league.js';
 import { Game } from '../game/game.js';
 import { MoveLib } from '../animation/anim.js';
@@ -17,12 +17,15 @@ import { Announcer } from '../broadcast/announcer.js';
 import { Replay } from '../broadcast/replay.js';
 import { Cutaway } from '../broadcast/cutaway.js';
 import { Intro } from '../broadcast/intro.js';
+import { Showcase } from '../broadcast/showcase.js';
 import { playerOfTheGame } from '../broadcast/stars.js';
 import { Hud } from './hud.js';
 import { Input } from './input.js';
+import { Rumble } from './rumble.js';
 import { Match } from './match.js';
 import { KeyFocus } from './keyfocus.js';
 import { PadMenu } from './padmenu.js';
+import { FullScreen } from './fullscreen.js';
 import { Reactions } from './reactions.js';
 import { Atmosphere } from './atmosphere.js';
 import { Office } from '../office/office.js';
@@ -36,13 +39,13 @@ import { loadChoice, store } from './settings.js';
 import { pickKits } from './uniforms.js';
 const STEP = .0185; // the longest step the game takes at once, in seconds
 export class App {
-  // mode: menu, intro, play, pause, end, office (running a club or editing rosters; the court isn't drawn, only the men's pictures) or viewer (looking at animations, see debug/viewer.js). demo: the game behind the menu, which nobody controls. finale: the player of the game is on the screen.
+  // mode: menu, intro, play, pause, end, office (running a club or editing rosters; the court isn't drawn, only the men's pictures) or viewer (looking at animations, see debug/viewer.js). demo: a game nobody controls, as behind the menu, where showcase.js has one man pose. finale: the player of the game is on the screen.
   constructor(renderer, assets, choice) {
     const phone = Math.min(screen.width, screen.height) < 600; this.renderer = renderer; this.lib = new MoveLib(assets.pack); this.choice = choice; this.mode = 'menu'; this.demo = true; this.finale = false; this.time = 0; this.booked = null; this.night = null; this.opened = ''; // night: follows a league game for the books; opened: the match-up everything is there for, 'none' while it changes and after one that did not load, or empty before the first
     this.onresume = () => { };
     this.teams = [TEAMS[choice.me], TEAMS[choice.op]]; this.kits = ['home', 'away']; this.host = choice.home ? 0 : 1; const stage = this.stage = new Stage(renderer, assets, this.teams, this.host, phone), { scene, skin, zc } = stage;
     this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone); this.ball = new BallMesh(scene, assets.tx.wood, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()];
-    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this);
+    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this); this.fullScreen = new FullScreen(this);
     addEventListener('resize', () => this.resize()); this.resize(); this.match.listen();
   }
   static async create(renderer, assets) { if (!TEST) { clubs.load(store('clubs')); rosters.load(store('rosters')); await logos.load(); } const choice = loadChoice(TEST); await Promise.all([choice.me, choice.op].map(i => loadFont(TEAMS[i]))); const app = new App(renderer, assets, choice); await app.openArena(null); app.squad.dressAll(); app.squad.faces.trim(new Set()); return app; }
@@ -64,18 +67,20 @@ export class App {
   // everything that belongs to a match-up: building, floor, uniforms, faces, coaches. say(text) reports progress when it will take a while.
   async openArena(say) {
     const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]], host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen; await Promise.all(teams.map(loadFont)); this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
-    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say('Building ' + teams[host].arena.name); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(null); } if (say) await say('Suiting up'); await Promise.all(faces); if (!first) await squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5))); if (moved || first) await squad.hireCoaches(this.lib, teams, host); this.opened = matchUp; this.match.nameBars();
+    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say('Building ' + teams[host].arena.name); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(null); } if (say) await say('Suiting up'); await Promise.all(faces); if (!first) await squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5))); if (moved || first) await squad.hireCoaches(this.lib, teams, host); if (moved) await this.compile(); this.opened = matchUp; this.match.nameBars();
   }
+  // Everything there is to draw made ready behind the curtain, by as many threads as the browser has for it. Otherwise each thing is made ready when the camera first turns to it, and the picture stands still for a moment. If that takes too long, go on without
+  compile() { return Promise.race([this.renderer.compileAsync(this.stage.scene, this.stage.camera).catch(() => {}), wait(8000)]); }
   // somewhere to practice, by its id in venue/practice/places.js, or the arena without one
   place(id) { this.stage.enter(id, this.ball.mesh.material, this.teams[0]); const { place } = this.stage; this.picture.exposure = place ? place.exposure : .86; this.picture.steady.cut(); this.marks.show(!!place && $('mk').checked); room(place); this.hud.resetBoard(); }
   // --------------------------------------------------------------- one frame
   step(dt) {
-    const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } if (this.mode === 'viewer') { this.viewer.step(dt); return; } reactions.settle(dt); this.atmosphere.step(dt, this.mode !== 'pause'); if (this.mode === 'pause') { if (!replay.now) director.play(dt); this.draw(0); return; } this.graphics.step(dt, !!replay.now); this.announcer.step(dt); if (this.mode === 'intro') { this.intro.step(dt); return; }
+    const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } if (this.mode === 'viewer') { this.viewer.step(dt); return; } reactions.settle(dt); this.atmosphere.step(dt, this.mode !== 'pause'); if (this.mode === 'pause') { if (!replay.now) director.play(dt); this.draw(0); return; } this.graphics.step(dt, !!replay.now); this.announcer.step(dt); if (this.mode === 'intro') { this.intro.step(dt); return; } if (this.mode === 'menu') { this.showcase.step(dt); return; }
     if (replay.now) { replay.step(dt); this.draw(dt); return; } if (this.mode === 'play') this.input.read(); if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
   }
   // a slow frame is played as several short steps
   eachStep(dt, fn) { if (!(dt > 0)) return; const n = Math.ceil(dt / STEP); for (let i = 0; i < n; i++) fn(dt / n); }
-  film(dt) { const { G, director, demo } = this; if (demo) director.drift(dt); else if (G.over && (this.finale || !this.reactions.waiting)) { const { team, p } = playerOfTheGame(G); director.winner(p || G.p[team * 5], dt); } else { if (director.snap) director.cam.roll = 0; director.play(dt); this.cutaway.step(dt); } }
+  film(dt) { const { G, director } = this; if (G.over && (this.finale || !this.reactions.waiting)) { const { team, p } = playerOfTheGame(G); director.winner(p || G.p[team * 5], dt); } else { if (director.snap) director.cam.roll = 0; director.play(dt); this.cutaway.step(dt); } }
   sync() { this.squad.sync(); this.ball.follow(this.G.ball); this.ball.mesh.visible = this.squad.officials.carry(this.ball) || !this.G.jumpBall.waiting; }
   draw(dt) {
     const { stage, squad, ball, markers, director: { cam }, picture, reactions: { hype }, time } = this, again = !!this.replay.now; if (!again) squad.shade(ball); this.director.apply(time, dt); stage.view(cam, again ? 0 : .5); squad.view(stage.camera, cam.fov, dt); listen(cam); crowd(hype, this.atmosphere.hush); stage.stir(hype, time); ball.faceTo(stage.camera);

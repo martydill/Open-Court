@@ -7,7 +7,7 @@ function cross() {
 }
 export class ShotMarks {
   constructor(scene, zc) {
-    this.zc = zc; this.at = new THREE.Object3D(); const marks = (g, color) => { const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }), MAX); m.count = 0; m.n = 0; m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m; };
+    this.zc = zc; this.at = new THREE.Object3D(); const marks = (g, color) => { const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), MAX); m.count = 0; m.n = 0; m.frustumCulled = false; m.renderOrder = 1; scene.add(m); return m; };
     this.made = marks(new THREE.CircleGeometry(.095, 20).rotateX(-Math.PI / 2), new THREE.Color(.05, .95, .32)); this.missed = marks(cross(), new THREE.Color(1.5, .10, .06));
   }
   add(x, z, made) { const m = made ? this.made : this.missed; this.at.position.set(x, .013, z + this.zc); this.at.updateMatrix(); m.setMatrixAt(m.n % MAX, this.at.matrix); m.n++; m.count = Math.min(MAX, m.n); m.instanceMatrix.needsUpdate = true; } // the oldest go first

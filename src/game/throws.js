@@ -12,14 +12,14 @@ export class Throws {
   // --------------------------------------------------------------- the pass
   // Where the middle of his shoulders is, to his left, up and in front of him: as last drawn, however low he is and whatever his legs are doing
   mid(p) {
-    const r = p.rig; if (r.sx == null) return MID.map(v => v * p.s); const [l, u] = ['L', 'R'].map(q => r.bone(q + ' UpperArm', [0, 0, 0])), x = (l[0] + u[0]) / 2 - r.sx, z = (l[2] + u[2]) / 2 - r.sz, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [c * x - s * z, (l[1] + u[1]) / 2, s * x + c * z];
+    const r = p.rig; if (r.sx == null) return MID.map(v => v * p.s); const [l, u] = [0, 1].map(i => r.shoulder(i)), x = (l[0] + u[0]) / 2 - r.sx, z = (l[2] + u[2]) / 2 - r.sz, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [c * x - s * z, (l[1] + u[1]) / 2, s * x + c * z];
   }
   // The ball at this point of it, to his left, up and in front of him. plain: as if he stood straight, which is where the game counts it from as it leaves him,
   // so that how he stands never changes what becomes of a pass
   path(p, a, plain = false) { const K = PASSES[a.kind].ball, S = p.s, m = plain ? MID.map(v => v * S) : this.mid(p); return [m[0] + curve(K, a.t, 1) * a.side * S, Math.max(.3, m[1] + curve(K, a.t, 2) * S), m[2] + curve(K, a.t, 3) * S]; }
   // both hands behind it, or one with the other on the side of it, and on the way they were going once it has gone
   hands(f) {
-    const { p, a, W, dv, H, F, ball: b, own } = f, D = PASSES[a.kind], t = a.t, S = p.s, [l, u, w] = this.path(p, a), at = own ? [b.x, b.y, b.z] : W(l, u, w), gone = sm(a.rel, a.rel + .10, t), k = 1 - sm(a.end - .18, a.end, t), P = [1, 2, 3].map(i => curve(D.palm, t, i)), joint = i => p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]);
+    const { p, a, W, dv, H, F, ball: b, own } = f, D = PASSES[a.kind], t = a.t, S = p.s, [l, u, w] = this.path(p, a), at = own ? [b.x, b.y, b.z] : W(l, u, w), gone = sm(a.rel, a.rel + .10, t), k = 1 - sm(a.end - .18, a.end, t), P = [1, 2, 3].map(i => curve(D.palm, t, i)), joint = i => p.rig.shoulder(i);
     const hold = (i, n) => { const s = joint(i), o = dv(0, .12, .20), f = flat(unit(at.map((v, j) => v - s[j])).map((v, j) => v + o[j]), n); return { p: at.map((v, j) => v - n[j] * GRIP[0] - f[j] * GRIP[1]), f, n }; }; // the fingers follow the arm
     if (D.two) { for (const i of BOTH) { const g = sign(i), h = hold(i, unit(dv(g * P[0], P[1], P[2]))), z = gone, n = flat(blend(h.n, dv(g * .55, -.75, .25), z), h.f); H[i] = { p: blend(h.p, W(l + g * .15 * S, u, w + .02), z), f: h.f, n, w: own ? 1 : k, on: own ? GRIP : null, pole: [.62, -.42, -.10], rate: own ? 24 : 20 }; F[i] = own ? 1 : 2; } return; }
     const i = a.hand, g = a.side, j = 1 - i, h = hold(i, unit(dv(g * P[0], P[1], P[2]))), up = sm(-.15, .25, curve(D.ball, t, 2)); H[i] = { ...h, w: own ? 1 : k, on: own ? GRIP : null, pole: D.elbow ? [1, 2, 3].map(i => curve(D.elbow, t, i)) : [mix(.55, .75, up), mix(-.55, -.05, up), mix(-.45, -.10, up)], rate: own ? 26 : 30 }; F[i] = own ? 1 : 2;

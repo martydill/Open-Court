@@ -67,6 +67,7 @@ function cut(st, h, col, curly, who) {
 const colorways = (tone, trim) => [[WHT, tone, trim], [tone, WHT, WHT], [BLK, tone, WHT], [WHT, BLK, tone], [trim, tone, WHT], [BLK, trim, tone], [WHT, trim, WHT], [WHT, WHT, tone], [BLK, BLK, BLK], [tone, BLK, WHT], [tone, trim, BLK], [GRY, tone, WHT], [tone, tone, WHT], ['#c6ea3a', BLK, WHT], ['#ee5a94', WHT, WHT], ['#4fb4e6', '#5b3fa0', WHT]];
 // The kinds of player there are at each position, and the heads that can be shaved: the others have hair painted on that needs some over it.
 export const STYLES = [['Floor general', 'Shot creator', 'Pest'], ['Sharpshooter', 'Slasher', 'Two-way guard'], ['Scoring wing', 'Stopper', 'Two-way wing'], ['Stretch big', 'Bruiser', 'High flyer'], ['Rim protector', 'Post anchor', 'Stretch five']], BALD = ['m01', 'm04', 'c08', 'c03', 'hero', 'O2', 'D5', 'a08', 'm02', 'm03', 'b04', 'k02', 'k03', 'k06', 'k07', 'k08', 'k10', 'k12'];
+export const INKED = ['none', 'few', 'sleeve', 'both']; // how many tattoos a man can have: none, a few by themselves, one whole arm or two
 // R: dice, ti: club, i: place on the roster (0 to 4 start), used: names and numbers taken (n surnames, f first names with club, k numbers with club), prestige: how good the club is, col: its colours
 function player(R, ti, i, used, prestige, col) {
   const pick = l => l[Math.floor(R() * l.length)], pos = i % 5, n = () => (R() + R() + R() - 1.5) / 1.5, star = [0, 3, 2, 5, 4][i] ?? 9, q = prestige + (i < 5 ? 4.5 - star * 1.2 : -7) + n() * 3, arch = STYLES[pos][Math.floor(R() * 3)];

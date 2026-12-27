@@ -1,4 +1,4 @@
-// The controls page: what every button does, on a keyboard, a gamepad or a touch screen. Opened from the menu and from the pause screen.
+// The controls page: what every button does, on a keyboard, a gamepad or a touch screen. Opened from the options and from the pause screen.
 import { $, touch } from '../dom.js';
 import { KEYS, MENU, PAD, gamepad, keyName, padName } from './bindings.js';
 export const DEVICES = [['keys', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Touch']];
@@ -57,12 +57,12 @@ const el = (tag, ...kids) => { const e = document.createElement(tag); e.append(.
 export class Guide {
   // from: the panel to go back to while the page is open
   constructor(app) {
-    this.app = app; this.from = null; $('ctM').onclick = () => this.open('menu'); $('ctP').onclick = () => this.open('pausep'); $('ctX').onclick = () => this.close();
+    this.app = app; this.from = null; $('ctM').onclick = () => this.open('optp'); $('ctP').onclick = () => this.open('pausep'); $('ctX').onclick = () => this.close();
     $('ctD').replaceChildren(...DEVICES.map(([k, text]) => { const b = el('button', text); b.dataset.v = k; b.onclick = () => this.draw(k); return b; }));
   }
   // it starts with whatever he has been playing with
   open(from) { const { app } = this; this.from = from; this.draw(app.input.last || (touch ? 'touch' : gamepad() ? 'pad' : 'keys')); app.match.show('ctlp'); $('ctlp').scrollTop = 0; $('ctX').focus({ preventScroll: true }); }
-  close() { const { from } = this; this.from = null; this.app.match.show(from); $(from === 'menu' ? 'ctM' : 'ctP').focus({ preventScroll: true }); }
+  close() { const { from } = this; this.from = null; this.app.match.show(from); $(from === 'optp' ? 'ctM' : 'ctP').focus({ preventScroll: true }); }
   draw(device) {
     const id = (gamepad() || {}).id; for (const b of $('ctD').children) b.setAttribute('aria-pressed', b.dataset.v === device);
     $('ctL').replaceChildren(...pageFor(device).map(([title, lines]) => el('section', el('h3', title), el('dl', ...lines.flatMap(([what, how]) => [el('dt', what), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))])))));

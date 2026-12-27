@@ -7,7 +7,7 @@ const { Hud } = await import('../../src/app/hud.js');
 
 // board: what the building's screens were last told, and how often the big one was painted. marks: the ring under him, the arrow over him and the man a pass would find
 function show(G, { demo = false, playing = true, host = 0 } = {}) {
-  clearPage(); const board = { painted: 0 }, marks = {}, app = { G, demo, playing, host, time: 0, markers: { over: (p, on) => { marks.over = on; }, under: (p, on, e, low) => { Object.assign(marks, { energy: e, low }); }, aim: p => { marks.mate = p; }, place: q => { marks.goal = q; } }, stage: { project: () => [500, 300, true], arena: { clock: (...a) => { board.clock = a; }, board: (...a) => { board.painted++; board.big = a; }, arrow: way => { board.arrow = way; } } } }; app.hud = new Hud(app); app.hud.update(); return { app, G, hud: app.hud, board, marks, again() { app.hud.update(); } };
+  clearPage(); const board = { painted: 0 }, marks = {}, app = { G, demo, playing, host, time: 0, rumble: { perfect() { marks.shook = (marks.shook || 0) + 1; } }, markers: { over: (p, on) => { marks.over = on; }, under: (p, on, e, low) => { Object.assign(marks, { energy: e, low }); }, aim: p => { marks.mate = p; }, place: q => { marks.goal = q; } }, stage: { project: () => [500, 300, true], arena: { clock: (...a) => { board.clock = a; }, board: (...a) => { board.painted++; board.big = a; }, arrow: way => { board.arrow = way; } } } }; app.hud = new Hud(app); app.hud.update(); return { app, G, hud: app.hud, board, marks, again() { app.hud.update(); } };
 }
 const text = id => el(id).textContent, words = () => ['bS', 'bP', 'bM'].map(id => el(id).firstChild.textContent);
 const mine = (o = {}) => { const G = empty({ user: true, ...o }), p = put(G.p[0], 0, 4); G.poss = 0; G.phase = 'live'; G.give(p, 'drib'); return G; };
@@ -63,8 +63,8 @@ describe('the man he plays', () => {
 
 describe('the meter', () => {
   test('rises with the shot, and says how it went', () => {
-    const G = mine(), { again } = show(G); assert.ok(el('meter').hidden); G.controls.press('shoot'); run(G, .3); again(); assert.ok(!el('meter').hidden); const half = +el('mf').style.transform.match(/[\d.]+/)[0]; assert.ok(half > .2 && half < .7); assert.equal(text('fb'), '');
-    const m = G.controls.meter; for (const [good, cls] of [[2, 'good'], [1, 'ok'], [0, 'bad']]) { Object.assign(m, { res: 'Verdict ' + good, good, val: 1 }); again(); assert.equal(el('meter').className, cls); assert.equal(text('fb'), 'Verdict ' + good); assert.equal(el('fb').className, 'on ' + cls); } G.controls.meter = null; again(); assert.ok(el('meter').hidden); assert.equal(el('fb').className, '');
+    const G = mine(), { again, marks } = show(G); assert.ok(el('meter').hidden); G.controls.press('shoot'); run(G, .3); again(); assert.ok(!el('meter').hidden); const half = +el('mf').style.transform.match(/[\d.]+/)[0]; assert.ok(half > .2 && half < .7); assert.equal(text('fb'), '');
+    const m = G.controls.meter; for (const [good, cls] of [[2, 'good'], [1, 'ok'], [0, 'bad']]) { Object.assign(m, { res: 'Verdict ' + good, good, val: 1 }); again(); assert.equal(el('meter').className, cls); assert.equal(text('fb'), 'Verdict ' + good); assert.equal(el('fb').className, 'on ' + cls); } assert.equal(marks.shook, 1, 'only the perfect one is felt'); G.controls.meter = null; again(); assert.ok(el('meter').hidden); assert.equal(el('fb').className, '');
   });
 });
 

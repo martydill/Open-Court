@@ -27,7 +27,7 @@ function bench() {
 }
 // what hire() does once a model has loaded; he has his notes on his knees, the one thing that is placed by his pose
 function arrive(S, t = 0, i = 0) {
-  const mind = new Reserve(t, true, () => .5), c = { t, i, mind, shown: 0, rig: new Sitter(lib(), 1, null, S.chair(t, i)), suit: { mesh: { visible: false }, show() { c.shown++; } }, held: { visible: false, matrix: { makeBasis() { }, setPosition(...p) { this.at = p; } } } }; mind.sit('notes', .01); S.staff.push(c); return c;
+  const mind = new Reserve(t, true, () => .5), c = { t, i, mind, shown: 0, rig: new Sitter(lib(), 1, null, S.chair(t, i)), suit: { mesh: { visible: false, boundingSphere: new Sphere(new Vector3(), 0) }, show() { c.shown++; } }, held: { visible: false, matrix: { makeBasis() { }, setPosition(...p) { this.at = p; } } } }; mind.sit('notes', .01); S.staff.push(c); return c;
 }
 const hidden = c => { assert.equal(c.suit.mesh.visible, false); assert.equal(c.held.visible, false); assert.equal(c.shown, 0); };
 const drawn = c => { assert.equal(c.suit.mesh.visible, true); assert.equal(c.held.visible, true); assert.equal(c.shown, 1); assert.ok(c.held.matrix.at.every(Number.isFinite)); };

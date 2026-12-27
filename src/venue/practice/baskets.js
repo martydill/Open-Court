@@ -10,7 +10,7 @@ function outline(add, m, Z) { const box = (w, h, y, t) => { for (const s of [-1,
 // post: the colour of the steel, pad: of the padding round it, line: on the board
 export function postBasket(rimZ, { post = '#3a4247', pad = '#1f4f86', line = '#d8451c', board = '#f1f1ec' } = {}) {
   const hoop = new THREE.Group(), rear = new Parts(), Z = rimZ + .381, B = rear.add.bind(rear), P = (x, y, z) => V(x, y, Z + z), both = fn => { fn(-1); fn(1); }, [enamel, iron] = rimPaint(), steel = std(post, .45, .35), soft = std(pad, .7), paint = std(line, .6), white = std(board, .55), zp = 2.36; buildRim(hoop, rear, rimZ, enamel, iron);
-  // the board: a painted steel sheet. Nobody could look through it from behind, so it goes when the camera is there, and so does the plate that holds the rim
+  // the board: a painted steel sheet. Nobody could look through it, so it goes with the post when the camera looks down from above, and so does the plate that holds the rim
   B(white, slab(W, H, .024, .008, 1), 0, YC, Z + .013); outline(B, paint, Z + .001); both(s => { B(steel, slab(.022, H + .03, .05, .006, 1), s * (W / 2 + .006), YC, Z + .022); B(steel, slab(W, .022, .05, .006, 1), 0, YC + s * (H / 2 + .006), Z + .022); });
   // the arms
   for (const [y, t] of [[3.05, .10], [3.62, .08]]) { B(steel, slab(.9, .06, .05, .008, 1), 0, y, Z + .05); both(s => B(steel, beam(P(s * .26, y, .06), P(s * .09, y - .08, zp), t * .7, t))); } both(s => B(steel, beam(P(s * .26, 3.58, .08), P(s * .11, 3.0, zp - .4), .04, .05))); B(steel, beam(P(0, 2.96, 1.05), P(0, 1.98, zp), .07, .07));

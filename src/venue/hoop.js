@@ -123,7 +123,7 @@ export const rimPaint = () => [new THREE.MeshPhysicalMaterial({ color: 0xdb3f0b,
 
 // --------------------------------------------------------------- the basket
 // paint: the club's court colour, for the padding. accent: its trim. Returns the basket at the +z end and clock(shot, time).
-// Parts marked userData.behind stand between the glass and the crowd, and are hidden when the camera is back there.
+// Parts marked userData.behind stand between the glass and the crowd, and are hidden when the camera looks down from above back there.
 export function buildHoop(team, rimZ, paint, accent) {
   const hoop = new THREE.Group(), std = (color, roughness, metalness = 0, o) => new THREE.MeshStandardMaterial({ color, roughness, metalness, vertexColors: true, ...o }), dye = (c, k) => new THREE.Color(...lin(c).map(x => x * k + .004)), soft = { normalMap: grain(), normalScale: new THREE.Vector2(.5, .5) }, dark = lum(paint) > .36;
   const pad = std(dye(paint, .66), .5, 0, soft), trim = std(dye(accent, .7), .5, 0, soft), steel = std(0x4a5259, .38, .55), black = std(0x0b0c0d, .62), chrome = std(0xc3c9cd, .2, 1), alloy = std(0x9da4a8, .34, .85);

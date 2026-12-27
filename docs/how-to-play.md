@@ -2,13 +2,21 @@
 
 Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
 
-**Ultra graphics**, on the main menu and the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
+**Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, and the ways to the controls and the volumes. The line under Play says how the next game would be played. Most of it is on the pause screen too.
 
-**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. It doesn't sway or lean if your system asks for reduced motion.
+**Ultra graphics**, in the options and on the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
 
-**Sound**, on the main menu and the pause screen, has a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. Nobody watches practice. On the outdoor courts you hear the street, the city at night or the waves, and the crowd's volume sets those too.
+**Full screen** is the button with four corners: at the top right of the main menu, by the pause and camera buttons during a game, and on the pause screen. Press it again to leave. In Chrome and Edge, Esc still pauses and goes back, and holding it down leaves full screen; in other browsers Esc leaves full screen and pauses the game. An iPhone may not have the button, as not every browser there can do it.
 
-**Controls**, on the main menu and the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
+**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. When the ball is well behind him it backs away a little so that you can see it. It doesn't sway or lean if your system asks for reduced motion.
+
+**Volumes**, in the options, and **Sound**, on the pause screen, have a volume for everything and one each for the ball and the court, the crowd, the music, and the whistle and horn. Let go of a slider to hear an example. The crowd is for the home team: it chants while the visitors have the ball, boos calls it doesn't like, goes quiet for its own free throws and gets louder when a game is close at the end. Nobody watches practice. On the outdoor courts you hear the street, the city at night or the waves, and the crowd's volume sets those too.
+
+**Replays** show dunks, winning shots and shots at the horn, and also baskets that came from a block, a steal or a move that left a defender standing, with that play first. A block gets one of its own if the whistle goes right after it. They never cut into live play. Press any button to go on, or switch them off under **Intros, replays**. There are none if your system asks for reduced motion.
+
+**Gamepad vibration** is on to begin with, in browsers and on gamepads that have it. You feel what your own player does and what is done to him: dunks, blocks, steals, hard contact, dives, a perfect release, and the horn. Switch it off in the options or on the pause screen.
+
+**Controls**, in the options and on the pause screen, lists every move for a keyboard, a gamepad or a touch screen. The buttons are:
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -43,6 +51,8 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 **When a teammate misses**, press Shoot to jump for the rebound. Let go and your player brings the ball down; keep holding and, if he gets a hand on it near the rim, he tips it back up. If he can dunk, is close with nobody in his way, and you press just as the ball comes off the rim, he goes up and dunks it. The computer's players do all of this too.
 
 **On defense**, how a player goes about it depends on the moment too. Close to the hoop he goes straight up with both arms; away from it he goes up with one, reaches across if the shot is to one side, and comes from behind if he has been beaten. On his feet he puts a hand in the shooter's face. He pokes at a dribble, slaps down or digs with both hands at a ball that is held, and reaches round a man who has gone past him. When a shot goes up he boxes out whoever is behind him, and with somebody close he grabs the rebound with one hand and holds the man off with the other. These only change how it looks: whether a shot is blocked or a ball is stolen depends on where he is, when he goes and how good he is at it.
+
+**Contact** counts for something. Drive close by a defender and your player lowers his shoulder into him, while the defender rides along with a forearm on his hip. If somebody is in the way of a layup or a dunk, the two of them collide: a heavy, strong finisher goes through a smaller man and still scores, a light one is thrown off his shot by a bigger one, and both tire of it over a game. The faster you come in, the more it matters, and the likelier a foul is. Whoever takes a charge, is dunked on by a much stronger man or is fouled hard in the air ends up on the floor and needs a moment to get up. Players' weights are in the [editor](#editing-teams-and-players).
 
 **Loose balls** are anybody's. A hand on a dribble often only knocks the ball away, and some passes are tipped but not caught; it is a steal if the side that did it comes up with the ball. If the ball is low and out of reach, press Move and your player throws himself on the floor for it (on a touch screen the button says Dive). If he can't hold it, he knocks it to a teammate. Once he has it he can't get up without walking, so press Pass before somebody ties him up. When an opponent is on the floor with the ball, press Steal beside him to get your hands on it too. The computer's players do the same: good defenders and men who hustle more than others, tired ones less.
 
@@ -82,7 +92,7 @@ The computer's coach does the same. He stops the game after eight points in a ro
 
 **Play-by-play**, in the same two places, is the game in words: every shot, rebound, assist, steal, block, foul, lost ball, timeout and substitution, with the time left in the quarter and the score. During a game the latest play comes first; afterwards it starts at the beginning. You can cut it down to baskets, or to one team.
 
-**The announcer** calls the game while you play, in words at the bottom of the screen: shots on their way, baskets, rebounds, steals, blocks, fouls and the clock, with what a basket means for the score. In quiet moments he tells you how somebody is doing. He has no voice, only text. He is off to begin with: switch him on with **Announcer** on the main menu or in the pause menu.
+**The announcer** calls the game while you play, in words at the bottom of the screen: shots on their way, baskets, rebounds, steals, blocks, fouls and the clock, with what a basket means for the score. In quiet moments he tells you how somebody is doing. He has no voice, only text. He is off to begin with: switch him on with **Announcer** in the options or in the pause menu.
 
 **Set plays** can be called during play too. Press Play (R, the left trigger or the button on a touch screen) for the one you ran last, and again for the next one. It starts a moment later, once you have the ball in front of the defense. A yellow ring shows where to take the ball, the line above your player says what to do, and Pass finds the man the play is for. Press Play again to call it off, or just do something else. There are six:
 
@@ -100,6 +110,8 @@ The man guarding the screener may see a play coming and leave his own man to sto
 While you are on defense, the ring on the floor shows the man you are guarding.
 
 **Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there and loose-ball fouls, held balls, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, five seconds to throw in, three seconds in the lane, and flagrant and technical fouls.
+
+**Out of bounds** goes against you as soon as your man has a foot on a line or over it while he has the ball, whether he is dribbling, holding it or catching it. You only go over a line if you steer straight at it: running along it, letting go of the stick or a stepback keeps you in. Without the ball your men stop at the line by themselves. In the air anybody may be over it.
 
 **Goaltending** is touching a shot above the ring while it is on its way down to the basket. If a defender does it, the basket counts. If a teammate of the shooter does, it doesn't, and the other team gets the ball. Once the ball has hit the rim anybody may go for it. Your man touches whatever he jumps into, so don't go up late under a shot. Computer players get it wrong too, now and then.
 
@@ -140,7 +152,7 @@ Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
 - **The league**: its name, its conferences and divisions, and which teams play in them.
 
 - **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.
-- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
+- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair, tattoos and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
 - **New players**: **Create a player** makes one up for you to change.
 - **Import and export**: a league file holds teams, players and logos, one team or all thirty. You see what a file would change before it does. [league-files.md](league-files.md) describes the format, so you can make your own.
 - **Taking it back**: undo the edits to one team or player, delete somebody you created, or reset the teams, the rosters or both.

@@ -1,6 +1,7 @@
 // The sky outside: a photograph of a real one, turned so that its sun stands where ours does, with the sun itself drawn in.
 import * as THREE from 'three';
 import { lin } from '../../../game/league.js';
+import { SKY } from '../../../render/order.js';
 const LOW = 4, TAU = Math.PI * 2; // degrees below the horizon the pictures reach
 // where the sun is in each picture, in degrees from the left
 const SUN = { day: 214.2, sunset: 220.3, night: 216.3 };
@@ -16,5 +17,5 @@ export function heavens(site, light, S, { power = .6, tint = [1, 1, 1], sun = nu
      // where the circle closes, the picture must not be shrunk
      vec2 uv=vec2(a+uK.x,y),dx=dFdx(uv),dy=dFdy(uv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);vec3 c=textureGrad(map,uv,dx,dy).rgb;c=pow(c/(1.001-min(c,vec3(.97))),vec3(uCon))*uTint;
      float s=max(dot(d,uDir),0.);c=mix(c,uHazeC,smoothstep(uK.z,-.01,d.y)*.82);c+=uSunC*(smoothstep(uK.y,uK.y+.00025,s)*9.+pow(s,900.)*1.1+pow(s,90.)*uK.w*2.+pow(s,9.)*uK.w)*smoothstep(-.02,.02,d.y+.01);gl_FragColor=vec4(c,1.);}` });
-  const o = site.mesh(new THREE.SphereGeometry(60, 48, 32), m, false); o.renderOrder = -2; o.frustumCulled = false; o.userData.air = true; return o;
+  const o = site.mesh(new THREE.SphereGeometry(60, 48, 32), m, false); o.renderOrder = SKY; o.frustumCulled = false; o.userData.air = true; return o;
 }
