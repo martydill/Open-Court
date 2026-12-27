@@ -3,7 +3,7 @@
 import { clamp, sm } from '../math.js';
 import { age } from './complexion.js';
 import { MOUTH } from './expressions.js';
-const LIFT = .0046; // how far a full closed smile raises the corners
+const LIFT = .0026; // how far a full closed smile raises the corners
 const TIP = .0017; // how far the very ends of the mouth are raised, in metres
 // Ways to look at rest: how usual, then how strongly the expressions in animation/face.js show, at least and at most. A minus turns one round. lift: the corners of the mouth and the cheeks over them, 1 for a smile with the lips closed. lid: how far the eyes are closed; open: how far the mouth is.
 export const LOOKS = {
@@ -30,7 +30,7 @@ export function bearing(p) {
   return {
     look, rest, lid: in_(lid) * (1 - .3 * young), open: in_(open),
     // his own mouth: how much wider than on the scan, how much fuller each lip, how far forward and up, and how far its corners turn up (the scans all pout a little, so most are lifted), in metres where it is a distance
-    mouth: { wide: .14 * n(), upper: .48 * n() + .22 * young, lower: .42 * n() + .20 * young, out: .0022 * n(), up: .0026 * n(), corner: .0031 + .0013 * n() },
+    mouth: { wide: .07 * n(), upper: .30 * n() + .10 * young, lower: .28 * n() + .10 * young, out: .0015 * n(), up: .0015 * n(), corner: .0009 + .0007 * n() },
     yell: YELLS[Math.floor(r() * 3)], keen: (.5 + r()) * (1 - .35 * young), restless: .5 + r() * 1.2 // how he celebrates, how hard he frowns while he plays, and how often his face moves
   };
 }

@@ -25,13 +25,13 @@ test('a man keeps his bones, eyes and skin, whatever the user calls him or puts 
   for (const p of men.slice(0, 20)) for (const q of [{ ...p, num: '99', key: 'L7', gear: [] }, { ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } }]) for (const make of [bones, skull, kin, shaves, p => iris(p, true), p => undertone(p, true)]) assert.deepEqual(make(q), make(p));
 });
 
-test('men who share a head hardly ever share its features', () => {
-  const faces = men.map(p => [p.look.head, ...kin(p)].join()); assert.ok(new Set(faces).size > men.length * .97, `${new Set(faces).size} of ${men.length}`); assert.equal(new Set(men.map(p => JSON.stringify(bones(p)))).size, men.length);
+test('men who share a head hardly ever take after the same man, and nobody has the same bones', () => {
+  const faces = men.map(p => [p.look.head, bones(p).from.whole[0]].join()); assert.ok(new Set(faces).size > men.length * .85, `${new Set(faces).size} of ${men.length}`); assert.equal(new Set(men.map(p => JSON.stringify(bones(p)))).size, men.length);
 });
 
-test('features come from men of the same colouring, and a mouth never brings a beard or takes one away', () => {
+test('a man takes after somebody of the same colouring, but keeps more of his own, and only one who shaves off a goatee gets another mouth', () => {
   const kind = h => HEADS.light.includes(h) ? 'light' : HEADS.east.includes(h) ? 'east' : 'dark';
-  for (const p of men) { const { head } = p.look, l = kin(p); for (const h of l) if (h) { assert.equal(kind(h), kind(head), `${head} ${h}`); assert.ok(f.who.includes(h) || h === 'hero', h); assert.notEqual(h, head); } if (l[2]) assert.ok(!bearded(l[2])); assert.equal(!l[2], bearded(head) && !shaves(p), head); }
+  for (const p of men) { const { head } = p.look, [mouth] = kin(p), [whom, share] = bones(p).from.whole; assert.ok(share >= .1 && share <= .4); for (const h of [mouth, whom]) if (h) { assert.equal(kind(h), kind(head), `${head} ${h}`); assert.ok(f.who.includes(h) || h === 'hero', h); assert.notEqual(h, head); } if (mouth) assert.ok(!bearded(mouth)); assert.equal(!!mouth, shaves(p), head); }
 });
 
 test('a head keeps its seams closed, its neck as it was and its skin the right way out', () => {

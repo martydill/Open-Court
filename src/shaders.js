@@ -136,14 +136,14 @@ export const TATTOO = `
   uv.x=.5+(left?-1.:1.)*uv.x/6.28318; vec2 dx=dFdx(uv),dy=dFdy(uv); dx.x-=floor(dx.x+.5); dy.x-=floor(dy.x+.5); /* or there would be a line down the seam */
   uv.x=clamp(uv.x,.004,.996); const vec2 A=vec2(.5,${(SHEET.arm / SHEET.h).toFixed(5)}),L=vec2(.5,${(1 - SHEET.arm / SHEET.h).toFixed(5)}); vec2 z=up?A:L; return k*textureGrad(tTat,vec2(left?0.:.5,up?0.:A.y)+uv*z,dx*z,dy*z).r; }`;
 // A barber's cut, worked out from the place on the head (see characters/barber.js). uTrim: whether he has one, where the skin ends, how far on the hair is at full length, how much lower that is at the back. uEdge: height of the hairline, how far back its corners are, how it curves, how crisp it is. uWave: how strong his waves are, the side of a shaved line, and whether the photograph's sideburns go too
-// uBare, uBare2: his skin at the forehead and by the temples, to put where the photograph has hair and he has none
+// uBare, uBare2: his skin at the forehead, and in front of the ears, by the temples and at the nape, to put where the photograph has hair and he has none
 export const BARBER = `
- uniform vec4 uTrim,uEdge; uniform vec3 uWave; uniform vec3 uBare,uBare2;
+ uniform vec4 uTrim,uEdge; uniform vec3 uWave; uniform vec3 uBare,uBare2[3];
  float roundAt(vec3 p){ return atan(abs(p.x),p.z)*57.2958; }
  float hairEdge(vec3 p){ float ax=abs(p.x),a=roundAt(p),t=${FACE.corner.toFixed(1)}+uEdge.y*smoothstep(1.915,1.945,p.y)+7.*(1.-smoothstep(1.922,1.947,p.y))-2.5*(1.-smoothstep(1.900,1.920,p.y))+16.*(1.-smoothstep(1.872,1.905,p.y)); return min(max(p.y-uEdge.x+uEdge.z*ax*ax*400.,(a-t)*.00148),p.y-mix(${FACE.bottom},${FACE.nape},smoothstep(98.,128.,a))); }
  float fadeAt(vec3 p){ return smoothstep(uTrim.y,uTrim.y+uTrim.z,p.y+uTrim.w*smoothstep(82.,150.,roundAt(p))); }
  float onEar(vec3 p){ return smoothstep(.064,.071,abs(p.x))*(1.-smoothstep(.88,1.04,length(vec2(p.z-.008+.2*(p.y-1.845),p.y-1.845)/vec2(.0195,.0325)))); }
- vec3 bareAt(vec3 p){ return mix(uBare,uBare2,smoothstep(34.,62.,roundAt(p)))*(.93+.14*vn3(p*38.)); }
+ vec3 bareAt(vec3 p){ float a=roundAt(p); return mix(mix(uBare,mix(uBare2[0],uBare2[1],smoothstep(1.862,1.886,p.y)),smoothstep(34.,52.,a)),uBare2[2],smoothstep(84.,112.,a)*(1.-smoothstep(1.825,1.89,p.y)))*(1.+(vn3(p*38.)-.5)*.14+(vn3(p*150.)-.5)*.12+(vn3(p*430.)-.5)*.10*vec3(.7,1.,1.1)); }
  // how much hair there is, 0 to 1. fw: the size of a pixel there, in metres
  float barbered(vec3 p,float fw){
   float rough=mix(.0062,.0011,uEdge.w),n=vn3(p*vec3(520.,300.,520.))*.6+vn3(p*vec3(1500.,900.,1500.))*.4,k=smoothstep(-.5,.5,(hairEdge(p)+(n-.5)*rough)/max(rough*.55,fw))*(1.-onEar(p))*fadeAt(p);
@@ -166,11 +166,12 @@ const BEARD = `
   { vec2 q=vec2(a,y),u=vec2(.375,.47),v=vec2(.352,.25),t=vec2(.215,.108),z=vec2(0.,.062); vec2 e=v-u,f=t-v,g=z-t; float d=min(length(q-u-e*clamp(dot(q-u,e)/dot(e,e),0.,1.)),min(length(q-v-f*clamp(dot(q-v,f)/dot(f,f),0.,1.)),length(q-t-g*clamp(dot(q-t,g)/dot(g,g),0.,1.)))); o=max(o,uBeard.z*smoothstep(.046,.012,d-.010*smoothstep(.22,.10,y))*mix(1.,.62,smoothstep(.22,.40,y))); }
   { float top=mix(.330,.262,uGrow.z)+smoothstep(.20,.37,a)*.20; o=max(o,uBeard.w*smoothstep(.030,-.022,y-top)*smoothstep(.435,.395,a)*smoothstep(.100,.150,a+smoothstep(.25,.17,y)*.2)*(1.-bare)); }
   return o*smoothstep(.98,1.16,lips)*under*(1.-smoothstep(.41,.45,x)); }`;
-// The features a man has from others, laid over his own head's picture. All heads share one layout, so the same place on each is the same place on a face. uKin: 1 for each of the eyes, nose and mouth that isn't his own. uShave: 1 when a goatee goes with his old mouth. part: 1 in the middle of a feature, 0 outside it. scripts/heads.py does the same to make new heads.
+// Where age shows on a face, and where a shaved-off goatee was. All heads share one layout, so the same place on each is the same place on a face. uShave: 1 when he has shaved off the goatee in his picture. part: 1 in the middle of a feature, 0 outside it.
 const KIN = `
- uniform sampler2D tEyes,tNose,tMouth; uniform vec3 uKin; uniform float uShave,uYoung;
+ uniform sampler2D tMouth; uniform float uShave,uYoung;
  float part(vec2 u,vec2 c,vec2 r){ vec2 q=pow(abs(u-c)/r,vec2(2.6)); return 1.-smoothstep(.62,1.,pow(q.x+q.y,1./2.6)); }
- vec3 parts(vec2 u){ return uKin*vec3(part(u,vec2(.4868,.5698),vec2(.2526,.124)),part(u,vec2(.4860,.4437),vec2(.0943,.108)),uShave>.5?part(u,vec2(.4860,.205),vec2(.200,.215)):part(u,vec2(.4860,.2698),vec2(.1482,.080))); }
+ // where the picture of somebody without a goatee covers his own
+ float chin(vec2 u){ return uShave*part(u,vec2(.4860,.205),vec2(.200,.215)); }
  // where age shows: everywhere but on the eyes, the brows, the lips, the nostrils and in the hair. p: as in beard()
  float creased(vec2 p){ vec2 m=vec2(abs(p.x),p.y); return smoothstep(1.,1.35,length((m-vec2(.135,.5265))/vec2(.078,.040)))*smoothstep(.85,1.25,length((m-vec2(.140,.602))/vec2(.120,.036)))*smoothstep(.95,1.2,length((p-vec2(0.,.285))/vec2(.104,.042)))*smoothstep(1.,1.5,length((m-vec2(.030,.392))/vec2(.034,.018)))*smoothstep(.80,.74,p.y)*smoothstep(.34,.28,m.x)*smoothstep(.04,.10,p.y); }
 `;
@@ -180,9 +181,8 @@ export const PAINT_FRAG = `
  ${NOISE}
  ${BEARD}
  ${KIN}
- // What a feature adds to the skin round it is carried over, not its colour, so it suits whoever has it. low: the picture without anything small
+ // low: the picture without anything small
  vec3 low(sampler2D t,vec2 u){ vec2 h=vec2(32./1216.,32./1024.); return (textureLod(t,u+h,6.).rgb+textureLod(t,u-h,6.).rgb+textureLod(t,u+vec2(h.x,-h.y),6.).rgb+textureLod(t,u+vec2(-h.x,h.y),6.).rgb)*.25; }
- vec3 lay(vec3 c,sampler2D t,vec2 u,float k){ if(k<=0.) return c; const vec3 G=vec3(1./2.2); vec3 d=(pow(texture2D(t,u).rgb,G)+.008)/(pow(low(t,u),G)+.008); float g=dot(d,vec3(1./3.)); d=g+(d-g)*.6; return mix(c,pow(max(vec3(0.),pow(low(tBase,u),G)*d),vec3(2.2)),k); }
  // the skin of his own cheeks, with whatever the other man's has where the goatee was
  vec3 cheeks(sampler2D t){ return pow((low(t,vec2(.2748,.43))+low(t,vec2(.6948,.43)))*.5,vec3(1./2.2)); }
  vec3 shaven(vec3 c,vec2 u,float k){ if(k<=0.) return c; vec3 d=(pow(texture2D(tMouth,u).rgb,vec3(1./2.2))+.008)/(cheeks(tMouth)+.008); float g=dot(d,vec3(1./3.)); d=g+(d-g)*.7; return mix(c,pow(max(vec3(0.),cheeks(tBase)*d),vec3(2.2)),k); }
@@ -193,15 +193,15 @@ export const PAINT_FRAG = `
  // short hairs, one in each cell of a grid at most. n: cells to the height, k: share of them that have one
  float hairs(vec2 p,float n,float k,float s){ float way=lie(p),wide=n*.00105; p=p*n+s; vec2 i=floor(p); float o=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 c=i+vec2(x,y); float h=h21(c+s); if(h>k) continue; vec2 d=p-c-vec2(h21(c+s+3.1),h21(c+s+7.7)); float a=way+(h21(c+s+5.3)-.5)*mix(1.5,.9,uGrow.y); d=vec2(d.x*cos(a)-d.y*sin(a),d.x*sin(a)+d.y*cos(a)); o=max(o,smoothstep(wide,wide*.25,abs(d.x+d.y*d.y*.25))*smoothstep(mix(.32,.90,uGrow.y),mix(.12,.40,uGrow.y),abs(d.y))*(.55+.45*h21(c+s+2.2))); } return o; }
  void main(){
-  vec3 c=texture2D(tBase,vUv).rgb,his=parts(vUv); c=lay(c,tEyes,vUv,his.x); c=lay(c,tNose,vUv,his.y); c=uShave>.5?shaven(c,vUv,his.z):lay(c,tMouth,vUv,his.z); vec2 p=vec2((vUv.x-.4848)*1.1875,vUv.y),m=vec2(abs(p.x),p.y),s=vec2(uGrow.x);
+  vec3 c=texture2D(tBase,vUv).rgb; float his=chin(vUv); c=shaven(c,vUv,his); vec2 p=vec2((vUv.x-.4848)*1.1875,vUv.y),m=vec2(abs(p.x),p.y),s=vec2(uGrow.x);
   float eye=length((m-vec2(.135,.5265))/vec2(.078,.046)),nose=length((m-vec2(.030,.392))/vec2(.034,.018)),lips=length((p-vec2(0.,.285))/vec2(.112,.042)),open=smoothstep(.95,1.15,eye)*smoothstep(.95,1.2,nose);
   // a young man has no dark lines in his face: whatever is darker than the skin round it, and wider than a pore, is lifted to it
-  { float calm=uYoung*creased(p); if(calm>0.){ float l=lit(tBase,vUv); l=mix(l,lit(tEyes,vUv),his.x); l=mix(l,lit(tNose,vUv),his.y); if(uShave<.5) l=mix(l,lit(tMouth,vUv),his.z); c*=pow(clamp(l,.72,1.5),calm*(l>1.?.9:.5)); } }
+  { float calm=uYoung*creased(p); if(calm>0.){ float l=lit(tBase,vUv); c*=pow(clamp(l,.72,1.5),calm*(l>1.?.9:.5)); } }
   // the scans have a dark smudge under each corner of the mouth, which makes every face look sour
-  { vec2 q=(m-vec2(.108,.276))/vec2(.034,.026); float k=exp(-dot(q,q)); if(k>.02){ float l=lit(tBase,vUv); if(uShave<.5) l=mix(l,lit(tMouth,vUv),his.z); c*=pow(clamp(l,1.,1.8),.85*k); } }
+  { vec2 q=(m-vec2(.108,.276))/vec2(.034,.026); float k=exp(-dot(q,q)); if(k>.02){ float l=lit(tBase,vUv); c*=pow(clamp(l,1.,1.8),.85*k); } }
   // eyebrows: more or less of what sets them off from the skin round them
-  float brow=smoothstep(1.,.55,length((m-vec2(.140,.602))/vec2(.120,.050)))*smoothstep(1.15,1.35,eye); if(brow>0.){ vec3 w=texture2D(tBase,vUv+vec2(0.,.055)).rgb*.5+texture2D(tBase,vUv+vec2(0.,.075),2.).rgb*.5,f=min(vec3(1.),(c+.002)/(w+.002)); c=mix(c,c*pow(f,vec3(uMarks.x-1.)),brow);
-   // and in the colour of his hair: they came with the eyes of somebody whose hair may be another
+  float brow=smoothstep(1.,.55,length((m-vec2(.140,.602))/vec2(.120,.050)))*smoothstep(1.15,1.35,eye); if(brow>0.){ vec2 o=vec2(.9696-vUv.x,vUv.y); vec3 w=texture2D(tBase,vUv+vec2(0.,.055)).rgb*.5+texture2D(tBase,vUv+vec2(0.,.075),2.).rgb*.5,v=texture2D(tBase,o+vec2(0.,.055),2.).rgb*.5+texture2D(tBase,o+vec2(0.,.075),2.).rgb*.5; w=mix(w,v,smoothstep(.85,.65,(w.g+.002)/(v.g+.002))); /* over one eye there may hang a curl */ vec3 f=min(vec3(1.),(c+.002)/(w+.002)); c=mix(c,c*pow(f,vec3(uMarks.x-1.)),brow);
+   // and in the colour of his hair: they came with the photograph, in which his hair may be another
    if(uArch.w>0.){ const vec3 L=vec3(.3,.5,.2); float g=dot(w,L),d=clamp((1.-dot(c,L)/max(g,.002))*1.3,0.,1.); c=mix(c,mix(w,uArch.rgb,d*.86),brow*uArch.w); } }
   float cheek=exp(-dot((m-vec2(.19,.40))/vec2(.10,.09),(m-vec2(.19,.40))/vec2(.10,.09))),tip=exp(-dot((p-vec2(0.,.44))/vec2(.06,.06),(p-vec2(0.,.44))/vec2(.06,.06)));
   c*=mix(vec3(1.),vec3(1.06,.84,.84),uMarks.y*max(cheek,tip*.7)*(.6+.4*vn(p*24.+s))*open);
@@ -220,7 +220,7 @@ export const SKIN_FRAG = `
  ${NOISE}
  ${BEARD}
  ${KIN}
- vec3 base(vec2 u,float lod){ vec3 c=textureLod(tBase,u,lod).xyz,k=parts(u); if(k.x>0.) c=mix(c,textureLod(tEyes,u,lod).xyz,k.x); if(k.y>0.) c=mix(c,textureLod(tNose,u,lod).xyz,k.y); if(k.z>0.) c=mix(c,textureLod(tMouth,u,lod).xyz,k.z); return c; }
+ vec3 base(vec2 u,float lod){ vec3 c=textureLod(tBase,u,lod).xyz; float k=chin(u); if(k>0.) c=mix(c,textureLod(tMouth,u,lod).xyz,k); return c; }
  float blob(vec2 p,vec2 c,vec2 r){ p=(p-c)/r; return exp(-dot(p,p)); }
  // a groove from a to b that thins out towards its ends
  float groove(vec2 p,vec2 a,vec2 b,float w){ vec2 d=b-a; float t=dot(p-a,d)/dot(d,d),k=clamp(t,0.,1.),l=length(p-a-d*k)/w; return exp(-l*l)*smoothstep(-.02,.30,t)*smoothstep(1.02,.70,t); }
@@ -324,10 +324,11 @@ export function patchSurface(m, kind, u) {
         .replace('#include <common>', '#include <common>\nuniform sampler2D uSpec;')
         .replace('#include <map_fragment>', `${head ? `vec4 sampledDiffuseColor=texture2D(map,vMapUv); closeUp(vMapUv); sampledDiffuseColor=mix(sampledDiffuseColor,texture2D(tNear,gQ),gK); float inkAt=scalpAt(vRest),inkK=massed(inked(sampledDiffuseColor.rgb,vRest,inkAt),texture2D(map,vMapUv,4.).rgb,vRest,inkAt);
         if(uTrim.x>.5&&vRest.y>1.77){ // hair as it is cut, over the skin there would be without any
-         gFw=length(fwidth(vRest)); float dark=1.-smoothstep(.36,.94,dot(sampledDiffuseColor.rgb,vec3(.3,.5,.2))/uInk.x); gCut=barbered(vRest,gFw); float ra=roundAt(vRest); gBare=clamp(max(dark*2.2*max(max(smoothstep(1.908,1.922,vRest.y),smoothstep(1.897,1.906,vRest.y)*smoothstep(27.,34.,ra)),smoothstep(43.,50.,ra)*smoothstep(mix(1.838-.045*uWave.z,1.768,smoothstep(88.,112.,ra)),mix(1.856-.045*uWave.z,1.782,smoothstep(88.,112.,ra)),vRest.y))*(1.-onEar(vRest)),gCut*2.),0.,1.); sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,bareAt(vRest),gBare); inkK=0.; }
+         gFw=length(fwidth(vRest)); vec3 bald=bareAt(vRest); const vec3 L=vec3(.3,.5,.2); float own=dot(sampledDiffuseColor.rgb,L),dark=1.-smoothstep(.45,.88,(min(own,mix(own,dot(texture2D(map,vMapUv,3.5).rgb,L),.8))-uInk.y)/max(dot(bald,L)-uInk.y,.004)); /* next to his skin just there, or the shade on a dark man's temple counts as hair. Softened, so that it takes in the thin edge of the hair */ gCut=barbered(vRest,gFw); float ra=roundAt(vRest),un=(vn3(vRest*55.)-.5)*.7+(vn3(vRest*170.)-.5)*.5,low=mix(1.838-.045*uWave.z,1.768,smoothstep(88.,112.,ra))+un*.016; /* by the temples it reaches as far as there is hair in the picture, and thins out over the skin in front of it. No straight edges */ gBare=clamp(max(dark*2.2*max(max(smoothstep(1.908,1.922,vRest.y),smoothstep(1.897,1.906,vRest.y)*smoothstep(27.,34.,ra)),max(smoothstep(47.,67.,ra+un*13.)*(1.-smoothstep(84.,100.,ra+un*13.)),min(1.,dark*2.2)*smoothstep(40.,48.,ra+un*8.))*smoothstep(low-.004,low+mix(.026,.014,smoothstep(88.,112.,ra)),vRest.y))*(1.-onEar(vRest)),gCut*2.),0.,1.); sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,bald,gBare); inkK=0.; }
         { vec3 c=sampledDiffuseColor.rgb; float g=max(c.g,1e-4),q=c.r/g; if(q>2.35){ float l=dot(c,vec3(.3,.5,.2)); vec3 n=vec3(g*(2.35+.42*(1.-exp((2.35-q)/.42))),c.g,c.b); n*=l/max(1e-5,dot(n,vec3(.3,.5,.2))); sampledDiffuseColor.rgb=mix(c,n,.9*(1.-smoothstep(.14,.32,uInk.x))); } } // some dark faces were photographed redder than any skin is
+        if(uTrim.x<.5&&uInk.x>0.){ const vec3 L=vec3(.3,.5,.2); float l=dot(sampledDiffuseColor.rgb,L)/max(dot(uBare,L),.002),k=smoothstep(.0,.30,inkAt)*(1.-uInk.z)*smoothstep(1.02,.80,l); if(k>0.) sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,uBare*l,.85*k); } // skin seen between dark hairs is darker, not orange
         diffuseColor*=sampledDiffuseColor;` : '#include <map_fragment>'}
-        diffuseColor.rgb=min(pow(diffuseColor.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*mix(uTone,min(uTone,vec3(1.)),smoothstep(.10,.30,sampledDiffuseColor.g)),vec3(.78,.62,.54)); ${head ? '' : 'diffuseColor.rgb*=mix(vec3(1.),joinAt(vRest),vJoin);'} ${head ? `inkK=max(inkK,(1.-uInk.z)*(1.-smoothstep(.04,.14,dot(sampledDiffuseColor.rgb,vec3(.3,.5,.2))/uInk.x))*smoothstep(1.805,1.825,vRest.y)*(1.-smoothstep(.052,.066,vRest.z))*smoothstep(.050,.060,abs(vRest.x))); /* and hair that hangs over the ears, and sideburns */ if(uTrim.x>.5) inkK*=.5*(1.-gBare); diffuseColor.rgb=dye(diffuseColor.rgb,sampledDiffuseColor.rgb,inkK,vRest);
+        diffuseColor.rgb=min(pow(diffuseColor.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*mix(uTone,min(uTone,vec3(1.)),smoothstep(.10,.30,sampledDiffuseColor.g)),vec3(.78,.62,.54)); ${head ? '' : 'diffuseColor.rgb*=mix(vec3(1.),joinAt(vRest),vJoin);'} ${head ? `inkK=max(inkK,(1.-uInk.z)*(1.-smoothstep(.04,.14,dot(sampledDiffuseColor.rgb,vec3(.3,.5,.2))/uInk.x))*smoothstep(1.805,1.825,vRest.y)*(1.-smoothstep(.052+.022*smoothstep(1.885,1.868,vRest.y),.066+.022*smoothstep(1.885,1.868,vRest.y),vRest.z))*smoothstep(.050,.060,abs(vRest.x))); /* and hair that hangs over the ears, and sideburns */ if(uTrim.x>.5) inkK*=.5*(1.-gBare); diffuseColor.rgb=dye(diffuseColor.rgb,sampledDiffuseColor.rgb,inkK,vRest);
         if(gBare>0.){ // shaved close, each hair is a dot in the skin; where it is longer they close up
          float near=1.-smoothstep(.0003,.0012,gFw),dots=vn3(vRest*1500.)*.6+vn3(vRest*3100.)*.4,k=mix(gCut,smoothstep(dots*.75-.10,dots*.75+.22,gCut),near),curl=mix(.5,vn3(vRest*430.)*.55+vn3(vRest*980.)*.45,near); inkK=clamp(k*1.15,0.,1.); float stub=smoothstep(uTrim.y-.035,uTrim.y+.004,vRest.y+uTrim.w*smoothstep(82.,150.,roundAt(vRest)))*smoothstep(-.002,.003,hairEdge(vRest))*(1.-onEar(vRest)); diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(.66,.69,.72),max(stub*(.8+.4*dots),sqrt(gCut))),hairTone(vRest)*(.45+1.1*curl)*(1.+.45*waves(vRest)),inkK); }` : ''} float hairy=1.-smoothstep(.005,.017,dot(diffuseColor.rgb,vec3(.33))); ${head ? 'hairy=max(hairy,inkK);' : ''}
         ${head ? `if(uBand>.5){ float t=headT(vRest),a=fwidth(t)*.8+1e-5; gW=band(t,vec2(1.922,1.952),a); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.45*band(t,vec2(1.916,1.958),.004)),uBandC,gW); }` : `{ float k=inkOn(vRest); if(k>0.) diffuseColor.rgb*=mix(vec3(1.),vec3(.055,.068,.082),pow(k,.72)*uTat*(.93+.14*vn3(vRest*210.))); } /* ink lies under the skin, so it is stained rather than painted, and turns a little blue */ { int sd=vRest.x>0.?0:1; bool up=vRest.y>1.05; float t=up?armT(vRest):vRest.y,a=fwidth(t)*.8+1e-5; vec2 r=up?uArm[sd]:uLeg[sd]; vec3 c=up?uArmC[sd]:uLegC[sd]; gW=band(t,r,a); float hem=gW-band(t,r+vec2(.010,-.010),a); float kn=.90+.10*sin(t*3400.)*(1.-smoothstep(.0002,.0008,a)); diffuseColor.rgb=mix(diffuseColor.rgb,c*kn*(1.-.35*hem),gW); }`}
