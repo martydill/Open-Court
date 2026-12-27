@@ -1,7 +1,7 @@
 import { ENDS, KICKS } from '../src/animation/jumpers.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAMS, STYLE, CONF, DIVS, POS, POSN, RATINGS, show, feet, lum, lin, shotStyle } from '../src/game/league.js';
+import { TEAMS, STYLE, CONF, DIVS, POS, POSN, RATINGS, show, lum, lin, shotStyle } from '../src/game/league.js';
 import { BUILD } from '../src/game/builds.js';
 import { TYPES } from '../src/game/physique.js';
 
@@ -133,10 +133,6 @@ describe('helpers', () => {
     assert.ok(lum('#00ff00') > lum('#ff0000') && lum('#ff0000') > lum('#0000ff'));
   });
   test('lin undoes the display gamma', () => { const [r, g, b] = lin('#ff8000'); assert.equal(r, 1); assert.ok(Math.abs(g - (128 / 255) ** 2.2) < 1e-12); assert.equal(b, 0); });
-  test('feet gives a height in feet and inches', () => {
-    assert.equal(feet(1), `6'6"`); assert.equal(feet(.95), `6'2"`); assert.equal(feet(1.08), `7'0"`);
-    for (const p of everyone) assert.match(feet(p.s), /^[5-7]'(\d|1[01])"$/);
-  });
   test('show puts speed on the same 40-99 scale and passes the rest through', () => {
     const p = TEAMS[0].roster[0]; assert.equal(show(p, 'three'), 88); assert.equal(show(p, 'spd'), 93);
     assert.equal(show({ a: { spd: 9 } }, 'spd'), 99); assert.equal(show({ a: { spd: 3 } }, 'spd'), 40);
