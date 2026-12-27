@@ -63,8 +63,8 @@ export class Post {
   }
   // to the block, then he holds his man off and shows a hand
   spot(p) { const { G } = this, S = this.seal, d = G.dir(p.team), x = S.side * 2.75 * d, z = G.hoop(p.team) - d * 2.4, f = hyp(x - p.x, z - p.z); if (!S.set && f < .6) { S.set = true; G.acting.begin(p, 'call', 1.6); } return G.ai.go(p, x, z, { sprint: f > 2.5, slow: .8, stop: .2, face: f < 2 ? [G.ball.x, G.ball.z] : null }); }
-  // Nobody in the way of a pass from h to q. The man on q's back is no trouble as long as he stays there
-  clear(h, q) { const { G } = this, x = h.x - q.x, z = h.z - q.z, l = hyp(x, z) || 1; return G.team(1 - q.team).every(e => { const a = e.x - q.x, b = e.z - q.z, k = (a * x + b * z) / l; return k < .3 || k > l - .3 || Math.abs(a * z - b * x) / l > .55 + .25 * k / l; }); }
+  // Nobody in the way of a pass from h to q. The man on q's back is no trouble as long as he stays there. but: somebody who doesn't count
+  clear(h, q, but) { const { G } = this, x = h.x - q.x, z = h.z - q.z, l = hyp(x, z) || 1; return G.team(1 - q.team).every(e => { if (e === but) return true; const a = e.x - q.x, b = e.z - q.z, k = (a * x + b * z) / l; return k < .3 || k > l - .3 || Math.abs(a * z - b * x) / l > .55 + .25 * k / l; }); }
   // the pass in, once he is there and nobody is in front of him
   feed(h) { const { G } = this, S = this.seal; if (!S || !S.set || S.by.team !== h.team || h.drv > 0 || h.holdT < .3 || !this.clear(h, S.by)) return false; G.passing.pass(h, S.by); return true; }
   // --------------------------------------------------------------- help

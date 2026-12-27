@@ -11,6 +11,10 @@ describe('one man only', () => {
   test('a starter is on from the tip, and it is always him', () => { let turns = 0, was = true; const G = own(0, { seed: 2, mins: .7 }); assert.equal(G.me.key, lock(0)); whole(G, () => { if (G.me) { assert.equal(G.me.key, lock(0)); assert.equal(G.ctrl, G.me); assert.ok(G.mine(G.me)); } else assert.ok(!G.p.some(p => G.mine(p))); if (!!G.me !== was) { was = !!G.me; turns += was; } }); const share = G.bench.time[lock(0)] / 720; assert.ok(share > .5 && share < .9, `${share}`); assert.ok(turns < 7); });
   for (const [slot, mins] of [[6, .6], [7, .25], [9, .15]]) test(`a reserve who is to play ${mins} of the game does`, () => { const l = [1, 2, 3].map(seed => whole(own(slot, { seed, mins })).bench.time[lock(slot)] / 720), mean = l.reduce((a, b) => a + b) / l.length; assert.ok(Math.abs(mean - mins) < .1, `${l}`); });
   test('the coach changes the others, and calls the timeouts', () => { const G = own(0, { seed: 5, mins: .7 }); assert.ok(G.coaching.bot(0)); whole(G); assert.ok(Object.keys(G.bench.time).length > 12); });
+  test('his coach has set plays for a throw-in, and somebody else throws it', () => {
+    let runs = 0; for (const slot of [1, 2, 3]) for (let seed = 1; seed < 6; seed++) { const G = own(slot, { seed, mins: .9, tip: false }), d = G.dir(0); G.inbounds.setup(0, { x: 2.3, z: d * 14.8, k: 'base' }, 14); assert.ok(G.me); assert.notEqual(G.inbounds.cur.p.id, G.me.id); const play = G.plays.running(0); if (!play) continue; runs++; for (let i = 0; i < 5 / DT && G.phase === 'inb'; i++) G.step(DT); assert.equal(G.phase, 'live', `${play.play.id}: nobody got it`); }
+    assert.ok(runs > 7, `only ${runs} of 15`);
+  });
   test('without the option the user has the whole side, as before', () => { const G = game({ user: true }); assert.equal(G.me, null); G.ctrl = G.p[3]; assert.equal(G.ctrl, G.p[3]); assert.ok(G.mine(G.p[3])); assert.ok(!G.coaching.bot(0)); });
 });
 
