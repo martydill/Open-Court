@@ -10,8 +10,10 @@ import { lib } from './helpers.js';
 const DEG = 180 / Math.PI, L = lib(), LIST = catalogue(L), GUARD = TEAMS[0].roster[0], CENTER = TEAMS[3].roster[4], sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 const col = (r, n, j) => { const i = r.L.C[n] * 9; return [r.G[i + j], r.G[i + 3 + j], r.G[i + 6 + j]]; }, turnBy = (r, i, v) => [0, 1, 2].map(k => r.G[i * 9 + k * 3] * v[0] + r.G[i * 9 + k * 3 + 1] * v[1] + r.G[i * 9 + k * 3 + 2] * v[2]), at = (p, n) => p.rig.bone(n, [0, 0, 0]);
 function arm(p, i) { const q = i ? 'R' : 'L', U = at(p, q + ' UpperArm'), F = at(p, q + ' Forearm'), H = at(p, q + ' Hand'), r = p.rig, u = unit(sub(F, U)), f = unit(sub(H, F)); return { elbow: Math.acos(Math.max(-1, Math.min(1, dot(u, f)))) * DEG, cost: strain(col(r, 'Spine2', 0), col(r, 'Spine2', 1), col(r, 'Spine2', 2), u, f, i ? -1 : 1) }; }
+// where the ball is seen, which is not always quite where the game has it, before it is taken out of his body
+const shown = ({ x, y, z, away: a }) => a ? [x + a[0], y + a[1], z + a[2]] : [x, y, z];
 // from the middle of the ball to where it would lie in this hand
-function gap(p, i, b) { const r = p.rig, A = r.L.arm[i], h = at(p, (i ? 'R' : 'L') + ' Hand'), n = unit(turnBy(r, A.Ha, A.pn)), f = unit(turnBy(r, A.Ha, A.hd)); return Math.hypot(...h.map((v, k) => v + n[k] * .142 + f[k] * .085 - [b.x, b.y, b.z][k])); }
+function gap(p, i, b) { const r = p.rig, A = r.L.arm[i], h = at(p, (i ? 'R' : 'L') + ' Hand'), n = unit(turnBy(r, A.Ha, A.pn)), f = unit(turnBy(r, A.Ha, A.hd)); return Math.hypot(...h.map((v, k) => v + n[k] * .142 + f[k] * .085 - shown(b)[k])); }
 // plays it with a small man and a big one, with either hand, and calls each(take, player, tag) every frame
 function everybody(id, each) { for (const [n, man] of [['guard', GUARD], ['center', CENTER]]) for (const mirror of [false, true]) { const t = new Take(L, man, LIST.find(i => i.id === id), mirror); record(t, () => each(t, t.p, `${id}, ${n}${mirror ? ', mirrored' : ''}, ${t.note}`)); } }
 
@@ -30,7 +32,7 @@ describe('passes', () => {
       const a = p.act, b = t.G.ball; if (!a || a.name !== 'pass') { was = null; return; } assert.equal(a.kind, k); if (a !== now) { now = a; was = null; }
       for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 143.5, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); }
       if (b.own === p) { if (a.t > .10) for (const i of D.two ? [0, 1] : [a.hand]) { const g = gap(p, i, b); assert.ok(g < .12, `${tag}: the ball is ${(g * 100).toFixed(0)} cm from his ${i ? 'right' : 'left'} hand`); } assert.ok(a.t < D.rel + .02, tag); } else left++;
-      const h = [b.x, b.y, b.z]; if (was) assert.ok(Math.hypot(...sub(h, was)) < .36, `${tag}: the ball jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); was = h;
+      const h = shown(b); if (was) assert.ok(Math.hypot(...sub(h, was)) < .36, `${tag}: the ball jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); was = h;
     }); assert.ok(left > 0);
   });
   test('each looks like its name', () => {
@@ -42,7 +44,7 @@ describe('passes', () => {
 describe('catches', () => {
   for (const k of Object.keys(CATCHES)) test(`${k}: his hands are there before the ball, and bring it in`, () => {
     let was = null, own = false; const seen = new Set(); everybody('catch-' + k, (t, p, tag) => {
-      const b = t.G.ball, h = [b.x, b.y, b.z], mine = b.own === p; if (!mine) own = false; if (!mine && !(b.st === 'pass' && b.pass.to === p)) { was = null; return; } for (const i of [0, 1]) { const m = arm(p, i); assert.ok(m.elbow < 143.5 && m.cost < .6, `${tag}: ${m.elbow.toFixed(0)} ${m.cost.toFixed(2)}`); }
+      const b = t.G.ball, h = shown(b), mine = b.own === p; if (!mine) own = false; if (!mine && !(b.st === 'pass' && b.pass.to === p)) { was = null; return; } for (const i of [0, 1]) { const m = arm(p, i); assert.ok(m.elbow < 143.5 && m.cost < .6, `${tag}: ${m.elbow.toFixed(0)} ${m.cost.toFixed(2)}`); }
       if (mine) { seen.add(p.got.kind); if (!own) { const near = p.got.at[0] >= 0 ? 0 : 1; for (const i of k === 'one' ? [near] : [0, 1]) assert.ok(gap(p, i, b) < .16, `${tag}: ${(gap(p, i, b) * 100).toFixed(0)} cm away as he catches it`); } if (was) assert.ok(Math.hypot(...sub(h, was)) < .26, `${tag}: it jumps ${Math.hypot(...sub(h, was)).toFixed(2)} m`); own = true; } was = h;
     }); assert.deepEqual([...seen], [k]);
   });

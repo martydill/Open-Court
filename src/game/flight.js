@@ -9,12 +9,15 @@ const AHEAD = [0, .06, .12]; // seconds
 const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
   // both: who has the ball in both hands, and taken: for how many seconds
-  constructor(G) { this.G = G; this.both = null; this.taken = 0; this.off = [0, 0]; }
+  constructor(G) { this.G = G; this.was = this.left = null; this.both = null; this.taken = 0; this.off = [0, 0]; }
   // A ball in his hands goes round him and not through him, but that is only how it is drawn. b.drawn is where, if not at x, y and z. The game goes on from where it really is, so how a man is
   // built or bends changes nothing in it. as(p, f): calls f, which puts his hands on the ball, with the ball where it is drawn
   as(p, f) { const b = this.G.ball, was = [b.x, b.y, b.z], own = b.own === p, q = own && clearBall(p.rig, p, b.drawn || was, CT.B, b.st === 'drib') || b.drawn; b.drawn = q; if (own && q) [b.x, b.y, b.z] = q; f(); if (own && q) [b.x, b.y, b.z] = was; }
-  // where it is seen before any of that. b.away: how far a pass is from where the game has it, because his shoulders are not where they would be if he stood up straight. It is so in his hands, and for a moment after
-  seen() { const b = this.G.ball, a = b.away; return a ? [b.x + a[0], b.y + a[1], b.z + a[2]] : null; }
+  // where it is seen before any of that. b.away: how far a pass or a dribble is from where the game has it, because his body is not where it would be if he stood plainly. It melts away once the ball has left him
+  seen(dt) {
+    const b = this.G.ball; if (dt && b.st !== 'drib' && this.left) { const k = Math.exp(-dt * 14), l = this.left = this.left.map(v => v * k), a = b.away || [0, 0, 0]; if (hyp(...l) < .003) this.left = null; else b.away = a.map((v, i) => v + l[i]); } // what is left of the way it was seen in his dribble
+    const a = b.away; return a ? [b.x + a[0], b.y + a[1], b.z + a[2]] : null;
+  }
   // his rig has moved since: when he turns or jumps fast, a ball that was clear of him needn't be any more
   settle(p) { const b = this.G.ball; if (b.own !== p) return; const was = b.drawn || [b.x, b.y, b.z], to = clearBall(p.rig, p, was, CT.B, b.st === 'drib'); if (!to) return; b.drawn = to; p.rig.along(to.map((v, i) => v - was[i])); }
   // Nobody's ball, falling out of the net or bouncing up where somebody hangs or stands: it slides off him. off: how far it has been moved so far. A pass or a shot is too fast for that
@@ -30,7 +33,7 @@ export class Flight {
         const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) G.emit('glass'); } s.z = bz - sg * B; } } }
       if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x, z: s.z }); } } }
   step(dt) {
-    const b = this.G.ball; b.t += dt; b.away = null; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null;
+    const b = this.G.ball; b.t += dt; this.was = b.away; b.away = null; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null;
     b.spin += (b.w || 0) * dt; if (b.st === 'pass') this.passed(b, dt); else this.loose(b, dt);
   }
   // --------------------------------------------------------------- in somebody's hands

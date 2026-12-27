@@ -9,6 +9,7 @@ import { HANDLES } from '../animation/handles.js';
 import { drawn } from './dribble.js';
 import { STANDS, TRICKS, into } from '../animation/idles.js';
 import { Footwork } from './footwork.js';
+import { leanOf } from './shooting.js';
 import { Hands } from './hands.js';
 const leftward = (p, k) => [Math.cos(p.yaw) * k, -Math.sin(p.yaw) * k]; // k radians to his left, as a lean in world directions
 export class Posing {
@@ -55,7 +56,7 @@ export class Posing {
   // shoulders, back and legs during a shot or dunk
   body(p, a) {
     if (!a || a.name === 'tie' || a.name === 'dive' || a.name === 'fall') return { square: 0, shrug: 0, tilt: 0, legs: null, stand: false, actLean: 0, turn: 0 }; if (a.dunk) return this.dunkBody(p, a); if (a.D) return this.finishBody(p, a);
-    return { square: 0, shrug: 0, tilt: a.name === 'shot' ? tipOf(a) : 0, turn: a.name === 'shot' && a.f && a.kind !== 'hook' ? stanceOf(a, legT(a)) : 0, tall: a.name === 'shot' && a.f ? tallOf(legT(a)) : 0, legs: a.name === 'layup' ? layupLegs(a) : a.f && !a.ft ? shotLegs(a) : null, stand: !!a.ft, actLean: a.name !== 'shot' ? 0 : (jumperOf(a) || moveOf(a)).lean ? curve((jumperOf(a) || moveOf(a)).lean, a.t - a.ph, 1) : (a.lean || 0) * (1 - sm(.95, 1.2, a.t)) };
+    return { square: 0, shrug: 0, tilt: a.name === 'shot' ? tipOf(a) : 0, turn: a.name === 'shot' && a.f && a.kind !== 'hook' ? stanceOf(a, legT(a)) : 0, tall: a.name === 'shot' && a.f ? tallOf(legT(a)) : 0, legs: a.name === 'layup' ? layupLegs(a) : a.f && !a.ft ? shotLegs(a) : null, stand: !!a.ft, actLean: a.name === 'shot' ? leanOf(a) : 0 };
   }
   // a drawn layup: the shooting shoulder rides up with the arm
   finishBody(p, a) { const F = this.G.finishing; return { square: 0, shrug: .45 * sm(a.rel - .24, a.rel - .04, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)), tilt: 0, turn: F.turn(a), legs: F.legs(a), stand: false, actLean: curve(a.D.lean, a.t, 1) }; }

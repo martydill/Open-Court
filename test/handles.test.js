@@ -10,11 +10,13 @@ const DEG = 180 / Math.PI, BALL = .12, CHANGES = Object.keys(HANDLES).filter(k =
 const col = (r, n, j) => { const i = r.L.C[n] * 9; return [r.G[i + j], r.G[i + 3 + j], r.G[i + 6 + j]]; }, turnBy = (r, i, v) => [0, 1, 2].map(k => r.G[i * 9 + k * 3] * v[0] + r.G[i * 9 + k * 3 + 1] * v[1] + r.G[i * 9 + k * 3 + 2] * v[2]), at = (p, n) => p.rig.bone(n, [0, 0, 0]);
 // each arm: how far the elbow is bent and what the pose costs the shoulder
 function arm(p, i) { const q = i ? 'R' : 'L', U = at(p, q + ' UpperArm'), F = at(p, q + ' Forearm'), H = at(p, q + ' Hand'), r = p.rig, u = unit(sub(F, U)), f = unit(sub(H, F)); return { elbow: Math.acos(Math.max(-1, Math.min(1, dot(u, f)))) * DEG, cost: strain(col(r, 'Spine2', 0), col(r, 'Spine2', 1), col(r, 'Spine2', 2), u, f, i ? -1 : 1) }; }
+// where the ball is seen, which is not always quite where the game has it
+const seen = b => b.drawn || [b.x, b.y, b.z];
 // from the middle of the ball to where it would lie in this hand
-function gap(p, i, b) { const r = p.rig, A = r.L.arm[i], h = at(p, (i ? 'R' : 'L') + ' Hand'), n = unit(turnBy(r, A.Ha, A.pn)), f = unit(turnBy(r, A.Ha, A.hd)); return Math.hypot(...h.map((v, k) => v + n[k] * .142 + f[k] * .085 - [b.x, b.y, b.z][k])); }
+function gap(p, i, b) { const r = p.rig, A = r.L.arm[i], h = at(p, (i ? 'R' : 'L') + ' Hand'), n = unit(turnBy(r, A.Ha, A.pn)), f = unit(turnBy(r, A.Ha, A.hd)); return Math.hypot(...h.map((v, k) => v + n[k] * .142 + f[k] * .085 - seen(b)[k])); }
 const knee = (p, q) => { const s = unit(sub(at(p, q + ' Foot'), at(p, q + ' Calf'))); return Math.atan2(-dot(s, col(p.rig, q + ' Thigh', 2)), -dot(s, col(p.rig, q + ' Thigh', 1))) * DEG; };
 // from the middle of the ball to the bones of the nearer leg
-const off = (p, b) => Math.min(...['L', 'R'].flatMap(q => [['Thigh', 'Calf'], ['Calf', 'Foot'], ['Foot', 'Toe0']].map(([m, n]) => { const a = at(p, `${q} ${m}`), d = sub(at(p, `${q} ${n}`), a), v = sub([b.x, b.y, b.z], a), t = Math.max(0, Math.min(1, dot(v, d) / dot(d, d))); return Math.hypot(...v.map((x, i) => x - d[i] * t)); })));
+const off = (p, b) => Math.min(...['L', 'R'].flatMap(q => [['Thigh', 'Calf'], ['Calf', 'Foot'], ['Foot', 'Toe0']].map(([m, n]) => { const a = at(p, `${q} ${m}`), d = sub(at(p, `${q} ${n}`), a), v = sub(seen(b), a), t = Math.max(0, Math.min(1, dot(v, d) / dot(d, d))); return Math.hypot(...v.map((x, i) => x - d[i] * t)); })));
 // makes the move at this speed, from this hand and this far through a bounce, and calls each(G, p, t) every step until it is over
 function handle(k, { side = -1, speed = 0, man = 0, phase = 0, yaw = 0 } = {}, each = () => { }) {
   const G = empty({}), p = put(G.p[man], 0, -8, { off: false, sd: side, yaw }), way = [Math.sin(yaw), Math.cos(yaw)]; G.poss = 0; G.give(p, 'drib'); G.movement.wish = () => ({ x: speed ? way[0] : 0, z: speed ? way[1] : 0, face: speed ? null : [p.x + way[0], p.z + way[1]], sprint: false }); G.movement.topSpeed = () => speed; p.vx = way[0] * speed; p.vz = way[1] * speed;
@@ -38,7 +40,7 @@ describe('drawn dribbles', () => {
     });
   });
   for (const k of Object.keys(HANDLES)) test(`${k}: the ball never jumps, and bounces as often as it should`, () => {
-    let was = null, now = ''; everywhere(k, (G, p, t, tag, run) => { const b = G.ball, at = [b.x - p.x, b.y, b.z - p.z]; if (run === now) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .25, `${tag}: jumps`); was = at; now = run; assert.ok(b.y > BALL - .005, `${tag}: in the floor`); });
+    let was = null, now = ''; everywhere(k, (G, p, t, tag, run) => { const b = G.ball, [x, y, z] = seen(b), at = [x - p.x, y, z - p.z]; if (run === now) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .25, `${tag}: jumps`); was = at; now = run; assert.ok(Math.min(b.y, y) > BALL - .005, `${tag}: in the floor`); });
     const { G } = handle(k); assert.equal(G.ev.filter(e => e.n === 'bounce').length, HANDLES[k].floor.length);
   });
   // on the run a knee can come up under the ball, but standing there is no excuse

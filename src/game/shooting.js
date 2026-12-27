@@ -4,13 +4,17 @@ import { CT, GRAVITY } from './court.js';
 import { hop, rash } from './ratings.js';
 import { liftAt, legT } from './jumps.js';
 import { curve } from '../animation/dunks.js';
-import { JUMPERS, bendOf, setOf, tipOf, turnOf } from '../animation/jumpers.js';
+import { JUMPERS, bendOf, jumperOf, setOf, tipOf, turnOf } from '../animation/jumpers.js';
 import { LAYUPS } from '../animation/layups.js';
 import { guardArm, sweep } from './post.js';
 import { MOVES, askedMove, chooseMove, moveOf, suits } from '../animation/moves.js';
 import { tr } from '../i18n.js';
 import { distance } from '../units.js';
 const arm = sweep(curve);
+// how far he bends forward during a shot, in radians
+export const leanOf = (a, t = a.t) => (jumperOf(a) || moveOf(a)).lean ? curve((jumperOf(a) || moveOf(a)).lean, t - a.ph, 1) : (a.lean || 0) * (1 - sm(.95, 1.2, t));
+// The same a moment later, as his body follows, and with what is left of how he leaned over his dribble. It is worked out here and not read from his body, so that the shot goes by nothing but the game
+const LATE = .12, leaning = a => { const t = Math.max(0, a.t - LATE), left = Math.exp(-a.t / LATE); return leanOf(a, t) * (1 - left) + (a.drib ? .18 : .05) * left; };
 export class Shooting {
   constructor(G) { this.G = G; this.legs = []; this.arms = []; } // scratch space for two rows of the captured shot
   // how much of a contest he feels, by his badges
@@ -24,14 +28,14 @@ export class Shooting {
   // his own way of shooting: legs on one clock (ph shifts it), ball and arms on another
   formOf(p, m = MOVES.jumper) { const f = p.pl.form, l = p.pl.left, ph = mix(-.045, .05, f.one); return { clip: l ? m.clip + '~' : m.clip, hand: l ? 0 : 1, f, ph, rel: m.rel, land: m.land + ph, end: m.end + ph, arc: [m.air[0] + ph, m.air[1] + ph] }; }
   // on a fake the arms go up ahead of the legs, which stay on the floor
-  motion(p, a, b) { if (a.kind === 'hook') { this.hook(p, a, b); return; } const G = this.G, f = a.f, mv = moveOf(a), S = p.s, kA = S * p.rig.armL, g = a.hand ? 1 : -1, t = a.t, ta = (a.fake ? .09 * sm(.17, .35, t) : 0) + (t < a.rel ? mix(curve(mv.two, t, 1), curve(mv.one, t, 1), f.one) : a.rel + (t - a.rel) * f.hold), tb = legT(a), B = G.L.shotRow(tb, this.legs, mv.clip), A = G.L.shotRow(ta, this.arms, mv.clip), ln = p.rig.lean, lf = Math.sin(ln) * .50 * S, up = liftAt(a), tn = turnOf(a), ct = Math.cos(tn), st = Math.sin(tn), set = setOf(a, ta), round = (x, z) => [ct * x + st * z, -st * x + ct * z];
+  motion(p, a, b) { if (a.kind === 'hook') { this.hook(p, a, b); return; } const G = this.G, f = a.f, mv = moveOf(a), S = p.s, kA = S * p.rig.armL, g = a.hand ? 1 : -1, t = a.t, ta = (a.fake ? .09 * sm(.17, .35, t) : 0) + (t < a.rel ? mix(curve(mv.two, t, 1), curve(mv.one, t, 1), f.one) : a.rel + (t - a.rel) * f.hold), tb = legT(a), B = G.L.shotRow(tb, this.legs, mv.clip), A = G.L.shotRow(ta, this.arms, mv.clip), ln = leaning(a), lf = Math.sin(ln) * .50 * S, up = liftAt(a), tn = turnOf(a), ct = Math.cos(tn), st = Math.sin(tn), set = setOf(a, ta), round = (x, z) => [ct * x + st * z, -st * x + ct * z];
     const [mx, mz] = round(B[0] * g, B[2]), [sx, sz] = round(B[4] * g, B[6]), tip = tipOf(a), cp = Math.cos(tip), sp = Math.sin(tip), my = (B[1] - B[3]) * S, mf = mz * S + lf, M = [(mx + bendOf(a) * .50) * S, p.rig.lift(B[3]) * S + my * cp - mf * sp + up, mf * cp + my * sp], w1 = sm(.24, .42, ta), dw = sm(0, .10, ta) * (1 - sm(.15, .30, ta)), fade = 1 - sm(a.land - .02, a.end - .06, t), O = [-g * (f.side * w1 + set[0]) * S, (f.hi * w1 + set[1] + (1 - f.dip) * .15 * dw) * S * fade, (f.out * sm(.18, .36, ta) * (1 - .45 * sm(.56, .636, ta)) - (1 - f.dip) * .05 * dw + set[2] - st * B[4] * g * .6 * (1 - sm(.46, .636, ta))) * S * fade]; // the ball goes ahead with his shoulder if his body is turned
     const n = [A[16] * g, A[17], A[18]], h = [A[13] * g, A[14], A[15]], SH = [M[0] + sx * S, M[1] + B[5] * S, M[2] + sz * S], q = a.done ? [M[0] + A[7] * g * kA + O[0], M[1] + A[8] * kA + O[1], M[2] + A[9] * kA + O[2]] : [0, 1, 2].map(i => M[i] + A[28 + i] * (i ? 1 : g) * kA + O[i] - n[i] * .142 - h[i] * .085), d = q.map((v, i) => v - SH[i]), l = Math.hypot(...d), R = (G.L.arm[1].l1 + G.L.arm[1].l2) * kA * .972; if (l > R) for (let i = 0; i < 3; i++) q[i] = SH[i] + d[i] * R / l;
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw), W = v => [p.x + c * v[0] + s * v[2], v[1], p.z - s * v[0] + c * v[2]], D = v => [c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]]; a.k = { q: W(q), n: D(n), h: D(h), pole: [-A[10] + .10 * f.flare * w1, A[11], A[12]], go: D([A[19] * g, A[20], A[21]]), gh: D([A[22] * g, A[23], A[24]]), gn: D([A[25] * g, A[26], A[27]]), fade };
     if (b && !a.done) { b.x = a.k.q[0] + a.k.n[0] * .142 + a.k.h[0] * .085; b.y = a.k.q[1] + a.k.n[1] * .142 + a.k.h[1] * .085; b.z = a.k.q[2] + a.k.n[2] * .142 + a.k.h[2] * .085; } }
   // The hook: the captured shot for the legs and trunk, and one arm that swings the ball up from his side and over his head
   hook(p, a, b) {
-    const G = this.G, S = p.s, g = a.hand ? 1 : -1, B = G.L.shotRow(legT(a), this.legs, moveOf(a).clip), lf = Math.sin(p.rig.lean) * .50 * S, SH = [(B[0] + B[4]) * g * S, (p.rig.lift(B[3]) + B[1] - B[3] + B[5]) * S + liftAt(a), (B[2] + B[6]) * S + lf], R = (G.L.arm[1].l1 + G.L.arm[1].l2) * S * p.rig.armL * .97;
+    const G = this.G, S = p.s, g = a.hand ? 1 : -1, B = G.L.shotRow(legT(a), this.legs, moveOf(a).clip), lf = Math.sin(leaning(a)) * .50 * S, SH = [(B[0] + B[4]) * g * S, (p.rig.lift(B[3]) + B[1] - B[3] + B[5]) * S + liftAt(a), (B[2] + B[6]) * S + lf], R = (G.L.arm[1].l1 + G.L.arm[1].l2) * S * p.rig.armL * .97;
     const [th, r, fw] = arm(a.t), c0 = Math.cos(th), s0 = Math.sin(th), u = [-g * c0, s0, 0], q = [SH[0] + u[0] * r * R, SH[1] + u[1] * r * R, SH[2] + fw * S], n = [g * s0, c0, 0], h = u, B0 = [0, 1, 2].map(i => q[i] + n[i] * .142 + h[i] * .085), k = guardArm(a.t), fade = 1 - sm(a.land - .02, a.end - .06, a.t);
     const off = [mix(B0[0] + g * .15, g * .40 * S, k), mix(B0[1] + .02, SH[1] - .22 * S, k), mix(B0[2] + .02, .30 * S, k)], c = Math.cos(p.yaw), s = Math.sin(p.yaw), D = v => [c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]], W = v => { const w = D(v); return [p.x + w[0], w[1], p.z + w[2]]; };
     a.k = { q: W(q), n: D(n), h: D(h), pole: [.55, -.35, -.25], go: D(off.map((v, i) => v - B0[i])), gh: D([mix(0, -g * .55, k), mix(.55, .75, k), mix(.8, .35, k)]), gn: D([mix(-g, g * .5, k), 0, mix(.1, .8, k)]), fade }; if (b && !a.done) [b.x, b.y, b.z] = W(B0);
