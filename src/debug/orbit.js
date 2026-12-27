@@ -15,7 +15,7 @@ export class Orbit {
   aim(cam, [x, y, z], aspect, free) {
     const { yaw, el } = this, d = this.distance(aspect, free), h = Math.tan(FOV * Math.PI / 360) * d, [l, t, r, b] = free, s = Math.sin(yaw), c = Math.cos(yaw), se = Math.sin(el), ce = Math.cos(el);
     const across = -(l + r - 1) * h * aspect, up = (t + b - 1) * h, m = [c * across - s * se * up, ce * up, -s * across - c * se * up]; // the whole camera moves aside, so that the spot is off the middle by as much as the free part is
-    cam.t.set(x + m[0], y + m[1], z + m[2]); cam.p.set(cam.t.x + s * ce * d, Math.max(FLOOR, cam.t.y + se * d), cam.t.z + c * ce * d); cam.fov = FOV; cam.dof = 0; cam.roll = 0;
+    cam.t.set(x + m[0], y + m[1], z + m[2]); cam.p.set(cam.t.x + s * ce * d, Math.max(FLOOR, cam.t.y + se * d), cam.t.z + c * ce * d); cam.fov = FOV; cam.dof = 0; cam.roll = 0; cam.above = false;
   }
 }
 // A path with its corners taken off: the average of each point and up to n on either side, always as many before as after, so it neither lags nor runs ahead
