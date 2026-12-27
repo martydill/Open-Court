@@ -40,10 +40,12 @@ export class Holds {
     const { G } = this, { p, own, H, F } = f, { q, D, reel } = f.hold, m = G.throws.mid(p); if (reel) { for (const i of BOTH) this.own(f, i, REEL.arms, [.40, -.75, -.40], reel, m); return; } const i = q.side > 0 ? 0 : 1, k = q.k; if (own && p.dw && p.dw.i === i) return;
     if (D.free) { this.own(f, i, D.free, [.55, -.35, .10], k, m); } else {
       const A = D.arm, g = sign(i), t = this.surface(p, q.of, A.y, A.round * -g), n = t.out.map(v => -v), across = [t.out[2] * g, 0, -t.out[0] * g], d = unit([0, 1, 2].map(j => across[j] * A.across + (j === 1 ? A.up : 0) - t.out[j] * .15)), a = d.reduce((s, v, j) => s + v * n[j], 0), v = unit(d.map((x, j) => x - n[j] * a)), to = t.at.map((x, j) => x + t.out[j] * PALM - v[j] * KNUCKLES), w = G.arms.within(p, i, to);
-      H[i] = { p: w, f: v, n, w: own ? Math.max(k, H[i] ? H[i].w * (1 - k) : 0) : k, pole: A.pole, rate: 16, soft: 26, arc: true }; F[i] = .8;
+      H[i] = { p: w, f: v, n, w: own ? Math.max(k, H[i] ? H[i].w * (1 - k) : 0) : k, pole: A.tuck ? this.elbow(f, q, A) : A.pole, rate: 16, soft: 26, arc: true }; F[i] = .8;
     }
     if (D.off && !own) { const j = 1 - i; this.own(f, j, D.off, [.60, -.60, -.25], k * .9, m); }
   }
+  // With the other man beside him and not in front, an elbow that went out to the side would be in him: it goes back instead
+  elbow(f, { of: e, side }, A) { const [l, w] = this.from(f, e.x, e.z), k = sm(.55, 1.05, Math.atan2(l * side, w)); return A.pole.map((v, j) => mix(v, A.tuck[j], k)); }
   // an arm that touches nobody: a place measured from the middle of his shoulders
   own(f, i, [l, u, w], pole, k, m) { const { p, W, dv, H, F } = f, g = sign(i), S = p.s, n = unit(dv(-g * .25, -.65, .70)), at = this.G.arms.within(p, i, W(m[0] + g * l * S, m[1] + u * S, m[2] + w * S)); H[i] = { p: at, f: this.G.arms.along(p, i, at, n), n, w: k, pole, rate: 12, soft: 14 }; F[i] = .6; }
   /* A place on another man's shirt: y up on the model and `round` radians round him from the side p is on. Where that is: at, and which way is out of him there: out. His rig is from this step or the last, so it is moved to where
