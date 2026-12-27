@@ -101,7 +101,7 @@ describe('holding the ball while play is stopped', () => {
       for (let i = 0; !G.over && i < 300 / DT; i++) {
         G.step(DT); G.ev.length = 0; const b = G.ball, p = b.own; if (p !== who || b.st !== 'hold') { who = p; since = 0; } since += DT; /* since: how long he has held it, not dribbled it */ if (!p || b.st !== 'hold' || p.act || since < .6 || p.A.play) continue;
         const at = G.phase === 'ft' ? 'free throw' : p.A.ctx === 'carry' || p.A.ctx === 'dead' ? p.A.ctx : null; if (!at) continue; seen[at] = true;
-        for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - b.x, h[1] - b.y, h[2] - b.z); assert.ok(d < .19, `${at}: ${p.name}'s ${n} is ${d.toFixed(2)} m from the middle of the ball at ${G.t.toFixed(1)} s`); }
+        for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), q = b.drawn || [b.x, b.y, b.z], d = Math.hypot(...h.map((v, k) => v - q[k])); assert.ok(d < .19, `${at}: ${p.name}'s ${n} is ${d.toFixed(2)} m from the middle of the ball at ${G.t.toFixed(1)} s`); }
       }
     }
     assert.deepEqual(Object.keys(seen).sort(), ['carry', 'dead', 'free throw']);
@@ -113,7 +113,7 @@ describe('holding the ball while play is stopped', () => {
       G.freeThrows.setup({ p, n: 2, then: { t: 0, s: { x: 7, z: 0 } } }); const f = G.freeThrows.cur;
       for (let i = 0; i < 6 / DT && G.freeThrows.cur === f; i++) {
         G.step(DT); G.ev.length = 0; const b = G.ball; if (b.own !== p || p.act || f.gone || f.t < .6 || p.A.play) continue; held++; // gone: he is only just catching it
-        for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), d = Math.hypot(h[0] - b.x, h[1] - b.y, h[2] - b.z); assert.ok(d < .19, `${user ? 'user, ' : ''}seed ${seed}: his ${n} is ${d.toFixed(2)} m from the middle of the ball`); }
+        for (const n of ['L Hand', 'R Hand']) { const h = p.rig.bone(n, [0, 0, 0]), q = b.drawn || [b.x, b.y, b.z], d = Math.hypot(...h.map((v, k) => v - q[k])); assert.ok(d < .19, `${user ? 'user, ' : ''}seed ${seed}: his ${n} is ${d.toFixed(2)} m from the middle of the ball`); }
       }
     }
     assert.ok(held > 1000, `${held} frames with the ball in his hands`);

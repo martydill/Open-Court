@@ -11,9 +11,9 @@ const sign = i => i ? -1 : 1; export const EASE = .55; // seconds to get into on
 /* Crossed arms, as [the arm on top, the one below], written with the left arm on top and mirrored when the right one is. p, f and n go by his chest; at is what p is measured from instead:
    his face, or the other elbow. Drawn from photographs: the forearms lie one above the other across his shirt, the top wrist reaches the other arm, and the lower hand is out of sight behind the top elbow. */
 const UNDER = { p: [.064, 1.288, .170], f: [.80, .24, -.55], n: [-.45, 0, -.89], pole: [.90, -.70, .10], fold: .05 };
-const FOLDED = [{ p: [-.108, 1.386, .177], f: [-.76, 0, -.65], n: [.60, -.10, -.79], pole: [1, -.62, .20], fold: .05 }, UNDER];
+const FOLDED = [{ p: [-.108, 1.386, .197], f: [-.76, 0, -.65], n: [.60, -.10, -.79], pole: [1, -.62, .20], fold: .05 }, UNDER];
 const HELD = [{ p: [-.143, 1.392, .187], f: [-.84, .34, -.43], n: [.10, -.10, -.98], pole: [1, -.65, .20], fold: .03 }, UNDER];
-const LOW = [{ p: [-.090, 1.265, .214], f: [-.86, .12, -.50], n: [0, -.25, -.96], pole: [.80, -.40, 0], fold: .12 }, { p: [.078, 1.222, .170], f: [.78, .24, -.58], n: [-.50, 0, -.86], pole: [.80, -.40, 0], fold: .10 }];
+const LOW = [{ p: [-.090, 1.265, .250], f: [-.86, .12, -.50], n: [0, -.25, -.96], pole: [.80, -.40, 0], fold: .12 }, { p: [.078, 1.222, .170], f: [.78, .24, -.58], n: [-.50, 0, -.86], pole: [.80, -.40, 0], fold: .10 }];
 const CHIN = [{ at: 'elbow', p: [.100, -.072, 0], f: [-.94, .10, -.32], n: [-.10, .80, -.59], pole: [.63, -.72, -.05], fold: .30 }, { at: 'face', p: [-.042, -.188, .141], f: [.20, .97, -.12], n: [.36, .10, -.93], pole: [-.11, -.72, .84], fold: .66 }];
 export const STANDS = {
   // arms crossed, with both hands tucked in between the other arm and his ribs

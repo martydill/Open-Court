@@ -3,10 +3,23 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY, PRESS, ROW } from './court.js';
 import { airY, liftAt } from './jumps.js';
 import { TIP } from './scramble.js';
+import { clearBall } from '../animation/trunk.js';
+const AHEAD = [0, .06, .12]; // seconds
 const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
   // both: who has the ball in both hands, and taken: for how many seconds
-  constructor(G) { this.G = G; this.both = null; this.taken = 0; }
+  constructor(G) { this.G = G; this.both = null; this.taken = 0; this.off = [0, 0]; }
+  // A ball in his hands goes round him and not through him, but that is only how it is drawn. b.drawn is where, if not at x, y and z. The game goes on from where it really is, so how a man is
+  // built or bends changes nothing in it. as(p, f): calls f, which puts his hands on the ball, with the ball where it is drawn
+  as(p, f) { const b = this.G.ball, was = [b.x, b.y, b.z], q = b.own === p ? clearBall(p.rig, p, was, CT.B, b.st === 'drib') : null; b.drawn = q || b.drawn; if (q) [b.x, b.y, b.z] = q; f(); if (q) [b.x, b.y, b.z] = was; }
+  // his rig has moved since: when he turns or jumps fast, a ball that was clear of him needn't be any more
+  settle(p) { const b = this.G.ball; if (b.own !== p) return; const was = b.drawn || [b.x, b.y, b.z], to = clearBall(p.rig, p, was, CT.B, b.st === 'drib'); if (!to) return; b.drawn = to; p.rig.along(to.map((v, i) => v - was[i])); }
+  // Nobody's ball, falling out of the net or bouncing up where somebody hangs or stands: it slides off him. off: how far it has been moved so far. A pass or a shot is too fast for that
+  brush(dt) {
+    const { G } = this, b = G.ball, off = this.off, k = Math.exp(-dt * 8), q = [b.x + off[0] * k, 0, b.z + off[1] * k]; let near = false; // it goes on from where it is seen, or it would come out of him on another side each time
+    if (!b.own && b.st !== 'pass' && hyp(b.vx, b.vz) < 3.5) for (const t of AHEAD) for (const p of G.p) { if (p.off || hyp(p.x - b.x, p.z - b.z) > .8) continue; q[1] = Math.max(CT.B, b.y + b.vy * t); const to = clearBall(p.rig, p, q, CT.B, true); if (to) { q[0] = to[0]; q[2] = to[2]; near = true; } } // where it is and where it will be, so that it is out of his way by the time it gets there
+    const e = near ? 1 - Math.exp(-dt * 30) : 1; off[0] += (q[0] - b.x - off[0]) * e; off[1] += (q[2] - b.z - off[1]) * e; if (hyp(...off) < .003) { off[0] = off[1] = 0; return; } if (b.own && b.drawn) return; b.drawn = [b.x + off[0], b.y, b.z + off[1]];
+  }
   integrate(s, dt, ghost) { // gravity, rim, glass, floor
     const G = this.G, n = 4, h = dt / n, B = CT.B; for (let i = 0; i < n; i++) { s.vy -= GRAVITY * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; const sg = s.z > 0 ? 1 : -1, hz = sg * CT.HZ, dx = s.x, dz = s.z - hz, r = hyp(dx, dz);
       if (s.y > 2.5 && s.y < 4.3 && r < 1.6) { // rim torus
