@@ -1,6 +1,6 @@
 // The user's own changes to the men in league.js: those who have moved, been edited or been made up, and those without a club.
 // The clubs and their men are changed where they stand, so everything that shows or plays them sees the changes. What is saved is only how they differ from the originals.
-import { TEAMS, HEADS, NEUTRAL, POS, RATINGS, STYLES, five, newcomer, quick, rate, regear, show } from './league.js';
+import { TEAMS, HEADS, INKED, NEUTRAL, POS, RATINGS, STYLES, five, newcomer, quick, rate, regear, show } from './league.js';
 import { TENDENCIES } from './traits.js';
 import { BODIES, TYPES, heft, inches, remake, scale, typical } from './physique.js';
 import { clamp } from '../math.js';
@@ -13,7 +13,7 @@ export const ARMS = { bare: ['Bare'], sleeve: ['Sleeve', .145, .575], wrist: ['W
 export const wearing = (o, x) => x ? Object.keys(o).slice(1).sort((a, b) => Math.hypot(o[a][1] - x[0], o[a][2] - x[1]) - Math.hypot(o[b][1] - x[0], o[b][2] - x[1]))[0] : 'bare', wear = (o, k, c) => k === 'bare' ? null : [o[k][1], o[k][2], c];
 // age, pot: how old he is and how good he may become in a league, if the user has said so. lean: his tendencies, those the user has set
 // been: how many seasons he has played before this one. deal: the contract he has when a league begins, { y: [thousands of dollars, season by season from this one], opt: 'player' | 'team', last: how many of the last seasons the option covers, if not one, rookie: true on a first-round pick's first contract }
-const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left', 'age', 'pot', 'lean', 'been', 'deal'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
+const PLAIN = ['first', 'name', 'num', 'pos', 'arch', 's', 'lb', 'type', 'left', 'age', 'pot', 'lean', 'been', 'deal'], LOOK = ['head', 'h2', 'mix', 'tint', 'hair', 'ink', 'who'], GEAR = ['band', 'arm', 'leg', 'shoe'];
 const copy = x => structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), differ = (keys, a, b) => Object.fromEntries(keys.filter(k => !same(a[k], b[k])).map(k => [k, a[k] ?? null]));
 // Names end up on shirts and in the page's markup, so only letters, spaces, hyphens, full stops and apostrophes are let through
 export const tidy = (s, most = 20) => [...String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{M} .'’-]/gu, '').replace(/\s+/g, ' ').trimStart()].slice(0, most).join('');
@@ -123,6 +123,6 @@ export class Rosters {
 export function check(p) {
   for (const [k, lo, hi] of [['age', ...AGES], ['pot', ...RANGE], ['been', ...BEEN]]) if (p[k] == null) delete p[k]; else p[k] = clamp(Math.round(+p[k] || 0), lo, hi); leans(p); deals(p);
   for (const k of ['first', 'name']) p[k] = tidy(p[k]); p.num = number(p.num); if (!p.first || !p.name || !p.num || !POS[p.pos] || !TYPES[p.type] || !FACES.includes(p.look.head) || p.look.hair && !Object.hasOwn(HAIR, p.look.hair[0]) || !(p.s > .85 && p.s < 1.2) || !(p.lb > 100 && p.lb < 400)) throw new Error(`${p.key} is not a player`);
-  if (!STYLES[p.pos].includes(p.arch)) p.arch = STYLES[p.pos][0]; for (const [k] of RATINGS) { const v = show(p, k); if (!Number.isFinite(v)) throw new Error(`${p.key}: ${k}`); if (k !== 'spd') p.a[k] = clamp(Math.round(v), ...RANGE); } return p;
+  if (!INKED.includes(p.look.ink)) delete p.look.ink; if (!STYLES[p.pos].includes(p.arch)) p.arch = STYLES[p.pos][0]; for (const [k] of RATINGS) { const v = show(p, k); if (!Number.isFinite(v)) throw new Error(`${p.key}: ${k}`); if (k !== 'spd') p.a[k] = clamp(Math.round(v), ...RANGE); } return p;
 }
 export const rosters = new Rosters();

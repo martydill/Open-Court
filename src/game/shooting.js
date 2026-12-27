@@ -61,12 +61,14 @@ export class Shooting {
   // Once the horn has gone or the shot clock has run out it is too late, even if he was already going up: the ball flies, but nothing that happens to it counts
   // line: where it goes in the box score, even if somebody else has come on in his place before it lands
   launch(p) {
-    const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team); let P = this.chance(p, a, k.c, three); const over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
+    const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team); let P = this.chance(p, a, k.c, three) * this.through(p, a); const over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
     const foul = G.o.solo || late ? null : this.fouledBy(p, a, three); if (foul && !a.dunk) P *= .42; const aim = this.aim(p, G.rnd() < clamp(P, .02, .985)), h = G.hoop(p.team), b = G.ball;
-    b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, late, mark: late ? null : G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, name: a.name, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (foul) G.fouls.onShot(foul, p, b.shot); if (late && over) G.say(tr('Too late, {name}', { name: p.name }), 'warn'); else if (late) { G.log.write(p.team, tr('Shot clock violation')); G.dead(tr('Shot clock violation'), 1 - p.team); } this.throwAt(p, a, aim.x, h + aim.z);
+    b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, late, mark: late ? null : G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, name: a.name, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (a.body && a.body.v > 2.4) b.shot.over = a.body.e.name; if (foul) { G.fouls.onShot(foul, p, b.shot); if (a.body && a.body.e === foul && a.body.v > 2.6 && a.body.k < .7) a.down = { x: -a.body.x, z: -a.body.z, kind: 'seat' }; } if (late && over) G.say(tr('Too late, {name}', { name: p.name }), 'warn'); else if (late) { G.log.write(p.team, tr('Shot clock violation')); G.dead(tr('Shot clock violation'), 1 - p.team); } this.throwAt(p, a, aim.x, h + aim.z);
   }
   // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to
   from(p, a) { return a.name === 'shot' ? [a.x, a.z] : [p.x, p.z]; }
+  // What somebody in his way did to a shot at the rim: a strong man finishes over him, a slight one is thrown off
+  through(p, a) { const { body: q } = a; if (!q) return 1; return a.dunk ? 1 - .22 * clamp(.35 - q.k, 0, .35) : 1 + (q.k - .5) * .36 * clamp(q.v / 3, .5, 1.3); }
   // how likely it is to go in; c is how well it is contested. The user's timing counts for a jump shot, and so does the computer's.
   chance(p, a, c, three) {
     const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.name === 'layup') return a.dunk ? a.D.sure ?? .985 : a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c * this.nerve(p, false, true)), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true, true) * (moveOf(a).aim ?? 1) * (1 - .15 * tf);
@@ -77,7 +79,7 @@ export class Shooting {
   fouledBy(p, a, three) {
     const G = this.G; for (const e of G.p) {
       if (e.team === p.team || e.off) continue; const d = hyp(e.x - p.x, e.z - p.z), up = e.act && e.act.name === 'block' && e.act.t > .10 && e.act.t < .80; if (d > (up ? .95 : .66)) continue;
-      const q = (up && e.act.bit ? 2.2 : 1) * (up ? a.dunk ? .10 : a.name === 'layup' ? .34 : three ? .015 : .15 : a.dunk ? .03 : a.name === 'layup' ? .10 : three ? .003 : .02) * rash(e) * clamp(1.5 - d, .4, 1.1); if (G.rnd() < q) return e;
+      const q = (up && e.act.bit ? 2.2 : 1) * (up ? a.dunk ? .10 : a.name === 'layup' ? .34 : three ? .015 : .15 : a.dunk ? .03 : a.name === 'layup' ? .10 : three ? .003 : .02) * rash(e) * clamp(1.5 - d, .4, 1.1) * (a.body ? a.body.e === e ? clamp(.6 + a.body.v * .18, .8, 1.6) : .85 : 1); if (G.rnd() < q) return e;
     } return null;
   }
   // where it comes down, measured from the middle of the hoop: inside the ring, or long or short of it

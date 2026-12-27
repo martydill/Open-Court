@@ -77,7 +77,7 @@ describe('a file somebody made', () => {
     const odd = [null, 5, -1e9, 'x', '<img src=x>', [], [[]], {}, { a: 1 }, true]; for (const v of odd) {
       for (const k of ['players', 'colors', 'slogans', 'arena', 'court', 'uniform', 'coach', 'emblem', 'logo', 'conference', 'division', 'city', 'nickname', 'abbreviation']) apply(read(file([{ city: 'A', nickname: 'B', [k]: v }])));
       for (const k of ['number', 'position', 'style', 'height', 'weight', 'build', 'age', 'potential', 'experience', 'contract', 'shoots', 'overall', 'ratings', 'dunks', 'look', 'body', 'shot']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', [k]: v }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
-      for (const k of ['face', 'skin', 'hair', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', look: { [k]: v } }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
+      for (const k of ['face', 'skin', 'hair', 'tattoos', 'headband', 'arms', 'legs', 'shoes', 'shoeModel', 'socks', 'mood', 'blend', 'seed']) { const { men } = read(file([{ nickname: 'B', players: [{ name: 'X Y', look: { [k]: v } }] }])).clubs[0]; assert.equal(men[0].name, 'Y', k); }
     } assert.ok(!/[<>]/.test(json()));
   });
   test('nor do words that every object knows', () => {
