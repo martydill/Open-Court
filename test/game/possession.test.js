@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { game, empty, put, run, until, fly, events, names, rolls, HOOP, DT, CT, dist } from '../helpers.js';
+import { EDGE } from '../../src/game/court.js';
 
 const holder = (st = 'hold', o = {}) => { const G = empty(o), p = put(G.p[0], 0, 2); G.poss = 0; G.ball.x = 0; G.ball.z = 2.4; G.give(p, st); Object.assign(G.ball, { x: 0, y: 1, z: 2.4 }); G.ev.length = 0; return G; };
 
@@ -74,6 +75,23 @@ describe('out of bounds', () => {
     const G = empty({ user: true }), p = put(G.p[0], 7.5, 0); G.poss = 0; G.give(p, 'drib'); G.controls.stick = { x: 1, z: 0, sprint: true }; until(G, G => G.phase === 'dead', 2); assert.equal(G.next.t, 1); assert.equal(G.msg.txt, 'Out of bounds');
     const H = empty(), q = put(H.p[1], 7.5, 0, { vx: 8 }); H.movement.step(q, DT); assert.ok(q.x <= CT.X);
   });
+  // team 0 has it, p at (x, z)
+  const at = (x, z, st = 'drib', o = {}) => { const G = empty(o), p = put(G.p[0], x, z); G.phase = 'live'; G.poss = 0; G.give(p, st); return [G, p]; };
+  test('a foot on any of the four lines is enough, dribbling or holding it', () => { for (const st of ['drib', 'hold']) for (const [x, z] of [[CT.X - .1, 2], [.1 - CT.X, 2], [3, CT.Z - .1], [3, .1 - CT.Z]]) { const [G, p] = at(x, z, st); G.movement.step(p, DT); assert.equal(G.phase, 'dead', `${st} ${x} ${z}`); assert.equal(G.next.t, 1); assert.equal(events(G, 'whistle').length, 1); } });
+  test('so is catching it there, also for the man who has just thrown it in', () => { const [G, p] = at(CT.X + .3, 2, 'hold'); p.ob = true; G.movement.step(p, DT); assert.equal(G.phase, 'dead'); });
+  test('inside the lines, without the ball or in the air it is nothing', () => {
+    const [G, p] = at(CT.X - .4, 2); G.movement.step(p, DT); assert.equal(G.phase, 'live'); const [H] = at(0, 2), q = put(H.p[1], CT.X, 2); H.movement.step(q, DT); assert.equal(H.phase, 'live');
+    const [J, s] = at(CT.X - .3, 2, 'hold'); J.shooting.shoot(s); assert.equal(s.act.name, 'shot'); s.act.t = .7; s.x = CT.X; J.movement.sideline(s, true); assert.equal(J.phase, 'live'); s.act.t = 0; J.movement.sideline(s, true); assert.equal(J.phase, 'dead');
+  });
+  test('the user can run along the line, let go of the stick or step back without going over it', () => {
+    for (const stick of [{ x: .35, z: -.9 }, { x: 0, z: 0 }]) { const [G, p] = at(CT.X - 1, 6, 'drib', { user: true }); p.vx = 5; G.controls.stick = { ...stick, sprint: true }; for (let i = 0; i < 60; i++) { G.step(DT); assert.equal(G.phase, 'live'); } }
+    const [G, p] = at(CT.X - .8, HOOP, 'drib', { user: true }); G.moves.stepback(p); assert.ok(p.bk); run(G, .6); assert.equal(G.phase, 'live');
+  });
+  test('without the ball everybody pulls up before the line, and walks back if he was carried over it', () => {
+    for (const user of [true, false]) { const G = empty({ user }), p = put(G.p[0], 5, 0, { vx: 7 }); G.phase = 'live'; G.ctrl = p; G.controls.stick = { x: 1, z: 0, sprint: true }; const { think } = G.ai; if (!user) G.ai.think = q => q === p ? { x: 1, z: 0, sprint: true, face: null } : think.call(G.ai, q, DT); for (let i = 0; i < 90; i++) { G.movement.step(p, DT); assert.ok(p.x <= CT.X - EDGE.stay + 1e-9, `${p.x}`); } assert.ok(p.x > CT.X - EDGE.stay - .2, `${p.x}`); }
+    const G = empty(), p = put(G.p[1], 2, CT.Z + .4); let z = p.z; G.phase = 'live'; for (let i = 0; i < 60; i++) { G.movement.step(p, DT); assert.ok(p.z <= z + 1e-9 && z - p.z < .15, 'he walks'); z = p.z; } assert.ok(z < CT.Z - .3, `${z}`);
+  });
+  test('the computer hardly ever does it in a game', () => { const G = game({ seed: 4, len: 720 }); let out = 0; for (let i = 0; i < 30 / DT; i++) { G.step(DT); G.ev.length = 0; if (G.phase === 'live') for (const p of G.p) if (!p.act && !p.ob && (Math.abs(p.x) > CT.X - EDGE.foot || Math.abs(p.z) > CT.Z - EDGE.foot)) out++; } assert.ok(out < 30, `${out} steps`); assert.ok(G.log.list.filter(l => /steps out/.test(l.txt)).length < 2); });
 });
 
 describe('throw-ins', () => {
