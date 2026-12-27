@@ -1,5 +1,6 @@
 // Pick and roll, and how the defense answers it.
 import { clamp, hyp } from '../math.js';
+import { tr } from '../i18n.js';
 export class Picks {
   // cur: the pick being played. by screens for h; st goes from 'go' to 'set', then 'roll' or 'pop'; cov is how the defense covers it.
   constructor(G) { this.G = G; this.cur = null; }
@@ -17,5 +18,5 @@ export class Picks {
     if (P.st === 'roll') return G.ai.go(p, lx * .9 * (G.dh(p) > 3 ? 1 : .4), hz - d * 1.0, { sprint: true, slow: .5, stop: .3 });
     if (P.out) return G.ai.go(p, P.out[0] * d, hz - P.out[1] * d, { sprint: true, slow: .7, stop: .25, face: [h.x, h.z] }); const r = 7.65, a = Math.atan2(p.x, (hz - p.z) * d), k = clamp(a, -1.1, 1.1); return G.ai.go(p, Math.sin(k) * r, hz - d * Math.cos(k) * r, { sprint: true, slow: .7, stop: .25, face: [h.x, h.z] }); }
   // the defense answers: sag back, jump out at the ball, or trade men. The coach may have said which; if not, they trade only when the user isn't one of them
-  cover(P) { const G = this.G, t = 1 - P.h.team, a = G.guard(P.h), b = G.guard(P.by), zone = G.zone.on(t), u = G.o.user && (a === G.ctrl || b === G.ctrl), pr = G.C[t][2], r = G.rnd(), near = G.matchups.on(P.h); P.cov = zone ? 'zone' : G.matchups.screen[t] || (r < .24 + .25 * Math.max(0, pr) ? 'hedge' : !u && r < .56 && b.a.def > 62 ? 'switch' : 'drop'); P.big = b; P.on = a; P.way = G.rnd() < (P.h.a.three - 40) / 60 + near ? 'over' : 'under'; if (P.cov === 'switch') { const m = G.mm[t], i = a.role, j = b.role; [m[i], m[j]] = [m[j], m[i]]; if (u) G.say(`Switch, you have ${G.man(G.ctrl).name}`); } }
+  cover(P) { const G = this.G, t = 1 - P.h.team, a = G.guard(P.h), b = G.guard(P.by), zone = G.zone.on(t), u = G.o.user && (a === G.ctrl || b === G.ctrl), pr = G.C[t][2], r = G.rnd(), near = G.matchups.on(P.h); P.cov = zone ? 'zone' : G.matchups.screen[t] || (r < .24 + .25 * Math.max(0, pr) ? 'hedge' : !u && r < .56 && b.a.def > 62 ? 'switch' : 'drop'); P.big = b; P.on = a; P.way = G.rnd() < (P.h.a.three - 40) / 60 + near ? 'over' : 'under'; if (P.cov === 'switch') { const m = G.mm[t], i = a.role, j = b.role; [m[i], m[j]] = [m[j], m[i]]; if (u) G.say(tr('Switch, you have {name}', { name: G.man(G.ctrl).name })); } }
 }

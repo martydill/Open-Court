@@ -1,5 +1,6 @@
 // The rule book: the salary cap and what follows from it, contract limits, the lottery and the calendar. Money is in thousands of dollars.
 import { clamp } from '../math.js';
+import { date, language, phrase, told } from '../i18n.js';
 export const CAP = 165000, ROSTER = { min: 14, max: 15, camp: 21, dress: 8 }, GAMES = 82;
 // everything below is a share of the cap, so it all grows with it
 const SHARE = { tax: 1.215, apron1: 1.267, apron2: 1.344, floor: .9, mle: .0912, tmle: .0368, room: .0568, bae: .0332, average: .083, cash: .0464 };
@@ -33,8 +34,9 @@ export function dateOf({ season, phase, day }) {
   return phase === 'pre' && day >= 0 ? utc(season, 9, 12) : phase === 'end' ? utc(season + 1, 5, 21) : phase === 'draft' ? utc(season + 1, 5, 25) : phase === 'opts' ? utc(season + 1, 5, 29) : phase === 'fa' ? utc(season, 6, 1 + day) : opening(season) + day * DAY;
 }
 const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), WEEK = 'Sun Mon Tue Wed Thu Fri Sat'.split(' ');
-export const dayText = t => { const d = new Date(t); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+export const dayText = t => { if (language() !== 'en') return date(t, { weekday: 'short', day: 'numeric', month: 'short' }); const d = new Date(t); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
 export const fullDate = t => `${dayText(t)} ${new Date(t).getUTCFullYear()}`;
 export const seasonName = y => `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
 
-export const money = k => { const m = Math.abs(k) / 1000, s = k < 0 ? '-' : ''; return `${s}$${m >= 1000 ? (m / 1000).toFixed(2) + 'B' : m >= 100 ? m.toFixed(0) + 'M' : m.toFixed(1) + 'M'}`; };
+// cost: the same as a line to save, see phrase() in i18n.js
+export const cost = k => { const m = Math.abs(k) / 1000, n = m >= 1000 ? { v: m / 1000, d: 2 } : { v: m, d: m >= 100 ? 0 : 1 }; return m >= 1000 ? k < 0 ? phrase('-${n}B', { n }) : phrase('${n}B', { n }) : k < 0 ? phrase('-${n}M', { n }) : phrase('${n}M', { n }); }, money = k => told(cost(k));

@@ -2,6 +2,7 @@
 import { isOn, play, sound, volumes } from '../audio.js';
 import { $ } from '../dom.js';
 import { VOLUMES, loadVolumes, store } from './settings.js';
+import { tr } from '../i18n.js';
 // each slider: its element, and what is played when it is let go
 const SLIDERS = { all: ['vA', 'bounce'], court: ['vC', 'bounce', 'swish'], crowd: ['vF', 'yay'], music: ['vM', 'riff'], signals: ['vS', 'whistle'] }, GAP = .25;
 export class SoundPanel {
@@ -12,7 +13,7 @@ export class SoundPanel {
     for (const k in SLIDERS) { const e = $(SLIDERS[k][0]); e.oninput = () => { this.v[k] = Math.round(+e.value); this.say(k); volumes(this.v); }; e.onchange = () => { this.keep(); this.example(k); }; }
   }
   keep() { volumes(this.v); store('volumes', this.v); }
-  say(k) { const e = $(SLIDERS[k][0]), text = this.v[k] ? `${this.v[k]}%` : 'Off'; $(SLIDERS[k][0] + 'o').textContent = text; e.setAttribute('aria-valuetext', text); }
+  say(k) { const e = $(SLIDERS[k][0]), text = this.v[k] ? tr('{n}%', { n: this.v[k] }) : tr('Off'); $(SLIDERS[k][0] + 'o').textContent = text; e.setAttribute('aria-valuetext', text); }
   show() { for (const k in SLIDERS) { $(SLIDERS[k][0]).value = this.v[k]; this.say(k); } }
   // the switch on this page, which does the same as the ones in the options and on the pause screen. Here it can be heard at once, wherever he came from
   toggle(on) { if (this.from) try { sound(on); } catch (e) { } }

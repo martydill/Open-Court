@@ -1,6 +1,7 @@
 // What makes one man play differently from another with the same ratings: his badges, which are things he does better than his ratings say, and his leanings, which
 // are what he likes to do. Both come from his ratings and his name, so a man in a league begun before this has them too, and they change as he does. Only leanings that the user or a league file has set are saved, in p.lean, and those stay as they are.
 import { clamp } from '../math.js';
+import { tr } from '../i18n.js';
 export const STRONG = .5, MOST = 3; // beyond STRONG a leaning is worth a name; how many badges a man can have
 // a number of his own for each k, -1 to 1, most near 0. look.who: the name he had before the user gave him another, which leaves how he plays alone
 export const own = (p, k) => { let z = 17 + k * 7919; for (const c of (p.look?.who || [p.first, p.name]).join('')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); return r() + r() - 1; };
@@ -37,4 +38,4 @@ export function leanings(p) {
 // both, as the game on the floor uses them: { deadeye: true, ... } and { three: .3, ... }. base: his real ratings, if those he plays with tonight are others
 export const traits = p => { const q = p.base ? { ...p, a: p.base } : p; return { has: Object.fromEntries(badges(q).map(k => [k, true])), leans: leanings(q) }; };
 // in words: [[name, what it means, 'good' for a badge, '' for a leaning]]
-export const described = p => [...badges(p).map(k => [BADGES[k][0], BADGES[k][1], 'good']), ...Object.entries(leanings(p)).flatMap(([k, v]) => { const [, up, down] = LEANINGS[k]; return v > STRONG ? [[...up, '']] : v < -STRONG && down ? [[...down, '']] : []; })];
+export const described = p => [...badges(p).map(k => [tr(BADGES[k][0]), tr(BADGES[k][1]), 'good']), ...Object.entries(leanings(p)).flatMap(([k, v]) => { const [, up, down] = LEANINGS[k]; return v > STRONG ? [[...up.map(s => tr(s)), '']] : v < -STRONG && down ? [[...down.map(s => tr(s)), '']] : []; })];

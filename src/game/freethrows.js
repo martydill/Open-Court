@@ -2,6 +2,7 @@
 import { clamp, hyp, TAU } from '../math.js';
 import { CT, GRAVITY, PRESS } from './court.js';
 import { zone } from './ratings.js';
+import { tr } from '../i18n.js';
 const LOOK = .3, LATE = 6; // seconds he holds the ball before he throws it back to the shooter; when we stop waiting for that
 export class FreeThrows {
   // cur: the trip going on. p shoots n, i are taken, t is the time since the last thing happened and gone means the ball is in the air. then: what comes after the last one, see Fouls.toLine; nobody lines up for a rebound.
@@ -11,7 +12,7 @@ export class FreeThrows {
     const off = G.team(t).filter(q => q !== p).sort((a, b) => b.role - a.role), df = G.team(1 - t).sort((a, b) => b.role - a.role); at(p, 0, 4.50); if (then) [...off, ...df].forEach((q, i) => at(q, (i % 2 ? -1 : 1) * (i < 4 ? 4.4 : 6.0), 7.2 + (i < 4 ? i >> 1 : i - 4 >> 1) * 1.3)); else { at(df[0], 2.64, .75); at(df[1], -2.64, .75); at(off[0], 2.64, 1.75); at(off[1], -2.64, 1.75); at(df[2], 2.64, 2.75); at(df[3], -2.64, 2.75); at(off[2], 4.6, 6.6); at(off[3], -4.4, 7.4); at(df[4], 2.2, 7.2); }
     G.ball.shot = null; G.phase = 'ft'; const keep = G.ctrl; G.give(p, 'hold'); if (t) G.ctrl = keep; G.poss = t; G.sc = 24; this.cur = { p, n, then, i: 0, t: 0, gone: 0, spots: G.p.map(q => [q.x, q.z]), man: null, back: false }; }
   shoot(p) { const G = this.G, u = G.mine(p); p.act = { name: 'shot', ...G.shooting.formOf(p), ft: true, t: 0, rate: (u ? 1.08 : 1.12) * p.pl.form.tempo, rel: .636, yaw: Math.atan2(-p.x, G.hoop(p.team) - p.z), x: p.x, z: p.z, done: false, fade: .14, mv: [0, 0], sp: 0, let: u ? null : .576 + G.gs() * .03, user: u, d: 4.36, lean: 0 }; G.ball.st = 'act'; }
-  step(dt) { const G = this.G, f = this.cur, b = G.ball, p = f.p; f.t += dt; if (!f.gone) { if (b.own === p && !p.act) { if (!G.mine(p)) { if (f.t > 1.5) this.shoot(p); } else if (f.t > 10) { G.log.write(p.team, `10 second violation on ${p.name}`); G.say('10 second violation', 'warn'); G.emit('whistle'); p.st.fta++; if (++f.i >= f.n) { if (f.then) { this.playOn(f); return; } this.cur = null; G.dead('10 second violation', 1 - p.team, { x: 7, z: p.z }); } else f.t = 0; } } return; }
+  step(dt) { const G = this.G, f = this.cur, b = G.ball, p = f.p; f.t += dt; if (!f.gone) { if (b.own === p && !p.act) { if (!G.mine(p)) { if (f.t > 1.5) this.shoot(p); } else if (f.t > 10) { G.log.write(p.team, tr('10 second violation on {name}', { name: p.name })); G.say(tr('10 second violation'), 'warn'); G.emit('whistle'); p.st.fta++; if (++f.i >= f.n) { if (f.then) { this.playOn(f); return; } this.cur = null; G.dead(tr('10 second violation'), 1 - p.team, { x: 7, z: p.z }); } else f.t = 0; } } return; }
     if (!f.shot || !(f.shot.done || f.shot.scored || f.t > 3.5)) return; f.w += dt; if (f.i < f.n) { this.fetch(f); return; } if (f.w > .85) { this.ready(f); this.playOn(f); } }
   // he has the ball for the next one
   ready(f) { const G = this.G; f.gone = 0; f.w = 0; f.t = 0; f.back = false; f.p.act = null; G.ball.shot = null; if (G.ball.own !== f.p) G.give(f.p, 'hold'); }

@@ -6,11 +6,12 @@ import { TEAMS, NEUTRAL, newcomer, rate, regear, RATINGS } from '../game/league.
 import { rosters } from '../game/rosters.js';
 import { trait } from './locker.js';
 import { clamp } from '../math.js';
+import { english, tr } from '../i18n.js';
 const NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 40, 41, 42, 43, 44, 45, 50, 51, 52, 55].map(String);
 const known = () => [...TEAMS.flatMap(t => t.roster), ...rosters.free].map(p => p.first + ' ' + p.name); // the clubs' own men, who may not have joined the league yet when somebody is named
 export const KEYS = RATINGS.map(r => r[0]), BODY = ['spd', 'jmp', 'end'], CRAFT = ['three', 'mid', 'ft', 'iq', 'han'], LOW = 25, HIGH = 99;
 const SPD = .024; // metres a second in one point of speed
-export const FOCUS = { balanced: ['Balanced', []], shooting: ['Shooting', ['three', 'mid', 'ft']], inside: ['Finishing', ['fin', 'jmp']], playmaking: ['Playmaking', ['han', 'iq']], defense: ['Defense', ['def', 'blk', 'reb']], body: ['Conditioning', ['end', 'spd', 'jmp']] };
+export const FOCUS = { balanced: [english('Balanced'), []], shooting: [english('Shooting'), ['three', 'mid', 'ft']], inside: [english('Finishing'), ['fin', 'jmp']], playmaking: [english('Playmaking'), ['han', 'iq']], defense: [english('Defense'), ['def', 'blk', 'reb']], body: [english('Conditioning'), ['end', 'spd', 'jmp']] };
 export const bump = (p, k, n) => { p.a[k] = k === 'spd' ? +clamp(p.a.spd + n * SPD, 5.2, 7.05).toFixed(3) : clamp(Math.round(p.a[k] + n), LOW, HIGH); };
 // shift every rating together until the overall comes out at `want`
 export function tune(p, want) { for (let i = 0; i < 60; i++) { const d = Math.round(want) - rate(p); if (!d) break; for (const k of KEYS) bump(p, k, Math.sign(d)); } settle(p); }
@@ -53,9 +54,9 @@ export class People {
   expects(p) { return clamp((p.ovr - 71) * 2.35, 4, 34); }
   mood(p) {
     const { s } = this.L, t = s.teams[p.tid]; if (!t) return []; const n = t.w + t.l, l = [], st = p.st; if (n > 7) { const w = (t.w / n - .5) * 60 * (p.ovr >= 83 && t.w < t.l ? 1.7 : 1) * (1 + trait(p, 'win') * .4); // the best take losing hardest
-      l.push([w > 5 ? 'Winning' : w < -5 ? 'Losing' : 'Middling results', w]); }
-    if (st && st.gp > 4 && !p.inj) { const m = st.min / st.gp - this.expects(p); l.push([m < -4 ? 'Wants more minutes' : m > 3 ? 'Happy with his role' : 'Role is about right', clamp(m * 2.2, -38, 14) * (m < 0 ? 1 - trait(p, 'team') * .4 : 1)]); }
-    if (p.con) { const pay = this.L.contracts.salary(p) - this.L.market.price(p); if (!p.con.rookie && !p.con.next) l.push([pay < -4000 ? 'Feels underpaid' : 'Paid fairly', clamp(pay / 700, -14, 5) * (1 - trait(p, 'loyal') * .6)]); } const c = this.L.staff.at(p.tid, 'coach'), lead = this.L.staff.lead(p.tid); if (c && Math.abs(lead) > 1) l.push([lead > 0 ? 'Likes playing for the coach' : 'Doesn’t get on with the coach', lead]); const { locker } = this.L, chem = (locker.chem(p.tid) - 50) * .2; if (Math.abs(chem) > 1) l.push([chem > 0 ? 'Likes the locker room' : 'Doesn’t like the locker room', chem]); if (p.vow) l.push(['Trusts your promise', locker.worth(p, p.vow.k) * 110]); if (p.sour === s.season) l.push(['You broke a promise to him', -18]); if (p.asked) l.push(['Asked for a trade', -12]); return l;
+      l.push([w > 5 ? tr('Winning') : w < -5 ? tr('Losing') : tr('Middling results'), w]); }
+    if (st && st.gp > 4 && !p.inj) { const m = st.min / st.gp - this.expects(p); l.push([m < -4 ? tr('Wants more minutes') : m > 3 ? tr('Happy with his role') : tr('Role is about right'), clamp(m * 2.2, -38, 14) * (m < 0 ? 1 - trait(p, 'team') * .4 : 1)]); }
+    if (p.con) { const pay = this.L.contracts.salary(p) - this.L.market.price(p); if (!p.con.rookie && !p.con.next) l.push([pay < -4000 ? tr('Feels underpaid') : tr('Paid fairly'), clamp(pay / 700, -14, 5) * (1 - trait(p, 'loyal') * .6)]); } const c = this.L.staff.at(p.tid, 'coach'), lead = this.L.staff.lead(p.tid); if (c && Math.abs(lead) > 1) l.push([lead > 0 ? tr('Likes playing for the coach') : tr('Doesn’t get on with the coach'), lead]); const { locker } = this.L, chem = (locker.chem(p.tid) - 50) * .2; if (Math.abs(chem) > 1) l.push([chem > 0 ? tr('Likes the locker room') : tr('Doesn’t like the locker room'), chem]); if (p.vow) l.push([tr('Trusts your promise'), locker.worth(p, p.vow.k) * 110]); if (p.sour === s.season) l.push([tr('You broke a promise to him'), -18]); if (p.asked) l.push([tr('Asked for a trade'), -12]); return l;
   }
   stir() { for (const p of this.all) if (p.tid >= 0) { const aim = clamp(62 + this.mood(p).reduce((a, m) => a + m[1], 0), 0, 100); p.mor += (aim - p.mor) * .16 * (1 - trait(p, 'calm') * .4); } }
 }

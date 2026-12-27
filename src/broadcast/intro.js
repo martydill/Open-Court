@@ -2,6 +2,7 @@
 import { $ } from '../dom.js';
 import { POSN } from '../game/league.js';
 import { clamp, mix } from '../math.js';
+import { tr } from '../i18n.js';
 const SHOTS = [2.9, 2.7, 2.9, 2.7], X = [0, -.86, .86, -1.66, 1.66], Z = [0, .8, .8, 1.5, 1.5]; // how long each shot lasts, and where the five stand
 // How they stand while they are introduced, and what a man with the ball does with it. Each has the camera to himself once, so the two stars never do the same. FOLD: the ways to fold his arms that leave his face free, one of which stands in for 'folded'.
 const STAND = ['folded', 'behind', 'hips', 'front', 'one', 'bob', 'neck'], FOLD = ['folded', 'held', 'low'], TRICK = ['juggle', 'finger', 'palm', 'tuck'];
@@ -19,9 +20,9 @@ export class Intro {
   }
   // lights and captions for shot k
   begin(k) {
-    const { stage, graphics, director, reactions, teams, host, G } = this.app; director.snap = true; if (k === 0) { const h = teams[host], a = teams[1 - host]; stage.house(0); graphics.lower(host, '', h.arena.name, `${a.city} ${a.nick} at ${h.city} ${h.nick}`); return; }
-    if (k === 3) { stage.house(.55); stage.spotlight(0, -6.4, 4.2, .55); reactions.cheer = host ? .4 : 1; graphics.lower(0, '', 'Your starting five', G.team(0).map(p => p.name).join(', ')); G.acting.strike(this.now.star[0], this.tricks.slice(2).find(n => n !== 'finger'), 1, 1); this.restless(G.team(0).filter(p => p !== this.now.star[0])); return; } // the camera comes past him here, and a ball up on his finger would hide his face
-    const t = k === 1 ? 1 : 0, p = this.now.star[t]; stage.house(1); if (k === 2) this.handOver(p); stage.spotlight(p.x, p.z, 2.5, 1); reactions.cheer = t === host ? 1 : .35; graphics.lower(t, p.pl.num, `${p.pl.first} ${p.pl.name}`, `${POSN[p.pl.pos]}, ${p.pl.ovr} overall`);
+    const { stage, graphics, director, reactions, teams, host, G } = this.app; director.snap = true; if (k === 0) { const h = teams[host], a = teams[1 - host]; stage.house(0); graphics.lower(host, '', h.arena.name, tr('{away} at {home}', { away: `${a.city} ${a.nick}`, home: `${h.city} ${h.nick}` })); return; }
+    if (k === 3) { stage.house(.55); stage.spotlight(0, -6.4, 4.2, .55); reactions.cheer = host ? .4 : 1; graphics.lower(0, '', tr('Your starting five'), G.team(0).map(p => p.name).join(', ')); G.acting.strike(this.now.star[0], this.tricks.slice(2).find(n => n !== 'finger'), 1, 1); this.restless(G.team(0).filter(p => p !== this.now.star[0])); return; } // the camera comes past him here, and a ball up on his finger would hide his face
+    const t = k === 1 ? 1 : 0, p = this.now.star[t]; stage.house(1); if (k === 2) this.handOver(p); stage.spotlight(p.x, p.z, 2.5, 1); reactions.cheer = t === host ? 1 : .35; graphics.lower(t, p.pl.num, `${p.pl.first} ${p.pl.name}`, tr('{position}, {n} overall', { position: tr(POSN[p.pl.pos]), n: p.pl.ovr }));
   }
   // your man gets the ball, already playing with it, on the side away from the camera
   handOver(p) { const { G } = this.app, was = this.now.star[1]; G.give(p, 'hold'); G.acting.strike(was, fold('folded'), 2); G.acting.strike(p, this.tricks[1], 1, 1); }

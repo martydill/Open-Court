@@ -1,6 +1,7 @@
 // The 2-3 zone: two guards in front, the big men and the small forward along the baseline. Each guards a piece of the floor, which moves with the ball, and whoever is in it.
 // Places are [across, out]: metres across the floor, as the team with the ball sees it, and metres out from the hoop.
 import { clamp, hyp } from '../math.js';
+import { clubWords, tr } from '../i18n.js';
 // Where the five stand with the ball out front, on the right wing, and in the right corner. With the ball on the left it is all the other way round, and two of each pair change parts
 const TOP = [[-1.6, 6.3], [1.6, 6.3], [-4.2, 2.8], [4.2, 2.8], [0, 2.1]], WING = [[.5, 5.0], [4.6, 5.4], [-1.7, 2.4], [5.2, 2.0], [1.7, 1.8]], CORNER = [[.4, 4.5], [4.1, 4.0], [-.5, 1.9], [5.6, .9], [2.5, 1.0]], OTHER = [1, 0, 3, 2, 4];
 const REACH = 3, LEAN = .72; // how near his place an opponent has to be to count as in it, in metres; how far a man leaves it for him, 0 to 1
@@ -26,7 +27,7 @@ export class Zone {
   // while the other team has the ball: where everybody should be, and who is in whose area
   step() {
     const { G } = this, t = 1 - G.poss; if (!this.on(t)) { this.told[t] = false; return; } if (!G.playing) return; const h = G.ball.own || G.ball.pass && G.ball.pass.to; if (!h || h.team === t) return; const o = 1 - t, d = G.dir(o), a = h.x * d, out = G.out(h), far = out > 10.5 || h.ob;
-    if (G.o.user && t && !this.told[t] && G.phase === 'live' && !far) { this.told[t] = true; G.say(`${G.T[t].nick} are in a zone`); }
+    if (G.o.user && t && !this.told[t] && G.phase === 'live' && !far) { this.told[t] = true; G.say(tr('{team} are in a zone', clubWords(G.T[t]))); }
     const spots = far ? places(0, 9) : places(a, out), us = G.team(t), them = G.team(o), who = this.ball[t] = far ? (a < 0 ? 0 : 1) : this.owner(a, out, this.ball[t]), rest = [0, 1, 2, 3, 4].filter(i => i !== who), others = them.filter(q => q !== h), gap = (i, q) => hyp(spots[i][0] - q.x * d, spots[i][1] - G.out(q));
     let best = null, least = Infinity; for (const l of ORDERS) { let c = 0; for (let k = 0; k < 4; k++) c += Math.min(gap(rest[k], others[l[k]]), 6) - (G.mm[t][rest[k]] === others[l[k]].role ? .3 : 0); if (c < least) { least = c; best = l; } }
     const m = G.mm[t]; m[who] = h.role; rest.forEach((i, k) => { m[i] = others[best[k]].role; });

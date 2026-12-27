@@ -7,6 +7,7 @@ import { play, side } from '../../src/league/quick.js';
 import { tally } from '../../src/league/books.js';
 import { gets } from '../../src/league/trades.js';
 import { league, season, sum, year } from './helpers.js';
+import { told } from '../../src/i18n.js';
 const sort = l => l.slice().sort((a, b) => a - b);
 describe('the clubs a league starts with', () => {
   const men = founders().flatMap(t => t), old = TEAMS.flatMap(t => t.roster);
@@ -55,7 +56,7 @@ describe('people', () => {
   test('nobody retires with a year still to be paid', () => { const L = league(3), p = L.roster(0)[0]; p.born = L.s.season - 38; p.con = { from: L.s.season, y: [20000, 20000], opt: null, optAt: 0, kind: 'std' }; for (let i = 0; i < 50; i++) assert.equal(L.people.retires(p), false); });
   test('an unhappy star on a bad team asks out', () => { const L = league(3), p = L.roster(5).sort((a, b) => b.ovr - a.ovr)[0]; L.tidy(); L.open(); p.ovr = 86; const t = L.s.teams[5]; t.w = 4; t.l = 26; p.st = null; for (let i = 0; i < 30; i++) L.people.stir(); assert.ok(p.mor < 47, `${p.mor}`); for (let i = 0; i < 60 && !p.asked; i++) L.restless(); assert.ok(p.asked); });
   test('a month out doesn’t cost the best man in the league his All-Star place', () => { const L = league(14, 3), { s } = L; season(L); const p = L.people.get(s.awards.mvp), n = s.teams[p.tid].w + s.teams[p.tid].l, k = .6 * n / p.st.gp; for (const x in p.st) p.st[x] *= k; p.acc = []; L.books.allStars(); assert.ok(s.stars.flat().includes(p.id)); });
-  test('news reads like English', () => { const L = league(3); assert.equal(L.medical.outFor({ days: 14 }), 'out about two weeks'); assert.equal(L.medical.outFor({ days: 8 }), 'out about a week'); const g = { h: 0, a: 1 }, p = L.roster(0)[0]; L.books.best(p, { pts: 51, reb: 1, ast: 0, stl: 0, blk: 0 }, g, 0); assert.match(L.s.news[0].text, /51 points, 1 rebound and no assists/); });
+  test('news reads like English', () => { const L = league(3); assert.equal(L.medical.outFor({ days: 14 }), 'out about two weeks'); assert.equal(L.medical.outFor({ days: 8 }), 'out about a week'); const g = { h: 0, a: 1 }, p = L.roster(0)[0]; L.books.best(p, { pts: 51, reb: 1, ast: 0, stl: 0, blk: 0 }, g, 0); assert.match(told(L.s.news[0].text), /51 points, 1 rebound and no assists/); });
 });
 describe('under a hard cap', () => {
   // the user's club at its first apron, so many thousands short of it, with so many men
@@ -81,7 +82,7 @@ describe('the Hall of Fame', () => {
   const done = o => ({ name: 'A Man', pos: 1, y: 2030, t: 0, gp: 900, pts: 9000, reb: 3000, ast: 2000, acc: [], ...o }), stars = n => Array.from({ length: n }, (_, i) => `All-Star ${2020 + i}`);
   test('honours are counted by name', () => assert.deepEqual(tally(['MVP 2030', 'All-Star 2030', 'All-Star 2031']), { MVP: ['2030'], 'All-Star': ['2030', '2031'] }));
   test('greats go in and good players don’t, the latest first', () => { const L = league(3); L.s.legends = [done({ name: 'Early', y: 2030, pts: 24000, acc: [...stars(9), 'MVP 2028'] }), done({ name: 'Solid', pts: 16000 }), done({ name: 'Ring', acc: ['Champion 2028', 'Champion 2029', 'Champion 2030'] }), done({ name: 'Late', y: 2033, pts: 22000, acc: [...stars(8), 'All-League first team 2029'] })]; assert.deepEqual(L.books.hall().map(x => x.name), ['Late', 'Early']); });
-  test('the news says so when he retires', () => { const L = league(3), p = L.roster(0)[0]; p.acc = [...stars(10), 'MVP 2027', 'MVP 2028']; p.hist = [{ y: 2025, t: 0, o: 90, gp: 800, pts: 20000, reb: 5000, ast: 4000 }]; L.retire(p); assert.match(L.s.news[0].text, /goes into the Hall of Fame/); assert.equal(L.books.hall()[0].name, `${p.first} ${p.name}`); });
+  test('the news says so when he retires', () => { const L = league(3), p = L.roster(0)[0]; p.acc = [...stars(10), 'MVP 2027', 'MVP 2028']; p.hist = [{ y: 2025, t: 0, o: 90, gp: 800, pts: 20000, reb: 5000, ast: 4000 }]; L.retire(p); assert.match(told(L.s.news[0].text), /goes into the Hall of Fame/); assert.equal(L.books.hall()[0].name, `${p.first} ${p.name}`); });
 });
 describe('keeping a star', () => {
   // a summer day with one star out of contract and his club free to pay him

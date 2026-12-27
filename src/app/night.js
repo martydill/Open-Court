@@ -1,4 +1,5 @@
 // Follows a league game while it is played on the floor: who is on for how long, who gets hurt, and what goes in the books.
+import { tr } from '../i18n.js';
 export class Night {
   // omens: [{ id, at, injury }], who will be hurt and when; see league/live.js
   constructor(app, game, omens) { this.app = app; this.game = game; this.omens = omens; this.hurt = []; this.min = {}; this.clock = null; this.marks = []; this.per = 1; this.ot = 0; this.orb = {}; this.pm = {}; this.on = []; this.was = [0, 0]; } // by player key: min, seconds on the floor; orb, offensive rebounds; pm, plus and minus. marks: the score at each break; on: who was on the floor a moment ago; was: the score then
@@ -7,7 +8,7 @@ export class Night {
     // points count for the men who were on the floor when they went in, even if somebody came on straight after
     const up = G.score[0] - this.was[0] - (G.score[1] - this.was[1]); if (up) (this.on.length ? this.on : G.p.map(p => p.key)).forEach((key, i) => { this.pm[key] = (this.pm[key] || 0) + (G.p[i].team ? -up : up); }); this.was = G.score.slice(); G.p.forEach((p, i) => { this.on[i] = p.key; });
     for (const e of G.ev) if (e.n === 'rebound' && e.off) { const { key } = G.p[e.by]; this.orb[key] = (this.orb[key] || 0) + 1; }
-    if (this.omens.length) { const share = 1 - G.clock / G.o.len; for (const o of this.omens.slice()) if (share >= o.at && G.phase === 'live') { const p = G.p.find(q => q.pl.id === o.id); if (!p) { if (share > o.at + .3) this.drop(o); continue; } this.drop(o); this.hurt.push(o); G.bench.out.add(p.key); G.log.write(p.team, `${p.name} is hurt: ${o.injury.name.toLowerCase()}`, { aside: true }); this.app.graphics.strip(p.team, p.name, `hurt: ${o.injury.name.toLowerCase()}`, 4); } }
+    if (this.omens.length) { const share = 1 - G.clock / G.o.len; for (const o of this.omens.slice()) if (share >= o.at && G.phase === 'live') { const p = G.p.find(q => q.pl.id === o.id); if (!p) { if (share > o.at + .3) this.drop(o); continue; } this.drop(o); this.hurt.push(o); const what = tr(o.injury.name).toLowerCase(); G.bench.out.add(p.key); G.log.write(p.team, tr('{name} is hurt: {what}', { name: p.name, what }), { aside: true }); this.app.graphics.strip(p.team, p.name, tr('hurt: {what}', { what }), 4); } }
   }
   drop(o) { this.omens.splice(this.omens.indexOf(o), 1); }
   // how it went, home club first. share: how much of it was played

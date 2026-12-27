@@ -15,7 +15,7 @@ Opening the repository's own `index.html` straight from disk won't work, because
 
 three.js and the fonts load from CDNs, so you need to be online.
 
-URL options: `?fps` shows the frame rate; `?debug` adds the [animation viewer](#animation-viewer) to the main menu; `?test` skips the render loop and exposes the game's internals as `window.T`.
+URL options: `?fps` shows the frame rate; `?debug` adds the [animation viewer](#animation-viewer) to the main menu; `?test` skips the render loop and exposes the game's internals as `window.T`; `?lang=fr` opens it in French, whatever was chosen before.
 
 ## Teams and players
 
@@ -49,6 +49,7 @@ src/
   office/             League mode's screens
   debug/              The animation viewer
   ui.js               Menus: clubs, line-ups, substitutions
+  i18n.js, units.js   Words in the user's language, and heights, weights and distances in his units; see "Languages"
   audio.js            The sound, as the rest of the program uses it
   sound/              How every sound is made and mixed (plain maths, except the mixer)
   shaders.js          Shared GLSL
@@ -59,6 +60,7 @@ src/
   venue/              Arena, baskets, bench chairs, the scorer's table, stairs and tunnels, what lies about beside the court, practice gym and courtside fans
   art/                Canvas-painted logos, uniforms, courts, sponsors and tattoos
 assets/
+  lang/               One table of translations for each language but English
   data/               Motion clips, player geometry and face shapes
   textures/           Shared body, shoe and floor textures
   heads/              Player head textures, named by head id; heads/close/ has each face at full resolution, with its bumps and shine
@@ -70,6 +72,7 @@ docs/how-to-play.md   The player's guide: controls, rules, editing and league mo
 docs/screenshots/     The pictures in the README
 scripts/build.js      Packs the game into one page, dist/index.html
 scripts/import-motion.js, scripts/motion/   Turn motion capture into clips; see "Adding a move"
+scripts/strings.js    Finds the lines that need translating; see "Languages"
 scripts/close-ups.py  Makes assets/heads/close/ from the Microsoft Rocketbox originals
 scripts/heads.py      Makes a new head for the game from a Rocketbox original, or from the faces of others; see "Adding a head"
 scripts/neck.py       Mends gaps at the back and side of the neck in the face textures
@@ -180,6 +183,21 @@ All heads use one layout, so the picture of any of them fits the shape of any ot
 - **Hair:** short cuts show the hair in the picture, so a head whose hair is only painted flat needs somebody else's. Add it to `HAIR` in `scripts/heads.py` and run `python3 scripts/heads.py hair <id>`, once, after the steps above and before any `kin` that uses it.
 
 Then add the id to `LATER` in `src/game/league.js`, to `BALD` if it has no painted hair, and to `DARK_EYES` in `src/characters/players.js` if a light face should never get light eyes. If it comes with a beard, add it to `FULL` or `ROUND_MOUTH` in `src/characters/complexion.js`, so that a second one isn't painted on top and its mouth isn't lent to anybody. A longer list gives some players another face.
+
+### Languages
+
+The English is in the code, and is the key to every other language: `tr('{name} scores', { name })` in `src/i18n.js` looks the line up in `assets/lang/<code>.json` and fills in the places. A line that isn't there stays English. `npm run strings` lists what is missing or no longer used in each language, `npm run strings -- fr --add` puts the missing lines into the file for you to translate, and `test/i18n.test.js` fails until that is done.
+
+- Any new line that a player can read goes through `tr`, whole: never put a sentence together from pieces, because the order of words differs. Lines in tables are wrapped in `english()`, which only marks them for `npm run strings`, and go through `tr` where they are shown. The words in `index.html` are translated as the page opens; `data-t="no"` leaves an element alone.
+- Give `tr` the words themselves, not a variable, or `npm run strings` can't find them. For tables that can't be marked, add them to `tables()` in `scripts/strings.js`.
+- Where a number decides, write `tr({ one: '{n} rebound', other: '{n} rebounds' }, { n })`. The key is the second. In a translation any line with `n` can be `{ "one": ..., "other": ... }`, which is how French says 1er and 2e.
+- Where the same English means two things, add what tells them apart after `##`: `Play##log`. It is never shown.
+- Only translate what is on its way to the screen. Whatever is saved, compared or used as a key stays English, such as a player's style or an injury, and so do names, which users can change. `clubWords(team)` gives a line the nickname and the city.
+- A game must play out the same in every language, and the test checks that it does.
+- What a league saves and shows later, such as its news, is saved as a line and its values: `phrase('{name} retires at {n}.', { name, n })`. `told()` puts it into words on the screen, in whatever language is on by then. A value can be a phrase too, a list, or an amount from `cost()`. News in leagues saved before that is a finished sentence, which `told()` leaves as it is.
+- `test/app/words.test.js` reads every screen of league mode in French at each time of the year, and fails if any English is left.
+
+For a new language, add it to `LANGUAGES` in `src/i18n.js`, make a file with `{}` in it and run `npm run strings -- <code> --add`. If its typography has rules of its own, they go in `TIDY`. The fonts cover Latin letters only.
 
 ## Tests
 
