@@ -28,6 +28,9 @@ describe('knocked down', () => {
   test('the table: times run forward, everything starts and ends on his feet', () => { for (const [k, D] of Object.entries(FALLS)) { for (const f of ['body', 'legs']) { D[f].forEach((r, i) => assert.ok(!i || r[0] > D[f][i - 1][0], `${k}: ${f}`)); assert.equal(D[f].at(-1)[0], STANDS); } const e = fallen({ kind: k, t: STANDS }); assert.ok(Math.abs(e.tip) < .01 && e.air === 0, k); assert.ok(fallen({ kind: k, t: SEAT }).tip < -.7, `${k}: backwards`); } });
   for (const k of Object.keys(FALLS)) test(`${k}: joints hold and nothing goes through the floor`, () => sound('fall-' + k));
   for (const k of Object.keys(FALLS)) test(`${k}: he sits on the floor, his feet in front of him, and gets up`, () => { let n = 0, last = 0; everybody('fall-' + k, (t, p, tag) => { const a = p.act, y = at(p, 'Pelvis')[1]; if (a && a.name === 'fall' && a.t > SEAT + .05 && a.t < SITS) { n++; assert.ok(y < .3, `${tag}: hips at ${y.toFixed(2)}`); assert.ok(at(p, 'Head')[1] > .25, `${tag}: his head hits the floor`); } last = y; }); assert.ok(n > 200); assert.ok(last > .8, `${last.toFixed(2)}`); });
+  for (const k of [...Object.keys(FALLS).map(k => 'fall-' + k), ...Object.keys(DIVES).map(k => 'dive-' + k)]) test(`${k}: he leans on his palms and not on the backs of his hands`, () => {
+    let n = 0; everybody(k, (t, p, tag) => { const a = p.act, fall = a && a.name === 'fall'; if (!a || (fall ? a.t < SEAT + .1 || a.t > SITS : a.name !== 'dive' || a.t < .5 || a.t > LIE)) return; for (const i of [0, 1]) { if (at(p, i ? 'R Hand' : 'L Hand')[1] > .1) continue; n++; const A = p.rig.L.arm[i], down = dot([3, 4, 5].map(j => p.rig.G[A.Ha * 9 + j]), Array.from(A.pn)); assert.ok(down < -.85, `${tag}: the palm looks ${down.toFixed(2)} up`); } }); assert.ok(n > 100, `${n}`);
+  });
 });
 describe('a held ball', () => {
   for (const k of ['held', 'held-low']) test(`${k}: joints hold`, () => sound(k));

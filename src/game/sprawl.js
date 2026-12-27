@@ -14,8 +14,8 @@ export class Sprawl {
     for (const i of BOTH) { const g = sign(i) * (p.pl.left ? 1 : -1), one = palm(a, g), [l, u, w] = one.at, flat = sm(.12, .34, a.t); H[i] = { p: W(l * (p.pl.left ? 1 : -1) * p.s, u * p.s, w * p.s), f: unit(dv(-sign(i) * .1, .25 * (1 - flat), 1)), n: unit(dv(0, -1, .5 * (1 - flat))), w: one.w, pole: [.85, .35, -.25], rate: 22 }; F[i] = 1; }
     if (a.t < .9 && !a.touched && b.st === 'free' && b.y < 1.1) { const [x, z] = G.scramble.hands(p), k = 1 - sm(.35, .6, hyp(b.x - x, b.z - z)); if (k > .01) for (const i of BOTH) if (H[i].w > .5 && (!this.back(a, i, p))) H[i].p = H[i].p.map((v, j) => v + ([b.x, b.y, b.z][j] + dv(sign(i) * .13, .02, -.09)[j] - v) * k); } // the last bit of the way his hands go to the ball itself
   }
-  // on his way down backwards, and sitting there with his hands behind him
-  bracing({ p, a, W, dv, H, F }) { for (const i of BOTH) { const g = sign(i), { at: [l, u, w], w: k } = brace(a, g), down = sm(.2, .5, a.t); H[i] = { p: W(l * p.s, u * p.s, w * p.s), f: unit(dv(g * .55, .35 * (1 - down), .8 - 1.5 * down)), n: unit(dv(0, -1, .4 * (1 - down))), w: k, pole: [.75, .10, -.55], rate: 18, soft: 22 }; F[i] = 1; } }
+  // on his way down backwards, and sitting there with his hands behind him. The fingers point out and forward: a forearm doesn't turn far enough to lay the palm down with them pointing back
+  bracing({ p, a, W, dv, H, F }) { for (const i of BOTH) { const g = sign(i), { at: [l, u, w], w: k } = brace(a, g), down = sm(.2, .5, a.t); H[i] = { p: W(l * p.s, u * p.s, w * p.s), f: unit(dv(g * (.55 + .20 * down), .35 * (1 - down), .8 - .1 * down)), n: unit(dv(0, -1, .4 * (1 - down))), w: k, pole: [.75, .10, -.55], rate: 18, soft: 22 }; F[i] = 1; } }
   // the hand he lands on when he reaches with the other
   back(a, i, p) { return palm(a, sign(i) * (p.pl.left ? 1 : -1)).at[2] < .8 && a.kind === 'stretch'; }
   // Hands round the ball. Two men have to share it: the first has the sides of it, the other the top and the bottom
