@@ -6,6 +6,7 @@ import { MoveLib } from '../animation/anim.js';
 import { crowd, listen, room } from '../audio.js';
 import { loadFont } from '../ui.js';
 import { Stage } from '../render/stage.js';
+import { castTogether } from '../render/casting.js';
 import { Squad } from '../render/squad.js';
 import { BallMesh } from '../render/ball.js';
 import { Markers } from '../render/markers.js';
@@ -43,7 +44,7 @@ export class App {
     const phone = Math.min(screen.width, screen.height) < 600; this.renderer = renderer; this.lib = new MoveLib(assets.pack); this.choice = choice; this.mode = 'menu'; this.demo = true; this.finale = false; this.time = 0; this.booked = null; this.night = null; this.opened = ''; // night: follows a league game for the books; opened: the match-up everything is there for, 'none' while it changes and after one that did not load, or empty before the first
     this.onresume = () => { };
     this.teams = [TEAMS[choice.me], TEAMS[choice.op]]; this.kits = ['home', 'away']; this.host = choice.home ? 0 : 1; const stage = this.stage = new Stage(renderer, assets, this.teams, this.host, phone), { scene, skin, zc } = stage;
-    this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone); this.ball = new BallMesh(scene, assets.tx.wood, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()];
+    this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone); this.ball = new BallMesh(scene, assets.tx.wood, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()]; castTogether(renderer, () => this.squad.bodies());
     this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this);
     addEventListener('resize', () => this.resize()); this.resize(); this.match.listen();
   }

@@ -358,9 +358,10 @@ export class Rig {
   }
   // Turn the elbow about the line from shoulder to hand, from where it is wanted (p) to where it doesn't strain him. la, lp: the elbow's place along that
   // line and out from it, D the line's length, f where the fingers should point, and U his shoulder. Nor should it be inside him.
+  // Turning has a price of its own, so once that alone is more than the best found, no wider turn can be better.
   ease(p, d, la, lp, D, w, f, g, U) {
     const G = this.G, o = this.L.C.Spine2 * 9, ax = [0, 1, 2].map(k => [G[o + k], G[o + 3 + k], G[o + 6 + k]]), q = Array.from(p), r = cr(d, q, [0, 0, 0]), u = [0, 0, 0], v = [0, 0, 0], H0 = [0, 1, 2].map(k => U[k] + d[k] * D), E0 = [0, 0, 0], cost = (t, best = Infinity) => { const c = Math.cos(t), s = Math.sin(t); for (let k = 0; k < 3; k++) { const out = (q[k] * c + r[k] * s) * lp; u[k] = d[k] * la + out; v[k] = d[k] * (D - la) - out; } E0[0] = U[0] + u[0]; E0[1] = U[1] + u[1]; E0[2] = U[2] + u[2]; nz(u); nz(v); const bent = Math.max(0, Math.acos(clamp(dt3(v, f), -1, 1)) - 1.0); const e = w * (strain(ax[0], ax[1], ax[2], u, v, g) + 2 * bent * bent) + .5 * t * t; return e >= best ? e : e + w * crowd(this, U, E0, H0); };
-    const H = .16; let best = 0, low = cost(0); if (low < .004) return; for (let j = 1; j < 14; j++) for (const t of [j * H, -j * H]) { const c = cost(t, low); if (c < low) { low = c; best = t; } } const x = cost(best - H), y = cost(best + H), k = x + y - 2 * low; if (k > 1e-6) best += clamp((x - y) / (2 * k), -.5, .5) * H;
+    const H = .16; let best = 0, low = cost(0); if (low < .004) return; for (let j = 1; j < 14 && .5 * (j * H) * (j * H) < low; j++) for (const t of [j * H, -j * H]) { const c = cost(t, low); if (c < low) { low = c; best = t; } } const x = cost(best - H), y = cost(best + H), k = x + y - 2 * low; if (k > 1e-6) best += clamp((x - y) / (2 * k), -.5, .5) * H;
     for (let k = 0; k < 3; k++) p[k] = q[k] * Math.cos(best) + r[k] * Math.sin(best); }
   // the elbow turns about the line from shoulder to hand at a human speed: never flips from one side to the other. p: where it should point
   steady(i, p, d, from, keep = true) {
