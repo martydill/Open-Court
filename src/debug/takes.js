@@ -12,7 +12,8 @@ import { PASSES, CATCHES } from '../animation/passes.js';
 import { CONTESTS, HANDS_UP } from '../animation/contests.js';
 import { BOARDS, WAITING } from '../animation/boards.js';
 import { REACHES } from '../animation/steals.js';
-import { DIVES } from '../animation/dives.js';
+import { DIVES, FALLS } from '../animation/dives.js';
+import { HOLDS } from '../animation/holds.js';
 import { STANDS, TRICKS, LONG } from '../animation/idles.js';
 export const STEP = 1 / 60; // seconds between two frames of a take
 const LONGEST = 12; // seconds: a take that is not over by then is stopped
@@ -143,6 +144,16 @@ const SCRAMBLING = [
   ...Object.keys(DIVES).map(k => sprawls('dive-' + k, DIVES[k].name, k, .97)), sprawls('dive-pass', 'Pass from the floor', 'flat', .1, S => { S.when(() => S.G.scramble.down(S.p) && S.p.act.t > .9, () => S.after(.7, () => { const q = S.mate(1, 5); q.off = false; S.G.scramble.shovel(S.p, q); q.off = true; })); S.lands(.7); }),
   tugs('held', 'Held ball', false), tugs('held-low', 'Held ball, the other man on the floor', true)
 ];
+// --------------------------------------------------------------- up against somebody, whom nobody sees
+// where the other man is, to one side and in front of him, which way that one faces, and what he does himself meanwhile: how fast he goes and where to
+const AGAINST = {
+  ride: { at: [.22, .62], yaw: Math.PI, way: [0, -1], speed: 2.6 }, shield: { at: [.44, .48], yaw: Math.PI, way: [0, 1], speed: 2.8, ball: true }, bar: { at: [.10, .64], yaw: 0 }, back: { at: [0, .65], yaw: Math.PI, ball: true, post: true }, feel: { at: [.30, .58], yaw: Math.PI / 2 }, fend: { at: [.44, .48], yaw: Math.PI, way: [0, 1], speed: 2.4 },
+  crash: { at: [.12, .64], yaw: 0 }, over: { at: [.42, .50], yaw: Math.PI, way: [0, 1], speed: 2 }
+};
+const leaning = k => { const { at: [l, f], yaw, way, speed, ball, post } = AGAINST[k] || AGAINST.feel; return take('Contact', 'hold-' + k, HOLDS[k].name, { ball: !!ball, loop: [1, 3], lead: 1 }, S => { const { G } = S, g = S.left ? -1 : 1; G.holds.pick = k; S.context(ball ? 'guardDrib' : 'onBall'); if (!ball) S.pose('stance'); if (post) S.at(0, CT.HZ - 4); if (ball) S.drib(); if (way) S.run(way, speed, way.map(v => v * -3), ball ? null : [0, FAR]); if (post) S.G.post.start(S.p); S.beside(l * g, f, yaw); }); };
+const falling = k => take('Contact', 'fall-' + k, FALLS[k].name, { lead: 1 }, S => { S.context('onBall'); S.pose('stance'); S.after(.3, () => { S.halt(); S.G.falls.start(S.p, 0, -1, k); }); S.lands(.6); });
+const reeling = () => take('Contact', 'reel', 'Bumped off balance', { lead: 1 }, S => { S.context('wait'); S.after(.3, () => { S.p.reel = { t: 0, k: 1 }; S.G.contact.jolt(S.p, 0, -1, 3); }); S.after(1.4, () => S.over()); });
+const CONTACT = [...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
 // --------------------------------------------------------------- waiting about
 const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
 const STANDING = [
@@ -155,7 +166,7 @@ const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal',
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
-export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...CONTACT, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
 export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
 
 // One performance: the stage, the man on it and his script.
@@ -170,7 +181,7 @@ export class Take {
     if (!item.ball) this.lose(); item.play(this);
   }
   // which clip the animator is in, and where; or which move he is making off the dribble, or the reach, the jump or the rebound he is in
-  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs, { act: a, got, rq: q, up, board: own } = this.p; return a && (a.name === 'pass' || a.name === 'dive') ? `${a.kind} ${a.t.toFixed(2)}` : got ? `${got.kind} ${got.t.toFixed(2)}` : q ? `${q.kind} ${q.t.toFixed(2)}` : up ? `${up.kind} ${up.t.toFixed(2)}` : own && own.t < 2 ? `down ${own.t.toFixed(2)}` : a && a.show ? `${a.show.kind} ${a.t.toFixed(2)}` : act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
+  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs, { act: a, got, rq: q, up, board: own } = this.p; return a && (a.name === 'pass' || a.name === 'dive' || a.name === 'fall') ? `${a.kind} ${a.t.toFixed(2)}` : got ? `${got.kind} ${got.t.toFixed(2)}` : q ? `${q.kind} ${q.t.toFixed(2)}` : up ? `${up.kind} ${up.t.toFixed(2)}` : own && own.t < 2 ? `down ${own.t.toFixed(2)}` : a && a.show ? `${a.show.kind} ${a.t.toFixed(2)}` : act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
   // is there a ball to be seen?
   get seen() { return this.item.ball && !this.hidden && !(this.G.ball.own && this.G.ball.own !== this.p); }
   // the next frame
@@ -204,6 +215,8 @@ export class Take {
   foe(l, f) { const { G, p } = this, e = G.p[5]; e.off = false; Object.assign(e, { x: p.x + l, z: p.z + f, vx: 0, vz: 0, yaw: Math.PI }); return e; }
   // somebody with the ball for him to guard, always the same way off
   holder(l, f, yaw = Math.PI) { const { G, p } = this, e = G.p[5]; G.o.solo = true; G.give(e, 'hold'); G.poss = 1; e.A.bp = [0, 1.05, .36]; const go = G.movement.step; G.movement.step = (q, dt) => { if (q !== e || !e.act) go.call(G.movement, q, dt); Object.assign(e, { x: p.x + l, z: p.z + f, yaw }); }; return e; }
+  // somebody who stays with him, always the same way off
+  beside(l, f, yaw) { const { G, p } = this, e = this.foe(l, f), go = G.movement.step; G.movement.step = (q, dt) => { if (q !== e) go.call(G.movement, q, dt); Object.assign(e, { x: p.x + l, z: p.z + f, vx: p.vx, vz: p.vz, yaw }); }; return e; }
   mate(l, f) { const { G, p } = this, q = G.p[1]; Object.assign(q, { x: p.x + l, z: p.z + f, yaw: Math.PI }); return q; }
   // --------------------------------------------------------------- the ball
   drib() { this.G.ball.st = 'drib'; this.p.drp = 0; }

@@ -2,7 +2,7 @@
 // Plain maths only, so the same code runs in the browser and in the headless test games.
 import { clamp, gap, len, len2, len3, sm, wrap } from '../math.js';
 import { FOLD, KNEE, square, strain, wristed } from './joints.js';
-import { around, crowd, joint, sunk } from './trunk.js';
+import { around, crowd, joint, offHim, sunk } from './trunk.js';
 const D2R = Math.PI / 180, SPLAY = .17; // how far the model's shoes turn out by themselves, in radians
 const PROTRACT = .5; // how far a shoulder comes forward, in radians about the breastbone
 const JUMP = .4, CUT = 1.6, FLING = 11; // a drawn path that moves this far aside in one frame, in metres, is another path, and he has to get there, but further than CUT he has been put somewhere else; how fast he sends a hand anywhere, in metres a second
@@ -102,7 +102,7 @@ export class Rig {
   // A new one works without being in the list, but belongs in it. test/shapes.test.js checks
   declare() {
     this.parts = this.limbs = this.dt = this.yaw0 = this.lag = this.ahead = this.hips = this.pyaw = this.yr = this.dip = this.dw = this.dm = this.dph = this.kept = this.jumped = this.kin = this.melts = this.turn = this.tl = this.gup = this.sq = this.tws = this.bw = this.shr = this.rnd = this.rise = this.br = this.bz = this.bm0 = this.b = this.hsm = undefined;
-    this.ft = this.ftOn = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = undefined;
+    this.ft = this.ftOn = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = this.offs = undefined;
     this.Y = this.Yt = this.tm = this.ax = this.sm = this.gm = this.gm2 = this.t0 = this.t1 = this.v0 = this.v1 = this.ru0 = this.ru1 = this.rz = this.rd0 = this.rd1 = this.lt = this.ld = this.lp = this.lu0 = this.lu1 = this.lw0 = this.lw1 = this.lz = this.rt = this.rd = this.rp = this.re = this.ru = this.rf = this.rh = this.rm = this.rm2 = this.hf = this.hn = this.hm = this.wa = this.wb = this.wc = undefined; // to work in
     this.wv = this.wx = this.wy = this.wz = this.FP = this.fq = this.hh = this.p1 = this.p2 = this.Gs = this.sw = undefined; // the same, for write()
   }
@@ -153,8 +153,8 @@ export class Rig {
     // leg shape and whole-body swing for dunks
     if (s.legs && this.aw > .01) this.bendLegs(s.legs, this.aw); if (s.tilt) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, s.tilt, tm); for (let i = 0; i < L.n; i++) mm(tm, 0, G, i * 9, G, i * 9); }
     if (s.lie) this.tip(s.lie, s.yaw); if (s.look) this.gaze(s, dt); this.bowHead(s, dt);
-    acc.r[1] = this.lift(acc.r[1]) + lift / this.s; this.fk(acc.r, s); if (s.lie) this.settle(s.lie); else { this.brace(s, dt); this.plant(s, dt, lift); this.part(); } this.hinge();
-    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += this.pace(i, h, (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16))))); if (h && !h.soft && this.hsm) this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) q[i] = l; else { const k = 1 - Math.exp(-dt * h.soft); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } this.handover(i, h, s, dt); if (this.ik[i] > .02 && this.hk && this.hk[i]) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); this.clear(i, h); this.limit(i); } this.cross(s.hands);
+    acc.r[1] = this.lift(acc.r[1]) + lift / this.s; this.fk(acc.r, s); if (s.lie) { this.settle(s.lie); if (s.lie.tip < 0) this.part(); } else { this.brace(s, dt); this.plant(s, dt, lift); this.part(); } this.hinge();
+    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += this.pace(i, h, (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16))))); if (h && !h.soft && this.hsm) this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) q[i] = l; else { const k = 1 - Math.exp(-dt * h.soft); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } this.handover(i, h, s, dt); if (this.ik[i] > .02 && this.hk && this.hk[i]) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); this.offHim(i, s.on); this.clear(i, h); this.limit(i); } this.cross(s.hands);
     return this;
   }
   // A man turns with some weight, at the rate s.loose, unless a move or a dribble says exactly where he is: he may be told to look one way in one frame and another in the next, and his body doesn't shake for it.
@@ -222,6 +222,12 @@ export class Rig {
   clear(i, h) {
     const L = this.L, A = L.arm[i], P = this.P, S = this.s, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]]; (this.sj || (this.sj = [null, null]))[i] = at(A.U); this.yield(i, at(A.U), at(A.F)); const U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = gap(F, U), l2 = gap(W, F), hd = nz(mv(this.G, A.Ha * 9, A.hd, V())), firm = !!(h && h.on) && this.ik[i] > .5;
     const to = around(this, U, F, W, Array.from(hd, v => v * .09 * S), l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD)), firm, i ? -1 : 1); this.swivel(i, U, F, W, to, l1, l2, !firm);
+  }
+  // An arm that leans on another man lies on him and not in him. on: { rig, x, z, k }: that man's rig, where he is now and how much of the hold this one is doing, or nothing. The way out of him is taken over a few frames, so that the arm doesn't jump
+  offHim(i, on) {
+    const off = this.offs || (this.offs = [null, null]), was = off[i]; if (!(on && on.rig.G && on.rig.x != null) && !was) return; const A = this.L.arm[i], P = this.P, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = gap(F, U), l2 = gap(W, F), h = Array.from(nz(mv(this.G, A.Ha * 9, A.hd, V())), v => v * .09 * this.s), near = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD));
+    const to = on && on.rig.G && on.rig.x != null ? offHim(on.rig, on.x - on.rig.x, on.z - on.rig.z, sm(.2, .8, on.k), U, F, W, h, l1, l2, near) : null, k = 1 - Math.exp(-this.dt * 22), now = [F, W].map((q, n) => q.map((v, j) => { const o = was ? was[n][j] : 0; return o + ((to ? to[n][j] - v : 0) - o) * k; })); off[i] = len(now[0]) + len(now[1]) < .002 ? null : now; if (!off[i]) return;
+    const f = F.map((v, j) => v + now[0][j]), w = W.map((v, j) => v + now[1][j]); joint(U, f, w, l1, l2, near); this.move(i, U, F, W, f, w, true);
   }
   // The way round he finds can change from one frame to the next, but his elbow can't: it turns about the line from shoulder to hand no faster than SWING away from where the pose has it, and back again in the same way. to: [elbow, wrist] as they should be, or nothing if the pose will do
   swivel(i, U, F, W, to, l1, l2, loose) {
