@@ -2,7 +2,7 @@
 import { clamp, sm } from '../math.js';
 import { moveOf } from '../animation/moves.js';
 import { curve } from '../animation/dunks.js';
-import { HANG, KICKS, jumperOf } from '../animation/jumpers.js';
+import { KICKS, jumperOf } from '../animation/jumpers.js';
 // height a man in the air reaches above his standing reach
 export function airY(a) { const m = moveOf(a); if (a.ft || !m) return 0; const [up, down] = a.name === 'shot' && a.arc || m.air, u = (a.t - up) / (down - up); return u > 0 && u < 1 ? 4 * u * (1 - u) * (m.air[2] + (a.name !== 'layup' && a.lift || 0)) : 0; }
 // lift added on top of the captured jump
@@ -11,7 +11,7 @@ export function liftAt(a, t = a.t) { const q = a.arc || [.62, 1.40], u = clamp((
 export function legT(a) { const t = Math.max(0, a.t - a.ph); if (!a.ft) return t; const u = t < .26 ? t : .26 + .125 * (1 - Math.exp(-(t - .26) / .125)); return u - .05 * sm(a.rel + .10, a.end - .12, a.t); }
 // thigh and knee of each leg in the air, how far the toes drop, and how much his knees point at the hoop: drawn for this kind of shot, or his own way
 export function shotLegs(a) {
-  const t = a.t - a.ph, J = jumperOf(a), K = J ? J.legs : moveOf(a).legs, th = curve(HANG, t, 1), kn = curve(HANG, t, 2), four = v => (a.hand ? [v[2], v[3], v[0], v[1]] : v).map((x, i) => x + (i % 2 ? kn : th)).concat(curve(HANG, t, 3), a.kind === 'hook' ? 0 : ((J && J.point) ?? 1) * sm(.42, .56, t)); if (K) { const v = [1, 2, 3, 4].map(i => curve(K, t, i)); return four(J && J.sway && a.sway < 0 ? [v[2], v[3], v[0], v[1]] : v); }
+  const t = a.t - a.ph, J = jumperOf(a), K = J ? J.legs : moveOf(a).legs, four = v => (a.hand ? [v[2], v[3], v[0], v[1]] : v).concat(0, a.kind === 'hook' ? 0 : ((J && J.point) ?? 1) * sm(.42, .56, t)); if (K) { const v = [1, 2, 3, 4].map(i => curve(K, t, i)); return four(J && J.sway && a.sway < 0 ? [v[2], v[3], v[0], v[1]] : v); }
   const u = sm(.45, .62, t) * (1 - sm(.80, .95, t)) * a.f.amt; return four((KICKS[a.f.kick] || KICKS.still).map(v => v * u));
 }
 export function layupLegs(a) { const u = sm(.62, .86, a.t) * (1 - sm(1.02, 1.30, a.t)), v = sm(.70, .98, a.t) * (1 - sm(1.10, 1.34, a.t)), fl = moveOf(a).knee ?? 1, D = [.95 * u * fl, 1.45 * u * fl], Q = [-.12 * v, .42 * v]; return a.hand ? [...Q, ...D] : [...D, ...Q]; }

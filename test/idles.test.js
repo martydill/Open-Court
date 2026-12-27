@@ -54,7 +54,7 @@ describe('with the ball', () => {
     for (const [who, pl] of Object.entries(BODIES)) for (const side of [0, 1]) {
       const [G, p] = still(pl, true), b = G.ball, tag = `${n}, ${who}, ${side ? 'right' : 'left'}`; go(G, .5); let was = [b.x, b.y, b.z]; G.acting.strike(p, n, 0, side); p.A.g.len = 6; go(G, 6.5, t => {
         const at = [b.x, b.y, b.z], T = `${tag} at ${t.toFixed(2)}`; assert.ok(len(sub(at, was)) < .075, `${T}: the ball jumps ${(len(sub(at, was)) * 100).toFixed(1)} cm`); was = at; sound(p, T);
-        if (n !== 'finger' && t > 1 && t < 5) { const held = n !== 'juggle' || SIDES.some((q, i) => !juggling(i, p.A.playT, side ? -1 : 1)), d = Math.min(...SIDES.map(q => len(sub(bone(p, `${q} Hand`), at)))); if (held) assert.ok(d < .20, `${T}: the nearest hand is ${d.toFixed(2)} m from the middle of the ball`); }
+        if (n !== 'finger' && t > 1 && t < 5) { const held = n !== 'juggle' || SIDES.some((q, i) => juggling(i, p.A.playT, side ? -1 : 1).held), d = Math.min(...SIDES.map(q => len(sub(bone(p, `${q} Hand`), at)))); if (held) assert.ok(d < .20, `${T}: the nearest hand is ${d.toFixed(2)} m from the middle of the ball`); }
       }); assert.equal(p.A.g?.n === n, false, `${tag}: over`);
     }
   });

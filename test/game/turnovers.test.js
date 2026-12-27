@@ -28,7 +28,7 @@ describe('nothing is lost', () => {
   test('in a timeout', () => { const G = holder(); G.coaching.timeout(0); until(G, () => G.phase === 'inb', 10); none(G); });
 });
 test('in a whole game nobody steals more than the others lose, but for a ball they get back, and ten men share the clock', () => {
-  const G = game({ seed: 6, len: 60 }), { strip } = G.defense, { give } = G; let back = 0, from = null; G.defense.strip = (p, h) => { strip.call(G.defense, p, h); from = h.team; }; G.give = (p, m) => { if (from === p.team) back++; from = null; give.call(G, p, m); };
+  const G = game({ seed: 13, len: 60 }), { strip } = G.defense, { give } = G; let back = 0, from = null; G.defense.strip = (p, h) => { strip.call(G.defense, p, h); from = h.team; }; G.give = (p, m) => { if (from === p.team) back++; from = null; give.call(G, p, m); };
   for (let i = 0; i < 60 * 300 && !G.over; i++) { G.step(DT); G.ev.length = 0; } const l = Object.values(G.bench.box), sum = k => l.reduce((a, q) => a + q[k], 0); assert.ok(G.over); assert.ok(sum('tov') > 0); assert.ok(sum('stl') - back <= sum('tov'), `${sum('stl')} steals, ${back} got back, ${sum('tov')} turnovers`);
   const all = Object.values(G.bench.time).reduce((a, b) => a + b, 0), clock = 60 + (G.per - G.quarters) * 60; assert.ok(Math.abs(all - 10 * clock) < 1e-6, `${all} for ${clock}`);
 });

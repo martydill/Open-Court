@@ -152,7 +152,7 @@ export class Game {
   }
   // the stoppage is over: free throws, or substitutions and a throw-in
   resume() { const n = this.next; this.next = null; this.coaching.resume(); if (n.ft) { this.bench.carryOut(n.ft.p); this.bench.helpOff(); this.freeThrows.setup(n.ft); } else if (this.toGo <= 0) { this.finish(); return; } else { this.bench.rotate(this.brk, n.tip && n.tip.men); this.brk = false; if (n.tip) this.jumpBall.start(n.tip.men && n.tip); else this.inbounds.setup(n.t, n.s, n.sc); } this.emit('cut'); }
-  poseAll(dt) { this.ball.drawn = null; for (const p of this.p) if (!p.off) this.posing.step(p, dt); this.flight.brush(dt); }
+  poseAll(dt) { this.ball.drawn = null; for (const p of this.p) if (!p.off) this.posing.step(p, dt); this.flight.brush(dt); this.flight.aside(this.ball); const { x, y, z, drawn } = this.ball, at = drawn || [x, y, z]; for (const p of this.p) p.rig.ball = !p.off && hyp(at[0] - p.x, at[2] - p.z) < 1.5 ? at : null; }
   // nobody plays: everyone stands where he was put, breathing, and the ball stays with whoever holds it
   idle(dt) { this.t += dt; this.dt = dt; for (const p of this.p) if (!p.off) { if (p.team === 0 && !(p.A.g && p.A.g.set)) this.acting.still(p); p.vx = p.vz = 0; } this.flight.step(dt); this.poseAll(dt); this.ev.length = 0; }
 }

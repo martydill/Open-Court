@@ -19,22 +19,22 @@ const off = (p, b) => Math.min(...['L', 'R'].flatMap(q => [['Thigh', 'Calf'], ['
 function handle(k, { side = -1, speed = 0, man = 0, phase = 0, yaw = 0 } = {}, each = () => { }) {
   const G = empty({}), p = put(G.p[man], 0, -8, { off: false, sd: side, yaw }), way = [Math.sin(yaw), Math.cos(yaw)]; G.poss = 0; G.give(p, 'drib'); G.movement.wish = () => ({ x: speed ? way[0] : 0, z: speed ? way[1] : 0, face: speed ? null : [p.x + way[0], p.z + way[1]], sprint: false }); G.movement.topSpeed = () => speed; p.vx = way[0] * speed; p.vz = way[1] * speed;
   const step = () => { G.movement.step(p, DT); G.t += DT; G.flight.step(DT); G.poseAll(DT); }; for (let i = 0; i < 60 || i < 160 && Math.abs(p.drp - phase) > .04; i++) { p.sd = side; step(); }
-  p.sd = side; if (MOVES[k].slot === 'pause') G.moves.hesitate(p, k); else { G.moves.cross(p, k); p.cr.go = null; } const q = p.cr || p.hs; G.ev.length = 0; assert.equal(q.k, k); for (let i = 0; i < 90 && (p.cr || p.hs) === q; i++) { step(); if ((p.cr || p.hs) === q) each(G, p, q.t); } return { G, p, q };
+  p.sd = side; if (MOVES[k].slot === 'pause') G.moves.hesitate(p, k); else if (!MOVES[k].slot) p.cr = { t: 0, d: MOVES[k].d, a: side, b: -side, k }; else { G.moves.cross(p, k); p.cr.go = null; } const q = p.cr || p.hs; G.ev.length = 0; assert.equal(q.k, k); for (let i = 0; i < 90 && (p.cr || p.hs) === q; i++) { step(); if ((p.cr || p.hs) === q) each(G, p, q.t); } return { G, p, q };
 }
-const speeds = k => (MOVES[k].when.speed ? [].concat(MOVES[k].when.speed) : [1.5]).length > 1 ? [0, MOVES[k].when.speed[1]] : [1.5, 5];
+const speeds = k => !MOVES[k].slot ? [0] : !MOVES[k].when ? [MOVES[k].slot === 'pause' ? 1.5 : 0, 5] : (MOVES[k].when.speed ? [].concat(MOVES[k].when.speed) : [1.5]).length > 1 ? [0, MOVES[k].when.speed[1]] : [1.5, 5];
 function everywhere(k, each) { for (const speed of speeds(k)) for (const side of [-1, 1]) for (const man of [0, 4]) for (const phase of [0, .35, .7]) { const tag = `${k}, ${side > 0 ? 'left' : 'right'}, player ${man}, at ${speed} m/s, ${phase} of a bounce`; handle(k, { side, speed, man, phase }, (G, p, t) => each(G, p, t, `${tag}, ${t.toFixed(2)}`, tag)); } }
 
 describe('drawn dribbles', () => {
   test('every one has a place in the table, and its times run forward and fit in the move', () => {
     for (const [k, H] of Object.entries(HANDLES)) {
-      const keys = H.touch.flatMap(([, ...K]) => K), M = MOVES[k]; assert.ok(['change', 'pause'].includes(M.slot), k); assert.equal(H.floor.length, H.touch.length - 1, `${k}: once off the floor between two touches`);
+      const keys = H.touch.flatMap(([, ...K]) => K), M = MOVES[k]; assert.ok(['change', 'pause'].includes(M.slot) || k === 'switch', k); assert.equal(H.floor.length, H.touch.length - 1, `${k}: once off the floor between two touches`);
       for (const l of [keys, H.low, H.bend]) l.forEach((r, i) => assert.ok(!i || r[0] > l[i - 1][0], k)); keys.forEach(r => assert.equal(r.length, 7, k)); assert.ok(keys.at(-1)[0] < M.d, k); assert.ok(H.touch[0][0] === 0 && !!M.same === (H.touch.at(-1)[0] === 0) || M.slot === 'pause', `${k}: ends in the hand the table says`); assert.ok(!M.late || M.late < M.d, k);
     }
   });
   for (const k of Object.keys(HANDLES)) test(`${k}: no joint is forced, and a hand that has the ball is on it`, () => {
     everywhere(k, (G, p, t, tag) => {
       for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 137, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); assert.ok(knee(p, q) > -12 && knee(p, q) < 142, `${tag}: ${q} knee at ${knee(p, q).toFixed(0)}`); }
-      if (t > .14 && p.dw.touch) { const g = gap(p, p.dw.i, G.ball); assert.ok(g < .06, `${tag}: ${(g * 100).toFixed(0)} cm from his hand`); }
+      if (t > .14 && p.dw.touch) { const b = G.ball, [x, y, z] = b.drawn || [b.x, b.y, b.z], g = gap(p, p.dw.i, { x, y, z }); assert.ok(g < .06, `${tag}: ${(g * 100).toFixed(0)} cm from his hand`); }
     });
   });
   for (const k of Object.keys(HANDLES)) test(`${k}: the ball never jumps, and bounces as often as it should`, () => {
