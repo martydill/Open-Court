@@ -2,14 +2,14 @@
 import { $, TEST, query } from '../dom.js';
 import { LANGUAGES, knows, language, speak, tr } from '../i18n.js';
 import { isMetric, useMetric } from '../units.js';
-import { KEYS, printed } from './bindings.js';
+import { printed } from './bindings.js';
 import { store } from './settings.js';
-const SAID = ['aria-label', 'title'], AZERTY = { KeyW: 'Z', KeyA: 'Q', KeyQ: 'A' };
+const SAID = ['aria-label', 'title'], AZERTY = { KeyW: 'Z', KeyZ: 'W', KeyA: 'Q', KeyQ: 'A', Semicolon: 'M', KeyM: ',', Comma: ';', Period: ':', Slash: '!', BracketLeft: '^', BracketRight: '$', Quote: 'ù', Backquote: '²', Minus: ')' };
 // ?lang= in the address, what was chosen before, or the first of the browser's languages that the game has
 export function choose(asked, had, wanted = []) { const l = [asked, had, ...wanted].filter(Boolean).map(s => String(s).toLowerCase().split('-')[0]); return l.find(k => Object.hasOwn(LANGUAGES, k)) || 'en'; }
-// What is printed on the keys that KEYS goes by, which are places on the keyboard. Only some browsers tell; elsewhere a French one is taken for AZERTY, which Canada and Switzerland don't use
+// What is printed on the keys, which the bindings only know as places on the keyboard. A digit is called that even where it takes Shift. Only some browsers tell; elsewhere a French one is taken for AZERTY, which Canada and Switzerland don't use
 export async function caps(nav) {
-  try { const map = await nav.keyboard?.getLayoutMap?.(); if (map?.size) return Object.fromEntries(Object.values(KEYS).flat().filter(c => /^Key/.test(c) && map.get(c)).map(c => [c, map.get(c).toUpperCase()])); } catch (e) { } return /^fr(-(fr|be|lu|mc))?$/i.test(nav.language) ? AZERTY : {};
+  try { const map = await nav.keyboard?.getLayoutMap?.(); if (map?.size) return Object.fromEntries([...map].filter(([c, s]) => !/^(Digit|Numpad|Space)/.test(c) && s.trim()).map(([c, s]) => { const big = s.toUpperCase(); return [c, big.length === s.length ? big : s]; })); } catch (e) { } return /^fr(-(fr|be|lu|mc))?$/i.test(nav.language) ? AZERTY : {};
 }
 // load(path): gives what is in a JSON file
 export async function openLanguage(load) {

@@ -2,16 +2,18 @@
 import { $ } from '../dom.js';
 import { hyp } from '../math.js';
 import { KEYS, PAD, PLAY, gamepad } from './bindings.js';
-const playKey = code => PLAY.find(n => KEYS[n].includes(code)), BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']];
+const bound = code => Object.values(KEYS).some(l => l.includes(code)), playKey = code => PLAY.find(n => KEYS[n].includes(code)), BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']];
 const REACH = 46, RUN = 1.12; // pixels from the middle of the stick to its edge, and how far past it counts as running
 const capture = (e, id) => { try { e.setPointerCapture(id); } catch (x) { } };
 export class Input {
-  constructor(app, canvas) { this.app = app; this.canvas = canvas; this.keys = new Set(); this.pad = {}; this.down = false; this.last = null; this.stick = { id: null, x: 0, y: 0, ox: 0, oy: 0, t: 0, mv: 0 }; this.look = { id: null, x: 0, y: 0, mv: 0 }; this.listenKeys(); this.listenButtons(); this.listenCanvas(); } // down: the shoot button is, as far as anybody can tell in a pause. last: what he played with last, as in guide.js. stick and look: the finger on each, where it went down and how far it has moved
+  constructor(app, canvas) { this.app = app; this.canvas = canvas; this.keys = new Set(); this.pad = {}; this.down = false; this.last = null; this.eaten = null; this.stick = { id: null, x: 0, y: 0, ox: 0, oy: 0, t: 0, mv: 0 }; this.look = { id: null, x: 0, y: 0, mv: 0 }; this.listenKeys(); this.listenButtons(); this.listenCanvas(); } // down: the shoot button is, as far as anybody can tell in a pause. last: what he played with last, as in guide.js. eaten: the key that remap.js was given, until it comes up. stick and look: the finger on each, where it went down and how far it has moved
   get controls() { return this.app.G.controls; }
   // a pause stops him running, but a shot he has begun waits for him
   clear() { this.keys.clear(); }
   // after a pause: a shoot button still down goes on timing the shot. In a pause nobody reads the gamepad, so look at it now
   resume() { const g = gamepad(); if (this.pad.shoot && !(g && PAD.shoot.some(i => g.buttons[i]?.value > .4))) this.pad.shoot = this.down = false; if (!this.down) this.controls.ease(); }
+  // Something else is on the buttons now, so nobody can say when the one that is down comes up
+  forget() { this.clear(); this.down = this.pad.shoot = false; }
   // the window is no longer in front, so nobody will say when the keys come up
   leave() { this.down = false; this.clear(); if (this.app.mode !== 'pause') this.controls.ease(); }
   // the first press of anything skips what is showing
@@ -31,12 +33,13 @@ export class Input {
   // gamepad buttons that went down in a menu or a replay: the game hears nothing of them until they come up
   hold(down) { for (const n in PAD) if (PAD[n].some(i => down.has(i))) this.pad[n] = true; }
   // --------------------------------------------------------------- keyboard and buttons
-  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e)) e.preventDefault(); if (n) this.letGo(n); }); addEventListener('blur', () => this.leave()); }
+  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n); }); addEventListener('blur', () => this.leave()); }
   // Space held since before the pause: it is no press of the button that a pause puts him on
   waits(e) { return this.app.mode === 'pause' && this.down && playKey(e.code) === 'shoot'; }
   keyDown(e) {
-    const { app } = this, { mode, match } = app; if (mode === 'intro') { if (!e.repeat) app.intro.end(); e.preventDefault(); return; } if (mode === 'viewer') { app.viewer.key(e); return; } if (mode !== 'play') { if (e.repeat && this.waits(e)) e.preventDefault(); if (e.code === 'Escape' && !e.repeat && !app.office.dialogs.length) match.back(); return; } const n = playKey(e.code), is = k => KEYS[k].includes(e.code); this.last = 'keys';
-    if (is('pause')) { if (!e.repeat) match.pause(); return; } if (is('camera') && !e.repeat) { app.director.angles.next(); return; } if (is('timeout') && !e.repeat) { this.timeout(); return; } if (/^Arrow|^Space$/.test(e.code)) e.preventDefault(); this.keys.add(e.code); if (!e.repeat && n) this.act(n);
+    const { app } = this, { mode, match } = app, combined = e.ctrlKey || e.metaKey || e.altKey; if (app.capture) { e.preventDefault(); if (!e.repeat) { this.eaten = e.code; app.capture.key(e.code); } return; } if (mode === 'intro') { if (!e.repeat) app.intro.end(); e.preventDefault(); return; } if (mode === 'viewer') { app.viewer.key(e); return; } if (mode !== 'play') { if (e.repeat && this.waits(e)) e.preventDefault(); if (e.code === 'Escape' && !e.repeat && !app.office.dialogs.length) match.back(); return; } const n = playKey(e.code), is = k => KEYS[k].includes(e.code); this.last = 'keys';
+    if (!combined && !/^(Key|Digit|Escape)/.test(e.code) && bound(e.code) || /^Arrow|^Space$/.test(e.code)) e.preventDefault(); // or the browser scrolls, searches or goes to the next button
+    if (is('pause')) { if (!e.repeat) match.pause(); return; } if (is('camera') && !e.repeat) { app.director.angles.next(); return; } if (is('timeout') && !e.repeat) { this.timeout(); return; } this.keys.add(e.code); if (!e.repeat && n) this.act(n);
   }
   listenButtons() { for (const [id, n] of BUTTONS) { const b = $(id), up = () => { b.classList.remove('dn'); this.letGo(n); }; b.addEventListener('pointerdown', e => { e.preventDefault(); capture(b, e.pointerId); b.classList.add('dn'); this.last = 'touch'; this.act(n); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); } }
   // --------------------------------------------------------------- the picture itself: the left side is a stick, the rest turns the camera, and a tap passes
