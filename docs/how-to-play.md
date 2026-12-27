@@ -101,6 +101,8 @@ While you are on defense, the ring on the floor shows the man you are guarding.
 
 **Rules** the referees call: fouls, including offensive fouls for running over a defender who was standing there and loose-ball fouls, held balls, goaltending, out of bounds, the 24-second clock, eight seconds to cross half-way, going back over it, five seconds to throw in, three seconds in the lane, and flagrant and technical fouls.
 
+**Out of bounds** goes against you as soon as your man has a foot on a line or over it while he has the ball, whether he is dribbling, holding it or catching it. You only go over a line if you steer straight at it: running along it, letting go of the stick or a stepback keeps you in. Without the ball your men stop at the line by themselves. In the air anybody may be over it.
+
 **Goaltending** is touching a shot above the ring while it is on its way down to the basket. If a defender does it, the basket counts. If a teammate of the shooter does, it doesn't, and the other team gets the ball. Once the ball has hit the rim anybody may go for it. Your man touches whatever he jumps into, so don't go up late under a shot. Computer players get it wrong too, now and then.
 
 **Three seconds** is as long as anybody may stand in the painted lane while the ball is in that half. On offense it costs you the ball. A shot starts the count again, and the man with the ball is let off while he is on his way to the basket. On defense it is a technical foul, unless you are within reach of somebody you could be guarding or the ball is in the lane too. The game tells you when it is time to get out.
