@@ -23,7 +23,7 @@ export class Trades {
   loose(t) { return this.picksOf(t).filter(k => !this.L.picks.tied(k)); }
   // why this man can't be traded now, or ''
   barred(p) {
-    const { s, contracts } = this.L; if ((s.phase === 'draft' || s.phase === 'opts') && contracts.left(p) <= 1 && p.con.from <= s.season) return tr('His contract is ending');
+    const { s, contracts, career } = this.L; if (career.is(p) && career.stays()) return tr('His club won’t hear of it'); if ((s.phase === 'draft' || s.phase === 'opts') && contracts.left(p) <= 1 && p.con.from <= s.season) return tr('His contract is ending');
     const g = p.signed; if (!g || g.season !== s.season || p.con && p.con.rookie) return ''; if (s.phase === 'fa' || s.phase === 'pre' || g.phase !== 'reg' && s.day < TRADEABLE) return tr('Just signed: can be traded from 15 December'); if (g.phase === 'reg' && s.day < Math.max(TRADEABLE, g.day + 90)) return tr('Just signed: cannot be traded for three months'); return '';
   }
   // what a club may still send in cash this season
@@ -50,7 +50,7 @@ export class Trades {
       }
       if (men.some(p => sign[p.id])) { hard = 'apron1'; if (after > l.apron1) errors.push(tr('The {team} would be over the first apron, so they can’t take a man who signs only to be traded.', { team })); }
       const cash = cashOf(deal, i); if (cash) { if (cash > this.cashLeft(t)) errors.push(tr('The {team} can send {sum} more in cash this season.', { team, sum: money(this.cashLeft(t)) })); if (after > l.apron2) errors.push(tr('The {team} would be over the second apron, so they can’t send cash.', { team })); }
-      if (after > contracts.ceiling(t) && back > out) errors.push(tr('The {team} are hard-capped and would go over their apron.', { team })); const size = L.roster(t).length - old.length + men.length, max = s.phase === 'reg' || s.phase === 'post' ? ROSTER.max : ROSTER.camp; if (size > max && (t === s.user || size > max + 2)) errors.push(tr('The {team} would have {n} players. The limit is {most}.', { team, n: size, most: max }));
+      if (after > contracts.ceiling(t) && back > out) errors.push(tr('The {team} are hard-capped and would go over their apron.', { team })); const size = L.roster(t).length - old.length + men.length, max = s.phase === 'reg' || s.phase === 'post' ? ROSTER.max : ROSTER.camp; if (size > max && (t === L.boss || size > max + 2)) errors.push(tr('The {team} would have {n} players. The limit is {most}.', { team, n: size, most: max }));
       for (const id of deal.picks[i]) { const k = this.pick(id), tied = L.picks.tied(k), term = deal.terms?.[id] ?? null; if (tied) errors.push(tr('The {team} can’t trade their {year} first-round pick. {why}.', { team, year: k.y, why: tied })); else if (term && !L.picks.terms(k, t, deal.t[goes(deal, i, id)], moved).includes(term)) errors.push(term === 'swap' ? tr('There are no two free first-round picks of {year} to swap.', { year: k.y }) : tr('The {team} can’t protect their {year} pick, because next year’s isn’t free to stand in for it.', { team, year: k.y })); }
       const gap = this.stepien(t, deal.picks[i], come.picks, deal.terms); if (gap) errors.push(tr('The {team} would have no first-round pick in {year} or {next}. A club must keep one in every two years.', { team, year: gap, next: gap + 1 })); return { t, out, back, after, errors, hard, size };
     }), empty = deal.t.some((_, i) => { const g = gets(deal, i); return !deal.men[i].length && !deal.picks[i].length && !cashOf(deal, i) || !g.men.length && !g.picks.length && !g.cash; }); return { ok: !empty && this.open && sides.every(x => !x.errors.length), empty, sides };
@@ -91,7 +91,7 @@ export class Trades {
       for (const id of deal.picks[i]) { const k = this.pick(id), to = deal.t[goes(deal, i, id)], term = deal.terms?.[id]; if (term === 'swap') { k.swap = to; continue; } k.own = to; if (term) k.prot = term; if (k.own === k.from) delete k.prot; }
       const cash = cashOf(deal, i); if (cash) { const team = s.teams[t], to = s.teams[deal.t[cashTo(deal, i)]]; team.used.cash = (team.used.cash || 0) + cash; team.books.cash = (team.books.cash || 0) - cash; to.books.cash = (to.books.cash || 0) + cash; }
     });
-    L.news('trade', text, deal.t.slice(), deal.men.flat(), top); s.offers = s.offers.filter(o => this.valid(o.deal)); if (s.phase === 'reg') for (const t of deal.t) if (t !== s.user) L.cut(t);
+    L.news('trade', text, deal.t.slice(), deal.men.flat(), top); s.offers = s.offers.filter(o => this.valid(o.deal)); if (s.phase === 'reg') for (const t of deal.t) if (t !== L.boss) L.cut(t);
   }
   valid(d) { const { L } = this; return d.t.every((t, i) => d.men[i].every(id => { const p = L.people.get(id); return p && (d.sign?.[id] ? p.tid === -1 && p.rights === t && !p.sheet && L.s.phase === 'fa' : p.tid === t); }) && d.picks[i].every(id => { const k = this.pick(id); return k && !k.used && k.own === t && !L.picks.tied(k); })); }
   // --------------------------------------------------------------- finding deals
@@ -120,11 +120,11 @@ export class Trades {
   // Two clubs can't agree because the second doesn't want the first one's men, or can't take their pay. Third clubs that would have them, and send the second something it does want: [deals], cheapest for the first club first
   third(deal, keep = 4, most = 30) {
     const { L } = this, { s, dice } = L, [a, b] = deal.t, ids = deal.men[0], found = []; if (!this.open || !ids.length || !deal.men[1].length && !deal.picks[1].length || deal.sign && Object.keys(deal.sign).length || this.check(deal).sides[0].errors.length) return found;
-    let clubs = s.teams.map(t => t.id).filter(t => t !== a && t !== b && t !== s.user); if (most < clubs.length) clubs = dice.shuffle(clubs).slice(0, most); const memo = new Map(), price = (id, term) => L.market.pick(this.pick(id), null, term ?? null, b);
+    let clubs = s.teams.map(t => t.id).filter(t => t !== a && t !== b && t !== L.boss); if (most < clubs.length) clubs = dice.shuffle(clubs).slice(0, most); const memo = new Map(), price = (id, term) => L.market.pick(this.pick(id), null, term ?? null, b);
     // x: what the third club would send, as a deal between it and the first
     const join = x => { const to = {}, set = (l, j) => { for (const id of l) to[id] = j; }; set(ids, 2); set(deal.picks[0], 1); set([...deal.men[1], ...deal.picks[1]], 0); set([...x.men[1], ...x.picks[1]], 1); to.cash0 = 1; to.cash1 = 0; return { t: [a, b, x.t[1]], men: [ids.slice(), deal.men[1].slice(), x.men[1].slice()], picks: [deal.picks[0].slice(), deal.picks[1].slice(), x.picks[1].slice()], to, terms: { ...deal.terms, ...x.terms }, cash: [cashOf(deal, 0), cashOf(deal, 1), 0] }; };
     // what the user could add to win the second club over. Other clubs aren't asked for more
-    const more = a !== s.user ? [] : this.loose(a).filter(k => !deal.picks[0].includes(k.id)).flatMap(k => L.picks.terms(k, a, b, deal.picks.flat()).filter(x => x !== 4).map(term => ({ id: k.id, term, c: price(k.id, term) }))).sort((x, y) => x.c - y.c);
+    const more = a !== L.boss ? [] : this.loose(a).filter(k => !deal.picks[0].includes(k.id)).flatMap(k => L.picks.terms(k, a, b, deal.picks.flat()).filter(x => x !== 4).map(term => ({ id: k.id, term, c: price(k.id, term) }))).sort((x, y) => x.c - y.c);
     for (const c of clubs) for (const o of this.offersFrom(c, a, ids, { memo, eye: b, keep: 3, fine: x => this.legal(join(x)) })) {
       const d = join(o.deal), happy = () => this.judge(d, 1, memo).ok, fine = () => happy() && this.legal(d) && this.judge(d, 2, memo).ok; if (!happy()) for (const m of more) { d.picks[0].push(m.id); d.to[m.id] = 1; if (m.term) d.terms[m.id] = m.term; if (fine()) break; d.picks[0].pop(); delete d.to[m.id]; delete d.terms[m.id]; }
       if (!fine()) continue; for (let i = d.picks[0].length - 1; i >= 0; i--) { const [x] = d.picks[0].splice(i, 1); if (!fine()) d.picks[0].splice(i, 0, x); } found.push([d.picks[0].reduce((n, id) => n + price(id, d.terms[id]), 0), d]); break; // with a third club in it the first may not need to add so much
@@ -145,14 +145,14 @@ export class Trades {
   }
   // two other clubs, or three when two can't agree. In the summer there is time to fill their empty places; in the season there isn't
   between() {
-    const { L } = this, { s, dice, market } = L, clubs = s.teams.map(t => t.id).filter(t => t !== s.user), sells = clubs.filter(t => market.mode(t) <= 0), buys = clubs.filter(t => market.mode(t) >= 0); if (!sells.length || !buys.length) return; const wants = sells.filter(t => L.roster(t).some(p => p.asked && !this.barred(p) && !this.laidUp(p))), t = dice.pick(wants.length && dice.chance(.4) ? wants : sells), men = L.roster(t).filter(p => !this.barred(p) && !this.laidUp(p) && p.ovr >= 75 && (p.asked || L.people.age(p) >= 26 || L.contracts.left(p) === 1)); if (!men.length) return; const p = dice.weighted(men, q => q.asked ? 12 : 1), memo = new Map(); let near = null;
+    const { L } = this, { s, dice, market } = L, clubs = s.teams.map(t => t.id).filter(t => t !== L.boss), sells = clubs.filter(t => market.mode(t) <= 0), buys = clubs.filter(t => market.mode(t) >= 0); if (!sells.length || !buys.length) return; const wants = sells.filter(t => L.roster(t).some(p => p.asked && !this.barred(p) && !this.laidUp(p))), t = dice.pick(wants.length && dice.chance(.4) ? wants : sells), men = L.roster(t).filter(p => !this.barred(p) && !this.laidUp(p) && p.ovr >= 75 && (p.asked || L.people.age(p) >= 26 || L.contracts.left(p) === 1)); if (!men.length) return; const p = dice.weighted(men, q => q.asked ? 12 : 1), memo = new Map(); let near = null;
     const done = d => { this.make(d); if (s.phase === 'reg') for (const c of d.t) L.market.fill(c, L.fewest(c)); return d; };
     for (const u of dice.shuffle(buys.filter(b => b !== t)).slice(0, 7)) { const l = this.offersFrom(u, t, [p.id], { memo, eye: t, keep: 3 }), o = l.find(x => x.worth >= market.value(p, t) && this.judge(x.deal, 0, memo).ok); if (o) { this.shave(o.deal, memo); return done(o.deal); } if (!near && l[0] && l[0].deal.men[1].length) near = l[0].deal; }
     if (!near || !dice.chance(.5)) return; const d = { t: [near.t[1], t], men: [near.men[1], near.men[0]], picks: [near.picks[1], []], terms: near.terms }, [three] = this.third(d, 1, 9); if (three) return done(three);
   }
   // somebody calls the user
   approach() {
-    const { L } = this, { s, dice, market } = L, men = L.roster(s.user).filter(p => !this.barred(p) && p.ovr > 72); if (!men.length || s.offers.length > 3) return; const p = dice.weighted(men, q => q.block ? 9 : q.asked ? 5 : 1), memo = new Map(), clubs = dice.shuffle(s.teams.map(t => t.id).filter(t => t !== s.user && !s.offers.some(o => o.deal.t[1] === t))).slice(0, 10), l = clubs.flatMap(t => this.offersFrom(t, s.user, [p.id], { memo })).filter(o => o.gain > -market.value(p) * .12 - .1).sort((a, b) => b.gain - a.gain); if (!l.length) return;
+    if (this.L.boss < 0) return; const { L } = this, { s, dice, market } = L, men = L.roster(s.user).filter(p => !this.barred(p) && p.ovr > 72); if (!men.length || s.offers.length > 3) return; const p = dice.weighted(men, q => q.block ? 9 : q.asked ? 5 : 1), memo = new Map(), clubs = dice.shuffle(s.teams.map(t => t.id).filter(t => t !== s.user && !s.offers.some(o => o.deal.t[1] === t))).slice(0, 10), l = clubs.flatMap(t => this.offersFrom(t, s.user, [p.id], { memo })).filter(o => o.gain > -market.value(p) * .12 - .1).sort((a, b) => b.gain - a.gain); if (!l.length) return;
     const { deal } = l[Math.min(l.length - 1, dice.int(3))]; this.offer(deal, phrase('The {team} call about {name}.', { team: L.clubs[deal.t[1]].nick, name: `${p.first} ${p.name}` }), [p.id]);
   }
   // news: how the news puts it
@@ -162,13 +162,13 @@ export class Trades {
   eve() { for (let i = 0; i < 4; i++) this.between(); if (this.L.dice.chance(.6)) this.approach(); }
   // What a club further down would give the one on the clock to choose in its place, or null: its own pick tonight and whatever else that takes
   climb() {
-    const { L } = this, { s, dice, draft } = L, now = draft.now, t = now.k.own, memo = new Map(), seen = new Set([t, s.user]); for (const o of dice.shuffle(s.draft.order.slice(s.draft.at + 2, s.draft.at + 10))) {
+    const { L } = this, { s, dice, draft } = L, now = draft.now, t = now.k.own, memo = new Map(), seen = new Set([t, L.boss]); for (const o of dice.shuffle(s.draft.order.slice(s.draft.at + 2, s.draft.at + 10))) {
       const k = this.pick(o.id), u = k.own; if (seen.has(u)) continue; seen.add(u); const d = { t: [t, u], men: [[], []], picks: [[now.id], [k.id]], terms: {} }, more = this.loose(u).filter(x => x !== k && x.y - s.season < 5).map(x => [L.market.pick(x), x]).sort((a, b) => b[0] - a[0]);
       for (const [, x] of more) { if (this.judge(d, 0, memo).ok || d.picks[1].length > 3) break; d.picks[1].push(x.id); let ok = false; for (const term of this.strings(d, x)) { if (term) d.terms[x.id] = term; if (ok = this.judge(d, 1, memo).ok) break; } if (!ok) { d.picks[1].pop(); delete d.terms[x.id]; } } if (!this.judge(d, 0, memo).ok || !this.judge(d, 1, memo).ok || !this.legal(d)) continue; this.shave(d, memo); if (d.picks[1].includes(k.id)) return d;
     } return null;
   }
   // late in the second round a club that pays a lot already would sooner have the money
-  sell() { const { L } = this, { s, dice, contracts: C, draft } = L, { k } = draft.now, t = k.own; if (C.payroll(t) < C.lines.tax) return; const d = { t: [t, dice.pick(s.teams.map(x => x.id).filter(x => x !== t && x !== s.user))], men: [[], []], picks: [[k.id], []], cash: [0, Math.round(C.lines.cash * dice.range(.6, 1))] }; if (this.legal(d) && this.judge(d, 0).ok) this.make(d); }
+  sell() { const { L } = this, { s, dice, contracts: C, draft } = L, { k } = draft.now, t = k.own; if (C.payroll(t) < C.lines.tax) return; const d = { t: [t, dice.pick(s.teams.map(x => x.id).filter(x => x !== t && x !== L.boss))], men: [[], []], picks: [[k.id], []], cash: [0, Math.round(C.lines.cash * dice.range(.6, 1))] }; if (this.legal(d) && this.judge(d, 0).ok) this.make(d); }
   // somebody is on the clock. Another club may do a deal for his pick; the user is asked first
-  clock() { const { L } = this, { s, dice, draft } = L, { now } = draft, mine = now.k.own === s.user; if (now.n > 30) { if (!mine && dice.chance(.12)) this.sell(); return; } if (!dice.chance(mine ? .5 : .2)) return; const d = this.climb(); if (!d) return; if (mine) this.offer(d, phrase('The {team} call about pick {n}.', { team: L.clubs[d.t[1]].nick, n: now.n })); else this.make(d); }
+  clock() { const { L } = this, { s, dice, draft } = L, { now } = draft, mine = now.k.own === L.boss; if (now.n > 30) { if (!mine && dice.chance(.12)) this.sell(); return; } if (!dice.chance(mine ? .5 : .2)) return; const d = this.climb(); if (!d) return; if (mine) this.offer(d, phrase('The {team} call about pick {n}.', { team: L.clubs[d.t[1]].nick, n: now.n })); else this.make(d); }
 }

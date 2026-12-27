@@ -11,8 +11,8 @@ export class Coaching {
   // left: timeouts, for each team. now: the team whose timeout it is, or null. runs: points in a row. trap: who is doubling whom. begun, screened: how far a play has got.
   // calls, for each team: pace is push, slow or ''; guard is press, paint, star, zone or ''; on is the key of the man to double; play is the key of the man the next play is for, and set the play from the playbook, or ''
   constructor(G) { this.G = G; const n = G.o.solo || G.o.len > 1e6 ? 0 : clamp(Math.round(G.o.len / 90), 1, 7); this.left = [n, n]; this.now = null; this.runs = [0, 0]; this.seen = [0, 0]; this.trap = null; this.begun = [false, false]; this.screened = [false, false]; this.per = 1; this.calls = [0, 1].map(() => ({ pace: '', guard: '', on: null, play: null, set: '' })); }
-  // the user speaks for team 0, a computer coach for everybody else
-  bot(t) { return !(this.G.o.user && t === 0); }
+  // the user speaks for team 0, unless he is only one of its players, and a computer coach for everybody else
+  bot(t) { return !(this.G.o.user && !this.G.o.lock && t === 0); }
   // --------------------------------------------------------------- timeouts
   // why team t can't have one now, or '' if it can. Its own ball, or a dead one, but not between quarters
   refusal(t) {

@@ -20,7 +20,7 @@ export class Tactics {
   }
   // Without it. Behind, with too little time to wait for a miss: foul, unless it is hopeless. Never for the user, who can decide for himself.
   mustFoul(t) {
-    const { G } = this, { clock, sc, o } = G, behind = -this.lead(t); if (!this.late || behind <= 0 || o.user && t === 0 || G.phase !== 'live' || clock < .4) return false;
+    const { G } = this, { clock, sc, o } = G, behind = -this.lead(t); if (!this.late || behind <= 0 || !G.coaching.bot(t) || G.phase !== 'live' || clock < .4) return false;
     return behind <= 3 * (1 + clock / 6) && (clock <= sc + 1 || behind > 3 && clock < clamp(o.len * .1, 14, 40));
   }
   // only a three can hurt them

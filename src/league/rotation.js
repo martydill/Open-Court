@@ -26,11 +26,12 @@ export class Rotation {
   // A coach gives tired men less to do tonight, and the fresh ones make it up. rest: how much this one believes in it, 1 being usual
   spare(min, rest = 1) { return even(Object.fromEntries(Object.entries(min).map(([id, m]) => [id, m * (1 - ease(this.L.people.get(id)) * rest)]))); }
   auto(t, playoffs) {
-    const men = this.fit(t), value = p => p.ovr + (p.mor - 60) * .012, five = bestFive(men, value), by = id => men.find(p => p.id === id), first = five.slice().sort((a, b) => value(by(b)) - value(by(a))), table = playoffs ? PLAYOFF : MINUTES, min = {}, bench = []; let rest = men.filter(p => !five.includes(p.id));
+    const { career } = this.L, men = this.fit(t), value = p => p.ovr + (p.mor - 60) * .012 + career.lift(p), me = men.find(p => career.is(p)), five = bestFive(men, value), by = id => men.find(p => p.id === id), first = five.slice().sort((a, b) => value(by(b)) - value(by(a))), table = playoffs ? PLAYOFF : MINUTES, min = {}, bench = []; let rest = men.filter(p => !five.includes(p.id));
     // the bench: the best men, but not three in a row for the same place
     while (rest.length) { const same = p => bench.slice(0, 5).filter(id => Math.abs(by(id).pos - p.pos) < 1).length, v = p => value(p) - same(p) * (bench.length < 5 ? 1.6 : 0), p = rest.reduce((a, b) => v(b) > v(a) ? b : a); bench.push(p.id); rest = rest.filter(q => q !== p); }
+    if (me && bench.indexOf(me.id) > 6) { bench.splice(bench.indexOf(me.id), 1); bench.splice(6, 0, me.id); } // the man of the user's career is always in uniform
     [...first, ...bench].forEach((id, i) => { min[id] = table[i] ?? 0; }); // a star plays more than the table says, a weak starter less
-    const avg = first.reduce((a, id) => a + value(by(id)), 0) / 5; for (const id of first) min[id] = clamp(min[id] + (value(by(id)) - avg) * (playoffs ? .35 : .27), 18, playoffs ? 41 : 38); return { five, bench, min: even(min) };
+    const avg = first.reduce((a, id) => a + value(by(id)), 0) / 5; for (const id of first) min[id] = clamp(min[id] + (value(by(id)) - avg) * (playoffs ? .35 : .27), 18, playoffs ? 41 : 38); if (me) min[me.id] = Math.max(min[me.id], career.least(playoffs)); return { five, bench, min: even(min) };
   }
   // the user's own plan, with the injured and the departed taken out and their minutes shared around
   repair(t, plan) {
