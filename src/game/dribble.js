@@ -7,7 +7,7 @@ import { HANDLES } from '../animation/handles.js';
 // release, floor and catch within one bounce; hand pitch (fingers up is positive) and how far the ball sits off the palm and along the fingers
 const PHR = .27, PHF = .44, PHC = .66, PITCH = [[0, .22, .142, .10], [.12, .02, .142, .105], [.21, -.38, .132, .125], [.27, -.80, .105, .16], [.36, -1.02, .10, .16], [.52, -.42, .115, .145], [.66, .02, .125, .13], [.78, .25, .142, .105], [1, .22, .142, .10]];
 // how far from his shoulder the middle of the ball can be with a hand still on it, for a man of scale 1 with ordinary arms
-const REACH = .74;
+const REACH = .74, NEAR = .29; // and how near his wrist comes to the shoulder as a drawn move begins
 // the drawn move he is in the middle of, if he is in one
 export const drawn = p => { const q = p.cr || p.hs; return q && HANDLES[q.k] ? q : null; };
 const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -53,14 +53,14 @@ export class Dribble {
   // ball will come up before it does, or stays out in front of him. In the game the ball is on that path; if his arm is too short for it, the way he stands just then, it is only drawn nearer to
   // him (lead() in flight.js), or how he holds his shoulders would change the game.
   handle(p, v, here, at) {
-    const G = this.G, q = drawn(p), H = HANDLES[q.k], D = p.dw, S = p.s, t = q.t, lead = clamp(v * .03, 0, .12), T = H.touch, g = q.a, end = T[T.length - 1], last = end[end.length - 1][0], hand = n => n ? -g : g; if (!q.s) q.s = here;
+    const G = this.G, q = drawn(p), H = HANDLES[q.k], D = p.dw, S = p.s, t = q.t, lead = clamp(v * .03, 0, .12), T = H.touch, g = q.a, end = T[T.length - 1], last = end[end.length - 1][0], hand = n => n ? -g : g; if (!q.s) { q.s = here; q.from = D.w ? { i: D.i, w: D.w, f: D.f, n: D.n } : null; }
     const place = (K, t) => [g * curve(K, t, 1) * S, curve(K, t, 2) * S, (curve(K, t, 3) + lead) * S], grip = (K, t, n) => {
       const sh = this.shoulder(p, hand(n)), P = place(K, t), far = Math.hypot(...P.map((x, m) => x - sh[m])), B = far > REACH * S * p.rig.armL ? P.map((x, m) => sh[m] + (x - sh[m]) * REACH * S * p.rig.armL / far) : P, N = unit([g * curve(K, t, 4), curve(K, t, 5), curve(K, t, 6)]), a = unit(B.map((x, m) => x - sh[m])), f = [a[0], a[1], a[2] + .55], d = f[0] * N[0] + f[1] * N[1] + f[2] * N[2], F = unit(f.map((x, m) => x - N[m] * d)); return { i: hand(n) > 0 ? 0 : 1, B, P, f: F, n: N, w: B.map((x, m) => x - N[m] * .13 - F[m] * .11) };
     };
     let k = 0; while (k < T.length - 1 && t >= T[k + 1][1][0]) k++; const [n, ...K] = T[k], off = K[K.length - 1][0], next = T[k + 1], fly = next && t > off; let h = grip(K, Math.min(t, off), n), B = h.B, P = h.P, down = 9; D.touch = !fly;
     if (fly) { const [m, ...J] = next, on = J[0][0]; down = mix(off, on, H.floor[k]); const to = grip(J, on, m); B = this.flight(B, to.B, t, off, down, on, 1); P = this.flight(P, to.P, t, off, down, on, 1); if (t > down) h = grip(J, on, m); else { const z = .10 * S * sm(0, .09, t - off), B0 = grip(K, off, n).B, way = unit(this.flight(B0, grip(J, on, m).B, off + .02, off, down, on, 1).map((x, m) => x - B0[m])); h.w = h.w.map((x, m) => x + way[m] * z); } /* it goes on after the ball */ if ((q.pt ?? 0) < down && t >= down) G.emit('bounce', { v: 4, x: p.x, z: p.z }); if (n !== m) D.o = t > down ? { ...grip(K, off, n), k: 1 - sm(down, on, t) } : { ...grip(J, on, m), k: sm(off - .04, down, t) }; }
     else if (next && next[0] !== n) { const J = next.slice(1), on = J[0][0], e = sm(off - .14, off + .06, t); D.o = { ...grip(J, on, next[0]), k: e }; }
-    const e = k ? 0 : 1 - sm(0, K[0][0], t); if (e > 0) { [B, P] = [B, P].map(b => b.map((x, m) => mix(x, q.s[m], e))); if (e > .4) D.touch = false; } // from where the ball was
+    const e = k ? 0 : 1 - sm(0, K[0][0], t); if (e > 0) { [B, P] = [B, P].map(b => b.map((x, m) => mix(x, q.s[m], e))); if (e > .4) D.touch = false; const o = q.from; if (o && o.i === h.i) { const to = (x, y) => x.map((a, m) => mix(a, y[m], e)); const w = to(h.w, o.w), sh = this.shoulder(p, hand(n)), k = Math.max(1, NEAR * S * p.rig.armL / Math.hypot(...w.map((x, m) => x - sh[m]))); h = { ...h, w: w.map((x, m) => sh[m] + (x - sh[m]) * k), f: to(h.f, o.f), n: to(h.n, o.n) }; } } // from where the ball was, and his hand, with his elbow not folded up all the way
     if (t >= last && t > (q.pt ?? 0) && p.sd !== q.b) p.sd = q.b; q.pt = t; p.A.ds = 1; Object.assign(D, { i: h.i, w: h.w, f: h.f, n: h.n });
     if (t > last) { const u = clamp((t - last) / (q.d - last), 0, 1), w = sm(.1, 1, u), [a, b] = H.phase || [PHC, .80], ph = mix(a, b, u), o = this.hand(p, p.drp = ph % 1, v, {}), to = (x, y) => x.map((a, m) => mix(a, y[m], w)); B = to(B, o.b); P = to(P, o.b); D.w = to(D.w, o.w); D.f = to(D.f, o.f); D.n = to(D.n, o.n); } else p.drp = (H.phase || [PHC])[0]; at(P[0], P[1], P[2]); G.flight.lead(p, B.map((x, m) => x - P[m]));
   }

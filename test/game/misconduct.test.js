@@ -48,6 +48,8 @@ describe('what earns one', () => {
 });
 
 test('a game with a temper on it still ends, and the box score adds up', () => {
-  const G = game({ seed: 12, len: 60, dq: 6 }), M = G.misconduct; M.argue = function (e) { if (this.G.phase === 'dead' && !this.gripe) this.gripe = { e, key: e.key, at: this.G.t + .5 }; }; M.grade = () => 1; let n = 0;
-  until(G, () => G.over, 1200, () => { n += events(G, 'technical').length + events(G, 'flagrant').length; G.ev.length = 0; }); assert.ok(n > 0); const sum = [0, 0]; for (const l of Object.values(G.bench.box)) sum[G.bench.pool[0].includes(l.pl) ? 0 : 1] += l.pts; assert.deepEqual(sum, G.score);
+  let n = 0; for (const seed of [12, 13, 14]) { // a game this short may have no foul in it at all
+    const G = game({ seed, len: 60, dq: 6 }), M = G.misconduct; M.argue = function (e) { if (this.G.phase === 'dead' && !this.gripe) this.gripe = { e, key: e.key, at: this.G.t + .5 }; }; M.grade = () => 1;
+    until(G, () => G.over, 1200, () => { n += events(G, 'technical').length + events(G, 'flagrant').length; G.ev.length = 0; }); const sum = [0, 0]; for (const l of Object.values(G.bench.box)) sum[G.bench.pool[0].includes(l.pl) ? 0 : 1] += l.pts; assert.deepEqual(sum, G.score);
+  } assert.ok(n > 0);
 });
