@@ -78,4 +78,4 @@ export class Post {
 // how far out the wrist is in arm's lengths, and how far in front of him in metres]
 const SWEEP = [[0, -62, .55, .34], [.20, -62, .56, .32], [.36, -28, .76, .18], [.50, 34, .93, .07], [.636, 82, 1, .01], [.78, 116, .98, 0], [1.0, 106, .84, .08], [1.3, 70, .6, .2]];
 export const sweep = curve => t => [curve(SWEEP, t, 1) * Math.PI / 180, curve(SWEEP, t, 2), curve(SWEEP, t, 3)];
-export const guardArm = t => sm(.24, .42, t); // the other arm leaves the ball and keeps his man off
+export const guardArm = t => sm(-.10, .06, t); // the other arm leaves the ball, which goes out to where that arm could only follow it through him, and keeps his man off

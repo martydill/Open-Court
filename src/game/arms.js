@@ -110,7 +110,7 @@ export class Arms {
   // --------------------------------------------------------------- shared
   // one arm to a place measured from the middle of his shoulders. Without a palm it hangs open, facing in and down
   arm(f, i, [l, u, w], pole, k, rate, palm = [-.35, -.80, .45]) { const { p, W, dv, H, F } = f, g = sign(i), S = p.s, m = this.G.throws.mid(p), n = unit(dv(g * palm[0], palm[1], palm[2])), q = this.within(p, i, W(m[0] + g * l * S, m[1] + u * S, m[2] + w * S)); H[i] = { p: q, f: this.along(p, i, q, n), n, w: k, pole, rate, soft: rate }; F[i] = .6; }
-  joint(p, i) { return p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]); }
+  joint(p, i) { return p.rig.shoulder(i); }
   // the fingers go on the way the arm goes
   along(p, i, q, n) { const s = this.joint(p, i), d = q.map((v, j) => v - s[j]); return flat(Math.hypot(...d) > .05 ? unit(d) : [0, 1, 0], n); }
   // no farther from his shoulder than his arm goes

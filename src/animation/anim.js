@@ -2,7 +2,18 @@
 // Plain maths only, so the same code runs in the browser and in the headless test games.
 import { clamp, sm, wrap } from '../math.js';
 import { FOLD, KNEE, square, strain, wristed } from './joints.js';
+import { around, crowd, joint, sunk } from './trunk.js';
 const D2R = Math.PI / 180, SPLAY = .17; // how far the model's shoes turn out by themselves, in radians
+const PROTRACT = .5; // how far a shoulder comes forward, in radians about the breastbone
+const JUMP = .4, CUT = 1.6, FLING = 11; // a drawn path that moves this far aside in one frame, in metres, is another path, and he has to get there, but further than CUT he has been put somewhere else; how fast he sends a hand anywhere, in metres a second
+const SWING = 22; // how fast an elbow gets out of the way, in radians a second
+const FOREARMS = .055; // how close the middles of two crossed forearms come, in metres
+const sub = (a, b) => a.map((v, k) => v - b[k]);
+const SHINS = [.080, .095]; // how close the middle of one shin comes to the other, and to the other knee and the thigh above it, in metres
+// from the nearest place on the line c-d to the nearest on a-b, and that place
+function nearest(a, b, c, d) {
+  const u = b.map((v, i) => v - a[i]), v = d.map((x, i) => x - c[i]), w = a.map((x, i) => x - c[i]), A = dt3(u, u), B = dt3(u, v), D = dt3(v, v), E = dt3(u, w), F = dt3(v, w), den = A * D - B * B; let s = den > 1e-9 ? clamp((B * F - D * E) / den, 0, 1) : 0; const t = clamp((B * s + F) / D, 0, 1); s = clamp((B * t - E) / A, 0, 1); const p = a.map((x, i) => x + u[i] * s); return [p.map((x, i) => x - c[i] - v[i] * t), p];
+}
 export const RIM_GRIP = [.030, .100]; // where a bar lies in a hand that hangs from it
 const ROUND = .018, RING = .2376; // from the middle of the rim's steel to the middle of a finger on it, and the radius of the ring, in metres
 export function unpack(b64, shape) { const T = { int16: Int16Array, uint16: Uint16Array, uint8: Uint8Array, int8: Int8Array, float32: Float32Array }, s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new T[shape[0]](a.buffer); }
@@ -125,8 +136,8 @@ export class Rig {
     // leg shape and whole-body swing for dunks
     if (s.legs && this.aw > .01) this.bendLegs(s.legs, this.aw); if (s.tilt) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, s.tilt, tm); for (let i = 0; i < L.n; i++) mm(tm, 0, G, i * 9, G, i * 9); }
     if (s.lie) this.tip(s.lie, s.yaw); if (s.look) this.gaze(s, dt); this.bowHead(s, dt);
-    acc.r[1] = this.lift(acc.r[1]) + lift / this.s; this.fk(acc.r, s); if (s.lie) this.settle(s.lie); else { this.brace(s, dt); this.plant(s, dt, lift); } this.hinge();
-    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16)))); if (h && !h.soft && this.hsm) this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) q[i] = l; else { const k = 1 - Math.exp(-dt * h.soft); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } this.handover(i, h, s, dt); if (this.ik[i] > .02 && this.hk && this.hk[i]) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); this.limit(i); }
+    acc.r[1] = this.lift(acc.r[1]) + lift / this.s; this.fk(acc.r, s); if (s.lie) this.settle(s.lie); else { this.brace(s, dt); this.plant(s, dt, lift); this.part(); } this.hinge();
+    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += this.pace(i, h, (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16))))); if (h && !h.soft && this.hsm) this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) q[i] = l; else { const k = 1 - Math.exp(-dt * h.soft); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } this.handover(i, h, s, dt); if (this.ik[i] > .02 && this.hk && this.hk[i]) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); this.clear(i, h); this.limit(i); } this.cross(s.hands);
     return this;
   }
   // A man turns with some weight, at the rate s.loose, unless a move or a dribble says exactly where he is: he may be told to look one way in one frame and another in the next, and his body doesn't shake for it.
@@ -155,9 +166,9 @@ export class Rig {
   // the difference melts away. All in his own frame, so that running and turning don't count as leaps, and a hand that is let go stays with him and not with the place he has left. h.exact: the way there has been drawn, and he keeps to it. Nor with a low h.soft, which has eased it already. fresh: it has just leapt, and there is no telling yet how fast it goes
   handover(i, h, s, dt) {
     const T = this.hk || (this.hk = [null, null]), all = this.ho || (this.ho = [null, null]), c = Math.cos(s.yaw), n = Math.sin(s.yaw), to = v => [c * v[0] - n * v[2], v[1], n * v[0] + c * v[2]], back = v => [c * v[0] + n * v[2], v[1], -n * v[0] + c * v[2]], place = v => { const w = back(v); return [w[0] + s.x, w[1], w[2] + s.z]; };
-    let o = all[i]; if (!h) { if (T[i] && o) T[i] = { ...T[i], p: place(o.p), f: back(o.f), n: back(o.n) }; return; } const at = to([h.p[0] - s.x, h.p[1], h.p[2] - s.z]), f = to(h.f), m = to(h.n); if (!o || this.ik[i] < .05 || !(dt > 0)) { all[i] = { at, v: [0, 0, 0], p: at, f, n: m, t: 9, fresh: true, d: null }; T[i] = h; return; }
-    const v = at.map((x, k) => (x - o.at[k]) / dt), leap = !h.exact && !(h.soft < 30) && Math.hypot(...v.map((x, k) => (x - (o.fresh ? 0 : o.v[k])) * dt)) > (o.fresh ? .15 : h.on ? .12 : .08) * this.s; let { d, t } = o; t += dt; if (leap) { t = dt; d = [at.map((x, k) => o.p[k] - x), f.map((x, k) => o.f[k] - x), m.map((x, k) => o.n[k] - x)]; }
-    if (h.exact) d = null; const k = d ? melt(h.on ? 24 : clamp(h.rate || 16, 9, 22), t) : 0, by = (x, j) => k > .004 ? x.map((y, l) => y + d[j][l] * k) : x, q = { at, v, p: by(at, 0), f: by(f, 1), n: by(m, 2), t, d: k > .004 ? d : null, fresh: leap }; all[i] = q; T[i] = k > .004 ? { ...h, p: place(q.p), f: back(q.f), n: back(q.n) } : h;
+    let o = all[i]; if (!h) { if (T[i] && o) T[i] = { ...T[i], p: place(o.p), f: back(o.f), n: back(o.n) }; return; } const at = to([h.p[0] - s.x, h.p[1], h.p[2] - s.z]), f = to(h.f), m = to(h.n); if (!o || this.ik[i] < .05 || !(dt > 0)) { all[i] = { at, v: [0, 0, 0], p: at, f, n: m, t: 9, fresh: true, d: null, exact: h.exact }; T[i] = h; return; }
+    const v = at.map((x, k) => (x - o.at[k]) / dt), off = Math.hypot(...v.map((x, k) => (x - (o.fresh ? 0 : o.v[k])) * dt)) / this.s, leap = !(h.exact && !h.join) && !(h.soft < 30) && off > (h.exact ? o.exact ? JUMP : .2 : o.fresh ? .15 : h.on ? .12 : .08) && off < CUT; let { d, t } = o; t += dt; if (leap) { t = h.exact ? Math.max(dt, .045) : dt; /* with no time to lose, he is on his way already */ d = [at.map((x, k) => o.p[k] - x), f.map((x, k) => o.f[k] - x), m.map((x, k) => o.n[k] - x)]; }
+    if (h.exact && !o.leapt && !leap) d = null; const k = d ? melt(h.on ? 24 : clamp(h.rate || 16, 9, 22), t) : 0, by = (x, j) => k > .004 ? x.map((y, l) => y + d[j][l] * k) : x, q = { at, v, p: by(at, 0), f: by(f, 1), n: by(m, 2), t, d: k > .004 ? d : null, fresh: leap, leapt: k > .004 && (leap || o.leapt), exact: h.exact }; all[i] = q; T[i] = k > .004 ? { ...h, p: place(q.p), f: back(q.f), n: back(q.n) } : h;
   }
   // Thigh and knee added to the pose, the same for both legs or, with four numbers, his left and then his right; a fifth drops the toes of both, and a sixth, 0 to 1, first turns each leg at the hip until its knee points the way he faces, or a bent one would kick out sideways. A leg swings and bends about its own
   // hinge, whichever way the clip has turned his hips: about any other line the shin folds out sideways.
@@ -180,6 +191,54 @@ export class Rig {
     const C = this.L.C, G = this.G, P = this.P, u = this.lu0 || (this.lu0 = V()), v = this.lw0 || (this.lw0 = V()), x = this.t0 || (this.t0 = V()), h = this.t1 || (this.t1 = V()), m = this.tm; for (const q of ['L ', 'R ']) {
       const a = C[q + 'Thigh'], b = C[q + 'Calf'] * 3, c = C[q + 'Foot'] * 3; for (let k = 0; k < 3; k++) { u[k] = P[b + k] - P[a * 3 + k]; v[k] = P[c + k] - P[b + k]; x[k] = G[a * 9 + k * 3]; } nz(u); nz(v); cr(u, v, h); const bend = Math.hypot(h[0], h[1], h[2]); if (bend < .1) continue; nz(h);
       const an = Math.atan2(dt3(cr(x, h, v), u), dt3(x, h)), t = clamp(an, -.7, .7) * sm(.1, .4, bend) * (1 - sm(1.3, 2, Math.abs(an))); if (Math.abs(t) > .002) { axm(u, t, m); mm(m, 0, G, a * 9, G, a * 9); } } }
+  // One leg passes the other and not through it. The clips swing them past each other so close that thicker ones than the captured man's would meet. The foot that is higher gives way, out from the hip, so that the one he stands on stays where it is
+  part() {
+    const { C } = this.L, P = this.P, G = this.G, S = this.s, at = n => { const i = C[n] * 3; return [P[i], P[i + 1], P[i + 2]]; }, [a, b] = P[C['L Foot'] * 3 + 1] > P[C['R Foot'] * 3 + 1] ? ['L ', 'R '] : ['R ', 'L '], m = M3(), v = V(), o = V();
+    for (let n = 0; n < 3; n++) {
+      const [H, K, F] = ['Thigh', 'Calf', 'Foot'].map(k => at(a + k)), [h, k, f] = ['Thigh', 'Calf', 'Foot'].map(k => at(b + k)), low = (x, y, t) => x.map((q, j) => q + (y[j] - q) * t); let most = 0, way = null, arm = 1;
+      for (const [p, q, r, t, room] of [[K, F, k, f, SHINS[0]], [K, F, low(h, k, .4), k, SHINS[1]], [low(H, K, .4), K, k, f, SHINS[1]]]) { const [d, x] = nearest(p, q, r, t), l = Math.hypot(...d), over = room * S - l; if (over > most) { const g = a === 'L ' ? 1 : -1; most = over; way = l > .004 ? d.map(e => e / l) : [Math.cos(this.yaw) * g, 0, -Math.sin(this.yaw) * g]; /* one right in the other: out to his own side */ arm = Math.max(.2, Math.hypot(...x.map((e, j) => e - H[j]))); } }
+      if (!way || most < .002) return; const leg = [0, 1, 2].map(j => F[j] - H[j]), ax = nz(cr(leg, way, [0, 0, 0])); axm(ax, Math.min(.2, most / arm), m); for (const j of ['Thigh', 'Calf', 'Foot', 'Toe0']) mm(m, 0, G, C[a + j] * 9, G, C[a + j] * 9);
+      for (const j of ['Calf', 'Foot', 'Toe0']) { const i = C[a + j] * 3; for (let e = 0; e < 3; e++) v[e] = P[i + e] - H[e]; mv(m, 0, v, o); for (let e = 0; e < 3; e++) P[i + e] = H[e] + o[e]; }
+    }
+  }
+  // An arm goes round his trunk and not through it, whatever sent it there: see trunk.js
+  clear(i, h) {
+    const L = this.L, A = L.arm[i], P = this.P, S = this.s, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]]; (this.sj || (this.sj = [null, null]))[i] = at(A.U); this.yield(i, at(A.U), at(A.F)); const U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = Math.hypot(...sub(F, U)), l2 = Math.hypot(...sub(W, F)), hd = nz(mv(this.G, A.Ha * 9, A.hd, V())), firm = !!(h && h.on) && this.ik[i] > .5;
+    const to = around(this, U, F, W, Array.from(hd, v => v * .09 * S), l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD)), firm, i ? -1 : 1); this.swivel(i, U, F, W, to, l1, l2, !firm);
+  }
+  // The way round he finds can change from one frame to the next, but his elbow can't: it turns about the line from shoulder to hand no faster than SWING away from where the pose has it, and back again in the same way. to: [elbow, wrist] as they should be, or nothing if the pose will do
+  swivel(i, U, F, W, to, l1, l2, loose) {
+    const T = this.swv || (this.swv = [null, null]), was = T[i]; if (!to && !was) { T[i] = 0; return; } const w = to ? [...to[1]] : [...W], f = [...F]; joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD)));
+    const d = nz(sub(w, U)), e = sub(f, U), k = dt3(e, d), a = e.map((v, j) => v - d[j] * k), b = cr(d, a, [0, 0, 0]), g = to && sub(to[0], U), want = g ? Math.atan2(dt3(g, b), dt3(g, a)) : 0, most = SWING * this.dt, now = was == null ? want : was + clamp(wrap(want - was), -most, most); T[i] = Math.abs(now) < .002 ? 0 : wrap(now);
+    this.move(i, U, F, W, U.map((v, j) => v + d[j] * k + a[j] * Math.cos(now) + b[j] * Math.sin(now)), w, loose);
+  }
+  // Reaching across himself, his shoulder comes forward with the arm, as far as a shoulder blade slides round the ribs: with it held back, his upper arm would have to go through his chest. The hand stays where it is, and the elbow comes along
+  yield(i, U, F) {
+    const { L: { C, arm }, G, P } = this, was = this.yl || (this.yl = [0, 0]), deep = sunk(this, U, F), to = clamp(deep * 9, 0, PROTRACT); was[i] += (to - was[i]) * (1 - Math.exp(-this.dt * 30)); if (was[i] < .004) return;
+    const o = C.Spine2 * 9, c = C[(i ? 'R' : 'L') + ' Clavicle'], m = axm([G[o + 1], G[o + 4], G[o + 7]], i ? was[i] : -was[i], M3()), v = U.map((x, j) => x - P[c * 3 + j]), q = mv(m, 0, v, V()), A = arm[i], W = [0, 1, 2].map(j => P[A.Ha * 3 + j]), f = F.map((x, j) => x + q[j] - v[j]), u = U.map((x, j) => x + q[j] - v[j]), l1 = Math.hypot(...sub(F, U)), l2 = Math.hypot(...sub(W, F)), w = [...W];
+    mm(m, 0, G, c * 9, G, c * 9); for (let j = 0; j < 3; j++) P[A.U * 3 + j] = u[j]; joint(u, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, false, u);
+  }
+  // A hand that is wanted far from where it is gets there no faster than an arm can swing. more: how much further towards it the pose would go in this frame
+  pace(i, h, more) {
+    if (!h || more <= 0) return more; const c = this.L.arm[i].Ha * 3, P = this.P, l = Math.hypot(h.p[0] - P[c], h.p[1] - P[c + 1], h.p[2] - P[c + 2]); return Math.min(more, FLING * this.dt * this.s / Math.max(l, .01));
+  }
+  // The ball he holds has been moved by d since his hands were put on it: they go with it, and back onto it if something had pushed them off, as far as that makes room for them
+  along(d) {
+    for (const i of [0, 1]) { const h = this.hk && this.hk[i]; if (!h || !h.on || this.ik[i] < .5) continue; const A = this.L.arm[i], P = this.P, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = Math.hypot(...sub(F, U)), l2 = Math.hypot(...sub(W, F)), off = W.map((v, j) => h.p[j] - v), k = Math.min(1, .6 * Math.hypot(...d) / (Math.hypot(...off) || 1)), m = off.map((v, j) => d[j] + v * k), f = F.map((v, j) => v + m[j] / 2), w = W.map((v, j) => v + m[j]); joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, false); this.limit(i); }
+  }
+  // Two forearms that cross lie one on the other. The outer one gives way, unless there is something in that hand
+  cross(hands) {
+    const { arm } = this.L, P = this.P, S = this.s, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], a = arm.slice(0, 2).map(A => [at(A.U), at(A.F), at(A.Ha)]); if (Math.hypot(...sub(a[0][2], a[1][1])) > .5 * S || Math.hypot(...sub(a[1][2], a[0][1])) > .5 * S) return;
+    const [d, x] = nearest(a[0][1], a[0][2], a[1][1], a[1][2]), l = Math.hypot(...d), over = FOREARMS * S - l; if (over < .001) return; const o = this.L.C.Spine2 * 9, ahead = [this.G[o + 2], this.G[o + 5], this.G[o + 8]], g = dt3(d, ahead), i = g >= 0 ? 0 : 1; if (hands && hands[i] && hands[i].on) return;
+    const [U, F, W] = a[i], k = sm(.004, .02, l), out = nz(ahead.map((v, j) => v * (1 - k) + d[j] / (l || 1) * (i ? -1 : 1) * k)), t = Math.hypot(...sub(i ? x.map((v, j) => v - d[j]) : x, F)) / Math.hypot(...sub(W, F)), l1 = Math.hypot(...sub(F, U)), l2 = Math.hypot(...sub(W, F)), n = (1 - t) ** 2 + t * t, f = F.map((v, j) => v + out[j] * over * (1 - t) / n), w = W.map((v, j) => v + out[j] * over * t / n);
+    joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, true); this.limit(i);
+  }
+  // his elbow and wrist from F and W to f and w. Both bones turn with their hinge, and so does the hand, if loose
+  move(i, U, F, W, f, w, loose, u = U) {
+    const A = this.L.arm[i], P = this.P, G = this.G, u0 = nz(sub(F, U)), v0 = nz(sub(W, F)), u1 = nz(sub(f, u)), v1 = nz(sub(w, f)), m = M3(), was = cr(u0, v0, [0, 0, 0]), now = cr(u1, v1, [0, 0, 0]), k = sm(.05, .25, Math.min(Math.hypot(...was), Math.hypot(...now))); nz(was); nz(now);
+    const turn = (a0, a1, ...bones) => { const bare = Array.from(mv(between(a0, a1, M3()), 0, was, V())), n = nz(bare.map((v, j) => v * (1 - k) + now[j] * k)), X = fr(Float32Array.from(a1), n, M3()), Y = mT(fr(Float32Array.from(a0), was, M3()), 0, M3()); mm(X, 0, Y, 0, m, 0); for (const b of bones) mm(m, 0, G, b * 9, G, b * 9); }; turn(u0, u1, A.U); turn(v0, v1, A.F, ...(loose ? [A.Ha] : []));
+    for (let j = 0; j < 3; j++) { P[A.F * 3 + j] = f[j]; P[A.Ha * 3 + j] = w[j]; }
+  }
   // The last word on an arm, whatever put it there: no elbow shut flat, and no hand turned past what the wrist allows.
   limit(i) {
     const A = this.L.arm[i], P = this.P, G = this.G, a = A.U * 3, b = A.F * 3, c = A.Ha * 3, g = i ? -1 : 1, u = [0, 1, 2].map(k => P[b + k] - P[a + k]), f = [0, 1, 2].map(k => P[c + k] - P[b + k]), l = Math.hypot(...f), x = cr(u, f, [0, 0, 0]), an = Math.atan2(Math.hypot(...x), dt3(u, f));
@@ -271,7 +330,7 @@ export class Rig {
     this.slid = null; for (let n = on ? 4 : 1; n--;) {
       for (let k = 0; k < 3; k++) { t[k] = P[c + k] * (1 - w) + at[k] * w; d[k] = t[k] - P[a + k]; } const el = this.round(i, h, at, w, d); let D = Math.hypot(d[0], d[1], d[2]); const D2 = clamp(D, near, (l1 + l2) * .988); if (D < near) { d[0] += sy * (near - D); d[2] += cy * (near - D); D = Math.hypot(d[0], d[1], d[2]) || 1; } /* a place too close to his own shoulder: out in front of him, whichever side of it that is */ d[0] /= D; d[1] /= D; d[2] /= D;
       const po = h.pole || [.42, -.45, -.25]; p[0] = cy * po[0] * sg + sy * po[2]; p[1] = po[1]; p[2] = -sy * po[0] * sg + cy * po[2]; for (let k = 0; k < 3; k++) p[k] = p[k] * w + (el ? el[k] : (P[b + k] - P[a + k]) * 2) * (1 - w); const pd = dt3(p, d); for (let k = 0; k < 3; k++) p[k] -= d[k] * pd; nz(p);
-      const ca = clamp((l1 * l1 + D2 * D2 - l2 * l2) / (2 * l1 * D2), -1, 1), sa = Math.sqrt(1 - ca * ca); this.ease(p, d, l1 * ca, l1 * sa, D2, w, Q[0], sg); this.steady(i, p, d, el, !n);
+      const ca = clamp((l1 * l1 + D2 * D2 - l2 * l2) / (2 * l1 * D2), -1, 1), sa = Math.sqrt(1 - ca * ca); this.ease(p, d, l1 * ca, l1 * sa, D2, w, Q[0], sg, [P[a], P[a + 1], P[a + 2]]); this.steady(i, p, d, el, !n);
       for (let k = 0; k < 3; k++) { e[k] = P[a + k] + d[k] * l1 * ca + p[k] * l1 * sa; t[k] = P[a + k] + d[k] * D2; u[k] = e[k] - P[a + k]; f[k] = t[k] - e[k]; } nz(u); nz(f); cr(p, d, hg); nz(hg); fr(f, hg, m); mm(m, 0, A.Rf, 0, m2, 0);
       if (n) { Q = wristed(f, mv(m2, 0, A.pn, V()), F, N, sg); const was = at; at = this.slide(i, h, hold, hold.map((v, k) => v - Q[1][k] * on[0] - Q[0][k] * on[1])); if (n > 1 && Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]) < .002) n = 1; } }
     this.sl[i] = this.slid; for (let k = 0; k < 9; k++) G[A.F * 9 + k] = m2[k]; fr(u, hg, m); mm(m, 0, A.Ru, 0, G, A.U * 9); this.hand(i, hd, pn); for (let k = 0; k < 3; k++) { P[b + k] = e[k]; P[c + k] = t[k]; } }
@@ -281,9 +340,9 @@ export class Rig {
     let o = to; if (l > most && !h.exact) { o = was.map((v, k) => v + d[k] * most / l); const m = R / (Math.hypot(...o) || 1); o = o.map(v => v * m); } this.slid = [c * o[0] - n * o[2], o[1], n * o[0] + c * o[2]]; return o.map((v, k) => hold[k] + v);
   }
   // Turn the elbow about the line from shoulder to hand, from where it is wanted (p) to where it doesn't strain him. la, lp: the elbow's place along that
-  // line and out from it, D the line's length, f where the fingers should point.
-  ease(p, d, la, lp, D, w, f, g) {
-    const G = this.G, o = this.L.C.Spine2 * 9, ax = [0, 1, 2].map(k => [G[o + k], G[o + 3 + k], G[o + 6 + k]]), q = Array.from(p), r = cr(d, q, [0, 0, 0]), u = [0, 0, 0], v = [0, 0, 0], cost = t => { const c = Math.cos(t), s = Math.sin(t); for (let k = 0; k < 3; k++) { const out = (q[k] * c + r[k] * s) * lp; u[k] = d[k] * la + out; v[k] = d[k] * (D - la) - out; } nz(u); nz(v); const bent = Math.max(0, Math.acos(clamp(dt3(v, f), -1, 1)) - 1.0); return w * (strain(ax[0], ax[1], ax[2], u, v, g) + 2 * bent * bent) + .5 * t * t; };
+  // line and out from it, D the line's length, f where the fingers should point, and U his shoulder. Nor should it be inside him.
+  ease(p, d, la, lp, D, w, f, g, U) {
+    const G = this.G, o = this.L.C.Spine2 * 9, ax = [0, 1, 2].map(k => [G[o + k], G[o + 3 + k], G[o + 6 + k]]), q = Array.from(p), r = cr(d, q, [0, 0, 0]), u = [0, 0, 0], v = [0, 0, 0], H0 = [0, 1, 2].map(k => U[k] + d[k] * D), cost = t => { const c = Math.cos(t), s = Math.sin(t); for (let k = 0; k < 3; k++) { const out = (q[k] * c + r[k] * s) * lp; u[k] = d[k] * la + out; v[k] = d[k] * (D - la) - out; } const near = crowd(this, U, [0, 1, 2].map(k => U[k] + u[k]), H0); nz(u); nz(v); const bent = Math.max(0, Math.acos(clamp(dt3(v, f), -1, 1)) - 1.0); return w * (strain(ax[0], ax[1], ax[2], u, v, g) + near + 2 * bent * bent) + .5 * t * t; };
     const H = .16; let best = 0, low = cost(0); if (low < .004) return; for (let j = 1; j < 14; j++) for (const t of [j * H, -j * H]) { const c = cost(t); if (c < low) { low = c; best = t; } } const x = cost(best - H), y = cost(best + H), k = x + y - 2 * low; if (k > 1e-6) best += clamp((x - y) / (2 * k), -.5, .5) * H;
     for (let k = 0; k < 3; k++) p[k] = q[k] * Math.cos(best) + r[k] * Math.sin(best); }
   // the elbow turns about the line from shoulder to hand at a human speed: never flips from one side to the other. p: where it should point
@@ -308,5 +367,7 @@ export class Rig {
     L.bones.forEach((b, i) => { let m = G, o = 0, px, py, pz; const C = L.C; if (b.k === 0) { o = b.c * 9; px = P[b.c * 3]; py = P[b.c * 3 + 1]; pz = P[b.c * 3 + 2]; } else if (b.k === 1) { const f = b.s * 15 + b.f; m = F; o = f * 9; px = FP[f * 3]; py = FP[f * 3 + 1]; pz = FP[f * 3 + 2]; } else if (b.k === 2) { const A = L.arm[b.s]; axm(A.f, tw[b.s] * b.r, X); mm(G, A.F * 9, X, 0, Y, 0); m = Y; px = P[A.F * 3]; py = P[A.F * 3 + 1]; pz = P[A.F * 3 + 2]; } else if (b.k === 3) { const A = L.arm[b.s], lim = 1.2217, d = lim * Math.tanh(ar[b.s] * .88 / lim); axm(A.u, ar[b.s] - d * b.r, X); mm(this.sw[b.s], 0, X, 0, Y, 0); m = Y; px = P[A.U * 3]; py = P[A.U * 3 + 1]; pz = P[A.U * 3 + 2]; } else { o = C.Head * 9; const h = L.H.Head; v[0] = (b.H[0] - h[0]) * S; v[1] = (b.H[1] - h[1]) * S; v[2] = (b.H[2] - h[2]) * S; v[0] *= this.hd; v[1] *= this.hd; v[2] *= this.hd; mv(G, o, v, v); if (b.eye) { axm([0, 1, 0], this.eye[0], X); axm([1, 0, 0], -this.eye[1], Z); mm(X, 0, Z, 0, X, 0); mm(G, o, X, 0, Y, 0); m = Y; o = 0; const k = 1 - .07 * (this.eye[2] || 0); for (let j = 0; j < 9; j++) Y[j] *= k; } // the eyeball sits back a touch under a closed lid
       px = P[C.Head * 3] + v[0]; py = P[C.Head * 3 + 1] + v[1]; pz = P[C.Head * 3 + 2] + v[2]; }
       const Q = this.st && this.st[i]; if (Q) { mm(m, o, Q, 0, Y, 0); m = Y; o = 0; } const H = b.H, e = i * 16; bm[e] = m[o] * S; bm[e + 1] = m[o + 3] * S; bm[e + 2] = m[o + 6] * S; bm[e + 3] = 0; bm[e + 4] = m[o + 1] * S; bm[e + 5] = m[o + 4] * S; bm[e + 6] = m[o + 7] * S; bm[e + 7] = 0; bm[e + 8] = m[o + 2] * S; bm[e + 9] = m[o + 5] * S; bm[e + 10] = m[o + 8] * S; bm[e + 11] = 0; bm[e + 12] = px - (bm[e] * H[0] + bm[e + 4] * H[1] + bm[e + 8] * H[2]); bm[e + 13] = py - (bm[e + 1] * H[0] + bm[e + 5] * H[1] + bm[e + 9] * H[2]); bm[e + 14] = pz - (bm[e + 2] * H[0] + bm[e + 6] * H[1] + bm[e + 10] * H[2]); bm[e + 15] = 1; }); }
+  // Where the joint of his shoulder is, left or right, before it comes forward for an arm across his chest. How far a man reaches goes by this, so what his body does about it changes no game
+  shoulder(i) { return this.sj && this.sj[i] ? [...this.sj[i]] : this.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]); }
   bone(n, o) { const i = this.L.C[n] * 3; o[0] = this.P[i]; o[1] = this.P[i + 1]; o[2] = this.P[i + 2]; return o; }
 }
