@@ -146,7 +146,7 @@ Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
 - **The league**: its name, its conferences and divisions, and which teams play in them.
 
 - **Players between clubs**: trade one for another, move him to a club, release him, or sign a free agent. A club has 8 to 15 players. The first five start; **Swap places** changes the order.
-- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
+- **A player**: his name, number, position, style, shooting hand, height, weight, build, ratings, face, skin tone, hair, tattoos and what he wears. His overall rating follows from the rest. You can also set his age, potential, seasons played and contract for league mode.
 - **New players**: **Create a player** makes one up for you to change.
 - **Import and export**: a league file holds teams, players and logos, one team or all thirty. You see what a file would change before it does. [league-files.md](league-files.md) describes the format, so you can make your own.
 - **Taking it back**: undo the edits to one team or player, delete somebody you created, or reset the teams, the rosters or both.
