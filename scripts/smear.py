@@ -28,7 +28,7 @@ PLACES = {
 
 
 def mask(polygons, w, h):
-    im, k = Image.new('L', SIZE), []
+    im = Image.new('L', SIZE)
     for p in polygons:
         for q in (p, [(2 * MIDDLE - x, y) for x, y in p]):
             ImageDraw.Draw(im).polygon(q, fill=255)

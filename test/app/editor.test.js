@@ -13,6 +13,8 @@ const START = plain(), full = p => `${p.first} ${p.name}`, men = t => TEAMS[t].r
 const form = (t = 0, i = 0) => { const S = open(t), p = men(t)[i]; S.man(p); S.tap('Edit player'); return { S, p }; };
 afterEach(again);
 
+test('every gear color he can pick has a name', () => { const { S } = form(); for (const name of ['Black', 'White', 'Grey']) assert.ok(S.find(name), name); assert.ok(!S.find('[object Object]')); });
+
 describe('moving men', () => {
   test('released, he is a free agent, and signed he has a club again', () => {
     const S = open(3), p = men(3)[7]; S.man(p); S.tap('Release'); assert.deepEqual(R.free, [p]); assert.ok(!men(3).includes(p)); assert.equal(S.said.at(-1), `${full(p)} is a free agent.`); kept();

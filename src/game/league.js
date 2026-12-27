@@ -1,6 +1,6 @@
 // The league: thirty original clubs, which the user can change (see clubs.js and rosters.js). Plain data plus a seeded generator for rosters, so the game, the tests and the menus all see the same players.
 import { BUILD } from './builds.js';
-import { figure, frame, inches, measure, physique } from './physique.js';
+import { figure, frame, measure, physique } from './physique.js';
 import { clamp } from '../math.js';
 import { tr } from '../i18n.js';
 export const LEAGUE = { name: '' }; // what the user calls it
@@ -117,5 +117,4 @@ export const TEAMS = T.map((t, i) => { const [city, nick, abbr, conf, div, col, 
 // A man who is not on any of the rosters above, for leagues that go on for years. slot, prestige and col as for the clubs; taken(first, last) says whether a name is in use. The caller gives him a number.
 export function newcomer(R, key, slot, prestige, col, taken = () => false) { const none = { has: () => false, add() { } }; let p; do p = player(R, 0, slot, { n: none, f: none, k: none }, prestige, col); while (taken(p.first, p.name)); recast(p); p.key = key; more(p); human(p); form(p); p.ovr = rate(p); return p; }
 export { rate };
-export const feet = s => { const n = Math.round(inches(s)); return Math.floor(n / 12) + "'" + n % 12 + '"'; };
 export { lin };

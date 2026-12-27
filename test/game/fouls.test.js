@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { foulLimit } from '../../src/game/fouls.js';
 import { airY, liftAt } from '../../src/game/jumps.js';
-import { game, empty, put, run, until, fly, events, rolls, HOOP, DT, CT, dist } from '../helpers.js';
+import { empty, run, until, fly, events, rolls, HOOP, DT, CT } from '../helpers.js';
 
 const line = (n = 2, o = {}, who = 0) => { const G = empty(o); G.freeThrows.setup({ p: G.p[who], n }); G.ev.length = 0; return G; };
 

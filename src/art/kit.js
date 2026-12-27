@@ -2,7 +2,7 @@
 import { logo } from './logos.js';
 import { lum } from '../game/league.js';
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, F = f => `"${f}", Anton, Impact, sans-serif`;
-const W = 1024, H = 803, PM = W * .98, X = u => u * W, Y = z => (1 - (z - 1) / .8) * H, sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, edge = z => { const q = Math.max(0, Math.min(1, (z - 1) / .5)); return .128 + .030 * q ** 1.5 - .012 * Math.sin(q * Math.PI); };
+const W = 1024, H = 803, PM = W * .98, X = u => u * W, Y = z => (1 - (z - 1) / .8) * H, edge = z => { const q = Math.max(0, Math.min(1, (z - 1) / .5)); return .128 + .030 * q ** 1.5 - .012 * Math.sin(q * Math.PI); };
 // each cut draws one face of the shirt; x runs -.26 to .26 of the pattern width around the middle, z is height in metres
 const CUT = {
   panel(g, K, s) { s(1.6, 0, K); }, side(g, K, s) { s(1.6, .024, K); for (const k of [-.012, -.028]) s.line(k, K[2], 6); },

@@ -136,7 +136,7 @@ const lane = () => take('Defense and rebounds', 'steal-pass', 'Steal: pick off a
 // where the ball comes down, to one side of him and in front of him
 const COMES = { two: [0, .12], back: [0, -.14], side: [.30, .12], one: [.14, .14] };
 const boarding = k => take('Defense and rebounds', 'rebound-' + k, `Rebound: ${BOARDS[k].name.toLowerCase()}`, { ball: true }, S => { const [l, f] = COMES[k] || COMES.two; showing(S, k); S.at(0, CT.HZ - 1.6); S.context('loose'); S.drop(S.left ? l : -l, f, .82); S.after(.4, () => S.G.defense.jump(S.p)); S.lands(1); });
-const waiting = k => take('Defense and rebounds', 'wait-' + k, WAITING[k].name, { loop: [1, 2], lead: 1 }, S => { const { G, p } = S; S.at(0, CT.HZ - 2.6); S.context('loose'); if (k === 'box') { const e = S.foe(0, -.62); e.yaw = 0; G.o.solo = false; } S.want.face = [0, CT.HZ]; S.loose({ x: 0, y: 4, z: CT.HZ - .3, t: 1, shot: { by: G.p[1], pts: 2, team: 0 } }); });
+const waiting = k => take('Defense and rebounds', 'wait-' + k, WAITING[k].name, { loop: [1, 2], lead: 1 }, S => { const { G } = S; S.at(0, CT.HZ - 2.6); S.context('loose'); if (k === 'box') { const e = S.foe(0, -.62); e.yaw = 0; G.o.solo = false; } S.want.face = [0, CT.HZ]; S.loose({ x: 0, y: 4, z: CT.HZ - .3, t: 1, shot: { by: G.p[1], pts: 2, team: 0 } }); });
 const DEFENDING = [
   guards('guard', 'Guarding the ball', [0, 0], 0), guards('guard-left', 'Slide to his left', [1, 0], 2.6), guards('guard-right', 'Slide to his right', [-1, 0], 2.6), guards('guard-back', 'Give ground', [0, -1], 2.4),
   ...Object.keys(CONTESTS).map(jumping), swatting(), ...Object.keys(HANDS_UP).map(raising), ...Object.keys(REACHES).map(grabbing), lane(),

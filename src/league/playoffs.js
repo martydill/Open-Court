@@ -23,7 +23,7 @@ export class Playoffs {
   }
   // once a day: the next round, when this one is done. True when there is a champion.
   next(d) {
-    const { po, L } = this, r = po.round, l = po.series.filter(x => x.r === r); if (!l.length || l.some(x => x.won == null)) return false;
+    const { po } = this, r = po.round, l = po.series.filter(x => x.r === r); if (!l.length || l.some(x => x.won == null)) return false;
     if (r === 0) { let more = false; for (const c of [0, 1]) { const mine = l.filter(x => x.conf === c), a = mine.find(x => x.tag === '7'), b = mine.find(x => x.tag === '9'), last = mine.find(x => x.tag === '8'); if (!last) { this.add(0, c, a.lost, b.won, Math.max(d + 1, PLAYIN + 3), 1, '8'); more = true; } else { po.seeds[c] = [...po.seeds[c].slice(0, 6), a.won, last.won]; } } if (more) return false; }
     if (r === 4) { po.champion = l[0].won; this.crown(l[0]); return true; } po.round++; const day = r === 0 ? PLAYOFFS : d + 2;
     if (r === 0) for (const c of [0, 1]) for (const [i, j] of [[0, 7], [3, 4], [2, 5], [1, 6]]) this.add(1, c, po.seeds[c][i], po.seeds[c][j], day + (i % 2), 4); else if (r < 3) for (const c of [0, 1]) { const w = l.filter(x => x.conf === c).map(x => x.won); for (let i = 0; i < w.length; i += 2) this.pair(r + 1, c, w[i], w[i + 1], day + c); } else this.pair(4, null, l[0].won, l[1].won, day + 1); return false;

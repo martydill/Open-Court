@@ -36,7 +36,7 @@ export class Throws {
   // Where he will meet a pass that is on its way to him, how he takes it and how far into that he is; or, just after, how much of it is left.
   // at: the ball as he takes it, to his left, up and in front of him
   catching({ p, a, own, ball: b, c, s }) {
-    const G = this.G, q = p.got; if (own && q && !a && b.st === 'hold') { const k = 1 - sm(.02, TAKE + .10, q.t); return k > 0 ? { kind: q.kind, at: q.at, k, had: true } : null; }
+    const q = p.got; if (own && q && !a && b.st === 'hold') { const k = 1 - sm(.02, TAKE + .10, q.t); return k > 0 ? { kind: q.kind, at: q.at, k, had: true } : null; }
     if (own || a || p.emo || b.st !== 'pass' || !b.pass || b.pass.to !== p || b.pass.lob) return null; const at = this.meeting(p, b, c, s), left = at.t, kind = this.kind(p, at, b.pass), k = 1 - sm(CATCHES[kind].early ? .34 : .20, CATCHES[kind].early ? .60 : .42, left); b.pass.take = { kind, at: at.at }; return k > 0 ? { kind, at: at.at, k } : null;
   }
   kind(p, { at }, q) { return chooseCatch({ u: at[1] / p.s, l: at[0], ready: q && q.ready, hands: p.A.seed > .35 }); }

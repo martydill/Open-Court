@@ -12,7 +12,7 @@ import { LOOKS, MODEL, polo } from '../characters/uniform.js';
 import { bottle, cap, CHAIRS } from '../venue/chairs.js';
 import { HELPERS } from '../venue/courtside.js';
 import { FaceCache } from './faces.js';
-import { TEAMS, lin } from '../game/league.js';
+import { TEAMS } from '../game/league.js';
 import { CT } from '../game/court.js';
 import { FRAMES } from '../broadcast/recorder.js';
 import { json, tex } from '../assets.js';

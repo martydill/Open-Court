@@ -1,7 +1,7 @@
 // Timeouts, the calls a coach makes, and what the computer's coach does with them.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { game, empty, put, run, until, names, HOOP, DT, dist } from '../helpers.js';
+import { game, put, run, until, names, HOOP, DT, dist } from '../helpers.js';
 
 // the user's team, or the computer's, with the ball out front and everybody in his place
 const start = (o = {}) => { const G = game(o); G.plays.choose = () => { }; run(G, .5); // no set plays: they have tests of their own

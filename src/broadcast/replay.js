@@ -37,7 +37,7 @@ export class Replay {
   }
   // back to the game: behind a wipe, or at once when it was skipped
   end(now) {
-    const r = this.now, { graphics, director, squad } = this.app; if (!r) return; const go = () => { if (!this.now) return; this.now = null; director.cam.roll = 0; graphics.hideLower(); $('hud').classList.remove('rep'); director.snap = true; this.app.sync(); };
+    const r = this.now, { graphics, director } = this.app; if (!r) return; const go = () => { if (!this.now) return; this.now = null; director.cam.roll = 0; graphics.hideLower(); $('hud').classList.remove('rep'); director.snap = true; this.app.sync(); };
     if (now) { graphics.cancelWipe(); go(); graphics.flash(); } else if (!r.out) { r.out = 1; graphics.wipe(r.team, go); }
   }
   // A dunk has two looks: the approach from the side (0), then one of four slower angles on the finish (1 to 4). 9 is beside the shooter, and 10 on the floor by a block, a steal or a move

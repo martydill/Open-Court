@@ -1,7 +1,7 @@
 // What the score and the clock change near the end, and how patient the computer is before that.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { empty, game, put, run, until, HOOP, DT, dist } from '../helpers.js';
+import { empty, game, put, until, HOOP, DT } from '../helpers.js';
 
 const at = (clock, score, o = {}) => { const G = empty(o); G.per = 4; G.clock = clock; G.score = [...score]; return G; };
 const ball = (clock, score, d = 7, o = {}) => { const G = at(clock, score, o), p = put(G.p[0], 0, HOOP - d); G.poss = 0; G.give(p, 'drib'); p.a = { ...p.a, three: 90, mid: 90 }; p.think = -1; p.holdT = 1; G.rnd = () => .5; return [G, p]; };
