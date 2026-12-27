@@ -14,7 +14,7 @@ export class Scoring {
   // given: it counts because of goaltending, and never went through
   fieldGoal(t, s, given = false) {
     const G = this.G, b = G.ball, p = s.by, q = s.line || p.st, l = G.passing.last, helped = l && l.to === p && G.t - l.t < 5.5; s.scored = s.done = true; s.given = given; G.score[t] += s.pts; q.pts += s.pts; q.fgm++; if (s.pts === 3) q.tpm++; if (s.mark) s.mark.made = true; if (helped) l.from.st.ast++; G.log.made(s, helped ? l.from : null);
-    G.emit('score', { team: t, pts: s.pts, by: p.id, dunk: s.dunk, d: s.d, clean: G.t - b.rimT > .5, assist: helped ? l.from.id : null, given }); G.say(this.call(s, p.name), 'big'); if (s.dunk && p.act) { b.vx += p.act.ux * 2.4 + (G.rnd() - .5) * 3; b.vz += p.act.uz * 2.4; } this.react(s, p);
+    G.emit('score', { team: t, pts: s.pts, by: p.id, dunk: s.dunk, d: s.d, clean: G.t - b.rimT > .5, assist: helped ? l.from.id : null, given, beat: G.toGo <= 0 }); G.say(this.call(s, p.name), 'big'); if (s.dunk && p.act) { b.vx += p.act.ux * 2.4 + (G.rnd() - .5) * 3; b.vz += p.act.uz * 2.4; } this.react(s, p);
   }
   // what the announcer says
   call(s, name) { const m = MOVES[s.kind] || {}; if (s.dunk) return DUNKS[s.style].say(name, s.from && s.from.name); if (s.pts === 3) return m.three ? m.three(name) : `${name} for three`; return m.say ? m.say(name) : `${name} scores`; }

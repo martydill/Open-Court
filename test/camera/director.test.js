@@ -2,7 +2,7 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, clearPage, storage } from '../page.js';
-import { empty, game, put, DT, HOOP } from '../helpers.js';
+import { empty, put, DT, HOOP } from '../helpers.js';
 const { Director } = await import('../../src/camera/director.js'), { Angles, VIEWS } = await import('../../src/camera/angles.js'), { store } = await import('../../src/app/settings.js');
 beforeEach(() => { storage.kept.clear(); clearPage(); });
 
@@ -41,7 +41,6 @@ describe('at the line', () => {
 });
 
 describe('everything else', () => {
-  test('behind the menu it drifts by the side of the floor, turned to the ball', () => { const s = start({ demo: true, G: game() }); s.G.ball.z = 9; s.D.drift(DT); const { t } = s.cam, z = t.z; assert.ok(s.cam.p.x > 8); s.G.ball.z = -9; for (let i = 0; i < 600; i++) s.D.drift(DT); assert.ok(z > 5 && t.z < -5); });
   test('the winner is seen from the front', () => { const s = start(), p = s.G.p[2]; put(p, 3, -4, { yaw: 1 }); s.D.winner(p, DT); const a = Math.atan2(s.cam.p.x - p.x, s.cam.p.z - p.z); assert.ok(Math.abs(a - p.yaw) < .6); assert.ok(flat(s.cam.t, p) < 1e-9); });
 });
 

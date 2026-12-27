@@ -17,8 +17,8 @@ export class Company {
     const i = c.rig.L.C.Spine1 * 3, P = c.rig.P, { mesh } = c.suit, room = mesh.boundingSphere; room.center.set(P[i], P[i + 1], P[i + 2]); room.radius = ROOM; /* three goes by it too, for the reflection and the shadows */ const at = this.sphere.copy(room).translate(mesh.position).center, eye = camera.position; if (at.distanceTo(eye) < CLOSE || !frustum.intersectsSphere(this.sphere)) return false; if (!this.tight) return true;
     const { t } = this.app.director.cam, dx = t.x - eye.x, dz = t.z + this.zc - eye.z, l = dx * dx + dz * dz || 1, k = ((at.x - eye.x) * dx + (at.z - eye.z) * dz) / l; return !(k > 0 && k < .85 && Math.hypot(at.x - eye.x - dx * k, at.z - eye.z - dz * k) < .7);
   }
-  // a low camera is on one man, and nobody may walk between them: replays, introductions and looks at a player
-  get tight() { const { replay, mode, cutaway, finale } = this.app; return !!(replay.now || mode === 'intro' || finale || cutaway.shot && cutaway.shot.on); }
+  // a low camera is on one man, and nobody may walk between them: replays, introductions, the menu and looks at a player
+  get tight() { const { replay, mode, cutaway, finale } = this.app; return !!(replay.now || mode === 'intro' || mode === 'menu' || finale || cutaway.shot && cutaway.shot.on); }
   // --------------------------------------------------------------- replays, as in sideline.js
   remember(i) { if (!this.on) return; for (const c of this.men) { if (!c.ran) continue; const { G, P } = c.rig, m = G.length, n = m + P.length + 1; if (!c.tape) c.tape = new Float32Array(FRAMES * n).fill(NaN); c.tape.set(G, i * n); c.tape.set(P, i * n + m); c.tape[i * n + n - 1] = c.k || 0; } }
   recall(a, b, w) { if (!this.on) return; for (const c of this.men) { const { tape: T, rig: { G, P } } = c; if (!T) continue; const m = G.length, n = m + P.length + 1, x = a * n, y = b * n; if (!(T[x] === T[x] && T[y] === T[y])) continue; const v = k => mix(T[x + k], T[y + k], w); for (let k = 0; k < m; k++) G[k] = v(k); for (let k = m; k < n - 1; k++) P[k - m] = v(k); c.k = v(n - 1); } }
