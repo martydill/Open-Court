@@ -23,7 +23,7 @@ export const GUIDE = [
     ['Spin', '{move} twice, quickly'], ['Call for a screen', '{screen}, and again to send him away']
   ]],
   ['Set plays', [
-    ['Call the play you ran last', '{play}'], ['Another play', '{play} again, before it starts'], ['Call it off', '{play|Call off} while it is running'], ['See them all', 'Coaching, on the pause screen']
+    ['Call the play you ran last', '{play}'], ['Another play', '{play} again, before it starts'], ['Call it off', '{play|Call off} while it is running'], ['For a throw-in near the basket', '{play}, before the ball is thrown'], ['For the last shot', '{play}, when the time for it is short'], ['See them all', 'Coaching, on the pause screen']
   ]],
   ['Close to the hoop, with a man on you', [
     ['Post up', '{screen|Post up}'], ['Back him down', 'Push toward the hoop'], ['Hook shot', '{shoot}'], ['Turnaround', '{shoot}, pushing away from the hoop'], ['Drop step', '{move}, pushing to the side'],

@@ -11,6 +11,9 @@ export class Tactics {
   get left() { return Math.min(this.G.sc, this.G.toGo); }
   // the last trip before a break
   get closing() { const { G } = this, { o } = G; return !o.solo && G.per < G.quarters && G.toGo < Math.min(G.sc, clamp(o.len / G.quarters * .2, 6, 24)); }
+  // Is this trip the last one that counts for team t: before a break, or at the end of a game that one basket can turn? need: how many points it has to bring then, 0 if any will do
+  last(t) { const { clock, sc } = this.G, lead = this.lead(t); return this.closing || this.late && clock <= sc && lead <= 0 && lead >= -3; }
+  need(t) { const lead = this.late ? this.lead(t) : 0; return lead > -1 ? 0 : lead < -2 ? 3 : 2; }
   // With the ball. wait: don't shoot while more than this many seconds are left. keep: don't shoot at all, the clock will run out.
   // hurry: no time to lose. two and three: what a basket is worth to them now, against what it says on the board
   plan(t) {

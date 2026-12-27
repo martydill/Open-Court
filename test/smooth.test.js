@@ -38,14 +38,14 @@ describe('sideways at a run', () => {
   test('straight back he backpedals', () => assert.ok(Math.abs(go(3.2, Math.PI).r.hips) < .05));
 });
 
-// The whole game, watched for a while: how often somebody's hips, a hand or a foot leaves the way it was going by more than any stride would make it
+// Whole games, watched for a while, several because one alone can be a good deal livelier than the next: how often somebody's hips, a hand or a foot leaves the way it was going by more than any stride would make it
 test('nobody jerks about in a game', () => {
-  const MOST = { Pelvis: .03, 'L Hand': .12, 'R Hand': .12, 'L Foot': .09, 'R Foot': .09 }, count = { Pelvis: 0, Hand: 0, Foot: 0 }, seen = new Map(); let frames = 0; const G = game({ seed: 4, len: 1200 });
-  for (let i = 0; i < 60 / DT; i++) {
+  const MOST = { Pelvis: .03, 'L Hand': .12, 'R Hand': .12, 'L Foot': .09, 'R Foot': .09 }, count = { Pelvis: 0, Hand: 0, Foot: 0 }, seen = new Map(); let frames = 0;
+  for (const seed of [2, 3, 4]) { const G = game({ seed, len: 1200 }); seen.clear(); for (let i = 0; i < 60 / DT; i++) {
     G.step(DT); G.ev.length = 0; for (const p of G.p) {
       if (p.off) { seen.delete(p); continue; } const h = seen.get(p), c = Object.keys(MOST).map(n => at(p.rig, n).map((v, k) => v - [p.x, 0, p.z][k])), put = h && Math.hypot(p.x - h.x, p.z - h.z) > .4; // put: a stoppage has moved him
       if (h && h.b && !put) { frames++; Object.entries(MOST).forEach(([n, m], j) => { if (Math.hypot(...c[j].map((v, k) => v - 2 * h.a[j][k] + h.b[j][k])) > m) count[n.replace(/^[LR] /, '')]++; }); } seen.set(p, { a: c, b: put || !h ? null : h.a, x: p.x, z: p.z });
     }
-  }
+  } }
   const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 28], ['Foot', 15]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
 });

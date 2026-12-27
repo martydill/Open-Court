@@ -71,7 +71,7 @@ describe('the meter', () => {
 test('practice counts makes, threes and the streak', () => { const G = game({ user: true, solo: true }), { board, again } = show(G); assert.deepEqual(['pm', 'pp', 'pt', 'ps'].map(text), ['0/0', '0%', '0/0', '0']); Object.assign(G.practice.stats, { a: 3, m: 2, ta: 2, tm: 1, streak: 2 }); again(); assert.deepEqual(['pm', 'pp', 'pt', 'ps'].map(text), ['2/3', '67%', '1/2', '2']); assert.deepEqual(board.clock, ['2', 'STREAK']); });
 
 describe('a set play', () => {
-  const called = () => { const G = game({ user: true, seed: 5, len: 600 }); G.setup(0, 'top'); G.p[0].x = 3; G.plays.last = 'pin'; G.controls.press('play'); return G; };
+  const called = () => { const G = game({ user: true, seed: 5, len: 600 }); G.setup(0, 'top'); G.p[0].x = 3; G.plays.last.half = 'pin'; G.controls.press('play'); return G; };
   test('marks where to take the ball and says what to do, and the button calls it off', () => { const G = called(); let s = show(G); assert.equal(el('bL').textContent, 'Play'); assert.ok(!el('bL').hidden); assert.equal(s.marks.goal, null); until(G, G => G.plays.cur, 3); s = show(G); assert.deepEqual(s.marks.goal, G.plays.spot); assert.equal(el('ib').textContent, 'Take the ball to the marked place'); assert.equal(el('bL').textContent, 'Call off'); G.controls.press('play'); s = show(G); assert.equal(s.marks.goal, null); assert.equal(el('ib').textContent, ''); assert.equal(el('bL').textContent, 'Play'); });
   test('has no button on defense or in practice', () => { const G = called(); G.give(G.p[5], 'drib'); const { marks } = show(G); assert.ok(el('bL').hidden); assert.equal(marks.goal, null); show(game({ user: true, solo: true })); assert.ok(el('bL').hidden); });
 });

@@ -5,7 +5,7 @@ const FELT = 1.5, HARD = 3.2; // how fast somebody has to go into a man on his w
 export class Contact {
   constructor(G) { this.G = G; }
   // what it takes to move him. A man who stands there as a screen has his feet set for it
-  mass(p) { return (p.pl.lb || USUAL) / USUAL * (this.G.picks.still === p ? 4.5 : 1); }
+  mass(p) { return (p.pl.lb || USUAL) / USUAL * (this.G.picks.stands(p) ? 4.5 : 1); }
   // how hard he can push: his weight, less as he tires
   push(p) { return this.mass(p) * (1 - .18 * this.G.fatigue.tired(p)); }
   jolt(p, x, z, v) { const j = p.jt || (p.jt = { x: 0, z: 0, vx: 0, vz: 0, ax: 0, az: 0, px: p.vx, pz: p.vz }), l = hyp(x, z) || 1; j.vx += x / l * v; j.vz += z / l * v; }
@@ -23,9 +23,9 @@ export class Contact {
     G.emit('bump', { v, x: p.x, z: p.z, men: [p.id, e.id], up: true }); if (low) G.falls.start(e, nx, nz); else if (k > .6 && v > 2.4 && !e.act && !G.mine(e)) e.stun = Math.max(e.stun, .18 + (k - .6) * .5);
   }
   // Bodies: heavier men give less ground, speed is shared out in the collision, and both of them feel it
-  separate() { const G = this.G; if (G.o.solo) return; const P = G.p, o = G.ball.own, set = G.picks.still, u = G.o.user ? G.ctrl : null; for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { const a = P[i], c = P[j]; if (a.off || c.off) continue; const dx = c.x - a.x, dz = c.z - a.z, d = hyp(dx, dz), la = a.act && a.act.name === 'layup', lc = c.act && c.act.name === 'layup', scr = a === set || c === set, R = la || lc ? .50 : a.team === c.team && scr ? .54 : .64; if (d >= R || d < 1e-4) continue; if (o && (a === o || c === o) && this.charged(o, a === o ? c : a)) return;
+  separate() { const G = this.G; if (G.o.solo) return; const P = G.p, o = G.ball.own, set = q => G.picks.stands(q), u = G.o.user ? G.ctrl : null; for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) { const a = P[i], c = P[j]; if (a.off || c.off) continue; const dx = c.x - a.x, dz = c.z - a.z, d = hyp(dx, dz), la = a.act && a.act.name === 'layup', lc = c.act && c.act.name === 'layup', scr = a.team === c.team && (set(a) || set(c)), R = la || lc ? .50 : a.team === c.team && scr ? .54 : .64; if (d >= R || d < 1e-4) continue; if (o && (a === o || c === o) && this.charged(o, a === o ? c : a)) return;
       const ma = this.mass(a), mc = this.mass(c), fa = (a.act && !a.act.overlay ? .25 : 1) / ma, fc = (c.act && !c.act.overlay ? .25 : 1) / mc, k = (R - d) / d, s = 1 / (fa + fc), nx = dx / d, nz = dz / d, sa = k * fa * s, sc = k * fc * s; a.x -= dx * sa; a.z -= dz * sa; c.x += dx * sc; c.z += dz * sc; for (const [q, w, g] of [[a, sa, -1], [c, sc, 1]]) if (q.act && q.act.name === 'layup' && !q.act.dunk && !q.act.done && (q.act.sh2 = (q.act.sh2 || 0) + w * d) < .34) { q.act.x += dx * w * g; q.act.z += dz * w * g; q.act.ex += dx * w * g; q.act.ez += dz * w * g; }
       if (a.team !== c.team) { if (la) this.meet(a, c, nx, nz); if (lc) this.meet(c, a, -nx, -nz); } if (a.team === c.team && !scr || a.post || c.post) continue; const rel = (a.vx - c.vx) * nx + (a.vz - c.vz) * nz; if (rel <= 0) continue; const e = a === o || c === o ? .58 : .42, J = rel * e / (1 / ma + 1 / mc); if (!(a.act && !a.act.overlay)) { a.vx -= nx * J / ma; a.vz -= nz * J / ma; } if (!(c.act && !c.act.overlay)) { c.vx += nx * J / mc; c.vz += nz * J / mc; }
-      for (const [q, w] of [[a, c], [c, a]]) if (w === set && q.team !== w.team) q.hu = Math.max(q.hu || 0, q === u ? .30 : .74 - q.a.def / 300);
+      for (const [q, w] of [[a, c], [c, a]]) if (q.team !== w.team && set(w)) q.hu = Math.max(q.hu || 0, q === u ? .30 : .74 - q.a.def / 300);
       if (rel > 1.8 && !(a.bt > 0 || c.bt > 0)) { const v = Math.min(4.6, rel) * .85; this.jolt(a, -nx, -nz, v / ma); this.jolt(c, nx, nz, v / mc); a.bt = c.bt = .55; G.emit('bump', { v: rel, x: a.x, z: a.z, men: [a.id, c.id] }); G.scramble.clash(a, c, nx, nz, rel); if (rel > 3.6 && G.phase === 'live') { const q = ma < mc ? a : c; if (q !== u && !q.act && q !== o) q.stun = Math.max(q.stun, .16 + (rel - 3.6) * .08); } } } }
 }

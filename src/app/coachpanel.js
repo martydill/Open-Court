@@ -2,8 +2,9 @@
 import { $ } from '../dom.js';
 import { MatchPanel } from './matchpanel.js';
 import { PlayPanel, nextPlay } from './playpanel.js';
+import { ZONES } from '../game/zone.js';
 import { english, tr } from '../i18n.js';
-const PACE = [['slow', english('Slow down')], ['', english('Our style')], ['push', english('Push it')]], GUARD = [['', english('Our style')], ['press', english('Pressure')], ['paint', english('Protect the paint')], ['zone', english('2-3 zone')], ['star', '']], SCREEN = [['', english('Our style')], ['drop', english('Drop back')], ['switch', english('Switch##defense')], ['hedge', english('Hedge')]];
+const PACE = [['slow', english('Slow down')], ['', english('Our style')], ['push', english('Push it')]], GUARD = [['', english('Our style')], ['press', english('Pressure')], ['paint', english('Protect the paint')], ['zone', english('Zone')], ['star', '']], SCREEN = [['', english('Our style')], ['drop', english('Drop back')], ['switch', english('Switch##defense')], ['hedge', english('Hedge')]];
 const words = list => list.map(([v, text]) => [v, tr(text)]);
 export class CoachPanel {
   constructor(app) {
@@ -18,6 +19,6 @@ export class CoachPanel {
   draw() {
     const { G } = this.app, C = G.coaching, c = C.calls[0], n = C.left[0], why = C.refusal(0), all = G.p.slice(5), foe = all.find(p => p.key === c.on) || C.star(1), on = C.now === 0; $('chH').textContent = on ? tr('Timeout') : tr('Coaching');
     $('chT').hidden = on; $('chT').disabled = !!why; $('chT').textContent = tr('Call a timeout ({n} left)', { n }); $('chN').textContent = on ? tr('{n} left after this one.', { n }) : why && n ? `${why}.` : '';
-    this.choices('chP', words(PACE), c.pace, pace => C.call(0, { pace })); this.choices('chD', GUARD.map(([v, text]) => [v, tr(text) || tr('Double {name}', { name: foe.name })]), c.guard, guard => C.call(0, { guard })); this.choices('chK', words(SCREEN), G.matchups.screen[0], v => { G.matchups.screen[0] = v; }); $('chF').textContent = nextPlay(c, C.named(0));
+    this.choices('chP', words(PACE), c.pace, pace => C.call(0, { pace })); this.choices('chD', GUARD.map(([v, text]) => [v, tr(text) || tr('Double {name}', { name: foe.name })]), c.guard, guard => C.call(0, { guard })); const zone = c.guard === 'zone'; $('chZl').hidden = $('chZ').hidden = !zone; if (zone) this.choices('chZ', ZONES.map(z => [z.id, z.chase ? tr('Box-and-one on {name}', { name: G.zone.follows(0).name }) : tr(z.name)]), c.shape, shape => C.call(0, { shape })); this.choices('chK', words(SCREEN), G.matchups.screen[0], v => { G.matchups.screen[0] = v; }); $('chF').textContent = nextPlay(c, C.named(0));
   }
 }

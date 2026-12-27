@@ -9,8 +9,8 @@ const PACE = { push: .9, slow: -.9 }, GUARD = { press: 1, paint: 0 }; // what a 
 const RUN = 8; // points without an answer that make a coach stop the game
 export class Coaching {
   // left: timeouts, for each team. now: the team whose timeout it is, or null. runs: points in a row. trap: who is doubling whom. begun, screened: how far a play has got.
-  // calls, for each team: pace is push, slow or ''; guard is press, paint, star, zone or ''; on is the key of the man to double; play is the key of the man the next play is for, and set the play from the playbook, or ''
-  constructor(G) { this.G = G; const n = G.o.solo || G.o.len > 1e6 ? 0 : clamp(Math.round(G.o.len / 90), 1, 7); this.left = [n, n]; this.now = null; this.runs = [0, 0]; this.seen = [0, 0]; this.trap = null; this.begun = [false, false]; this.screened = [false, false]; this.per = 1; this.calls = [0, 1].map(() => ({ pace: '', guard: '', on: null, play: null, set: '' })); }
+  // calls, for each team: pace is push, slow or ''; guard is press, paint, star, zone or ''; on is the key of the man to double; play is the key of the man the next play is for, set the play from the playbook, or '', and inb the one for the next throw-in in front of the basket. shape is which zone they play, see zone.js
+  constructor(G) { this.G = G; const n = G.o.solo || G.o.len > 1e6 ? 0 : clamp(Math.round(G.o.len / 90), 1, 7); this.left = [n, n]; this.now = null; this.runs = [0, 0]; this.seen = [0, 0]; this.trap = null; this.begun = [false, false]; this.screened = [false, false]; this.per = 1; this.calls = [0, 1].map(() => ({ pace: '', guard: '', on: null, play: null, set: '', inb: '', shape: '' })); }
   // the user speaks for team 0, a computer coach for everybody else
   bot(t) { return !(this.G.o.user && t === 0); }
   // --------------------------------------------------------------- timeouts
@@ -75,7 +75,7 @@ export class Coaching {
   // at a break he looks at the score, at who is hurting them, and at whether they can shoot
   adjust(t) {
     const { G } = this, lead = G.tactics.lead(t), last = G.per >= G.quarters, s = this.star(1 - t), hot = G.o.diff !== 'Rookie' && s.st.pts >= 8 && s.st.pts >= G.score[1 - t] * .4;
-    const zone = G.o.diff !== 'Rookie' && !(last && lead < -5) && !(hot && s.a.three >= SHOOTS) && G.zone.suits(t); this.call(t, { pace: last && lead > 5 ? 'slow' : last && lead < -5 ? 'push' : '', guard: zone ? 'zone' : hot ? 'star' : last && lead < -5 ? 'press' : '' }); if (G.o.diff !== 'Rookie') G.matchups.plan(t, hot ? s : null); if (last && G.tactics.late) this.call(t, { play: this.star(t).key });
+    const zone = G.o.diff !== 'Rookie' && !(last && lead < -5), snipe = hot && s.a.three >= SHOOTS, go = zone && (snipe ? G.zone.alone(t, s) : G.zone.suits(t)); this.call(t, { shape: go ? G.zone.pick(t, snipe ? s : null) : '', pace: last && lead > 5 ? 'slow' : last && lead < -5 ? 'push' : '', guard: go ? 'zone' : hot ? 'star' : last && lead < -5 ? 'press' : '' }); if (G.o.diff !== 'Rookie') G.matchups.plan(t, hot ? s : null); if (last && G.tactics.late) this.call(t, { play: this.star(t).key });
   }
   // --------------------------------------------------------------- every step
   step() {

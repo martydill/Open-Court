@@ -26,8 +26,8 @@ export class Holds {
     const [l, w] = this.from(f, e.x, e.z), kind = this.pick || this.kind(f, e, l, w); return kind ? { kind, of: e, l, side: this.side(f, e, kind, l) } : null;
   }
   kind({ p, own, sp, ball: b }, e, l, w) {
-    const { G } = this, set = G.picks.still, attacks = G.poss === p.team, h = b.own, v = hyp(e.vx, e.vz), ahead = this.ahead(p, e), back = Math.sin(e.yaw) * (p.x - e.x) + Math.cos(e.yaw) * (p.z - e.z) < -.25 * hyp(p.x - e.x, p.z - e.z); // back: that man has his back to him
-    if (e === set && !attacks) return sp > .8 || p.hu > 0 ? 'over' : null; if (p === set) return null;
+    const { G } = this, attacks = G.poss === p.team, h = b.own, v = hyp(e.vx, e.vz), ahead = this.ahead(p, e), back = Math.sin(e.yaw) * (p.x - e.x) + Math.cos(e.yaw) * (p.z - e.z) < -.25 * hyp(p.x - e.x, p.z - e.z); // back: that man has his back to him
+    if (!attacks && G.picks.stands(e)) return sp > .8 || p.hu > 0 ? 'over' : null; if (G.picks.stands(p)) return null;
     if (own) return p.post ? 'back' : w > -.35 ? 'shield' : null;
     if (b.st === 'free' && b.shot && !b.shot.done) return ahead ? null : w > 0 ? 'crash' : null; // whoever is in front boxes out, see arms.js
     if (h === e) return w < 0 ? null : e.post || back ? 'bar' : v > 1.2 ? 'ride' : null; if (Math.abs(sp - v) > 2.6 || w < -.1) return null; return attacks ? G.post.seal && G.post.seal.by === p ? 'back' : 'fend' : 'feel';
