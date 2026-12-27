@@ -30,7 +30,7 @@ export class Market {
   // mode: 1 a club going for it now, 0 neither, -1 one building for later. null: what the league as a whole thinks
   // con: the contract to judge him on, when it isn't the one he has
   value(p, t = null, con = p.con) {
-    const { s, people, contracts } = this.L, mode = t == null ? 0 : this.mode(t), age = people.age(p), now = this.talent(p.ovr), best = age < 27 ? this.talent(p.ovr + (p.pot - p.ovr) * (age < 21 ? .52 : .66)) : now, keep = age < 27 ? 1.12 : clamp(1.12 - (age - 27) * .075, .28, 1.12), wNow = mode > 0 ? .68 : mode < 0 ? .30 : .5; let v = (now * wNow + best * (1 - wNow)) * (mode > 0 ? 1 - (1 - keep) * .45 : mode < 0 ? keep * keep : keep);
+    const { s, people } = this.L, mode = t == null ? 0 : this.mode(t), age = people.age(p), now = this.talent(p.ovr), best = age < 27 ? this.talent(p.ovr + (p.pot - p.ovr) * (age < 21 ? .52 : .66)) : now, keep = age < 27 ? 1.12 : clamp(1.12 - (age - 27) * .075, .28, 1.12), wNow = mode > 0 ? .68 : mode < 0 ? .30 : .5; let v = (now * wNow + best * (1 - wNow)) * (mode > 0 ? 1 - (1 - keep) * .45 : mode < 0 ? keep * keep : keep);
     if (p.inj) v *= clamp(1 - p.inj.days / (mode > 0 ? 420 : 700), .4, 1); // and what his contract saves or wastes
     const pay = con ? con.y.slice(Math.max(0, s.season - con.from)) : [], years = pay.length; let gain = 0; pay.forEach((y, i) => { const fade = age + i > 30 ? 1 - (age + i - 30) * .11 : 1; gain += (this.price(p) * clamp(fade, .1, 1) * 1.04 ** i - y) / s.cap * .82 ** i; }); if (years) v += gain * (gain > 0 ? 9 : 11); if (years === 1 && mode < 0) v *= .82; if (p.asked) v *= .9; return v;
   }

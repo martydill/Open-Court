@@ -2,14 +2,14 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, clearPage } from '../page.js';
-import { game, empty, put, DT, HOOP } from '../helpers.js';
+import { game, empty, put, DT } from '../helpers.js';
 import { REPLAYS } from '../replay.js';
 const { Announcer } = await import('../../src/broadcast/announcer.js'), { Commentary } = await import('../../src/broadcast/commentary.js');
 
 const always = v => () => v, talk = () => new Commentary(always(.5)); // .5: he doesn't add the score just for the sake of it
 // a line of the play-by-play, as the game has it
 const line = (G, o) => ({ per: 4, clock: 100, team: 0, txt: '', ...o }), shot = (G, more = {}) => ({ by: G.p[0], line: G.p[0].st, team: 0, pts: 2, name: 'shot', mark: { x: 0, o: 5, pts: 2 }, ...more });
-const basket = (G, W, team, pts, o = {}) => { G.score[team] += pts; const p = G.p[team * 5], s = shot(G, { by: p, line: p.st, team, pts, ...o.shot }); p.st.pts += pts; return W.line(G, line(G, { kind: 'made', team, by: p.name, shot: s, score: G.score.slice(), ...o, shot: s })).text; };
+const basket = (G, W, team, pts, o = {}) => { G.score[team] += pts; const p = G.p[team * 5], s = shot(G, { by: p, line: p.st, team, pts, ...o.shot }); p.st.pts += pts; return W.line(G, line(G, { kind: 'made', team, by: p.name, score: G.score.slice(), ...o, shot: s })).text; };
 
 describe('what a basket means', () => {
   test('is the first points, the lead, a tie, or nothing much', () => { const G = empty(), W = talk(), [a, b] = G.T.map(t => t.nick); assert.match(basket(G, W, 0, 2), new RegExp(`The ${a} are on the board first\\.$`)); assert.match(basket(G, W, 1, 2), /We’re tied at 2\.$/); assert.match(basket(G, W, 1, 3), new RegExp(`The ${b} lead, 5 to 2\\.$`)); assert.doesNotMatch(basket(G, W, 1, 2), /lead|tied|7/); });

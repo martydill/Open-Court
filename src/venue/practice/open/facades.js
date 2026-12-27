@@ -1,11 +1,11 @@
 // Houses that stand near enough to be looked at: brick or stone with windows set into it, ledges, cornices, fire escapes, shops on the street and what collects on a roof. Everything goes on a Heap, in the materials of surfaces.js.
 import * as THREE from 'three';
-import { SASH, SHOP, OFFICE, DOOR } from './panes.js';
+import { SASH, SHOP, DOOR } from './panes.js';
 const grey = v => [v, v, v];
 // colours of brick, laid over a picture that is brick already
 export const BRICKS = [[1.0, .70, .60], [.74, .52, .46], [1.12, .98, .80], [.92, .58, .47], [.62, .56, .55], [1.18, 1.10, .98]];
 // a hole in a wall for a window, with its reveals, ledge and lintel, at x0, y0. trim: the stone's colour
-function opening(H, x0, y0, w, h, { deep = .17, trim = [.9, .88, .82], stone = 'stone', wall, tint, kind = SASH, R, frame = [1, 1, 1], lintel = true, sill = true, rows = 1 }) {
+function opening(H, x0, y0, w, h, { deep = .17, trim = [.9, .88, .82], stone = 'stone', wall, tint, kind = SASH, R, frame = [1, 1, 1], lintel = true, sill = true }) {
   const x1 = x0 + w, y1 = y0 + h, z = -deep, d = { c: tint }; H.quad(wall, [x0, y0, 0], [0, 0, z], [0, h, 0], { ...d, uv: [0, y0], dim: [.75, .42, .34, .6] }).quad(wall, [x1, y0, z], [0, 0, deep], [0, h, 0], { ...d, uv: [0, y0], dim: [.42, .75, .6, .34] }).quad(stone, [x0, y1, z], [w, 0, 0], [0, 0, deep], { c: trim, dim: [.25, .25, .42, .42] }).quad(stone, [x0, y0, 0], [w, 0, 0], [0, 0, z], { c: trim, dim: [.9, .9, .55, .55] });
   H.quad('pane', [x0, y0, z], [w, 0, 0], [0, h, 0], { uv: 'whole', c: frame, win: [w, h, R(), kind] }); if (sill) H.box(stone, x0 + w / 2, y0 - .11, .055, w + .22, .11, .17, { c: trim, skip: 'b', foot: .55 }); if (lintel) H.box(stone, x0 + w / 2, y1, .022, w + .26, .20, .05, { c: trim, skip: 'b' });
 }

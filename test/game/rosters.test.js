@@ -1,7 +1,7 @@
 // The user's changes to the clubs: moving men, editing them, making them up, and getting all of it back after a visit.
 import { afterEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAMS, five, rate, show, feet, lin } from '../../src/game/league.js';
+import { TEAMS, five, rate, show, lin } from '../../src/game/league.js';
 import { TYPES, heft, inches } from '../../src/game/physique.js';
 import { FACES, SIZE, TALL, number, rosters as R, setFace, setPosition, setDeal, setRating, setTendency, shape, tidy, tints } from '../../src/game/rosters.js';
 import { complexion } from '../../src/characters/complexion.js';
@@ -50,7 +50,7 @@ describe('editing a man', () => {
   test('height, weight and build give a body within what the model can take', () => {
     for (const p of [TEAMS[0].roster[4], TEAMS[8].roster[0], TEAMS[21].roster[9]]) for (const tall of [TALL[0], 78, TALL[1]]) for (const type in TYPES) for (const k of [0, 1, null]) {
       const d = R.draft(p), from = R.origin(p); shape(d, from, { tall }); assert.equal(Math.round(inches(d.s)), tall); shape(d, from, { type }); if (k != null) shape(d, from, { lb: k ? 999 : 0 }); const [lo, hi] = heft(d.s); assert.ok(d.lb >= lo && d.lb <= hi); if (k != null) assert.equal(d.lb, k ? hi : lo);
-      for (const [n, v] of Object.entries(d.look.b)) { assert.ok(Number.isFinite(v), n); if (/^(th|ca|ar|fa|ch|cz|wa|wz|hp|leg|arm|hd|sh)$/.test(n)) assert.ok(v > .72 && v < 1.42, `${p.name} ${feet(d.s)} ${d.lb} ${type}: ${n} ${v}`); }
+      for (const [n, v] of Object.entries(d.look.b)) { assert.ok(Number.isFinite(v), n); if (/^(th|ca|ar|fa|ch|cz|wa|wz|hp|leg|arm|hd|sh)$/.test(n)) assert.ok(v > .72 && v < 1.42, `${p.name} ${tall} in ${d.lb} ${type}: ${n} ${v}`); }
     }
   });
   test('trying heights and going back leaves him as he was', () => { const p = TEAMS[5].roster[3], d = R.draft(p), from = R.origin(p), tall = Math.round(inches(p.s)); for (const h of [70, 88, 75, tall]) shape(d, from, { tall: h }); shape(d, from, { lb: p.lb }); assert.equal(d.s, p.s); assert.deepEqual(d.look.b, p.look.b); });

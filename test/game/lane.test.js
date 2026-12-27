@@ -18,7 +18,7 @@ describe('three seconds on offense', () => {
   test('the man with the ball may drive or back in, but not stand there', () => {
     const [G, p] = held(); put(p, 0, HOOP - 3, { vz: 2 }); G.lane.step(1); assert.equal(p.lane, 0); p.vz = 0; G.lane.step(1); assert.equal(p.lane, 1);
   });
-  test('it works the other way for team 1', () => { const G = empty(); G.p.forEach((p, i) => { p.z = 12; }); G.offense.handler = G.offense.offBall = G.defense.think = stay; const p = put(G.p[5], 0, -4.7), c = put(G.p[9], 1, -HOOP + 2); G.poss = 1; G.give(p, 'hold'); G.halfcourt.team = 1; G.halfcourt.front = true; run(G, 3.2); assert.equal(G.msg.txt, `3 seconds on ${c.name}`); assert.equal(G.next.t, 0); });
+  test('it works the other way for team 1', () => { const G = empty(); G.p.forEach(p => { p.z = 12; }); G.offense.handler = G.offense.offBall = G.defense.think = stay; const p = put(G.p[5], 0, -4.7), c = put(G.p[9], 1, -HOOP + 2); G.poss = 1; G.give(p, 'hold'); G.halfcourt.team = 1; G.halfcourt.front = true; run(G, 3.2); assert.equal(G.msg.txt, `3 seconds on ${c.name}`); assert.equal(G.next.t, 0); });
   test('not in practice', () => { const G = empty({ user: true, solo: true }); put(G.practice.man, 0, HOOP - 2); run(G, 5); assert.equal(G.phase, 'live'); });
 });
 

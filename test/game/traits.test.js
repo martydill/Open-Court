@@ -46,7 +46,7 @@ describe('what the badges do', () => {
   test('a pickpocket steals more', () => { const chance = has => { const G = empty(), h = put(G.p[0], 0, 0), e = with1(put(G.p[5], 0, 1), has); G.give(h, 'hold'); return G.defense.stealOdds(e, h); }; assert.ok(chance({ pickpocket: true }) > chance({})); });
   // the dice give .5 more than the plain chance and less than the badge's
   test('a needle threader’s pass gets past a hand that would have had it', () => {
-    const taken = (has, r) => { const G = empty(), a = with1(put(G.p[0], 0, 0), has), q = put(G.p[1], 0, 8), e = with1(put(G.p[5], 0, 4)); G.rnd = () => r; const b = G.ball; Object.assign(b, { x: 0, y: 1.2, z: 4, st: 'pass' }); return G.flight.intercepted(b, { from: a, to: q, t: .3, tried: new Set() }); };
+    const taken = (has, r) => { const G = empty(), a = with1(put(G.p[0], 0, 0), has), q = put(G.p[1], 0, 8); with1(put(G.p[5], 0, 4)); G.rnd = () => r; const b = G.ball; Object.assign(b, { x: 0, y: 1.2, z: 4, st: 'pass' }); return G.flight.intercepted(b, { from: a, to: q, t: .3, tried: new Set() }); };
     const r = [...Array(100).keys()].map(i => i / 100).filter(r => taken({}, r)); assert.ok(r.length > 5); assert.ok(r.filter(x => taken({ threader: true }, x)).length < r.length * .75);
   });
   test('an ankle breaker fools more men', () => { const G = empty(), p = with1(G.p[0], { ankles: true }); assert.ok(G.moves.guile(p) > p.a.han); });

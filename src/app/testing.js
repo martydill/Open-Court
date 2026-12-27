@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TEAMS } from '../game/league.js';
 import { Game } from '../game/game.js';
 export function hooks(app) {
-  const { stage, squad, director, graphics, match, picture, replay, intro, hud, input } = app, { angles } = director; return {
+  const { stage, squad, director, graphics, match, replay, intro, hud, input } = app, { angles } = director; return {
     THREE, Game, TEAMS, app, lib: app.lib, renderer: app.renderer, scene: stage.scene, camera: stage.camera, cam: director.cam, view: angles.play, vw: director.at, stick: input.stick, PL: squad.players, coaches: squad.coaches, faces: squad.faces.map, face: squad.faces.get, loadFace: squad.faces.load, Sx: app.choice, M: match.menus,
     get G() { return app.G; }, set G(g) { app.G = g; }, get AR() { return stage.arena; }, get teams() { return app.teams; }, get busy() { return match.busy; }, get mode() { return app.mode; }, get rep() { return replay.now; }, get IN() { return intro.now; }, get cine() { return app.finale; },
     step: dt => app.step(dt), draw: dt => app.draw(dt), sync: () => app.sync(), rimSync: () => stage.baskets.follow(app.G), play: () => match.play(), practice: (who, place) => match.practice(who, place), match: solo => match.prepare(solo), menu: () => match.menu(), pause: () => match.pause(), resume: () => match.resume(), results: () => match.results(), skip: () => app.skip(),

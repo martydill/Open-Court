@@ -26,7 +26,7 @@ describe('passing', () => {
   const lane = roll => { const G = holder(), q = put(G.p[1], 0, 9), e = put(G.p[5], 0, 5.5); G.ball.pass = { from: G.p[0], to: q, T: .6, t: .06, tried: new Set() }; Object.assign(G.ball, { st: 'pass', own: null, x: 0, y: 1.3, z: 4.5, vx: 0, vy: 0, vz: 10 }); G.rnd = rolls([roll], 0); fly(G, G => G.ball.own, 1); return [G, q, e]; };
   test('a defender in the way may pick it off', () => { const [G, , e] = lane(0); assert.equal(G.ball.own, e); assert.equal(e.st.stl, 1); assert.equal(G.poss, 1); assert.match(G.msg.txt, /picks it off/); });
   test('but he only gets one try', () => { const [G, q, e] = lane(.99); assert.equal(G.ball.own, q); assert.equal(e.st.stl, 0); });
-  test('a stunned defender gets none', () => { const G = holder(), q = put(G.p[1], 0, 9), e = put(G.p[5], 0, 5.5, { stun: 1 }); G.ball.pass = { from: G.p[0], to: q, T: .6, t: .06, tried: new Set() }; Object.assign(G.ball, { st: 'pass', own: null, x: 0, y: 1.3, z: 4.5, vz: 10 }); G.rnd = () => 0; fly(G, G => G.ball.own, 1); assert.equal(G.ball.own, q); });
+  test('a stunned defender gets none', () => { const G = holder(), q = put(G.p[1], 0, 9); put(G.p[5], 0, 5.5, { stun: 1 }); G.ball.pass = { from: G.p[0], to: q, T: .6, t: .06, tried: new Set() }; Object.assign(G.ball, { st: 'pass', own: null, x: 0, y: 1.3, z: 4.5, vz: 10 }); G.rnd = () => 0; fly(G, G => G.ball.own, 1); assert.equal(G.ball.own, q); });
 });
 
 describe('open men and passing lanes', () => {

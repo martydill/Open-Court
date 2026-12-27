@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../../src/game/league.js';
 import { DIFF } from '../../src/game/ratings.js';
-import { game, empty, put, HOOP, CT, DT, dist, rolls } from '../helpers.js';
+import { game, put, HOOP, CT, DT, dist, rolls } from '../helpers.js';
 
 describe('a new game', () => {
   test('defaults to the Tide against the Climbers, on Pro, with the user playing', () => {

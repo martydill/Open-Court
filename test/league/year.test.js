@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { weigh } from '../../src/game/physique.js';
 import { Franchise } from '../../src/league/franchise.js';
 import { ROSTER, DAYS } from '../../src/league/rules.js';
-import { league, season, playoffs, year, summer, days, started, sum } from './helpers.js';
+import { league, season, playoffs, summer, days, started, sum } from './helpers.js';
 
 // nothing half-moved: everybody is where his club thinks he is
 function whole(L, when) {

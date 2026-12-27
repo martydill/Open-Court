@@ -1,7 +1,6 @@
 // What the buttons and the stick do, and practice mode.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAMS } from '../../src/game/league.js';
 import { game, empty, put, run, until, events, names, HOOP, DT, CT, dist } from '../helpers.js';
 
 const mine = (z = 6) => { const G = empty({ user: true }), p = put(G.p[0], 0, z); G.poss = 0; G.give(p, 'drib'); G.ev.length = 0; return [G, p]; };

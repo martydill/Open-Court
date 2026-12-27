@@ -253,7 +253,7 @@ export function patchSurface(m, kind, u) {
     Object.assign(s.uniforms, u);
     // Whatever is pushed out or in along the surface below goes by `normal`, not objectNormal: by begin_vertex that one has been turned with the player.
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      ${uni || kind === 'skin' ? SEAT_PARS : ''} attribute float aAO; uniform float uFat; varying float vAO; varying vec3 vRest; ${kind === 'skin' ? WEAR : ''} ${kind === 'skin' && !head ? 'attribute float aUn,aJoin; varying float vUn,vJoin;' : ''} ${head ? 'attribute vec3 aSkull; uniform sampler2D tEx; uniform int uEx; varying float vOpen;' : ''} ${uni ? 'varying float vFold;' : ''} ${kind === 'uniform' ? 'attribute float aEdge; varying float vEdge; uniform float uCut,uTrW;' : ''}`)
+      ${uni || kind === 'skin' ? SEAT_PARS : ''} attribute float aAO; uniform float uFat; varying float vAO; varying vec3 vRest; ${kind === 'skin' ? WEAR : ''} ${kind === 'skin' && !head ? 'attribute float aUn,aJoin; varying float vJoin;' : ''} ${head ? 'attribute vec3 aSkull; uniform sampler2D tEx; uniform int uEx; varying float vOpen;' : ''} ${uni ? 'varying float vFold;' : ''} ${kind === 'uniform' ? 'attribute float aEdge; varying float vEdge; uniform float uCut,uTrW;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vAO=aAO; vRest=position${head ? '-aSkull /* where it is on every head, whatever the shape of this one */' : ''}; transformed+=normal*uFat*(1.-smoothstep(1.50,1.66,position.y)); ${kind === 'uniform' ? 'vEdge=aEdge*.08; if(uCut==0.&&uSeat.z>0.){ float z=min(position.z,-.015); float k=uSeat.z*smoothstep(.98,.82,position.y); transformed.z+=(-.015-z)*.66*k; float x=abs(position.x); transformed.x+=sign(position.x)*max(0.,.10-x)*.35*k*smoothstep(.004,.02,x)*smoothstep(.82,.76,position.y); } transformed+=normal*(.0028+(aEdge>.99&&uCut==0.?.002*smoothstep(.925,.95,uv.y):0.)-(uCut<0.?.0046*smoothstep(1.45,1.52,position.y)*(1.-smoothstep(.0,.011,vEdge)):0.)); /* the hem of the armholes and collar rolls in to the skin */' : ''}`);
     if (head) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -264,7 +264,7 @@ export function patchSurface(m, kind, u) {
       { transformed-=normal*mix(.007,.0025,smoothstep(1.52,1.57,position.y))*aUn; int sd=position.x>0.?0:1; if(position.y>1.05) transformed+=normal*.0022*band(armT(position),uArm[sd],.004); else transformed+=normal*.0025*band(position.y,uLeg[sd],.004); }`)
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth. Hardly at all on the shoulders, where the straps lie close: the far strap would show through
       .replace('#include <project_vertex>', `#include <project_vertex>
-      { float k=aUn; vUn=aUn; vJoin=aJoin; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,mix(.045,.014,smoothstep(1.50,1.58,position.y))*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
+      { float k=aUn; vJoin=aJoin; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,mix(.045,.014,smoothstep(1.50,1.58,position.y))*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
     if (uni || kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
       ${SEATED}`);
     if (kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHOE).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -482,7 +482,7 @@ export function patchBall(m, u) {
 }
 
 export const COURT_PARS = `
- uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uSharp; varying vec3 vW;
+ uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc; varying vec3 vW;
  #ifdef OPEN
  uniform vec3 uLine; uniform float uWorn,uPool;
  // asphalt or concrete: how light it is, about 1. x: every grain, y: only what is broad enough to be seen from afar

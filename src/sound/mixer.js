@@ -1,7 +1,7 @@
 // Plays the sounds of a bank: how loud, from which side, with the echo of the place. Every kind of sound goes through a slider of its own, then all of them through one that keeps the loudest moments from crackling.
 import { clamp, sm } from '../math.js';
 import { RATE, blank, lay } from './wave.js';
-import { AIR, KINDS, SOUNDS, names } from './bank.js';
+import { AIR, KINDS, SOUNDS } from './bank.js';
 const MOST = 40, AGAIN = .03, WET = { court: [.34, .5], crowd: [.16, 0], music: [.10, .1], signals: [.42, .5] }; // MOST: sounds at once; AGAIN: seconds before the same one may start again; WET: how much of each kind comes back from the walls, in the arena and where one practices
 const OUT = .72, UP = 80; // OUT: takes back what the limiter adds; UP: where a slider leaves a sound as it was made
 // from a slider, 0 to 100, to how much louder. Twice as far feels about twice as loud

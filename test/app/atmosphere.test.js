@@ -39,7 +39,7 @@ describe('music', () => {
 
 describe('footsteps', () => {
   test('are heard when a foot comes down at a run, where it does', () => { const s = start(), p = s.G.p[3], F = [{ on: false }, { on: false }]; for (const q of s.G.p) { q.act = null; q.rig.ft = q === p ? F : undefined; } p.vx = 0; p.vz = 6; s.A.wait = 99; s.run(.05); F[0].on = true; s.run(.2); assert.deepEqual(s.log, ['step']); assert.equal(s.last('step').how.at, p); F[0].on = false; s.run(.02); F[1].on = true; s.run(.02); assert.equal(s.log.length, 2); p.vz = 1; F[0].on = true; s.run(.1); assert.equal(s.log.length, 2, 'but not at a walk'); });
-  test('come at about the rate ten men run', () => { const s = start({ r: dice(3) }); let n = 0; for (let i = 0; i < 60 * 40; i++) { s.G.step(1 / 60); s.G.ev.length = 0; s.A.step(1 / 60); } n = s.log.filter(k => k === 'step').length / 40; assert.ok(n > 2 && n < 25, `${n} a second`); });
+  test('come at about the rate ten men run', () => { const s = start({ r: dice(3) }); for (let i = 0; i < 60 * 40; i++) { s.G.step(1 / 60); s.G.ev.length = 0; s.A.step(1 / 60); } const n = s.log.filter(k => k === 'step').length / 40; assert.ok(n > 2 && n < 25, `${n} a second`); });
 });
 
 test('listening changes nothing in the game', () => { const play = ear => { const G = game({ seed: 9, len: 180 }), A = new Atmosphere({ G, host: 0, demo: false, mode: 'play', replay: { now: null }, reactions: { hype: .5 } }, { play: () => ({ stop() { } }) }); for (let i = 0; i < 60 * 40; i++) { G.step(1 / 60); if (ear) { G.ev.forEach(e => A.event(e)); A.step(1 / 60); } G.ev.length = 0; } return [G.score, G.clock, G.p.map(p => [p.x, p.z])]; }; assert.deepEqual(play(true), play(false)); });
