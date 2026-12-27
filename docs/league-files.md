@@ -119,7 +119,7 @@ Words to choose from:
 
 `option` is `"player"` or `"team"` if one of them can end it early. It covers the last season, or more of them with `optionYears`. `"rookie": true` is for a first-round pick's first contract, of up to 4 seasons, which decides whether his club can match other offers when it ends. Players without a contract here get one from the league, and free agents don't need one. The league's salary cap is $165 million in the first season.
 
-`look` has `skin` (`"light"`, `"tan"`, `"brown"` or `"dark"`), `hair` (`{ "cut": "fade", "color": "#1f1916" }`, or `null` for none), `headband` (a color), `arms` and `legs` (left and right: `"sleeve"`, `"wristband"`, `"elbow pad"`; `"knee sleeve"`, `"calf sleeve"`, `"tights"`), and `shoes` (three colors). Cuts are `crop`, `fade`, `twist`, `top`, `fro`, `braids` and `swept`. `face` picks one of the game's faces; export a player to see the name of his.
+`look` has `skin` (`"light"`, `"tan"`, `"brown"` or `"dark"`), `hair` (`{ "cut": "fade", "color": "#1f1916" }`, or `null` for none), `tattoos` (`"none"`, `"few"`, `"sleeve"` for one full arm or `"both"` for two; without it his name decides), `headband` (a color), `arms` and `legs` (left and right: `"sleeve"`, `"wristband"`, `"elbow pad"`; `"knee sleeve"`, `"calf sleeve"`, `"tights"`), and `shoes` (three colors). Cuts are `crop`, `fade`, `twist`, `top`, `fro`, `braids` and `swept`. `face` picks one of the game's faces; export a player to see the name of his.
 
 The game makes up the look of a player from his name, so he looks the same every time you import him.
 
