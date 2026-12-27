@@ -11,7 +11,7 @@ export class CoachPanel {
     $('coach').onclick = () => this.open(false); $('chX').onclick = () => this.close(); $('chT').onclick = () => this.timeout(); $('chS').onclick = () => app.match.subs('coachp'); this.men = new MatchPanel(app); $('chM').onclick = () => this.men.open(() => { this.draw(); app.match.show('coachp'); $('chM').focus({ preventScroll: true }); }); this.book = new PlayPanel(app); $('chF').onclick = () => this.book.open(() => { this.draw(); app.match.show('coachp'); $('chF').focus({ preventScroll: true }); });
   }
   // T, the button on a gamepad, or the one on the panel
-  timeout() { const { G, mode } = this.app, C = G.coaching, why = C.refusal(0); if (mode !== 'play' && mode !== 'pause' || G.o.solo) return; if (why) { if (mode === 'play') G.say(why, 'warn'); return; } C.timeout(0); this.open(true); }
+  timeout() { const { G, mode } = this.app, C = G.coaching, why = G.o.lock ? tr('Only the coach can call a timeout') : C.refusal(0); if (mode !== 'play' && mode !== 'pause' || G.o.solo) return; if (why) { if (mode === 'play') G.say(why, 'warn'); return; } C.timeout(0); this.open(true); }
   open(called) { const { app } = this, { match } = app; if (app.mode === 'play') match.pause(); if (app.mode !== 'pause') return; this.called = called; this.draw(); match.show('coachp'); $('chX').focus({ preventScroll: true }); }
   close() { const { match } = this.app; if (this.called) match.resume(); else match.show('pausep'); }
   choices(id, list, now, pick) { $(id).replaceChildren(...list.map(([v, text]) => { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', v === now); b.onclick = () => { pick(v); this.draw(); }; return b; })); }

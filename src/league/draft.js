@@ -40,7 +40,7 @@ export class Draft {
     if (o.n <= 5 || t === s.user) L.news(t === s.user ? 'mine' : 'draft', phrase('With pick {n} the {team} take {name}.', { n: o.n, team: L.clubs[t].nick, name: `${p.first} ${p.name}` }), [t], [p.id], 85); s.offers = s.offers.filter(x => L.trades.valid(x.deal)); if (!this.done) L.trades.clock(); return p;
   }
   // everything up to the user's next pick, or to the end
-  run(all) { while (!this.done && (all || this.now.k.own !== this.L.s.user)) this.choose(); return !this.done; }
+  run(all) { while (!this.done && (all || this.now.k.own !== this.L.boss)) this.choose(); return !this.done; }
   // whoever wasn't taken becomes a free agent
   close() { for (const p of this.prospects()) { p.tid = -1; p.exp = 0; p.fog = null; p.con = null; } const { s } = this.L; for (const k of s.picks) if (k.y === this.d.season) k.used = true; }
 }
