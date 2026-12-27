@@ -24,8 +24,8 @@ export class Baskets {
   // `ago`: seconds since a ball came through
   swing(k, ago, end = 1.05) { this.show(k, ago >= 0 && ago < end ? SWISH + ago / this.dt : 0); }
   follow(G) { for (const k of [0, 1]) { this.tilt[k] = G.hoops.rim[k].a; this.swing(k, G.t - G.hoops.through[k]); } }
-  // don't look through the back of a backboard
-  clearView({ p, t }) { const near = p.z < 12.2 || p.z < t.z, far = p.z > -12.2 || p.z > t.z; for (const o of this.boards[1]) o.visible = far; for (const o of this.boards[0]) o.visible = near; }
+  // From above, what stands behind the glass would cover the men under it. From anywhere else it stays, or the board would hang in the air.
+  clearView({ p, t, above }) { const near = !above || p.z < 12.2 || p.z < t.z, far = !above || p.z > -12.2 || p.z > t.z; for (const o of this.boards[1]) o.visible = far; for (const o of this.boards[0]) o.visible = near; }
   // the size of a pixel one metre away, for the thickness of the strings
   thread(px) { for (const n of this.nets) n.mesh.material.uniforms.px.value = px; }
 }

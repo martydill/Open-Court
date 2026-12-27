@@ -6,13 +6,14 @@ import { calm } from '../dom.js';
 import { Angles, VIEWS } from './angles.js';
 import { Film } from './film.js';
 import { HX, HZ } from '../venue/bowl.js';
-const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20.4, TURN = 2 * Math.PI, SAFE = .88; // X, Z: how far back over the seats it may go. SAFE: how near the edge of the picture your man may be, where 1 is on it
+import { CT } from '../game/court.js';
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20.4, TURN = 2 * Math.PI, SAFE = .88, ABOVE = .85, GLASS = CT.HZ + .38, ASIDE = .85; // X, Z: how far back over the seats it may go. SAFE: how near the edge of the picture your man may be, where 1 is on it. ABOVE: from what tilt on, in radians, the camera looks down from above. GLASS: where the backboards are. ASIDE: how far from the middle it keeps behind them, clear of the post and its arm
 const near = (a, b) => Math.round((b - a) / TURN) * TURN; // whole turns that bring angle a within half a turn of b
 export class Director {
   constructor(app) {
-    this.app = app; this.camera = app.stage.camera; this.angles = new Angles(app); this.film = new Film(calm); this.cam = { p: v3(0, 6, -10), t: v3(0, 1, 0), fov: 42, f: 9, ap: 0, dof: 0 }; this.goal = { p: v3(), t: v3() }; // place, aim, lens, focus distance, aperture, and dof 1 for a shallow focus
+    this.app = app; this.camera = app.stage.camera; this.angles = new Angles(app); this.film = new Film(calm); this.cam = { p: v3(0, 6, -10), t: v3(0, 1, 0), fov: 42, f: 9, ap: 0, dof: 0, above: false }; this.goal = { p: v3(), t: v3() }; // place, aim, lens, focus distance, aperture, dof 1 for a shallow focus, and above: it looks down from high up
     this.snap = true; this.shake = 0; this.push = 0; this.pushTo = 0; // snap: jump there instead of easing. push: a short push-in after a big basket.
-    this.at = { yaw: 0, el: .4, d: 12, fov: 45, lead: 2, ty: 1, x: 0, z: 0 }; this.zoom = this.angles.play.zoom; this.line = { k: 0, spot: null, yaw: 0, el: 0, zoom: 1 }; // eased towards the chosen angle; line: the free-throw view, k 0 to 1 how much of it shows
+    this.at = { yaw: 0, el: .4, d: 12, fov: 45, lead: 2, ty: 1, x: 0, z: 0 }; this.zoom = this.angles.play.zoom; this.line = { k: 0, spot: null, yaw: 0, el: 0, zoom: 1, tilt: 0 }; this.round = { side: 1, x: 0 }; // eased towards the chosen angle; line: the free-throw view, k 0 to 1 how much of it shows. round: on which side it goes past the post of a basket, and how far it has moved over for that
   }
   get tall() { return this.camera.aspect < .85; }
   ease(dt, rate) { return this.snap ? 1 : 1 - Math.exp(-dt * rate); }
@@ -23,11 +24,11 @@ export class Director {
   apply(time, dt) {
     const { cam, camera } = this, zc = this.app.stage.zc, s = this.shake *= Math.exp(-dt * 7); camera.position.set(cam.p.x, cam.p.y + Math.sin(time * 61) * s * .05, cam.p.z + zc); camera.fov = cam.fov; camera.up.set(0, 1, 0); camera.lookAt(cam.t.x + Math.sin(time * 47) * s * .06, cam.t.y, cam.t.z + zc); if (cam.roll) camera.rotateZ(cam.roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
-  shallow(ap, f = this.cam.p.distanceTo(this.cam.t)) { this.cam.dof = 1; this.cam.ap = ap; this.cam.f = f; }
+  shallow(ap, f = this.cam.p.distanceTo(this.cam.t)) { this.cam.above = false; this.cam.dof = 1; this.cam.ap = ap; this.cam.f = f; }
   // --------------------------------------------------------------- during play
   play(dt) {
     const { G, demo } = this.app, F = G.phase === 'ft' && G.freeThrows.cur, own = F && !demo && this.angles.ft.n !== 'line', v = own ? this.angles.ft : this.angles.play, cut = this.snap; if (cut) this.zoom = v.zoom; // own: he chose another angle for free throws
-    this.follow(v, dt, own ? F : null); this.keepInBowl(); this.cam.fov = this.at.fov + this.film.now.wide; this.focus(v, own ? F : null); this.behindShooter(F, F && !own, cut, dt); this.push += (this.pushTo - this.push) * (1 - Math.exp(-dt * 7)); this.pushTo *= Math.exp(-dt * 1.5); this.cam.fov *= 1 - .13 * this.push;
+    this.follow(v, dt, own ? F : null); this.keepInBowl(); this.cam.fov = this.at.fov + this.film.now.wide; this.focus(v, own ? F : null); this.behindShooter(F, F && !own, cut, dt); this.cam.above = (this.line.k > .5 ? this.line.tilt : this.at.el) > ABOVE; this.passPost(cut, dt); this.push += (this.pushTo - this.push) * (1 - Math.exp(-dt * 7)); this.pushTo *= Math.exp(-dt * 1.5); this.cam.fov *= 1 - .13 * this.push;
   }
   // the cinematic angle keeps him sharp and lets the rest go soft; the others leave that to the picture
   focus(view, F) {
@@ -54,6 +55,8 @@ export class Director {
   }
   // pull in at the edges and rise over the front rows
   keepInBowl() { const p = this.cam.p, over = Math.max(0, Math.abs(p.x) - X) + Math.max(0, Math.abs(p.z) - Z); p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); const row = Math.max(0, Math.abs(p.x) - HX, Math.abs(p.z) - HZ); p.y = Math.max(p.y + over * .35, row > 0 && !this.app.stage.inGym ? 1.95 + row * .50 : .5); }
+  // Behind a basket it steps to one side, or it would run into the post, and your man would be hidden by it. The aim stays, so he stays in the picture. It goes over to the other side only once he is well across.
+  passPost(cut, dt) { const { cam: { p, above }, round: R } = this, k = above ? 0 : sm(-1, .5, Math.abs(p.z) - GLASS); if (cut || !k || p.x * R.side < -.5) R.side = p.x < 0 ? -1 : 1; R.x += (Math.max(0, ASIDE - p.x * R.side) * R.side * k - R.x) * (cut ? 1 : 1 - Math.exp(-dt * 8)); p.x += R.x; }
   // blend to the view over the shooter's shoulder, and back to play afterwards
   behindShooter(F, on, cut, dt) {
     const { cam, goal, line: L, tall } = this; L.k = on ? cut ? 1 : Math.min(1, L.k + dt * 3) : cut ? 0 : Math.max(0, L.k - dt * 1.5); if (F) L.spot = { d: this.app.G.dir(F.p.team), x: F.p.x, z: F.p.z }; if (!(L.k > 0 && L.spot)) return; const { d, x, z } = L.spot, k = sm(0, 1, L.k);
@@ -63,7 +66,7 @@ export class Director {
   lookRound(L, cut, dt) {
     const { p, t } = this.goal, want = this.angles.ft, { x, z } = L.spot, k = r => cut ? 1 : 1 - Math.exp(-dt * r); L.yaw += (want.yaw - L.yaw) * k(12); L.el += (want.el - L.el) * k(12); L.zoom += (want.zoom - L.zoom) * k(6);
     const c = Math.cos(L.yaw), s = Math.sin(L.yaw); for (const v of [p, t]) { const a = v.x - x, b = v.z - z; v.x = x + a * c + b * s; v.z = z - a * s + b * c; }
-    const dx = p.x - x, dz = p.z - z, dy = p.y - 1.4, r = hyp(dx, dz), R = hyp(r, dy) * L.zoom, e = clamp(Math.atan2(dy, r) + L.el, -.10, 1.30), g = Math.cos(e) * R / r, away = Math.max(clamp((Math.abs(L.yaw) - .5) / 1.2, 0, 1), clamp(L.el / .9, 0, 1)); p.set(clamp(x + dx * g, -X, X), Math.max(.5, 1.4 + Math.sin(e) * R), clamp(z + dz * g, -Z, Z)); t.x = mix(t.x, x, away * .8); t.z = mix(t.z, z, away * .8); t.y = mix(t.y, 1.3, away); // from the side or above, aim at him instead of the hoop
+    const dx = p.x - x, dz = p.z - z, dy = p.y - 1.4, r = hyp(dx, dz), R = hyp(r, dy) * L.zoom, e = L.tilt = clamp(Math.atan2(dy, r) + L.el, -.10, 1.30), g = Math.cos(e) * R / r, away = Math.max(clamp((Math.abs(L.yaw) - .5) / 1.2, 0, 1), clamp(L.el / .9, 0, 1)); p.set(clamp(x + dx * g, -X, X), Math.max(.5, 1.4 + Math.sin(e) * R), clamp(z + dz * g, -Z, Z)); t.x = mix(t.x, x, away * .8); t.z = mix(t.z, z, away * .8); t.y = mix(t.y, 1.3, away); // from the side or above, aim at him instead of the hoop
   }
   // --------------------------------------------------------------- everything else
   // round the player of the game when it is over

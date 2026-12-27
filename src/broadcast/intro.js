@@ -34,7 +34,7 @@ export class Intro {
   }
   aim(k, t, star) {
     const { director } = this.app, { cam, tall } = director, u = clamp(t / SHOTS[k], 0, 1), e = u * u * (3 - 2 * u); cam.roll = 0;
-    if (k === 0) { cam.p.set(mix(-10.5, -5.2, e), mix(8.4, 3.6, e), mix(-15.5, -13.2, e)); cam.t.set(mix(1.5, 0, e), mix(3.6, 1.6, e), mix(6, 1, e)); cam.fov = tall ? 74 : 52; cam.dof = 0; }
+    if (k === 0) { cam.p.set(mix(-10.5, -5.2, e), mix(8.4, 3.6, e), mix(-15.5, -13.2, e)); cam.t.set(mix(1.5, 0, e), mix(3.6, 1.6, e), mix(6, 1, e)); cam.fov = tall ? 74 : 52; cam.dof = 0; cam.above = false; }
     else if (k < 3) { const s = k === 1 ? 1 : -1; director.portrait(star[k === 1 ? 1 : 0], t, { a: -.62 * s, w: .26 * s, r: mix(3.0, 2.15, e), y: mix(-.75, -.28, e), d: -.34, f: 34 }); }
     else { cam.p.set(mix(-2.6, .5, e), mix(1.15, 1.5, e), mix(-.4, tall ? 1.5 : .2, e)); cam.t.set(mix(-.5, 0, e), tall ? 1.0 : 1.22, -6.0); cam.fov = tall ? 63 : 34; director.shallow(4); }
   }
