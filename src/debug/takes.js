@@ -8,6 +8,7 @@ import { clearBall } from '../animation/trunk.js';
 import { DUNKS, HANGS } from '../animation/dunks.js';
 import { ENDS, KICKS } from '../animation/jumpers.js';
 import { MOVES } from '../animation/moves.js';
+import { STEPS } from '../animation/steps.js';
 import { PASSES, CATCHES } from '../animation/passes.js';
 import { CONTESTS, HANDS_UP } from '../animation/contests.js';
 import { BOARDS, WAITING } from '../animation/boards.js';
@@ -28,13 +29,20 @@ const take = (group, id, name, more, play) => ({ group, id, name, ball: false, l
 const title = s => s.replace(/([a-z])(\d)/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const all = (table, names) => Object.keys(table).map(k => [k, names[k] || title(k)]); // what has no name here goes by its key, so nothing new is ever left out
 // --------------------------------------------------------------- on the move
+// guarding a man who stays a little way in front of him
+const sliding = S => { S.context('onBall'); S.pose('stance'); S.at(0, 0); S.speed = 3.2; S.want.face = [0, FAR]; S.holder(0, 2); };
 const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5], more.face); });
 const MOVING = [
   gait('stroll', 'Stroll', 1.1, [0, 1], { context: 'dead' }), gait('walk', 'Walk', 1.4), gait('walk2', 'Walk, second style', 1.4, [0, 1], { sty: { walk2: 1 } }),
   gait('jog', 'Jog', 3.1), gait('jog2', 'Jog, second style', 3.1, [0, 1], { sty: { jog2: 1 } }), gait('sprint', 'Sprint', p => p.a.spd, [0, 1], { from: -11, most: 1.9 }),
   gait('back', 'Backpedal', 2.8, [0, -1], { from: 6, face: [0, FAR] }), gait('left', 'Shuffle to his left', 2.8, [1, 0], { face: [0, FAR] }), gait('right', 'Shuffle to his right', 2.8, [-1, 0], { face: [0, FAR] }),
   take('Moving', 'turn', 'Turn round on the spot', {}, S => { S.context('wait'); S.after(.2, () => { S.want.face = [S.p.x, S.p.z - 5]; }); S.after(1.6, () => S.over()); }),
-  take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); })
+  take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.settle('skid'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); }),
+  take('Moving', 'stop-square', 'Sprint and stop, feet square', { lead: 1 }, S => { S.context('wait'); S.settle('pull'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.9, () => S.over()); }),
+  take('Moving', 'start', 'Off into a run', { lead: 1 }, S => { S.context('offReady'); S.pose('set'); S.at(0, -6); S.speed = S.p.a.spd; S.after(.3, () => { S.want.z = 1; }); S.after(1.5, () => S.over()); }),
+  take('Moving', 'start-back', 'Turn and go', { lead: 1 }, S => { S.context('offReady'); S.pose('set'); S.at(0, 4); S.speed = S.p.a.spd; S.after(.3, () => { S.want.z = -1; S.want.x = S.left ? .5 : -.5; }); S.after(1.6, () => S.over()); }),
+  take('Moving', 'slide', 'Off into a slide', { lead: 1 }, S => { sliding(S); S.after(.3, () => { S.want.x = S.left ? 1 : -1; }); S.after(1.4, () => S.over()); }),
+  take('Moving', 'slide-back', 'Slide one way, then the other', { lead: 1 }, S => { const g = S.left ? -1 : 1; sliding(S); S.after(.1, () => { S.want.x = -g; }); S.after(.8, () => { S.want.x = g; }); S.after(1.8, () => S.over()); })
 ];
 // --------------------------------------------------------------- with a live dribble
 const dribble = (id, name, speed, more = {}) => take('Dribbling', id, name, { ball: true, loop: [1, more.most || 3.2], lead: 1.2 }, S => { S.drib(); if (more.guarded) S.foe(0, 1.7); if (speed) S.run([0, 1], typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5]); });
@@ -162,7 +170,7 @@ const STANDING = [
 ];
 const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin it on a finger', palm: 'Palm it', tuck: 'Tuck it under an arm' }).map(([k, n]) => strike('Tricks with the ball', 'trick-' + k, n, k, true));
 // --------------------------------------------------------------- the captured clips, just as they are
-const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal', run: 'Run', walk2: 'Walk 2', jog2: 'Jog 2', idle: 'Stand', idle2: 'Stand, weight on one leg', stance: 'Defensive stance', ready: 'Ready with the ball', holdB: 'Hold the ball', dribA: 'Dribble A', dribB: 'Dribble B', dbA: 'Open dribble A', dbB: 'Open dribble B', dlA: 'Low dribble A', dlB: 'Low dribble B', dbM: 'Dribble on the move', behind: 'Behind the back', cheer1: 'Cheer 1', cheer2: 'Cheer 2', sad: 'Hang his head', fake: 'Fake 1', fake2: 'Fake 2', stretch: 'Stretch', shakearms: 'Shake out his arms', shakeleg: 'Shake out a leg', face: 'Wipe his face', scratch: 'Scratch', dust: 'Dust off his hands', look1: 'Look round 1', look2: 'Look round 2', clap: 'Clap 1', clap2: 'Clap 2', pump: 'Fist pump', arms: 'Raise his arms', wave: 'Wave', deny: 'Shake his head', angry: 'Angry' };
+const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal', run: 'Run', walk2: 'Walk 2', jog2: 'Jog 2', idle: 'Stand', idle2: 'Stand, weight on one leg', stance: 'Defensive stance', ready: 'Ready with the ball', holdB: 'Hold the ball', dribA: 'Dribble A', dribB: 'Dribble B', dbA: 'Open dribble A', dbB: 'Open dribble B', dlA: 'Low dribble A', dlB: 'Low dribble B', dbM: 'Dribble on the move', behind: 'Behind the back', go: 'First steps of a run', low: 'First steps, out of a crouch', pull: 'Settle after a stop, feet square', skid: 'Settle after a stop, hips turned', shove: 'Push off into a slide', swing: 'Turn a slide round', shift: 'Stand, shifting his weight', slouch: 'Stand, a hand on his hip', set: 'Wait on his toes', cheer1: 'Cheer 1', cheer2: 'Cheer 2', sad: 'Hang his head', fake: 'Fake 1', fake2: 'Fake 2', stretch: 'Stretch', shakearms: 'Shake out his arms', shakeleg: 'Shake out a leg', face: 'Wipe his face', scratch: 'Scratch', dust: 'Dust off his hands', look1: 'Look round 1', look2: 'Look round 2', clap: 'Clap 1', clap2: 'Clap 2', pump: 'Fist pump', arms: 'Raise his arms', wave: 'Wave', deny: 'Shake his head', angry: 'Angry' };
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
@@ -181,7 +189,7 @@ export class Take {
     if (!item.ball) this.lose(); item.play(this);
   }
   // which clip the animator is in, and where; or which move he is making off the dribble, or the reach, the jump or the rebound he is in
-  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs, { act: a, got, rq: q, up, board: own } = this.p; return a && (a.name === 'pass' || a.name === 'dive' || a.name === 'fall') ? `${a.kind} ${a.t.toFixed(2)}` : got ? `${got.kind} ${got.t.toFixed(2)}` : q ? `${q.kind} ${q.t.toFixed(2)}` : up ? `${up.kind} ${up.t.toFixed(2)}` : own && own.t < 2 ? `down ${own.t.toFixed(2)}` : a && a.show ? `${a.show.kind} ${a.t.toFixed(2)}` : act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : ''; }
+  get note() { const { cr, hs, rig: { act } } = this.p, m = cr || hs, { act: a, got, rq: q, up, fw, board: own } = this.p; return a && (a.name === 'pass' || a.name === 'dive' || a.name === 'fall') ? `${a.kind} ${a.t.toFixed(2)}` : got ? `${got.kind} ${got.t.toFixed(2)}` : q ? `${q.kind} ${q.t.toFixed(2)}` : up ? `${up.kind} ${up.t.toFixed(2)}` : own && own.t < 2 ? `down ${own.t.toFixed(2)}` : a && a.show ? `${a.show.kind} ${a.t.toFixed(2)}` : act ? `${act.name} ${act.t.toFixed(2)}` : m ? `${m.k} ${m.t.toFixed(2)}` : fw ? `${fw.name} ${fw.t.toFixed(2)}` : ''; }
   // is there a ball to be seen?
   get seen() { return this.item.ball && !this.hidden && !(this.G.ball.own && this.G.ball.own !== this.p); }
   // the next frame
@@ -203,6 +211,8 @@ export class Take {
   // at the basket, to be d metres from it half a second after the first frame; x: how far to his side he comes from
   drive(speed, d, x = 0, drib = true) { const far = d + speed * (.5 + this.item.lead), a = Math.atan2(x, 1.4) * (this.left ? 1 : -1); if (drib) this.drib(); this.run([-Math.sin(a), Math.cos(a)], speed, [Math.sin(a) * far, CT.HZ - Math.cos(a) * far]); }
   halt() { this.want.x = this.want.z = 0; this.want.face = null; }
+  // which way he settles once he has pulled up
+  settle(k) { const F = this.G.posing.footwork, go = F.begin; F.begin = (q, side, dir) => go.call(F, STEPS[q].out ? q : k, STEPS[q].out ? side : this.left ? -1 : 1, dir); }
   sty(s) { Object.assign(this.p.sty, s); }
   // the situation he thinks he is in, as in acting.js, and how he stands and holds the ball in it
   context(c) { this.G.acting.context = () => c; }

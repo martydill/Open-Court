@@ -9,10 +9,10 @@ const OUTWARD = .5; // how much of the way the user steers has to be towards a l
 export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
-    const G = this.G, own = G.ball.own === p; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) { this.sideline(p, G.ball.own === p); return; } }
+    const G = this.G, own = G.ball.own === p; p.topv = 0; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) { this.sideline(p, G.ball.own === p); return; } }
     G.fatigue.step(p, dt); if (G.phase === 'inb' && G.inbounds.cur.p === p) { G.inbounds.step(p, dt); return; }
     const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.post) w = G.post.back(p, w, dt); if (p.sp && p.sp.half != null) w = G.post.round(p); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
-    const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; const top = this.topSpeed(p, w, own, slow), free = this.free(p, w, user, own), x = p.x, z = p.z; this.accelerate(p, free ? w : this.mind(p, w, top, user, own), top, dt);
+    const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; const top = p.topv = this.topSpeed(p, w, own, slow), free = this.free(p, w, user, own), x = p.x, z = p.z; this.accelerate(p, free ? w : this.mind(p, w, top, user, own), top, dt);
     p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, free, x, z); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, G.ball.own === p);
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }

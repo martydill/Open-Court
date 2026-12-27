@@ -63,7 +63,7 @@ export class Game {
     this.L = lib; this.o = { len: 180, diff: 'Pro', user: true, fat: true, ...opt }; this.rnd = dice((opt.seed || Math.floor(Math.random() * 1e9)) % 2147483647 || 1);
     this.T = this.o.teams || [TEAMS[0], TEAMS[15]]; this.C = this.T.map(t => STYLE[t.coach.style]); this.D = DIFF[this.o.diff];
     this.phase = 'live'; this.pt = 0; this.poss = 0; this.score = [0, 0]; this.clock = this.o.len; this.sc = 24; this.per = 1; this.first = 0; this.brk = false; this.next = null; this.over = false; this.t = 0; this.dt = 0; this.ev = []; this.msg = null;
-    this.ball = { x: 0, y: 1.2, z: 0, vx: 0, vy: 0, vz: 0, st: 'free', own: null, t: 0, shot: null, spin: 0, ax: [1, 0, 0], rimT: -9 };
+    this.ball = { x: 0, y: 1.2, z: 0, vx: 0, vy: 0, vz: 0, st: 'free', own: null, t: 0, shot: null, spin: 0, ax: [1, 0, 0], rimT: -9, away: null };
     this.bench = new Bench(this); this.fatigue = new Fatigue(this); this.controls = new Controls(this); this.practice = new Practice(this);
     this.inbounds = new Inbounds(this); this.fouls = new Fouls(this); this.freeThrows = new FreeThrows(this); this.scoring = new Scoring(this); this.chart = new Chart(this); this.log = new Log(this);
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
@@ -142,7 +142,7 @@ export class Game {
   }
   // the stoppage is over: free throws, or substitutions and a throw-in
   resume() { const n = this.next; this.next = null; this.coaching.resume(); if (n.ft) { this.bench.carryOut(n.ft.p); this.bench.helpOff(); this.freeThrows.setup(n.ft); } else if (this.toGo <= 0) { this.finish(); return; } else { this.bench.rotate(this.brk, n.tip && n.tip.men); this.brk = false; if (n.tip) this.jumpBall.start(n.tip.men && n.tip); else this.inbounds.setup(n.t, n.s, n.sc); } this.emit('cut'); }
-  poseAll(dt) { this.ball.drawn = null; for (const p of this.p) if (!p.off) this.posing.step(p, dt); this.flight.brush(dt); }
+  poseAll(dt) { this.ball.drawn = this.flight.seen(); for (const p of this.p) if (!p.off) this.posing.step(p, dt); this.flight.brush(dt); }
   // nobody plays: everyone stands where he was put, breathing, and the ball stays with whoever holds it
   idle(dt) { this.t += dt; this.dt = dt; for (const p of this.p) if (!p.off) { if (p.team === 0 && !(p.A.g && p.A.g.set)) this.acting.still(p); p.vx = p.vz = 0; } this.flight.step(dt); this.poseAll(dt); this.ev.length = 0; }
 }

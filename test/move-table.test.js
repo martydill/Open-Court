@@ -3,6 +3,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { MOVES, askedMove, chooseMove, moveOf, suits } from '../src/animation/moves.js';
 import { lib, motionJson, rolls } from './helpers.js';
+import { readFileSync } from 'node:fs';
+
+const recipes = JSON.parse(readFileSync(new URL('../scripts/motion/clips.json', import.meta.url), 'utf8'));
 
 const jumper = (o = {}) => ({ d: 5, con: 0, mid: 80, back: 0, ...o }), change = (o = {}) => ({ near: 1.5, speed: 3, han: 90, sprint: false, ...o });
 
@@ -37,7 +40,7 @@ describe('choosing', () => {
 describe('imported clips', () => {
   const all = Object.keys(motionJson().moves);
   test('each has whole frames, and a mirror image that changes hands', () => {
-    assert.ok(all.includes('behind')); for (const k of all) { const L = lib(), c = L.clips[k], m = L.clips[k + '~']; assert.ok(c.n > 1 && Math.abs(c.dur - (c.n - (c.loop ? 0 : 1)) / 60) < 1e-3, k); for (let f = 0; f < c.n; f++) for (let b = 0; b < L.n; b++) { const o = ((c.o + f) * L.n + b) * 4; assert.ok(Math.abs(Math.hypot(...L.Q.slice(o, o + 4)) - 1) < .001, `${k} frame ${f}`); } assert.equal(m.n, c.n); assert.equal(L.ball[k].length, c.n * 3); if (c.hold) assert.deepEqual(m.hold.map(h => h[0]), c.hold.map(h => h[0] === 'L' ? 'R' : 'L'), k); }
+    assert.ok(all.includes('behind')); for (const k of all) { const L = lib(), c = L.clips[k], m = L.clips[k + '~']; assert.ok(c.n > 1 && Math.abs(c.dur - (c.n - (c.loop ? 0 : 1)) / (recipes[k].fps || 60)) < 2e-3, k); for (let f = 0; f < c.n; f++) for (let b = 0; b < L.n; b++) { const o = ((c.o + f) * L.n + b) * 4; assert.ok(Math.abs(Math.hypot(...L.Q.slice(o, o + 4)) - 1) < .001, `${k} frame ${f}`); } assert.equal(m.n, c.n); if (L.ball[k]) assert.equal(L.ball[k].length, c.n * 3); if (c.hold) assert.deepEqual(m.hold.map(h => h[0]), c.hold.map(h => h[0] === 'L' ? 'R' : 'L'), k); }
   });
   test('behind the back: it leaves the right hand, passes behind him on the floor and comes to the left', () => {
     const L = lib(), at = (clip, t) => { const b = L.ballAt(clip, t, [0, 0, 0]), r = L.root(clip, t, [0, 0, 0]); return [b[0] - r[0], b[1], b[2] - r[2]]; }, [[, , off], [, on]] = L.clips.behind.hold;

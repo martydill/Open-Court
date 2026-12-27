@@ -1,6 +1,6 @@
 Loose Ball - third-party material
 
-Motion: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), subject 124 takes 05, 06 and 12 (basketball jump shot, layup and standing), subject 06 takes 02, 10, 12 and 13 (dribbling), subject 102 takes 10, 20, 21, 24, 25, 27, 28, 29, 32, 33 (basketball movement) and subject 76 take 04 (defensive stance). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed).
+Motion: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), subject 124 takes 05, 06 and 12 (basketball jump shot, layup and standing), subject 06 takes 02, 10, 12 and 13 (dribbling), subject 102 takes 10, 20, 21, 24, 25, 27, 28, 29, 32, 33 (basketball movement), subject 76 take 04 (defensive stance), subject 127 takes 17, 19 and 20 and subject 102 take 30 (starts and stops), and subject 40 take 11, subject 77 take 03 and subject 113 take 21 (standing). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed).
 
 Avatars, coaches, head shapes, facial expressions, skin textures, crowd motion and player reactions: Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), modified. Licence:
 

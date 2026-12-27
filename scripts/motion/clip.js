@@ -50,8 +50,17 @@ export function cut(bvh, rig, recipe) {
   const M = P.map(({ hips, q }) => { const R = Object.fromEntries(core.map((b, i) => [b, matrix(q[i])])), at = places({ R, hips }, rig); return { R, hips, at }; }), was = F.slice(blend).map(f => places(f, rig));
   const hands = M.map(m => ({ L: palm(m, m.at, 'L', rig), R: palm(m, m.at, 'R', rig) })), track = ball && ballTrack(ball, hands, n, fps), way = gap([M[0].hips[0], M[0].hips[2]], [M.at(-1).hips[0], M.at(-1).hips[2]]);
   const Q = new Int16Array(n * core.length * 4), R = new Float32Array(n * 3); P.forEach(({ q, hips }, f) => { q.forEach((v, b) => v.forEach((x, k) => { Q[(f * core.length + b) * 4 + k] = Math.round(x * 32767); })); R.set(hips, f * 3); });
-  const clip = { n, loop: loop ? 1 : 0, dur: r5(loop ? n / fps : (n - 1) / fps), stride: loop ? r5(way * n / (n - 1)) : 0, ev, ...(ball ? { hold: ball.map(([h, a, b]) => [h, a, b]) } : {}), q: pack(Q), r: pack(R), ...(track ? { ball: pack(new Float32Array(track.flat())) } : {}) };
+  const clip = { n, loop: loop ? 1 : 0, dur: r5(loop ? n / fps : (n - 1) / fps), stride: loop ? r5(way * n / (n - 1)) : 0, ev, ...(ev.still != null ? { down: steps(was, fps) } : {}), ...(ball ? { hold: ball.map(([h, a, b]) => [h, a, b]) } : {}), q: pack(Q), r: pack(R), ...(track ? { ball: pack(new Float32Array(track.flat())) } : {}) };
   return { clip, report: { frames: n, ...faults(M, was, track, core, rig, fps) } };
+}
+// When each foot is on the floor, in seconds, for a step out of a standstill or into one: [[from, to], ...] for his left and then his right. A foot goes by its speed alone, because a capture puts the
+// ball of a planted foot anywhere up to ten centimetres off the floor. Anything shorter than SHORT is a wobble.
+const PLANTED = 1.3, SHORT = .05;
+function steps(P, fps) {
+  return ['L Toe0', 'R Toe0'].map(b => {
+    const fast = i => { const a = P[Math.max(0, i - 1)][b], c = P[Math.min(P.length - 1, i + 1)][b]; return Math.hypot(c[0] - a[0], c[2] - a[2]) * fps / (Math.min(P.length - 1, i + 1) - Math.max(0, i - 1)) > PLANTED; }, out = [];
+    P.forEach((_, i) => { if (fast(i)) return; const l = out.at(-1), t = i / fps; if (l && t - l[1] < SHORT) l[1] = t; else out.push([t, t]); }); return out.filter(([a, c]) => c - a >= SHORT).map(l => l.map(r5));
+  });
 }
 const matrix = ([x, y, z, w]) => [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
 // What usually goes wrong: a planted foot that slides (metres a second, in the performance itself), feet below the floor (metres), a joint that jumps
