@@ -55,8 +55,8 @@ test('skin tones keep their brightness, and eyes stay within what the shader exp
 });
 
 test('nobody is darker than skin can be, the order from dark to light stays, and lighter skin is left alone', () => {
-  let was = 0; for (let l = .005; l < .5; l += .005) { const now = l * deepest(l); assert.ok(now > .044 && now > was, `${l}`); was = now; } // the user's slider for it keeps working all the way down
-  for (const l of [.15, .3, .45]) assert.ok(deepest(l) < 1.01); assert.ok(Number.isFinite(deepest(0)));
+  let was = 0; for (let l = .005; l < .5; l += .005) { const now = l * deepest(l); assert.ok(now > .055 && now > was, `${l}`); was = now; } // the user's slider for it keeps working all the way down
+  for (const l of [.15, .3, .45]) assert.ok(deepest(l) < 1.02); assert.ok(Number.isFinite(deepest(0)));
 });
 
 // everybody's finished head, as points

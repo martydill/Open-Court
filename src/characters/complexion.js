@@ -55,7 +55,7 @@ export function undertone(p, pale) {
   const r = dice(p, 71), n = () => r() + r() - 1, gold = n() * (pale ? .060 : .085), red = n() * (pale ? .045 : .040), c = [1 + gold * .5 + red * .5, 1 - red * .6, 1 - gold - red * .2], l = c[0] * .3 + c[1] * .5 + c[2] * .2; return c.map(x => x / l);
 }
 // How much lighter to make skin that would come out darker than anybody's is. l: how light it is, 1 is white. The darkest skin there is sends back about a twentieth of the light; less than that looks like black plastic, because only the shine is left to see
-export const deepest = l => Math.cbrt(1 + (.045 / Math.max(.004, l)) ** 3);
+export const deepest = l => Math.cbrt(1 + (.056 / Math.max(.004, l)) ** 3);
 // Eyes: how usual, the colour of the iris, and of the ring round the pupil
 const BROWN = [[2, [.026, .012, .007], [.040, .018, .009]], [4, [.050, .021, .009], [.075, .032, .012]], [2.4, [.085, .038, .014], [.125, .058, .019]], [.35, [.165, .082, .022], [.120, .050, .014]]];
 const LIGHT = [[1.6, [.050, .021, .009], [.075, .032, .012]], [1.6, [.085, .038, .014], [.125, .058, .019]], [1.5, [.105, .078, .030], [.150, .070, .020]], [1.0, [.075, .105, .055], [.140, .085, .028]], [1.5, [.044, .076, .108], [.085, .098, .092]], [.9, [.080, .094, .100], [.100, .096, .072]]];
