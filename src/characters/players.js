@@ -18,7 +18,7 @@ import { firm, level, soften, teeth } from './expressions.js';
 import { bones, kin, mould } from './bones.js';
 import { drape, Shorts } from './drape.js';
 import { bend, eased, skull } from './skull.js';
-import { iris, undertone } from './complexion.js';
+import { deepest, iris, undertone } from './complexion.js';
 import { barber } from './barber.js';
 import { tattoos } from './tattoos.js';
 import { ink } from '../art/ink.js';
@@ -82,6 +82,11 @@ function necks(P, uv, ix, gS, edge, tx) {
   const look = (d, l) => l.map(v => { const w = x => ((x % 1) + 1) % 1, i = (Math.min(S - 1, Math.floor(w(1 - uv[v * 2 + 1]) * S)) * S + Math.min(S - 1, Math.floor(w(uv[v * 2]) * S))) * 4; return [0, 1, 2].map(k => fromSRGB(d[i + k] / 255)); }), body = [tx.body_color, tx.body_light].map(t => { const d = read(t.image); return B.map(l => look(d, l)); }), memo = new WeakMap();
   return (place, im, pale, headTone, bodyTone) => { if (!memo.has(im)) { const d = read(im); memo.set(im, H.map(l => look(d, l))); } const a = memo.get(im)[place], b = body[pale ? 1 : 0][place]; return a.length && b.length ? match(a, b, headTone, bodyTone) : [1, 1, 1]; };
 }
+// how light the skin of the cheeks is in the picture of a head: 1 is white
+const glows = new WeakMap(), glow = im => {
+  if (!glows.has(im)) { const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S); let l = 0; for (const u of [.374, .6235]) { const d = g.getImageData(Math.round(u * S) - 2, Math.round((1 - .668) * S) - 2, 5, 5).data; for (let i = 0; i < d.length; i += 4) l += (fromSRGB(d[i] / 255) * .3 + fromSRGB(d[i + 1] / 255) * .5 + fromSRGB(d[i + 2] / 255) * .2) / 50; } glows.set(im, l); }
+  return glows.get(im);
+};
 // Returns a function that makes one more model. face(id): a loaded face picture. lend(ids): the close-ups of others whose features he has, or a promise of them. bench: a man who sits, with warm-ups to wear and a lighter mesh for when he is far off
 export function playerMaker(scene, pack, tx, U0, zc, press, phone) {
   const HEAD = new THREE.Sphere(V(0, 1.88, 0), .5); // room for anybody's head and hair, where they are on the model at rest
@@ -116,7 +121,7 @@ export function playerMaker(scene, pack, tx, U0, zc, press, phone) {
     const set = (v, c) => v.set(c[0], c[1], c[2]), S = { mesh, hair: hm, lash, band, mats, sk, bm, cl: cloth.state(), cloth, x0: nb * 16, mood: 1, key: '',
       // put a man and a uniform on this model; his face texture must already be loaded
       dress(pl, team, kit) {
-        const id = [pl.key, pl.rev, team.id, team.rev, kit].join(); if (S.key === id) return; S.key = id; const L = pl.look, T = pack.faces.tones[L.head], pale = !!T[0], pics = face(L.head), map = pics.map, [P, M, off, way] = HD.shape(L, pl), K = team.kits[kit], t = undertone(pl, pale).map(x => x * L.tint); S.mood = L.mood; S.pl = pl;
+        const id = [pl.key, pl.rev, team.id, team.rev, kit].join(); if (S.key === id) return; S.key = id; const L = pl.look, T = pack.faces.tones[L.head], pale = !!T[0], pics = face(L.head), map = pics.map, [P, M, off, way] = HD.shape(L, pl), K = team.kits[kit], light = glow(map.image), t = undertone(pl, pale).map(x => x * L.tint * deepest(light * L.tint)); S.mood = L.mood; S.pl = pl;
         aP.array.set(P); aN.array.set(M); aO.array.set(D.ao); { const d = drape(pl); pair.apply(aP.array, aN.array, aO.array, d); q.hang.value.set(...d.hang); set(q.lay.value, d.lay); } flesh.apply(aP.array, aN.array, L.b); agree(aN.array, halves); meet(aN.array, joins); aS.array.set(off); aP.needsUpdate = aN.needsUpdate = aO.needsUpdate = aS.needsUpdate = true; const home = aP.array.map((x, i) => x - off[i]); mats[1].normalScale.setScalar(1.1 * L.b.cut); lash.fit(aP.array, L.hair ? L.hair[2] : [.02, .015, .012]); mats[0].map = mats[3].map = map; q.close.value = pics.near ? 1 : 0; q.fine.value = q.close.value; { const paint = lent => { const his = press.press(sheet, pics, pl, pale, lent); q.near.value = his.near; q.relief.value = his.relief; }; q.near.value = q.relief.value = flat; S.ready = null; if (pics.near) { const l = lend ? lend(kin(pl)) : null; paint(Array.isArray(l) ? l : null); if (l && !Array.isArray(l)) { const wait = S.ready = l.then(m => { if (S.key === id && face(L.head) === pics) paint(m); }, e => { console.warn(e); }).then(() => { if (S.ready === wait) S.ready = null; }); } } } /* until the others' pictures are there he makes do with his own features */ { const e = iris(pl, T[0] && T[1] > .65 && !DARK_EYES.has(L.head)); set(q.iris.value, e.color); set(q.ring.value, e.ring); q.eye.value.set(e.size, e.pupil, e.red, e.seed); } mats[1].map = pale ? tx.body_light : tx.body_color; for (const m of [mats[0], mats[1]]) { m.specularIntensity = pale ? .8 : 1; m.envMapIntensity = pale ? 1.05 : 1.3; }
         set(q.hT.value, t); set(q.bT.value, T.slice(1).map((x, i) => x * (pale ? 1 : .74) * t[i])); for (const [a, c, w] of [[q.arm, q.armC, L.arm], [q.leg, q.legC, L.leg]]) for (let i = 0; i < 2; i++) { const e = w && w[i]; a.value[i].set(...(e ? e : OFF)); if (e) set(c.value[i], e[2]); }
         q.join.value.forEach((v, i) => set(v, neck(i, map.image, pale, t, q.bT.value.toArray())));

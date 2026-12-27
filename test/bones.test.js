@@ -6,7 +6,7 @@ import { HEADS, TEAMS } from '../src/game/league.js';
 import { bones, kin, mould } from '../src/characters/bones.js';
 import { EYE, SHAPES, bend, eased, free, skull } from '../src/characters/skull.js';
 import { BAND, ring } from '../src/characters/headband.js';
-import { bearded, iris, shaves, undertone } from '../src/characters/complexion.js';
+import { bearded, deepest, iris, shaves, undertone } from '../src/characters/complexion.js';
 import { knit } from '../src/characters/fit.js';
 
 const men = TEAMS.flatMap(t => t.roster), read = f => JSON.parse(readFileSync(new URL(`../assets/data/${f}`, import.meta.url))), bytes = t => Uint8Array.from(Buffer.from(t, 'base64')).buffer;
@@ -52,6 +52,11 @@ test('skin tones keep their brightness, and eyes stay within what the shader exp
     assert.ok([...e.color, ...e.ring].every(v => v > 0 && v < .25)); assert.ok(e.size > .9 && e.size < 1.1 && e.pupil > .3 && e.pupil < .45 && e.red >= 0 && e.red <= 1); if (!pale) assert.ok(e.color[0] > e.color[2], 'dark men have brown eyes'); seen.add(e.color.map(v => v.toFixed(4)).join());
   }
   assert.ok(seen.size > men.length);
+});
+
+test('nobody is darker than skin can be, the order from dark to light stays, and lighter skin is left alone', () => {
+  let was = 0; for (let l = .005; l < .5; l += .005) { const now = l * deepest(l); assert.ok(now > .044 && now > was, `${l}`); was = now; } // the user's slider for it keeps working all the way down
+  for (const l of [.15, .3, .45]) assert.ok(deepest(l) < 1.01); assert.ok(Number.isFinite(deepest(0)));
 });
 
 // everybody's finished head, as points
