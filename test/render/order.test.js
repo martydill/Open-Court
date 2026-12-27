@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { FAR, FLOOR, byCost, early, extent, kind, recede } from '../../src/render/order.js';
+import { FAR, FLOOR, SKY, byCost, early, extent, kind, recede } from '../../src/render/order.js';
 
 describe('what is drawn first', () => {
   let n = 0; const item = (material, renderOrder = 0, z = 0) => ({ id: n++, groupOrder: 0, renderOrder, z, material: { userData: {}, ...material } });
@@ -16,6 +16,9 @@ describe('what is drawn first', () => {
   test('only solid things that shine by themselves are sent to the back', () => {
     const lit = { material: { isMeshStandardMaterial: true } }, glass = { material: { transparent: true } }, wall = { material: {} }, bare = {}; recede({ traverse: f => [lit, glass, wall, bare].forEach(f) });
     assert.deepEqual([lit, glass, wall, bare].map(o => o.renderOrder), [undefined, undefined, FAR, undefined]);
+  });
+  test('outside the houses go there too, and the sky behind them', () => {
+    const house = { material: { isMeshStandardMaterial: true } }, haze = { material: { transparent: true } }, sky = { material: {}, renderOrder: SKY }; recede({ traverse: f => [house, haze, sky].forEach(f) }, true); assert.deepEqual([house, haze, sky].map(o => o.renderOrder), [FAR, undefined, SKY]);
   });
 });
 

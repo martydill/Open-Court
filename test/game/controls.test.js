@@ -59,6 +59,9 @@ describe('practice', () => {
   test('unless ball return is off, until you ask for it', () => { const G = solo({ ret: false }); Object.assign(G.ball, { st: 'free', own: null, x: 3, y: .2, z: 11, vx: 0, vy: 0, vz: 0, shot: null }); run(G, 4); assert.equal(G.ball.st, 'free'); G.controls.press('pass'); assert.equal(G.ball.st, 'pass'); });
   test('pass with the ball moves to the next spot and round again', () => { const G = solo(), seen = []; for (let i = 0; i < 7; i++) { G.controls.press('pass'); seen.push(`${G.practice.man.x},${G.practice.man.z.toFixed(2)}`); assert.equal(G.ball.own, G.practice.man); } assert.equal(new Set(seen).size, 6); assert.equal(seen[0], seen[6]); });
   test('you can walk off the court but not through the hall walls', () => { const G = solo(); G.controls.stick = { x: 1, z: 0, sprint: true }; run(G, 6); assert.equal(G.phase, 'live'); assert.ok(G.practice.man.x > CT.X && G.practice.man.x <= CT.X + 2.3); });
+  test('he goes round whatever the basket stands on, which is narrow outside and nothing at all in a school', () => {
+    const under = (stand, x) => { const G = solo({ stand }), p = G.practice.man; Object.assign(p, { x, z: 16.5 }); G.movement.keepInGym(p); return p.x; }; assert.deepEqual([under(undefined, .3), under(undefined, -.3)], [.95, -.95]); assert.deepEqual([under(.42, .3), under(.42, .6)], [.42, .6]); assert.equal(under(0, .3), .3);
+  });
   test('a loose ball stays in the hall', () => { const G = solo({ ret: false }); Object.assign(G.ball, { st: 'free', own: null, x: 10, y: 2, z: 18, vx: 9, vy: 2, vz: 9, shot: null }); run(G, 2); assert.ok(Math.abs(G.ball.x) <= 10.5 && Math.abs(G.ball.z) <= 18.4); assert.equal(G.phase, 'live'); });
   test('no fouls and no fatigue', () => { const G = solo(); G.shooting.shoot(G.practice.man); G.rnd = () => 0; until(G, () => G.ball.shot, 1); assert.equal(G.fouls.pending, null); assert.equal(G.practice.man.en, 1); });
 });

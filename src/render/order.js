@@ -1,9 +1,9 @@
 // What is drawn first. A pixel that ends up behind something already drawn costs next to nothing, so the dear things that cover others go first and what they cover follows:
 // people, then the floor, then the building round it. Left alone, three draws solid things in the order their materials were made, which is the building first.
 // It changes only the cost: which of two solid things is in front is settled by their depths. See-through things keep an order of their own.
-export const FLOOR = 1, FAR = 2; // places in the queue, as renderOrder; everything else has 0
-// Send the building in `group` to the back: all that shines by itself. What the lamps light, such as the chairs, is close to the floor and stays in front of it.
-export function recede(group) { group.traverse(o => { const m = o.material; if (m && !m.isMeshStandardMaterial && !m.transparent) o.renderOrder = FAR; }); }
+export const FLOOR = 1, FAR = 2, SKY = 3; // places in the queue, as renderOrder; everything else has 0
+// Send the building in `group` to the back: all that shines by itself. What the lamps light, such as the chairs, is close to the floor and stays in front of it. all: outside, where the sun lights the houses too, everything solid goes there. The sky stays behind that
+export function recede(group, all) { group.traverse(o => { const m = o.material; if (m && (all || !m.isMeshStandardMaterial) && !m.transparent && o.renderOrder !== SKY) o.renderOrder = FAR; }); }
 // Cloth goes before the skin it covers. Not for clothes that lie exactly on the skin anywhere, as the warm-ups do: there the later one is seen.
 export function early(material) { material.userData.early = 1; return material; }
 // People come before anything else in their place in the queue, one kind of material after the other: every man's head, then every man's skin. Going from man to man instead would change the shader for each part of him, and that costs more than drawing it.

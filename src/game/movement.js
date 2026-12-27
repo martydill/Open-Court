@@ -68,8 +68,8 @@ export class Movement {
     if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (free || p.ob) return;
     for (const [k, v, was, L] of [['x', 'vx', x, CT.X], ['z', 'vz', z, CT.Z]]) { const most = Math.max(L - (this.G.playing ? EDGE.stay : .12), Math.abs(was)), s = Math.sign(p[k]); if (Math.abs(p[k]) > most) { p[k] = s * most; if (p[v] * s > 0) p[v] = 0; } }
   }
-  // in practice he can walk round the basket stands and up to the walls
-  keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); if (Math.abs(p.x) < .95 && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * .95; } }
+  // in practice he can walk round the basket stands and up to the walls. How wide the stands are depends on the place
+  keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); const wide = this.G.o.stand ?? .95; if (Math.abs(p.x) < wide && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * wide; } }
   // Out of bounds: a man with the ball has a foot on a line or over it. That goes by where he is and not by how his feet are drawn, so that a pose never changes a game. In the air he may be anywhere
   sideline(p, own) {
     const G = this.G, a = p.act; if (!own || G.o.solo || G.phase !== 'live' || G.toGo <= 0 || Math.abs(p.x) < CT.X - EDGE.foot && Math.abs(p.z) < CT.Z - EDGE.foot || a && !a.overlay && airY(a) > 0) return;

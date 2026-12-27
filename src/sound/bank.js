@@ -3,6 +3,7 @@ import { dice } from '../math.js';
 import * as C from './court.js';
 import * as F from './crowd.js';
 import * as M from './music.js';
+import * as O from './outside.js';
 import { level } from './wave.js';
 export const KINDS = ['court', 'crowd', 'music', 'signals']; // the sliders, besides the one for everything
 // n: versions; loud: how loud at its strongest, see loudness() in wave.js; loop: it goes round; gap: seconds before it may be heard again, if not the usual; vary: how far the speed of each playing may be off, so that even one version doesn't repeat itself
@@ -12,9 +13,11 @@ export const SOUNDS = {
   swat: { kind: 'court', n: 5, loud: .22, make: C.swat, vary: .06 }, body: { kind: 'court', n: 5, loud: .13, make: C.body, vary: .08, gap: .7 }, buzzer: { kind: 'signals', n: 1, loud: .20, make: C.buzzer }, horn: { kind: 'signals', n: 1, loud: .15, make: C.shotHorn }, tick: { kind: 'signals', n: 1, loud: .05, make: C.tick }, chime: { kind: 'signals', n: 1, loud: .09, make: C.chime }, whoosh: { kind: 'signals', n: 3, loud: .08, make: C.whoosh, vary: .06 },
   murmur: { kind: 'crowd', n: 1, loud: .055, make: F.murmur, loop: true }, roar: { kind: 'crowd', n: 1, loud: .17, make: F.roar, loop: true }, clapping: { kind: 'crowd', n: 1, loud: .10, make: F.clapping, loop: true }, cheer: { kind: 'crowd', n: 3, loud: .24, make: F.cheer, vary: .03 }, yay: { kind: 'crowd', n: 4, loud: .17, make: F.yay, vary: .04 }, groan: { kind: 'crowd', n: 3, loud: .15, make: F.groan, vary: .04 }, ooh: { kind: 'crowd', n: 3, loud: .15, make: F.ooh, vary: .05 }, boo: { kind: 'crowd', n: 3, loud: .14, make: F.boo, vary: .04 }, fan: { kind: 'crowd', n: 16, loud: .07, make: F.fan, vary: .06 },
   defense: { kind: 'crowd', n: 1, loud: .15, make: F.defense, loop: true }, letsgo: { kind: 'crowd', n: 1, loud: .14, make: F.letsGo, loop: true }, rhythm: { kind: 'crowd', n: 1, loud: .12, make: F.rhythm, loop: true },
-  riff: { kind: 'music', n: M.RIFF_COUNT, loud: .12, make: M.riff }, anthem: { kind: 'music', n: 1, loud: .17, make: M.anthem, loop: true }, track: { kind: 'music', n: M.TUNES, loud: .16, make: M.track, loop: true }, victory: { kind: 'music', n: 1, loud: .16, make: M.victory, loop: true }
+  riff: { kind: 'music', n: M.RIFF_COUNT, loud: .12, make: M.riff }, anthem: { kind: 'music', n: 1, loud: .17, make: M.anthem, loop: true }, track: { kind: 'music', n: M.TUNES, loud: .16, make: M.track, loop: true }, victory: { kind: 'music', n: 1, loud: .16, make: M.victory, loop: true },
+  // new ones go at the end, because the place in this list decides the dice
+  scuff: { kind: 'court', n: 8, loud: .05, make: O.scuff, vary: .1, gap: .1 }, street: { kind: 'crowd', n: 1, loud: .024, make: O.street, loop: true }, night: { kind: 'crowd', n: 1, loud: .024, make: O.night, loop: true }, surf: { kind: 'crowd', n: 1, loud: .05, make: O.surf, loop: true }
 };
-export const names = Object.keys(SOUNDS);
+export const names = Object.keys(SOUNDS), AIR = ['street', 'night', 'surf']; // AIR: what is heard outside all the time
 const FIRST = ['whistle', 'bounce', 'murmur', 'anthem', 'hands', 'step', 'squeak', 'swish', 'rim'];
 const seed = (name, i) => (Math.imul(names.indexOf(name) * 64 + i + 1, 2654435761) >>> 2) + 1; // far apart, because dice that start close together roll alike at first
 // one version of a sound, always the same one for the same i

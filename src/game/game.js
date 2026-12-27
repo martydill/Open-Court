@@ -57,7 +57,7 @@ import { Posing } from './posing.js';
 import { tr } from '../i18n.js';
 export class Game {
   // lib: the motion library. opt: len (seconds), diff, user (somebody is playing team 0), auto (substitute for him too), fat (fatigue),
-  // teams, line (line-ups), solo and who (practice), ret (practice: the ball comes back), seed, dunk (always this style), dq (personal fouls that put a man out; none if left out),
+  // teams, line (line-ups), solo and who (practice), ret (practice: the ball comes back), stand (practice: half the width of what a basket stands on, .95 if left out), seed, dunk (always this style), dq (personal fouls that put a man out; none if left out),
   // tip (a jump ball starts the game and any overtime; if left out somebody is given the ball),
   // host (whose building it is, 0 or 1; the hosts' bench is at the end with z above 0)
   constructor(lib, opt = {}) {

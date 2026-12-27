@@ -3,7 +3,7 @@ import { TEAMS, CONF, DIVS, POS, RATINGS, show, lum, shotStyle } from './game/le
 import { described } from './game/traits.js';
 import { logo } from './art/logos.js';
 import { shirt } from './art/kit.js';
-import { courtArt, centerArt, WOODS } from './art/court.js';
+import { floorOf, floorPlan } from './art/groundcourts.js';
 import { $ } from './dom.js';
 import { clubWords, tr } from './i18n.js';
 import { height, weight } from './units.js';
@@ -12,7 +12,7 @@ export const ink = h => lum(h) > .30 ? '#0c1215' : '#ffffff', deep = t => { cons
 export function badge(t, px) { const c = el('canvas', 'lg'); c.width = c.height = px * dpr; c.style.width = c.style.height = px + 'px'; logo(c.getContext('2d'), t, px * dpr / 2, px * dpr / 2, px * dpr); return c; }
 export const loadFont = t => document.fonts ? Promise.race([document.fonts.load(`40px "${t.kit.font}"`), new Promise(r => setTimeout(r, 2500))]).catch(() => { }) : null;
 // a club's floor from above, and the front of one of its shirts
-export function floorPicture(c, t) { const W = 596, H = 340, g = c.getContext('2d'); c.width = W; c.height = H; g.fillStyle = `rgb(${WOODS[t.court.wood].map((x, i) => Math.min(255, [222, 178, 126][i] * Math.pow(x, .62))).join()})`; g.fillRect(0, 0, W, H); const a = courtArt(t, 900), k = H / 20; for (const e of [0, 1]) { g.save(); g.translate(W / 2, H / 2); g.rotate(e ? Math.PI / 2 : -Math.PI / 2); g.drawImage(a, -10 * k, -17.525 * k, 20 * k, 17.525 * k); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.6; const y = -14.325 * k; g.strokeRect(-7.62 * k, y, 15.24 * k, 14.325 * k); g.strokeRect(-2.44 * k, y, 4.88 * k, 5.79 * k); g.beginPath(); g.moveTo(-6.71 * k, y); g.lineTo(-6.71 * k, y + 4.3 * k); g.arc(0, y + 1.6 * k, 7.24 * k, Math.PI - .386, .386, true); g.lineTo(6.71 * k, y); g.stroke(); g.restore(); } g.drawImage(centerArt(t, 400), W / 2 - 3.6 * k, H / 2 - 3.6 * k, 7.2 * k, 7.2 * k); }
+export const floorPicture = (c, t) => floorPlan(c, floorOf('gym', t, 900));
 export function shirtPicture(c, t, k, name, num) { const s = shirt(t, k, name, num, .5); c.width = 230; c.height = 270; const g = c.getContext('2d'); g.beginPath(); g.moveTo(50, 8); g.quadraticCurveTo(115, 118, 180, 8); g.lineTo(206, 8); g.quadraticCurveTo(178, 92, 220, 128); g.lineTo(216, 270); g.lineTo(14, 270); g.lineTo(10, 128); g.quadraticCurveTo(52, 92, 24, 8); g.closePath(); g.clip(); g.drawImage(s, 10, 45, 236, 356, 0, 0, 230, 300); g.strokeStyle = t.kits[k][1]; g.lineWidth = 11; g.stroke(); }
 const stars = v => `<b class="ov">${v}</b>`;
 export function menus(S, on) { // S: { me, op, home, kit:[..], line:{id:[keys]} }

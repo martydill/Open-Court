@@ -44,8 +44,8 @@ export class Picture {
   // cam: what the camera director asks for. inMirror(fn) hides whatever shouldn't be reflected while fn draws.
   draw(cam, time, inMirror) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
-    this.back.uBg.value = shallow || stage.inGym || this.level > 4 ? 0 : this.h * .0052 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
-    R.info.reset(); const floor = this.reflect(camera); lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera); if (floor) { stage.see(this.under, true); this.gloss.frame(floor); stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); })); this.gloss.spread(this.run); }
+    this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || stage.inGym || this.level > 4 ? 0 : this.h * .0052 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
+    R.info.reset(); const at = this.reflect(camera), floor = stage.court.uReflOn.value > 0 ? at : null; lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera); if (floor) { stage.see(this.under, true); this.gloss.frame(floor); stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); })); this.gloss.spread(this.run); }
     scene.matrixWorldAutoUpdate = !floor; R.setRenderTarget(main); R.render(scene, camera); scene.matrixWorldAutoUpdate = true; // nothing has moved since the reflection
     // the shade is laid over the scene once, by the first pass that reads it
     const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
@@ -54,7 +54,7 @@ export class Picture {
   // a camera as far below the floor as the real one is above it. Returns the part of the picture the floor is in, or null
   reflect(camera) {
     const c = this.under, look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion); c.position.set(camera.position.x, -camera.position.y, camera.position.z); c.up.set(up.x, -up.y, up.z); c.lookAt(look.x, -look.y, look.z);
-    c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse); c.updateMatrixWorld(); const m = this.stage.court.uReflM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), { position: { z }, geometry: { parameters: { width, height } } } = this.stage.arena.floor, box = extent(m, [-width / 2, width / 2], [z - height / 2, z + height / 2]); m.premultiply(this.bias); return box;
+    c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse); c.updateMatrixWorld(); const m = this.stage.court.uReflM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), { zc: z, floor: { geometry: { parameters: { width, height } } } } = this.stage, box = extent(m, [-width / 2, width / 2], [z - height / 2, z + height / 2]); m.premultiply(this.bias); return box;
   }
   // blur what is out of focus, spread the glow, and put it together on the screen
   finish(shallow) {
