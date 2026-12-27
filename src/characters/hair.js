@@ -10,27 +10,31 @@ export const CUTS = {
   twist: { type: 'twist', shells: 22, core: .34, rough: .8 }, crop: { type: 'crop', shells: 9, core: 0, rough: .7 }, braids: { type: 'braids', shells: 14, core: 0, rough: .7 }, swept: { type: 'swept', shells: 14, core: .55, rough: .5 }
 };
 
+// Every colour a pixel can have, as light; and one number for the place a point is in, the same for points closer than the mesh can tell apart
+const LIGHT = Float64Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2), spotOf = (x, y, z) => ((Math.round(x * 2e4) + 65536) * 131072 + Math.round(y * 2e4) + 65536) * 131072 + Math.round(z * 2e4) + 65536;
+
 // Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture. gentle: hair that starts lower at its edge, without a step. bend: what gives the head its shape (skull.js). P is from before that, because heights on the head mean something here; the hair goes through it at the end.
 export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S); const px = g.getImageData(0, 0, S, S).data;
-  const paint = v => { const x = clamp(Math.floor(uv[v * 2] * S), 0, S - 1), y = clamp(Math.floor((1 - uv[v * 2 + 1]) * S), 0, S - 1), i = (y * S + x) * 4; return [0, 1, 2].map(k => (px[i + k] / 255) ** 2.2); }, lum = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
+  const paint = v => { const x = clamp(Math.floor(uv[v * 2] * S), 0, S - 1), y = clamp(Math.floor((1 - uv[v * 2 + 1]) * S), 0, S - 1), i = (y * S + x) * 4; return [LIGHT[px[i]], LIGHT[px[i + 1]], LIGHT[px[i + 2]]]; }, lum = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
   const used = [...new Set(tris)], mean = f => { const s = [0, 0, 0], l = used.filter(f); for (const v of l) paint(v).forEach((x, k) => { s[k] += x / l.length; }); return s; };
   const brow = mean(v => P[v * 3 + 2] > .10 && Math.abs(P[v * 3]) < .03 && P[v * 3 + 1] > 1.90 && P[v * 3 + 1] < 1.925), skin = Math.max(.02, lum(brow));
   // how bright the painted hair is next to the skin; fair hair can't be told from skin by brightness alone
   const hue = mean(v => P[v * 3 + 1] > 1.965), crown = lum(hue), fair = sm(.35, .60, crown / skin);
   // how surely each point is scalp, going by its place on the head and by the paint (softened, as the shader does)
-  const L = 48; c.width = c.height = L; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, L, L); const soft = g.getImageData(0, 0, L, L).data, ink = v => { const i = (clamp(Math.floor((1 - uv[v * 2 + 1]) * L), 0, L - 1) * L + clamp(Math.floor(uv[v * 2] * L), 0, L - 1)) * 4; return lum([0, 1, 2].map(k => (soft[i + k] / 255) ** 2.2)); };
+  const L = 48; c.width = c.height = L; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, L, L); const soft = g.getImageData(0, 0, L, L).data, ink = v => { const i = (clamp(Math.floor((1 - uv[v * 2 + 1]) * L), 0, L - 1) * L + clamp(Math.floor(uv[v * 2] * L), 0, L - 1)) * 4; return lum([LIGHT[soft[i]], LIGHT[soft[i + 1]], LIGHT[soft[i + 2]]]); };
   const scalp = v => { const ax = Math.abs(P[v * 3]), y = P[v * 3 + 1], z = P[v * 3 + 2], line = 1.865 + sm(.045, .085, z) * (.055 + sm(.055, .03, ax) * .012) - sm(-.008, -.026, z) * .080 - sm(-.05, -.09, z) * .012, b = -.010 - .010 * fair, ear = ax > .062 && y < 1.884 ? Math.max(sm(b, b - .008, z), sm(.030, .036, z)) : 1; return sm(line - .030, line - .010, y) * ear; };
-  const M = new Map(used.map(v => [v, scalp(v)])), sure = v => { const m = M.get(v); return m * Math.max(1 - sm(.26, .97, ink(v) / skin), fair * sm(.35, .80, m), sm(1.955, 1.985, P[v * 3 + 1]), sm(.02, -.03, P[v * 3 + 2]) * sm(1.830, 1.865, P[v * 3 + 1])); };
+  const all = P.length / 3, M = new Float64Array(all); for (const v of used) M[v] = scalp(v); const sure = v => { const m = M[v]; return m * Math.max(1 - sm(.26, .97, ink(v) / skin), fair * sm(.35, .80, m), sm(1.955, 1.985, P[v * 3 + 1]), sm(.02, -.03, P[v * 3 + 2]) * sm(1.830, 1.865, P[v * 3 + 1])); };
   // how far each point is from the edge of the hair, going over the skin: hair rises from its edge, wherever that is
-  const near = new Map(), spot = new Map(), hair = new Map(); for (const v of used) { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!near.has(k)) near.set(k, v); spot.set(v, near.get(k)); } for (const v of near.values()) hair.set(v, sure(v));
-  const D = new Map([...near.values()].map(v => [v, hair.get(v) < .45 ? 0 : 1])), E = new Map(); for (let i = 0; i < tris.length; i += 3) for (let q = 0; q < 3; q++) { const a = spot.get(tris[i + q]), b = spot.get(tris[i + (q + 1) % 3]); if (a !== b) E.set(Math.min(a, b) + '_' + Math.max(a, b), [a, b, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])]); }
-  const edges = [...E.values()].filter(([a, b]) => D.get(a) || D.get(b)); for (const [a, b, l] of edges) for (const [x, y] of [[a, b], [b, a]]) if (!D.get(x)) D.set(y, Math.min(D.get(y), l * clamp((hair.get(y) - .45) / Math.max(.01, hair.get(y) - hair.get(x)), 0, 1) + 1e-5));
-  for (let go = true, n = 0; go && n < 40; n++) { go = false; for (const [a, b, l] of edges) { const x = D.get(a), y = D.get(b); if (x + l < y) { D.set(b, x + l); go = true; } else if (y + l < x) { D.set(a, y + l); go = true; } } }
+  // All of this is by a point's number; spot: the first of those in the same place, which speaks for them
+  const near = new Map(), spot = new Int32Array(all), hair = new Float64Array(all), D = new Float64Array(all); for (const v of used) { const k = spotOf(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); if (!near.has(k)) near.set(k, v); spot[v] = near.get(k); } for (const v of near.values()) { hair[v] = sure(v); D[v] = hair[v] < .45 ? 0 : 1; }
+  const E = new Map(); for (let i = 0; i < tris.length; i += 3) for (let q = 0; q < 3; q++) { const a = spot[tris[i + q]], b = spot[tris[i + (q + 1) % 3]]; if (a !== b) E.set(Math.min(a, b) * all + Math.max(a, b), [a, b, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])]); }
+  const edges = [...E.values()].filter(([a, b]) => D[a] || D[b]), n1 = edges.length, A = Int32Array.from(edges, e => e[0]), B = Int32Array.from(edges, e => e[1]), far = Float64Array.from(edges, e => e[2]), rise = (x, y, l) => { if (!D[x]) D[y] = Math.min(D[y], l * clamp((hair[y] - .45) / Math.max(.01, hair[y] - hair[x]), 0, 1) + 1e-5); }; for (let i = 0; i < n1; i++) { rise(A[i], B[i], far[i]); rise(B[i], A[i], far[i]); }
+  for (let go = true, n = 0; go && n < 40; n++) { go = false; for (let i = 0; i < n1; i++) { const x = D[A[i]], y = D[B[i]], l = far[i]; if (x + l < y) { D[B[i]] = x + l; go = true; } else if (y + l < x) { D[A[i]] = y + l; go = true; } } }
   // each point: where it is, how far and which way the hair stands there, how surely it is scalp, its place in the texture
-  const pts = [], at = new Map(), idx = [];
+  const pts = [], at = new Int32Array(all).fill(-1), idx = [];
   const point = v => {
-    const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], top = sm(1.905, 1.965, y), w = spot.get(v) * 3, n = [N[w], N[w + 1], N[w + 2]].map(q => q / 127), o = [x, y - 1.895, z], dist = D.get(w / 3); let h, d = n;
+    const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2], top = sm(1.905, 1.965, y), w = spot[v] * 3, n = [N[w], N[w + 1], N[w + 2]].map(q => q / 127), o = [x, y - 1.895, z], dist = D[w / 3]; let h, d = n;
     // round: a dome of that radius, met at the edge of the hair
     const round = r => Math.sqrt(1 - (1 - Math.min(1, dist / r)) ** 2);
     if (style === 'fro') { h = round(.060) * (.55 + .45 * sm(1.83, 1.96, y)); const l = Math.hypot(...o); d = n.map((q, k) => q * .5 + o[k] / l * .5); }
@@ -40,28 +44,28 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p) 
     else if (style === 'braids') h = .25 + .75 * round(.02);
     else h = (.25 + .75 * round(.045)) * (.28 + .72 * top) * (1 - .6 * fair); // shorter at the sides, and on heads shaved to a stubble
     if (gentle && style !== 'braids') h *= .12 + .88 * sm(0, .020, dist);
-    const l = hgt * h / Math.max(1e-6, Math.hypot(...d)); return { p: [x, y, z], t: d.map(q => q * l), m: M.get(v), u: [uv[v * 2], uv[v * 2 + 1]], n: [0, 0, 0] };
+    const l = hgt * h / Math.max(1e-6, Math.hypot(...d)); return { p: [x, y, z], t: d.map(q => q * l), m: M[v], u: [uv[v * 2], uv[v * 2 + 1]], n: [0, 0, 0] };
   };
-  const all = new Map(used.map(v => [v, point(v)]));
+  const each = []; for (const v of used) each[v] = point(v);
   // relax the outside of the mass a little, so the head's own bumps and the changes of length don't show as creases
-  if (style !== 'top') for (let n = 0; n < 3; n++) { const T = new Map(); for (const [a, b] of edges) for (const [x, y] of [[a, b], [b, a]]) { if (D.get(x) < .008) continue; const p = all.get(y), t = T.get(x) || T.set(x, [0, 0, 0, 0]).get(x); for (let k = 0; k < 3; k++) t[k] += p.p[k] + p.t[k]; t[3]++; } for (const v of used) { const t = T.get(spot.get(v)), q = all.get(v); if (!t) continue; const w = spot.get(v) * 3, up = q => (q[0] * N[w] + q[1] * N[w + 1] + q[2] * N[w + 2]) / 127, was = up(q.t); q.t = q.t.map((x, k) => x + (t[k] / t[3] - q.p[k] - x) * .4); const lost = Math.max(0, was * .94 - up(q.t)); q.t = q.t.map((x, k) => x + N[w + k] / 127 * lost); } }
-  for (let i = 0; i < tris.length; i += 3) { const t = [tris[i], tris[i + 1], tris[i + 2]]; if (Math.max(...t.map(v => all.get(v).m)) < .06) continue; for (const v of t) { if (!at.has(v)) { at.set(v, pts.length); pts.push(all.get(v)); } idx.push(at.get(v)); } }
+  if (style !== 'top') for (let n = 0; n < 3; n++) { const T = new Float64Array(all * 4), pull = (x, y) => { if (D[x] < .008) return; const { p, t } = each[y], o = x * 4; T[o] += p[0] + t[0]; T[o + 1] += p[1] + t[1]; T[o + 2] += p[2] + t[2]; T[o + 3]++; }; for (let i = 0; i < n1; i++) { pull(A[i], B[i]); pull(B[i], A[i]); } for (const v of used) { const o = spot[v] * 4, t = [T[o], T[o + 1], T[o + 2], T[o + 3]], q = each[v]; if (!t[3]) continue; const w = spot[v] * 3, up = q => (q[0] * N[w] + q[1] * N[w + 1] + q[2] * N[w + 2]) / 127, was = up(q.t); q.t = q.t.map((x, k) => x + (t[k] / t[3] - q.p[k] - x) * .4); const lost = Math.max(0, was * .94 - up(q.t)); q.t = q.t.map((x, k) => x + N[w + k] / 127 * lost); } }
+  for (let i = 0; i < tris.length; i += 3) { const t = [tris[i], tris[i + 1], tris[i + 2]]; if (Math.max(M[t[0]], M[t[1]], M[t[2]]) < .06) continue; for (const v of t) { if (at[v] < 0) { at[v] = pts.length; pts.push(each[v]); } idx.push(at[v]); } }
   // normals of the outside of the hair; points in the same place share one, so the texture's seams don't show
   const shade = tri => {
-    const weld = new Map(), key = q => q.p.map(x => Math.round(x * 2e4)).join(); for (const q of pts) { const k = key(q); if (!weld.has(k)) weld.set(k, [0, 0, 0]); q.n = weld.get(k); q.n.fill(0); }
-    for (let i = 0; i < tri.length; i += 3) { const q = [0, 1, 2].map(k => pts[tri[i + k]]), [a, b, c] = q.map(r => r.p.map((x, k) => x + r.t[k])), e = b.map((x, k) => x - a[k]), f = c.map((x, k) => x - a[k]), w = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; for (const n of new Set(q.map(r => r.n))) for (let k = 0; k < 3; k++) n[k] += w[k]; }
+    const weld = new Map(); for (const q of pts) { const k = spotOf(...q.p); if (!weld.has(k)) weld.set(k, [0, 0, 0]); q.n = weld.get(k); q.n.fill(0); }
+    for (let i = 0; i < tri.length; i += 3) { const a = pts[tri[i]], b = pts[tri[i + 1]], c = pts[tri[i + 2]], x = a.p[0] + a.t[0], y = a.p[1] + a.t[1], z = a.p[2] + a.t[2], ex = b.p[0] + b.t[0] - x, ey = b.p[1] + b.t[1] - y, ez = b.p[2] + b.t[2] - z, fx = c.p[0] + c.t[0] - x, fy = c.p[1] + c.t[1] - y, fz = c.p[2] + c.t[2] - z, u = ey * fz - ez * fy, v = ez * fx - ex * fz, w = ex * fy - ey * fx, add = n => { n[0] += u; n[1] += v; n[2] += w; }; add(a.n); if (b.n !== a.n) add(b.n); if (c.n !== a.n && c.n !== b.n) add(c.n); }
     for (const n of weld.values()) { const l = 1 / Math.max(1e-12, Math.hypot(...n)); for (let k = 0; k < 3; k++) n[k] *= l; }
   };
   shade(idx);
   // cut every triangle in four and round off the outside, for a smooth outline; the plain version follows it in the index, for players far away
   const fine = [], mid = new Map(), half = (a, b) => {
-    const k = Math.min(a, b) + '_' + Math.max(a, b); if (mid.has(k)) return mid.get(k); const A = pts[a], B = pts[b], av = (x, y) => x.map((q, i) => (q + y[i]) / 2), tip = q => q.p.map((x, i) => x + q.t[i]), ta = tip(A), tb = tip(B), t = av(ta, tb), lift = [0, 0, 0];
+    const k = Math.min(a, b) * 1e6 + Math.max(a, b); if (mid.has(k)) return mid.get(k); const A = pts[a], B = pts[b], av = (x, y) => x.map((q, i) => (q + y[i]) / 2), tip = q => q.p.map((x, i) => x + q.t[i]), ta = tip(A), tb = tip(B), t = av(ta, tb), lift = [0, 0, 0];
     for (const [T, n] of [[ta, A.n], [tb, B.n]]) { const d = n[0] * (t[0] - T[0]) + n[1] * (t[1] - T[1]) + n[2] * (t[2] - T[2]); for (let i = 0; i < 3; i++) lift[i] -= n[i] * d * .4; }
     const p = av(A.p, B.p), q = { p, t: t.map((x, i) => x + lift[i] - p[i]), m: (A.m + B.m) / 2, u: av(A.u, B.u), n: [0, 0, 0] }; mid.set(k, pts.length); pts.push(q); return pts.length - 1;
   };
   for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = idx.slice(i, i + 3), d = half(a, b), e = half(b, c), f = half(c, a); fine.push(a, d, f, d, b, e, f, e, c, d, e, f); }
   shade(fine);
-  const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => G.setAttribute(n, new THREE.Float32BufferAttribute(pts.flatMap(f), k)); for (const q of pts) { q.at = bend(q.p); const tip = bend(q.p.map((x, k) => x + q.t[k])); q.t = tip.map((x, k) => x - q.at[k]); } put('position', q => q.at, 3); put('aHome', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(reuse(fine).concat(reuse(idx)));
+  const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => { const a = new Float32Array(pts.length * k); pts.forEach((q, i) => { const v = f(q); if (k > 1) a.set(v, i * k); else a[i] = v; }); G.setAttribute(n, new THREE.BufferAttribute(a, k)); }; for (const q of pts) { q.at = bend(q.p); const tip = bend(q.p.map((x, k) => x + q.t[k])); q.t = tip.map((x, k) => x - q.at[k]); } put('position', q => q.at, 3); put('aHome', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(reuse(fine).concat(reuse(idx)));
   G.fine = fine.length; G.skin = skin; G.brow = brow; G.fair = fair; G.paint = crown; G.crown = hue; G.coarse = idx.length;
   return G;
 }

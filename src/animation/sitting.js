@@ -2,7 +2,7 @@
 // Clapping, pointing and the rest are the captured clips, carried on whatever the trunk is doing. Plain maths only, like anim.js.
 import { Rig, kit } from './anim.js';
 import { STANDS, swell } from './idles.js';
-import { clamp, mix, sm } from '../math.js';
+import { clamp, len, mix, sm } from '../math.js';
 const { V, M3, nz, mv, mm, mT, q2m, axm, fr } = kit, SIDES = ['L', 'R'], sign = i => i ? -1 : 1;
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 /* A pose is made of
@@ -54,7 +54,7 @@ export class Sitter extends Rig {
   }
   // the rest directions of thigh and shin, for the length and set of this man's own legs
   legs() {
-    const C = this.L.C, o = this.off, v = n => [0, 1, 2].map(k => o[C[n] * 3 + k]), to = d => { const m = fr(new Float32Array(d), new Float32Array(Z), M3()); return mT(m, 0, M3()); }; this.leg0 = SIDES.map(q => { const t = v(q + ' Calf'), c = v(q + ' Foot'), f = v(q + ' Toe0'); return { l1: Math.hypot(...t), l2: Math.hypot(...c), T: to(t), C: to(c), toe: f }; }); this.legOff = o;
+    const C = this.L.C, o = this.off, v = n => [0, 1, 2].map(k => o[C[n] * 3 + k]), to = d => { const m = fr(new Float32Array(d), new Float32Array(Z), M3()); return mT(m, 0, M3()); }; this.leg0 = SIDES.map(q => { const t = v(q + ' Calf'), c = v(q + ' Foot'), f = v(q + ' Toe0'); return { l1: len(t), l2: len(c), T: to(t), C: to(c), toe: f }; }); this.legOff = o;
   }
   // take up another pose over `sec` seconds; lead: which hand leads in a lopsided one
   settle(name, lead = 0, sec = 1.2) { const p = POSES[name]; if (p === this.to && lead === this.toA) return; this.from = this.now(); this.fromA = this.toA; this.to = p; this.toA = lead; this.mixT = 0; this.mixS = sec; }
@@ -97,7 +97,7 @@ export class Sitter extends Rig {
     // ---- hands
     const b = this.places(), w = (1 - r) * (1 - this.gw), tr = s.trick, h = this.fold || (this.fold = [0, 0]); this.tip = 0; for (const i of [0, 1]) {
       let q = p.hand(b, i, this.toA), k = w; const one = tr && (tr.hand === i || tr.hand === 2) ? ONE[tr.n](b, i, tr.t / tr.len) : null; if (one) { q = { p: lerp3(q.p, one.p, one.w).map((v, j) => j === 1 ? v + .06 * Math.sin(Math.PI * one.w) : v), f: lerp3(q.f, one.f, one.w), n: lerp3(q.n, one.n, one.w), e: lerp3(q.e, one.e, one.w), fold: mix(q.fold, one.fold, one.w) }; k = Math.max(w, one.w); this.tip = Math.max(this.tip, one.tip); }
-      h[i] += (mix(this.gw > .1 ? this.gn === 'pump' ? .8 : 0 : .10, q.fold, k) - h[i]) * (1 - Math.exp(-dt * 9)); if (k > .01) { const o = L.arm[i].U * 3, e = [q.e[0] - P[o], q.e[1] - P[o + 1], q.e[2] - P[o + 2]], cy = Math.cos(yaw), sy = Math.sin(yaw), n = 1 / Math.max(.05, Math.hypot(...e)); this.reach(i, { p: q.p, f: q.f, n: q.n, pole: [(cy * e[0] - sy * e[2]) * sign(i) * n, e[1] * n, (sy * e[0] + cy * e[2]) * n] }, k); } this.wrist(i, { yaw, x: O.x, z: O.z }, dt); this.fw[i] = 0; this.gr[i] = h[i];
+      h[i] += (mix(this.gw > .1 ? this.gn === 'pump' ? .8 : 0 : .10, q.fold, k) - h[i]) * (1 - Math.exp(-dt * 9)); if (k > .01) { const o = L.arm[i].U * 3, e = [q.e[0] - P[o], q.e[1] - P[o + 1], q.e[2] - P[o + 2]], cy = Math.cos(yaw), sy = Math.sin(yaw), n = 1 / Math.max(.05, len(e)); this.reach(i, { p: q.p, f: q.f, n: q.n, pole: [(cy * e[0] - sy * e[2]) * sign(i) * n, e[1] * n, (sy * e[0] + cy * e[2]) * n] }, k); } this.wrist(i, { yaw, x: O.x, z: O.z }, dt); this.fw[i] = 0; this.gr[i] = h[i];
     }
     return this;
   }
@@ -105,7 +105,7 @@ export class Sitter extends Rig {
   setLeg(i, toe, open, r, hop, place) {
     const L = this.L, C = L.C, { G, P, s: S, off: o } = this, q = SIDES[i], R = this.leg0[i], th = C[q + ' Thigh'] * 3, F = C[q + ' Foot'] * 9, W = this.Y, m = this.m1 || (this.m1 = M3()), n = this.m2 || (this.m2 = M3()), hip = mv(G, C.Pelvis * 9, [o[th], o[th + 1], o[th + 2]], [0, 0, 0]); for (let k = 0; k < 3; k++) hip[k] = P[C.Pelvis * 3 + k] + hip[k] * S;
     axm(Y, toe.out * sign(i), m); axm(X, toe.heel * .55, n); mm(m, 0, n, 0, m, 0); mm(W, 0, m, 0, G, F); G.copyWithin(C[q + ' Toe0'] * 9, F, F + 9); if (toe.heel) { axm(Y, toe.out * sign(i), m); mm(W, 0, m, 0, G, C[q + ' Toe0'] * 9); }
-    const t = place(toe.x, L.H[q + ' Toe0'][1] * S + hop, toe.z, [0, 0, 0]), a = mv(G, F, R.toe, [0, 0, 0]); for (let k = 0; k < 3; k++) t[k] -= a[k] * S; const l1 = R.l1 * S, l2 = R.l2 * S, d = [t[0] - hip[0], t[1] - hip[1], t[2] - hip[2]], D = Math.hypot(...d), D2 = clamp(D, Math.abs(l1 - l2) + .05, (l1 + l2) * .999); for (let k = 0; k < 3; k++) d[k] /= D;
+    const t = place(toe.x, L.H[q + ' Toe0'][1] * S + hop, toe.z, [0, 0, 0]), a = mv(G, F, R.toe, [0, 0, 0]); for (let k = 0; k < 3; k++) t[k] -= a[k] * S; const l1 = R.l1 * S, l2 = R.l2 * S, d = [t[0] - hip[0], t[1] - hip[1], t[2] - hip[2]], D = len(d), D2 = clamp(D, Math.abs(l1 - l2) + .05, (l1 + l2) * .999); for (let k = 0; k < 3; k++) d[k] /= D;
     const pole = mv(W, 0, [sign(i) * (open + .10), 1 - r, .9], [0, 0, 0]), pd = pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2]; for (let k = 0; k < 3; k++) pole[k] -= d[k] * pd; nz(pole); const ca = clamp((l1 * l1 + D2 * D2 - l2 * l2) / (2 * l1 * D2), -1, 1), sa = Math.sqrt(1 - ca * ca), u = [0, 1, 2].map(k => d[k] * ca + pole[k] * sa), v = [0, 1, 2].map(k => d[k] * D2 - u[k] * l1);
     // the kneecap points where the thigh is heading, and the shin's front the same way
     const front = mv(W, 0, [sign(i) * (open * .5 + toe.out * .6), 1 - r, .55 + r], [0, 0, 0]); fr(new Float32Array(u), front, m); mm(m, 0, R.T, 0, G, C[q + ' Thigh'] * 9); fr(new Float32Array(v), mv(W, 0, [Math.sin(toe.out * sign(i)), .25 * (1 - r), Math.cos(toe.out)], [0, 0, 0]), m); mm(m, 0, R.C, 0, G, C[q + ' Calf'] * 9);

@@ -1,6 +1,6 @@
 // How much room a man's trunk takes up, so that his arms and the ball go round it and not through it. Measured on the finished mesh with its shirt on, for every build in the league.
 // Plain maths, no three.js.
-import { clamp, mix, sm } from '../math.js';
+import { clamp, len, len2, mix, sm } from '../math.js';
 import { strain, turned } from './joints.js';
 /* His outline from the hips to the shoulders. Each row: how high it is on the model, in metres; half his width there and what being broader adds to it; how far out his front is, and what
    being thicker and fatter add; and his back in the same way. Broader is by his hips or his chest, thicker by his belly, his waist or his chest, whichever the row is about */
@@ -22,7 +22,7 @@ const way = [0, 0, 0]; let high = 0;
 function depthIn(rig, qx, qy, qz, room) {
   const { P, G, L } = rig, S = rig.s * (L.like ? L.size : 1), T = rig.parts || (rig.parts = PARTS.map(([n, lo, hi]) => [L.C[n] * 3, ...(L.like || L).H[n], lo, hi])), m = T[2][0], fx = qx - P[m], fy = qy - P[m + 1], fz = qz - P[m + 2], far = .58 * S; if (fx * fx + fy * fy + fz * fz > far * far) return 0; let off = 9, x = 0, y = 0, z = 0, o = 0;
   for (let i = 0; i < 4; i++) { const t = T[i], c = t[0], g = c * 3, a = qx - P[c], b = qy - P[c + 1], e = qz - P[c + 2], u = t[2] + (G[g + 1] * a + G[g + 4] * b + G[g + 7] * e) / S, d = u < t[4] ? t[4] - u : u > t[5] ? u - t[5] : 0; if (d < off) { off = d; o = g; y = u; x = t[1] + (G[g] * a + G[g + 3] * b + G[g + 6] * e) / S; z = t[3] + (G[g + 2] * a + G[g + 5] * b + G[g + 8] * e) / S; if (!d) break; } }
-  if (y < ENDS[0] || y > ENDS[3] + room * .6) return 0; const O = outline(rig.broad, y), w = O[0], mid = O[2] + (O[1] - O[2]) * HEART, dz = z - mid, deep = dz > 0 ? O[1] - mid : mid - O[2], l = Math.sqrt(x * x + dz * dz); if (l > w + deep + room) return 0;
+  if (y < ENDS[0] || y > ENDS[3] + room * .6) return 0; const O = outline(rig.broad, y), w = O[0], mid = O[2] + (O[1] - O[2]) * HEART, dz = z - mid, deep = dz > 0 ? O[1] - mid : mid - O[2], l = Math.sqrt(x * x + dz * dz); if (Math.abs(x) > w + room || Math.abs(dz) > deep + room) return 0;
   const rho = (Math.abs(x / w) ** SQUARE + Math.abs(dz / deep) ** SQUARE) ** (1 / SQUARE), full = (rho > 1e-3 ? l / rho - l : deep) + room; if (full <= 0) return 0; const u = l > 1e-4 ? x / l : 0, v = l > 1e-4 ? dz / l : 1; for (let k = 0; k < 3; k++) way[k] = G[o + k * 3] * u + G[o + k * 3 + 2] * v; high = y; return full * sm(ENDS[0], ENDS[1], y) * (1 - sm(ENDS[2] + room * .6, ENDS[3] + room * .6, y));
 }
 // The same for his head, which is an egg
@@ -77,19 +77,19 @@ export function offHim(rig, dx, dz, share, U, F, W, h, l1, l2, near) {
 }
 /* Round him, but no further than his shoulder likes: his elbow turns about the line from shoulder to wrist until it neither strains him nor lies in him, as far as it can have both */
 function loosen(rig, U, f, w, g, moved) {
-  const o = rig.L.C.Spine2 * 9, G = rig.G, ax = [0, 1, 2].map(k => [G[o + k], G[o + 3 + k], G[o + 6 + k]]), l = Math.hypot(...w.map((v, j) => v - U[j])) || 1, d = w.map((v, j) => (v - U[j]) / l), e = f.map((v, j) => v - U[j]), at = t => turned(e, d, t), was = rig.swv && rig.swv[g > 0 ? 0 : 1] || 0; // was: how far it is turned already. Where two ways are as good, he keeps to the one he is on
-  const cost = (t, best = Infinity) => { const q = at(t), u = Math.hypot(...q) || 1, v = w.map((x, j) => x - U[j] - q[j]), n = Math.hypot(...v) || 1; const e = strain(...ax, q.map(x => x / u), v.map(x => x / n), g) + .1 * t * t + STAY * (t - was) ** 2; return e >= best ? e : e + crowd(rig, U, q.map((x, j) => x + U[j]), w); };
+  const o = rig.L.C.Spine2 * 9, G = rig.G, ax = [0, 1, 2].map(k => [G[o + k], G[o + 3 + k], G[o + 6 + k]]), l = len(w.map((v, j) => v - U[j])) || 1, d = w.map((v, j) => (v - U[j]) / l), e = f.map((v, j) => v - U[j]), at = t => turned(e, d, t), was = rig.swv && rig.swv[g > 0 ? 0 : 1] || 0; // was: how far it is turned already. Where two ways are as good, he keeps to the one he is on
+  const cost = (t, best = Infinity) => { const q = at(t), u = len(q) || 1, v = w.map((x, j) => x - U[j] - q[j]), n = len(v) || 1; const e = strain(...ax, q.map(x => x / u), v.map(x => x / n), g) + .1 * t * t + STAY * (t - was) ** 2; return e >= best ? e : e + crowd(rig, U, q.map((x, j) => x + U[j]), w); };
   let low = cost(0), best = 0; const ease = moved ? 1 : sm(.4, 1.6, low); if (low < .05 || ease <= 0) return false; for (let j = 1; j < 10; j++) for (const t of [j * TURN, -j * TURN]) { const c = cost(t, low); if (c < low) { low = c; best = t; } } const x = cost(best - TURN), y = cost(best + TURN), k = x + y - 2 * low; if (k > 1e-6) best += clamp((x - y) / (2 * k), -.5, .5) * TURN; at(best * ease).forEach((v, j) => { f[j] = U[j] + v; }); return best !== 0;
 }
 // his elbow and wrist put back where bones of that length let them be, with the elbow on the side it is on
 export function joint(U, f, w, l1, l2, near) {
-  const d = w.map((v, j) => v - U[j]), l = Math.hypot(...d) || 1, D = clamp(l, near, (l1 + l2) * .995); for (let j = 0; j < 3; j++) { d[j] /= l; w[j] = U[j] + d[j] * D; }
-  const a = (l1 * l1 + D * D - l2 * l2) / (2 * D), r = Math.sqrt(Math.max(0, l1 * l1 - a * a)), e = f.map((v, j) => v - U[j]), t = e[0] * d[0] + e[1] * d[1] + e[2] * d[2], o = e.map((v, j) => v - d[j] * t), m = Math.hypot(...o) || 1; for (let j = 0; j < 3; j++) f[j] = U[j] + d[j] * a + o[j] / m * r;
+  const d = w.map((v, j) => v - U[j]), l = len(d) || 1, D = clamp(l, near, (l1 + l2) * .995); for (let j = 0; j < 3; j++) { d[j] /= l; w[j] = U[j] + d[j] * D; }
+  const a = (l1 * l1 + D * D - l2 * l2) / (2 * D), r = Math.sqrt(Math.max(0, l1 * l1 - a * a)), e = f.map((v, j) => v - U[j]), t = e[0] * d[0] + e[1] * d[1] + e[2] * d[2], o = e.map((v, j) => v - d[j] * t), m = len(o) || 1; for (let j = 0; j < 3; j++) f[j] = U[j] + d[j] * a + o[j] / m * r;
 }
 // Where a ball in his hands can be: in front of him or beside him, but not in his belly or his chin. A ball gives a little, and so does he. q: where it is to be, p the man, who may have moved since his rig last did, and flat: out to the side only, for a ball that is falling or bouncing
 const SOFT = .020;
 export function clearBall(rig, p, q, R, flat) {
-  const c = Math.cos(p.yaw - rig.yaw), n = Math.sin(p.yaw - rig.yaw), at = [...q], from = v => { const x = v[0] - p.x, z = v[2] - p.z; return [rig.x + c * x - n * z, v[1], rig.z + n * x + c * z]; }; let moved = false; if (Math.hypot(q[0] - p.x, q[2] - p.z) > 1) return null;
+  const c = Math.cos(p.yaw - rig.yaw), n = Math.sin(p.yaw - rig.yaw), at = [...q], from = v => { const x = v[0] - p.x, z = v[2] - p.z; return [rig.x + c * x - n * z, v[1], rig.z + n * x + c * z]; }; let moved = false; if (len2(q[0] - p.x, q[2] - p.z) > 1) return null;
   for (let i = 0; i < 3; i++) for (const test of [inside, inHead, inLegs]) { const t = test(rig, from(at), (R - SOFT) / rig.s); if (!t || t.depth < 1e-3) continue; const [x, y, z] = t.out, k = t.depth * rig.s; at[0] += (c * x + n * z) * k; if (!flat) at[1] += y * k; at[2] += (c * z - n * x) * k; moved = true; }
   return moved ? at : null;
 }
