@@ -12,6 +12,8 @@ const col = (r, n, j) => { const i = r.L.C[n] * 9; return [r.G[i + j], r.G[i + 3
 function arm(p, i) { const q = i ? 'R' : 'L', U = at(p, q + ' UpperArm'), F = at(p, q + ' Forearm'), H = at(p, q + ' Hand'), r = p.rig; return { elbow: angle(sub(F, U), sub(H, F)), cost: strain(col(r, 'Spine2', 0), col(r, 'Spine2', 1), col(r, 'Spine2', 2), unit(sub(F, U)), unit(sub(H, F)), i ? -1 : 1) }; }
 // from the middle of the ball to where it would lie in this hand
 function gap(p, i, b) { const r = p.rig, A = r.L.arm[i], h = at(p, (i ? 'R' : 'L') + ' Hand'), n = unit(turnBy(r, A.Ha, A.pn)), f = unit(turnBy(r, A.Ha, A.hd)); return Math.hypot(...h.map((v, k) => v + n[k] * .142 + f[k] * .085 - [b.x, b.y, b.z][k])); }
+// the ball as it is seen, which goes up with his shoulder
+const seen = b => { const [x, y, z] = b.drawn || [b.x, b.y, b.z]; return { x, y, z }; };
 const shin = (p, q) => Math.abs(Math.asin(dot(unit(sub(at(p, q + ' Foot'), at(p, q + ' Calf'))), col(p.rig, q + ' Thigh', 0)))) * DEG, knee = (p, q) => { const s = unit(sub(at(p, q + ' Foot'), at(p, q + ' Calf'))); return Math.atan2(-dot(s, col(p.rig, q + ' Thigh', 2)), -dot(s, col(p.rig, q + ' Thigh', 1))) * DEG; };
 // goes in for one from (x, d in front of the hoop) and calls each(G, p, a) every step until he is down
 function finish(k, d, x, { left = false, man = 0 } = {}, each = () => {}) {
@@ -36,12 +38,12 @@ describe('drawn layups', () => {
   for (const k of Object.keys(LAYUPS)) test(`${k}: no joint is forced, and the ball never leaves his hand until he lets it go`, () => {
     everywhere(k, (G, p, a, tag) => {
       for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 136, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); if (a.t > a.t0 + .15) assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); assert.ok(shin(p, q) < 20, `${tag}: ${q} shin`); assert.ok(knee(p, q) > -12 && knee(p, q) < 135, `${tag}: ${q} knee`); }
-      if (!a.done && a.t > a.t0 + .22) { const g = gap(p, a.hand, G.ball); assert.ok(g < .045, `${tag}: ${(g * 100).toFixed(0)} cm from his hand`); }
+      if (!a.done && a.t > a.t0 + .22) { const g = gap(p, a.hand, seen(G.ball)); assert.ok(g < .045, `${tag}: ${(g * 100).toFixed(0)} cm from his hand`); }
     });
   });
   for (const k of Object.keys(LAYUPS)) test(`${k}: ball and head stay clear of the rim, the net and the board`, () => {
     everywhere(k, (G, p, a, tag) => {
-      const b = G.ball, h = at(p, 'Head'); if (!a.done) { assert.ok(Math.hypot(Math.hypot(b.x, b.z - HOOP) - RIM, b.y - TOP) > BALL + .02, `${tag}: the ball is in the rim`); assert.ok(Math.hypot(b.x - h[0], b.y - h[1] - .1, b.z - h[2]) > BALL + .11, `${tag}: the ball is in his face`); }
+      const b = seen(G.ball), h = at(p, 'Head'); if (!a.done) { assert.ok(Math.hypot(Math.hypot(b.x, b.z - HOOP) - RIM, b.y - TOP) > BALL + .02, `${tag}: the ball is in the rim`); assert.ok(Math.hypot(b.x - h[0], b.y - h[1] - .1, b.z - h[2]) > BALL + .11, `${tag}: the ball is in his face`); }
       if (h[1] + .22 > 2.55) assert.ok(Math.hypot(h[0], h[2] - HOOP) > RIM + .12, `${tag}: his head is in the net`); assert.ok(h[2] < HOOP + .38 || h[1] + .22 < 2.9, `${tag}: his head is in the board`);
     });
   });
