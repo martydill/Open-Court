@@ -1,7 +1,7 @@
 // Short, tightly curled hair as a barber leaves it: a hairline of his own with its corners, sides that fade into the skin, waves, and sometimes a line shaved into it.
 // Everything goes by a place on the head at rest, in metres, so it is the same on the skin (BARBER in shaders.js) and in the hair that stands on it (hair.js). Always the same for the same man.
 import { sm } from '../math.js';
-import { dice, whiskers } from './complexion.js';
+import { dice, fullBeard, whiskers } from './complexion.js';
 const CURLY = new Set(['fade', 'twist', 'fro', 'top', 'braids']);
 // How usual, where the hair is shaved to the skin, how far above that it has its full length, how much lower both are at the back, and how crisp the hairline is at least
 const FADES = { low: [.846, .062, .050, .5], mid: [.862, .062, .034, .6], high: [.880, .052, .016, .7], taper: [.832, .042, .060, .3], even: [.70, .01, 0, 0] };
@@ -18,7 +18,8 @@ export function barber(p) {
     round: (r() - .35) * .0045, // how much the hairline drops towards its corners
     waves: short && r() < .42 ? .5 + .5 * r() : 0,
     part: short && r() < .10 ? (r() < .5 ? -1 : 1) : 0, // a line shaved in on one side
-    bare: !whiskers(p) // no beard for his sideburns to run into, so they end by the ear
+    bare: !whiskers(p), // no beard for his sideburns to run into, so they end by the ear
+    full: fullBeard(p.look.head) // the photograph has a whole beard, which goes on up into his hair
   };
 }
 // How far inside the hairline a place is, in metres; less than nothing outside it. hairEdge in shaders.js says the same
@@ -28,3 +29,18 @@ export function edgeAt([x, y, z], b) {
 }
 // how long his hair is there: 0 shaved, 1 as long as it gets. fadeAt in shaders.js
 export const lengthAt = ([x, y, z], b) => sm(b.low, b.low + b.span, y + b.drop * sm(82, 150, Math.atan2(Math.abs(x), z) * 57.2958));
+const light = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
+// What his skin looks like where a barber would shave it, going by the photograph: in front of the ears, by the temples, at the nape and on the cheek below the ears, which are seldom the same. Whatever is as dark as his hair doesn't count.
+// off: how much of the sideburns in the photograph goes, 0 to 1. Only on a head that has some: elsewhere, what is dark below the ears is the shade of the jaw or of a beard, and has to stay, or he gets a patch there.
+// l: points of his head as { at, c }, the place and the colour there; brow: the colour of his forehead; crown: how light his hair is; cut: from barber()
+export function shaven(l, brow, crown, cut) {
+  const skin = Math.max(.02, light(brow)), all = l.map(({ at, c }) => ({ a: Math.atan2(Math.abs(at[0]), at[2]) * 57.3, y: at[1], c, l: light(c) })).sort((a, b) => a.l - b.l), within = (from, to, low, high) => all.filter(p => p.a > from && p.a < to && p.y > low && p.y < high);
+  const bare = (from, to, low, high, or, least = .25, part = .5) => { const m = within(from, to, low, high).filter(p => p.l > crown + least * (skin - crown)); return m.length > 3 ? m[Math.floor(m.length * part)].c : or; };
+  const side = within(42, 64, 1.838, 1.878), some = side.length ? side[Math.floor(side.length * .6)].c : brow, cheek = bare(47, 82, 1.793, 1.838, some);
+  // how light the darkest of it is, next to his cheek: 0 is hair, 1 is skin. Further round than 64 degrees are the ear and the hollows in it
+  const darkest = (part, ...where) => { const m = within(...where); return m.length ? (m[Math.floor(m.length * part)].l - crown) / Math.max(.004, light(cheek) - crown) : 1; }, by = darkest(.10, 47, 64, 1.838, 1.862), below = darkest(.25, 47, 82, 1.793, 1.838);
+  const off = (cut.bare ? sm(.92, .80, by) : cut.full ? 0 : sm(.45, .25, by)) * sm(.35, .42, below);
+  // on a head with thick sideburns, most of what is there is hair. With a whole beard it fades into that
+  const temple = cut.full || light(some) > crown + .5 * (skin - crown) ? some : bare(42, 64, 1.838, 1.878, brow.map(x => x * .8), .5);
+  return { sides: [temple, bare(42, 56, 1.872, 1.905, temple), bare(96, 130, 1.752, 1.785, temple), bare(47, 82, 1.793, 1.838, some, .25, .5 - .2 * sm(.15, 0, by))], off }; // under thick sideburns there is stubble all round
+}

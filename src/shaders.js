@@ -136,15 +136,15 @@ export const TATTOO = `
   k*=smoothstep(0.,.01,uv.y)*(1.-smoothstep(.99,1.,uv.y)); if(k<=0.) return 0.;
   uv.x=.5+(left?-1.:1.)*uv.x/6.28318; vec2 dx=dFdx(uv),dy=dFdy(uv); dx.x-=floor(dx.x+.5); dy.x-=floor(dy.x+.5); /* or there would be a line down the seam */
   uv.x=clamp(uv.x,.004,.996); const vec2 A=vec2(.5,${(SHEET.arm / SHEET.h).toFixed(5)}),L=vec2(.5,${(1 - SHEET.arm / SHEET.h).toFixed(5)}); vec2 z=up?A:L; return k*textureGrad(tTat,vec2(left?0.:.5,up?0.:A.y)+uv*z,dx*z,dy*z).r; }`;
-// A barber's cut, worked out from the place on the head (see characters/barber.js). uTrim: whether he has one, where the skin ends, how far on the hair is at full length, how much lower that is at the back. uEdge: height of the hairline, how far back its corners are, how it curves, how crisp it is. uWave: how strong his waves are, the side of a shaved line, and whether the photograph's sideburns go too
-// uBare, uBare2: his skin at the forehead, and in front of the ears, by the temples and at the nape, to put where the photograph has hair and he has none
+// A barber's cut, worked out from the place on the head (see characters/barber.js). uTrim: whether he has one, where the skin ends, how far on the hair is at full length, how much lower that is at the back. uEdge: height of the hairline, how far back its corners are, how it curves, how crisp it is. uWave: how strong his waves are, the side of a shaved line, and how much of the photograph's sideburns goes
+// uBare, uBare2: his skin at the forehead, and in front of the ears, by the temples, at the nape and on the cheek below the ears, to put where the photograph has hair and he has none
 export const BARBER = `
- uniform vec4 uTrim,uEdge; uniform vec3 uWave; uniform vec3 uBare,uBare2[3];
+ uniform vec4 uTrim,uEdge; uniform vec3 uWave; uniform vec3 uBare,uBare2[4];
  float roundAt(vec3 p){ return atan(abs(p.x),p.z)*57.2958; }
  float hairEdge(vec3 p){ float ax=abs(p.x),a=roundAt(p),t=${FACE.corner.toFixed(1)}+uEdge.y*smoothstep(1.915,1.945,p.y)+7.*(1.-smoothstep(1.922,1.947,p.y))-2.5*(1.-smoothstep(1.900,1.920,p.y))+16.*(1.-smoothstep(1.872,1.905,p.y)); return min(max(p.y-uEdge.x+uEdge.z*ax*ax*400.,(a-t)*.00148),p.y-mix(${FACE.bottom},${FACE.nape},smoothstep(98.,128.,a))); }
  float fadeAt(vec3 p){ return smoothstep(uTrim.y,uTrim.y+uTrim.z,p.y+uTrim.w*smoothstep(82.,150.,roundAt(p))); }
  float onEar(vec3 p){ return smoothstep(.064,.071,abs(p.x))*(1.-smoothstep(.88,1.04,length(vec2(p.z-.008+.2*(p.y-1.845),p.y-1.845)/vec2(.0195,.0325)))); }
- vec3 bareAt(vec3 p){ float a=roundAt(p); return mix(mix(uBare,mix(uBare2[0],uBare2[1],smoothstep(1.862,1.886,p.y)),smoothstep(34.,52.,a)),uBare2[2],smoothstep(84.,112.,a)*(1.-smoothstep(1.825,1.89,p.y)))*(1.+(vn3(p*38.)-.5)*.14+(vn3(p*150.)-.5)*.12+(vn3(p*430.)-.5)*.10*vec3(.7,1.,1.1)); }
+ vec3 bareAt(vec3 p){ float a=roundAt(p); return mix(mix(uBare,mix(mix(uBare2[3],uBare2[0],smoothstep(1.816,1.846,p.y)),uBare2[1],smoothstep(1.862,1.886,p.y)),smoothstep(34.,52.,a)),uBare2[2],smoothstep(84.,112.,a)*(1.-smoothstep(1.825,1.89,p.y)))*(1.+(vn3(p*38.)-.5)*.14+(vn3(p*150.)-.5)*.12+(vn3(p*430.)-.5)*.10*vec3(.7,1.,1.1)); }
  // how much hair there is, 0 to 1. fw: the size of a pixel there, in metres
  float barbered(vec3 p,float fw){
   float rough=mix(.0062,.0018,uEdge.w),n=vn3(p*vec3(520.,300.,520.))*.6+vn3(p*vec3(1500.,900.,1500.))*.4,e=hairEdge(p)+(vn3(p*105.)-.5)*mix(.0048,.0020,uEdge.w),k=smoothstep(-.5,.5,(e+(n-.5)*rough)/max(rough*.55,fw))*mix(mix(.30,.62,uEdge.w),1.,smoothstep(-.001,mix(.012,.0065,uEdge.w),e+(n-.5)*.004))*(1.-onEar(p))*fadeAt(p); /* no line is quite straight, and the hair is thinner by its edge */
