@@ -6,6 +6,7 @@ import { TIP } from './scramble.js';
 import { tr } from '../i18n.js';
 import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
+const NEAR = 1.4; // how far from the hands that wait for it a pass begins to be drawn toward them, in metres
 const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
   // both: who has the ball in both hands, and taken: for how many seconds
@@ -41,7 +42,8 @@ export class Flight {
   }
   // Off the floor or out of the air it comes to his hands in a moment, instead of being there at once. From farther away he has been put somewhere else, and has it already
   gather(b, p, dt) {
-    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k > 0) { if (b.lead) b.lead = b.lead.map(v => v * (1 - k)); b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); }
+    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k <= 0) return;
+    const seen = b.drawn || [b.px, b.py, b.pz], to = b.lead && [b.x + b.lead[0], b.y + b.lead[1], b.z + b.lead[2]]; b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); if (to) b.lead = [mix(to[0], seen[0] + p.vx * dt, k) - b.x, mix(to[1], seen[1], k) - b.y, mix(to[2], seen[2] + p.vz * dt, k) - b.z]; // where it is drawn comes from where it was drawn
   }
   // he lies on the floor with it, in front of him
   grounded(b, p) { const { scramble: S } = this.G, k = S.ground(p); if (!k) return; const [x, y, z] = S.lain(p); b.x = mix(b.x, x, k); b.y = mix(b.y, y, k); b.z = mix(b.z, z, k); }
@@ -63,7 +65,13 @@ export class Flight {
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
   // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves, and for a layup inAction() above. The difference is gone after a moment
-  aside(b) { const q = b.st === 'pass' ? b.pass : b.st === 'free' ? b.shot : null; if (!q || !q.off) return; const k = b.st === 'pass' ? 1 - sm(0, Math.min(.2, q.T * .7), q.t) : 1 - sm(0, .2, b.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
+  aside(b) { this.left(b); if (b.st === 'pass' && b.pass.take) this.met(b, b.pass); }
+  left(b) { const q = b.st === 'pass' ? b.pass : b.st === 'free' ? b.shot : null; if (!q || !q.off) return; const k = b.st === 'pass' ? 1 - sm(0, Math.min(.2, q.T * .7), q.t) : 1 - sm(0, .2, b.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
+  // And it is seen to stop in the hands that wait for it, which go by how he stands, and not to fly on past them to where the game has him catch it
+  met(b, { to: p, take: { at } }) {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), v = [b.vx - p.vx, 0, b.vz - p.vz], l = Math.hypot(...v); if (l < 1) return; const hands = [p.x + c * at[0] + s * at[2], at[1], p.z - s * at[0] + c * at[2]], d = (b.drawn || [b.x, b.y, b.z]).map((q, i) => q - hands[i]), on = (d[0] * v[0] + d[2] * v[2]) / l, near = sm(-NEAR, -.12, on); if (near <= 0) return;
+    b.drawn = hands.map((h, i) => { const along = v[i] / l * on; return h + (d[i] - along) * (1 - near) + Math.min(0, on) * v[i] / l; });
+  }
   // each defender gets one try at a pass that comes within reach
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {

@@ -1,10 +1,11 @@
 // Passes and catches on a man: where the ball, his hands and his trunk are. What each looks like is in animation/passes.js.
-import { clamp, sm, mix, hyp } from '../math.js';
+import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { GRAVITY } from './court.js';
 import { curve } from '../animation/dunks.js';
 import { PASSES, CATCHES, chooseCatch } from '../animation/passes.js';
 const MID = [0, 1.50, .04]; // the middle of a man's shoulders as he stands, to his left, up and in front of him
 const GRIP = [.142, .085], BOTH = [0, 1], TAKE = .20, SLIP = 2.6, sign = i => i ? -1 : 1; // TAKE: seconds in which a caught ball comes in to where he holds it; SLIP: how fast a palm turns round the ball as he winds up, in metres a second
+const ROOM = .44, HIGH = .16, DOWN = .30, WIDE = 1.05, ROUND = 1.6, FAR = .72, FORE = .04, MOVE = .30; // how far from the middle of his shoulders he takes a ball, in metres, one over his head and one by his knees; how far to the side of where his chest faces with both hands, and with one, in radians; the farthest he is sent for it; and how far in front of his chest it always is, however he leans, unless that would move it further than MOVE
 const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, flat = (v, n) => { const d = dot(v, n); return unit(v.map((q, k) => q - n[k] * d)); }, blend = (a, b, k) => a.map((v, j) => mix(v, b[j], k));
 export class Throws {
   constructor(G) { this.G = G; }
@@ -30,14 +31,21 @@ export class Throws {
   body(f) {
     const { p, a } = f, D = this.of(p); if (D) { const t = a.t, v = (K, o = 0) => K ? curve(K, t, 1) : o; return { twist: v(D.twist) * a.side, lean: v(D.lean), bend: v(D.bend) * a.side, sink: v(D.sink), bow: 0, shrug: 0, feet: t < a.end - .12 ? { wide: D.feet[0], stag: D.feet[1] * a.side } : null }; }
     const c = f.take = this.catching(f); if (!c) return null; const C = CATCHES[c.kind], k = c.k, reach = C.reach ? 1 : .4;
-    return { twist: clamp(Math.atan2(c.at[0], Math.max(.25, c.at[2])), -1, 1) * .55 * k, lean: C.lean * k, bend: clamp(c.at[0], -.6, .6) * .35 * reach * k, sink: C.sink * k, bow: C.lean > .2 ? .12 * k : 0, shrug: (C.shrug || 0) * k, feet: { wide: C.feet[0], stag: C.feet[1] } };
+    return { twist: clamp(Math.atan2(c.to[0], Math.max(.25, c.to[2])), -1, 1) * .55 * k, lean: C.lean * k, bend: clamp(c.at[0], -.6, .6) * .35 * reach * k, sink: C.sink * k, bow: C.lean > .2 ? .12 * k : 0, shrug: (C.shrug || 0) * k, tall: sm(1.25, 1.55, c.at[1] / p.s) * k, feet: { wide: C.feet[0], stag: C.feet[1] } };
   }
   // --------------------------------------------------------------- the catch
   // Where he will meet a pass that is on its way to him, how he takes it and how far into that he is; or, just after, how much of it is left.
-  // at: the ball as he takes it, to his left, up and in front of him
+  // at: the ball as he takes it, to his left, up and in front of him, and to: where it will be by itself, which he turns to
   catching({ p, a, own, ball: b, c, s }) {
-    const q = p.got; if (own && q && !a && b.st === 'hold') { const k = 1 - sm(.02, TAKE + .10, q.t); return k > 0 ? { kind: q.kind, at: q.at, k, had: true } : null; }
-    if (own || a || p.emo || b.st !== 'pass' || !b.pass || b.pass.to !== p || b.pass.lob) return null; const at = this.meeting(p, b, c, s), left = at.t, kind = this.kind(p, at, b.pass), k = 1 - sm(CATCHES[kind].early ? .34 : .20, CATCHES[kind].early ? .60 : .42, left); b.pass.take = { kind, at: at.at }; return k > 0 ? { kind, at: at.at, k } : null;
+    const q = p.got; if (own && q && !a && b.st === 'hold') { const k = 1 - sm(.02, TAKE + .10, q.t); return k > 0 ? { kind: q.kind, at: q.at, to: q.at, k, had: true } : null; }
+    if (own || a || p.emo || b.st !== 'pass' || !b.pass || b.pass.to !== p || b.pass.lob) return null; const met = this.meeting(p, b, c, s), left = met.t, kind = this.kind(p, met, b.pass), at = this.before(p, met.at, kind, b.pass.take), k = 1 - sm(CATCHES[kind].early ? .34 : .20, CATCHES[kind].early ? .60 : .42, left); b.pass.take = { kind, at, to: met.at }; return k > 0 ? { kind, at, to: met.at, k } : null;
+  }
+  // The nearest place to that where his hands can take it: in front of his chest or beside it, however he leans or is turned just now, and far enough from his shoulders to have room for his arms. When he pulls up or crouches they are well ahead of his hips,
+  // and a ball half a metre in front of those would have his hands behind them. Straight behind him, he keeps to the side he is on, was
+  before(p, at, kind, was = null) {
+    const S = p.s, { G, L } = p.rig, i = L.C.Spine2 * 9, m = this.mid(p), face = p.rig.sx == null ? 0 : Math.atan2(G[i + 2], G[i + 8]) - p.yaw, turn = q => wrap(Math.atan2(q[0] - m[0], q[2] - m[2]) - face); let a = turn(at); const g = was ? turn(was.at) : 0; if (Math.abs(a) > 2.4 && a * g < 0) a = -a;
+    a = clamp(a, ...(CATCHES[kind].one ? [-ROUND, ROUND] : [-WIDE, WIDE])); const up = (at[1] - m[1]) / S, room = mix(mix(ROOM, DOWN, sm(.35, .65, -up)), HIGH, sm(.15, .45, up)), beside = Math.abs(Math.sin(a)) * .18, d = clamp(hyp(at[0] - m[0], at[2] - m[2]), (room + beside) * S, FAR * S), to = [m[0] + Math.sin(a + face) * d, at[1], m[2] + Math.cos(a + face) * d];
+    const down = p.rig.sx == null ? 0 : G[i + 5], flat = Math.sqrt(1 - down * down), k = clamp((FORE * S - Math.cos(a) * d * flat - (at[1] - m[1]) * down) / Math.max(.5, flat), 0, MOVE * S); return [to[0] + Math.sin(face) * k, to[1], to[2] + Math.cos(face) * k]; // leaning forward, what is straight up is behind his chest
   }
   kind(p, { at }, q) { return chooseCatch({ u: at[1] / p.s, l: at[0], ready: q && q.ready, hands: p.A.seed > .35 }); }
   // when and where the ball comes within his reach, if both keep going as they are
@@ -46,7 +54,7 @@ export class Throws {
     return { t, at: [c * dx - s * dz, low ? b.pass.y : clamp(b.y + b.vy * t - GRAVITY * t * t / 2, .35, 2.3 * p.s), s * dx + c * dz] };
   }
   // he has it: remember where, so that it comes in from there
-  caught(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z, h = [c * x - s * z, b.y, s * x + c * z], q = b.pass && b.pass.to === p && b.pass.take, at = q && hyp(...q.at.map((v, i) => v - h[i])) < .3 ? q.at : h; p.got = { t: 0, at, h, kind: b.pass && b.pass.to !== p ? 'one' : this.kind(p, { at }, b.pass), cut: !!b.pass && b.pass.to !== p }; } // where his hands were waiting, if that is about right
+  caught(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z, h = [c * x - s * z, b.y, s * x + c * z], q = b.pass && b.pass.to === p && b.pass.take, near = q && hyp(...q.to.map((v, i) => v - h[i])) < .3, kind = b.pass && b.pass.to !== p ? 'one' : near ? q.kind : this.kind(p, { at: h }, b.pass); p.got = { t: 0, at: near ? q.at : this.before(p, h, kind), h, kind, cut: !!b.pass && b.pass.to !== p }; const off = p.got.at.map((v, i) => v - h[i]); if (near && hyp(...off) < .6) this.G.flight.lead(p, off); } // where his hands were waiting, if that is about right
   // The ball on its way in, from where he caught it (q.h). It is drawn between the hands that waited for it (q.at), which go by how he stands
   bring(p, b, at) { const q = p.got; if (!q || q.t >= TAKE) return; const k = 1 - sm(.02, TAKE, q.t), h = [b.x, b.y, b.z]; at(...q.h); b.x = mix(h[0], b.x, k); b.y = mix(h[1], b.y, k); b.z = mix(h[2], b.z, k); this.G.flight.lead(p, q.at.map((v, i) => (v - q.h[i]) * k)); }
   // his hands turn from the way he caught it to the way he holds it

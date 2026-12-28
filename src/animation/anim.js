@@ -2,7 +2,7 @@
 // Plain maths only, so the same code runs in the browser and in the headless test games.
 import { PUSH } from './push.js';
 import { clamp, gap, len, len2, len3, sm, wrap } from '../math.js';
-import { FOLD, KNEE, square, strain, wristed } from './joints.js';
+import { FOLD, KNEE, shouldered, square, strain, wristed } from './joints.js';
 import { around, crowd, joint, offHim, sunk } from './trunk.js';
 import { graft, redraw } from './redraw.js';
 const D2R = Math.PI / 180, SPLAY = .17; // how far the model's shoes turn out by themselves, in radians
@@ -12,6 +12,7 @@ const JUMP = .4, CUT = 1.6, FLING = 11; // a drawn path that moves this far asid
 const SCUFF = .022, LOW = .06, SURGE = 190, WHIRL = 12, SWEEP = 4; // how low a hand swings by itself; how quickly it picks up that speed, in metres a second, each second; and the most a joint, in radians a second, and a hand, in metres a second, keep of the speed they had when another movement takes over
 const ASIDE = 4; // how fast a leg gets out of the way of the other, in radians a second
 const SWING = 22, HALF = 2.2; // how fast an elbow gets out of the way, in radians a second; from how much of a turn, in radians, he thinks about which way to go round
+const TURNED = 16, EASE = 5, FLOW = 2, SENT = .9, HEADWAY = .05; // a shoulder that has been stopped goes round to where it is wanted at TURNED radians a second. An elbow or a hand moves by EASE metres a second more than was asked for, and no more than FLOW of what was, unless the hand is all but there (SENT). HEADWAY: the least it has to get on, as a part of that
 const SOFT = .08; // how near to straight a knee starts to slow down, in radians
 const FOREARMS = .055; // how close the middles of two crossed forearms come, in metres
 const sub = (a, b) => a.map((v, k) => v - b[k]);
@@ -108,6 +109,8 @@ const ARCH = [['Spine', .4], ['Spine1', .75], ['Spine2', 1], ['Neck', 1], ['Head
 const both = (n, k) => [['L ' + n, k], ['R ' + n, k]], arms = k => [...both('UpperArm', k), ...both('Forearm', k), ...both('Hand', k)];
 const SQUARED = [['Pelvis', .55], ['Spine', .75], ['Spine1', .9], ['Spine2', .96], ['Neck', .8], ...both('Clavicle', .96)], PITCHED = [['Spine', .4], ['Spine1', .75], ['Spine2', 1], ['Neck', .8], ['Head', .45], ...both('Clavicle', 1), ...arms(.7)];
 const TWISTED = [['Pelvis', .15], ['Spine', .4], ['Spine1', .7], ['Spine2', 1], ['Neck', .7], ['Head', .4], ...both('Clavicle', 1), ...arms(1)], JOLTED = [['Pelvis', .28], ['Spine', .5], ['Spine1', .8], ['Spine2', 1], ['Neck', .75], ['Head', .5], ...both('Clavicle', 1), ...arms(.8)];
+const TALL = .38; // how far a man who has straightened up still leans forward, in radians
+const joined = (to, l1, l2) => { const o = [0, 0, 0], f = to.slice(0, 3), w = to.slice(3); joint(o, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); for (let k = 0; k < 3; k++) to[k + 3] = w[k]; return f; }; // an elbow and a wrist, both from the shoulder, as far apart as the bones are long
 export class Rig {
   constructor(lib, scale = 1, build = null) {
     this.L = lib; this.s = scale; this.declare(); const n = lib.n; this.go = [0, 0]; this.drawn = [null, null]; this.eye = [0, 0]; this.shape(build); this.acc = { q: new Float32Array(n * 4), r: V(), w: 0 }; this.old = null; this.G = new Float32Array(n * 9); this.P = new Float32Array(n * 3); this.phase = Math.random(); this.bm = null; this.idleT = Math.random() * 4; this.F = new Float32Array(2 * 15 * 9); this.wm = 0; this.lean = this.free = 0; /* free: the same without what another man's body does to it, for the game to go by */ this.side = 0; this.ik = [0, 0]; this.hsv = [0, 0]; this.gr = [0, 0]; this.hw = [0, 0]; this.pt = [0, 0]; this.cw = [0, 0]; this.cb = [V(), V()]; this.ball = null; this.aside = [0, 0]; this.cj = V(); this.cc = V(); this.cd = V(); this.cv = V(); this.cx = V(); this.cz = M3(); this.nod = [0, 0, 0]; this.fw = [0, 0]; this.look = [0, 0]; this.gw = 0; this.gn = null; this.gt = 0; this.w = { stroll: 0, walk2: 0, jog2: 0, walk: 0, jog: 0, run: 0, back: 0, left: 0, right: 0 }; this.sp = 0; this.stW = { idle: 1, ready: 0, stance: 0 }; this.aw = 0; this.act = null; this.yaw = 0; this.x = 0; this.z = 0; this.y = 0; this.hp = [V(), V()]; this.pole = [V(), V()]; this.sl = [null, null];
@@ -116,7 +119,7 @@ export class Rig {
   // A new one works without being in the list, but belongs in it. test/shapes.test.js checks
   declare() {
     this.parts = this.limbs = this.dt = this.yaw0 = this.lag = this.ahead = this.hips = this.pyaw = this.yr = this.dip = this.dw = this.dm = this.dph = this.kept = this.jumped = this.kin = this.kin2 = this.kt = this.melts = this.turn = this.tl = this.gup = this.sq = this.tws = this.bw = this.shr = this.rnd = this.rise = this.br = this.bz = this.bm0 = this.b = this.hsm = undefined;
-    this.ra = this.apart = this.ft = this.ftOn = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = this.offs = this.hi = this.hst = this.rs = this.more = this.plain = undefined;
+    this.ra = this.apart = this.ft = this.ftOn = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = this.stops = this.stopped = this.tal = this.offs = this.hi = this.hst = this.rs = this.more = this.plain = undefined;
     this.Y = this.Yt = this.tm = this.ax = this.sm = this.gm = this.gm2 = this.t0 = this.t1 = this.v0 = this.v1 = this.ru0 = this.ru1 = this.rz = this.rd0 = this.rd1 = this.lt = this.ld = this.lp = this.lu0 = this.lu1 = this.lw0 = this.lw1 = this.lz = this.rt = this.rd = this.rp = this.re = this.ru = this.rf = this.rh = this.rm = this.rm2 = this.hf = this.hn = this.hm = this.wa = this.wb = this.wc = undefined; // to work in
     this.wv = this.wx = this.wy = this.wz = this.FP = this.fq = this.hh = this.p1 = this.p2 = this.sw = undefined; // the same, for write()
   }
@@ -129,10 +132,10 @@ export class Rig {
       if (e === 'Pelvis') return dg(b.hp, 1, b.hp); if (e === 'Spine') return dg(b.wa, 1, b.wz); if (e === 'Spine1') return dg((b.wa + b.ch) / 2, 1, (b.wz + b.cz) / 2); if (e === 'Spine2') return dg(b.ch, 1, b.cz); if (e === 'Neck') return dg(b.nk, 1, b.nk); return null; }); }
   lift(y) { return .105 + (y - .105) * this.leg; }
   /* s: {x,z,yaw, vf, vl (local forward/left speed), mode:'idle'|'ready'|'stance', loose: how quickly his body follows yaw, or 0 for at once, act:{name,t,fade,low}|null, lift, look:[x,y,z], hands:[{p,f,n,w,on}|null ×2], fing:[a,b], pitch, turn (the action clip turned to his left, in radians),
-     bow: how far he bends from the hips, in radians, sink: how far his hips drop over his feet, in metres, brake: 0 to 1, how much his running stride has given way to the steps that stop him, halt: those steps, see stepping, lie: how he lies on the floor, see dives.js} — hands are world space */
+     bow: how far he bends from the hips, in radians, tall: 0 to 1, how much he straightens to reach up, sink: how far his hips drop over his feet, in metres, brake: 0 to 1, how much his running stride has given way to the steps that stop him, halt: those steps, see stepping, lie: how he lies on the floor, see dives.js} — hands are world space */
   update(s, dt) {
     for (let i = 0; i < 2 && this.x != null; i++) { const c = this.L.arm[i].Ha * 3, x = this.P[c] - this.x, z = this.P[c + 2] - this.z, a = Math.cos(this.yaw), b = Math.sin(this.yaw); this.drawn[i] = [a * x - b * z, this.P[c + 1], b * x + a * z]; } // where his wrists were drawn last, as seen from him
-    this.dt = dt; s = this.heading(s, dt); const L = this.L, C = L.C, acc = this.acc, W = this.w, K = 1 - Math.exp(-dt * 11), sp = len2(s.vf, s.vl) / this.s; this.sp = sp; this.x = s.x; this.z = s.z; this.yaw = s.yaw;
+    this.stopped = dt > 0 ? this.stops : null; this.stops = [null, null]; this.dt = dt; s = this.heading(s, dt); const L = this.L, C = L.C, acc = this.acc, W = this.w, K = 1 - Math.exp(-dt * 11), sp = len2(s.vf, s.vl) / this.s; this.sp = sp; this.x = s.x; this.z = s.z; this.yaw = s.yaw;
     // gait weights by direction and speed
     const a = Math.atan2(s.vl, s.vf) - this.sidle(s, sp, dt), cf = Math.cos(a), sf = Math.sin(a); let f = Math.max(0, cf) ** 2, bk = Math.max(0, -cf) ** 2, l = Math.max(0, sf) ** 2, r = Math.max(0, -sf) ** 2; if (sp > 3.6) { const k = sm(3.6, 4.6, sp); l *= 1 - k; r *= 1 - k; f = 1 - bk - l - r; }
     const run = sm(3.3, 5.2, sp), wk = 1 - sm(1.2, 2.9, sp), sty = s.sty || {}, wA = f * wk, jA = f * (1 - wk) * (1 - run), so = s.stroll || 0, w2 = sty.walk2 || 0, j2 = sty.jog2 || 0, T = { stroll: wA * so, walk2: wA * (1 - so) * w2, walk: wA * (1 - so) * (1 - w2), jog2: jA * j2, jog: jA * (1 - j2), run: f * run, back: bk, left: l, right: r }; let sum = 0; for (const k in W) { W[k] += (T[k] - W[k]) * K; sum += W[k]; }
@@ -161,6 +164,8 @@ export class Rig {
     this.bw = (this.bw || 0) + ((s.bow || 0) * (1 - this.aw) - (this.bw || 0)) * (1 - Math.exp(-dt * 7)); if (Math.abs(this.bw) > .004) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, this.bw, tm); for (let i = 0; i < L.n; i++) if (L.upper[i] || i === C.Pelvis) mm(tm, 0, G, i * 9, G, i * 9); }
     // weight and contact: the trunk leans into cuts and gives way when someone hits it. s.jolt is a lean in world directions, in radians
     if (s.jolt && (Math.abs(s.jolt[0]) > .004 || Math.abs(s.jolt[1]) > .004)) { const j = len2(s.jolt[0], s.jolt[1]); ax[0] = s.jolt[1] / j; ax[1] = 0; ax[2] = -s.jolt[0] / j; for (const [b, k] of JOLTED) { axm(ax, j * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
+    // reaching up for something he straightens, however deep he was crouched on his way there. s.tall: how much, 0 to 1
+    this.tal = (this.tal || 0) + ((s.tall || 0) - (this.tal || 0)) * (1 - Math.exp(-dt * 12)); if (this.tal > .01) { const o = C.Spine2 * 9, f = G[o + 2], g = G[o + 8], l = len2(f, g), e = Math.atan2(-G[o + 5], l) - TALL; if (e > .004 && l > .01) { ax[0] = g / l; ax[1] = 0; ax[2] = -f / l; for (const [b, k] of PITCHED) { axm(ax, -e * this.tal * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } } }
     // shoulders ride up toward the ears when reaching or hanging
     this.shr = (this.shr || 0) + ((s.shrug || 0) - (this.shr || 0)) * (1 - Math.exp(-dt * 12)); if (this.shr > .01) { ax[0] = Math.sin(s.yaw); ax[1] = 0; ax[2] = Math.cos(s.yaw); axm(ax, .42 * this.shr, tm); mm(tm, 0, G, C['L Clavicle'] * 9, G, C['L Clavicle'] * 9); axm(ax, -.42 * this.shr, tm); mm(tm, 0, G, C['R Clavicle'] * 9, G, C['R Clavicle'] * 9); }
     // shoulders drawn forward round the chest when his arms are folded over it, in radians
@@ -321,8 +326,22 @@ export class Rig {
     const turn = (a0, a1, ...bones) => { const bare = Array.from(mv(between(a0, a1, M3()), 0, was, V())), n = nz(bare.map((v, j) => v * (1 - k) + now[j] * k)), X = fr(Float32Array.from(a1), n, M3()), Y = mT(fr(Float32Array.from(a0), was, M3()), 0, M3()); mm(X, 0, Y, 0, m, 0); for (const b of bones) mm(m, 0, G, b * 9, G, b * 9); }; turn(u0, u1, A.U); turn(v0, v1, A.F, ...(loose ? [A.Ha] : []));
     for (let j = 0; j < 3; j++) { P[A.F * 3 + j] = f[j]; P[A.Ha * 3 + j] = w[j]; }
   }
-  // The last word on an arm, whatever put it there: no elbow shut flat, and no hand turned past what the wrist allows.
+  // An arm goes no further behind him, across him or round than a shoulder lets it, whatever sent it there. The hand gets as near to its place as that allows, and no faster than would jolt him.
+  // stops: for each arm what shouldered() said, where his elbow and his wrist were to be (raw) and where they went (at), as his chest sees them from the shoulder, and off: whether that differs; stopped: the same a frame ago. on: there is a ball in the hand, and it stays as it was turned
+  stop(i, on) {
+    const A = this.L.arm[i], P = this.P, G = this.G, o = this.L.C.Spine2 * 9, a = A.U * 3, b = A.F * 3, c = A.Ha * 3, U = [P[a], P[a + 1], P[a + 2]], F = [P[b], P[b + 1], P[b + 2]], W = [P[c], P[c + 1], P[c + 2]], l1 = gap(F, U), l2 = gap(W, F), ax = [0, 1, 2].map(k => [G[o + k], G[o + 3 + k], G[o + 6 + k]]);
+    const chest = v => ax.map(x => dt3(x, v)), raw = [...chest(sub(F, U)), ...chest(sub(W, U))], twice = this.stops[i], was = this.stopped && this.stopped[i], stopped = last => shouldered(...ax, sub(F, U).map(v => v / l1), sub(W, F).map(v => v / l2), i ? -1 : 1, sub(W, U), l1, l2, last, TURNED * this.dt), plain = stopped(null), sent = !plain && this.ik[i] > SENT, q = twice || sent || !was || !was.held ? plain : stopped(was); // sent: his hand is meant to be there, and can be
+    const far = v => Math.max(len(v.slice(0, 3)), len(v.slice(3))), step = was ? far(raw.map((x, k) => x - was.raw[k])) : 0; let to = raw; if (q) { const f = q.u.map(v => v * l1), w = q.f.map((v, k) => f[k] + v * l2); to = [...chest(f), ...chest(w)]; }
+    if (!twice && was && (q || was.off)) { // no faster than he can. On the way from one place to the other he keeps to what a shoulder does as well, unless that would hold him up: then his elbow goes past, and only his forearm keeps to it
+      const d = to.map((x, k) => x - was.at[k]), l = far(d), most = Math.min(step, sent ? 1 : FLOW * this.s * this.dt) + EASE * this.s * this.dt;
+      if (l > most) { const goal = to, by = was.at.map((x, k) => x + d[k] * most / l), e = joined(by, l1, l2), u = e.map(v => v / l1), f = e.map((v, k) => (by[k + 3] - v) / l2), way = loose => { const z = shouldered([1, 0, 0], [0, 1, 0], [0, 0, 1], u, f, i ? -1 : 1, by.slice(3), l1, l2, null, 0, loose), v = z ? z.u.map(x => x * l1) : e; return [...v, ...(z ? v.map((x, k) => x + z.f[k] * l2) : by.slice(3))]; }; to = way(false); if (far(to.map((x, k) => x - goal[k])) > l - most * HEADWAY) to = way(true); }
+    }
+    const off = Math.max(...to.map((x, k) => Math.abs(x - raw[k]))) > .001; this.stops[i] = { ...(q || twice || { r: null, held: false }), raw: twice ? twice.raw : raw, at: to, off: off || !!(twice && twice.off) }; if (!off) return;
+    const world = n => [0, 1, 2].map(k => U[k] + ax[0][k] * to[n] + ax[1][k] * to[n + 1] + ax[2][k] * to[n + 2]), f = world(0), w = world(3); joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, !on);
+  }
+  // The last word on an arm, whatever put it there: no shoulder forced, no elbow shut flat, and no hand turned past what the wrist allows.
   limit(i) {
+    this.stop(i, !!(this.hk && this.hk[i] && this.hk[i].on && this.ik[i] > .5));
     const A = this.L.arm[i], P = this.P, G = this.G, a = A.U * 3, b = A.F * 3, c = A.Ha * 3, g = i ? -1 : 1, u = [0, 1, 2].map(k => P[b + k] - P[a + k]), f = [0, 1, 2].map(k => P[c + k] - P[b + k]), l = len(f), x = cr(u, f, [0, 0, 0]), an = Math.atan2(len(x), dt3(u, f));
     if (an > FOLD) { const m = axm(nz(x), FOLD - an, M3()); mv(m, 0, f, f); for (let k = 0; k < 3; k++) P[c + k] = P[b + k] + f[k]; mm(m, 0, G, A.F * 9, G, A.F * 9); mm(m, 0, G, A.Ha * 9, G, A.Ha * 9); }
     const I = A.Ha * 9, v = V(), w = V(); for (let k = 0; k < 3; k++) f[k] /= l; mv(G, I, A.hd, v); mv(G, I, A.pn, w); nz(v); const q = wristed(f, mv(G, A.F * 9, A.pn, V()), Array.from(v), square(w, v), g); this.hand(i, q[0], q[1]); }
