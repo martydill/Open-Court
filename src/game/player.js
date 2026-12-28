@@ -13,7 +13,7 @@ export class Player {
   // everything he only gets once it is needed, named here so that all ten are alike to the browser: see Rig.declare in animation/anim.js
   declare() {
     this.pr = this.think = this.sd = this.sty = this.mode = this.cr = this.emo = this.emoT = this.sp = this.drv = this.burst = this.sbT = this.halts = this.heads = this.turn = this.heed = this.holdT = this.lane = this.rt = this.chT = this.catchT = this.hs = this.bk = this.up = this.down = this.got = this.hx = this.rx = this.rhit = this.rq = undefined;
-    this.plant = this.plT = this.mis = this.jc = this.jt = this.hu = this.bt = this.sq = this.hl = this.yd = this.dw = this.rest = this.board = this.A = this.face = this.wet = this.off = this.e0 = this.tapT = this._sw = this.cool = this.st = this.hd = this.reel = this.missed = this.tox = this.toz = this.cut2 = this.cel = this.due = undefined;
+    this.plant = this.plT = this.mis = this.jc = this.jt = this.hu = this.bt = this.sq = this.hl = this.yd = this.dw = this.rest = this.board = this.A = this.face = this.wet = this.off = this.e0 = this.tapT = this._sw = this.cool = this.st = this.hd = this.reel = this.missed = this.tox = this.toz = this.cut2 = this.cel = this.due = this.over = undefined;
   }
   // everything that belongs to the man rather than the place
   identify(pl) { this.pl = pl; this.key = pl.key; this.num = pl.num; this.name = pl.name; this.s = pl.s; this.a = pl.a; Object.assign(this, traits(pl)); } // has and leans: his badges and leanings

@@ -21,7 +21,7 @@ function handle(k, { side = -1, speed = 0, man = 0, phase = 0, yaw = 0 } = {}, e
   const step = () => { G.movement.step(p, DT); G.t += DT; G.flight.step(DT); G.poseAll(DT); }; for (let i = 0; i < 60 || i < 160 && Math.abs(p.drp - phase) > .04; i++) { p.sd = side; step(); }
   p.sd = side; if (MOVES[k].slot === 'pause') G.moves.hesitate(p, k); else if (!MOVES[k].slot) p.cr = { t: 0, d: MOVES[k].d, a: side, b: -side, k }; else { G.moves.cross(p, k); p.cr.go = null; } const q = p.cr || p.hs; G.ev.length = 0; assert.equal(q.k, k); for (let i = 0; i < 90 && (p.cr || p.hs) === q; i++) { step(); if ((p.cr || p.hs) === q) each(G, p, q.t); } return { G, p, q };
 }
-const speeds = k => !MOVES[k].slot ? [0] : !MOVES[k].when ? [MOVES[k].slot === 'pause' ? 1.5 : 0, 5] : (MOVES[k].when.speed ? [].concat(MOVES[k].when.speed) : [1.5]).length > 1 ? [0, MOVES[k].when.speed[1]] : [1.5, 5];
+const speeds = k => !MOVES[k].slot ? [0, 5] : !MOVES[k].when ? [MOVES[k].slot === 'pause' ? 1.5 : 0, 5] : (MOVES[k].when.speed ? [].concat(MOVES[k].when.speed) : [1.5]).length > 1 ? [0, MOVES[k].when.speed[1]] : [1.5, 5];
 function everywhere(k, each) { for (const speed of speeds(k)) for (const side of [-1, 1]) for (const man of [0, 4]) for (const phase of [0, .35, .7]) { const tag = `${k}, ${side > 0 ? 'left' : 'right'}, player ${man}, at ${speed} m/s, ${phase} of a bounce`; handle(k, { side, speed, man, phase }, (G, p, t) => each(G, p, t, `${tag}, ${t.toFixed(2)}`, tag)); } }
 
 describe('drawn dribbles', () => {
