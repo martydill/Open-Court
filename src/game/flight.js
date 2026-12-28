@@ -51,7 +51,7 @@ export class Flight {
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
   inAction(b, p, dt, at) {
-    const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); else if (a.D) G.finishing.carry(p, a, b); if (b.py == null) return;
+    const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); else if (a.D) { G.finishing.carry(p, a, b); b.lead = p.rig.risen(a.hand); } /* it goes up with his shoulder, and his arm stays as long as it was drawn */ if (b.py == null) return;
     if (a.name === 'layup') { const k = 1 - sm(a.t0, a.t0 + .16, a.t); if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt * 2, k * .8); b.y = mix(b.y, b.py, k * .8); b.z = mix(b.z, b.pz + p.vz * dt * 2, k * .8); } }
     else { const k = 1 - sm(0, a.post ? .26 : .13, a.t); if (k > 0) { b.x = mix(b.x, b.px, k * .85); b.y = mix(b.y, b.py, k * .85); b.z = mix(b.z, b.pz, k * .85); } }
   }
@@ -62,8 +62,8 @@ export class Flight {
     const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
-  // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves. The difference is gone after a moment
-  aside(b) { const q = b.st === 'pass' && b.pass; if (!q || !q.off) return; const k = 1 - sm(0, Math.min(.2, q.T * .7), q.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
+  // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves, and for a layup inAction() above. The difference is gone after a moment
+  aside(b) { const q = b.st === 'pass' ? b.pass : b.st === 'free' ? b.shot : null; if (!q || !q.off) return; const k = b.st === 'pass' ? 1 - sm(0, Math.min(.2, q.T * .7), q.t) : 1 - sm(0, .2, b.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
   // each defender gets one try at a pass that comes within reach
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {
