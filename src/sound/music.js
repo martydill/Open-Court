@@ -20,11 +20,6 @@ const INSTRUMENTS = {
   bell: (sec, n) => { const x = blank(sec + .3), f = hertz(n + 12); ring(x, [[f, 1, .22], [f * 2.76, .3, .08], [f * 5.4, .12, .03]]); return fade(x, .001, .1); },
   strings: (sec, n) => { const x = tone(sec, hertz(n), saw(12, 1.1), .12); lay(x, tone(sec, hertz(n) * 1.006, saw(12, 1.1))); return filter(shape(x, [[0, 0], [Math.min(.35, sec * .3), 1], [sec * .8, .9], [sec, 0]]), 'low', 1900); }
 };
-// a few men who shout one short word: f: how high, mouth: what the vowel lets through, [hertz, how strong]
-function voices(r, f, mouth) {
-  const sec = .24, throat = blank(sec); for (let k = 0; k < 5; k++) { const own = f * (.93 + .14 * r()), late = r() * .012, n = throat.length; let p = r(); for (let i = Math.round(late * RATE); i < n; i++) { const t = i / RATE; p += own * (1.12 - .9 * t) / RATE; throat[i] += (p % 1 - .5) * .4; } }
-  lay(throat, noise(sec, r), { gain: .12 }); const x = blank(sec); for (const [at, gain] of mouth) lay(x, filter(throat.slice(), 'band', at, 5), { gain }); return fade(shape(x, [[0, 0], [.012, 1], [.12, .8], [sec, 0]]), .001, .02);
-}
 const DRUMS = {
   kick: () => { const x = blank(.36); thud(x, 170, 46, .085, 1.1); ring(x, [[2400, .25, .002]]); return fade(x, .0005, .05); },
   snare: r => { const x = shape(filter(noise(.24, r), 'high', 900), [[0, 1], [.03, .55], [.1, .22], [.24, 0]]); ring(x, [[186, .9, .04], [331, .5, .025]]); return fade(x, .0005, .02); },
@@ -38,9 +33,6 @@ const DRUMS = {
   snap: r => { const x = decay(filter(noise(.12, r), 'band', 2500, 2.2), .012); ring(x, [[2150, .5, .012]]); return fade(x, .0005, .02); },
   // a record pushed forward and pulled back under the needle
   scratch: r => { const sec = .17, x = noise(sec, r), n = x.length; let p = 0; for (let i = 0; i < n; i++) { const v = Math.abs(Math.sin(i / n * TAU)); p += (90 + 520 * v) / RATE; x[i] = (x[i] * .5 + (p % 1 - .5) * 1.3) * v; } const push = [[0, 500], [sec * .25, 2900], [sec * .5, 600], [sec * .75, 2300], [sec, 450]]; return fade(filter(x, 'band', push, 1.1), .002, .01); },
-  // a shout cut out of a record, from a few men at once, and a deeper one that answers
-  chop: r => voices(r, 175, [[620, 1], [1250, .7], [2500, .35]]),
-  shout: r => voices(r, 118, [[480, 1], [900, .7], [2400, .25]]),
   // the crackle of an old record
   dust: r => { const x = filter(noise(5, r), 'band', 3000, .5); for (let i = 0; i < x.length; i++) x[i] *= .05; for (let i = 0; i < 45; i++) ring(x, [[1500 + 4500 * r(), .1 + .5 * r() ** 3, .0012]], 1, r() * 4.9); return fade(x, .3, .3); },
   crash: r => { const x = decay(filter(noise(1.8, r), 'high', 4200), .5); ring(x, [[3170, .2, .4], [4630, .2, .3], [5880, .15, .3]]); return fade(x, .001, .3); }
@@ -68,16 +60,16 @@ const TRACKS = [
 ];
 export const track = (r, i) => play(r, TRACKS[i % TRACKS.length]);
 export const TUNES = TRACKS.length;
-// hip hop for the main menu: drums and bass first, with scratches, shouts and a bare synth on top, and no band. Softer than what the arena plays, because it goes on for as long as he looks around
+// hip hop for the main menu: drums and bass first, with scratches and a bare synth on top, and no band or voices. Softer than what the arena plays, because it goes on for as long as he looks around
 const BEATS = [
-  // boom bap: a hard kick and snare that lean back, a bass line, scratches and a chopped voice
-  { bpm: 91, bars: 8, swing: .32, drums: { kick: { line: 'X..X .... ..X. .x.. X..X ...x ..XX ....', gain: 1.15 }, crack: { line: '.... X... .... X..x .... X... .x.. X...', gain: .8 }, hat: { line: 'X.X. X.Xx X.X. X.X. X.X. X.X. XxX. X.X.', gain: .54, pan: .25 }, open: { line: '.... .... .... ..X. .... .... .... ....', gain: .28, pan: .25 }, scratch: { line: '.'.repeat(56) + 'X..X X.X.', gain: .82, pan: -.35 }, chop: { line: '..X. .... .... .... ..X. ..X. .... ....', gain: 1.95, pan: .2 }, dust: { line: 'X' + '.'.repeat(31), gain: .52 } },
+  // boom bap: a hard kick and snare that lean back, a bass line and scratches
+  { bpm: 91, bars: 8, swing: .32, drums: { kick: { line: 'X..X .... ..X. .x.. X..X ...x ..XX ....', gain: 1.15 }, crack: { line: '.... X... .... X..x .... X... .x.. X...', gain: .8 }, hat: { line: 'X.X. X.Xx X.X. X.X. X.X. X.X. XxX. X.X.', gain: .54, pan: .25 }, open: { line: '.... .... .... ..X. .... .... .... ....', gain: .28, pan: .25 }, scratch: { line: '.'.repeat(56) + 'X..X X.X.', gain: .82, pan: -.35 }, dust: { line: 'X' + '.'.repeat(31), gain: .52 } },
     parts: [{ on: 'sub', gain: .5, every: 32, notes: [[0, -2, 2], [3, -2, 3], [10, 1, 2], [13, 3, 2], [16, -2, 2], [19, -2, 3], [26, -4, 1], [27, -4, 2], [30, -5, 2]] }] },
   // trap: counted twice as fast as it feels, so that the hats can roll. A long 808, a clap on the third beat, and three notes of a dark synth
-  { bpm: 142, bars: 16, swing: 0, drums: { kick: { line: 'X... .... .... ..X. ..X. .... .... .... X... ..X. .... ..X. .... X... .... ....', gain: 1 }, hands: { line: '.... .... X... ....', gain: 1.61 }, crack: { line: '.... .... X... .... .... .... X... .... .... .... X... .... .... .... X... ..xx', gain: .4 }, hat: { line: 'X.X. X.X. X.X. X.X. X.X. X.X. XXXX X.X. X.X. X.X. X.X. XXXX X.X. X.xx XxXx XXXX', gain: .47, pan: .2 }, open: { line: '.... .... .... .... .... ..X. .... ....', gain: .24, pan: -.25 }, chop: { line: '.'.repeat(52) + 'X... .... X...', gain: 1.95, pan: -.15 } },
+  { bpm: 142, bars: 16, swing: 0, drums: { kick: { line: 'X... .... .... ..X. ..X. .... .... .... X... ..X. .... ..X. .... X... .... ....', gain: 1 }, hands: { line: '.... .... X... ....', gain: 1.61 }, crack: { line: '.... .... X... .... .... .... X... .... .... .... X... .... .... .... X... ..xx', gain: .4 }, hat: { line: 'X.X. X.X. X.X. X.X. X.X. X.X. XXXX X.X. X.X. X.X. X.X. XXXX X.X. X.xx XxXx XXXX', gain: .47, pan: .2 }, open: { line: '.... .... .... .... .... ..X. .... ....', gain: .24, pan: -.25 } },
     parts: [{ on: 'eight', gain: .62, every: 64, notes: [[0, -5, 12], [14, -5, 4], [18, -5, 12], [32, -2, 6], [38, -2, 8], [46, -4, 6], [53, -4, 10]] }, { on: 'synth', gain: .1, pan: .3, notes: [0, 64].flatMap(b => [[b + 128, 7, 3], [b + 134, 8, 3], [b + 140, 7, 3], [b + 150, 3, 4], [b + 160, 7, 3], [b + 166, 10, 3], [b + 172, 8, 3], [b + 182, 2, 4]]).filter(([t]) => t < 256) }] },
-  // bounce: a busy kick, claps, snaps on the offbeats and shouts that answer each other from both sides
-  { bpm: 98, bars: 8, swing: .16, drums: { kick: { line: 'X..X ..X. ..X. X... X..X ..X. X.X. .X..', gain: 1.1 }, hands: { line: '.... X... .... X... .... X... .... X.XX', gain: 1.52 }, crack: { line: '.... X... .... X...', gain: .4 }, snap: { line: '..X. ..X. ..X. ..X.', gain: .54, pan: -.35 }, hat: { line: 'XxXx XxXx XxXx XXXX', gain: .36, pan: .3 }, chop: { line: 'X... .... .... .... .... .... X.X. ....', gain: 1.95, pan: .4 }, shout: { line: '.... .... ..X. .... .... .... .... ..X.', gain: 2.40, pan: -.4 }, scratch: { line: '.'.repeat(120) + 'X.XX.X.X', gain: .77, pan: .1 }, tom: { line: '.'.repeat(60) + 'XX.X', gain: .4, pan: -.2 } },
+  // bounce: a busy kick, claps, and snaps on the offbeats
+  { bpm: 98, bars: 8, swing: .16, drums: { kick: { line: 'X..X ..X. ..X. X... X..X ..X. X.X. .X..', gain: 1.1 }, hands: { line: '.... X... .... X... .... X... .... X.XX', gain: 1.52 }, crack: { line: '.... X... .... X...', gain: .4 }, snap: { line: '..X. ..X. ..X. ..X.', gain: .54, pan: -.35 }, hat: { line: 'XxXx XxXx XxXx XXXX', gain: .36, pan: .3 }, scratch: { line: '.'.repeat(120) + 'X.XX.X.X', gain: .77, pan: .1 }, tom: { line: '.'.repeat(60) + 'XX.X', gain: .4, pan: -.2 } },
     parts: [{ on: 'eight', gain: .5, every: 32, notes: [[0, 0, 3], [3, 0, 3], [6, 0, 4], [10, 3, 2], [12, 0, 4], [16, -2, 3], [19, -2, 3], [22, -2, 2], [24, 1, 2], [26, 0, 3], [29, -2, 3]] }] }
 ];
 export const beat = (r, i) => play(r, BEATS[i % BEATS.length]);
