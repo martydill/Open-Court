@@ -2,7 +2,7 @@
 // live or dead play, fresh or tired. The simulation says what happens; this says what it looks like.
 import { clamp, hyp, mix, sm, dice } from '../math.js';
 import { MOVES } from './moves.js';
-import { STANDS, TRICKS, LONG, EASE, SLAP, WIND, bearing, into, slapAt } from './idles.js';
+import { STANDS, TRICKS, LONG, EASE, EASY, SLAP, WIND, bearing, into, slapAt } from './idles.js';
 // Seconds between little movements in each situation, and which ones make sense there. [name, weight]
 const PLAY = {
   guardHold: { gap: [1.5, 4.2], g: [['jab', 3], ['jab~', 2], ['fake', 2.4], ['fake2', 2], ['sweep', 3.2], ['pivot', 1.4], ['pivot~', 1]] },
@@ -19,9 +19,10 @@ const PLAY = {
 const LEN = { sweep: .85, twirl: 2.2, toss: 1.5, swap: .1, switch: .1, nothing: .1, call: 1.5, point: 1.5, jab: 1.17, 'jab~': 1.17 }, CLIP = { jab: 'fake', 'jab~': 'fake~' };
 // Where a held ball rests: to his left, up and in front of him. High and close enough that his elbows stay bent; triple is further out, as he leans over it.
 const HOLD = { chest: [-.02, 1.27, .32], low: [0, 1.13, .29], tall: [0, 1.17, .28], hip: [-.31, 1.10, .03], 'hip~': [.31, 1.10, .03], triple: [-.15, 1.04, .40], 'triple~': [.15, 1.04, .40], over: [0, 2.0, .12] };
+const upright = m => (m.idle || 0) + (m.idle2 || 0) + (m['idle2~'] || 0); // how much of him stands as in those clips
 export class Acting {
   constructor(G) { this.G = G; this.r = dice(4711 + G.p.length * 13); // its own dice, so what players look like never changes how the game goes
-    G.p.forEach(p => { p.A = { ctx: '', next: 1 + this.r() * 3, g: null, last: '', base: 'idle', baseT: 0, pose: 'low', bp: [0, 1.0, .32], side: '', gk: 0, twT: 0, q: null, stroll: 0, seed: this.r(), tw: 0, ox: 0, oz: 0, dv: 0, dvT: this.r(), hip: .95, air: 0, cup: 0, grip: '', nd: 9, who: null, log: null, play: 0, playT: 0, slap: 0, guard: undefined, since: undefined, hy: undefined, dl: undefined, d0: undefined, ds: undefined, dt: undefined, dn: undefined, sw: undefined }; p.sty = { walk2: this.r() < .5 ? 1 : 0, jog2: this.r() < .5 ? 1 : 0 }; }); }
+    G.p.forEach(p => { p.A = { ctx: '', next: 1 + this.r() * 3, g: null, last: '', base: 'idle', baseT: 0, pose: 'low', bp: [0, 1.0, .32], side: '', gk: 0, twT: 0, q: null, stroll: 0, seed: this.r(), tw: 0, ox: 0, oz: 0, dv: 0, dvT: this.r(), hip: .95, air: 0, cup: 0, grip: '', nd: 9, who: null, log: null, play: 0, playT: 0, slap: 0, guard: undefined, since: undefined, hy: undefined, dl: undefined, d0: undefined, ds: undefined, dt: undefined, dn: undefined, sw: undefined, still: 0, stillT: 0 }; p.sty = { walk2: this.r() < .5 ? 1 : 0, jog2: this.r() < .5 ? 1 : 0 }; }); }
   pick(l, last) { const f = l.length > 2 ? .02 : .4; let t = 0; for (const [n, w] of l) t += n === last ? w * f : w; let x = this.r() * t; for (const [n, w] of l) { x -= n === last ? w * f : w; if (x <= 0) return n; } return l[0][0]; }
   rng(a) { return a[0] + (a[1] - a[0]) * this.r(); }
   // a reaction to something that just happened; plays over whatever the legs are doing
@@ -81,9 +82,11 @@ export class Acting {
     const A = p.A, g = A.g, t = A.playT, k = g.hits || 0, at = slapAt(k, A.seed); if (t > 0 && t >= at - WIND) { g.hits = k + 1; if (at + SLAP + .5 < g.len - 2 * EASE) g.hit = Math.max(at, t + .3); }
     const u = this.since(p) / SLAP; A.slap = u > 0 && u < 1 ? u : 0; if (A.slap > .4 && A.slap < .6) A.whirl = 15; A.whirl = Math.max(9, (A.whirl || 13) - dt * 1.6); g.loose = mix(clamp((14 - A.whirl) / 4, 0, 1), g.loose ?? 0, Math.exp(-dt * 5));
   }
-  // what his trunk, hips and head do while he stands about or plays with the ball, or nothing: see bearing in idles.js. All of it goes as he walks off
-  poise({ p, a, idle, ag, work, hold, sp }) {
-    if (a || !idle || work || hold || p.emo) return null; const { A } = p, ball = TRICKS[ag.n] === idle, w = (ball ? A.play : into(ag)) * (1 - sm(.25, .8, sp)); return w > 0 ? bearing(idle, ball ? A.playT : Math.max(0, ag.t), w, ag.side ? -1 : 1, A.seed, ball ? this.since(p) : 9, ag.loose || 0) : null;
+  // what his trunk, hips and head do while he stands about or plays with the ball, or nothing: see bearing in idles.js. All of it goes as he walks off.
+  // A.still: how much he only stands there, with his arms hanging, and A.stillT for how long. Then he moves his weight from leg to leg, too
+  poise({ p, a, idle, ag, work, hold, sp, own, def, rest }, dt) {
+    const { A } = p, free = !a && !idle && !ag && !own && !work && !hold && !p.emo && !def && sp < .4 && !rest && !p.act && upright(p.mode) > .9; A.still += ((free ? 1 : 0) - A.still) * (1 - Math.exp(-dt * 3)); A.stillT = A.still < .02 ? 0 : A.stillT + dt;
+    if (a || work || hold || p.emo) return null; if (!idle) return A.still > .02 && !own ? bearing(EASY, A.stillT, A.still * (1 - sm(.25, .8, sp)), 1, A.seed) : null; const ball = TRICKS[ag.n] === idle, w = (ball ? A.play : into(ag)) * (1 - sm(.25, .8, sp)); return w > 0 ? bearing(idle, ball ? A.playT : Math.max(0, ag.t), w, ag.side ? -1 : 1, A.seed, ball ? this.since(p) : 9, ag.loose || 0) : null;
   }
   // the ball goes to his other hand and he goes nowhere: across in front of him or, if he is good enough and all but standing, now and then between his legs. Not the user's man: he has to be able to go at once
   swap(p) { const legs = !this.G.mine(p) && p.a.han >= MOVES.legs.when.han && Math.hypot(p.vx, p.vz) < .6 && this.r() < (p.a.han - 45) / 90, k = legs ? 'legs' : 'switch'; p.cr = { t: 0, d: MOVES[k].d, a: p.sd, b: -p.sd, k }; }
