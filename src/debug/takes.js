@@ -29,12 +29,15 @@ const title = s => s.replace(/([a-z])(\d)/g, '$1 $2').replace(/^./, c => c.toUpp
 const all = (table, names) => Object.keys(table).map(k => [k, names[k] || title(k)]); // what has no name here goes by its key, so nothing new is ever left out
 // --------------------------------------------------------------- on the move
 const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [way[0] * -4.5, more.from ?? -3.5], more.face); });
+// running at so many metres a second, and then another way
+const turning = (id, name, speed, to, { way = [0, 1], from = [0, -3], face = null } = {}) => take('Moving', id, name, { lead: 1 }, S => { const g = S.left ? -1 : 1; S.context('wait'); S.run([way[0] * g, way[1]], speed, [from[0] * g, from[1]], face); if (!speed) S.halt(); S.after(.5, () => { S.want.x = to[0] * g; S.want.z = to[1]; S.speed = Math.max(speed, 4.4); }); S.after(1.5, () => S.over()); });
 const MOVING = [
   gait('stroll', 'Stroll', 1.1, [0, 1], { context: 'dead' }), gait('walk', 'Walk', 1.4), gait('walk2', 'Walk, second style', 1.4, [0, 1], { sty: { walk2: 1 } }),
   gait('jog', 'Jog', 3.1), gait('jog2', 'Jog, second style', 3.1, [0, 1], { sty: { jog2: 1 } }), gait('sprint', 'Sprint', p => p.a.spd, [0, 1], { from: -11, most: 1.9 }),
   gait('back', 'Backpedal', 2.8, [0, -1], { from: 6, face: [0, FAR] }), gait('left', 'Shuffle to his left', 2.8, [1, 0], { face: [0, FAR] }), gait('right', 'Shuffle to his right', 2.8, [-1, 0], { face: [0, FAR] }),
   take('Moving', 'turn', 'Turn round on the spot', {}, S => { S.context('wait'); S.after(.2, () => { S.want.face = [S.p.x, S.p.z - 5]; }); S.after(1.6, () => S.over()); }),
-  take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); })
+  take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); }),
+  turning('start', 'Set off', 0, [0, 1], { from: [0, -4] }), turning('cut', 'Cut to the side', 4.6, [1, 0]), turning('cut-sharp', 'Cut back at an angle', 4.2, [.8, -.6]), turning('about', 'Turn and run back', 3.4, [0, -1]), turning('slide-back', 'Shuffle one way, then the other', 3, [-1, 0], { way: [1, 0], from: [-1, 0], face: [0, FAR] })
 ];
 // --------------------------------------------------------------- with a live dribble
 const dribble = (id, name, speed, more = {}) => take('Dribbling', id, name, { ball: true, loop: [1, more.most || 3.2], lead: 1.2 }, S => { S.drib(); if (more.guarded) S.foe(0, 1.7); if (speed) S.run([0, 1], typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5]); });
