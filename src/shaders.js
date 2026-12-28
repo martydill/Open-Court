@@ -30,6 +30,7 @@ const AO_FRAG = `
  reflectedLight.directDiffuse*=mic;reflectedLight.directSpecular*=mic*mic;
 #ifdef SKIN
  if(uFine>.5&&uFace>0.){ vec3 h=normalize(vec3(-.48,.52,.706)+geometryViewDir),h2=normalize(vec3(.62,.50,.60)+geometryViewDir),n=normalize(mix(gSoft,geometryNormal,.6)); reflectedLight.directSpecular+=uFace*vec3(1.,.97,.93)*(.060*pow(saturate(dot(n,h)),20.)+.014*pow(saturate(dot(n,h2)),20.))*(1.-hairy)*smoothstep(1.775,1.815,vRest.y)*(1.-.6*smoothstep(1.915,1.945,vRest.y)); } // the soft lamp by the camera, and the stands across the floor, lie on the forehead and cheeks as a sheen
+ float pit=1.-.85*(1.-smoothstep(.05,.13,distance(vec3(abs(vRest.x),vRest.yz),vec3(.195,1.50,.0)))); reflectedLight.directSpecular*=pit; reflectedLight.indirectSpecular*=pit; // an armpit is matt, and a raised arm would turn it to the lamps
  reflectedLight.directSpecular*=mix(mix(1.7,1.05,uFine)+1.1*gSw,.5,gW)*gSh;reflectedLight.indirectSpecular*=mix(mix(1.45,1.35,uFine)+.75*gSw,.5,gW)*gSh; reflectedLight.directDiffuse*=1.-.10*gSw*(1.-gW);
  { float d=max(0.,.5-gCave)*2.,u=max(0.,gCave-.5)*2.; vec3 k=pow(vec3(1.-.62*d),mix(vec3(.72,1.05,1.10),vec3(.86,1.02,1.05),uFine))*(1.+.10*u); reflectedLight.directDiffuse*=k; reflectedLight.indirectDiffuse*=k; float g=(1.-.85*d)*(1.+.25*u); reflectedLight.directSpecular*=g; reflectedLight.indirectSpecular*=g; } // light that finds its way out of a crease has been through skin, so it is red
 #endif`;
@@ -348,10 +349,10 @@ export function patchSurface(m, kind, u) {
         ${head ? '{ vec2 tu=fract(vMapUv); float mo=step(tu.x,.21)*step(tu.y,.30); diffuseColor.rgb*=1.-.94*mo*smoothstep(.55,.05,vOpen); /* no light gets in while his lips are closed */ totalEmissiveRadiance+=diffuseColor.rgb*mo*smoothstep(.10,.30,min(diffuseColor.g,diffuseColor.b))*.42; /* and when they open, his tongue and gums catch a little */ totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,.62,.60)*mo*smoothstep(.35,1.,vOpen)*(1.-smoothstep(.05,.2,diffuseColor.g)); }' : ''}`);
     } else if (kind === 'cloth' || kind === 'uniform') {
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
-        if(!gl_FrontFacing) diffuseColor.rgb*=.42;
+        float in0=gl_FrontFacing?1.:vRest.y>1.2?.10:.42; diffuseColor.rgb*=in0; // the inside: hardly any light gets between a shirt and the man in it
         if(uCut>0.&&vRest.y>uCut) discard; ${uni ? 'if(uCut<0.&&!gl_FrontFacing&&vRest.y>1.53) discard; /* the inside of a strap: the shoulder it lies on is drawn a little deeper, and would let the far one show through */' : ''} ${kind === 'cloth' ? 'highTop(diffuseColor.rgb);' : ''} ${kind === 'uniform' ? 'if(uCut<0.&&vMapUv.y<-uCut) discard;' : ''}
         ${kind === 'uniform' ? `{float a=fwidth(vEdge)*.8+1e-5; float t=1.-smoothstep(uTrW-a,uTrW+a,vEdge); float o=smoothstep(uTrW-a,uTrW+a,vEdge)*(1.-smoothstep(uTrW+.005-a,uTrW+.005+a,vEdge));
-        diffuseColor.rgb=mix(diffuseColor.rgb,uTr*(gl_FrontFacing?1.:.42),t); diffuseColor.rgb=mix(diffuseColor.rgb,uPi,o);}` : ''}
+        diffuseColor.rgb=mix(diffuseColor.rgb,uTr*in0,t); diffuseColor.rgb=mix(diffuseColor.rgb,uPi,o);}` : ''}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46),uClay);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${uni ? `{ vec2 cu=vNormalMapUv/vec2(215.,169.); /* the shorts are .8 of the picture round, so these go round them a whole number of times and meet at the seam in front */ vec2 go=uCut==0.?vec2(2.5,1.25):vec2(1.7,1.6), cv=cu*vec2(go.x,1.15); vec3 q=texture2D(tWr,vec2(cv.x+uLay.z*cv.y,cv.y)+uLay.xy).xyz*2.-1.,q2=texture2D(tWr,cu.yx*vec2(2.3,go.y)+.37+uLay.yx).xyz*2.-1.; q.y+=uLay.z*q.x; normal=normalize(normal+tbn*vec3(q.xy*.40+q2.yx*.13,0.)); diffuseColor.rgb*=.94+.08*clamp(vFold,-1.,1.); if(uCut<=0.&&uWet>0.&&vRest.y>=.9){ float dn=vn3(vRest*vec3(13.,8.,13.))*.65+vn3(vRest*44.)*.35, up=smoothstep(1.16,1.48,vRest.y)*(1.-.5*smoothstep(.06,.17,abs(vRest.x))); diffuseColor.rgb*=1.-.24*uWet*smoothstep(.74-.42*uWet,.80-.34*uWet,dn*.75+up*.32); } }` : ''}`)
