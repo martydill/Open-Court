@@ -18,6 +18,8 @@ describe('a hand sent somewhere else', () => {
   test('goes there from where it is', () => { const r = rig(); settle(r, hand(HIGH)); assert.ok(far(at(r, 'R Hand'), HIGH) < .05, 'he never got there'); const was = at(r, 'R Hand'); r.update({ ...still, hands: [null, hand(LOW)] }, DT); assert.ok(far(at(r, 'R Hand'), was) < .12, `${far(at(r, 'R Hand'), was)} m in one frame`); });
   test('and is there in a third of a second', () => { const r = rig(); settle(r, hand(HIGH)); for (let i = 0; i < 20; i++) r.update({ ...still, hands: [null, hand(LOW)] }, DT); assert.ok(far(at(r, 'R Hand'), LOW) < .06, `${far(at(r, 'R Hand'), LOW)} m off`); });
   test('unless the way there has been drawn', () => { const r = rig(); settle(r, hand(HIGH)); r.update({ ...still, hands: [null, hand(LOW, { exact: true })] }, DT); assert.ok(far(at(r, 'R Hand'), LOW) < .06); });
+  test('gathers speed first, and does not set off at full tilt', () => { const r = rig(); for (let i = 0; i < 40; i++) r.update(still, DT); let was = at(r, 'R Hand'), v = 0, most = 0; for (let i = 0; i < 20; i++) { r.update({ ...still, hands: [null, hand(HIGH, { rate: 30 })] }, DT); const p = at(r, 'R Hand'), w = far(p, was) / DT; most = Math.max(most, w - v); v = w; was = p; } assert.ok(most < 5, `${most} m/s faster from one frame to the next`); });
+  test('goes on for a moment the way it was going', () => { const r = rig(), up = i => hand([-.2, 1.2 + i * 3 * DT, .4], { rate: 20 }); let was; for (let i = 0; i < 20; i++) { was = at(r, 'R Hand'); r.update({ ...still, hands: [null, up(i)] }, DT); } const now = at(r, 'R Hand'), v = now[1] - was[1]; r.update({ ...still, hands: [null, hand([-.2, 1.2, .4])] }, DT); const next = at(r, 'R Hand')[1] - now[1]; assert.ok(v > .015 && next > v * .6, `${v / DT} m/s, and then ${next / DT}`); });
   test('stays with him when it is let go on the run', () => {
     const r = rig(), v = 7, s = i => ({ ...still, z: i * v * DT, vf: v }); for (let i = 0; i < 60; i++) r.update({ ...s(i), hands: [null, hand([-.2, 1.3, i * v * DT + .4])] }, DT);
     for (let i = 60; i < 72; i++) { r.update(s(i), DT); const z = at(r, 'R Hand')[2] - i * v * DT; assert.ok(z > -.45, `${z} m behind him`); }
@@ -27,6 +29,7 @@ describe('a hand sent somewhere else', () => {
 describe('from one movement to the next', () => {
   for (const bone of ['Pelvis', 'Head']) test(`a crouch does not drop his ${bone.toLowerCase()} at once`, () => { const r = rig(), v = 5, m = jerk(r, bone, 120, i => ({ ...still, z: i * v * DT, vf: v, crouch: i > 80 ? .08 : 0 })); assert.ok(m < .03, `${m} m`); });
   test('one clip takes over from another where that one was', () => { const r = rig(), m = jerk(r, 'R Hand', 90, i => ({ ...still, act: i < 30 ? null : i < 45 ? { name: 'behind', t: (i - 30) * DT } : { name: 'shot', t: (i - 45) * DT } })); assert.ok(m < .15, `${m} m`); });
+  test('an arm on its way keeps its speed when another clip takes over', () => { const r = rig(); let a, b; for (let i = 0; i < 16; i++) { r.update({ ...still, act: { name: 'block', t: i * DT } }, DT); a = b; b = at(r, 'R Hand'); } const v = b.map((x, k) => x - a[k]); r.update({ ...still, act: { name: 'shot', t: 0 } }, DT); const c = at(r, 'R Hand').map((x, k) => x - b[k]), l = Math.hypot(...v); assert.ok(l > .03, `${l} m a frame is too slow to tell`); assert.ok(c.reduce((s, x, k) => s + x * v[k], 0) / l > l * .3, `${l} m a frame, and then ${Math.hypot(...c)}`); });
   test('his arms come down one way round after a block', () => { const r = rig(), v = 2, m = jerk(r, 'R Hand', 110, i => ({ ...still, x: i * v * DT, vl: v, act: i >= 40 && i < 70 ? { name: 'block', t: (i - 40) * DT } : null })); assert.ok(m < .12, `${m} m`); });
 });
 
@@ -47,5 +50,5 @@ test('nobody jerks about in a game', () => {
       if (h && h.b && !put) { frames++; Object.entries(MOST).forEach(([n, m], j) => { if (Math.hypot(...c[j].map((v, k) => v - 2 * h.a[j][k] + h.b[j][k])) > m) count[n.replace(/^[LR] /, '')]++; }); } seen.set(p, { a: c, b: put || !h ? null : h.a, x: p.x, z: p.z });
     }
   } }
-  const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 28], ['Foot', 15]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
+  const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 20], ['Foot', 15]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
 });

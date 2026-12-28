@@ -1,6 +1,6 @@
 // Where each player's hands go: on the ball, on the rim, up in a shooter's face or on his own knees.
 // f is the pose being built (see posing.js). f.H holds a target per hand, left then right: p where the wrist goes, f along the fingers,
-// n out of the palm, w how strongly, pole where the elbow points, on how he holds it if there is something in it, wrap how far the fingers have closed round a bar, c where the middle of the ball is that his fingers lie on, if on doesn't say, rate how fast, and exact that the way there has been drawn and the rig is not to smooth it, and join that he may be somewhere else when it begins, and has to get there first. f.F opens the fingers and f.GR closes them.
+// n out of the palm, w how strongly, pole where the elbow points, on how he holds it if there is something in it, wrap how far the fingers have closed round a bar, c where the middle of the ball is that his fingers lie on, if on doesn't say, rate how fast, and exact that the way there has been drawn and the rig is not to smooth it, join that he may be somewhere else when it begins, and has to get there first, begin that this is where it does, and quick how fast he gets there, if there is no time to lose. f.F opens the fingers and f.GR closes them.
 import { clamp, sm, mix, hyp, TAU } from '../math.js';
 import { airY } from './jumps.js';
 import { curve } from '../animation/dunks.js';
