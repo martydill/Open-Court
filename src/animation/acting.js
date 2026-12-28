@@ -1,8 +1,8 @@
 // Decides how each player carries himself, from the situation he is in: guarded or open, on or off the ball,
 // live or dead play, fresh or tired. The simulation says what happens; this says what it looks like.
-import { hyp, mix, sm, dice } from '../math.js';
+import { clamp, hyp, mix, sm, dice } from '../math.js';
 import { MOVES } from './moves.js';
-import { STANDS, TRICKS, LONG, EASE, into } from './idles.js';
+import { STANDS, TRICKS, LONG, EASE, SLAP, WIND, into, slapAt } from './idles.js';
 // Seconds between little movements in each situation, and which ones make sense there. [name, weight]
 const PLAY = {
   guardHold: { gap: [1.5, 4.2], g: [['jab', 3], ['jab~', 2], ['fake', 2.4], ['fake2', 2], ['sweep', 3.2], ['pivot', 1.4], ['pivot~', 1]] },
@@ -38,7 +38,7 @@ export class Acting {
   // take up a stance or a trick with the ball and keep to it until told otherwise. ago: seconds since he began, or less than nothing if he is still to begin
   strike(p, n, ago = 0, side = this.r() < .5 ? 0 : 1) { const A = p.A; A.q = null; A.g = { n, t: ago, clip: null, len: Infinity, side, set: true }; const b = STANDS[n]; if (b) { A.base = b.base === 'idle2' && side ? 'idle2~' : b.base; A.baseT = 1e9; } }
   // with a ball to play with, whether he has his eye on it
-  watching(p) { const { g, playT: t } = p.A; return !!g && (g.n === 'finger' ? t < 1.1 || t % 5.2 > 2.1 : g.n === 'juggle' ? t < .8 || t % 4.6 > 3.3 : false); }
+  watching(p) { const { g, playT: t } = p.A; return !!g && (g.n === 'finger' ? t < 1.1 || Math.abs(this.since(p) - .1) < .5 || t % 5.2 > 2.1 : g.n === 'juggle' ? t < .8 || t % 4.6 > 3.3 : false); }
   nearest(p) { let d = 9, w = null; for (const e of this.G.p) if (e.team !== p.team && !e.off) { const k = hyp(e.x - p.x, e.z - p.z); if (k < d) { d = k; w = e; } } return [d, w]; }
   context(p, sp, nd) {
     const G = this.G, b = G.ball, own = b.own === p, ph = G.phase, A = p.A; if (G.over || ph === 'dead') return 'dead'; if (ph === 'ft') return own ? 'openHold' : 'wait'; if (own) { if (ph === 'inb' && G.inbounds.cur && G.inbounds.cur.p === p) return G.inbounds.cur.ready ? 'inbound' : 'carry'; A.guard = nd < (A.guard ? 2.8 : 2.1); if (b.st === 'drib') return sp > .7 ? 'dribMove' : A.guard ? 'guardDrib' : 'openDrib'; return A.guard ? 'guardHold' : 'openHold'; }
@@ -71,8 +71,20 @@ export class Acting {
   // Playing with the ball: his hands need to know exactly where it is, so it goes straight there once he has eased into it. play: how far into it he is. False if he isn't.
   trick(p, dt) {
     const A = p.A, g = A.g, b = this.G.ball, T = g && !p.act && TRICKS[g.n]; b.upright = !!(T && T.up); if (!T) { A.play = 0; return false; }
-    A.play = into(g); A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE); if (!g.from) g.from = [...A.bp]; const s = g.side ? -1 : 1, at = T.ball(A.playT, s); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
-    if (T.up) { const u = (A.playT + 1.9) % 2.9 / .42; A.slap = A.playT > 0 && u < 1 && g.len - g.t > 1 ? u : 0; if (A.slap > .4 && A.slap < .6) A.whirl = 15; A.whirl = Math.max(9, (A.whirl || 13) - dt * 1.6); b.spin += s * A.whirl * A.play * dt; } return true;
+    A.play = into(g); A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE); if (!g.from) g.from = [...A.bp]; if (T.up) this.slapping(p, dt); const s = g.side ? -1 : 1, at = T.ball(A.playT, s, this.since(p), g.loose || 0); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
+    if (T.up) b.spin += s * A.whirl * A.play * dt; return true;
+  }
+  // seconds since he last slapped the ball on his finger, less than nothing if he is about to
+  since({ A: { g, playT: t } }) { return g.hit == null ? 9 : t - g.hit; }
+  // He makes up his mind just before each one, and leaves it if there is no time to finish. What he has begun he carries through
+  slapping(p, dt) {
+    const A = p.A, g = A.g, t = A.playT, k = g.hits || 0, at = slapAt(k, A.seed); if (t > 0 && t >= at - WIND) { g.hits = k + 1; if (at + SLAP + .5 < g.len - 2 * EASE) g.hit = Math.max(at, t + .3); }
+    const u = this.since(p) / SLAP; A.slap = u > 0 && u < 1 ? u : 0; if (A.slap > .4 && A.slap < .6) A.whirl = 15; A.whirl = Math.max(9, (A.whirl || 13) - dt * 1.6); g.loose = mix(clamp((14 - A.whirl) / 4, 0, 1), g.loose ?? 0, Math.exp(-dt * 5));
+  }
+  // what his trunk, hips and head do while he plays with the ball, or nothing: see TRICKS
+  poise({ p, own, a, idle, ag, work, hold }) {
+    if (!own || a || !idle || !idle.body || work || hold) return null; const { play: w, playT } = p.A, s = ag.side ? -1 : 1, [twist, lean, bend, sink, bow, shrug, shift, ...head] = idle.body(playT, this.since(p), ag.loose || 0).map(v => v * w);
+    return { twist: twist * s, lean, bend: bend * s, sink: Math.max(0, sink), bow, shrug: Math.max(0, shrug), shift: shift * s, head: [head[0], head[1] * s, head[2] * s] };
   }
   // the ball goes to his other hand and he goes nowhere: across in front of him or, if he is good enough and all but standing, now and then between his legs. Not the user's man: he has to be able to go at once
   swap(p) { const legs = !this.G.mine(p) && p.a.han >= MOVES.legs.when.han && Math.hypot(p.vx, p.vz) < .6 && this.r() < (p.a.han - 45) / 90, k = legs ? 'legs' : 'switch'; p.cr = { t: 0, d: MOVES[k].d, a: p.sd, b: -p.sd, k }; }

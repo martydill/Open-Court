@@ -39,17 +39,33 @@ export const STANDS = {
   bob: { feet: [.33, .03, .17], base: 'idle2', len: 6, lean: 0, hand: () => null, head: beat }
 };
 /* The same with a ball. ball(t, g): where it is, as [to his left, up, forward], once he has it there; g is 1 when the left hand leads. hold(c, i, a, t): as hand above, but p is
-   measured from the ball if at is left out. turn: how fast he spins it, in radians a second, and up: about an upright axis */
+   measured from the ball if at is left out. up: he spins it about an upright axis
+   body(t, q, loose): what the rest of him does meanwhile, so that he isn't a statue with one busy arm: [chest turned to the side of the leading hand, leaning forward, leaning to that side, hips lowered in metres, bent from the hips,
+     shoulders raised from 0 to 1, hips moved over his feet to that side in metres, then his head: forward, over to that side, turned to it], in radians. q: seconds since he last gave the ball a push, less than nothing if he is about to.
+     loose: how far the spin has run down since, from 0 to 1. ball gets both of them too */
 export const TRICKS = {
   // from one hand to the other and back
   juggle: { feet: [.36, .03, .16], len: 6, ball: tossed },
   // spinning on the tip of a finger
-  finger: { feet: [.34, .04, .17], len: 6.5, up: true, ball: (t, g) => [g * (.25 + .008 * Math.sin(t * 2.3)), 1.79 + .010 * Math.sin(t * 1.7), .37 + .009 * Math.cos(t * 2.9)] },
+  finger: { feet: [.34, .04, .17], len: 6.5, up: true, body: balancing, ball: (t, g, q = 9, loose = 0) => { const w = mix(.006, .020, loose), k = shoved(q); return [g * (.25 + w * Math.sin(t * WANDER) + .014 * k), 1.79 + .010 * Math.sin(t * 1.7) - .012 * k, .37 + w * Math.cos(t * 2.9) + .010 * k]; } },
   // in one big hand, turned over and lifted a little to feel the weight of it
   palm: { feet: [.34, .05, .18], len: 6, ball: (t, g) => { const k = .5 - .5 * Math.cos(t * 1.15); return [g * mix(.31, .24, k), mix(.90, 1.13, k), mix(.20, .44, k)]; } },
   // on one hip, with the other hand on the other
   tuck: { feet: [.35, .04, .19], len: 6, ball: (t, g) => [g * .31, 1.10, .03] }
 };
+// A ball spinning on his finger. Every so often the other hand slaps it to keep it going: he sinks and turns away first, his hips go before his chest and his chest before his hand, and he comes to rest again last of all.
+// The slower it spins the more it wanders, and he goes after it with his hips and his trunk.
+export const SLAP = .42, WIND = .55; // seconds his hand takes over one, and how long before it he begins to get ready
+const WANDER = 2.3, LAG = .22; // how quickly the ball drifts to and fro, and how far he is behind it, in seconds
+const HIT = [[-WIND, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-.20, -.13, .015, -.020, .022, .010, .05, -.026, .02, 0, .05], [.02, -.06, .040, .005, .034, .020, .12, .006, .05, .02, .02], [.20, .20, .050, .035, .014, .020, .16, .022, .03, .04, -.07], [.46, .11, .020, .020, .010, .008, .08, .014, -.03, .02, -.05], [.80, -.02, -.006, -.004, .004, 0, 0, -.004, .012, -.005, .01], [1.20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+// when he gives it the k-th push, in seconds: not quite as regular as a clock, and different from man to man
+export const slapAt = (k, seed) => 1 + 2.9 * k + (k ? .28 * Math.sin(k * 2.4 + seed * 6) : 0);
+// how far the ball still gives way to the push it has had
+const shoved = q => sm(.12, .26, q) * (1 - sm(.30, .95, q));
+function balancing(t, q, loose) {
+  const w = mix(.35, 1, loose), after = Math.sin((t - LAG) * WANDER), far = Math.cos((t - LAG) * 2.9), slow = Math.sin(t * .83 + .4), v = [.020 * slow, .014 * w * far, .024 * w * after, .006 + .006 * w * Math.sin(t * 1.7 + 1), 0, .05, .016 * w * Math.sin((t - LAG * .5) * WANDER) + .014 * slow, .02 * w * far, .025 * w * Math.sin((t - LAG * 1.7) * WANDER), 0];
+  return v.map((x, k) => x + curve(HIT, q, k + 1));
+}
 // the lower arm goes in first and comes out last
 function crossed(two) { return (c, i, a) => { const h = two[i === a ? 0 : 1], g = sign(a), [l, u, f] = h.p, face = h.at === 'face', way = face ? c.turnHead : c.turn; return { p: face ? c.face(g * l, u, f) : h.at === 'elbow' ? c.elbow(1 - i, g * l, u, f) : c.chest(g * l, u, f), f: way(g * h.f[0], h.f[1], h.f[2]), n: way(g * h.n[0], h.n[1], h.n[2]), pole: h.pole, fold: h.fold, late: i === a ? .14 : 0, clear: .30 }; }; }
 export const LONG = n => (STANDS[n] || TRICKS[n] || {}).len;
