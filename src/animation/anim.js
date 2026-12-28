@@ -335,10 +335,13 @@ export class Rig {
   }
   // Two forearms that cross lie one on the other. The outer one gives way, unless there is something in that hand
   cross(hands) {
-    const { arm } = this.L, P = this.P, S = this.s, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], a = arm.slice(0, 2).map(A => [at(A.U), at(A.F), at(A.Ha)]); if (gap(a[0][2], a[1][1]) > .5 * S || gap(a[1][2], a[0][1]) > .5 * S) return;
-    const [d, x] = nearest(a[0][1], a[0][2], a[1][1], a[1][2]), l = len(d), over = FOREARMS * S - l; if (over < .001) return; const o = this.L.C.Spine2 * 9, ahead = [this.G[o + 2], this.G[o + 5], this.G[o + 8]], g = dt3(d, ahead), i = g >= 0 ? 0 : 1; if (hands && hands[i] && hands[i].on) return;
-    const [U, F, W] = a[i], k = sm(.004, .02, l), out = nz(ahead.map((v, j) => v * (1 - k) + d[j] / (l || 1) * (i ? -1 : 1) * k)), t = len(sub(i ? x.map((v, j) => v - d[j]) : x, F)) / gap(W, F), l1 = gap(F, U), l2 = gap(W, F), n = (1 - t) ** 2 + t * t, f = F.map((v, j) => v + out[j] * over * (1 - t) / n), w = W.map((v, j) => v + out[j] * over * t / n);
-    joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, true); this.limit(i);
+    const { arm } = this.L, P = this.P, S = this.s, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], o = this.L.C.Spine2 * 9, ahead = [this.G[o + 2], this.G[o + 5], this.G[o + 8]]; let i = -1;
+    for (let n = 0; n < 3; n++) { // where they all but went through each other, the first go doesn't take them far enough apart
+      const a = arm.slice(0, 2).map(A => [at(A.U), at(A.F), at(A.Ha)]); if (gap(a[0][2], a[1][1]) > .5 * S || gap(a[1][2], a[0][1]) > .5 * S) return;
+      const [d, x] = nearest(a[0][1], a[0][2], a[1][1], a[1][2]), l = len(d), over = FOREARMS * S - l; if (over < (n ? .005 : .001)) return; if (i < 0) i = dt3(d, ahead) >= 0 ? 0 : 1; if (hands && hands[i] && hands[i].on) return;
+      const [U, F, W] = a[i], k = sm(.004, .02, l), out = nz(ahead.map((v, j) => v * (1 - k) + d[j] / (l || 1) * (i ? -1 : 1) * k)), t = len(sub(i ? x.map((v, j) => v - d[j]) : x, F)) / gap(W, F), l1 = gap(F, U), l2 = gap(W, F), m = (1 - t) ** 2 + t * t, f = F.map((v, j) => v + out[j] * over * (1 - t) / m), w = W.map((v, j) => v + out[j] * over * t / m);
+      joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, true); this.limit(i);
+    }
   }
   // his elbow and wrist from F and W to f and w. Both bones turn with their hinge, and so does the hand, if loose
   move(i, U, F, W, f, w, loose, u = U) {

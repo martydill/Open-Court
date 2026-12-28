@@ -12,10 +12,12 @@ export const PARTS = {
   eyes: (m, y, z) => sm(1.45, .85, Math.hypot((m - EYE[0]) / .027, (y - EYE[1]) / .022)) * sm(.05, .075, z),
   mouth: (m, y, z) => sm(1.40, .70, Math.hypot(m / .042, (y - 1.803) / .021)) * sm(.055, .09, z)
 };
+// whether two heads are of about the same coloring, so that a face between the two is one that somebody could have
+export const alike = (a, b) => ['light', 'east'].every(k => HEADS[k].includes(a) === HEADS[k].includes(b));
 export function bones(p) {
   let s = 53; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (s = s * 48271 % 2147483647) / 2147483647, n = k => k * clamp((r() + r() - 1) * 1.25, -1, 1); r(); r();
   const head = p.look?.head, kin = (HEADS.light.includes(head) ? SCANS(HEADS.light) : HEADS.east.includes(head) ? HEADS.east : DARK).filter(h => h !== head), from = {}, roll = () => [r(), r()];
-  { const [whom, much] = roll(); roll(); const [lip, all] = roll(), l = kin.filter(h => !bearded(h)); roll(); roll(); from.whole = [kin[Math.floor(whom * kin.length)], .10 + .30 * much]; from.mouth = shaves(p) ? [l[Math.floor(lip * l.length)], .75 + .25 * all] : [null, 0]; }
+  { const [whom, much] = roll(); roll(); const [lip, all] = roll(), l = kin.filter(h => !bearded(h)); roll(); roll(); from.whole = [kin[Math.floor(whom * kin.length)], .08 + .20 * much]; from.mouth = shaves(p) ? [l[Math.floor(lip * l.length)], .75 + .25 * all] : [null, 0]; }
   const fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1); // the face goes with the body
   const young = 1 - age(p); // a young man's cheeks are fuller, his jaw and chin lighter, his brow flatter and his nose shorter
   return {
@@ -24,7 +26,7 @@ export function bones(p) {
     jaw: n(.0050) - .0010 * young, angle: n(.0052) - .0008 * young, chin: { down: n(.0044) - .0026 * young, out: n(.0056), wide: n(.0042), cleft: r() < .16 ? .0005 + r() * .0009 : 0 },
     cheek: { bone: n(.0046), up: n(.0025), full: Math.min(.0036, n(.0040) + .0024 * fat) + .0016 * young }, under: .0014 * Math.max(0, fat),
     brow: { out: n(.0036) - .0016 * young, up: n(.0016), slope: n(.0050), temple: n(.0032) },
-    nose: { wide: n(.18), root: n(.14), out: n(.0034), down: n(.0026) - .0012 * young, hump: n(.0022) - .0006 * young, up: n(.0016), bent: n(.0012) }, // wide, root: shares, at the nostrils and between the eyes
+    nose: { slim: HEADS.light.includes(head) ? .09 : 0, wide: n(.15), root: n(.14), out: n(.0034), down: n(.0026) - .0012 * young, hump: n(.0022) - .0006 * young, up: n(.0016), bent: n(.0012) }, // wide, root: shares, at the nostrils and between the eyes
     eyes: { apart: n(.0013), deep: n(.0014), slant: n(.035) }, // slant: how much higher the outer corner is for each metre out
     ears: { out: n(.0050), size: n(.11), up: n(.0025) },
     odd: { chin: n(.0014), jaw: n(.0013), eye: n(.0006), ear: n(.0014) } // nobody's two halves are quite alike
@@ -48,7 +50,7 @@ export function mould(d, at_, P, b, shape) {
     { const k = at(m, y, z, [.060, 1.853, .078], [.018, .013, .030]) * (1 - eye), c = at(m, y, z, [.052, 1.822, .080], [.020, .017, .032]) * (1 - PARTS.mouth(m, y, z)); a += s * (cheek.bone * k * .8 + cheek.full * c * .8); f += cheek.bone * k * .55 + cheek.full * c * .5; h += cheek.up * k; }
     { const k = at(m, y, z, [.030, 1.893, .118], [.026, .008, .04]) * (1 - eye * .7); f += brow.out * k; h += brow.up * k; f += brow.slope * sm(1.905, 1.945, y) * sm(1.985, 1.955, y) * sm(.02, .08, z); a -= s * brow.temple * at(m, y, z, [.066, 1.905, .060], [.018, .020, .030]); }
     { // the nose: its tip and wings, its bridge, and its root between the eyes
-      const tip = at(m, y, z, [0, 1.835, .145], [.020, .013, .040]), ridge = at(m, y, z, [0, 1.855, .135], [.010, .012, .03]), root = at(m, y, z, [0, 1.872, .125], [.011, .012, .03]); a += x * (nose.wide * tip * 1.15 + nose.root * Math.max(ridge * .8, root)); f += nose.out * tip + nose.hump * ridge + nose.out * .35 * root; h += -nose.down * tip + nose.up * tip * sm(.004, .012, m); a += nose.bent * Math.max(tip, ridge * .8);
+      const tip = at(m, y, z, [0, 1.835, .145], [.020, .013, .040]), ridge = at(m, y, z, [0, 1.855, .135], [.010, .012, .03]), root = at(m, y, z, [0, 1.872, .125], [.011, .012, .03]); a += x * (nose.wide * tip * 1.15 + nose.root * Math.max(ridge * .8, root)); a -= x * nose.slim * sm(.040, .021, m) * sm(1.812, 1.828, y) * sm(1.882, 1.850, y) * sm(.085, .110, z); f += nose.out * tip + nose.hump * ridge + nose.out * .35 * root; h += -nose.down * tip + nose.up * tip * sm(.004, .012, m); a += nose.bent * Math.max(tip, ridge * .8);
     }
     a += s * eyes.apart * eye; f -= eyes.deep * eye; h += (eyes.slant * (m - EYE[0]) + odd.eye * s) * eye;
     { const e = sm(.0725, .0800, m) * sm(1.812, 1.826, y) * sm(1.918, 1.905, y) * sm(-.045, -.030, z) * sm(.034, .022, z); if (e) { const back = sm(.018, -.018, z); a += s * (ears.out + odd.ear * s) * e * (.25 + .75 * back); h += ((y - 1.862) * ears.size + ears.up) * e; f += (z - .012) * ears.size * e; } }

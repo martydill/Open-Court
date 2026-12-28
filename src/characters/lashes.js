@@ -25,7 +25,7 @@ export function buildLashes(lids, expr, weights, balls) {
   mesh.fit = (P, col) => {
     const A = pos.array; balls.forEach((b, i) => { const m = middle(P, b.on); ball[i].set(...b.c.map((x, q) => x + m[q] - b.was[q]), b.r); }); roots.forEach(({ v, up, side, shade }, r) => { for (let c = 0; c < cols; c++) { const a = Math.min(v.length - 2, Math.floor(c / FINE)), f = c / FINE - a, u = c / (cols - 1), out = (u - .38) * 1.1 * side, len = shade ? 0 : (up ? .0078 : .0033) * (.55 + .45 * Math.sin(Math.PI * Math.min(1, .12 + u * .85))); for (let k = 0; k < ROWS; k++) {
       const t = k / (ROWS - 1), i = ((r * cols + c) * ROWS + k) * 3, rise = up ? -.10 * t + .62 * t * t : -.55 * t + .12 * t * t; // upper lashes dip, then curl up
-      for (let q = 0; q < 3; q++) A[i + q] = P[v[a] * 3 + q] * (1 - f) + P[v[a + 1] * 3 + q] * f; A[i] += out * len * t; A[i + 1] += rise * len; A[i + 2] += (t - .18 * t * t) * len * .9 + (shade ? 0 : .0002); } } }); pos.needsUpdate = true; mesh.material.color.setRGB(...col.map(x => Math.min(.02, x * .25)));
+      for (let q = 0; q < 3; q++) A[i + q] = P[v[a] * 3 + q] * (1 - f) + P[v[a + 1] * 3 + q] * f; A[i] += out * len * t; A[i + 1] += rise * len; A[i + 2] += (t - .18 * t * t) * len * .9 + (shade ? 0 : .0002); } } }); pos.needsUpdate = true; mesh.material.color.setRGB(...col.map(x => Math.min(.05, x * .35)));
   };
   return mesh;
 }
