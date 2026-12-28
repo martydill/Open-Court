@@ -25,6 +25,12 @@ describe('the tables', () => {
 });
 describe('contests', () => {
   for (const k of Object.keys(CONTESTS)) test(`${k}: sound, and up over his head`, () => { sound('contest-' + k); let top = 0; everybody('contest-' + k, (t, p) => { top = Math.max(top, at(p, 'L Hand')[1] - at(p, 'Head')[1], at(p, 'R Hand')[1] - at(p, 'Head')[1]); }); assert.ok(top > .25, `${top.toFixed(2)} m over his head`); });
+  for (const k of [...Object.keys(CONTESTS), 'swat']) test(`${k}: no hand turns over on the way down, and the free arm is not tucked up`, () => {
+    const D = CONTESTS[k] || CONTESTS.high; let was = null; everybody('contest-' + k, (t, p, tag, first) => {
+      const r = p.rig, now = [0, 1].map(i => Array.from(r.G.slice(r.L.arm[i].Ha * 9, r.L.arm[i].Ha * 9 + 9))); if (first) was = null; if (was && t.t > 0) now.forEach((m, i) => { const turn = Math.acos(Math.max(-1, Math.min(1, (dot(m, was[i]) - 1) / 2))) * DEG / DT; assert.ok(turn < 1800, `${tag}: a hand turns at ${turn.toFixed(0)} degrees a second`); }); was = now;
+      const a = p.act; if (!a || D.two || a.t < .30 || a.t > .60) return; const q = a.show.side > 0 ? 'R' : 'L', far = Math.hypot(...sub(at(p, q + ' Hand'), at(p, q + ' UpperArm'))) / p.s; assert.ok(far > .46, `${tag}: his free hand is only ${far.toFixed(2)} m from the shoulder`);
+    });
+  });
   for (const k of Object.keys(HANDS_UP)) test(`on his feet, ${k}: sound, and he stays on them`, () => { sound('hand-' + k, 5); everybody('hand-' + k, (t, p, tag) => assert.ok(!p.act, tag)); });
   test('he comes down with his chest to the shot', () => { everybody('contest-high', (t, p, tag) => { if (!p.act) return; const [a, b] = ['L UpperArm', 'R UpperArm'].map(n => at(p, n)), side = Math.atan2(-(a[2] - b[2]), a[0] - b[0]) - p.yaw; assert.ok(Math.abs(Math.atan2(Math.sin(side), Math.cos(side))) < 1, `${tag}: ${side.toFixed(2)}`); }); });
   test('which one goes by where he is', () => { const c = { d: 1, front: .9, wide: 0, lay: 0, chasing: 0 }; assert.ok(often(chooseContest, { ...c, chasing: 1, front: -.8 }).chase > 700); assert.equal(often(chooseContest, c).chase, undefined); assert.equal(often(chooseContest, c).across, undefined); assert.ok(often(chooseContest, { ...c, wide: .4 }).across > 300); assert.ok(often(chooseContest, { ...c, lay: 1 }).straight > often(chooseContest, c).straight); assert.equal(often(chooseContest, { ...c, front: -.5 }).straight, undefined); });
