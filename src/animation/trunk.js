@@ -14,7 +14,8 @@ const HEART = .4, ENDS = [.86, .94, 1.66, 1.74]; // where in him the ways out be
 const mine = [0, 0, 0];
 function outline(b, y) {
   const n = ROWS.length; let i = 0; while (i < n - 2 && y > ROWS[i + 1][0]) i++; const P = ROWS[i], Q = ROWS[i + 1], k = clamp((y - P[0]) / (Q[0] - P[0]), 0, 1); mine[0] = mine[1] = mine[2] = 0;
-  for (let j = 0; j < 2; j++) { const r = j ? Q : P, q = j ? k : 1 - k, low = r[0] < 1.12, w = (low ? b.hips : b.chest) - 1, d = (low ? b.belly : r[0] > 1.38 ? b.deep : b.waist) - 1; mine[0] += q * (r[1] + r[2] * w); mine[1] += q * (r[3] + r[4] * d + r[5] * b.fat); mine[2] += q * (r[6] + r[7] * d); } return mine;
+  for (let j = 0; j < 2; j++) { const r = j ? Q : P, q = j ? k : 1 - k, low = r[0] < 1.12, w = (low ? b.hips : b.chest) - 1, d = (low ? b.belly : r[0] > 1.38 ? b.deep : b.waist) - 1; mine[0] += q * (r[1] + r[2] * w); mine[1] += q * (r[3] + r[4] * d + r[5] * b.fat); mine[2] += q * (r[6] + r[7] * d); }
+  const ribs = b.barrel * Math.max(0, 1 - ((y - 1.40) / .20) ** 2), seat = b.seat * Math.max(0, 1 - ((y - 1) / .14) ** 2); mine[0] += .008 * ribs + .017 * seat; mine[1] += .021 * ribs; mine[2] -= .010 * ribs + .018 * seat; return mine; // as in characters/flesh.js
 }
 /* How deep a place in the world is in his trunk, in metres on the model and nothing if it is outside. The shortest way out that an arm would take goes into way, as a unit vector in the world,
    and how high it is into high. This is asked hundreds of times a frame, so nothing is made on the way. room: how far from him it should be */

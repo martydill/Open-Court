@@ -15,7 +15,7 @@ const sign = i => i ? -1 : 1; export const EASE = .55; // seconds to get into on
 const UNDER = { p: [.064, 1.288, .170], f: [.80, .24, -.55], n: [-.45, 0, -.89], pole: [.90, -.70, .10], fold: .05 };
 const FOLDED = [{ p: [-.108, 1.386, .197], f: [-.76, 0, -.65], n: [.60, -.10, -.79], pole: [1, -.62, .20], fold: .05 }, UNDER];
 const HELD = [{ p: [-.143, 1.392, .187], f: [-.84, .34, -.43], n: [.10, -.10, -.98], pole: [1, -.65, .20], fold: .03 }, UNDER];
-const LOW = [{ p: [-.090, 1.265, .250], f: [-.86, .12, -.50], n: [0, -.25, -.96], pole: [.80, -.40, 0], fold: .12 }, { p: [.078, 1.222, .170], f: [.78, .24, -.58], n: [-.50, 0, -.86], pole: [.80, -.40, 0], fold: .10 }];
+const LOW = [{ p: [-.090, 1.265, .250], f: [-.86, .12, -.50], n: [0, -.25, -.96], pole: [.80, -.40, 0], fold: .12 }, { p: [.078, 1.227, .172], f: [.78, .24, -.58], n: [-.50, 0, -.86], pole: [.80, -.40, 0], fold: .10 }];
 const CHIN = [{ at: 'elbow', p: [.100, -.072, 0], f: [-.94, .10, -.32], n: [-.10, .80, -.59], pole: [.63, -.72, -.05], fold: .30 }, { at: 'face', p: [-.042, -.188, .141], f: [.20, .97, -.12], n: [.36, .10, -.93], pole: [-.11, -.72, .84], fold: .66 }];
 export const STANDS = {
   // arms crossed, with both hands tucked in between the other arm and his ribs
@@ -83,6 +83,7 @@ function easy(t, q, loose, seed = 0) {
   const x = weight(t, seed), y = weight(t - .16, seed), z = weight(t - .34, seed), over = Math.min(1, Math.abs(x - weight(t - .5, seed))), air = Math.sin(t * 1.55 + seed * 6);
   return [.020 * y, .009 * air, -.030 * y, .003 + .007 * over, 0, .012 + .012 * air, .031 * x, .010 * over - .005 * air, .022 * z, .025 * z];
 }
+export const EASY = {}; // for somebody who is in no stance at all
 // the same with quiet shoulders, for arms that only just get where they are going
 function quiet(...a) { const v = easy(...a); v[0] = v[1] = v[5] = 0; v[2] *= .4; return v; }
 // his shoulders give way to his head as it goes round
@@ -112,7 +113,7 @@ export function juggling(i, t, g) { const n = Math.floor(t / BEAT), u = t - n * 
 // how far into it he is, from 0 to 1; late: a hand that waits for the other, and lets go first
 export const into = (g, late = 0) => sm(0, EASE, g.t - late) * sm(late, EASE + late, g.len - g.t);
 // How much further out the front of his shirt is at height u than on the man the crossed arms were drawn on: chest and waist, and what he carries over his belt.
-export const swell = (b, u) => .045 * (b.deep - .974) + .125 * (b.waist - .953) + .034 * Math.exp(-(((u - 1.17) / .15) ** 2)) * (b.fat + .105);
+export const swell = (b, u) => .045 * (b.deep - .974) + .125 * (b.waist - .953) + .034 * Math.exp(-(((u - 1.17) / .15) ** 2)) * (b.fat + .105) + .020 * Math.exp(-(((u - 1.40) / .13) ** 2)) * b.barrel;
 // Places on his body, in world space: at and dir go by the way he faces, chest and hips by his own trunk, whatever it is doing and however thick it is, face by his head and elbow by one of his elbows, as they were a frame ago.
 // They are measured on a player; a figure with a skeleton of its own (see characters/bench.js) has them in the same places on him, unless raw is set.
 export function places(rig, { x, z, yaw }, raw) {

@@ -35,11 +35,15 @@ describe('body types', () => {
 describe('physique', () => {
   test('more weight at the same height means bigger all over', () => { const a = man(1, 185), b = man(1, 230); for (const k of [...GIRTHS, 'mus']) assert.ok(b[k] > a[k], k); });
   test('the same weight on a taller man means thinner', () => { const a = man(.95, 210), b = man(1.07, 210); for (const k of [...GIRTHS, 'mus']) assert.ok(b[k] < a[k], k); });
+  test('men of one height and weight still differ in build', () => { // girths of those of about average size, thickest tenth against thinnest
+    const l = everyone.filter(p => p.lb > 195 && p.lb < 235), spread = k => { const v = l.map(p => p.look.b[k]).sort((a, b) => a - b), n = Math.floor(v.length / 10); return v.at(-n) / v[n]; };
+    for (const k of ['ar', 'ca', 'nk']) assert.ok(spread(k) > 1.12, `${k} ${spread(k).toFixed(3)}`);
+  });
   test('fat goes to the waist and hides the muscles', () => { const a = man(1, 220, .08), b = man(1, 220, .18); assert.ok(b.wz > a.wz && b.fat > a.fat); assert.ok(b.ar < a.ar && b.mus < a.mus && b.cut < a.cut); });
 });
 
 describe('frame', () => {
-  const FRAME = ['slope', 'taper', 'calf', 'top'], LIMBS = ['ar', 'fa', 'nk', 'th', 'ca'], plain = { slope: 0, taper: 0, calf: 0, top: 0 }, body = man(1, 205), made = f => figure(body, { ...plain, ...f }, 1, 205);
+  const FRAME = ['slope', 'taper', 'calf', 'top', 'barrel', 'seat'], LIMBS = ['ar', 'fa', 'nk', 'th', 'ca'], plain = { slope: 0, taper: 0, calf: 0, top: 0, barrel: 0, seat: 0 }, body = man(1, 205), made = f => figure(body, { ...plain, ...f }, 1, 205);
   test('a man always gets the same one, and it stays within bounds', () => { assert.deepEqual(frame('DorianCalder'), frame('DorianCalder')); for (const p of everyone) for (const k of FRAME) assert.ok(Math.abs(p.look.b[k]) <= 1, `${p.name} ${k}`); });
   test('the league has plenty of every kind, at every size', () => { const third = [...everyone].sort((a, b) => a.lb - b.lb); for (const l of [third.slice(0, 100), third.slice(100, 200), third.slice(200)]) for (const k of FRAME) for (const e of [1, -1]) assert.ok(l.filter(p => (p.look.b[k] - (k === 'taper' ? .4 : 0)) * e > .3).length >= 15, `${k} ${e}`); });
   test('nobody is made to widen towards the waist by much', () => { for (const p of everyone) assert.ok(p.look.b.taper >= -.2, p.name); });
@@ -59,9 +63,13 @@ describe('flesh', () => {
   const wide = (p, y) => { let x = 0; for (let i = 0; i < p.length; i += 3) if (Math.abs(P[i + 1] - y) < .02 && Math.abs(P[i]) < .2) x = Math.max(x, Math.abs(p[i])); return x; };
   const over = (p, x) => { let y = 0; for (let i = 0; i < p.length; i += 3) if (P[i + 1] < 1.7 && Math.abs(Math.abs(P[i]) - x) < .015) y = Math.max(y, p[i + 1]); return y; }; // the top of the shoulder that far out
   test('taper narrows the waist, and works both ways', () => { const [a] = shaped({ taper: 1 }), [b] = shaped({ taper: -1 }); assert.ok(wide(a, 1.13) < wide(P, 1.13) - .01); assert.ok(wide(b, 1.13) > wide(P, 1.13) + .01); });
+  test('a barrel chest is deep in front, and a full seat broad and deep behind', () => {
+    const [a] = shaped({ barrel: 1 }), [b] = shaped({ barrel: -1 }), [c] = shaped({ seat: 1 }), [d] = shaped({ seat: -1 }), deep = (p, y, g) => { let z = -9; for (let i = 0; i < p.length; i += 3) if (Math.abs(P[i + 1] - y) < .03 && Math.abs(P[i]) < .1) z = Math.max(z, p[i + 2] * g); return z; }, broad = p => { let x = 0; for (let i = 0; i < p.length; i += 3) if (Math.abs(P[i + 1] - 1) < .02 && Math.abs(P[i]) < .25) x = Math.max(x, Math.abs(p[i])); return x; };
+    assert.ok(deep(a, 1.40, 1) > deep(b, 1.40, 1) + .025); assert.ok(broad(c) > broad(d) + .02, `${broad(c)} ${broad(d)}`); assert.ok(deep(c, 1, -1) > deep(d, 1, -1) + .02, `${deep(c, 1, -1)} ${deep(d, 1, -1)}`);
+  });
   test('sloping shoulders are high at the neck and low at the arm', () => { const [a] = shaped({ slope: 1 }); assert.ok(over(a, .1) > over(P, .1) + .01); assert.ok(over(a, .22) < over(P, .22) - .01); });
   test('shoes keep their shape and nothing moves far', () => {
-    const [p] = shaped({ mus: -1, fat: 1, slope: 1, taper: 1, calf: -1, top: -1 }); for (const v of ix.subarray(...groups[2])) for (let k = 0; k < 3; k++) assert.equal(p[v * 3 + k], P[v * 3 + k]);
+    const [p] = shaped({ mus: -1, fat: 1, slope: 1, taper: 1, calf: -1, top: -1, barrel: 1, seat: 1 }); for (const v of ix.subarray(...groups[2])) for (let k = 0; k < 3; k++) assert.equal(p[v * 3 + k], P[v * 3 + k]);
     for (let i = 0; i < p.length; i++) assert.ok(Math.abs(p[i] - P[i]) < .05);
   });
   test('the biceps swells on the side the elbow bends to, the calf at the back, and nothing else', () => {
