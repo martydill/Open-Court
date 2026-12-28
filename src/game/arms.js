@@ -4,7 +4,7 @@ import { clamp, dice, sm, mix, hyp } from '../math.js';
 import { GRAVITY } from './court.js';
 import { airY } from './jumps.js';
 import { curve } from '../animation/dunks.js';
-import { CONTESTS, SWAT, HANDS_UP, chooseContest, chooseHandsUp } from '../animation/contests.js';
+import { CONTESTS, SWAT, HANDS_UP, palmAt, chooseContest, chooseHandsUp } from '../animation/contests.js';
 import { BOARDS, DOWN, WAITING, chooseBoard } from '../animation/boards.js';
 import { REACHES, LANE, chooseReach } from '../animation/steals.js';
 const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, HIGH = .605, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, sign = i => i ? -1 : 1; // REACH: from the shoulder to the wrist, with the elbow a little bent; HIGH: for a hand held straight up, where a bent elbow would only bow out to the side; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
@@ -26,7 +26,7 @@ export class Arms {
   }
   // back on the floor without the ball: his arms hang until the jump has faded out of the rest of him
   settling(f, dt) { const { p } = f, q = p.down; if (!q) return null; if (f.own || (q.t += dt) > .30) { p.down = null; return null; } return { hands: 'hang', D: q.D, g: q.s.side, k: 1 - sm(.14, .30, q.t), body: null }; }
-  hang(f, { D, g, k }) { const near = g > 0 ? 0 : 1; for (const i of BOTH) this.arm(f, i, key(i === near || D.two ? D.arm : D.off, 1), [.55, -.60, -.30], k, 26); }
+  hang(f, { D, g, k }) { const near = g > 0 ? 0 : 1; for (const i of BOTH) { const K = key(i === near || D.two ? D.arm : D.off, 1); this.arm(f, i, K, [.55, -.60, -.30], k, 26, palmAt(D.palm, K[1])); } }
   // the man in the clip comes down with his side to where he was going: turned back, he keeps his chest to it
   face(t) { return -this.G.L.facing('block', t); }
   legs(D, s, t) { const [a, b, c, d] = [1, 2, 3, 4].map(i => curve(D.legs, t, i)); return s.side > 0 ? [a, b, c, d] : [c, d, a, b]; }
@@ -47,9 +47,9 @@ export class Arms {
   inTheAir(f, { D, s, t }) {
     const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, o = W(m[0], 0, m[2]), past = (1 - sm(.15, .35, Math.hypot(b.x - o[0], b.z - o[2]) / S)) * (1 - sm(.30, .50, (b.y - m[1]) / S)), goal = s.board && free ? (1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2]))) * (1 - past) : 0, was = a && a.near, by = was ? Math.max(0, t - was.t) : 1, to = was ? clamp(goal, was.k - by * LET, was.k + by * RISE) : goal, exact = goal > 0 && Math.abs(goal - (was ? was.k : 0)) < .4; if (a) a.near = { k: to, t }; // past: it is down by his head or neck, where no hand can follow it. exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose. to: once somebody else has it, or it has gone by, they come away from it, but not at once
     for (const i of BOTH) {
-      const g = sign(i), on = i === near; if (!on && !D.two) { this.arm(f, i, key(D.off, t), [.55, -.60, -.30], k, 34); continue; } const K = key(!on && D.far || D.arm, t), n0 = unit(dv(g * D.palm[0], D.palm[1], D.palm[2])); let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k, up = 1 - to; // up: his hand rises with his shoulder, but the ball doesn't
+      const g = sign(i), on = i === near; if (!on && !D.two) { const K = key(D.off, t); this.arm(f, i, K, [.55, -.60, -.30], k, 34, palmAt(D.palm, K[1])); continue; } const K = key(!on && D.far || D.arm, t), u = a && a.hit && on ? t - a.hit.t : 9, N = blend(palmAt(D.palm, u < .38 ? mix(K[1], curve(SWAT, u, 3), curve(SWAT, u, 1)) : K[1]), D.palm, to), n0 = unit(dv(g * N[0], N[1], N[2])); let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k, up = 1 - to; // up: his hand rises with his shoulder, but the ball doesn't
       if (to) { const v = this.along(p, i, [b.x, b.y, b.z], n0); q = blend(q, [b.x, b.y, b.z].map((x, j) => x - n0[j] * GRIP[0] - v[j] * GRIP[1]), to); w = 1; }
-      else if (a && a.hit && on) { const u = t - a.hit.t, [z, l, y, d] = [1, 2, 3, 4].map(j => curve(SWAT, u, j)); if (u < .38) { const at = a.hit.at.map((x, j) => x - n0[j] * .12), go = W(m[0] + g * l * S, m[1] + y * S, m[2] + d * S); const off = sm(0, .10, u); q = blend(q, blend(at, go, off), z); up = 1 - z * (1 - off); } }
+      else if (u < 9) { const [z, l, y, d] = [1, 2, 3, 4].map(j => curve(SWAT, u, j)); if (u < .38) { const at = a.hit.at.map((x, j) => x - n0[j] * .12), go = W(m[0] + g * l * S, m[1] + y * S, m[2] + d * S); const off = sm(0, .10, u); q = blend(q, blend(at, go, off), z); up = 1 - z * (1 - off); } }
       q = this.within(p, i, q, mix(stretch((q[1] - m[1]) / S), FULL + .08, to)); H[i] = { p: q, f: this.along(p, i, q, n0), n: n0, w, up, pole: raise((q[1] - m[1]) / S), rate: 20 + 25 * to, exact, quick: a && a.hit && on ? 45 : 0, arc: t > .8, soft: 20 + 60 * to + (a && a.hit ? 40 * (1 - sm(.12, .34, t - a.hit.t)) : 0) }; F[i] = s.board ? 1 : .9;
     }
   }

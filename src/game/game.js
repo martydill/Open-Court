@@ -25,6 +25,7 @@ import { Movement } from './movement.js';
 import { Contact } from './contact.js';
 import { Falls } from './falls.js';
 import { Holds } from './holds.js';
+import { Antics } from './antics.js';
 import { Moves } from './moves.js';
 import { Dribble } from './dribble.js';
 import { Passing } from './passing.js';
@@ -69,7 +70,7 @@ export class Game {
     this.bench = new Bench(this); this.fatigue = new Fatigue(this); this.controls = new Controls(this); this.practice = new Practice(this);
     this.inbounds = new Inbounds(this); this.fouls = new Fouls(this); this.freeThrows = new FreeThrows(this); this.scoring = new Scoring(this); this.chart = new Chart(this); this.log = new Log(this);
     this.ai = new AI(this); this.offense = new Offense(this); this.defense = new Defense(this); this.spacing = new Spacing(this); this.picks = new Picks(this);
-    this.movement = new Movement(this); this.contact = new Contact(this); this.falls = new Falls(this); this.holds = new Holds(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this); this.throws = new Throws(this); this.arms = new Arms(this);
+    this.movement = new Movement(this); this.contact = new Contact(this); this.falls = new Falls(this); this.holds = new Holds(this); this.antics = new Antics(this); this.moves = new Moves(this); this.dribble = new Dribble(this); this.passing = new Passing(this); this.throws = new Throws(this); this.arms = new Arms(this);
     this.shooting = new Shooting(this); this.dunks = new Dunking(this); this.finishing = new Finishing(this); this.lobs = new Lobs(this); this.flight = new Flight(this); this.hoops = new Hoops(); this.posing = new Posing(this);
     this.fakes = new Fakes(this); this.putbacks = new Putbacks(this); this.post = new Post(this); this.tactics = new Tactics(this); this.halfcourt = new Halfcourt(this); this.coaching = new Coaching(this); this.matchups = new Matchups(this); this.zone = new Zone(this); this.plays = new Plays(this); this.jumpBall = new JumpBall(this); this.goaltending = new Goaltending(this); this.lane = new Lane(this); this.misconduct = new Misconduct(this); this.heat = new Heat(this); this.turnovers = new Turnovers(this); this.scramble = new Scramble(this); this.sprawl = new Sprawl(this);
     this.p = []; this.bench.starters.forEach((l, team) => l.forEach((pl, role) => { const p = new Player(this.p.length, team, role, pl, lib, this.rnd); p.st = this.bench.line(pl); this.p.push(p); })); this.me = null; this.find(); this.unseen = false;
@@ -117,7 +118,7 @@ export class Game {
   made(t) { this.phase = 'made'; this.pt = 0; this.poss = 1 - t; this.offense.turn(1 - t); this.sc = 24; } // team t scored
   // --------------------------------------------------------------- stoppages
   // a pass on its way is dropped: nobody catches it or picks it off after the whistle. A man on the floor gets up by himself
-  stop(txt, sec) { const b = this.ball, o = b.own; b.blocked = null; this.turnovers.clear(); this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); this.scramble.clear(); if (o) { if (!this.scramble.diving(o)) o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass') { b.st = 'free'; b.pass = null; b.t = 0; } }
+  stop(txt, sec) { const b = this.ball, o = b.own; b.blocked = null; this.turnovers.clear(); this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); this.scramble.clear(); if (o) { if (!this.scramble.diving(o)) o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass' || b.st === 'ref') { b.st = 'free'; b.pass = null; b.t = 0; } }
   // the whistle: team t throws in from the place nearest `at`
   dead(txt, t, at) { this.turnovers.to(t); const l = at || this.ball; this.next = { t, s: this.inbounds.spot(l.x, l.z), sc: t === this.poss && !at ? Math.max(this.sc, 14) : 24 }; this.stop(txt, 1.5); this.emit('whistle'); }
   // --------------------------------------------------------------- quarters

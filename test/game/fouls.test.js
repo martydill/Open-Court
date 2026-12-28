@@ -5,7 +5,7 @@ import { foulLimit } from '../../src/game/fouls.js';
 import { airY, liftAt } from '../../src/game/jumps.js';
 import { empty, run, until, fly, events, rolls, HOOP, DT, CT } from '../helpers.js';
 
-const line = (n = 2, o = {}, who = 0) => { const G = empty(o); G.freeThrows.setup({ p: G.p[who], n }); G.ev.length = 0; return G; };
+const line = (n = 2, o = {}, who = 0) => { const G = empty(o); G.freeThrows.setup({ p: G.p[who], n }); until(G, () => G.ball.own === G.p[who] && !G.freeThrows.cur.due, 3); G.ev.length = 0; return G; }; // once the referee has given him the ball
 
 describe('fouls', () => {
   test('count against the player and his team, and the team count restarts each period', () => {
@@ -65,17 +65,17 @@ describe('free throws', () => {
   });
   test('the buttons do nothing on somebody else’s free throw', () => { const G = line(2, { user: true }, 5); run(G, .5); for (const b of ['shoot', 'pass', 'move', 'screen']) G.controls.press(b); assert.ok(G.p.every(p => !p.act)); assert.equal(G.controls.hold, null); });
   test('the user shoots with the button, once he is set', () => { const G = line(1, { user: true }); G.controls.press('shoot'); assert.equal(G.p[0].act, null, 'too soon'); run(G, .4); G.controls.press('shoot'); assert.ok(G.p[0].act.ft); assert.equal(G.controls.hold, G.p[0].act); until(G, () => G.controls.hold.t >= .5, 2); G.controls.release('shoot'); until(G, () => G.ball.shot, 2); assert.equal(G.p[0].st.fta, 1); });
-  test('between two shots somebody else fetches the ball and throws it back, and goes back to his place', () => {
+  test('between two shots the referee gets the ball back and gives it to him, and whoever fetched it goes back to his place', () => {
     for (const [who, roll] of [[0, .01], [0, .999], [5, .01], [5, .999]]) {
       const G = line(2, { user: true }, who), p = G.p[who], f = G.freeThrows.cur, b = G.ball, me = G.ctrl, last = G.passing.last; run(G, .5); launch(G, [roll]); G.ev.length = 0; let at = [b.x, b.y, b.z]; const had = new Set();
-      until(G, () => !f.gone, 5, () => { const d = Math.hypot(b.x - at[0], b.y - at[1], b.z - at[2]); assert.ok(d < .35, `the ball moved ${d.toFixed(2)} m in a frame`); at = [b.x, b.y, b.z]; if (b.own) had.add(b.own.id); });
-      assert.deepEqual([...had], [f.man.id, who]); assert.notEqual(f.man, me); assert.equal(b.own, p); assert.equal(G.phase, 'ft'); assert.equal(G.poss, p.team); assert.equal(G.sc, 24); assert.equal(G.ctrl, me); assert.equal(G.passing.last, last);
-      for (const n of ['pass', 'rebound', 'steal']) assert.equal(events(G, n).length, 0, n); if (who === 0) { run(G, 2); const [x, z] = f.spots[f.man.id]; assert.ok(Math.hypot(f.man.x - x, f.man.z - z) < .2, 'home again'); }
+      until(G, () => !f.gone, 9, () => { const d = Math.hypot(b.x - at[0], b.y - at[1], b.z - at[2]); assert.ok(d < .35, `the ball moved ${d.toFixed(2)} m in a frame`); at = [b.x, b.y, b.z]; if (b.own) had.add(b.own.id); });
+      assert.deepEqual([...had], f.man ? [f.man.id, who] : [who]); if (roll < .5) assert.equal(f.man, null, 'he takes it out of the net himself'); assert.notEqual(f.man || 0, me); assert.equal(b.own, p); assert.equal(G.phase, 'ft'); assert.equal(G.poss, p.team); assert.equal(G.sc, 24); assert.equal(G.ctrl, me); assert.equal(G.passing.last, last);
+      for (const n of ['pass', 'rebound', 'steal']) assert.equal(events(G, n).length, 0, n); if (who === 0 && f.man) { run(G, 2); const [x, z] = f.spots[f.man.id]; assert.ok(Math.hypot(f.man.x - x, f.man.z - z) < .2, 'home again'); }
     }
   });
   test('he goes over the line for it, and if he can’t get it the game goes on', () => {
-    const missed = () => { const G = line(2); run(G, .5); launch(G, [.999]); G.ball.shot.done = true; return G; }; let G = missed(); Object.assign(G.ball, { x: 2, y: .12, z: HOOP + 1.9, vx: 0, vy: 0, vz: 0 }); until(G, () => !G.freeThrows.cur.gone, 5); assert.ok(G.freeThrows.cur.back === false && G.freeThrows.cur.i === 1);
-    G = missed(); until(G, () => !G.freeThrows.cur.gone, 8, G => { Object.assign(G.ball, { x: 0, y: 9, z: 0, vx: 0, vy: 0, vz: 0 }); }); assert.equal(G.ball.own, G.p[0]);
+    const missed = () => { const G = line(2); run(G, .5); launch(G, [.999]); G.ball.shot.done = true; return G; }; let G = missed(); Object.assign(G.ball, { x: 2, y: .12, z: HOOP + 1.9, vx: 0, vy: 0, vz: 0 }); until(G, () => !G.freeThrows.cur.gone, 9); assert.ok(G.freeThrows.cur.due === false && G.freeThrows.cur.i === 1);
+    G = missed(); until(G, () => !G.freeThrows.cur.gone, 10, G => { Object.assign(G.ball, { x: 0, y: 9, z: 0, vx: 0, vy: 0, vz: 0 }); }); assert.equal(G.ball.own, G.p[0]);
   });
   test('nobody jumps until the ball is at the rim', () => {
     const G = launch(line(1), [.999]), q = G.p[5]; assert.equal(G.phase, 'live'); assert.equal(G.freeThrows.inAir(), true); G.defense.jump(q); assert.equal(q.act, null);
