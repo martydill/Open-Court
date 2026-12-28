@@ -92,6 +92,7 @@ describe('hanging on the rim', () => {
   test('his legs go there smoothly and come back before he lands, whichever hand he dunked with', () => {
     const seen = {}; for (const hung in HANGS) for (const left of [false, true]) for (const style of ['one', 'two', 'reverse', 'fly']) {
       let was = null, mid = null; const a = play(style, { left, user: true, hung, held: .9 }, (G, p, a) => {
+        G.antics.hanging = () => null; // he only hangs there: a chin-up tucks his knees, see antics.test.js
         const o = at(p, 'Pelvis'), f = ['L Foot', 'R Foot'].map(n => { const d = sub(at(p, n), o), c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; }); if (was && a.hg) f.forEach((v, i) => assert.ok(len(sub(v, was[i])) < 9 * DT, `${style}, ${hung}: foot at ${a.hg.toFixed(2)}`)); was = f; if (a.hg > .7 && !mid) mid = left ? [f[1], f[0]] : f;
         if (a.dropped && a.t > a.land) assert.ok(f.every(v => v[1] < -.55), `${style}, ${hung}: his feet are not under him`);
       }); assert.ok(a.hg > .8 && mid, `${style}, ${hung}`); if (style === 'two' && !left) seen[hung] = mid;

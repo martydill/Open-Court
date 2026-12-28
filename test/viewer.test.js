@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
 import { CT } from '../src/game/court.js';
+import { CELEBRATIONS, ON_RIM } from '../src/animation/celebrations.js';
 import { DUNKS } from '../src/animation/dunks.js';
 import { MOVES } from '../src/animation/moves.js';
 import { PASSES, CATCHES } from '../src/animation/passes.js';
@@ -26,8 +27,8 @@ function play(id, man = GUARD, mirror = false) {
 
 describe('the list of animations', () => {
   test('has one of each, in groups', () => { assert.equal(new Set(LIST.map(i => i.id)).size, LIST.length); for (const [g, l] of grouped(LIST)) { assert.ok(g && l.every(i => i.name)); assert.equal(new Set(l.map(i => i.name)).size, l.length, `two of the same name under ${g}`); } });
-  test('every dunk, stance, trick and clip is in it', () => {
-    for (const k in DUNKS) assert.ok(get('dunk-' + k), k); for (const k in STANDS) assert.ok(get('stand-' + k), k); for (const k in PASSES) assert.ok(get('pass-' + k), k); for (const k in CATCHES) assert.ok(get('catch-' + k), k); for (const k in TRICKS) assert.ok(get('trick-' + k), k); for (const k in L.clips) if (!k.endsWith('~')) assert.ok(get('clip-' + k), k);
+  test('every dunk, stance, trick, celebration and clip is in it', () => {
+    for (const k in DUNKS) assert.ok(get('dunk-' + k), k); for (const k in STANDS) assert.ok(get('stand-' + k), k); for (const k in PASSES) assert.ok(get('pass-' + k), k); for (const k in CATCHES) assert.ok(get('catch-' + k), k); for (const k in TRICKS) assert.ok(get('trick-' + k), k); for (const k in CELEBRATIONS) assert.ok(get('cheer-' + k), k); for (const k in ON_RIM) assert.ok(get('rim-' + k), k); for (const k in L.clips) if (!k.endsWith('~')) assert.ok(get('clip-' + k), k);
     for (const [id, T] of Object.entries({ contest: CONTESTS, hand: HANDS_UP, rebound: BOARDS, wait: WAITING, steal: REACHES, dive: DIVES })) for (const k in T) assert.ok(get(`${id}-${k}`), `${id}-${k}`);
   });
   test('so is every move', () => { const by = { jumper: 'jumper', under: 'under', drop: 'drop-in', block: 'contest-high' }; for (const k in MOVES) assert.ok(get(by[k] || k), `${k} is a new move: add it to src/debug/takes.js`); });

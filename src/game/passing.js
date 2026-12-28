@@ -2,7 +2,7 @@
 import { clamp, hyp, wrap } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { PASSES, choosePass } from '../animation/passes.js';
-const UP = .80; // how much of its speed a bounce pass keeps when it comes off the floor
+export const UP = .80; // how much of its speed a bounce pass keeps when it comes off the floor
 export class Passing {
   // last: the latest pass { from, to, t }, for assists
   constructor(G) { this.G = G; this.last = null; }
@@ -32,7 +32,7 @@ export class Passing {
     const { G } = this, s = this.situation(p, q, d), kind = want || this.pick || choosePass(s, G.rnd), D = PASSES[kind], a = this.aside(p, q), left = a > 0 ? 1 : -1, own = p.pl.left ? 1 : -1, open = s.who ? Math.sign(wrap(Math.atan2(s.who.x - p.x, s.who.z - p.z) - p.yaw - a)) <= 0 ? 1 : -1 : own;
     const side = D.way === 'dribble' ? s.drib ? Math.sign(p.sd) || own : own : D.way === 'clear' ? open : D.way === 'far' ? -left : D.way === 'near' ? left : own, to = D.aim ? left * clamp(Math.abs(a), ...D.aim) : 0; return { kind, side, hand: side > 0 ? 0 : 1, rel: D.rel, end: D.end, yaw: wrap(p.yaw + a - to) };
   }
-  // To a man running at the rim it goes up as an alley-oop. back: only to a shooter at the line for his next one, which doesn't count as a pass and which nobody picks off
+  // To a man running at the rim it goes up as an alley-oop. back: only to the referee at free throws, who gives it to the shooter. It doesn't count as a pass and which nobody picks off
   release(p, a = p.act) { if (a.back) { this.toHands(p, a.to, a); this.G.p.forEach(e => this.G.ball.pass.tried.add(e.id)); return; } const q = a.to, up = this.G.lobs.open(p, q); this.thrown(p, q); if (up) this.G.lobs.throw(p, q); else this.toHands(p, q, a); }
   // Where he is running, a little to one side or too high or low if he isn't much of a passer. Off the floor it comes up as fast as a ball does.
   toHands(p, q, a) {
