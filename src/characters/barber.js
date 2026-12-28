@@ -44,5 +44,7 @@ export function shaven(l, brow, crown, cut) {
   const temple = cut.full || light(some) > crown + .5 * (skin - crown) ? some : bare(42, 64, 1.838, 1.878, brow.map(x => x * .8), .5);
   // band: whether they are so thick that no skin is left between the temple and the jaw. Then it has to look like the skin in front of it, or it shows as a stripe
   const band = off * sm(.15, 0, by), front = (or, from, to, low, high) => { const c = band ? bare(from, to, low, high, or) : or; return or.map((x, i) => x + (c[i] - x) * band); };
-  return { sides: [front(temple, 32, 42, 1.838, 1.872), front(bare(42, 56, 1.872, 1.905, temple), 32, 42, 1.872, 1.905), bare(96, 130, 1.752, 1.785, temple), front(bare(47, 82, 1.793, 1.838, some), 36, 48, 1.798, 1.822)], off, band };
+  // the hair on his neck throws a shade some way down, and only below that is there plain skin on every head
+  const foot = bare(90, 180, 1.700, 1.738, temple), nape = bare(84, 150, 1.765, 1.795, foot, .6);
+  return { sides: [front(temple, 32, 42, 1.838, 1.872), front(bare(42, 56, 1.872, 1.905, temple), 32, 42, 1.872, 1.905), nape, front(bare(47, 82, 1.793, 1.838, some), 36, 48, 1.798, 1.822), foot], off, band };
 }

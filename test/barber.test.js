@@ -29,7 +29,7 @@ test('the skin and the hair on it end in the same place', () => {
   const edge = glsl('hairEdge'), fade = glsl('fadeAt'); for (const [, b] of cut.slice(0, 40)) for (let a = -180; a < 180; a += 17) for (let y = 1.77; y < 1.99; y += .013) { const p = at(a, y); assert.ok(Math.abs(on(edge, p, b) - edgeAt(p, b)) < 1e-6, `${a}, ${y}`); assert.ok(Math.abs(on(fade, p, b) - lengthAt(p, b)) < 1e-6, `${a}, ${y}`); } assert.ok(FACE.nape < FACE.bottom);
 });
 // The side of a head, lit as `shade` says for a place (degrees round, height): 0 is as dark as his hair, 1 as light as his forehead
-const side = shade => { const l = []; for (let a = 30; a < 140; a += 2) for (let y = 1.75; y < 1.95; y += .004) { const k = .01 + .19 * shade(a, y); l.push({ at: at(a, y), c: [k, k, k] }); } return l; }, SKIN = [.2, .2, .2], look = (shade, cut = { bare: true, full: false }) => shaven(side(shade), SKIN, .01, cut), dim = c => (c[0] - .01) / .19;
+const side = shade => { const l = []; for (let a = 30; a < 140; a += 2) for (let y = 1.69; y < 1.95; y += .004) { const k = .01 + .19 * shade(a, y); l.push({ at: at(a, y), c: [k, k, k] }); } return l; }, SKIN = [.2, .2, .2], look = (shade, cut = { bare: true, full: false }) => shaven(side(shade), SKIN, .01, cut), dim = c => (c[0] - .01) / .19;
 const jaw = (a, y) => y < 1.822 && a < 74 ? .1 : .9, burn = (a, y) => a > 50 && a < 66 && y > 1.812 ? 0 : .9; // a jaw in the shade, and sideburns that come down in front of the ear
 test('the shade of a jaw is not taken for sideburns, or it would get a patch of the colour of his temple', () => {
   assert.equal(look(() => .9).off, 0); assert.equal(look(jaw).off, 0); assert.equal(look((a, y) => y < 1.86 && a < 80 ? .15 : .9).off, 0, 'nor is a beard that goes up to the ears');
@@ -45,3 +45,7 @@ test('a thick band of hair down to the jaw is covered with the skin in front of 
   const band = look((a, y) => y < 1.825 ? .4 : a > 43 && a < 66 ? 0 : a > 66 ? .95 : .7), near = (c, v, what) => assert.ok(Math.abs(dim(c) - v) < .02, `${what}: ${dim(c)}`);
   assert.equal(band.band, 1); near(band.sides[0], .7, 'temple'); near(band.sides[1], .7, 'above it'); near(band.sides[3], .4, 'stubble'); assert.equal(look(() => .9).band, 0); assert.equal(look(jaw).band, 0);
 });
+test('his neck gets the colour of the plain skin below the shade that his hair throws', () => {
+  const { sides } = look((a, y) => a < 90 ? .9 : y > 1.79 ? 0 : y > 1.742 ? .3 : .75); assert.ok(Math.abs(dim(sides[4]) - .75) < .02, `foot of the neck: ${dim(sides[4])}`); assert.ok(dim(sides[2]) > .7, `nape: ${dim(sides[2])}`);
+});
+test('the shader has room for every colour that is found', () => assert.equal(+BARBER.match(/uBare2\[(\d)\]/)[1], look(() => .9).sides.length));
