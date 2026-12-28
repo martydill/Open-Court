@@ -1,32 +1,30 @@
 // The bones and flesh of one man's face. The heads in the game were scanned from a few dozen people, so without this men who share a head would share a face.
-// First he is given the eyes, nose and mouth of three others (render/skinpress.js puts the same features on his picture), and a share of two more men's jaw and brow. Then his proportions are moved a little; skull.js does the rest, once this is done. Worked out from his name, so it is always the same for the same man. look.who: the name he had before the user gave him another.
+// First his whole head goes some of the way towards somebody else's. Not feature by feature: eyes, a nose and a mouth of three different men never make a face anybody would believe, and don't suit the picture of a fourth. Then his proportions are moved a little; skull.js does the rest, once this is done. Worked out from his name, so it is always the same for the same man. look.who: the name he had before the user gave him another.
 import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
-import { bearded, shaves } from './complexion.js';
+import { age, bearded, shaves } from './complexion.js';
 import { EYE, free } from './skull.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
-// Who can lend a feature: the scans themselves, not the faces scripts/heads.py made out of them, and only to somebody of about the same colouring. A mouth can't be lent by a man with a beard, or to one.
+// Whom he can take after: the scans themselves, not the faces scripts/heads.py made out of them, and only of about the same colouring. A man who has shaved off the goatee in his picture also needs a mouth, from somebody without a beard.
 const SCANS = l => l.filter(h => !/^k\d/.test(h)), DARK = SCANS([...new Set([...HEADS.deep, ...HEADS.brown])]);
-// How far each part of the face reaches: m is the distance from the middle line, y the height and z how far forward, in metres on the shared head at rest. Each eye counts as one with its lids, or they would part.
+// How far parts of the face reach: m is the distance from the middle line, y the height and z how far forward, in metres on the shared head at rest. Each eye counts as one with its lids, or they would part.
 export const PARTS = {
   eyes: (m, y, z) => sm(1.45, .85, Math.hypot((m - EYE[0]) / .027, (y - EYE[1]) / .022)) * sm(.05, .075, z),
-  nose: (m, y, z) => sm(1.35, .60, Math.hypot(m / .026, (y - 1.843) / .030)) * sm(.085, .115, z),
-  mouth: (m, y, z) => sm(1.40, .70, Math.hypot(m / .042, (y - 1.803) / .021)) * sm(.055, .09, z),
-  jaw: (m, y, z) => sm(1.835, 1.800, y) * sm(-.03, .02, z) * sm(.70, 1.40, Math.hypot(m / .042, (y - 1.803) / .021)),
-  brow: (m, y, z) => sm(1.886, 1.900, y) * sm(1.955, 1.925, y) * sm(.02, .06, z)
+  mouth: (m, y, z) => sm(1.40, .70, Math.hypot(m / .042, (y - 1.803) / .021)) * sm(.055, .09, z)
 };
 export function bones(p) {
   let s = 53; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (s = s * 48271 % 2147483647) / 2147483647, n = k => k * clamp((r() + r() - 1) * 1.25, -1, 1); r(); r();
-  const head = p.look?.head, kin = (HEADS.light.includes(head) ? SCANS(HEADS.light) : HEADS.east.includes(head) ? HEADS.east : DARK).filter(h => h !== head), from = {};
-  for (const k in PARTS) { const own = k === 'mouth' && bearded(head) && !shaves(p), l = k === 'mouth' ? kin.filter(h => !bearded(h)) : kin, who = l[Math.floor(r() * l.length)], share = r(); from[k] = [own ? null : who, own ? 0 : k === 'jaw' || k === 'brow' ? .25 + .50 * share : .75 + .25 * share]; }
+  const head = p.look?.head, kin = (HEADS.light.includes(head) ? SCANS(HEADS.light) : HEADS.east.includes(head) ? HEADS.east : DARK).filter(h => h !== head), from = {}, roll = () => [r(), r()];
+  { const [whom, much] = roll(); roll(); const [lip, all] = roll(), l = kin.filter(h => !bearded(h)); roll(); roll(); from.whole = [kin[Math.floor(whom * kin.length)], .10 + .30 * much]; from.mouth = shaves(p) ? [l[Math.floor(lip * l.length)], .75 + .25 * all] : [null, 0]; }
   const fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1); // the face goes with the body
+  const young = 1 - age(p); // a young man's cheeks are fuller, his jaw and chin lighter, his brow flatter and his nose shorter
   return {
-    from, // whose part he has, and how much of it
+    from, // whom he takes after, and how much
     // in metres, at the place where each counts most, unless it says share
-    jaw: n(.0050), angle: n(.0052), chin: { down: n(.0044), out: n(.0056), wide: n(.0042), cleft: r() < .16 ? .0005 + r() * .0009 : 0 },
-    cheek: { bone: n(.0046), up: n(.0025), full: Math.min(.0036, n(.0040) + .0024 * fat) }, under: .0014 * Math.max(0, fat),
-    brow: { out: n(.0036), up: n(.0016), slope: n(.0050), temple: n(.0032) },
-    nose: { wide: n(.18), root: n(.14), out: n(.0034), down: n(.0026), hump: n(.0022), up: n(.0016), bent: n(.0012) }, // wide, root: shares, at the nostrils and between the eyes
+    jaw: n(.0050) - .0010 * young, angle: n(.0052) - .0008 * young, chin: { down: n(.0044) - .0026 * young, out: n(.0056), wide: n(.0042), cleft: r() < .16 ? .0005 + r() * .0009 : 0 },
+    cheek: { bone: n(.0046), up: n(.0025), full: Math.min(.0036, n(.0040) + .0024 * fat) + .0016 * young }, under: .0014 * Math.max(0, fat),
+    brow: { out: n(.0036) - .0016 * young, up: n(.0016), slope: n(.0050), temple: n(.0032) },
+    nose: { wide: n(.18), root: n(.14), out: n(.0034), down: n(.0026) - .0012 * young, hump: n(.0022) - .0006 * young, up: n(.0016), bent: n(.0012) }, // wide, root: shares, at the nostrils and between the eyes
     eyes: { apart: n(.0013), deep: n(.0014), slant: n(.035) }, // slant: how much higher the outer corner is for each metre out
     ears: { out: n(.0050), size: n(.11), up: n(.0025) },
     odd: { chin: n(.0014), jaw: n(.0013), eye: n(.0006), ear: n(.0014) } // nobody's two halves are quite alike
@@ -34,9 +32,10 @@ export function bones(p) {
 }
 // Add it to d, the difference between his head and the shared one at the points `at_` of the mesh P. shape(id): that difference for one of the scans, or nothing for the shared head itself
 export function mould(d, at_, P, b, shape) {
-  const n = at_.length, own = d.slice();
-  for (const k in PARTS) {
-    const [who, share] = b.from[k]; if (!share) continue; const D = shape(who), reach = PARTS[k], w = new Float32Array(n); let sum = 0; const mean = [0, 0, 0];
+  const n = at_.length;
+  { const [who, share] = b.from.whole, D = shape(who); for (let i = 0; i < n; i++) { const v = at_[i] * 3, k = P[v + 1] < 1.72 ? 0 : share * free(P[v + 1], P[v + 2]); if (k) for (let q = 0; q < 3; q++) d[i * 3 + q] += ((D ? D[i * 3 + q] : 0) - d[i * 3 + q]) * k; } }
+  const [who, share] = b.from.mouth; if (share) {
+    const own = d.slice(), D = shape(who), reach = PARTS.mouth, w = new Float32Array(n); let sum = 0; const mean = [0, 0, 0];
     for (let i = 0; i < n; i++) { const v = at_[i] * 3, y = P[v + 1], z = P[v + 2]; w[i] = y < 1.72 ? 0 : reach(Math.abs(P[v]), y, z) * free(y, z); if (!w[i]) continue; sum += w[i]; for (let q = 1; q < 3; q++) mean[q] += ((D ? D[i * 3 + q] : 0) - own[i * 3 + q]) * w[i]; }
     // most of what sets two heads apart is where a part sits, because one head is longer than the other. Only some of that is wanted, or the parts wouldn't fit together.
     for (let q = 1; q < 3; q++) mean[q] *= .65 / Math.max(1e-6, sum); for (let i = 0; i < n; i++) if (w[i]) for (let q = 0; q < 3; q++) d[i * 3 + q] += ((D ? D[i * 3 + q] : 0) - own[i * 3 + q] - mean[q]) * share * w[i];
@@ -56,5 +55,5 @@ export function mould(d, at_, P, b, shape) {
     d[o] += a * g; d[o + 1] += h * g; d[o + 2] += f * g;
   } return d;
 }
-// Whose eyes with their brows, nose and mouth he has, as ids of heads. null: his own
-export const kin = p => { const { from } = bones(p); return [from.eyes[0], from.nose[0], from.mouth[0]]; };
+// Whose mouth he has, as the id of a head, if his own came with a goatee that he has shaved off. null: his own
+export const kin = p => [bones(p).from.mouth[0]];

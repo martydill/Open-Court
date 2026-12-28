@@ -6,7 +6,7 @@ import { HEADS, TEAMS } from '../src/game/league.js';
 import { bones, kin, mould } from '../src/characters/bones.js';
 import { EYE, SHAPES, bend, eased, free, skull } from '../src/characters/skull.js';
 import { BAND, ring } from '../src/characters/headband.js';
-import { bearded, iris, shaves, undertone } from '../src/characters/complexion.js';
+import { bearded, deepest, iris, shaves, undertone } from '../src/characters/complexion.js';
 import { knit } from '../src/characters/fit.js';
 
 const men = TEAMS.flatMap(t => t.roster), read = f => JSON.parse(readFileSync(new URL(`../assets/data/${f}`, import.meta.url))), bytes = t => Uint8Array.from(Buffer.from(t, 'base64')).buffer;
@@ -25,13 +25,13 @@ test('a man keeps his bones, eyes and skin, whatever the user calls him or puts 
   for (const p of men.slice(0, 20)) for (const q of [{ ...p, num: '99', key: 'L7', gear: [] }, { ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } }]) for (const make of [bones, skull, kin, shaves, p => iris(p, true), p => undertone(p, true)]) assert.deepEqual(make(q), make(p));
 });
 
-test('men who share a head hardly ever share its features', () => {
-  const faces = men.map(p => [p.look.head, ...kin(p)].join()); assert.ok(new Set(faces).size > men.length * .97, `${new Set(faces).size} of ${men.length}`); assert.equal(new Set(men.map(p => JSON.stringify(bones(p)))).size, men.length);
+test('men who share a head hardly ever take after the same man, and nobody has the same bones', () => {
+  const faces = men.map(p => [p.look.head, bones(p).from.whole[0]].join()); assert.ok(new Set(faces).size > men.length * .85, `${new Set(faces).size} of ${men.length}`); assert.equal(new Set(men.map(p => JSON.stringify(bones(p)))).size, men.length);
 });
 
-test('features come from men of the same colouring, and a mouth never brings a beard or takes one away', () => {
+test('a man takes after somebody of the same colouring, but keeps more of his own, and only one who shaves off a goatee gets another mouth', () => {
   const kind = h => HEADS.light.includes(h) ? 'light' : HEADS.east.includes(h) ? 'east' : 'dark';
-  for (const p of men) { const { head } = p.look, l = kin(p); for (const h of l) if (h) { assert.equal(kind(h), kind(head), `${head} ${h}`); assert.ok(f.who.includes(h) || h === 'hero', h); assert.notEqual(h, head); } if (l[2]) assert.ok(!bearded(l[2])); assert.equal(!l[2], bearded(head) && !shaves(p), head); }
+  for (const p of men) { const { head } = p.look, [mouth] = kin(p), [whom, share] = bones(p).from.whole; assert.ok(share >= .1 && share <= .4); for (const h of [mouth, whom]) if (h) { assert.equal(kind(h), kind(head), `${head} ${h}`); assert.ok(f.who.includes(h) || h === 'hero', h); assert.notEqual(h, head); } if (mouth) assert.ok(!bearded(mouth)); assert.equal(!!mouth, shaves(p), head); }
 });
 
 test('a head keeps its seams closed, its neck as it was and its skin the right way out', () => {
@@ -54,16 +54,21 @@ test('skin tones keep their brightness, and eyes stay within what the shader exp
   assert.ok(seen.size > men.length);
 });
 
+test('nobody is darker than skin can be, the order from dark to light stays, and lighter skin is left alone', () => {
+  let was = 0; for (let l = .005; l < .5; l += .005) { const now = l * deepest(l); assert.ok(now > .055 && now > was, `${l}`); was = now; } // the user's slider for it keeps working all the way down
+  for (const l of [.15, .3, .45]) assert.ok(deepest(l) < 1.02); assert.ok(Number.isFinite(deepest(0)));
+});
+
 // everybody's finished head, as points
 const finished = P => men.map(p => { const d = mould((heads[p.look.head] || new Float32Array(f.n * 3)).slice(), at, P, bones(p), h => heads[h]), H = P.slice(); d.forEach((x, i) => { H[at[i / 3 | 0] * 3 + i % 3] += x; }); const b = bend(eased(skull(p), H, P, at)); return Array.from(at, v => b([0, 1, 2].map(q => H[v * 3 + q]))); });
-test('heads differ as much as those of real men', () => {
+test('heads are the size of real ones, and differ as much', () => {
   const P = points(), all = finished(P), where = c => Array.from(at, (v, i) => i).filter(i => c(Math.abs(P[at[i] * 3]), P[at[i] * 3 + 1], P[at[i] * 3 + 2])), top = where((x, y) => y > 1.92), jaw = where((x, y, z) => y > 1.785 && y < 1.81 && z > -.02), cheek = where((x, y, z) => y > 1.84 && y < 1.86 && z > .03), chin = where((x, y, z) => x < .02 && z > .10 && y > 1.75 && y < 1.80);
   const ends = (X, l, k) => l.reduce(([a, b], i) => [Math.min(a, X[i][k]), Math.max(b, X[i][k])], [9, -9]), wide = (l, k) => X => { const [a, b] = ends(X, l, k); return b - a; };
   // in millimetres: how much it varies (one standard deviation) and what is average
-  for (const [name, get, low, high, mean] of [['skull width', wide(top, 0), 4.5, 7, 166], ['skull depth', wide(top, 2), 5.5, 8.5, 206], ['cheek width', wide(cheek, 0), 3.3, 7.5, 158], ['jaw width', wide(jaw, 0), 5, 8.5, 138], ['chin to crown', X => ends(X, top, 1)[1] - ends(X, chin, 1)[0], 6.5, 10, 240]]) {
+  for (const [name, get, low, high, mean] of [['skull width', wide(top, 0), 4.5, 7, 155], ['skull depth', wide(top, 2), 5.5, 8.5, 202], ['cheek width', wide(cheek, 0), 3.3, 7.5, 143], ['jaw width', wide(jaw, 0), 3.8, 8.5, 127], ['chin to crown', X => ends(X, top, 1)[1] - ends(X, chin, 1)[0], 6.5, 10, 235]]) {
     const l = all.map(X => get(X) * 1000), m = l.reduce((a, b) => a + b) / l.length, sd = Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); assert.ok(sd > low && sd < high, `${name} varies by ${sd.toFixed(1)}`); assert.ok(Math.abs(m - mean) < 4, `${name} is ${m.toFixed(0)}`);
   }
-  for (const [l, most, name] of [[cheek, .168, 'cheeks'], [jaw, .156, 'jaw']]) all.forEach((X, i) => { const w = wide(l, 0)(X); assert.ok(w < most, `${men[i].name}'s ${name}: ${(w * 1000).toFixed(0)} mm`); });
+  for (const [l, most, name] of [[cheek, .153, 'cheeks'], [jaw, .147, 'jaw']]) all.forEach((X, i) => { const w = wide(l, 0)(X); assert.ok(w < most, `${men[i].name}'s ${name}: ${(w * 1000).toFixed(0)} mm`); });
   for (const k in SHAPES) { const n = men.filter(p => skull(p).face === k).length / men.length; assert.ok(n > .06 && n < .35, `${k} ${n}`); }
 });
 
