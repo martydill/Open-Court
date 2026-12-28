@@ -15,10 +15,11 @@ export const SOUNDS = {
   defense: { kind: 'crowd', n: 1, loud: .15, make: F.defense, loop: true }, letsgo: { kind: 'crowd', n: 1, loud: .14, make: F.letsGo, loop: true }, rhythm: { kind: 'crowd', n: 1, loud: .12, make: F.rhythm, loop: true },
   riff: { kind: 'music', n: M.RIFF_COUNT, loud: .12, make: M.riff }, anthem: { kind: 'music', n: 1, loud: .17, make: M.anthem, loop: true }, track: { kind: 'music', n: M.TUNES, loud: .16, make: M.track, loop: true }, victory: { kind: 'music', n: 1, loud: .16, make: M.victory, loop: true },
   // new ones go at the end, because the place in this list decides the dice
-  scuff: { kind: 'court', n: 8, loud: .05, make: O.scuff, vary: .1, gap: .1 }, street: { kind: 'crowd', n: 1, loud: .024, make: O.street, loop: true }, night: { kind: 'crowd', n: 1, loud: .024, make: O.night, loop: true }, surf: { kind: 'crowd', n: 1, loud: .05, make: O.surf, loop: true }
+  scuff: { kind: 'court', n: 8, loud: .05, make: O.scuff, vary: .1, gap: .1 }, street: { kind: 'crowd', n: 1, loud: .024, make: O.street, loop: true }, night: { kind: 'crowd', n: 1, loud: .024, make: O.night, loop: true }, surf: { kind: 'crowd', n: 1, loud: .05, make: O.surf, loop: true },
+  beat: { kind: 'music', n: M.BEAT_COUNT, loud: .12, make: M.beat, loop: true }
 };
 export const names = Object.keys(SOUNDS), AIR = ['street', 'night', 'surf']; // AIR: what is heard outside all the time
-const FIRST = ['whistle', 'bounce', 'murmur', 'anthem', 'hands', 'step', 'squeak', 'swish', 'rim'];
+const FIRST = ['beat', 'whistle', 'bounce', 'murmur', 'anthem', 'hands', 'step', 'squeak', 'swish', 'rim'];
 const seed = (name, i) => (Math.imul(names.indexOf(name) * 64 + i + 1, 2654435761) >>> 2) + 1; // far apart, because dice that start close together roll alike at first
 // one version of a sound, always the same one for the same i
 export function* made(name, i) { const { make, loud } = SOUNDS[name], x = make(dice(seed(name, i)), i); return yield* level(x.next ? yield* x : x, loud); }

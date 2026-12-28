@@ -34,6 +34,7 @@ describe('music', () => {
   test('begins as soon as it can, when it wasn’t ready or the sound was off', () => { const s = start({ mode: 'intro' }); s.mute(true); s.run(1); s.mute(false); s.run(.1); assert.ok(s.going('anthem')); assert.equal(s.log.filter(n => n === 'anthem').length, 1); });
   test('is for the winners at the end, if they are at home', () => { for (const host of [0, 1]) { const s = start({ host }); s.G.over = true; s.G.score = [80, 70]; s.run(.1); assert.equal(s.going('victory'), host === 0); } });
   test('has the organist play once at the end of a quarter', () => { const s = start(); s.G.phase = 'dead'; s.G.brk = true; s.run(2); assert.equal(s.log.filter(n => n === 'riff').length, 1); });
+  test('is a beat on the menu, with nobody in the stands, and another once it has gone round twice', () => { const s = start({ mode: 'menu', demo: true }); s.run(1); assert.deepEqual(s.log, ['beat']); assert.equal(s.A.hush, 0); s.last('beat').turns = 1.9; s.run(.1); assert.equal(s.log.length, 1); s.last('beat').turns = 2; s.run(.1); assert.deepEqual(s.log, ['beat', 'beat']); assert.ok(s.going('beat')); s.A.clear(); s.app.demo = false; s.app.mode = 'play'; s.run(.1); assert.ok(!s.going('beat')); assert.ok(s.A.hush > .9); });
   test('of one game doesn’t follow into the next', () => { const s = start({ mode: 'intro' }); s.run(.1); s.A.clear(); assert.ok(!s.going('anthem')); });
 });
 

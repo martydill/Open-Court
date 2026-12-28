@@ -22,7 +22,7 @@ export class Viewer {
   async open() {
     const { app } = this, { match, squad, stage } = app; if (match.busy) return; match.busy = true; $('wL').replaceChildren(); $('wS').textContent = '';
     try { await match.say('Opening the gym'); app.newGame(); squad.queue.length = 0; app.place('gym'); app.marks.show(false); stage.house(0); } finally { match.busy = false; }
-    for (const c of squad.coaches) c.mesh.visible = false; squad.sideline.show(false); squad.officials.show(false); squad.press.show(false); app.markers.hide(); app.mode = 'viewer'; this.reel = null; this.mirror = $('avM').checked = false; this.team = Math.max(0, TEAMS.indexOf(app.teams[0])); this.who = 0; this.orbit.reset(); this.draw(); match.show('viewer'); this.measure(); await this.choose(this.item || this.list[0]); $('wait').hidden = true; $('avP').focus({ preventScroll: true });
+    for (const c of squad.coaches) c.mesh.visible = false; squad.sideline.show(false); squad.officials.show(false); squad.press.show(false); app.markers.hide(); app.atmosphere.clear(); app.mode = 'viewer'; this.reel = null; this.mirror = $('avM').checked = false; this.team = Math.max(0, TEAMS.indexOf(app.teams[0])); this.who = 0; this.orbit.reset(); this.draw(); match.show('viewer'); this.measure(); await this.choose(this.item || this.list[0]); $('wait').hidden = true; $('avP').focus({ preventScroll: true });
   }
   close() { const { app } = this; if (app.mode !== 'viewer') return; this.job++; this.reel = null; this.fingers.clear(); for (const q of app.squad.players) q.key = ''; app.match.menu(); $('avO').focus({ preventScroll: true }); } // his shirt is not the one he wears on the menu
   // --------------------------------------------------------------- choosing

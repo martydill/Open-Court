@@ -1,9 +1,10 @@
-// What an arena adds to the sound of a game: cheers and groans, chants, boos, single voices, the organist, music in the stoppages, and the steps of the ten men.
+// What an arena adds to the sound of a game: cheers and groans, chants, boos, single voices, the organist, music in the stoppages, and the steps of the ten men. On the menu it plays the beats.
 // It only listens to the game and has dice of its own, so a game plays out the same without it.
 import * as audio from '../audio.js';
 import { clamp } from '../math.js';
 const SEATS = { x: 13, z: 19 }, AGAIN = 1.1; // where the voices come from, and seconds before the stands answer again, unless it matters more
 const CHANT = { defense: [20, 5], letsgo: [21, 7], rhythm: [21, 7] }; // between which seconds of the shot clock each is heard
+const ROUNDS = 2; // how many times each beat on the menu goes round before another comes
 const RUN = 2.2; // metres a second: slower steps aren't heard
 export class Atmosphere {
   // hush: how much of the crowd's noise is left. music and chant: what goes on now { name, h: how to stop it }. voice: how strong the last answer from the stands was, and how long ago
@@ -38,9 +39,10 @@ export class Atmosphere {
   // --------------------------------------------------------------- one frame
   // on: false while the game is paused
   step(dt, on = true) {
-    const { app, crowded } = this, { G } = app; this.voice.t += dt; this.go('music', on && crowded ? this.tune(G) : null, { v: 1, fade: .15 }); this.go('chant', on && crowded && app.mode === 'play' ? this.cry(G) : null, { v: .9, fade: .9 }); if (!on) return;
+    const { app, crowded } = this, { G } = app, menu = app.mode === 'menu'; this.voice.t += dt; if (menu && this.music && this.music.h.turns >= ROUNDS) this.end('music', .3); this.go('music', menu ? 'beat' : on && crowded ? this.tune(G) : null, { v: 1, fade: .15 }); this.go('chant', on && crowded && app.mode === 'play' ? this.cry(G) : null, { v: .9, fade: .9 }); if (!on) return;
     for (let i = this.later.length - 1; i >= 0; i--) if ((this.later[i][0] -= dt) <= 0) { const [, name, v] = this.later.splice(i, 1)[0]; this.say(name, v); }
-    const F = G.phase === 'ft' && G.freeThrows.cur, to = F && crowded && F.p.team === app.host ? .4 : 1; this.hush += (to - this.hush) * (1 - Math.exp(-dt * 2.2)); if (app.mode === 'play' && !app.replay.now) this.feet(G); if (!crowded) return;
+    const F = G.phase === 'ft' && G.freeThrows.cur, to = F && crowded && F.p.team === app.host ? .4 : 1; this.hush = menu ? 0 : this.hush + (to - this.hush) * (1 - Math.exp(-dt * 2.2)); // nobody is in the stands on the menu
+    if (app.mode === 'play' && !app.replay.now) this.feet(G); if (!crowded) return;
     if (G.brk && !this.broke && app.mode === 'play') this.sound.play('riff', { v: 1 }); this.broke = G.brk; this.rest -= dt; if ((this.wait -= dt) <= 0) { this.wait = 1.5 + this.r() * 6 * (1.2 - app.reactions.hype); this.somebody(this.hush < .7 ? .35 : .25 + .75 * this.r()); }
   }
   somebody(v) { const a = this.r() * Math.PI * 2; this.sound.play('fan', { v, at: { x: Math.sin(a) * SEATS.x, y: 3, z: Math.cos(a) * SEATS.z } }); }
