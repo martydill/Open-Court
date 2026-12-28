@@ -10,12 +10,14 @@ import { drawn } from './dribble.js';
 import { STANDS, TRICKS, into } from '../animation/idles.js';
 import { Hands } from './hands.js';
 const leftward = (p, k) => [Math.cos(p.yaw) * k, -Math.sin(p.yaw) * k]; // k radians to his left, as a lean in world directions
+const HANGING = .615; // from the shoulder to the wrist of a man who hangs from his hands: his weight all but straightens his arms
 export class Posing {
   constructor(G) { this.G = G; this.hands = new Hands(G); }
   step(p, dt) {
     const G = this.G; G.acting.update(p, dt); const f = this.frame(p), { a, own } = f; this.clip(f, dt); this.pullUp(f, dt); this.yielding(f, dt); f.work = G.sprawl.body(p) || G.throws.body(f) || G.arms.body(f, dt); f.hold = G.holds.on(f, dt); f.lent = !f.work && f.hold && f.hold.body ? f.hold.body.lean : null; f.work ||= f.hold && f.hold.body; f.lie = G.sprawl.lie(p); G.flight.as(p, () => this.hands.place(f)); if (f.screen) p.mode = { stance: .8, ready: .2 };
     f.rest = p.rest = f.tf > (p.rest ? .35 : .6) && f.sp < .5 && !own && !a && !p.emo && p.stun <= 0 && (G.phase === 'dead' || f.near > 6); if (f.rest) { p.A.g = f.idle = null; this.hands.onKnees(f); } if (!a && !p.emo) this.hands.relax(f);
     if (G.unseen) return; // nobody is looking, and this is what takes the time
+    if (a && (a.hg || a.sag)) this.sink(f, dt);
     p.rig.update({ lent: f.lent, x: p.x, z: p.z, yaw: p.yaw, loose: a || p.emo || own && f.ball.st !== 'hold' ? 0 : own ? 50 : 26, vf: f.vf, vl: f.vl, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, base: this.footing(f), nod: f.idle && f.idle.head ? f.idle.head(p.A.g.t).map(v => v * into(p.A.g)) : null, round: f.idle && f.idle.round ? f.idle.round * into(p.A.g) : 0, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a), ...(f.work ? { shrug: f.work.shrug, legs: f.work.legs || null, turn: f.work.turn || 0 } : null), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: f.lie ? 0 : this.gazeWeight(f), lie: f.lie, pitch: this.pitch(f), quick: f.work || a && a.dunk && !a.hg ? 18 : 0, twist: f.work ? f.work.twist : 0, on: f.hold ? f.hold.on : null, ...this.low(f), crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt: this.lean(p, a, f.work) }, dt); G.flight.settle(p);
   }
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
@@ -27,6 +29,14 @@ export class Posing {
   }
   // the captured clip he is in, and how far off the floor
   clip(f, dt) { const G = this.G, { p, a } = f, q = !a && f.own && f.ball.st === 'hold' && p.board; if (q && q.a.t < q.a.end) { f.act = { name: 'block', t: q.a.t, fade: q.a.fade }; f.lift = liftAt(q.a); } else if (p.emo) { p.emoT += dt; f.act = { name: p.emo, t: p.emoT % G.L.clips[p.emo].dur }; } else if (a && a.name === 'tie') { p.mode = { stance: .5, ready: .5 }; } else if (a && (a.name === 'dive' || a.name === 'fall')) f.act = { name: 'idle', t: 0, fade: .10 }; else if (a && !a.overlay) { f.act = { name: a.clip || a.name, t: a.f ? legT(a) : a.t, fade: a.fade }; if (a.f && (a.done || G.ball.own !== p)) G.shooting.motion(p, a, null); if (a.lift) f.lift = liftAt(a); } else if (!a && f.own && p.cr && f.ball.st === 'drib') f.act = this.handChange(p); }
+  // On the rim he hangs from his arms, so his body sinks until they are all but straight. The game stops him where a man of plain arms would hang, and doesn't know that his shoulders come up or the rim bends.
+  // a.sag: how far below that he is drawn, in metres. It goes again as he drops, before he lands
+  sink(f, dt) {
+    const { p, a, H } = f, S = p.s; if (a.dropped) { f.lift -= (a.sag || 0) * (1 - sm(0, .28, a.dt)); return; }
+    let by = Infinity; for (const i of [0, 1]) if (H[i] && H[i].wrap > .5) { const u = p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]), q = H[i].p, x = u[0] - q[0], z = u[2] - q[2], R = HANGING * S * p.rig.armL; by = Math.min(by, Math.sqrt(Math.max(0, R * R - x * x - z * z)) - (q[1] - u[1])); }
+    if (by === Infinity) by = 0; // neither hand has hold of it yet
+    a.sag = clamp((a.sag || 0) + by * (1 - Math.exp(-dt * 24)), 0, .20 * S); f.lift -= a.sag;
+  }
   // A change of hands with a clip of its own, from the hips up. His legs keep their own stride: he may be going faster or slower than the man in the clip.
   handChange(p) { const q = p.cr, { clip } = MOVES[q.k || 'cross']; return clip ? { name: clip + (q.a < 0 ? '' : '~'), t: q.t / q.d * this.G.L.clips[clip].dur, fade: .10, low: 0 } : null; }
   // Pulling up out of a run. No clip has it: he puts a foot down ahead of him, sits back over bent knees, and only then stands up. f.stop is how far into that he is.

@@ -7,8 +7,9 @@ import { curve } from '../animation/dunks.js';
 import { CONTESTS, SWAT, HANDS_UP, chooseContest, chooseHandsUp } from '../animation/contests.js';
 import { BOARDS, DOWN, WAITING, chooseBoard } from '../animation/boards.js';
 import { REACHES, LANE, chooseReach } from '../animation/steals.js';
-const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, sign = i => i ? -1 : 1; // REACH: from the shoulder to the wrist, with the elbow a little bent; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
+const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, HIGH = .605, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, sign = i => i ? -1 : 1; // REACH: from the shoulder to the wrist, with the elbow a little bent; HIGH: for a hand held straight up, where a bent elbow would only bow out to the side; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
 const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, flat = (v, n) => { const d = dot(v, n); return unit(v.map((q, k) => q - n[k] * d)); }, blend = (a, b, k) => a.map((v, j) => mix(v, b[j], k)), key = (K, t) => [1, 2, 3].map(i => curve(K, t, i));
+const stretch = u => mix(REACH, HIGH, sm(.15, .50, u)); // how far from the shoulder a hand may be, u above it
 const raise = u => { const k = sm(-.15, .25, u); return [mix(.55, .45, k), mix(-.65, -.15, k), mix(-.40, .40, k)]; }; // where the elbow points with the hand u above the shoulders: down and back, and out in front once it is up
 export class Arms {
   constructor(G) { this.G = G; this.pick = null; this.r = dice(7); } // r: dice of its own, as the ones for gestures move the ball in a man's hands. pick: { kind, side }, to show one of them whatever the moment
@@ -49,7 +50,7 @@ export class Arms {
       const g = sign(i), on = i === near; if (!on && !D.two) { this.arm(f, i, key(D.off, t), [.55, -.60, -.30], k, 34); continue; } const K = key(!on && D.far || D.arm, t), n0 = unit(dv(g * D.palm[0], D.palm[1], D.palm[2])); let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k, up = 1 - to; // up: his hand rises with his shoulder, but the ball doesn't
       if (to) { const v = this.along(p, i, [b.x, b.y, b.z], n0); q = blend(q, [b.x, b.y, b.z].map((x, j) => x - n0[j] * GRIP[0] - v[j] * GRIP[1]), to); w = 1; }
       else if (a && a.hit && on) { const u = t - a.hit.t, [z, l, y, d] = [1, 2, 3, 4].map(j => curve(SWAT, u, j)); if (u < .38) { const at = a.hit.at.map((x, j) => x - n0[j] * .12), go = W(m[0] + g * l * S, m[1] + y * S, m[2] + d * S); const off = sm(0, .10, u); q = blend(q, blend(at, go, off), z); up = 1 - z * (1 - off); } }
-      q = this.within(p, i, q, mix(REACH, FULL + .08, to)); H[i] = { p: q, f: this.along(p, i, q, n0), n: n0, w, up, pole: raise((q[1] - m[1]) / S), rate: 20 + 25 * to, exact, quick: a && a.hit && on ? 45 : 0, arc: t > .8, soft: 20 + 60 * to + (a && a.hit ? 40 * (1 - sm(.12, .34, t - a.hit.t)) : 0) }; F[i] = s.board ? 1 : .9;
+      q = this.within(p, i, q, mix(stretch((q[1] - m[1]) / S), FULL + .08, to)); H[i] = { p: q, f: this.along(p, i, q, n0), n: n0, w, up, pole: raise((q[1] - m[1]) / S), rate: 20 + 25 * to, exact, quick: a && a.hit && on ? 45 : 0, arc: t > .8, soft: 20 + 60 * to + (a && a.hit ? 40 * (1 - sm(.12, .34, t - a.hit.t)) : 0) }; F[i] = s.board ? 1 : .9;
     }
   }
   // --------------------------------------------------------------- down with a rebound
@@ -109,7 +110,7 @@ export class Arms {
   wait(f, { D, k }) { for (const i of BOTH) this.arm(f, i, D.hand, D.pole, k, 10, D.palm); }
   // --------------------------------------------------------------- shared
   // one arm to a place measured from the middle of his shoulders. Without a palm it hangs open, facing in and down
-  arm(f, i, [l, u, w], pole, k, rate, palm = [-.35, -.80, .45]) { const { p, W, dv, H, F } = f, g = sign(i), S = p.s, m = this.G.throws.mid(p), n = unit(dv(g * palm[0], palm[1], palm[2])), q = this.within(p, i, W(m[0] + g * l * S, m[1] + u * S, m[2] + w * S)); H[i] = { p: q, f: this.along(p, i, q, n), n, w: k, pole, rate, soft: rate, up: 1 }; F[i] = .6; }
+  arm(f, i, [l, u, w], pole, k, rate, palm = [-.35, -.80, .45]) { const { p, W, dv, H, F } = f, g = sign(i), S = p.s, m = this.G.throws.mid(p), n = unit(dv(g * palm[0], palm[1], palm[2])), q = this.within(p, i, W(m[0] + g * l * S, m[1] + u * S, m[2] + w * S), stretch(u)); H[i] = { p: q, f: this.along(p, i, q, n), n, w: k, pole, rate, soft: rate, up: 1 }; F[i] = .6; }
   joint(p, i) { return p.rig.shoulder(i); }
   // the fingers go on the way the arm goes
   along(p, i, q, n) { const s = this.joint(p, i), d = q.map((v, j) => v - s[j]); return flat(Math.hypot(...d) > .05 ? unit(d) : [0, 1, 0], n); }

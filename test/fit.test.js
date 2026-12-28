@@ -1,7 +1,7 @@
 // How the uniform sits on the body, the join at the neck, and the headband, all on the real player mesh.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUND, agree, around, beneath, evenArmholes, fillGaps, fromSRGB, joined, match, meet, nearest, neckline, openShade, openings, ringed, settle, shown, steadyNeck, tuck } from '../src/characters/fit.js';
+import { ROUND, agree, around, beneath, evenArmholes, fillGaps, freeArmholes, fromSRGB, joined, match, meet, nearest, neckline, openShade, openings, ringed, settle, shown, steadyNeck, tuck } from '../src/characters/fit.js';
 import { fitWaist } from '../src/characters/waist.js';
 import { BAND, hull, ring, slope } from '../src/characters/headband.js';
 import { Flesh, SHAPES } from '../src/characters/flesh.js';
@@ -33,6 +33,10 @@ describe('the uniform', () => {
     const worst = f => Math.max(...arms().flatMap(l => l.map((v, i) => f(v, l[(i + 1) % l.length])))), turned = (a, b) => 1 - [0, 1, 2].reduce((s, k) => s + m.N[a * 3 + k] * m.N[b * 3 + k], 0) / 127 ** 2;
     settle(m.P, m.N, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]], m.S[SHIRT], m.edge); const loose = worst(apart); assert.ok(worst(turned) > .8); evenArmholes(m.P, m.N, m.si, m.sw, m.ix, m.S[SHIRT]); assert.ok(worst(turned) < .1, `${worst(turned)}`); assert.ok(worst(apart) < loose * .8, `${worst(apart)} of ${loose}`); assert.ok(sums(m, of(m, SHIRT)));
     for (let i = 0; i < was.length; i++) assert.ok(Math.abs(m.P[i] - was[i]) < .02); for (const v of of(m, SKIN)) assert.deepEqual(at(m.P, v), at(was, v));
+  });
+  test('a raised arm leaves the armholes where they are, but the straps go with the shoulder', () => {
+    const m = mesh(), { bones } = motionJson(), held = v => { let s = 0; for (let i = 0; i < 4; i++) if (/ (UpperArm|Clavicle)$/.test(bones[m.si[v * 4 + i]])) s += m.sw[v * 4 + i] / 255; return s; }, V = of(m, SHIRT), low = V.filter(v => m.P[v * 3 + 1] < 1.50), top = V.filter(v => m.P[v * 3 + 1] > 1.64), most = l => Math.max(...l.map(held)), was = most(low), strap = most(top); assert.ok(was > .4, `${was}`);
+    freeArmholes(m.P, m.si, m.sw, m.ix, m.S[SHIRT], bones); assert.ok(most(low) < was * .4, `${most(low)} of ${was}`); assert.ok(most(top) > strap * .9, `${most(top)} of ${strap}`); assert.ok(sums(m, V));
   });
   test('the bottom of the shirt is inside the shorts, at the height it was', () => {
     const m = mesh(), was = m.P.slice(), low = of(m, SHIRT).filter(v => was[v * 3 + 1] > 1.09 && was[v * 3 + 1] < 1.13), out = P => low.filter(v => off(m, P, at(P, v), [SHORTS]) > 0).length;

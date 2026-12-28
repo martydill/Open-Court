@@ -83,6 +83,13 @@ export function evenArmholes(P, N, si, sw, ix, shirt, size = .012) {
     even(P, si, sw, close, v => 1 - sm(.025, .060, near.get(v)[0]), size * 1.5);
   }
 }
+// The shirt round the armpits hung from the upper arm and the collarbone as well, and a raised arm pulled the corners of the armholes out like wings. Cloth isn't tied to either, so it keeps only `keep` of that and goes with the chest, but for the straps, which lie on the shoulder.
+export function freeArmholes(P, si, sw, ix, shirt, bones, keep = .3) {
+  const chest = bones.indexOf('Spine2'); for (const v of all(ix, shirt)) {
+    const W = new Map(), up = sm(1.50, 1.62, P[v * 3 + 1]); let loose = 0; for (let i = 0; i < 4; i++) { const w = sw[v * 4 + i] / 255, b = si[v * 4 + i], k = / UpperArm$/.test(bones[b]) ? keep : / Clavicle$/.test(bones[b]) ? keep + (1 - keep) * up : 1; if (!w) continue; loose += w * (1 - k); W.set(b, (W.get(b) || 0) + w * k); }
+    if (loose) { W.set(chest, (W.get(chest) || 0) + loose); share(si, sw, v, W); }
+  }
+}
 
 // Lay part of a garment on what is under it, and have it move the same way. The points that took hold are evened out with their neighbours, so edges stay clean lines; one that found nothing follows those beside it.
 // P, N, si, sw: points, normals and skinning, changed in place; ix: triangles; onto: the stretches of ix it lies on; cloth: its own stretch
