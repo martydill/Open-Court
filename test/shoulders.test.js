@@ -14,7 +14,8 @@ function side(rig, i) {
   return { arm: slope(U, F), hand: slope(U, W), bone: slope(K, U), over: dot(sub(U, at('Neck')), up) / rig.s };
 }
 // plays it, and calls each(take, [left arm, right arm]) every frame
-function play(item, each, plain = false) { const t = new Take(L, man, item, false); if (plain) t.p.rig.plain = true; record(t, () => { if (t.t >= 0) each(t, [0, 1].map(i => side(t.p.rig, i))); return {}; }); }
+// still: on the rim he only hangs there. Otherwise he may do a chin-up, which bends his arms, as it should
+function play(item, each, { plain = false, still = false } = {}) { const t = new Take(L, man, item, false); if (plain) t.p.rig.plain = true; if (still) t.G.antics.hanging = () => null; record(t, () => { if (t.t >= 0) each(t, [0, 1].map(i => side(t.p.rig, i))); return {}; }); }
 
 describe('shoulders', () => {
   test('come up beside the neck in every dunk, and while he hangs on the rim', () => {
@@ -27,14 +28,14 @@ describe('shoulders', () => {
     for (const item of items(/^(dunk|hang|hand|contest|rebound|roll|stretch)/)) { let was = null; play(item, t => { const now = [0, 1].map(i => t.p.rig.risen(i)); if (was) now.forEach((v, i) => { const d = Math.hypot(...sub(v, was[i])) / t.p.s; assert.ok(d < .05, `${item.id} at ${t.t.toFixed(2)}: ${(d * 100).toFixed(1)} cm`); }); was = now; }); }
   });
   test('the game goes by the shoulder as it was, and the ball flies the same way', () => {
-    for (const id of ['dunk-one', 'roll', 'hand-tall']) { const item = catalogue(L).find(t => t.id === id || t.id.endsWith('-' + id)); assert.ok(item, id); const run = plain => { const out = []; play(item, t => { const { x, y, z } = t.G.ball; out.push([x, y, z, t.p.x, t.p.z, ...t.p.rig.shoulder(0), ...t.p.rig.shoulder(1)]); }, plain); return out; }; assert.deepEqual(run(false), run(true), id); }
+    for (const id of ['dunk-one', 'roll', 'hand-tall']) { const item = catalogue(L).find(t => t.id === id || t.id.endsWith('-' + id)); assert.ok(item, id); const run = plain => { const out = []; play(item, t => { const { x, y, z } = t.G.ball; out.push([x, y, z, t.p.x, t.p.z, ...t.p.rig.shoulder(0), ...t.p.rig.shoulder(1)]); }, { plain }); return out; }; assert.deepEqual(run(false), run(true), id); }
   });
 });
 
 describe('raised arms', () => {
   const bend = (rig, i) => { const [U, F, W] = ['UpperArm', 'Forearm', 'Hand'].map(n => rig.bone((i ? 'R ' : 'L ') + n, [0, 0, 0])), u = sub(F, U), v = sub(W, F); return Math.acos(dot(u, v) / Math.hypot(...u) / Math.hypot(...v)) * DEG; };
-  test('are all but straight while he hangs on the rim, and he drops from there without a jump', () => {
-    for (const item of items(/^hang-/)) { let n = 0, was = null; play(item, t => { const { p } = t, a = p.act, y = p.rig.bone('Pelvis', [0, 0, 0])[1]; if (!a || !a.hg) return; if (was !== null) assert.ok(Math.abs(y - was) < .11, `${item.id} at ${t.t.toFixed(2)}: hips go ${((y - was) * 100).toFixed(1)} cm`); was = y; if (a.dropped || a.hg < .3) return; n++; for (const i of [0, 1]) assert.ok(bend(p.rig, i) < 45, `${item.id} at ${t.t.toFixed(2)}: elbow bent by ${bend(p.rig, i).toFixed(0)}°`); }); assert.ok(n > 30, `${item.id}: ${n}`); }
+  test('are all but straight while he only hangs on the rim, and he drops from there without a jump', () => {
+    for (const item of items(/^hang-/)) for (const still of [true, false]) { let n = 0, was = null; play(item, t => { const { p } = t, a = p.act, y = p.rig.bone('Pelvis', [0, 0, 0])[1]; if (!a || !a.hg) return; if (was !== null) assert.ok(Math.abs(y - was) < .11, `${item.id} at ${t.t.toFixed(2)}: hips go ${((y - was) * 100).toFixed(1)} cm`); was = y; if (a.dropped || a.hg < .3) return; n++; if (still) for (const i of [0, 1]) assert.ok(bend(p.rig, i) < 45, `${item.id} at ${t.t.toFixed(2)}: elbow bent by ${bend(p.rig, i).toFixed(0)}°`); }, { still }); assert.ok(n > 30, `${item.id}: ${n}`); }
   });
   test('and with both hands up in front of a shot', () => { let n = 0; play(items(/^hand-tall$/)[0], (t, arms) => { if (t.t < .8 || t.t > 1.2) return; n++; for (const i of [0, 1]) { assert.ok(bend(t.p.rig, i) < 45, `${bend(t.p.rig, i).toFixed(0)}° at ${t.t.toFixed(2)}`); assert.ok(arms[i].hand > 60); } }); assert.ok(n > 10); });
   test('are thick at the shoulder from every side, where the skin would cave in', () => {
@@ -45,6 +46,6 @@ describe('raised arms', () => {
       const [A, B] = ['UpperArm', 'Forearm'].map(n => rig.bone((i ? 'R ' : 'L ') + n, [0, 0, 0])), l = Math.hypot(...sub(B, A)), e = sub(B, A).map(v => v / l), x = [e[1], -e[0], 0], n = Math.hypot(...x), X = x.map(v => v / n), Y = [e[1] * X[2] - e[2] * X[1], e[2] * X[0] - e[0] * X[2], e[0] * X[1] - e[1] * X[0]];
       return shares.map(f => { const c = A.map((v, k) => v + e[k] * l * f), far = new Float32Array(24); for (let k = S[1][0]; k < S[1][1]; k++) { const a = sub(skin(ix[k]), c), b = sub(skin(ix[(k - S[1][0]) % 3 === 2 ? k - 2 : k + 1]), c), s = dot(a, e), t = dot(b, e); if (s < 0 === t < 0) continue; const m = a.map((v, j) => v + (b[j] - v) * s / (s - t)); if (Math.hypot(...m) < .12) for (let j = 0; j < 24; j++) far[j] = Math.max(far[j], dot(m, X) * Math.cos(j / 12 * Math.PI) + dot(m, Y) * Math.sin(j / 12 * Math.PI)); } const wide = far.map((v, j) => v + far[(j + 12) % 24]), w = wide.reduce((s, v) => s + v, 0) / 24, area = Math.PI * w * w / 4 * 1e4; flat.push(Math.min(...wide) / Math.max(...wide)); return area; }); // as thick as a round arm of the same width, on average over all sides
     };
-    for (const [id, at] of [['hand-tall', 1], ['hang-two', 2.2]]) { let done = false; play(items(new RegExp(`^${id}$`))[0], t => { if (done || t.t < at) return; done = true; for (const i of [0, 1]) { const flat = [], [root, high, mid, low] = areas(t.p, i, [.15, .3, .5, .8], flat), all = [root, high, mid, low].map(v => v.toFixed(0)).join(', '); assert.ok(high > mid && root > mid * .85 && root > low, `${id}: ${all}`); assert.ok(high < mid * 1.35, `${id}: ${all}`); assert.ok(flat[0] > .72 && flat[1] > .72, `${id}: its narrow side is ${flat.map(v => v.toFixed(2)).join(', ')} of the broad one`); } }); assert.ok(done, id); }
+    for (const [id, at] of [['hand-tall', 1], ['hang-two', 2.2]]) { let done = false; play(items(new RegExp(`^${id}$`))[0], t => { if (done || t.t < at) return; done = true; for (const i of [0, 1]) { const flat = [], [root, high, mid, low] = areas(t.p, i, [.15, .3, .5, .8], flat), all = [root, high, mid, low].map(v => v.toFixed(0)).join(', '); assert.ok(high > mid && root > mid * .85 && root > low, `${id}: ${all}`); assert.ok(high < mid * 1.35, `${id}: ${all}`); assert.ok(flat[0] > .72 && flat[1] > .72, `${id}: its narrow side is ${flat.map(v => v.toFixed(2)).join(', ')} of the broad one`); } }, { still: true }); assert.ok(done, id); }
   });
 });
