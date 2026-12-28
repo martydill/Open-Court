@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { $, query } from '../dom.js';
 import { clamp, mix } from '../math.js';
 import { TEAMS } from '../game/league.js';
+import { effort } from '../animation/effort.js';
 import { Face } from '../animation/face.js';
 import { gamepad } from '../app/bindings.js';
 import { loadFont } from '../ui.js';
@@ -36,7 +37,7 @@ export class Viewer {
   film(take, q) {
     const { app } = this, { ball, squad } = app, { G, p } = take; q.cl.on = false; ball.spin = null; p.face = new Face(p, q.mood); const spots = [];
     this.reel = record(take, t => {
-      p.face.update(G, STEP); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); q.cloth.step(q.cl, q.bm, STEP, q.x0 + 16); ball.follow(G.ball); const { position: b, quaternion: u } = ball, hips = p.rig.bone('Pelvis', [0, 0, 0]);
+      p.face.update(G, STEP); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); effort(p.rig, q.brawn, q.bm, q.x0); q.cloth.step(q.cl, q.bm, STEP, q.x0 + 16); ball.follow(G.ball); const { position: b, quaternion: u } = ball, hips = p.rig.bone('Pelvis', [0, 0, 0]);
       return { bm: q.bm.slice(), P: p.rig.P.slice(), ball: [b.x, b.y, b.z], turn: u.toArray(), seen: t.seen, tilt: G.hoops.rim.map(r => r.a), ago: G.hoops.through.map(s => G.t - s), note: t.note, hips };
     });
     const stand = p.rig.lift(p.rig.L.stand) * p.s; for (const f of this.reel) spots.push([f.hips[0], AIM * p.s + Math.max(0, f.hips[1] - stand) * RISE, f.hips[2]]); this.path = smooth(spots, EASE); G.p.forEach(o => { o.off = o !== p; }); squad.seen.G = null; app.G = G; this.take = take;

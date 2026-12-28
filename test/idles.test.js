@@ -17,6 +17,23 @@ function sound(p, tag) {
   });
 }
 
+describe('nothing at all', () => {
+  const stand = (pl, base) => { const [G, p] = still(pl); G.idle(DT); p.A.base = base; p.A.baseT = 1e9; p.A.next = 1e9; return [G, p]; };
+  test('his arms hang beside him, no further out than his hips call for and not in them, with the backs of his hands turned forward', () => {
+    for (const [who, pl] of Object.entries(BODIES)) for (const base of ['idle', 'idle2', 'idle2~']) {
+      const [G, p] = stand(pl, base), r = p.rig, S = p.s; go(G, 3); SIDES.forEach((q, i) => {
+        const g = i ? -1 : 1, U = bone(p, `${q} UpperArm`), F = bone(p, `${q} Forearm`), H = bone(p, `${q} Hand`), mid = bone(p, 'Pelvis')[0], out = (H[0] - mid) * g / S, tag = `${who}, ${base}, ${q}`, o = r.L.C[`${q} Hand`] * 9, n = r.L.arm[i].pn, back = -(r.G[o + 6] * n[0] + r.G[o + 7] * n[1] + r.G[o + 8] * n[2]);
+        assert.ok(out > .20 && out < .32, `${tag}: his hand is ${out.toFixed(3)} m from the middle`); const bent = angle(sub(F, U), sub(H, F)); assert.ok(bent > 8 && bent < 30, `${tag}: elbow bent by ${bent.toFixed(0)}°`); assert.ok(back > .3, `${tag}: his palm faces his leg, ${back.toFixed(2)}`);
+      });
+    }
+  });
+  test('his fingers are half closed, and open again for the ball', () => { const [G, p] = stand(BODIES.tallest, 'idle'); go(G, 2); for (const h of p.rig.sh) assert.ok(h.rest > .95, `${h.rest}`); G.give(p, 'hold'); go(G, 1); for (const h of p.rig.sh) assert.ok(h.rest < .1, `${h.rest}`); });
+  test('he moves his weight from one leg to the other, with both feet where they are', () => {
+    const [G, p] = stand(BODIES.slimmest, 'idle'); go(G, 2); const feet = SIDES.map(q => bone(p, `${q} Foot`)), x = []; go(G, 12, () => { x.push(bone(p, 'Pelvis')[0]); SIDES.forEach((q, i) => assert.ok(len(sub(bone(p, `${q} Foot`), feet[i])) < .03, `${q} foot moved`)); });
+    const far = Math.max(...x) - Math.min(...x); assert.ok(far > .03 && far < .12, `${far}`);
+  });
+});
+
 describe('stances', () => {
   for (const n of Object.keys(STANDS)) test(`${n}: hands in place on every build, and no joint strained on the way`, () => {
     for (const [who, pl] of Object.entries(BODIES)) for (const side of [0, 1]) {

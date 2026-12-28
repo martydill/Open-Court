@@ -64,6 +64,17 @@ export function graft(j, lib) {
 }
 // straight from one key to the next
 function line(K, t) { let k = 1; while (k < K.length - 1 && t > K[k][0]) k++; const [a, x] = K[k - 1], [b, y] = K[k]; return x + (y - x) * Math.max(0, Math.min(1, (t - a) / (b - a))); }
+/* The man who stood still for the clips held his arms away from him, as if he had something under them, with his palms flat against nothing. A man at ease lets them hang: closer in, the elbows a little less bent,
+   the backs of his hands turned forward. In degrees: in and fore, how far his whole arm and then his forearm come in, straight, how much of the bend goes, and turn, how far his palms turn back */
+const HANGING = { in: 3.5, fore: 2.5, straight: 3, turn: 28 }, STILL = ['idle', 'idle2'];
+export function ease(j, { clips, Q }) {
+  const { core, H } = j, N = core.length, bone = n => core.indexOf(n);
+  for (const name of STILL) for (let f = clips[name].o; f < clips[name].o + clips[name].n; f++) for (const [s, e] of [['L ', 1], ['R ', -1]]) {
+    const [U, F, W] = ['UpperArm', 'Forearm', 'Hand'].map(n => (f * N + bone(s + n)) * 4), q = i => [Q[i], Q[i + 1], Q[i + 2], Q[i + 3]], put = (i, v) => v.forEach((x, k) => { Q[i + k] = x; }), along = (n, m) => sub(H[s + m], H[s + n]);
+    const all = about([0, 0, 1], -e * HANGING.in * R), up = mul(all, q(U)), u = unit(spin(up, along('UpperArm', 'Forearm'))), mid = mul(all, q(F)), v = unit(spin(mid, along('Forearm', 'Hand'))), low = mul(about([0, 0, 1], -e * HANGING.fore * R), about(unit(cross(v, u)), HANGING.straight * R)), w = unit(spin(low, v)), turned = mul(about(w, e * HANGING.turn * R), low);
+    put(U, up); put(F, mul(about(w, e * HANGING.turn * .35 * R), mul(low, mid))); put(W, mul(turned, mul(all, q(W))));
+  }
+}
 // j: the file the clips come from. Q, R: all rotations and all places of the hips. ball: where the ball is in each clip
 export function redraw(j, { clips, Q, R: root, ball }) {
   const { core, H } = j, N = core.length, C = Object.fromEntries(core.map((n, i) => [n, i])), order = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'R Clavicle', 'R UpperArm', 'R Forearm', 'R Hand'], hang = clips.idle.o;
