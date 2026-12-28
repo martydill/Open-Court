@@ -22,7 +22,7 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
   const brow = mean(v => P[v * 3 + 2] > .10 && Math.abs(P[v * 3]) < .03 && P[v * 3 + 1] > 1.90 && P[v * 3 + 1] < 1.925), skin = Math.max(.02, lum(brow));
   // how bright the painted hair is next to the skin; fair hair can't be told from skin by brightness alone
   const hue = mean(v => P[v * 3 + 1] > 1.965), crown = lum(hue), fair = sm(.35, .60, crown / skin);
-  const { sides, off } = shaven(used.map(v => ({ at: [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], c: paint(v) })), brow, crown, cut || {});
+  const { sides, off, band } = shaven(used.map(v => ({ at: [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], c: paint(v) })), brow, crown, cut || {});
   // how surely each point is scalp, going by its place on the head and by the paint (softened, as the shader does)
   const L = 48; c.width = c.height = L; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, L, L); const soft = g.getImageData(0, 0, L, L).data, ink = v => { const i = (clamp(Math.floor((1 - uv[v * 2 + 1]) * L), 0, L - 1) * L + clamp(Math.floor(uv[v * 2] * L), 0, L - 1)) * 4; return [LIGHT[soft[i]], LIGHT[soft[i + 1]], LIGHT[soft[i + 2]]]; }, gold = brow[2] / Math.max(.002, brow[1]), yellow = c => sm(.96, .87, c[2] / Math.max(.002, c[1]) / gold); // fair hair is yellower than skin
   const scalp = v => { const ax = Math.abs(P[v * 3]), y = P[v * 3 + 1], z = P[v * 3 + 2], line = 1.865 + sm(.045, .085, z) * (.055 + sm(.055, .03, ax) * .012) - sm(-.008, -.026, z) * .080 - sm(-.05, -.09, z) * .012, b = -.010 - .010 * fair, ear = ax > .062 && y < 1.884 ? Math.max(sm(b, b - .008, z), sm(.030, .036, z)) : 1; return sm(line - .030, line - .010, y) * ear; };
@@ -70,7 +70,7 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
   shade(fine);
   const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => { const a = new Float32Array(pts.length * k); pts.forEach((q, i) => { const v = f(q); if (k > 1) a.set(v, i * k); else a[i] = v; }); G.setAttribute(n, new THREE.BufferAttribute(a, k)); }; for (const q of pts) { q.at = bend(q.p); const tip = bend(q.p.map((x, k) => x + q.t[k])); q.t = tip.map((x, k) => x - q.at[k]); } put('position', q => q.at, 3); put('aHome', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(reuse(fine).concat(reuse(idx)));
   G.root = { pts, tris: idx }; G.look = look; // for the single hairs (strands.js)
-  G.fine = fine.length; G.skin = skin; G.brow = brow; G.gold = gold; G.sides = sides; G.off = off; G.fair = fair; G.paint = crown; G.crown = hue; G.coarse = idx.length;
+  G.fine = fine.length; G.skin = skin; G.brow = brow; G.gold = gold; G.sides = sides; G.off = off + band; G.fair = fair; G.paint = crown; G.crown = hue; G.coarse = idx.length;
   return G;
 }
 

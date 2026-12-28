@@ -41,3 +41,7 @@ test('what is put in place of them is skin, and never the colour of the hair', (
   for (const wide of [16, 24, 40]) { const { sides } = look((a, y) => a > 42 && a < 42 + wide && y > 1.812 ? 0 : .8); for (const c of sides) assert.ok(dim(c) > .5, `${wide}: ${sides.map(dim)}`); }
   assert.ok(look((a, y) => burn(a, y) && (y < 1.838 ? .6 : .9)).sides[3].every(v => v < .15), 'on the cheek it is as dark as the stubble there');
 });
+test('a thick band of hair down to the jaw is covered with the skin in front of it, or it shows as a stripe', () => {
+  const band = look((a, y) => y < 1.825 ? .4 : a > 43 && a < 66 ? 0 : a > 66 ? .95 : .7), near = (c, v, what) => assert.ok(Math.abs(dim(c) - v) < .02, `${what}: ${dim(c)}`);
+  assert.equal(band.band, 1); near(band.sides[0], .7, 'temple'); near(band.sides[1], .7, 'above it'); near(band.sides[3], .4, 'stubble'); assert.equal(look(() => .9).band, 0); assert.equal(look(jaw).band, 0);
+});

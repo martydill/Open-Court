@@ -35,12 +35,14 @@ const light = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
 // l: points of his head as { at, c }, the place and the colour there; brow: the colour of his forehead; crown: how light his hair is; cut: from barber()
 export function shaven(l, brow, crown, cut) {
   const skin = Math.max(.02, light(brow)), all = l.map(({ at, c }) => ({ a: Math.atan2(Math.abs(at[0]), at[2]) * 57.3, y: at[1], c, l: light(c) })).sort((a, b) => a.l - b.l), within = (from, to, low, high) => all.filter(p => p.a > from && p.a < to && p.y > low && p.y < high);
-  const bare = (from, to, low, high, or, least = .25, part = .5) => { const m = within(from, to, low, high).filter(p => p.l > crown + least * (skin - crown)); return m.length > 3 ? m[Math.floor(m.length * part)].c : or; };
+  const bare = (from, to, low, high, or, least = .25) => { const m = within(from, to, low, high).filter(p => p.l > crown + least * (skin - crown)); return m.length > 3 ? m[m.length >> 1].c : or; };
   const side = within(42, 64, 1.838, 1.878), some = side.length ? side[Math.floor(side.length * .6)].c : brow, cheek = bare(47, 82, 1.793, 1.838, some);
   // how light the darkest of it is, next to his cheek: 0 is hair, 1 is skin. Further round than 64 degrees are the ear and the hollows in it
   const darkest = (part, ...where) => { const m = within(...where); return m.length ? (m[Math.floor(m.length * part)].l - crown) / Math.max(.004, light(cheek) - crown) : 1; }, by = darkest(.10, 47, 64, 1.838, 1.862), below = darkest(.25, 47, 82, 1.793, 1.838);
   const off = (cut.bare ? sm(.92, .80, by) : cut.full ? 0 : sm(.45, .25, by)) * sm(.35, .42, below);
   // on a head with thick sideburns, most of what is there is hair. With a whole beard it fades into that
   const temple = cut.full || light(some) > crown + .5 * (skin - crown) ? some : bare(42, 64, 1.838, 1.878, brow.map(x => x * .8), .5);
-  return { sides: [temple, bare(42, 56, 1.872, 1.905, temple), bare(96, 130, 1.752, 1.785, temple), bare(47, 82, 1.793, 1.838, some, .25, .5 - .2 * sm(.15, 0, by))], off }; // under thick sideburns there is stubble all round
+  // band: whether they are so thick that no skin is left between the temple and the jaw. Then it has to look like the skin in front of it, or it shows as a stripe
+  const band = off * sm(.15, 0, by), front = (or, from, to, low, high) => { const c = band ? bare(from, to, low, high, or) : or; return or.map((x, i) => x + (c[i] - x) * band); };
+  return { sides: [front(temple, 32, 42, 1.838, 1.872), front(bare(42, 56, 1.872, 1.905, temple), 32, 42, 1.872, 1.905), bare(96, 130, 1.752, 1.785, temple), front(bare(47, 82, 1.793, 1.838, some), 36, 48, 1.798, 1.822)], off, band };
 }
