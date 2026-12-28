@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { ROUND, agree, around, beneath, evenArmholes, fillGaps, freeArmholes, fromSRGB, holdArmpits, joined, match, meet, nearest, neckline, openShade, openings, ringed, settle, shown, steadyNeck, tuck } from '../src/characters/fit.js';
+import { carve, shape } from '../src/characters/neck.js';
 import { fitWaist } from '../src/characters/waist.js';
 import { BAND, hull, ring, slope } from '../src/characters/headband.js';
 import { Flesh, SHAPES } from '../src/characters/flesh.js';
@@ -55,6 +56,20 @@ describe('the uniform', () => {
 });
 
 describe('the neck', () => {
+  // how wide the head's own part of it is at a height, between the sides
+  const wide = (P, m, y) => { let w = 0; for (let i = m.S[HEAD][0]; i < m.S[HEAD][1]; i += 3) for (let q = 0; q < 3; q++) { const a = at(P, m.ix[i + q]), b = at(P, m.ix[i + (q + 1) % 3]); if ((a[1] - y) * (b[1] - y) < 0) w = Math.max(w, Math.abs(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]))); } return w * 2000; };
+  test('is slimmer than the jaw, and only the neck is changed', () => {
+    const m = mesh(), was = m.P.slice(), N = m.N.slice(); carve(m.P, m.N); for (const y of [1.74, 1.75, 1.76]) { const a = wide(m.P, m, y), b = wide(was, m, y); assert.ok(b > 126 && a > 108 && a < 123 && a < b * .94, `${b} to ${a} at ${y}`); } // jaws are 127 on average
+    let n = 0; for (let v = 0; v < was.length / 3; v++) { const [x, y, z] = at(was, v), d = Math.hypot(...at(m.P, v).map((q, k) => q - was[v * 3 + k])); assert.ok(d < .016, `${d}`); if (y < 1.58 || y > 1.805 || Math.abs(x) > .125 || z > .105) { assert.equal(d, 0); assert.deepEqual(at(m.N, v), at(N, v)); } else if (d > .001) n++; } assert.ok(n > 200);
+    assert.deepEqual(shape([.05, 1.90, .05]), [.05, 1.90, .05]);
+  });
+  test('no edge opens and no skin turns inside out where it is slimmed', () => {
+    const m = mesh(), was = m.P.slice(), key = (P, v) => at(P, v).map(x => Math.round(x * 2e4)).join(), same = new Map(); for (const g of [HEAD, SKIN]) for (const v of of(m, g)) { const k = key(was, v); if (!same.has(k)) same.set(k, []); same.get(k).push(v); } carve(m.P, m.N);
+    for (const l of same.values()) for (const v of l) for (let k = 0; k < 3; k++) assert.ok(Math.abs(m.P[v * 3 + k] - m.P[l[0] * 3 + k]) < 2e-4);
+    const face = (P, t) => { const [a, b, c] = t.map(v => at(P, v)), e = b.map((x, k) => x - a[k]), f = c.map((x, k) => x - a[k]); return [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; };
+    for (let i = m.S[HEAD][0]; i < m.S[SKIN][1]; i += 3) { const t = [...m.ix.subarray(i, i + 3)], a = face(was, t), b = face(m.P, t); if (Math.hypot(...a) > 1e-7) assert.ok(a.reduce((s, x, k) => s + x * b[k], 0) > 0, `${at(was, t[0])}`); }
+    for (const v of [...of(m, HEAD), ...of(m, SKIN)]) assert.ok(Math.abs(Math.hypot(...at(m.N, v)) - 127) < 4);
+  });
   test('the gaps on either side are closed, and nothing else is', () => {
     const m = mesh(), t = fillGaps(m.P, m.N, m.ix, m.S[HEAD]); assert.equal(t.length, 24); assert.equal(t.filter(v => m.P[v * 3] > 0).length, 12); assert.ok(t.every(v => m.P[v * 3 + 1] > 1.68 && m.P[v * 3 + 1] < 1.73));
     for (let i = 0; i < t.length; i += 3) { const [a, b, c] = t.slice(i, i + 3).map(v => at(m.P, v)), e = b.map((x, k) => x - a[k]), f = c.map((x, k) => x - a[k]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; assert.ok(n.reduce((s, x, k) => s + x * m.N[t[i] * 3 + k], 0) > 0, 'faces outwards'); }

@@ -6,7 +6,7 @@ export const free = (y, z) => { const low = 1.730 + .045 * sm(.075, .020, z); re
 export const EYE = [.0326, 1.8716, .0970]; // the middle of his left eye
 // Shapes of face: how usual, and how far each measure is from the average, in the units below: above the eyes, below them, across the skull, the cheekbones and the jaw, and from front to back
 export const SHAPES = { oval: [2.4, 0, .1, 0, 0, -.2, 0], long: [1.5, .9, 1.2, -.7, -.9, -.6, .5], round: [1.5, -.7, -1.1, .5, 1.0, .5, -.4], square: [1.7, -.2, .1, .3, .3, 1.5, 0], heart: [1.1, .4, 0, .8, .5, -1.0, -.1], diamond: [1.1, .3, .3, -.8, 1.1, -.7, .2] };
-const UNIT = { up: .046, low: .046, cran: .024, cheek: .028, jaw: .030, deep: .030 }, ALL = Object.values(SHAPES).reduce((s, l) => s + l[0], 0); // each as a share of the measure
+const UNIT = { up: .048, low: .048, cran: .024, cheek: .028, jaw: .030, deep: .030 }, ALL = Object.values(SHAPES).reduce((s, l) => s + l[0], 0); // each as a share of the measure
 // The scans are all of broad heads with features of the usual size, which makes a face look small and lost in the middle of a box. So everybody's is brought in: only what lies outside the eyes and the mouth (from CORE metres out), as a share of how far out it is. The other two are shares of the measure, like UNIT.
 const CORE = .028, SLIM = { cran: .10, cheek: .12, jaw: .17 }, LESS = { up: .045, deep: .035 }, ALL_IN = .03, // ALL_IN: the same share off the whole width, features and all, so that the sides stay round
   past = m => m > CORE ? (m - CORE) ** 2 / (m - CORE + .012) : 0;

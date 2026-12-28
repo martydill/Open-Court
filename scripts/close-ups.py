@@ -26,6 +26,7 @@ SOURCE = {
     'm06': P + 'Military_Male_06/sm021', 'm02': P + 'Military_Male_02/sm024', 'm05': P + 'Military_Male_05/sm022', 'm03': P + 'Military_Male_03/sm004', 'p03': P + 'Pilot_Male_03/m167',
     'a01': A + '01/m002', 'a02': A + '02/m003', 'a09': A + '09/m017', 'a13': A + '13/m010', 'a20': A + '20/m027', 'b04': P + 'Business_Male_04/m015',
     'd01': P + 'Medical_Male_01/m152', 'p08': P + 'Police_Male_03/m172', 's04': P + 'Sports_Male_02/m301',
+    'b07': P + 'Business_Male_07/m018', 'a14': A + '14/m012', 'a03': A + '03/m004', 'a05': A + '05/m009',
 }
 
 

@@ -11,6 +11,7 @@ import { lin, lum } from '../game/league.js';
 import { ClothRig, EXTRA } from '../animation/cloth.js';
 import { eyeballs, lashRoots, buildLashes } from './lashes.js';
 import { Flesh } from './flesh.js';
+import { carve } from './neck.js';
 import { evenArmholes, freeArmholes, holdArmpits, fillGaps, knit, steadyNeck, settle, openShade, neckline, match, ROUND, around, ringed, tuck, agree, joined, beneath, meet, fromSRGB } from './fit.js';
 import { ring } from './headband.js';
 import { coarsen } from './coarse.js';
@@ -95,6 +96,7 @@ export function playerMaker(scene, pack, tx, U0, zc, press, phone) {
   const HEAD = new THREE.Sphere(V(0, 1.88, 0), .5); // room for anybody's head and hair, where they are on the model at rest
   const G = pack.geo, M = G.meta, D = {}; for (const k in G.data) { D[k] = unpack(G.data[k], G.shape[k]); G.data[k] = null; } const dq = n => { const a = D[n], [o, s] = M[n], r = new Float32Array(a.length); for (let i = 0; i < a.length; i++) r[i] = o + a[i] / 65535 * s; return r; };
   const PO = dq('pos'), torn = knit(PO, D.nor, D.idx, [0, M.groups[0]]), gaps = fillGaps(PO, D.nor, D.idx, [0, M.groups[0]], 1.6, 1.93), whole = new D.idx.constructor(D.idx.length + gaps.length); whole.set(D.idx.subarray(0, M.groups[0])); whole.set(gaps, M.groups[0]); whole.set(D.idx.subarray(M.groups[0]), M.groups[0] + gaps.length); D.idx = whole; const groups = M.groups.map((n, i) => i ? n : n + gaps.length);
+  carve(PO, D.nor);
   const geo = new THREE.BufferGeometry(), at = (n, a, k, nm) => geo.setAttribute(n, new THREE.BufferAttribute(a, k, nm)); at('position', PO, 3); at('normal', D.nor, 3, true); at('uv', dq('uv'), 2); at('skinIndex', D.si, 4); at('skinWeight', D.sw, 4, true); at('aAO', D.ao, 1, true); at('aEdge', D.edge, 1, true); geo.setIndex(new THREE.BufferAttribute(D.idx, 1)); let g0 = 0; groups.forEach((n, i) => { geo.addGroup(g0, n, i); g0 += n; });
   const gS = [], ix = geo.index.array; groups.reduce((o, n, i) => { gS[i] = [o, o + n]; return o + n; }, 0);
   const halves = ringed(PO, ix, gS[0]), joins = joined(PO, ix, gS[0], gS[1]), edge = tuck(PO, D.nor, ix, gS[0][1]); beneath(PO, ix, gS[0], joins); steadyNeck(PO, D.si, D.sw, ix, [gS[0], gS[1]]); settle(PO, D.nor, D.si, D.sw, ix, [gS[0], gS[1]], gS[5], D.edge); evenArmholes(PO, D.nor, D.si, D.sw, ix, gS[5]); freeArmholes(PO, D.si, D.sw, ix, gS[5], pack.bones); holdArmpits(PO, D.si, D.sw, ix, gS[1], gS[5], pack.bones); fitWaist(PO, D.si, D.sw, ix, gS[5], gS[6]); const pair = new Shorts(PO, ix, gS[6], pack.H), flesh = new Flesh(PO, D.si, D.sw, ix, gS, pack.bones, pack.H); const under = covered(PO, D.edge, ix, gS); D.ao.set(openShade(PO, D.ao, ix, gS[1], under)); at('aUn', inNeck(PO, ix, gS[1], gS[0][1], edge, under), 1); at('aJoin', neckline(PO, ix, gS[1], edge), 1, true); const neck = necks(PO, geo.attributes.uv.array, ix, gS, edge, tx);
