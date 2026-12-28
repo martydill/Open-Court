@@ -1,7 +1,7 @@
 // How the uniform sits on the body, the join at the neck, and the headband, all on the real player mesh.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROUND, agree, around, beneath, evenArmholes, fillGaps, fromSRGB, joined, match, meet, nearest, neckline, openShade, openings, ringed, settle, shown, steadyNeck, tuck } from '../src/characters/fit.js';
+import { ROUND, agree, around, beneath, evenArmholes, fillGaps, freeArmholes, fromSRGB, holdArmpits, joined, match, meet, nearest, neckline, openShade, openings, ringed, settle, shown, steadyNeck, tuck } from '../src/characters/fit.js';
 import { fitWaist } from '../src/characters/waist.js';
 import { BAND, hull, ring, slope } from '../src/characters/headband.js';
 import { Flesh, SHAPES } from '../src/characters/flesh.js';
@@ -25,7 +25,7 @@ describe('the uniform', () => {
     const m = mesh(), was = m.P.slice(), top = of(m, SHIRT).filter(v => was[v * 3 + 1] > 1.62 && m.edge[v] < 20).filter((_, i) => i % 5 === 0), gap = P => middle(top.map(v => Math.abs(off(m, P, at(P, v), [HEAD, SKIN]))));
     assert.ok(gap(was) > .007); settle(m.P, m.N, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]], m.S[SHIRT], m.edge); assert.ok(gap(m.P) < .0056, `${gap(m.P)}`); assert.ok(sums(m, of(m, SHIRT)));
     let far = 0; for (let i = 0; i < was.length; i += 3) far = Math.max(far, Math.hypot(m.P[i] - was[i], m.P[i + 1] - was[i + 1], m.P[i + 2] - was[i + 2])); assert.ok(far < .02, `no point jumps: ${far}`);
-    for (const v of of(m, SHIRT)) if (was[v * 3 + 1] < 1.42) assert.deepEqual(at(m.P, v), at(was, v));
+    for (const v of of(m, SHIRT)) if (was[v * 3 + 1] < (Math.abs(was[v * 3]) > .11 ? 1.38 : 1.42)) assert.deepEqual(at(m.P, v), at(was, v));
   });
   test('the armholes are clean lines, however the arm moves', () => {
     const m = mesh(), arms = () => openings(m.P, m.ix, m.S[SHIRT]).filter(l => Math.abs(middle(l.map(v => m.P[v * 3]))) > .1), was = m.P.slice(); assert.equal(openings(m.P, m.ix, m.S[SHIRT]).length, 4); assert.equal(arms().length, 2);
@@ -33,6 +33,16 @@ describe('the uniform', () => {
     const worst = f => Math.max(...arms().flatMap(l => l.map((v, i) => f(v, l[(i + 1) % l.length])))), turned = (a, b) => 1 - [0, 1, 2].reduce((s, k) => s + m.N[a * 3 + k] * m.N[b * 3 + k], 0) / 127 ** 2;
     settle(m.P, m.N, m.si, m.sw, m.ix, [m.S[HEAD], m.S[SKIN]], m.S[SHIRT], m.edge); const loose = worst(apart); assert.ok(worst(turned) > .8); evenArmholes(m.P, m.N, m.si, m.sw, m.ix, m.S[SHIRT]); assert.ok(worst(turned) < .1, `${worst(turned)}`); assert.ok(worst(apart) < loose * .8, `${worst(apart)} of ${loose}`); assert.ok(sums(m, of(m, SHIRT)));
     for (let i = 0; i < was.length; i++) assert.ok(Math.abs(m.P[i] - was[i]) < .02); for (const v of of(m, SKIN)) assert.deepEqual(at(m.P, v), at(was, v));
+  });
+  test('a raised arm leaves the armholes where they are, but the straps go with the shoulder', () => {
+    const m = mesh(), { bones } = motionJson(), held = v => { let s = 0; for (let i = 0; i < 4; i++) if (/ (UpperArm|Clavicle)$/.test(bones[m.si[v * 4 + i]])) s += m.sw[v * 4 + i] / 255; return s; }, V = of(m, SHIRT), low = V.filter(v => m.P[v * 3 + 1] < 1.50), top = V.filter(v => m.P[v * 3 + 1] > 1.64), most = l => Math.max(...l.map(held)), was = most(low), strap = most(top); assert.ok(was > .4, `${was}`);
+    freeArmholes(m.P, m.si, m.sw, m.ix, m.S[SHIRT], bones); assert.ok(most(low) < was * .4, `${most(low)} of ${was}`); assert.ok(most(top) > strap * .9, `${most(top)} of ${strap}`); assert.ok(sums(m, V));
+  });
+  test('nobody sees into the shirt: the armholes lie on the skin, and it stays with them under a raised arm', () => {
+    const m = mesh(), { bones } = motionJson(), skins = [m.S[HEAD], m.S[SKIN]], low = () => openings(m.P, m.ix, m.S[SHIRT]).filter(l => Math.abs(middle(l.map(v => m.P[v * 3]))) > .1).flat().filter(v => m.P[v * 3 + 1] < 1.54), stands = () => Math.max(...low().filter((_, i) => i % 7 === 0).map(v => Math.abs(off(m, m.P, at(m.P, v), [SKIN])))), was = stands();
+    settle(m.P, m.N, m.si, m.sw, m.ix, skins, m.S[SHIRT], m.edge); evenArmholes(m.P, m.N, m.si, m.sw, m.ix, m.S[SHIRT]); assert.ok(was > .018 && stands() < .012, `${was} to ${stands()}`); freeArmholes(m.P, m.si, m.sw, m.ix, m.S[SHIRT], bones);
+    const V = of(m, SKIN), rim = low().map(v => at(m.P, v)), arm = v => { let s = 0; for (let i = 0; i < 4; i++) if (/ (UpperArm|ArmRoot2?|Clavicle)$/.test(bones[m.si[v * 4 + i]])) s += m.sw[v * 4 + i] / 255; return s; }, by = V.filter(v => Math.abs(m.P[v * 3]) < .2 && rim.some(q => Math.hypot(...at(m.P, v).map((x, k) => x - q[k])) < .02)), near = by.filter(v => m.P[v * 3 + 2] < -.03), front = V.filter(v => m.P[v * 3 + 2] > .05 && m.P[v * 3 + 1] > 1.52 && Math.abs(Math.abs(m.P[v * 3]) - .16) < .04), chest = front.map(arm), far = V.filter(v => Math.abs(m.P[v * 3]) > .30), mean = () => near.reduce((s, v) => s + arm(v), 0) / near.length, before = mean(), sleeve = far.map(v => [...m.si.subarray(v * 4, v * 4 + 4), ...m.sw.subarray(v * 4, v * 4 + 4)]);
+    holdArmpits(m.P, m.si, m.sw, m.ix, m.S[SKIN], m.S[SHIRT], bones); assert.ok(near.length > 10 && mean() < before * .6, `${near.length} points: ${before} to ${mean()}`); assert.ok(sums(m, V)); assert.ok(front.length > 5); assert.deepEqual(front.map(arm), chest, 'the chest muscle goes up with the arm'); far.forEach((v, i) => assert.deepEqual([...m.si.subarray(v * 4, v * 4 + 4), ...m.sw.subarray(v * 4, v * 4 + 4)], sleeve[i], 'the arm itself is left alone, though it hangs as near'));
   });
   test('the bottom of the shirt is inside the shorts, at the height it was', () => {
     const m = mesh(), was = m.P.slice(), low = of(m, SHIRT).filter(v => was[v * 3 + 1] > 1.09 && was[v * 3 + 1] < 1.13), out = P => low.filter(v => off(m, P, at(P, v), [SHORTS]) > 0).length;

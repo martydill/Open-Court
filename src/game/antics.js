@@ -53,7 +53,7 @@ export class Antics {
       else if (h.at === 'other') { const o = i ? 'L ' : 'R ', from = rig.bone(o + 'Forearm', [0, 0, 0]), to = rig.bone(o + 'Hand', [0, 0, 0]), t = dv(0, u * S, w * S); at = moved(from.map((y, j) => mix(y, to[j], l) + t[j])); }
       else at = moved(on()[h.at](g * l, u, w));
       const r = h.ring ? rig.L.ring[i] : h.tip ? [h.tip, 0, h.shape === 'point' ? rig.L.tip[i][2] : 0] : null; if (r) { const side = cross(v, m); at = at.map((y, j) => y - (v[j] * r[0] + m[j] * r[1] + side[j] * r[2]) * S); } // the forefinger is not in the middle of his hand
-      const k = within(q, h.late) * (D.run && h === D.off ? 1 - sm(1.5, 3.5, f.sp) : 1); /* that arm swings as he runs */ H[i] = { p: at, f: v, n: m, w: k, pole: h.pole, rate: 30, tip: h.shape === 'point' ? k : 0, shape: h.shape }; F[i] = h.shape === 'open' ? .8 * k : 0;
+      const k = within(q, h.late) * (D.run && h === D.off ? 1 - sm(1.5, 3.5, f.sp) : 1); /* that arm swings as he runs */ H[i] = { p: at, f: v, n: m, w: k, pole: h.pole, rate: 30, tip: h.shape === 'point' ? k : 0, shape: h.shape, up: h.at === 'arm' ? 1 : 0 }; F[i] = h.shape === 'open' ? .8 * k : 0;
     }
   }
   // --------------------------------------------------------------- on the rim
