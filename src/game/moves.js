@@ -1,10 +1,30 @@
 // Moves off the dribble, and whether the defender bites.
 import { hyp } from '../math.js';
+import { CT } from './court.js';
 import { MOVES, askedMove, chooseMove } from '../animation/moves.js';
+// Which hand he dribbles with: the one on the side he is going to. ASIDE: how much of his way has to be to one side of the line to the hoop, from 0 to 1. WING: how far
+// from the middle, in metres, the side of the floor decides when he goes straight at it. PACE: the least speed, in m/s. NEAR: closer to the hoop he is about to finish.
+// WAIT: seconds before he changes over, and how much longer a man with no handle at all takes. KEEP: seconds he leaves the ball where a move has put it
+const ASIDE = .35, WING = 1.5, PACE = 1, NEAR = 2.6, WAIT = [.05, .25], KEEP = .6;
 export class Moves {
   constructor(G) { this.G = G; }
   cross(p, ask) { const G = this.G; if (p.act || p.cr || p.sp || p.bk || p.hs || p.used || G.ball.own !== p) return; if (G.ball.st === 'hold') { G.ball.st = 'drib'; } const me = G.mine(p), i = me ? G.controls.stick : p.want || { x: 0, z: 0 }, m = hyp(i.x, i.z), left = m > .3 ? (Math.cos(p.yaw) * i.x - Math.sin(p.yaw) * i.z) / m : 0, c = { near: G.acting.nearest(p)[0], speed: hyp(p.vx, p.vz), han: p.a.han, sprint: me && G.controls.stick.sprint, toward: left * p.sd, still: m > .3 ? 0 : 1 }, k = ask || (me ? askedMove('change', c) : chooseMove('change', c, () => G.rnd())), M = MOVES[k]; const to = M.same ? p.sd : -p.sd; p.cr = { t: 0, d: M.d, a: p.sd, b: to, k }; p.side = to; G.fatigue.spend(p, M.cost); const lx = Math.cos(p.yaw) * to, lz = -Math.sin(p.yaw) * to; const ux = m > .3 ? i.x / m : lx, uz = m > .3 ? i.z / m : lz; p.cr.go = [ux, uz]; if (!M.late) this.go(p);
   }
+  // The side the ball belongs on for a man who goes along x, z: 1 his left as he looks at the hoop, -1 his right, 0 if it makes no difference. Only in the front court
+  sideFor(p, x, z) {
+    const G = this.G, h = G.hoop(p.team), d = G.dh(p), m = hyp(x, z); if (m < .01 || d < NEAR || G.out(p) > CT.HZ) return 0; const ux = -p.x / d, uz = (h - p.z) / d, left = (x * uz - z * ux) / m; if (Math.abs(left) > ASIDE) return Math.sign(left);
+    return x * ux + z * uz > 0 && Math.abs(p.x) > WING ? Math.sign(p.x) * G.dir(p.team) : 0;
+  }
+  // Right-handed or not, he takes the ball in his left to go left. From a stand he puts it down with that hand, and on the run he changes over, but not into a defender. w: where he wants to go. No dice
+  carry(p, w, dt) {
+    const G = this.G, b = G.ball; if (b.own !== p || b.st !== 'drib' || G.phase !== 'live') { p.over = null; return; } const first = p.over == null; if (first) p.over = 0;
+    if (p.act || p.sp || p.bk || p.hs || p.post || p.used) return; if (p.cr) { p.over = -KEEP; return; } if (p.over < 0) { p.over = Math.min(0, p.over + dt); return; }
+    const to = hyp(w.x, w.z) > .3 ? this.sideFor(p, w.x, w.z) : 0; if (first) { if (to) p.sd = p.side = to; return; }
+    if (!to || to === p.sd || hyp(p.vx, p.vz) < PACE || this.sideFor(p, p.vx, p.vz) !== to || this.blocked(p, to)) { p.over = 0; return; }
+    if ((p.over += dt) < WAIT[0] + WAIT[1] * Math.max(0, 1 - p.a.han / 100)) return; const k = G.acting.nearest(p)[0] < 2.6 ? 'cross' : 'switch'; p.cr = { t: 0, d: MOVES[k].d, a: p.sd, b: to, k }; p.side = to;
+  }
+  // is there a defender right where the ball would go?
+  blocked(p, to) { const G = this.G, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return G.p.some(e => { if (e.team === p.team || e.off) return false; const x = e.x - p.x, z = e.z - p.z; return hyp(x, z) < 1.5 && (c * x - s * z) * to > .35; }); }
   // off he goes, out of a change of hands, and whoever fell for it is left behind
   go(p) {
     const G = this.G, M = MOVES[p.cr.k], ct = G.fatigue.tired(p), i = G.controls.stick, m = G.mine(p) ? hyp(i.x, i.z) : 0, [x, z] = m > .3 ? [i.x / m, i.z / m] : p.cr.go; p.cr.go = null; if (G.ball.own !== p || p.act) return; // he lost it, or thought better of it
