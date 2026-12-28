@@ -37,6 +37,7 @@ describe('the count', () => {
     const [G] = held({ user: true }), e = put(G.p[9], 0, HOOP - 1.5); void e; const m = put(G.p[3], 1, HOOP - 2); run(G, 2.5); assert.equal(G.lane.warns(m), true); assert.equal(G.lane.warns(G.p[1]), false); G.ctrl = m; G.step(DT); assert.ok(m.lane < 1.1); assert.equal(G.lane.warns(m), false);
   });
   test('computer players step out in time', () => { for (const [i, x, o] of [[4, 1, 2], [4, 0, 1], [9, -.5, 1.5], [9, .3, 3.8]]) { const [G] = held(), q = put(G.p[i], x, HOOP - o); G.lane.forgets = () => 0; G.offense.offBall = G.defense.think = p => G.lane.leave(p) || stay(); run(G, 3.4); assert.equal(G.phase, 'live'); assert.equal(q.lane, 0, `${i} ${x} ${o}`); } });
+  test('a defender loses count no more often than the other side', () => { const [G] = held(), a = { iq: 77 }, f = team => G.lane.forgets({ team, a }); assert.equal(f(1 - G.poss), f(G.poss)); });
   test('unless they lose track of it, which clever ones seldom do', () => {
     const [G] = held(), c = put(G.p[4], 1, HOOP - 2); G.lane.forgets = () => 1; G.offense.offBall = p => G.lane.leave(p) || stay(); run(G, 3.2); assert.equal(G.phase, 'dead');
     const [H] = held(), f = iq => H.lane.forgets({ team: 1 - H.poss, a: { iq } }), man = f(75); assert.ok(f(90) < f(60)); assert.ok(f(99) > 0); H.coaching.call(1 - H.poss, { guard: 'zone' }); assert.ok(f(75) < man, 'in a zone they count'); void c;

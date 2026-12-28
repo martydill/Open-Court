@@ -51,7 +51,7 @@ describe('loading a match-up', () => {
 
 describe('the results', () => {
   test('name the winner, and list each club’s men by points, bench and all', () => {
-    const { app, G, M } = start(), sub = G.bench.pool[0][7]; G.score = [70, 81]; G.p[1].st.pts = 20; Object.assign(G.bench.line(sub), { pts: 25, fgm: 9, fga: 14 }); G.p[6].st.pts = 33; M.results(); assert.equal(app.mode, 'end'); assert.deepEqual(shown(), ['endp']); assert.equal(el('eT').textContent, `${G.T[1].nick} win`); assert.equal(el('eS').textContent, '70 to 81');
+    const { app, G, M } = start(), sub = G.bench.pool[0][7]; G.score = [70, 81]; G.p[1].st.pts = 20; Object.assign(G.bench.line(sub), { pts: 25, fgm: 9, fga: 14 }); G.p[6].st.pts = 33; M.results(); assert.equal(app.mode, 'end'); assert.deepEqual(shown(), ['endp']); assert.equal(el('eT').textContent, `${G.T[1].nick} win`); assert.equal(el('eS').textContent, '81 to 70');
     const [mine, theirs] = el('eB').innerHTML.split('</table>'), names = h => [...h.matchAll(/<\/i>([^<]*)<\/th><td>(\d+)/g)].map(m => [m[1], +m[2]]); assert.deepEqual(names(mine).slice(0, 2), [[sub.name, 25], [G.p[1].name, 20]]); assert.equal(names(mine).length, 6); assert.match(mine, /<td>9\/14<\/td>/); assert.deepEqual(names(theirs)[0], [G.p[6].name, 33]);
   });
   test('of a league game go to the office instead', () => { const { app, M, log } = start(); app.booked = {}; M.results(); assert.deepEqual(log, ['office']); assert.equal(app.mode, 'play'); });
