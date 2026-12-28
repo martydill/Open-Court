@@ -1,5 +1,6 @@
 // What a man's own skin is like, on top of the bumps of the head he shares with others: pores, lines, pits and scars. Always the same for the same man, whichever club he plays for. look.who: the name he had before the user gave him another.
 import { clamp } from '../math.js';
+import { HEADS } from '../game/league.js';
 const SCARS = [[.15, .60, 1.2, .034], [.21, .40, .5, .050], [.05, .165, .2, .036], [.09, .71, -.5, .044], [.15, .36, -.9, .036]]; // through an eyebrow, on a cheekbone, the chin, the forehead and the cheek: x, y, slant, length
 // Every amount is about 0 to 1 unless it says otherwise. The shader that presses them into the skin is SKIN_FRAG in shaders.js.
 export const dice = (p, z) => { for (const c of (p.look?.who || [p.first, p.name]).join(' ')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); r(); return r; };
@@ -35,16 +36,16 @@ export const shaves = p => GOATEE.has(p.look?.head) && dice(p, 83)() < .82 - .4 
 // whether his beard goes up to his ears
 export const whiskers = p => FULL.has(p.look?.head) || paint(p).beard[2] + paint(p).beard[3] > 0;
 export function paint(p, pale) {
-  const old = age(p), r = dice(p, 41), more = dice(p, 67), { head, hair } = p.look, some = (k, lo) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }, kinds = FULL.has(head) ? BEARDS.slice(0, 1) : ROUND_MOUTH.has(head) && !shaves(p) ? [BEARDS[0], BEARDS[1], BEARDS[2], BEARDS[5]] : BEARDS;
+  const fair = HEADS.light.includes(p.look.head) || HEADS.east.includes(p.look.head), /* on light skin a strap along the jaw looks like a line somebody drew round the face, and a thick moustache by itself like one he has stuck on */ old = age(p), r = dice(p, 41), more = dice(p, 67), { head, hair } = p.look, some = (k, lo) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }, kinds = FULL.has(head) ? BEARDS.slice(0, 1) : ROUND_MOUTH.has(head) && !shaves(p) ? [BEARDS[0], BEARDS[1], BEARDS[2], BEARDS[5]] : BEARDS;
   // young men shave more often, and fewer of them have a thick beard
-  const usual = k => k[0] * (k === BEARDS[0] ? 1.5 - .7 * old : k === BEARDS[2] ? .4 + 1.2 * old : 1); let n = r() * kinds.reduce((t, k) => t + usual(k), 0); const [, parts, lo = 0, hi = 0] = kinds.find(k => (n -= usual(k)) < 0) || kinds[0];
+  const usual = k => k[0] * (k === BEARDS[0] ? 1.5 - .7 * old : k === BEARDS[2] ? .4 + 1.2 * old : fair && k === BEARDS[5] ? .1 : fair && k === BEARDS[4] ? .3 : 1); let n = r() * kinds.reduce((t, k) => t + usual(k), 0); const [, parts, lo = 0, hi = 0] = kinds.find(k => (n -= usual(k)) < 0) || kinds[0];
   return {
     seed: r() * 90, beard: parts, thick: lo + (hi - lo) * r(), low: r(), // low: how far down the cheeks it stops
     color: !pale ? [.0085, .0062, .0048] : hair ? hair[2].map(v => v * .8) : [.030, .018, .011],
     brows: .70 + r() * .65, // 1 is as scanned, less is fainter
     arch: pale && hair ? [...hair[2].map(v => v * .62), 1] : [0, 0, 0, 0], // the colour of his eyebrows, and how much of it: a shade darker than his hair
     flush: pale ? r() * .8 : r() * .35, // red in the cheeks, nose and ears
-    freckles: some(pale ? .28 : .10, .3),
+    freckles: some(pale ? .28 : .10, .3) * (pale && hair ? clamp((hair[2][0] - .02) / .06, .15, 1) : 1),
     lips: more() * 2 - 1, // paler or darker than on the scan
     rings: more() ** 1.7 * (.25 + .75 * old), // darker skin under the eyes
     patchy: (.25 + more() * .75) * (.45 + .55 * old), // how unevenly the skin is coloured
