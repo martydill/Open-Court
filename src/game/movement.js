@@ -44,6 +44,7 @@ export class Movement {
   }
   accelerate(p, w, top, dt) {
     const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), halt = p.halts = hyp(tx, tz) < .3 /* he means to stop, which his feet have to know (posing.js) */, dec = tx * p.vx + tz * p.vz < 0 || halt, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
+    p.tox = tx; p.toz = tz; // for his feet too (footwork.js)
     if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x, z: p.z }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
   }
   turn(p, face, own, dt) {
