@@ -6,7 +6,7 @@ import { airY } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 import { endOf } from '../animation/jumpers.js';
 import { RIM_GRIP } from '../animation/anim.js';
-import { STANDS, into, juggling, places } from '../animation/idles.js';
+import { STANDS, WIND, into, juggling, places } from '../animation/idles.js';
 import { CT } from './court.js';
 const OVER = [.70, .55, .10]; // where the elbow points as he throws a dunk down: out and up, so that his forearm comes over the ring and not through it
 const GRIP = [.142, .085], BOTH = [0, 1], sign = i => i ? -1 : 1;
@@ -135,7 +135,7 @@ export class Hands {
   }
   // Something to do with the ball in his hands: it goes where acting.js has put it, and they go with it. f.H already has both of them holding it.
   playing(f) {
-    const { p, ag, H, F, GR, ball: b, dv, W } = f, A = p.A, a = ag.side, g = sign(a), k = A.play, t = A.playT, S = p.s, B = [b.x, b.y, b.z], was = [H[0], H[1]], put = (i, h, open = 1) => {
+    const { G } = this, { p, ag, H, F, GR, ball: b, dv, W } = f, A = p.A, a = ag.side, g = sign(a), k = A.play, t = A.playT, S = p.s, B = [b.x, b.y, b.z], was = [H[0], H[1]], put = (i, h, open = 1) => {
       const [f, n] = squared(h.f, h.n), at = h.p || (h.c || B).map((v, j) => v - n[j] * .142 - f[j] * .085), q = was[i] && !h.free ? was[i] : null, w = h.w ?? 1; if (h.free) { H[i] = { p: at, f, n, w: k * w, pole: h.pole, rate: 20 }; F[i] = open * k; return; }
       H[i] = { p: at.map((v, j) => q ? mix(q.p[j], v, k) : v), f: f.map((v, j) => q ? mix(q.f[j], v, k) : v), n: n.map((v, j) => q ? mix(q.n[j], v, k) : v), w: q ? mix(q.w, w, k) : w, on: h.on && k > .9 ? GRIP : null, c: h.on || h.tip ? B : null, pole: h.pole.map((v, j) => q ? mix(q.pole[j], v, k) : v), tip: (h.tip || 0) * k, rate: 24 }; F[i] = mix(1, open, k);
     };
@@ -143,10 +143,10 @@ export class Hands {
     else if (ag.n === 'palm') { const o = 1 - a, up = clamp((b.y / S - .90) / .23, 0, 1); put(a, { on: 1, f: dv(-g * .10, mix(-.62, .02, up), mix(.75, .98, up)), n: dv(-g * mix(.25, .12, up), -.90, mix(-.30, .10, up)), pole: [.55, -.35, -.75] }); put(o, { p: W(-g * .29, .92 * S, .06), f: dv(0, -.95, .25), n: dv(g * .95, 0, -.2), w: .02, pole: [.4, -.3, -.8] }, 0); GR[o] = .16 * k; }
     else if (ag.n === 'tuck') { const o = 1 - a, h = STANDS.hips.hand(places(p.rig, p), o); put(a, { on: 1, f: dv(-g * .15, -.70, .70), n: dv(-g * .9, .30, .05), pole: [.6, -.2, -.75] }); put(o, h, 0); GR[o] = h.fold * k; }
     else if (ag.n === 'finger') {
-      // the ball sits on his fingertip; now and then the other hand brushes its side to keep it going
+      // the ball sits on his fingertip; now and then the other hand brushes its side to keep it going. In between it hangs in the air in front of him, going with his chest, and draws back before it goes up
       const o = 1 - a, T = p.rig.L.tip[a], fd = dv(g * .02, .87, .49), n0 = dv(-g * .72, 0, -.69), d = n0.reduce((s, v, j) => s + v * fd[j], 0), l = Math.hypot(...fd), fu = fd.map(v => v / l), nn = n0.map((v, j) => v - fu[j] * d / l), m = Math.hypot(...nn), n = nn.map(v => v / m), x = [fu[1] * n[2] - fu[2] * n[1], fu[2] * n[0] - fu[0] * n[2], fu[0] * n[1] - fu[1] * n[0]];
       put(a, { p: B.map((v, j) => v - (j === 1 ? CT.B + .004 : 0) - (fu[j] * T[0] + n[j] * T[1] + x[j] * T[2]) * S), f: fu, n, tip: 1, pole: [.45, -.85, .10] }, 0);
-      const s = A.slap, y = Math.sin(Math.PI * s), side = dv(-g, 0, 0), wipe = dv(0, 0, mix(-.13, .15, s)), low = W(-g * .24, 1.10 * S, .27), hi = B.map((v, j) => v + side[j] * .165 + wipe[j] - (j === 1 ? .10 : 0)); put(o, { p: low.map((v, j) => mix(v, hi[j], y)), f: dv(g * mix(.35, .12, y), mix(.05, .85, y), mix(.94, .45, y)), n: dv(g * mix(.55, .97, y), mix(-.75, .1, y), 0), pole: [.55, -.60, -.35] }, .5);
+      const q = G.acting.since(p), s = A.slap, y = Math.sin(Math.PI * s), side = dv(-g, 0, 0), wipe = dv(0, 0, mix(-.13, .15, s)), back = sm(-WIND, -.12, q) * (1 - sm(-.05, .15, q)), low = places(p.rig, p).chest(-g * (.24 + .05 * back), 1.10 - .06 * back, .27 - .05 * back), hi = B.map((v, j) => v + side[j] * .165 + wipe[j] - (j === 1 ? .10 : 0)); put(o, { p: low.map((v, j) => mix(v, hi[j], y)), f: dv(g * mix(.35, .12, y), mix(.05, .85, y), mix(.94, .45, y)), n: dv(g * mix(.55, .97, y), mix(-.75, .1, y), 0), pole: [.55, -.60, -.35] }, .5);
     }
   }
   // bent over with his hands on his knees

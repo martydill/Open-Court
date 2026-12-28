@@ -34,7 +34,7 @@ describe('stances', () => {
       const [G, p] = still(pl), tag = `${n}, ${who}, ${side ? 'right' : 'left'} on top`; G.acting.strike(p, n, 0, side); go(G, 2.5); const [top, low] = side ? ['R', 'L'] : ['L', 'R'], g = side ? -1 : 1, S = p.s, at = b => bone(p, b);
       const palmOf = q => { const o = p.rig.L.C[`${q} Hand`] * 9, d = p.rig.L.arm[q === 'L' ? 0 : 1].hd; return at(`${q} Hand`).map((v, k) => v + (p.rig.G[o + k * 3] * d[0] + p.rig.G[o + k * 3 + 1] * d[1] + p.rig.G[o + k * 3 + 2] * d[2]) * .08 * S); }, palm = palmOf(top);
       const d = Math.min(line(palm, at(`${low} UpperArm`), at(`${low} Forearm`)), line(palm, at(`${low} Forearm`), at(`${low} Hand`))); assert.ok(d < .105 * S, `${tag}: the hand on top is ${(d * 100).toFixed(1)} cm from the bone of the other arm`);
-      assert.ok(at(`${top} Hand`)[0] * g < at(`${low} Hand`)[0] * g + .03, `${tag}: they do not cross`); assert.ok(at(`${top} Hand`)[1] > at(`${low} Hand`)[1] + .01 * S, `${tag}: the wrong one is on top`); const under = palmOf(low); assert.ok(under[2] < palm[2] + .02 * S && Math.min(line(under, at(`${top} UpperArm`), at(`${top} Forearm`)), line(under, at(`${top} Forearm`), at(`${top} Hand`))) < .11 * S, `${tag}: the lower hand is not tucked in`);
+      assert.ok(at(`${top} Hand`)[0] * g < at(`${low} Hand`)[0] * g + .03, `${tag}: they do not cross`); assert.ok(at(`${top} Hand`)[1] > at(`${low} Hand`)[1] + .01 * S, `${tag}: the wrong one is on top`); const under = palmOf(low), ahead = places(p.rig, p).turn(0, 0, 1); /* as his chest faces, for he may have turned it */ assert.ok(sub(under, palm).reduce((q, v, k) => q + v * ahead[k], 0) < .02 * S && Math.min(line(under, at(`${top} UpperArm`), at(`${top} Forearm`)), line(under, at(`${top} Forearm`), at(`${top} Hand`))) < .11 * S, `${tag}: the lower hand is not tucked in`);
       for (const q of SIDES) { const o = p.rig.L.C.Spine2 * 9, d = sub(at(`${q} Forearm`), at('Spine2')), [x, z] = [0, 2].map(k => (p.rig.G[o + k] * d[0] + p.rig.G[o + 3 + k] * d[1] + p.rig.G[o + 6 + k] * d[2]) / S), r = Math.hypot(x / p.rig.broad.chest, z / p.rig.broad.deep); assert.ok(r > .206, `${tag}: ${q} elbow is in his ribs, ${r.toFixed(3)} from the middle`); }
     }
   });
@@ -66,6 +66,17 @@ describe('with the ball', () => {
       }); assert.ok(b.upright); assert.ok(Math.abs(b.spin - spin) > 6); G.acting.strike(p, 'palm'); go(G, .1); assert.ok(!b.upright);
     }
   });
+  test('he slaps the ball on his finger with all of him, over feet that stay put, and is never quite still', () => {
+    const reach = l => Math.hypot(...[0, 1, 2].map(k => Math.max(...l.map(v => v[k])) - Math.min(...l.map(v => v[k]))));
+    for (const [who, pl] of Object.entries(BODIES)) for (const side of [0, 1]) {
+      const [G, p] = still(pl, true), tag = `${who}, ${side ? 'right' : 'left'}`, free = `${SIDES[1 - side]} Hand`, slaps = [], rest = [], chest = () => { const i = p.rig.L.C.Spine2 * 9, M = p.rig.G; return Math.atan2(M[i + 2], M[i + 8]) * DEG * (side ? -1 : 1); }; go(G, .5); G.acting.strike(p, 'finger', 0, side); p.A.g.len = 11; go(G, 1.2);
+      go(G, 7, () => { const q = G.acting.since(p), at = { q, turn: chest(), hand: bone(p, free), foot: SIDES.map(s => bone(p, `${s} Foot`)), hips: bone(p, 'Pelvis') }; if (q > -.3 && q < .5) { if (!slaps.length || q < slaps.at(-1).at(-1).q) slaps.push([]); slaps.at(-1).push(at); } else rest.push(at); });
+      const whole = slaps.filter(l => l[0].q < -.2 && l.at(-1).q > .4); assert.ok(whole.length >= 2, `${tag}: ${whole.length} slaps`);
+      for (const l of whole) { const back = l.reduce((a, b) => b.turn < a.turn ? b : a), round = l.reduce((a, b) => b.turn > a.turn ? b : a); assert.ok(round.turn - back.turn > 9, `${tag}: his chest turns only ${(round.turn - back.turn).toFixed(1)} degrees`); assert.ok(back.q < round.q, `${tag}: he turns to it before he winds up`); assert.ok(reach(l.map(v => v.hips)) > .02, `${tag}: his hips stay where they are`); }
+      for (let i = 0; i + 30 < rest.length; i += 30) if (rest[i + 29].q - rest[i].q > .3) assert.ok(reach(rest.slice(i, i + 30).map(v => v.hand)) > .002, `${tag}: the hand that waits is nailed to the air`);
+      for (const k of [0, 1]) assert.ok(reach([...slaps.flat(), ...rest].map(v => v.foot[k])) < .02, `${tag}: a foot slides`);
+    }
+  });
   test('tossed from hand to hand, it falls as a ball does', () => { const at = t => TRICKS.juggle.ball(t, 1), v = t => sub(at(t + 1e-4), at(t - 1e-4)).map(x => x / 2e-4); for (const t of [.36, BEAT, BEAT + .36, 2 * BEAT]) assert.ok(len(sub(v(t + 2e-4), v(t - 2e-4))) < .1, `a jolt at ${t}`); assert.ok(Math.abs((v(.2)[1] - v(.1)[1]) / .1 + 9.8) < .05); assert.ok(at(.3)[0] < 0 && at(BEAT + .3)[0] > 0); });
 });
 
@@ -75,6 +86,13 @@ describe('when', () => {
   });
   test('a trick ends with the ball', () => { const [G, p] = still(BODIES.tallest, true); G.acting.strike(p, 'juggle', 1, 0); go(G, 1); assert.equal(p.A.g.n, 'juggle'); G.give(G.p[5], 'hold'); go(G, .1); assert.equal(p.A.g, null); });
   test('broken off, he takes the ball back in both hands first', () => { const [G, p] = still(BODIES.tallest, true); G.acting.strike(p, 'finger', 0, 0); go(G, 2); G.acting.stop(p, true); assert.ok(p.A.g); go(G, EASE + .1); assert.equal(p.A.g, null); go(G, .5); for (const q of SIDES) assert.ok(len(sub(bone(p, `${q} Hand`), [G.ball.x, G.ball.y, G.ball.z])) < .19); });
+  test('nobody stands like a statue: hips and chest move in every stance and trick, over feet that stay put, and no two men keep time', () => {
+    const reach = l => Math.hypot(...[0, 1, 2].map(k => Math.max(...l.map(v => v[k])) - Math.min(...l.map(v => v[k]))));
+    for (const n of [...Object.keys(STANDS), ...Object.keys(TRICKS)]) {
+      const paths = [.15, .8].map(seed => { const [G, p] = still(BODIES.tallest, n in TRICKS), at = { Pelvis: [], Spine2: [], 'L Foot': [], 'R Foot': [] }, shift = []; p.A.seed = seed; go(G, .5); G.acting.strike(p, n, 0, 0); go(G, 1.2); go(G, 9, () => { for (const b in at) at[b].push(bone(p, b)); shift.push(p.rig.shf); }); for (const b of ['Pelvis', 'Spine2']) assert.ok(reach(at[b]) > .03, `${n}: ${b} moves only ${(reach(at[b]) * 100).toFixed(1)} cm`); for (const b of ['L Foot', 'R Foot']) assert.ok(reach(at[b]) < .03, `${n}: ${b} slides ${(reach(at[b]) * 100).toFixed(1)} cm`); return shift; });
+      if (['folded', 'behind', 'hips', 'tuck'].includes(n)) assert.ok(Math.max(...paths[0].map((v, i) => Math.abs(v - paths[1][i]))) > .02, `${n}: two men in step`);
+    }
+  });
   test('hands go to his hips even if he has never reached for a steal', () => { const [G, p] = still(BODIES.tallest); assert.equal(p.rt, undefined); G.acting.strike(p, 'hips', 0, 0); go(G, 1); assert.ok(p.rig.ik[0] > .9 && p.rig.ik[1] > .9); });
   test('men do these at a stoppage by themselves, with and without the ball, but never the one you control', () => {
     const G = empty({ user: true }), seen = new Set(); G.phase = 'dead'; G.pt = 1e9; G.give(G.p[7], 'hold'); for (const p of G.p) p.A.log = []; go(G, 0); for (let i = 0; i < 90 / DT; i++) { G.step(DT); G.ev.length = 0; if (G.ctrl.A.g) assert.fail('he did something by himself'); }
