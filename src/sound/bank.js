@@ -1,4 +1,4 @@
-// Every sound there is: how many versions, which slider it belongs to, how loud it is, and how it is made. They are made while the menu is up, a little at a time.
+// Every sound there is: how many versions, which slider it belongs to, how loud it is, and how it is made. They are made while the menu is up, a little at a time. For some there are recordings, which come first: see recorded.js.
 import { dice } from '../math.js';
 import * as C from './court.js';
 import * as F from './crowd.js';
@@ -24,8 +24,14 @@ const seed = (name, i) => (Math.imul(names.indexOf(name) * 64 + i + 1, 265443576
 export function* made(name, i) { const { make, loud } = SOUNDS[name], x = make(dice(seed(name, i)), i); return yield* level(x.next ? yield* x : x, loud); }
 export const whole = work => { for (;;) { const { done, value } = work.next(); if (done) return value; } }; // all of it at once
 export class Bank {
-  // ready: the versions made so far, by name. One of each sound comes first, those that are needed soonest before the others, and then the variety
-  constructor(order = names) { this.ready = Object.fromEntries(names.map(n => [n, []])); const at = ([n]) => (FIRST.indexOf(n) + 1 || 99); this.queue = order.flatMap(n => Array.from({ length: SOUNDS[n].n }, (_, i) => [n, i])).sort((a, b) => a[1] - b[1] || at(a) - at(b)); this.now = null; }
+  // ready: the versions there are so far, by name. One of each sound comes first, those that are needed soonest before the others, and then the variety
+  // held: names of recorded sounds, which aren't made up unless the recordings don't come
+  constructor(order = names, held = []) { this.ready = Object.fromEntries(names.map(n => [n, []])); this.held = new Set(held); this.queue = []; this.now = null; this.add(order.filter(n => !this.held.has(n))); }
+  add(l) { const at = ([n]) => (FIRST.indexOf(n) + 1 || 99); this.queue = [...this.queue, ...l.flatMap(n => Array.from({ length: SOUNDS[n].n }, (_, i) => [n, i]))].sort((a, b) => a[1] - b[1] || at(a) - at(b)); }
+  // the recordings of a sound have come, or they won't
+  take(name, versions) { this.held.delete(name); this.ready[name] = versions; }
+  release(name) { if (this.held.delete(name)) this.add([name]); }
+  // nothing to do just now
   get done() { return !this.now && !this.queue.length; }
   // works for about so many milliseconds. True once there is nothing left to do
   work(ms, clock = () => performance.now()) { const end = clock() + ms; while (!this.done) { if (!this.now) { const [name, i] = this.queue.shift(); this.now = { name, work: made(name, i) }; } const { done, value } = this.now.work.next(); if (done) { this.ready[this.now.name].push(value); this.now = null; } if (clock() >= end) break; } return this.done; }
