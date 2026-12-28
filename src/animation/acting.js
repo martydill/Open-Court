@@ -2,7 +2,7 @@
 // live or dead play, fresh or tired. The simulation says what happens; this says what it looks like.
 import { clamp, hyp, mix, sm, dice } from '../math.js';
 import { MOVES } from './moves.js';
-import { STANDS, TRICKS, LONG, EASE, SLAP, WIND, into, slapAt } from './idles.js';
+import { STANDS, TRICKS, LONG, EASE, SLAP, WIND, bearing, into, slapAt } from './idles.js';
 // Seconds between little movements in each situation, and which ones make sense there. [name, weight]
 const PLAY = {
   guardHold: { gap: [1.5, 4.2], g: [['jab', 3], ['jab~', 2], ['fake', 2.4], ['fake2', 2], ['sweep', 3.2], ['pivot', 1.4], ['pivot~', 1]] },
@@ -71,7 +71,7 @@ export class Acting {
   // Playing with the ball: his hands need to know exactly where it is, so it goes straight there once he has eased into it. play: how far into it he is. False if he isn't.
   trick(p, dt) {
     const A = p.A, g = A.g, b = this.G.ball, T = g && !p.act && TRICKS[g.n]; b.upright = !!(T && T.up); if (!T) { A.play = 0; return false; }
-    A.play = into(g); A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE); if (!g.from) g.from = [...A.bp]; if (T.up) this.slapping(p, dt); const s = g.side ? -1 : 1, at = T.ball(A.playT, s, this.since(p), g.loose || 0); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
+    A.play = into(g); A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE); if (!g.from) g.from = [...A.bp]; if (T.up) this.slapping(p, dt); const s = g.side ? -1 : 1, at = T.ball(A.playT, s, this.since(p), g.loose || 0, A.seed); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
     if (T.up) b.spin += s * A.whirl * A.play * dt; return true;
   }
   // seconds since he last slapped the ball on his finger, less than nothing if he is about to
@@ -81,10 +81,9 @@ export class Acting {
     const A = p.A, g = A.g, t = A.playT, k = g.hits || 0, at = slapAt(k, A.seed); if (t > 0 && t >= at - WIND) { g.hits = k + 1; if (at + SLAP + .5 < g.len - 2 * EASE) g.hit = Math.max(at, t + .3); }
     const u = this.since(p) / SLAP; A.slap = u > 0 && u < 1 ? u : 0; if (A.slap > .4 && A.slap < .6) A.whirl = 15; A.whirl = Math.max(9, (A.whirl || 13) - dt * 1.6); g.loose = mix(clamp((14 - A.whirl) / 4, 0, 1), g.loose ?? 0, Math.exp(-dt * 5));
   }
-  // what his trunk, hips and head do while he plays with the ball, or nothing: see TRICKS
-  poise({ p, own, a, idle, ag, work, hold }) {
-    if (!own || a || !idle || !idle.body || work || hold) return null; const { play: w, playT } = p.A, s = ag.side ? -1 : 1, [twist, lean, bend, sink, bow, shrug, shift, ...head] = idle.body(playT, this.since(p), ag.loose || 0).map(v => v * w);
-    return { twist: twist * s, lean, bend: bend * s, sink: Math.max(0, sink), bow, shrug: Math.max(0, shrug), shift: shift * s, head: [head[0], head[1] * s, head[2] * s] };
+  // what his trunk, hips and head do while he stands about or plays with the ball, or nothing: see bearing in idles.js. All of it goes as he walks off
+  poise({ p, a, idle, ag, work, hold, sp }) {
+    if (a || !idle || work || hold || p.emo) return null; const { A } = p, ball = TRICKS[ag.n] === idle, w = (ball ? A.play : into(ag)) * (1 - sm(.25, .8, sp)); return w > 0 ? bearing(idle, ball ? A.playT : Math.max(0, ag.t), w, ag.side ? -1 : 1, A.seed, ball ? this.since(p) : 9, ag.loose || 0) : null;
   }
   // the ball goes to his other hand and he goes nowhere: across in front of him or, if he is good enough and all but standing, now and then between his legs. Not the user's man: he has to be able to go at once
   swap(p) { const legs = !this.G.mine(p) && p.a.han >= MOVES.legs.when.han && Math.hypot(p.vx, p.vz) < .6 && this.r() < (p.a.han - 45) / 90, k = legs ? 'legs' : 'switch'; p.cr = { t: 0, d: MOVES[k].d, a: p.sd, b: -p.sd, k }; }
