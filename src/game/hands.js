@@ -21,7 +21,7 @@ export class Hands {
     else if (a && a.D && a.name === 'layup' && !a.dunk) this.finishing(f, G.finishing.ball(p, a));
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
-    if (f.hold) G.holds.hands(f); if (f.screen) this.screening(f); if (f.ag && !a && !f.own && !f.arm && !f.hold && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
+    if (f.hold) G.holds.hands(f); if (f.screen) this.screening(f); if (f.cel) G.antics.hands(f); if (f.ag && !a && !f.own && !f.arm && !f.hold && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
     if (a && a.name !== 'block' || f.own && (p.cr || f.arm)) for (const h of f.H) if (h) h.exact = h.join = true;
   }
   // --------------------------------------------------------------- with the ball
@@ -90,8 +90,8 @@ export class Hands {
     const z = sm(.12, .42, t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); h.p = to(h.p, W(-l * .30, 1.12 * p.s + up, .30)); h.p = h.p.map((v, i) => v + dv(0, 0, .16 * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .10, -.25, .95)); h.n = to(h.n, dv(l * .25, -.95, -.15)); h.w = Math.max(h.w, z); h.pole = [.55, -.55, -.35]; // down in front of him, not through his chest
   }
   // On down after the ball, with the wrist broken over the front of the ring; then back until the fingers hook round it, or off it and away
-  onRim({ p, a, dv, H, F }) {
-    const G = this.G, h = G.hoop(p.team), T = (a.rt || 0) + G.dt, keep = !a.dropped && !a.late && (a.hg || a.hang > 0 || a.user && G.controls.held), lv = dv(1, 0, 0), bar = [0, 0, 0]; a.kp = keep;
+  onRim(pose) {
+    const { p, a, dv, H, F, rim } = pose, G = this.G, h = G.hoop(p.team), T = (a.rt || 0) + G.dt, keep = !a.dropped && !a.late && (a.hg || a.hang > 0 || a.user && G.controls.held), lv = dv(1, 0, 0), bar = [0, 0, 0]; a.kp = keep;
     for (const i of BOTH) {
       const g = sign(i), main = a.two || i === a.hand; if (!main && !keep && !a.hg) {
         if (a.D.free) this.balance(H, a, p, dv);
@@ -102,7 +102,7 @@ export class Hands {
       if (!a.lastH) a.lastH = []; if (main && a.lastH[i] && !a.lastH[i].left) { a.lastH[i].left = true; a.lastH[i].p = p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]); } /* where it really was, which may be short of the place it was sent to */ if (main && T < .06 && a.lastH[i]) { const k = 1 - Math.pow(1 - T / .06, 1.6), q = a.lastH[i]; P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } // on from where the dunk left it
       if (!main && a.D.free) { const k = sm(0, .34, T); this.balance(H, a, p, dv); const q = H[i]; if (k < 1) { P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } w = 1; } // from where it was held out
       const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - .12); if (go > 0) { const u = sm(0, .26, go), d = dv(g * .10, 0, .40), rs = [sh[0] + d[0], sh[1] - .02, sh[2] + d[2]], md = [bar[0] - ix * .24, bar[1] - .10, bar[2] - iz * .24], v1 = (1 - u) * (1 - u), v2 = 2 * u * (1 - u), v3 = u * u; P = P.map((v, m) => v * v1 + md[m] * v2 + rs[m] * v3); grip *= 1 - sm(0, .07, go); w *= 1 - sm(.24, .52, go); } // let go: back over the rim and down
-      H[i] = { p: P, f, n, w, on: [out, cc], wrap: grip, arc: true, pole: a.back ? [.8, -.1, .3] : [.55, -.25, .42].map((v, m) => mix(v, OVER[m], deep)), rate: main ? 45 : 20 }; F[i] = .35;
+      H[i] = { p: P, f, n, w, on: [out, cc], wrap: grip, arc: true, pole: a.back ? [.8, -.1, .3] : [.55, -.25, .42].map((v, m) => mix(v, OVER[m], deep)), rate: main ? 45 : 20 }; F[i] = .35; if (!main && rim && rim.slap > 0) G.antics.slap(pose, i, rim);
     }
   }
   // --------------------------------------------------------------- without the ball
