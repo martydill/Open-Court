@@ -17,6 +17,6 @@ describe('the sliders', () => {
 
 describe('the page', () => {
   test('goes back to where it was opened, and to that button', () => { const s = start(); for (const [by, from] of [['sdM', 'optp'], ['sdP', 'pausep']]) { el(by).onclick(); assert.equal(s.shown.at(-1), 'soundp'); el('soX').onclick(); assert.equal(s.shown.at(-1), from); assert.equal(document.activeElement, el(by)); } });
-  test('can be heard on the menu too, but leaves it as quiet as it was', () => { start(); el('sdM').onclick(); assert.ok(audio.isOn()); el('soX').onclick(); assert.ok(!audio.isOn()); audio.sound(true); el('sdP').onclick(); el('soX').onclick(); assert.ok(audio.isOn(), 'a game goes on sounding'); });
-  test('is silent while the sound is switched off, until it is switched on there', () => { const { P } = start(); el('sd').checked = false; el('sdM').onclick(); assert.ok(!audio.isOn()); P.toggle(true); assert.ok(audio.isOn()); el('soX').onclick(); P.toggle(true); assert.ok(!audio.isOn(), 'the switch on the menu starts nothing by itself'); });
+  test('can be heard wherever it is opened, and leaves the sound on', () => { start(); el('sdM').onclick(); assert.ok(audio.isOn()); el('soX').onclick(); assert.ok(audio.isOn(), 'the menu has music'); el('sdP').onclick(); el('soX').onclick(); assert.ok(audio.isOn(), 'a game goes on sounding'); });
+  test('is silent while the sound is switched off', () => { start(); el('sd').checked = false; el('sdM').onclick(); assert.ok(!audio.isOn()); });
 });

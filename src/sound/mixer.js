@@ -31,13 +31,13 @@ export class Mixer {
   // every version once before any comes again, and never the same one twice in a row
   choose(name) { const n = this.bank.ready[name].length; let b = this.bags[name]; if (!n) return -1; if (!b || !b.l.length) { const l = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } if (b && n > 1 && l[n - 1] === b.last) l.reverse(); b = this.bags[name] = { l, last: -1 }; } return b.last = b.l.pop(); }
   sample(name, i) { return (this.buffers[name] ||= [])[i] ||= this.buffer(this.bank.ready[name][i]); }
-  // v: how hard, 0 to 1; at: where on the court; fade: seconds it takes to come up; t: when. What it returns can be stopped. Null when it isn't made yet, or when there is too much going on
+  // v: how hard, 0 to 1; at: where on the court; fade: seconds it takes to come up; t: when. What it returns can be stopped, and says how many times it has gone round (turns). Null when it isn't made yet, or when there is too much going on
   play(name, { v = 1, at = null, fade = 0, t = this.now } = {}) {
     if (name === 'squeak' && this.here && this.here.open) name = 'scuff'; // soles only squeak on wood
     const { kind, vary = 0, loop = false, gap = AGAIN } = SOUNDS[name], { ctx } = this; if (!loop) { this.ends = this.ends.filter(e => e > t); if (t - (this.last[name] ?? -9) < gap || this.ends.length >= MOST) return null; } const i = this.choose(name); if (i < 0) return null; this.last[name] = t;
     const s = ctx.createBufferSource(), g = ctx.createGain(), { pan, gain } = this.place(at), full = v ** 1.3 * gain; s.buffer = this.sample(name, i); s.loop = loop; s.playbackRate.value = 1 + (this.r() * 2 - 1) * vary; g.gain.setValueAtTime(fade ? 0 : full, t); if (fade) g.gain.setTargetAtTime(full, t, fade / 3); let end = s.connect(g);
     if (kind === 'court' && v < .7) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900 + 13000 * (v / .7) ** 2; end = end.connect(f); } if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; end = end.connect(p); } end.connect(this.kinds[kind]); s.start(t); // a soft touch is duller, not only quieter
-    const h = { name, gain: g, stop: (sec = .3, t = this.now) => { if (h.over) return; h.over = true; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, sec / 4); s.stop(t + sec * 1.6); } }; if (!loop) this.ends.push(t + s.buffer.duration); return h;
+    const h = { name, gain: g, get turns() { return (ctx.currentTime - t) / s.buffer.duration; }, stop: (sec = .3, t = this.now) => { if (h.over) return; h.over = true; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, sec / 4); s.stop(t + sec * 1.6); } }; if (!loop) this.ends.push(t + s.buffer.duration); return h;
   }
   // --------------------------------------------------------------- the stands, or what is heard outside
   // h: how excited they are, 0 to 1. hush: how much of their noise is left while they hold their breath

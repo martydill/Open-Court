@@ -19,6 +19,7 @@ describe('a sound', () => {
   test('never repeats itself at once, and every version gets its turn', () => { const { M } = start(); let was = -1; const seen = []; for (let i = 0; i < SOUNDS.bounce.n * 20; i++) { const k = M.choose('bounce'); assert.notEqual(k, was); seen.push(was = k); } for (let i = 0; i < 20; i++) assert.equal(new Set(seen.slice(i * SOUNDS.bounce.n, (i + 1) * SOUNDS.bounce.n)).size, SOUNDS.bounce.n); });
   test('isn’t started twice in the same moment, nor when too much is going on', () => { const { M, on } = start(); assert.ok(M.play('rim')); assert.equal(M.play('rim'), null); on(.1); assert.ok(M.play('rim')); on(5); M.ends = Array(40).fill(6); assert.equal(M.play('glass'), null); assert.ok(M.play('murmur'), 'but one that goes round always is'); on(7); assert.ok(M.play('glass'), 'and room is made as they end'); });
   test('that isn’t made yet is left out', () => { const { M } = start(bank(() => 0)); assert.equal(M.play('dunk'), null); assert.doesNotThrow(() => M.crowd(.5)); });
+  test('that goes round says how often it has', () => { const { M, on } = start(); on(2); const h = M.play('beat'); assert.equal(h.turns, 0); on(2.025); assert.ok(Math.abs(h.turns - 2.5) < 1e-6); });
   test('can be stopped, once', () => { const { M, ctx, on } = start(), h = M.play('track', { fade: .5 }), s = ctx.started[0]; assert.equal(h.gain.gain.set[0][0], 0, 'and comes up from nothing'); on(3); h.stop(.4); assert.ok(s.end > 3.4 && s.end < 4); on(5); h.stop(.4); assert.ok(s.end < 4); });
 });
 
