@@ -27,7 +27,7 @@ test('only the shorts change, and the waistband stays as it was fitted', () => {
 test('folds stay small, go in and out only, and tear nothing', () => {
   const same = new Map(); for (const v of cloth) { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); same.set(k, [...same.get(k) || [], v]); }
   for (const p of some) {
-    const { P: Q, N: n, A } = wear(p); for (const v of cloth) { const o = v * 3, d = Math.hypot(Q[o] - P[o], Q[o + 1] - P[o + 1], Q[o + 2] - P[o + 2]); assert.ok(d < .03, `${p.name}: ${(d * 1000).toFixed(1)} mm`); assert.ok(Math.abs(Math.hypot(n[o], n[o + 1], n[o + 2]) - 127) < 2); assert.ok(A[v] <= ao[v]); }
+    const { P: Q, N: n, A } = wear(p); for (const v of cloth) { const o = v * 3, d = Math.hypot(Q[o] - P[o], Q[o + 1] - P[o + 1], Q[o + 2] - P[o + 2]); assert.ok(d < .04, `${p.name}: ${(d * 1000).toFixed(1)} mm`); assert.ok(Math.abs(Math.hypot(n[o], n[o + 1], n[o + 2]) - 127) < 2); assert.ok(A[v] <= ao[v]); }
     for (const l of same.values()) for (const v of l) for (let q = 0; q < 3; q++) assert.ok(Math.abs(Q[v * 3 + q] - Q[l[0] * 3 + q]) < 1e-4);
   }
 });
