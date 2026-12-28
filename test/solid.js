@@ -13,17 +13,13 @@ import { lib } from './helpers.js';
    all right, because flesh gives and he is measured as if he were made of simple shapes. Speeds are in metres a second, seen from his hips. Without them a hand can be in one place now and in another in the next frame, with nothing wrong in either */
 export const LIMITS = {
   'upper arm in trunk': .02, 'forearm in trunk': .012, 'hand in trunk': .015, 'forearm in head': .01, 'hand in head': .015, 'arm in leg': .03, 'forearms crossing': .04, 'arm in arm': .045, 'shin in shin': .03, 'shin in thigh': .04, 'foot in foot': .04,
-  'ball in trunk': .04, 'ball in head': .03, 'ball in leg': .05, 'loose ball in trunk': .06, 'loose ball in head': .06, 'loose ball in leg': .08, 'shoulder strain': 3, 'knee bent forward': .05, 'under the floor': .005,
+  'ball in trunk': .04, 'ball in head': .03, 'ball in leg': .05, 'loose ball in trunk': .06, 'loose ball in head': .06, 'loose ball in leg': .08, 'shoulder strain': 1.5, 'knee bent forward': .05, 'under the floor': .005,
   'speed of a hand': 21, 'speed of an elbow': 18, 'speed of a foot': 16, 'speed of a knee': 14, 'speed of the head': 8
 };
-/* Where that is too strict, and what there may be instead. This is what is left to mend, so the list should get shorter and never longer: put a new animation right in the animation, not here. Most of it is a man who hangs
-   from the rim or comes down from it with his arm still high behind him, for a few frames, a little further than a shoulder goes */
+// Where that is too strict, and what there may be instead. This is what is left to mend, so the list should get shorter and never longer: put a new animation right in the animation, not here. No shoulder is let off
 export const KNOWN = {
-  ...Object.fromEntries(Object.entries({ alley: 3.5, alley3: 5.9, between: 4.5, cradle: 5.4, fly: 4.5, glass: 4.3, mill360: 3.8, putback: 4.9, putback3: 7, spin360: 4.2, statue: 5.6, tomahawk: 8.5, windmill: 4.4 }).map(([k, v]) => ['dunk-' + k, { 'shoulder strain': v }])),
-  'hand-late': { 'shoulder strain': 17 }, 'hand-face': { 'shoulder strain': 4.2 }, 'hand-tall': { 'shoulder strain': 3.4 }, guard: { 'shoulder strain': 3.4 }, 'steal-pass': { 'shoulder strain': 11 },
-  'dunk-stand1': { 'forearm in trunk': .028 }, 'stand-held': { 'forearms crossing': .057 }, 'hang-kick': { 'loose ball in leg': .1 }, 'hang-swing': { 'loose ball in leg': .1 }
+  'dunk-between': { 'arm in leg': .04 }, 'dunk-stand1': { 'forearm in trunk': .028 }, 'stand-held': { 'forearms crossing': .057 }, 'hang-kick': { 'loose ball in leg': .1 }, 'hang-swing': { 'loose ball in leg': .1 }
 };
-KNOWN['dunk-between']['arm in leg'] = .04;
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], along = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), size = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const l = size(a) || 1; return a.map(v => v / l); }, part = x => Math.max(0, Math.min(1, x));
 // how far apart the lines a-b and c-d are where they are closest

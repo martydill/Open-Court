@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DUNKS } from '../src/animation/dunks.js';
 import { LAYUPS } from '../src/animation/layups.js';
-import { FOLD, strain, wristed } from '../src/animation/joints.js';
+import { FOLD, shouldered, strain, wristed } from '../src/animation/joints.js';
 import { DT, HOOP, empty, game, put, until } from './helpers.js';
 
 const DEG = 180 / Math.PI, sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(unit(a), unit(b))))) * DEG;
@@ -25,6 +25,15 @@ describe('joints', () => {
     const at = (u, f, g = 1) => strain([1, 0, 0], [0, 1, 0], [0, 0, 1], unit(u), unit(f), g);
     assert.equal(at([.1, -1, .1], [0, 0, 1]), 0, 'hanging'); assert.equal(at([.2, .2, 1], [0, 1, .5]), 0, 'in front'); assert.ok(at([0, .1, -1], [0, 1, 0]) > .5, 'behind'); assert.ok(at([-1, 0, -.3], [0, 0, 1]) > .5, 'through his own back');
     for (const u of [[.5, .5, .5], [.4, -.6, -.7], [.9, .1, -.4]]) assert.ok(Math.abs(at(u, [.2, 1, .3]) - at([-u[0], u[1], u[2]], [-.2, 1, .3], -1)) < 1e-9, 'the same for both arms');
+  });
+  describe('a shoulder stops', () => {
+    const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], l1 = .30, l2 = .27, ways = Array.from({ length: 30 }, (_, i) => { const y = 1 - 2 * (i + .5) / 30, r = Math.sqrt(1 - y * y), a = i * 2.39996; return [r * Math.cos(a), y, r * Math.sin(a)]; }), aim = (u, f) => u.map((v, k) => v * l1 + f[k] * l2);
+    const stop = (u, f, g = 1, last = null, most = 0) => shouldered(X, Y, Z, u, f, g, aim(u, f), l1, l2, last, most), each = go => { for (const u of ways) for (const f of ways) go(u, f, strain(X, Y, Z, u, f, 1)); };
+    test('and leaves an easy arm alone', () => { let n = 0; each((u, f, hard) => { if (hard < .3) { n++; assert.equal(stop(u, f), null, `${u} ${f}`); } }); assert.ok(n > 200, `only ${n} were easy`); });
+    test('wherever the arm is sent: behind him, across his back or twisted round', () => { let n = 0; each((u, f, hard) => { const q = stop(u, f); if (hard > 3) { n++; assert.ok(q, `${u} ${f} goes through`); } if (!q) return; const left = strain(X, Y, Z, q.u, q.f, 1); assert.ok(left < 2.7, `${u} ${f} still at ${left.toFixed(1)}`); for (const v of [q.u, q.f]) assert.ok(Math.abs(Math.hypot(...v) - 1) < 1e-6, 'a bone changed its length'); }); assert.ok(n > 200, `only ${n} were hard`); });
+    test('the same for both arms', () => { const over = v => [-v[0], v[1], v[2]]; each((u, f) => { const a = stop(u, f), b = stop(over(u), over(f), -1); assert.equal(!a, !b); if (a) for (const k of ['u', 'f']) assert.ok(angle(over(a[k]), b[k]) < .01, `${u} ${f}`); }); });
+    test('so a hand sent straight behind him ends beside him', () => { for (const y of [0, .3, .6]) { const u = unit([.2, y, -1]), q = stop(u, u), z = q.u[2] * l1 + q.f[2] * l2; assert.ok(z > -.48 && z > u[2] * (l1 + l2) + .02, `level ${y}: ${z.toFixed(2)} m, and was ${(u[2] * (l1 + l2)).toFixed(2)}`); } });
+    test('and a forearm goes round no faster than it may', () => { const u = [1, 0, 0], a = stop(u, [0, -.6, -.8]); assert.ok(a.held); let was = a; for (let i = 0; i < 20; i++) { const q = stop(u, [0, .8, -.6], 1, was, .1); if (!q) break; assert.ok(angle(was.f, q.f) < 6, `${angle(was.f, q.f).toFixed(0)} degrees at once`); was = q; } });
   });
   for (const style of Object.keys(DUNKS).filter(k => !DUNKS[k].lob)) test(`no limb bends the wrong way in a dunk: ${style}`, () => {
     for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) { const still = DUNKS[style].base === 'shot', [G, p] = attack(still ? 1.6 : 3.6, x, { dunk: style }); G.shooting.handed = () => left; if (!still) p.vz = 4; G.dunks.start(p, still); const a = p.act; until(G, () => p.act !== a, 5, () => { if (p.act === a) sound(p, `${style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); }
@@ -54,5 +63,10 @@ describe('joints', () => {
   });
   test('nor, all but a few blended frames, anywhere in a game', () => {
     const G = game({ seed: 3, len: 60 }); let n = 0, bad = 0; for (let i = 0; i < 3000; i++) { G.step(DT); for (const p of G.p) for (const j of joints(p)) { n++; if (j.side > 22 || j.knee > 140) bad++; assert.ok(j.elbow < FOLD * DEG + 1 && j.wrist < 78, `player ${p.id} at ${G.t.toFixed(2)}: elbow ${j.elbow.toFixed(0)}, wrist ${j.wrist.toFixed(0)}`); } } assert.ok(bad / n < .01, `${(bad / n * 100).toFixed(1)}% of legs`);
+  });
+  test('and no arm is forced behind him, or round, in a game', () => {
+    let n = 0; const bad = []; for (const seed of [1, 2, 3]) { const G = game({ seed, len: 240 }), on = new Map(); for (let i = 0; i < 40 * 60; i++) { G.step(DT); G.ev.length = 0; for (const p of G.p) { if (p.off) continue; const r = p.rig, at = m => r.bone(m, [0, 0, 0]); for (const k of [0, 1]) {
+      const q = k ? 'R' : 'L', U = at(q + ' UpperArm'), F = at(q + ' Forearm'), e = strain(col(r, 'Spine2', 0), col(r, 'Spine2', 1), col(r, 'Spine2', 2), unit(sub(F, U)), unit(sub(at(q + ' Hand'), F)), k ? -1 : 1), id = p.id * 2 + k, long = e > 1.5 ? (on.get(id) || 0) + 1 : 0; n++; on.set(id, long); if (!long) continue; bad.push(e); assert.ok(long < 10, `seed ${seed}, player ${p.id} at ${G.t.toFixed(2)}: ${q} shoulder forced for ${long} frames`);
+    } } } } assert.ok(bad.length < n * .0001, `${bad.length} times in ${n}, ${Math.max(...bad).toFixed(1)} at worst`); // for a frame or two, when two moves meet
   });
 });
