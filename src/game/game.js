@@ -118,7 +118,7 @@ export class Game {
   made(t) { this.phase = 'made'; this.pt = 0; this.poss = 1 - t; this.offense.turn(1 - t); this.sc = 24; } // team t scored
   // --------------------------------------------------------------- stoppages
   // a pass on its way is dropped: nobody catches it or picks it off after the whistle. A man on the floor gets up by himself
-  stop(txt, sec) { const b = this.ball, o = b.own; b.blocked = null; this.turnovers.clear(); this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); this.scramble.clear(); if (o) { if (!this.scramble.diving(o)) o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass') { b.st = 'free'; b.pass = null; b.t = 0; } }
+  stop(txt, sec) { const b = this.ball, o = b.own; b.blocked = null; this.turnovers.clear(); this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); this.scramble.clear(); if (o) { if (!this.scramble.diving(o)) o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass' || b.st === 'ref') { b.st = 'free'; b.pass = null; b.t = 0; } }
   // the whistle: team t throws in from the place nearest `at`
   dead(txt, t, at) { this.turnovers.to(t); const l = at || this.ball; this.next = { t, s: this.inbounds.spot(l.x, l.z), sc: t === this.poss && !at ? Math.max(this.sc, 14) : 24 }; this.stop(txt, 1.5); this.emit('whistle'); }
   // --------------------------------------------------------------- quarters

@@ -19,7 +19,7 @@ describe('with the ball', () => {
   });
   test('without the stick it goes to an open man, not a covered one', () => { const [G, p] = mine(); put(G.p[1], 5, 8); put(G.p[2], -5, 8); put(G.p[6], 5, 8.7); G.controls.press('pass'); assert.equal(p.act.to.id, 2); });
   test('tapping a team-mate at the free-throw line, or one who isn’t playing, does nothing', () => {
-    const G = empty({ user: true }); G.freeThrows.setup({ p: G.p[0], n: 2 }); G.controls.tapPass(G.p[3]); assert.equal(G.p[0].act, null); run(G, 1); assert.equal(G.ball.own, G.p[0]); assert.equal(G.phase, 'ft');
+    const G = empty({ user: true }); G.freeThrows.setup({ p: G.p[0], n: 2 }); G.controls.tapPass(G.p[3]); assert.equal(G.p[0].act, null); run(G, 2); assert.equal(G.ball.own, G.p[0]); assert.equal(G.phase, 'ft');
     const H = game({ user: true, solo: true }); H.controls.tapPass(H.p[3]); assert.equal(H.p[0].act, null);
   });
   test('tapping a team-mate passes to him; tapping an opponent does nothing', () => { let [G, p] = mine(); G.controls.tapPass(G.p[3]); assert.equal(p.act.to.id, 3);[G, p] = mine(); G.controls.tapPass(G.p[7]); G.controls.tapPass(p); assert.equal(p.act, null); });

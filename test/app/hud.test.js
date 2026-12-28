@@ -42,7 +42,7 @@ describe('hints', () => {
   const says = (G, o) => { show(G, o); return text('ib'); };
   test('there are none in ordinary play, or when the game isn’t his to play', () => { assert.equal(says(mine()), ''); const G = mine(); G.p[0].used = true; assert.match(says(G), /No dribble left/); assert.equal(says(G, { playing: false }), ''); });
   test('at the line: which shot it is, and whose', () => {
-    const G = mine(); G.freeThrows.setup({ p: G.p[0], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2. Hold Shoot'); G.freeThrows.cur.i = 1; assert.equal(says(G), 'Free throw 2 of 2. Hold Shoot'); G.freeThrows.setup({ p: G.p[5], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2'); Object.assign(G.freeThrows.cur, { i: 1, gone: 1 }); assert.equal(says(G), 'Free throw 1 of 2', 'still the first while it is in the air');
+    const G = mine(); G.freeThrows.setup({ p: G.p[0], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2', 'the referee still has the ball'); until(G, () => G.ball.own === G.p[0], 3); assert.equal(says(G), 'Free throw 1 of 2. Hold Shoot'); G.freeThrows.cur.i = 1; assert.equal(says(G), 'Free throw 2 of 2. Hold Shoot'); G.freeThrows.setup({ p: G.p[5], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2'); Object.assign(G.freeThrows.cur, { i: 1, gone: 1 }); assert.equal(says(G), 'Free throw 1 of 2', 'still the first while it is in the air');
   });
   test('the jump ball, until he has jumped', () => { const G = game({ user: true, tip: true }); assert.equal(G.phase, 'tip'); assert.match(says(G), /Press Shoot to jump/); G.ctrl.act = { name: 'x' }; assert.equal(says(G), ''); });
   test('a timeout can be cut short', () => { const G = mine(); assert.ok(G.coaching.timeout(0)); assert.match(says(G), /play on/); });

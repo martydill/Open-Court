@@ -16,7 +16,7 @@ describe('a tap of the shoot button', () => {
   });
   test('the ball never jumps', () => { const [G] = mine(); let was = null; run(G, .4); G.controls.press('shoot'); for (let i = 0; i < 60; i++) { if (i === 4) G.controls.release('shoot'); G.step(DT); const b = G.ball; if (was) assert.ok(Math.hypot(b.x - was[0], b.y - was[1], b.z - was[2]) < .17, `step ${i}`); was = [b.x, b.y, b.z]; } });
   test('held longer it is a shot', () => { const [G, p] = mine(); G.controls.press('shoot'); until(G, () => p.act.t > TAP, 1); G.controls.release('shoot'); assert.ok(!p.act.fake); until(G, () => G.ball.shot, 1); });
-  test('a free throw is never a fake', () => { const G = empty({ user: true }); G.freeThrows.setup({ p: G.p[0], n: 1 }); run(G, .5); tap(G); assert.ok(!G.p[0].act.fake); until(G, () => G.ball.shot, 1); });
+  test('a free throw is never a fake', () => { const G = empty({ user: true }); G.freeThrows.setup({ p: G.p[0], n: 1 }); until(G, () => G.ball.own === G.p[0], 3); run(G, .5); tap(G); assert.ok(!G.p[0].act.fake); until(G, () => G.ball.shot, 1); });
   test('the shot clock runs on, and catches him', () => { const [G] = mine(); G.sc = .3; tap(G); until(G, () => G.phase === 'dead', 1.5); assert.equal(G.msg.txt, 'Shot clock violation'); });
 });
 

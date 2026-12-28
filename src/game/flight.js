@@ -30,7 +30,7 @@ export class Flight {
         const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) G.emit('glass'); } s.z = bz - sg * B; } } }
       if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x, z: s.z }); } } }
   step(dt) {
-    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null;
+    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null; if (b.st === 'ref') return; // the referee has it, see feeder.js
     b.spin += (b.w || 0) * dt; if (b.st === 'pass') this.passed(b, dt); else this.loose(b, dt);
   }
   // --------------------------------------------------------------- in somebody's hands
@@ -59,7 +59,7 @@ export class Flight {
   passed(b, dt) {
     const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
     b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
-    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
+    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { if (r.ref) { G.freeThrows.feeder.take(G.freeThrows.cur); G.emit('catch', { x: r.x, z: r.z }); return; } G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
   // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves, and for a layup inAction() above. The difference is gone after a moment
