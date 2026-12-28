@@ -15,6 +15,7 @@ export function hands(rig, m, { ball = null, hip = 0, up = false, tool = null } 
   if (k > 0) {
     if (g.n === 'stop') high(1, k); else if (g.n === 'three') { high(0, k); high(1, k); }
     else if (g.n === 'held') for (const i of [0, 1]) H[i] = { p: W(sign(i) * .25, 1.36, .36), f: dv(-sign(i) * .1, .12, 1), n: dv(-sign(i), 0, -.1), w: k, pole: [.6, -.75, -.2], rate: 11 }; // both hands out in front of him with the thumbs up: a jump ball. His hands don't close, so no fists
+    else if (g.n === 'feed') for (const i of [0, 1]) H[i] = { p: W(sign(i) * .15, 1.10, .50), f: dv(sign(i) * .15, -.25, 1), n: dv(sign(i) * .3, -1, -.2), w: k, pole: [.6, -.5, -.35], rate: 14 }; // his hands after the ball he has just bounced to the shooter
     else if (g.n === 'point') { const i = -s * g.way > 0 ? 0 : 1, a = W(sign(i) * .20, 1.42, .02), d = unit([-Math.sign(m.x) * .15, .03, g.way]); H[i] = { p: a.map((v, j) => v + d[j] * .53), f: d, n: [0, -1, 0], w: k, pole: [.5, -.6, -.1], rate: 10 }; }
     else if (g.n === 'timeout') { H[1] = { p: W(-.03, 1.18, .34), f: dv(0, 1, .06), n: dv(1, 0, 0), w: k, pole: [.8, -.5, -.2], rate: 10 }; H[0] = { p: W(.17, 1.395, .35), f: dv(-1, 0, .02), n: dv(0, -1, 0), w: k, pole: [.9, .1, -.1], rate: 10 }; }
     return H;
