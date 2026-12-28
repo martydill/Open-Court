@@ -8,6 +8,7 @@ const PASSES = 60, IN = .6, OUT = -.64; // a step that smooths, then one that sw
 const AROUND = 48, DOWN = 40, Y = [.58, 1.06]; // the model's folds are kept as a map of each leg: how many places round it and down it, between these heights
 const MOST = .010; // no point is smoothed further than this
 const HOLLOW = [.0004, .0030]; // how much lower than the cloth round it a place has to lie to be in shadow, at first and altogether, in metres
+const WIDE = .018, FLARE = [.99, .66], INNER = .2; // how much wider the legs are cut than on the model, in metres at the hem, between which heights they widen, and how much of that on the inside, where the two would meet
 // The ways cloth folds on a standing man, all in metres: how many on each leg, or round the hips; height of the middle, half its length, half its width, how high it stands, and how far it leans to the side for each metre down
 const KINDS = [
   { hips: false, n: [3, 5], y: [.69, .80], long: [.12, .21], wide: [.020, .034], high: [.0060, .0115], lean: [-.35, .35] }, // falls: down the leg to the hem
@@ -26,6 +27,9 @@ export function drape(p) {
 }
 // How far one fold lifts the cloth at a place `a` of the way round and at height y: along it, 0 in the middle and 1 at the ends; across it, a ridge with a shallow valley on either side
 const lift = (f, a, y) => { const t = (y - f.y) / f.long; if (t * t >= 1) return 0; let d = a - f.at; d -= Math.round(d); const u = (d * TAU * ROUND[f.on === 2 ? 1 : 0] - f.lean * (f.y - y)) / Math.hypot(1, f.lean) / f.wide; return f.high * (1 - t * t) ** 2 * (1 - .8 * u * u) * Math.exp(-.8 * u * u); };
+// The shade that comes with the model is all but black between the legs, and on white shorts it looked like dirt. The game's own lamps throw shadows there, so most of it goes. ao: how open each point is to the light, 0 to 255; [from, to]: the triangles of the shorts
+export function lighten(ao, ix, [from, to]) { for (const v of new Set(ix.subarray(from, to))) ao[v] = Math.round(255 * (SHADE + (1 - SHADE) * ao[v] / 255)); }
+const SHADE = .55;
 export class Shorts {
   // pos, ix: the mesh; [from, to]: the triangles of the shorts; H: where each bone is at rest
   constructor(pos, ix, [from, to], H) {
@@ -37,10 +41,11 @@ export class Shorts {
     const free = Float64Array.from(at, (_, i) => rim[i] ? 0 : sm(TOP[0], TOP[1], P[i * 3 + 1])); let S = P.slice(); // points only go in and out, never along the cloth, or the number and the trim would be pulled out of shape
     for (let j = 0; j < PASSES * 2; j++) { const Q = S.slice(), U = this.normals(S), k = j % 2 ? OUT : IN; for (let i = 0; i < n; i++) { if (!free[i]) continue; const l = near[i]; let d = 0; for (let q = 0; q < 3; q++) { let s = 0; for (const o of l) s += S[o * 3 + q]; d += (s / l.size - S[i * 3 + q]) * U[i * 3 + q]; } for (let q = 0; q < 3; q++) Q[i * 3 + q] += U[i * 3 + q] * d * k * free[i]; } S = Q; }
     for (let o = 0; o < S.length; o += 3) { const d = [0, 1, 2].map(q => S[o + q] - P[o + q]), l = Math.hypot(...d); if (l > MOST) for (let q = 0; q < 3; q++) S[o + q] = P[o + q] + d[q] * MOST / l; } // the tip of the gusset would be dragged out of its place
-    this.plain = S; this.N0 = this.normals(P); this.out = this.normals(S);
     // where each point is: how far round which leg and round the hips, and how freely the cloth hangs there. The legs are one piece above the crotch, so their folds fade towards the seam
     const turn = (x, z) => (Math.atan2(z, x) / TAU + 1) % 1; this.near = near.map(l => [...l]);
     this.where = at.map((_, i) => { const [x, y, z] = S.subarray(i * 3, i * 3 + 3), leg = x >= 0 ? 0 : 1, [cx, cz] = legAxis(H, leg ? 'R' : 'L', y); return { leg, y, a: turn(x - cx, z - cz), b: turn(x, z), k: sm(TOP[0], TOP[1], y), seam: sm(.012, .06, Math.abs(x)) }; });
+    const cut = S.slice(); this.where.forEach(({ leg, y, a, seam }, i) => { const x = Math.cos(a * TAU), d = WIDE * sm(...FLARE, y) * seam * (INNER + (1 - INNER) * sm(-.7, .4, leg ? -x : x)); cut[i * 3] += x * d; cut[i * 3 + 2] += Math.sin(a * TAU) * d; });
+    this.plain = cut; this.N0 = this.normals(P); this.out = this.normals(S);
     // the folds of the model, spread over the map: how far each point stood off the smooth cloth
     this.map = [0, 1].map(leg => { const m = new Float32Array(AROUND * DOWN), w = m.map(() => 1e-3); this.where.forEach((p, i) => { if (p.leg !== leg || !p.k) return; let h = 0; for (let q = i * 3; q < i * 3 + 3; q++) h += (P[q] - S[q]) * this.out[q]; const c = p.a * AROUND, d = (p.y - Y[0]) / (Y[1] - Y[0]) * (DOWN - 1);
       for (let v = Math.max(0, Math.ceil(d - 3)); v <= Math.min(DOWN - 1, d + 3); v++) for (let u = Math.ceil(c - 3); u <= c + 3; u++) { const o = v * AROUND + (u + AROUND) % AROUND, g = Math.exp(-((u - c) ** 2 + (v - d) ** 2) / .7); m[o] += h * g; w[o] += g; } }); return m.map((v, i) => v / w[i]); });
@@ -58,7 +63,7 @@ export class Shorts {
     up.forEach((h, i) => { for (let q = i * 3; q < i * 3 + 3; q++) Q[q] += out[q] * h; });
     const M = this.normals(Q); for (const [v, i] of this.all) {
       const n = [0, 1, 2].map(q => N[v * 3 + q] / 127 + M[i * 3 + q] - N0[i * 3 + q]), l = 127 / Math.max(1e-6, Math.hypot(...n)); for (let q = 0; q < 3; q++) { P[v * 3 + q] += Q[i * 3 + q] - pos[i * 3 + q]; N[v * 3 + q] = Math.round(n[q] * l); }
-      A[v] = Math.round(A[v] * (1 - .32 * sm(...HOLLOW, about[i] - up[i]) * this.where[i].k));
+      A[v] = Math.round(A[v] * (1 - .20 * sm(...HOLLOW, about[i] - up[i]) * this.where[i].k));
     }
   }
 }

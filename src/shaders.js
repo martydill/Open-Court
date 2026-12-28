@@ -2,6 +2,7 @@
 import { ROUND } from './characters/fit.js';
 import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
+import { EFFORT } from './animation/effort.js';
 import { SHEET } from './art/ink.js';
 export const NOISE = `
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
@@ -292,6 +293,11 @@ export function patchSurface(m, kind, u) {
       vec3 exP=vec3(0.); vOpen=0.; if(uEx>0&&position.y>1.60&&position.z>.0){ int bw=textureSize(boneTexture,0).x; for(int i=0;i<uEx;i++){ int j=${CL0 - 4}+i/4; float w=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; if(abs(w)>.004){ vOpen+=w*(i==1?3.:i==2?.8:i==3?.8:i==8?.7:0.); ivec2 q=ivec2(gl_VertexID%2048,gl_VertexID/2048+i*6); exP+=w*texelFetch(tEx,q,0).xyz; objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz; } } objectNormal=normalize(objectNormal); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed+=exP;`);
+    // muscles at work, on the skin and on the socks over it: how hard each one does is kept behind the face's weights, see animation/effort.js
+    if (kind === 'skin' && !head || kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPump,aPumpN;').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      float pump=0.; { int bw=textureSize(boneTexture,0).x,j=${CL0 - 4 + (EFFORT >> 2)},i=${EFFORT % 4}+(position.y>1.05?0:2)+(position.x>0.?0:1); j+=i/4; pump=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; objectNormal=normalize(objectNormal+aPumpN*pump); }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed+=aPump*pump;`);
     if (kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { transformed-=normal*mix(.007,.0025,smoothstep(1.52,1.57,position.y))*aUn; int sd=position.x>0.?0:1; if(position.y>1.05) transformed+=normal*.0022*band(armT(position),uArm[sd],.004); else transformed+=normal*.0025*band(position.y,uLeg[sd],.004); }`)
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth. Hardly at all on the shoulders, where the straps lie close: the far strap would show through
