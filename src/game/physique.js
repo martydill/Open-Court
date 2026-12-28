@@ -38,6 +38,7 @@ export function weigh(s, b) {
   const L = LITRES, v = L.head * b.hd ** 3 + L.neck * b.nk ** 2 + L.chest * b.ch * b.cz + L.waist * b.wa * b.wz + L.hips * b.hp ** 2 + (L.arm * b.ar ** 2 + L.fore * b.fa ** 2 + L.hand) * b.arm + (L.thigh * b.th ** 2 + L.calf * b.ca ** 2 + L.foot) * b.leg + Object.entries(SHAPE).reduce((a, [k, l]) => a + l * (b[k] || 0), 0);
   return v * s ** 3 * DENSITY * LB;
 }
+const THIN = .765; // no thighs get thinner than about this for the sake of the rest: a very tall, slight man has less muscle to show instead
 const RELIEF = .60; // how much more the muscles stand out than on the model, on a man with as much of them. Anybody who plays for a living is defined, and the model's own are flat
 // Makes a body weigh what it should by the limbs and neck alone, half as much by those not in `most`, where it would show
 function trim(B, s, lb, most = /th|ca/) { for (let i = 0; i < 12; i++) { const k = 1 + (lb / weigh(s, B) - 1) * 1.4; for (const n in TOP) B[n] *= most.test(n) ? k : Math.sqrt(k); } }
@@ -51,7 +52,7 @@ export function physique(s, w, b) {
   // the rest of the weight goes on, or comes off, all over, but less at the limbs, where it would show as muscle
   for (let i = 0; i < 12; i++) { const k = 1 + (w.lb / weigh(s, B) - 1) * .55; for (const n in G) B[n] *= /ar|fa|ca|nk/.test(n) ? Math.sqrt(k) : k; }
   // how far his muscles stand out is settled last. What that adds comes off the arms, legs and neck again, most of it at the thighs, under his shorts, and enough at the arms that they are better shaped but hardly thicker: the skeleton follows the chest, shoulders and hips, and a game must play out the same
-  const solid = clamp(RELIEF + .6 * m, -.25, .6), more = solid - B.mus; B.mus = solid - 4 * clamp(w.fat - .12, 0, .1); B.ar -= .05 * more; B.fa -= .05 * more; trim(B, s, w.lb, /th/); for (const n in B) B[n] = +B[n].toFixed(3); return B;
+  const solid = clamp(RELIEF + .6 * m, -.25, .6), more = solid - B.mus; B.mus = solid - 4 * clamp(w.fat - .12, 0, .1); B.ar -= .05 * more; B.fa -= .05 * more; trim(B, s, w.lb, /th/); if (B.th < THIN) { B.mus -= (THIN - B.th) * 5; trim(B, s, w.lb, /th/); } for (const n in B) B[n] = +B[n].toFixed(3); return B;
 }
 /* The way a man happens to be made, whatever he weighs: slope, taper, calf and top, each from -1 to 1 (see SHAPES in characters/flesh.js).
    A trunk is never much wider at the waist than the model's own, or it hangs like a skirt: most men taper a little.
