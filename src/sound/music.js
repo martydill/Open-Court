@@ -6,11 +6,13 @@ const hertz = n => 220 * Math.pow(2, n / 12);
 // --------------------------------------------------------------- instruments: how each plays a note of so many seconds
 // a tone made of overtones, which stays clean however high it is. parts: [how many times the note, how strong]
 function tone(sec, f, parts, wobble = 0) { const x = blank(sec), n = x.length; for (const [k, a] of parts) { if (k * f > RATE * .45) continue; const d = k * f / RATE, much = wobble * Math.min(1.6, k) / TAU; let p = k * .27; if (!much) for (let i = 0; i < n; i++) { p += d; x[i] += sine(p) * a; } else for (let i = 0; i < n; i++) { p += d; x[i] += sine(p + much * sine(i * 6.4 / RATE)) * a; } } return x; }
-const saw = (n, top = 1) => Array.from({ length: n }, (_, i) => [i + 1, 1 / Math.pow(i + 1, top)]), DRAWBARS = [[.5, .55], [1, 1], [1.5, .45], [2, .7], [3, .32], [4, .38], [5, .12], [6, .14], [8, .16]];
+const saw = (n, top = 1) => Array.from({ length: n }, (_, i) => [i + 1, 1 / Math.pow(i + 1, top)]), DRAWBARS = [[.5, .7], [1, 1], [1.5, .3], [2, .5], [3, .16], [4, .2], [6, .05], [8, .06]];
 const INSTRUMENTS = {
-  organ: (sec, n) => { const x = tone(sec + .05, hertz(n), DRAWBARS, .16); ring(x, [[2100, .5, .003]], 1); return shape(x, [[0, 0], [.006, 1], [sec - .02, .92], [sec + .05, 0]]); },
+  // the horn of its loudspeaker turns, so it swells and leans all the time, and each key speaks with a knock and settles
+  organ: (sec, n) => { const x = tone(sec + .05, hertz(n), DRAWBARS, .3); for (let i = 0; i < x.length; i++) x[i] *= 1 + .22 * sine(i * 6.4 / RATE + .25); ring(x, [[hertz(n + 19), .7, .05]], 1); return filter(shape(x, [[0, 0], [.008, 1], [.12, .7], [sec - .03, .5], [sec + .05, 0]]), 'low', 2600, .6); },
   bass: (sec, n) => filter(shape(tone(sec, hertz(n - 24), saw(14)), [[0, 0], [.006, 1], [Math.min(sec * .6, .3), .65], [sec, 0]]), 'low', [[0, 1300], [.12, 420], [2, 300]], 1.2),
-  brass: (sec, n) => { const x = tone(sec, hertz(n) * .997, saw(20)); lay(x, tone(sec, hertz(n) * 1.004, saw(20))); return filter(shape(x, [[0, 0], [.03, 1], [sec * .7, .8], [sec, 0]]), 'low', [[0, 700], [.05, 3400], [.3, 2000], [2, 1500]], .9); },
+  // four players who don't start or tune quite alike, and let go of the note at once: a chord that is held sounds like cars
+  brass: (sec, n) => { const x = blank(sec); for (const [d, at] of [[.993, 0], [.998, .009], [1.003, .004], [1.009, .013]]) lay(x, tone(sec, hertz(n) * d, saw(18, 1.15), .05), { at }); return filter(shape(x, [[0, 0], [.02, 1], [.09, .55], [Math.max(.1, sec * .6), .25], [sec, 0]]), 'low', [[0, 500], [.03, 2600], [.12, 1300], [.5, 800], [2, 700]], .7); },
   bell: (sec, n) => { const x = blank(sec + .3), f = hertz(n + 12); ring(x, [[f, 1, .22], [f * 2.76, .3, .08], [f * 5.4, .12, .03]]); return fade(x, .001, .1); },
   strings: (sec, n) => { const x = tone(sec, hertz(n), saw(12, 1.1), .12); lay(x, tone(sec, hertz(n) * 1.006, saw(12, 1.1))); return filter(shape(x, [[0, 0], [Math.min(.35, sec * .3), 1], [sec * .8, .9], [sec, 0]]), 'low', 1900); }
 };
