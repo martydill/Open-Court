@@ -73,7 +73,7 @@ export const INKED = `
  float scalpAt(vec3 p){ float ax=abs(p.x),line=1.865+smoothstep(.045,.085,p.z)*(.055+(1.-smoothstep(.03,.055,ax))*.012)-(1.-smoothstep(-.026,-.008,p.z))*.080-(1.-smoothstep(-.09,-.05,p.z))*.012,b=-.010-.010*uInk.z,ear=max(max(1.-smoothstep(b-.008,b,p.z),smoothstep(.030,.036,p.z)),max(1.-smoothstep(.056,.064,ax),smoothstep(1.876,1.892,p.y-.35*abs(p.z-.012)))); return smoothstep(line-.030,line-.010,p.y)*ear; }
  float inked(vec3 c,vec3 p,float at){ float k=1.-smoothstep(.30,.92,dot(c,vec3(.3,.5,.2))/uInk.x); return at*max(k,uInk.z*smoothstep(.35,.80,at)*smoothstep(.96,.87,c.b/max(c.g,.002)/uGold)); }
  /* wide: the same place in the picture, softened. What is dark but has no dark about it is a freckle or a shadow, not hair */ float massed(float k,vec3 wide,vec3 p,float at){ return k*smoothstep(.22,.62,inked(wide,p,at)/max(at,.01)); }
- vec3 dye(vec3 was,vec3 photo,float k,vec3 p){ k*=mix(1.,smoothstep(1.905,1.945,p.y-.10*p.z+.006*sin(p.z*90.)),uInk.w); float l=clamp(dot(photo,vec3(.3,.5,.2))/max(uInk.y,.002),0.,3.5); return mix(was,uDye.rgb*(.25+.75*pow(l,.6)),uDye.a*k); }`;
+ vec3 dye(vec3 was,vec3 photo,float k,vec3 p){ k*=mix(1.,smoothstep(1.905,1.945,p.y-.10*p.z+.006*sin(p.z*90.)),uInk.w); float l=clamp(dot(photo,vec3(.3,.5,.2))/max(uInk.y,.002),0.,3.5); /* fair hair is orange in the photographs where skin shows through it */ { vec3 g=vec3(dot(was,vec3(.3,.5,.2))); was=mix(was,mix(uDye.rgb*g/max(dot(uDye.rgb,vec3(.3,.5,.2)),.01),g,.30),uInk.z*max(.60*k,.90*smoothstep(1.,.90,photo.b/max(photo.g,.002)/uGold)*smoothstep(1.856,1.868,p.y)*smoothstep(.052,.062,abs(p.x))*(1.-smoothstep(.030,.045,abs(p.z-.005))))); } /* also above the ears, which inked() leaves out */ return mix(was,uDye.rgb*(.25+.75*pow(l,.6)),uDye.a*k); }`;
 // Shoes. Everybody's have one shape and one picture; the cut, the panels, the sole and the finish are painted over them here.
 // uMake: cut, panel, sole, finish, as places in the lists in game/shoes.js. footAt: how far along the foot, 0 at the heel to 1 at the toe, and how far out from its middle line, in metres.
 const SHOE = `
@@ -147,7 +147,7 @@ export const BARBER = `
  vec3 bareAt(vec3 p){ float a=roundAt(p); return mix(mix(uBare,mix(uBare2[0],uBare2[1],smoothstep(1.862,1.886,p.y)),smoothstep(34.,52.,a)),uBare2[2],smoothstep(84.,112.,a)*(1.-smoothstep(1.825,1.89,p.y)))*(1.+(vn3(p*38.)-.5)*.14+(vn3(p*150.)-.5)*.12+(vn3(p*430.)-.5)*.10*vec3(.7,1.,1.1)); }
  // how much hair there is, 0 to 1. fw: the size of a pixel there, in metres
  float barbered(vec3 p,float fw){
-  float rough=mix(.0062,.0011,uEdge.w),n=vn3(p*vec3(520.,300.,520.))*.6+vn3(p*vec3(1500.,900.,1500.))*.4,k=smoothstep(-.5,.5,(hairEdge(p)+(n-.5)*rough)/max(rough*.55,fw))*(1.-onEar(p))*fadeAt(p);
+  float rough=mix(.0062,.0018,uEdge.w),n=vn3(p*vec3(520.,300.,520.))*.6+vn3(p*vec3(1500.,900.,1500.))*.4,e=hairEdge(p)+(vn3(p*105.)-.5)*mix(.0048,.0020,uEdge.w),k=smoothstep(-.5,.5,(e+(n-.5)*rough)/max(rough*.55,fw))*mix(mix(.30,.62,uEdge.w),1.,smoothstep(-.001,mix(.012,.0065,uEdge.w),e+(n-.5)*.004))*(1.-onEar(p))*fadeAt(p); /* no line is quite straight, and the hair is thinner by its edge */
   if(uWave.y!=0.){ float d=abs(p.x-uWave.y*(.047-.10*max(0.,.05-p.z)*step(p.z,.05))); k*=1.-smoothstep(.0014+fw,.0007,d)*smoothstep(-.045,-.030,p.z)*step(1.93,p.y); }
   return k; }
  // his colour; bleached hair is dark at the sides
