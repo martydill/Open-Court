@@ -28,7 +28,7 @@ const take = (group, id, name, more, play) => ({ group, id, name, ball: false, l
 const title = s => s.replace(/([a-z])(\d)/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const all = (table, names) => Object.keys(table).map(k => [k, names[k] || title(k)]); // what has no name here goes by its key, so nothing new is ever left out
 // --------------------------------------------------------------- on the move
-const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5], more.face); });
+const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [way[0] * -4.5, more.from ?? -3.5], more.face); });
 const MOVING = [
   gait('stroll', 'Stroll', 1.1, [0, 1], { context: 'dead' }), gait('walk', 'Walk', 1.4), gait('walk2', 'Walk, second style', 1.4, [0, 1], { sty: { walk2: 1 } }),
   gait('jog', 'Jog', 3.1), gait('jog2', 'Jog, second style', 3.1, [0, 1], { sty: { jog2: 1 } }), gait('sprint', 'Sprint', p => p.a.spd, [0, 1], { from: -11, most: 1.9 }),
