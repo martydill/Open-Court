@@ -5,7 +5,7 @@ import { TEAMS } from '../src/game/league.js';
 import { PASSES, CATCHES, chooseCatch } from '../src/animation/passes.js';
 import { strain } from '../src/animation/joints.js';
 import { Take, catalogue, record } from '../src/debug/takes.js';
-import { lib } from './helpers.js';
+import { DT, empty, game, lib, put } from './helpers.js';
 
 const DEG = 180 / Math.PI, L = lib(), LIST = catalogue(L), GUARD = TEAMS[0].roster[0], CENTER = TEAMS[3].roster[4], sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 const col = (r, n, j) => { const i = r.L.C[n] * 9; return [r.G[i + j], r.G[i + 3 + j], r.G[i + 6 + j]]; }, turnBy = (r, i, v) => [0, 1, 2].map(k => r.G[i * 9 + k * 3] * v[0] + r.G[i * 9 + k * 3 + 1] * v[1] + r.G[i * 9 + k * 3 + 2] * v[2]), at = (p, n) => p.rig.bone(n, [0, 0, 0]);
@@ -50,4 +50,19 @@ describe('catches', () => {
     }); assert.deepEqual([...kinds], [k]);
   });
   test('low he goes down for it, and high he reaches up', () => { const go = k => { const t = new Take(L, GUARD, LIST.find(i => i.id === 'catch-' + k)); let r = null; record(t, () => { if (!r && t.G.ball.own === t.p) r = { hip: at(t.p, 'Pelvis')[1], hand: at(t.p, 'L Hand')[1] }; }); return r; }, low = go('low'), chest = go('chest'), high = go('high'); assert.ok(low.hip < chest.hip - .05); assert.ok(low.hand < chest.hand - .25 && high.hand > chest.hand + .3); });
+  // how far a hand is in front of its shoulder, as his chest is turned and tipped
+  const ahead = (p, i) => { const q = i ? 'R' : 'L'; return dot(sub(at(p, q + ' Hand'), at(p, q + ' UpperArm')), col(p.rig, 'Spine2', 2)) / p.s; };
+  test('he takes it in front of his chest or beside it, from wherever it comes and however he stands', () => {
+    for (const [pose, v, more] of [['upright', 0, {}], ['crouched', 0, { sp: 1 }], ['running', 6, {}], ['backing off', -3, {}], ['sliding', 0, { vx: 3.5 }]]) for (const yaw of [0, 2]) {
+      const G = empty(), p = put(G.p[0], 0, 3, { yaw, vx: Math.sin(yaw) * v, vz: Math.cos(yaw) * v, ...more }), hold = { ...p }; for (let i = 0; i < 40; i++) { Object.assign(p, { yaw, vx: hold.vx, vz: hold.vz }); G.poseAll(DT); }
+      const m = G.throws.mid(p), z = col(p.rig, 'Spine2', 2), c = Math.cos(p.yaw), s = Math.sin(p.yaw), chest = [c * z[0] - s * z[2], z[1], s * z[0] + c * z[2]];
+      for (const kind of Object.keys(CATCHES)) for (const up of [.5, 1, 1.4, 1.9]) for (let a = -180; a < 180; a += 30) for (const far of [.05, .4, 1]) { const q = G.throws.before(p, [Math.sin(a / DEG) * far, up * p.s, Math.cos(a / DEG) * far], kind), d = dot(sub(q, m), chest) / p.s, tag = `${kind}, ${pose}, ${a} degrees, ${far} m off at ${up}`; assert.ok(d > -.02 || up > 1.6 && d > -.1, `${tag}: ${d.toFixed(2)} m in front of him`); assert.equal(q[1], up * p.s); assert.ok(Math.hypot(...sub(q, m).filter((_, k) => k !== 1)) < 1.05 * p.s, `${tag}: out of reach`); }
+    }
+  });
+  test('and in a game no arm goes behind him for it', () => {
+    let n = 0, takes = 0; const bad = []; for (const seed of [1, 2, 3, 4]) { const G = game({ seed, len: 240 }); let last = null; for (let i = 0; i < 70 / DT; i++) { G.step(DT); G.ev.length = 0; const b = G.ball, p = b.st === 'pass' && b.pass.take ? b.pass.to : b.own && b.own.got && b.own.got.t < .2 ? b.own : null; if (!p || p.off) { last = null; continue; } if (last !== p) { takes++; last = p; }
+      for (const k of [0, 1]) { if (p.rig.ik[k] < .9) continue; n++; const z = ahead(p, k), { cost } = arm(p, k); if (z < -.15 || cost > 1.5) bad.push(`seed ${seed}, player ${p.id} at ${G.t.toFixed(2)}: ${z.toFixed(2)} m, strained by ${cost.toFixed(1)}`); }
+    } } assert.ok(takes > 50 && n > 1500, `only ${takes} catches, ${n} arms`); assert.ok(bad.length < n * .002, `${bad.length} times in ${n}:\n${bad.slice(0, 12).join('\n')}`);
+  });
+  test('and he straightens up for a high one', () => { const tip = up => { const G = empty(), p = put(G.p[0], 0, 3), u = p.rig, s = { x: 0, z: 3, yaw: 0, vf: 0, vl: 0, mode: 'stance', pitch: .7, tall: up }; for (let i = 0; i < 60; i++) u.update({ ...s }, DT); return Math.asin(-col(u, 'Spine2', 2)[1]) * DEG; }; assert.ok(tip(0) > 35, `${tip(0)}`); assert.ok(tip(1) < 25, `${tip(1)}`); });
 });
