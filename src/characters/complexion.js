@@ -27,6 +27,7 @@ export function complexion(p) {
 // A beard has four parts, each 0 to 1: moustache, chin with the sides of the mouth, a strap along the jaw, and the cheeks
 const BEARDS = [[4, [0, 0, 0, 0]], [2.2, [1, 1, 1, 1], .02, .26], [1.4, [1, 1, 1, 1], .5, .95], [1.5, [1, 1, 0, 0], .4, 1], [.6, [1, 0, 0, 0], .4, .9], [.7, [.35, .25, 1, 0], .4, .95], [.6, [0, 1, 0, 0], .3, .9]]; // how usual, the parts, and how thick at least and at most
 const FULL = new Set(['O5', 'a15', 'k15', 'k18']), ROUND_MOUTH = new Set(['D1', 'a17', 'w01', 'a21', 's01', 'p07', 'k13', 'k14', 'k16', 'k17']); // heads that come with a beard, and those with only a moustache and chin, which leaves the rest to grow
+export const fullBeard = head => FULL.has(head);
 export const bearded = head => FULL.has(head) || ROUND_MOUTH.has(head);
 // Some whose head came with a goatee shave it off, and may then grow something else. The rest of ROUND_MOUTH have stubble too far up the cheeks for that.
 const GOATEE = new Set(['D1', 'a17', 'w01', 'k14', 'k16', 'k17']);

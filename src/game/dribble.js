@@ -26,8 +26,10 @@ export class Dribble {
     const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; this.settle(p, dt); if (p.sp) { this.spin(p, at); return; }
     const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (drawn(p)) this.handle(p, v, here, at); else if (p.cr) this.captured(p, v, here, at); else this.bounce(p, dt, v, at);
   }
-  // how low he is, and how fancy this stretch of dribbling
-  settle(p, dt) { const A = p.A, P = p.rig.P, C = p.rig.L.C, h = (P[C['L Thigh'] * 3 + 1] + P[C['R Thigh'] * 3 + 1]) / 2 / p.s; A.hy = h; A.hip += (clamp(h, .72, 1.05) - A.hip) * (1 - Math.exp(-dt * 5)); A.dv += (A.dvT - A.dv) * (1 - Math.exp(-dt * 4)); A.dl = (A.dl ?? (p.sd > 0 ? 1 : 0)) + ((p.sd > 0 ? 1 : 0) - (A.dl ?? 0)) * (1 - Math.exp(-dt * 12)); }
+  // how low he is, and how fancy this stretch of dribbling. How high his hips are goes by his speed and by how closely he is guarded, and in a drawn move by how low it takes him, as measured on the poses, and not by the pose itself, or a change to his legs would change the game
+  settle(p, dt) {
+    const A = p.A, q = drawn(p), g = clamp(A.gk, 0, 1), low = q ? curve(HANDLES[q.k].low, q.t - .10, 1) : 0, h = p.rig.leg * (mix(p.post ? .94 : mix(mix(.917, .872, g), mix(.985, .955, g), sm(.3, 2.6, hyp(p.vx, p.vz))), .84, sm(0, .13, low)) - low); A.hy = h; A.hip += (clamp(h, .72, 1.05) - A.hip) * (1 - Math.exp(-dt * 5)); A.dv += (A.dvT - A.dv) * (1 - Math.exp(-dt * 4)); A.dl = (A.dl ?? (p.sd > 0 ? 1 : 0)) + ((p.sd > 0 ? 1 : 0) - (A.dl ?? 0)) * (1 - Math.exp(-dt * 12));
+  }
   local(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z; return [c * x - s * z, b.y, s * x + c * z]; }
   // the free flight between hands: leaves R at u0, meets the floor at uf and reaches T at u1; per is the seconds in one unit of u
   flight(R, T, u, u0, uf, u1, per) {
