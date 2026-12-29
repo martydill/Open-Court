@@ -43,7 +43,7 @@ footer{display:flex;flex-wrap:wrap;align-items:center;gap:4px 26px;padding:30px 
 footer a{padding:10px 0}
 
 @media(hover:hover){.btn:hover{background:#a8380a}.last .btn:hover{background:#0a3138}}
-@media(min-width:640px){.courts :first-child{grid-column:1/-1}.courts{grid-template-columns:1fr 1fr}.clubs{grid-template-columns:repeat(5,1fr)}}
-@media(min-width:1000px){.shots{grid-template-columns:repeat(6,1fr)}.shots :first-child{grid-column:span 4}.shots :last-child{grid-column:span 2;height:100%;object-fit:cover;object-position:62% 50%}.clubs{grid-template-columns:repeat(10,1fr)}}
+@media(min-width:640px){.shots,.courts{grid-template-columns:1fr 1fr}.shots :nth-child(-n+2),.courts :first-child{grid-column:1/-1}.clubs{grid-template-columns:repeat(5,1fr)}}
+@media(min-width:1000px){.shots{grid-template-columns:repeat(6,1fr)}.shots img{grid-column:span 3}.shots :first-child{grid-column:span 4}.shots :nth-child(2){grid-column:span 2;height:100%;object-fit:cover;object-position:62% 50%}.clubs{grid-template-columns:repeat(10,1fr)}}
 @media(max-width:900px){.hero{min-height:min(100svh,860px)}.hero img{object-position:50% 0}.hero::after{background:linear-gradient(rgba(4,22,26,.7),transparent 110px,transparent 30%,rgba(4,22,26,.94) 66%)}.intro{align-self:end;gap:16px;padding-bottom:34px}.plate{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
