@@ -7,7 +7,7 @@ export class Footwork {
   constructor(G) { this.G = G; }
   // f.cut: { n, t, k, on, off, x, z, stay }: which step it is, seconds since he began, which foot (1: the right one), when it lands and lets go, and where; stay: it is down already. f.push: how much of the sinking he is doing, f.tip: how far he leans, in radians, and f.way where to
   step(f, dt) {
-    const { p } = f, q = p.cut2 || (p.cut2 = { n: 0, t: 9, k: 0, on: 0, off: 0, x: 0, z: 0, ax: 0, az: 1, w: 0, stay: false }), dx = (p.tox || 0) - p.vx, dz = (p.toz || 0) - p.vz, D = hyp(dx, dz); q.t += dt; f.push = f.tip = 0; f.way = q;
+    const { p } = f, q = p.cut2 || (p.cut2 = { n: 0, t: 9, k: 0, on: 0, off: 0, swing: 0, x: 0, z: 0, ax: 0, az: 1, w: 0, stay: false }), dx = (p.tox || 0) - p.vx, dz = (p.toz || 0) - p.vz, D = hyp(dx, dz); q.t += dt; f.push = f.tip = 0; f.way = q;
     if (f.a || p.sp || p.bk || p.hs || p.post || p.emo || p.off || p.stun > 0 || p.halts || f.stop > .05 || f.own && drawn(p) || p.reel) { q.t = 9; return; }
     if (q.t > q.off + PUSH.again && this.turns(f, D, dx, dz)) { q.n++; q.t = dt; q.stay = f.sp < .6; this.plan(f, q, D, dx, dz, true); if (q.t > 1) return; } else if (!q.stay && q.t < q.on - .03) { if (D < 1.2) { q.t = 9; return; } this.plan(f, q, D, dx, dz, false); } // he may think better of it before the foot is down
     const { lean, out } = q.stay ? PUSH.start : PUSH; if (q.t > q.off + out) return; f.push = q.w * sm(0, .09, q.t) * (1 - sm(q.off - .02, q.off + PUSH.out, q.t)); f.tip = q.w * lean * sm(0, .26, q.t) * (1 - sm(q.off, q.off + out, q.t)); if (q.t <= q.off) f.cut = q;
@@ -17,8 +17,17 @@ export class Footwork {
   plan(f, q, D, dx, dz, first) {
     const { p, c, s } = f, S = p.s, ax = dx / D, az = dz / D, acc = p.tox * p.vx + p.toz * p.vz < 0 ? 17 : 12.5, out = -(p.vx * ax + p.vz * az), apex = Math.max(0, out) / acc, by = hyp(p.vx + ax * out, p.vz + az * out), half = Math.min(PUSH.half, PUSH.past / Math.max(by, .1)), side = -(c * ax - s * az); // apex: when he is furthest out; side: how far to his left the foot belongs
     q.ax = ax; q.az = az; const F = p.rig.ft; if (first) { q.w = sm(PUSH.least - 1, 5.5, D); const ph = p.rig.phase; q.k = Math.abs(side) > .3 ? side > 0 ? 0 : 1 : ph > .2 && ph < .7 ? 1 : 0; if (q.stay) { if (F && F[0].ex != null && Math.abs(side) <= .3) { const back = F.map(e => -(e.ex - p.x) * ax - (e.ez - p.z) * az); if (Math.abs(back[0] - back[1]) > .04) q.k = back[0] > back[1] ? 0 : 1; } q.on = 0; q.off = PUSH.first; return; } }
-    q.on = Math.max(PUSH.swing, q.t + apex - half); q.off = Math.max(q.on + PUSH.down, q.t + apex + half); const wide = PUSH.wide * mix(.8, 1.1, q.w) * S, g = (q.k ? -1 : 1) * (1 - Math.abs(side)) * .11 * S, far = apex + clamp(q.on - q.t - apex, 0, .1) * .5;
+    if (first) q.swing = PUSH.swing;
+    q.on = Math.max(q.swing, q.t + apex - half); q.off = Math.max(q.on + PUSH.down, q.t + apex + half); const wide = PUSH.wide * mix(.8, 1.1, q.w) * S, g = (q.k ? -1 : 1) * (1 - Math.abs(side)) * .11 * S, far = apex + clamp(q.on - q.t - apex, 0, .1) * .5;
     q.x = p.x + p.vx * far + .5 * acc * ax * far * far - ax * wide + c * g; q.z = p.z + p.vz * far + .5 * acc * az * far * far - az * wide - s * g;
-    if (first && F && F[q.k].ex != null && hyp(q.x - F[q.k].ex, q.z - F[q.k].ez) > PUSH.fast * q.on) q.t = 9;
+    if (first && F && F[q.k].ex != null) {
+      // A trailing foot can land later if it still beats the turn and has time to push off.
+      // Keep that much swing time when the target is recalculated on the next frame.
+      const travel = hyp(q.x - F[q.k].ex, q.z - F[q.k].ez) / PUSH.fast;
+      if (travel > q.on) {
+        if (travel > q.t + apex || travel + PUSH.down > q.off) q.t = 9;
+        else q.on = q.swing = travel;
+      }
+    }
   }
 }

@@ -14,6 +14,7 @@ function watch(id, man = TEAMS[0].roster[0], mirror = false) {
 describe('pushing off', () => {
   for (const id of ['start', 'cut', 'cut-sharp', 'about', 'slide-back']) for (const mirror of [false, true]) test(`${id}${mirror ? ', the other way' : ''}: one foot stays where it is and he goes off it`, () => {
     const all = watch(id, undefined, mirror), down = all.filter(f => f.down); assert.ok(down.length > 4, `${down.length} frames`); assert.equal(new Set(down.map(f => f.n)).size, 1, 'one step, not several');
+    if (id === 'slide-back') assert.equal(down[0].stay, false, 'the shuffle became a standing start');
     const [a] = down, moved = Math.max(...down.map(f => Math.hypot(f.foot[0] - a.foot[0], f.foot[2] - a.foot[2]))); assert.ok(moved < .06, `it slides ${moved.toFixed(3)} m`);
     const l = down.at(-1), out = (l.hip[0] - l.foot[0]) * l.way[0] + (l.hip[1] - l.foot[2]) * l.way[1]; assert.ok(out > (a.stay ? .08 : .2) /* less off the foot he stood on, which begins under him */, `his hips are only ${out.toFixed(2)} m on from it`);
     const tip = (l.chest[0] - l.hip[0]) * l.way[0] + (l.chest[1] - l.hip[1]) * l.way[1]; assert.ok(tip > .03, `he leans ${tip.toFixed(3)} m the way he is going`);
