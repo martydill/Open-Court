@@ -36,3 +36,13 @@ describe('how far a club got', () => {
   test('a club is alive until it has lost a series', () => { const b = april(); assert.equal(b.P.alive(b.seed(0, 7)), true); assert.equal(b.P.alive(b.seed(0, 11)), false); play(b, x => x.hi, 2); assert.equal(b.P.alive(b.seed(0, 1)), true); assert.equal(b.P.alive(b.seed(0, 8)), false); });
   test('before there are any playoffs nobody has got anywhere', () => { const M = started(4); assert.equal(M.playoffs.reached(user(M)), 0); assert.equal(M.playoffs.alive(user(M)), false); });
 });
+
+test('a bye is not elimination, and play-in seeds survive upsets', () => {
+  const a = april(), { P, seed, po } = a;
+  assert.ok(P.waiting(seed(0, 5))); assert.ok(!P.waiting(seed(0, 11)));
+  play(a, x => x.lo, 1);
+  for (const x of po.series.filter(x => !x.r)) for (const t of [x.hi, x.lo]) {
+    const n = P.seed(x, t); assert.ok(n >= 7 && n <= 10); assert.equal(seed(x.conf, n), t);
+  }
+  assert.ok(!P.waiting(seed(0, 7)));
+});

@@ -16,7 +16,7 @@ export class Coaching {
   // --------------------------------------------------------------- timeouts
   // why team t can't have one now, or '' if it can. Its own ball, or a dead one, but not between quarters
   refusal(t) {
-    const { G } = this, b = G.ball, no = tr('You need the ball, or a stoppage'); if (G.o.solo || G.over || this.now != null || G.brk || G.fouls.pending || G.toGo <= 0) return tr('Not now'); if (this.left[t] < 1) return tr('No timeouts left');
+    const { G } = this, b = G.ball, no = tr('You need the ball, or a stoppage'); if (G.o.solo || G.over || this.now != null || G.brk || G.next?.tip === true || G.fouls.pending || G.toGo <= 0) return tr('Not now'); if (this.left[t] < 1) return tr('No timeouts left');
     if (G.phase === 'dead') return G.next ? '' : tr('Not now'); if (G.phase === 'made') return G.poss === t ? '' : no; if (G.phase === 'inb') return G.poss === t && b.own === G.inbounds.cur.p ? '' : no; return G.phase === 'live' && b.own && b.own.team === t && b.st !== 'act' ? '' : no;
   }
   // whoever has the ball puts it down for a referee to look after
@@ -26,7 +26,7 @@ export class Coaching {
     if (G.next.t === t && !G.next.ft) G.next.s = this.advance(t, G.next.s); G.log.write(t, tr('{team} timeout', clubWords(G.T[t]))); G.stop(tr('{team} timeout', clubWords(G.T[t])), REST); if (b.own) Object.assign(b, { own: null, st: 'free', shot: null, pass: null, t: 0, vx: 0, vy: 0, vz: 0 }); G.bench.recover(false); G.emit('whistle'); G.emit('timeout', { team: t }); return true;
   }
   // near the end of the game the ball moves up into the front court
-  advance(t, s) { const { G } = this, d = G.dir(t), z = CT.Z - 8.5; return G.per >= G.quarters && G.tactics.late && s.z * d < z ? { k: 'side', x: (s.x < 0 ? -1 : 1) * (CT.X + .6), z: d * z } : s; }
+  advance(t, s) { const { G } = this, d = G.dir(t), z = CT.Z - 8.5; return G.per >= G.quarters && G.tactics.late && s.z * d < 0 ? { k: 'side', x: (s.x < 0 ? -1 : 1) * (CT.X + .6), z: d * z } : s; }
   // the user has heard enough
   skip() { const { G } = this; if (this.now != null) G.pt = Math.min(G.pt, .2); }
   // the stoppage is over

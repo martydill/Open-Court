@@ -32,6 +32,22 @@ export class Playoffs {
   crown(x) {
     const { L } = this, { s } = L, men = L.roster(x.won), tot = {}; for (const g of s.games) if (g.po === x.id && g.box) for (const q of g.box[g.h === x.won ? 0 : 1]) tot[q.id] = (tot[q.id] || 0) + worth(q); const best = Object.keys(tot).sort((a, b) => tot[b] - tot[a])[0], p = L.people.get(best); this.po.mvp = p ? p.id : null; if (p) { p.acc.push(`${english('Finals MVP')} ${s.season + 1}`); L.news('award', phrase('{name} is the Finals MVP.', { name: `${p.first} ${p.name}` }), [x.won], [p.id], 98); } for (const q of men) q.acc.push(`${english('Champion')} ${s.season + 1}`);
   }
+  // No scheduled game yet: a bye, or waiting for the rest of the round.
+  waiting(t) {
+    const po = this.po;
+    if (!po || po.champion != null) return false;
+    const last = po.series.filter(x => x.hi === t || x.lo === t).at(-1);
+    if (!last) return po.seeds.some(l => l.slice(0, 6).includes(t));
+    return last.won === t || last.tag === '7' && last.lost === t;
+  }
+  // The playoff seeds replace the standings after the play-in. Its opening
+  // matchups still record the original seventh through tenth places.
+  seed(x, t) {
+    if (x.conf == null) return '';
+    if (x.r !== 0) return this.po.seeds[x.conf].indexOf(t) + 1;
+    const first = this.po.series.find(q => q.conf === x.conf && q.r === 0 && (q.hi === t || q.lo === t));
+    return +first.tag + (first.lo === t ? 1 : 0);
+  }
   alive(t) { return !!this.po && this.po.series.some(x => x.won == null && (x.hi === t || x.lo === t)); }
   // how far a club got: 0 missed, 1 lost in the first round, ... 4 lost the finals, 5 champions; .5 for the play-in
   reached(t) { if (!this.po) return 0; if (this.po.champion === t) return 5; const l = this.po.series.filter(x => x.hi === t || x.lo === t); return l.length ? Math.max(.5, ...l.map(x => x.r)) : 0; }

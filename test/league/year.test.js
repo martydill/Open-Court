@@ -28,5 +28,18 @@ test('men in a league saved with older bodies are given new ones of the same wei
   men[0].look.b.ar = .9; new Franchise(s); assert.equal(men[0].look.b.ar, .9, 'only once');
 });
 test('a saved league plays on after it is loaded', () => { const a = days(started(21), s => s.day >= 60), text = JSON.stringify(a.s), b = new Franchise(JSON.parse(text)); assert.equal(JSON.stringify(b.s), text); assert.deepEqual(b.standing(0).map(t => t.id), a.standing(0).map(t => t.id)); assert.equal(b.nextGame().i, a.nextGame().i); days(b, s => s.day >= 90); whole(b, 'after loading'); });
-test('the user hears about his own men, and options wait for him', () => { const L = league(12); playoffs(season(L)); L.toDraft(); L.draft.run(true); L.toOptions(); for (const o of L.s.todo) { assert.equal(L.people.get(o.id).tid, L.s.user); o.take = false; } const ids = L.s.todo.filter(o => o.kind === 'option').map(o => o.id); L.toFreeAgency(); for (const id of ids) assert.equal(L.people.get(id).tid, -1); });
+test('the user hears about his own men, and options wait for him', () => { const L = league(12); playoffs(season(L)); L.toDraft(); L.draft.run(true); L.toOptions(); for (const o of L.s.todo) { assert.equal(L.people.get(o.id).tid, L.s.user); o.take = false; } const ids = L.s.todo.filter(o => o.kind === 'option').map(o => o.id); L.toFreeAgency();
+  for (const id of L.s.draft.class) {
+    const p = L.people.get(id);
+    assert.equal(p.exp, 0);
+    if (p.draft?.n > 30) assert.ok(L.contracts.salary(p) >= L.contracts.least(p));
+  }
+  for (const id of ids) assert.equal(L.people.get(id).tid, -1); });
 test('an offer in free agency is answered', () => { const L = league(12); playoffs(season(L)); L.toDraft(); L.draft.run(true); L.toOptions(); L.toFreeAgency(); const p = L.market.agents().filter(q => !q.rfa && q.rights !== L.s.user && q.ovr < 76).at(0), pay = L.contracts.least(p); for (const q of L.roster(L.s.user).slice(0, 10)) L.move(q, 9); L.s.bids[p.id] = { pay: Math.max(pay, Math.round(L.market.price(p) * 1.4)), years: 3, opt: null }; for (let i = 0; i < 12 && L.s.bids[p.id]; i++) L.summerDay(); assert.equal(p.tid, L.s.user); });
+
+test('morale changes affect rotations equally before and after reopening a save', () => {
+  const L = started(3), plan = L.rotation.of(0);
+  L.people.get(plan.five[0]).mor = 0;
+  const reopened = new Franchise(structuredClone(L.s));
+  assert.deepEqual(L.rotation.of(0), reopened.rotation.of(0));
+});
