@@ -78,15 +78,34 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
 // Sets dens (hair where it beats th), mid (the shape of the locks, used for light and shade) and tone (how light or dark this strand is).
 const FIELD = {
   // tight curls: a cloud of small tufts
-  coil: `vec3 q=vQ*360.; q+=(vec3(vn3(q*.45+3.),vn3(q*.45+17.),vn3(q*.45+31.))-.5)*2.6; float a=lod(vn3(q),fw*360.),b=lod(vn3(q*2.3+5.),fw*830.),c=lod(vn3(vQ*150.),fw*150.); mid=a*.55+c*.45; dens=a*.46+b*.26+c*.28; th=.17+s*.44; tone=1.0+.50*b;`,
+  coil: `vec3 q=vQ*360.; q+=(vec3(vn3(q*.45+3.),vn3(q*.45+17.),vn3(q*.45+31.))-.5)*2.6; float a=lod(vn3(q),fw*360.),b=lod(vn3(q*2.3+5.),fw*830.),c=lod(vn3(vQ*150.),fw*150.); mid=a*.55+c*.45; dens=a*.46+b*.26+c*.28; th=.17+s*.44; strand=.45*a+.55*b; tone=.85+.60*strand+.20*c;`,
   // two-strand twists: tapering ropes that lean this way and that
-  twist: `vec3 lean=(vec3(vn3(P*38.),vn3(P*38.+9.),vn3(P*38.+21.))-.5)*.017*vS*vS; vec4 c=cell((P+lean)*92.); float r=length(c.xyz),tw=lod(sin(atan(c.x+c.z*.4,c.y+c.z*.6)*2.+vS*vL*1500.+c.w*40.)*.5+.5,fw*400.); mid=1.-r*1.15; dens=mid+(tw-.5)*.10+(lod(vn3(P*900.+vS*9.),fw*900.)-.5)*.16; th=.12+s*s*(.40+.34*c.w); tone=.72+.34*tw+.20*c.w; mid=mix(.55,mid,1.-far*.55);`,
+  twist: `vec3 lean=(vec3(vn3(P*38.),vn3(P*38.+9.),vn3(P*38.+21.))-.5)*.017*vS*vS; vec4 c=cell((P+lean)*92.); float r=length(c.xyz),tw=lod(sin(atan(c.x+c.z*.4,c.y+c.z*.6)*2.+vS*vL*1500.+c.w*40.)*.5+.5,fw*400.); float fuzz=lod(vn3(vQ*740.+c.w*13.),fw*740.);
+    strand=.58*tw+.42*fuzz;
+    mid=1.-r*1.15; dens=mid+(tw-.5)*.18+(fuzz-.5)*.23; th=.12+s*s*(.40+.34*c.w); tone=.59+.44*tw+.27*c.w+.25*fuzz;
+    mid=mix(.55,mid+.105*(tw-.5)+.065*(fuzz-.5),1.-far*.75);`,
   // cornrows: plaits running from the hairline to the neck, with bare partings between
-  braids: `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; tone=.80+.25*ln+.15*sd;`,
+  braids: `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; strand=.65*ln+.35*sd; tone=.66+.38*ln+.30*sd;`,
   // combed back: strands lie along the head, gathered into locks
-  swept: `vec2 w=comb(vQ); float sh=floor(vS*40.+.5); w.x+=(vn3(vec3(w.x*9.,w.y*16.,1.))-.5)*.055+(vn3(vec3(w.x*24.,w.y*34.,5.))-.5)*.016; float lock=lod(vn3(vec3(w.x*44.,w.y*13.,2.)),fw*230.)*.5+lod(vn3(vec3(w.x*118.,w.y*19.,7.)),fw*620.)*.5,a=lod(vn3(vec3(w.x*320.,w.y*24.,sh)),fw*1700.),b=lod(vn3(vec3(w.x*560.,w.y*30.,sh+40.)),fw*2900.); mid=.5+(lock-.5)*.7; dens=lock*.40+a*.34+b*.26; th=.16+s*.40; tone=.70+.32*a+.28*b; strand=a*.5+b*.5;`,
+  swept: `vec2 w=comb(vQ);
+    // Neighbouring locks curve together, but the fine strands drift apart.
+    float flow=vn(w*vec2(8.,21.))-.5;
+    w.x+=flow*.070+(vn(w*vec2(26.,38.)+5.)-.5)*.024;
+    float lock=lod(vn(w*vec2(37.,22.)),fw*205.);
+    float tuft=lod(vn(w*vec2(102.,38.)+lock),fw*530.);
+    float thread=lod(vn(w*vec2(204.,48.)+vec2(tuft,vS*4.)),fw*980.);
+    float loose=lod(vn3(vec3(w*vec2(303.,88.),vS*24.)),fw*1510.);
+    // Use the projected width across the lock. Along its length a
+    // shallow viewing angle can still resolve individual hairs.
+    float phase=w.x*182.+tuft*1.4+flow*3.;
+    float fibre=lod(vn(vec2(phase,w.y*67.)),fwidth(phase));
+    strand=.34*thread+.18*tuft+.12*loose+.36*fibre;
+    mid=.5+.40*(lock-.5)+.28*(tuft-.5)+.13*(thread-.5);
+    dens=.19*lock+.23*tuft+.29*thread+.29*loose;
+    th=.15+s*.46;
+    tone=.94+.39*(strand-.5)+.54*(fibre-.5)+.09*(lock-.5);`,
   // Cut close. The colour is the photograph's, so these only say where there is a hair: curls too tight to see one by one
-  short: `vec3 q=vQ*520.; q+=(vec3(vn3(q*.5+3.),vn3(q*.5+17.),vn3(q*.5+31.))-.5)*2.; float a=lod(vn3(q),fw*520.),b=lod(vn3(q*2.4+5.),fw*1250.); mid=.5+(a-.5)*.5; dens=a*.52+b*.48; th=.26+s*.40; tone=.80+.40*b;`,
+  short: `vec3 q=vQ*520.; q+=(vec3(vn3(q*.5+3.),vn3(q*.5+17.),vn3(q*.5+31.))-.5)*2.; float a=lod(vn3(q),fw*520.),b=lod(vn3(q*2.4+5.),fw*1250.); mid=.5+(a-.5)*.5; dens=a*.52+b*.48; th=.26+s*.40; strand=.55*a+.45*b; tone=.64+.72*strand;`,
   // short and straight: hairs that lie away from the crown
   crop: `vec2 w=crown(P); float sh=floor(vS*30.+.5),pr=fw/max(.02,length(P.xz-vec2(0.,-.03))); w.x+=(vn3(P*30.)-.5)*.10+(vn3(P*110.+7.)-.5)*.02; float a=lod(vn3(vec3(w.x*130.,w.y*70.,sh)),pr*80.),b=lod(vn3(vec3(w.x*300.,w.y*120.,sh+31.)),pr*170.); mid=.5+(a-.5)*.35; dens=a*.5+b*.5; th=.24+s*.42; tone=.74+.30*a+.26*b; strand=a*.4+b*.6;`
 };
@@ -105,7 +124,7 @@ const LONG_HAIR = (type, under) => `
 // The rest of what a shell shows, after FIELD. Short hair is wherever the photograph has some, a hair at a time, so its edge is as ragged as the real one
 const PHOTO = (type, under) => `
       float hm; vec4 pic=vec4(0.); if(uTrim.x>.5) hm=barbered(P,fw); else { pic=texture2D(tHead,vU); closeUp(vU); pic=mix(pic,texture2D(tNear,gQ),gK); float at=scalpAt(P)*smoothstep(1.800,1.840,P.y); hm=massed(inked(texture2D(tHead,vU,1.5).rgb,P,at),texture2D(tHead,vU,4.).rgb,P,at); } if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
-      float aw=max(.07,min(fw*60.,.30)),al=smoothstep(th-aw,th+aw,dens-(1.-smoothstep(.10,.85,hm))*.5)*smoothstep(.04,.30,hm)*mix(1.,uTrim.x>.5?.50:.04,smoothstep(.25,.70,abs(dot(normalize(vNormal),normalize(vViewPosition))))); /* mostly along the outline: from above it is the photograph that shows */ al+=(fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))+vS*7.3))-.5)*.34*smoothstep(.0002,.0005,fw)*step(.02,al); /* or each shell would end in a line of its own */ ${type === 'crop' ? 'al*=1.-uNear; /* close by, single hairs take over (strands.js) */' : ''} if(al<.06) discard; diffuseColor.a=al; open=mix(.85,1.,vS); ${under ? 'open*=.6;' : ''}
+      float aw=max(.07,min(fw*60.,.30)),al=smoothstep(th-aw,th+aw,dens-(1.-smoothstep(.10,.85,hm))*.5)*smoothstep(.04,.30,hm)*mix(1.,uTrim.x>.5?.50:.04,smoothstep(.25,.70,abs(dot(normalize(vNormal),normalize(vViewPosition))))); /* mostly along the outline: from above it is the photograph that shows */ al+=(lod(vn3(vQ*1100.+vS*7.3),fw*950.)-.5)*.34*smoothstep(.0002,.0005,fw)*step(.02,al); /* or each shell would end in a line of its own */ ${type === 'crop' ? 'al*=1.-uNear; /* close by, single hairs take over (strands.js) */' : ''} if(al<.06) discard; diffuseColor.a=al; open=mix(.85,1.,vS); ${under ? 'open*=.6;' : ''}
       vec3 col=min(pow(pic.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*uTone,vec3(.78,.62,.54)); col=uTrim.x>.5?hairTone(P)*(1.+.5*waves(P)):dye(col,pic.rgb,1.,P); if(uTrim.x<.5) col=mix(col,uCol*(.7+.6*dens),(1.-uInk.z)*smoothstep(1.4,3.2,dot(pic.rgb,vec3(.3,.5,.2))/max(uInk.y,.002))); /* where skin shows through dark hair in the picture, the hair itself is no lighter */ diffuseColor.rgb=mix(col*tone,vec3(.30),uClay);`;
 
 const inPhoto = type => type === 'short' || type === 'crop';
@@ -138,16 +157,16 @@ export function patchHair(m, u, type, under) {
       vec3 P=vRest; float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens=0.,th=0.,tone=1.,row=1.,s=max(0.,(vS-uCore)/(1.-uCore));
       { ${FIELD[type]} }
 ${photo ? PHOTO(type, under) : LONG_HAIR(type, under)}`)
-      .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0028' : type === 'crop' ? '.0060' : type === 'short' ? '.0022' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
-        ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : 'cross(COMB,vec3(P.x,P.y-1.80,P.z))'}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.35'});` : ''} }`)
+      .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0011' : type === 'crop' ? '.0060' : type === 'short' ? '.0022' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
+        ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : 'cross(COMB,vec3(P.x,P.y-1.80,P.z))'}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.68'});` : ''} }`)
       // light glances off strands in bands across them, and gets through curls rather than stopping at their edge
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
       void RE_Direct_Hair(const in IncidentLight l,const in vec3 gp,const in vec3 n,const in vec3 v,const in vec3 cn,const in PhysicalMaterial m,inout ReflectedLight r){
         float nl=dot(n,l.direction),wrap=saturate((nl+.35)/1.35); vec3 h=normalize(l.direction+v);
         ${combed ? `float tl=dot(hairT,l.direction),lit=smoothstep(-.25,.35,nl); vec3 t1=normalize(hairT+n*.10),t2=normalize(hairT-n*.16); float a=dot(t1,h),b=dot(t2,h);
         r.directDiffuse+=l.color*mix(wrap*wrap,sqrt(max(0.,1.-tl*tl))*wrap,.6)*BRDF_Lambert(m.diffuseContribution);
-        r.directSpecular+=l.color*lit*${type === 'crop' ? '(pow(max(0.,1.-b*b),16.)*(m.diffuseContribution*.16+.0045))' : '(pow(max(0.,1.-a*a),70.)*.016+pow(max(0.,1.-b*b),14.)*(m.diffuseContribution*.16+.003))'}*(.35+1.3*strand);`
-        : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10));`} }
+        r.directSpecular+=l.color*lit*${type === 'crop' ? '(pow(max(0.,1.-b*b),16.)*(m.diffuseContribution*.16+.0045))' : '(pow(max(0.,1.-a*a),70.)*.016+pow(max(0.,1.-b*b),14.)*(m.diffuseContribution*.16+.003))'}*(.19+1.62*strand);`
+        : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10)+pow(d,38.)*.016*strand*strand);`} }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Hair`)
       .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${photo ? '.30' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');

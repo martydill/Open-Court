@@ -88,7 +88,17 @@ export class Career {
   square(g, r, live) {
     const { L, p } = this; if (!p) return r; const i = g.h === p.tid ? 0 : 1, did = live.box[p.id], team = r.box[i], q = team && team.find(x => x.id === p.id); if (!q || !did || live.len >= 2880 && live.share >= 1) return r; const long = 2880 / live.len, k = clamp(Math.sqrt(did.min / 10), 0, 1), rest = 1 - live.share * k, mates = team.filter(x => x !== q && x.min > 0);
     const more = { two: x => x.fgm - x.tpm, twoOff: x => x.fga - x.tpa - (x.fgm - x.tpm), three: x => x.tpm, threeOff: x => x.tpa - x.tpm, ft: x => x.ftm, ftOff: x => x.fta - x.ftm, orb: x => x.orb, drb: x => x.reb - x.orb, ast: x => x.ast, stl: x => x.stl, blk: x => x.blk, tov: x => x.tov }, put = { two: { fgm: 1, fga: 1, pts: 2 }, twoOff: { fga: 1 }, three: { fgm: 1, fga: 1, tpm: 1, tpa: 1, pts: 3 }, threeOff: { fga: 1, tpa: 1 }, ft: { ftm: 1, fta: 1, pts: 1 }, ftOff: { fta: 1 }, orb: { orb: 1, reb: 1 }, drb: { reb: 1 }, ast: { ast: 1 }, stl: { stl: 1 }, blk: { blk: 1 }, tov: { tov: 1 } }, most = { stl: 8, blk: 8, tov: 9, orb: 10, drb: 18, ast: 20 };
-    const pass = (from, to, what) => { for (const key in put[what]) { from[key] -= put[what][key]; to[key] += put[what][key]; } }; for (const what in more) { const have = more[what](q), want = Math.min(most[what] ?? 40, Math.round(have * rest + more[what]({ orb: 0, ...did }) * long ** .93 * k)); for (let n = Math.abs(want - have); n > 0; n--) { if (want > have) { const from = mates.filter(x => more[what](x) > 0).sort((a, b) => more[what](b) - more[what](a) || b.min - a.min)[0]; if (!from) break; pass(from, q, what); } else { const to = mates.slice().sort((a, b) => more[what](a) / a.min - more[what](b) / b.min)[0]; if (!to) break; pass(q, to, what); } } } return r;
+    // Move the corresponding shot on the chart along with its box-score credit.
+    const tries = new Map(r.tries?.[i]), kinds = { two: /[RM]/, twoOff: /[rm]/, three: /T/, threeOff: /t/ };
+    const pass = (from, to, what) => {
+      if (r.tries && kinds[what]) {
+        const shots = tries.get(from.id), at = shots.search(kinds[what]);
+        tries.set(from.id, shots.slice(0, at) + shots.slice(at + 1));
+        tries.set(to.id, (tries.get(to.id) || '') + shots[at]);
+      }
+      for (const key in put[what]) { from[key] -= put[what][key]; to[key] += put[what][key]; } }; for (const what in more) { const have = more[what](q), want = Math.min(most[what] ?? 40, Math.round(have * rest + more[what]({ orb: 0, ...did }) * long ** .93 * k)); for (let n = Math.abs(want - have); n > 0; n--) { if (want > have) { const from = mates.filter(x => more[what](x) > 0).sort((a, b) => more[what](b) - more[what](a) || b.min - a.min)[0]; if (!from) break; pass(from, q, what); } else { const to = mates.slice().sort((a, b) => more[what](a) / a.min - more[what](b) / b.min)[0]; if (!to) break; pass(q, to, what); } } }
+    if (r.tries) r.tries[i] = [...tries].filter(([, shots]) => shots);
+    return r;
   }
   // --------------------------------------------------------------- what he makes of himself
   // points a rating costs to raise by one: the higher the dearer, more for speed, wind and the like, more beyond what he was born to, and more for an older man

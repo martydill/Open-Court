@@ -121,7 +121,7 @@ export class Game {
   // a pass on its way is dropped: nobody catches it or picks it off after the whistle. A man on the floor gets up by himself
   stop(txt, sec) { const b = this.ball, o = b.own; b.blocked = null; this.turnovers.clear(); this.say(txt, 'warn'); this.phase = 'dead'; this.pt = sec; this.inbounds.cur = null; this.controls.clear(); this.scramble.clear(); if (o) { if (!this.scramble.diving(o)) o.act = null; if (b.st !== 'free') b.st = 'hold'; } else if (b.st === 'pass' || b.st === 'ref') { b.st = 'free'; b.pass = null; b.t = 0; } }
   // the whistle: team t throws in from the place nearest `at`
-  dead(txt, t, at) { this.turnovers.to(t); const l = at || this.ball; this.next = { t, s: this.inbounds.spot(l.x, l.z), sc: t === this.poss && !at ? Math.max(this.sc, 14) : 24 }; this.stop(txt, 1.5); this.emit('whistle'); }
+  dead(txt, t, at, sc) { this.turnovers.to(t); const l = at || this.ball; this.next = { t, s: this.inbounds.spot(l.x, l.z), sc: sc ?? (t === this.poss && !at ? Math.max(this.sc, 14) : 24) }; this.stop(txt, 1.5); this.emit('whistle'); }
   // --------------------------------------------------------------- quarters
   // clock is what is left of the whole game. toGo is what is left of this quarter, or of overtime, and goes on the scoreboard
   get quarters() { return this.o.len > 60 ? 4 : 2; } // a one-minute game has two halves
@@ -150,8 +150,10 @@ export class Game {
     this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); this.zone.step(); this.plays.step(dt); this.scramble.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.heat.step(dt); this.log.step(); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.lane.step(dt); this.coaching.step(); this.misconduct.step(); this.poseAll(dt); this.controls.showMeter();
   }
   runClocks(dt) {
+    // A shooting foul stops time at the whistle, even while the shot is still in flight.
+    if (this.fouls.pending) return;
     const b = this.ball, was = this.toGo; if (this.phase === 'live' && !(b.shot && b.shot.ft)) { const c = this.clock; this.clock = Math.max(this.after, c - dt); this.bench.tick(c - this.clock); } if (was > 0 && this.toGo <= 0) this.emit('buzzer');
-    if ((b.own || b.st === 'pass') && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) { this.log.write(this.poss, tr('Shot clock violation')); this.dead(tr('Shot clock violation'), 1 - this.poss); this.emit('horn'); } }
+    if ((b.own || b.st === 'pass' || b.st === 'free' && !b.shot && !this.scramble.tie) && this.phase === 'live') { const s = this.sc; this.sc = Math.max(0, this.sc - dt); if (s > 5 && this.sc <= 5) this.emit('tick'); if (this.sc <= 0 && b.st !== 'act' && this.toGo > 0) { this.log.write(this.poss, tr('Shot clock violation')); this.dead(tr('Shot clock violation'), 1 - this.poss); this.emit('horn'); } }
     if (this.toGo <= 0 && !(b.shot && b.st === 'free' && b.t < 3 && b.y > .3 && !b.shot.done) && b.st !== 'act') this.finish();
   }
   // the stoppage is over: free throws, or substitutions and a throw-in

@@ -23,9 +23,15 @@ export function buildFans(scene, D, seats, U, rnd, low) {
      vec3 n=mix(n0,n1,up); float c=cos(iP.w),q=sin(iP.w); mat2 R=mat2(c,-q,q,c); p*=iA.x; p.xz=R*p.xz; n.xz=R*n.xz; vH=p.y; vN=n; vU=uv; vTee=tee; vL=iT.x; vK=iT.yzw; gl_Position=low&&away<.9?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(iP.xyz+p,1.); }`,
     fragmentShader: `uniform sampler2D map; uniform float uClay,uDim; uniform vec3 uTm,uTa; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH; flat varying vec3 vK; ${PALETTE}
     void main(){ vec4 t=texture2D(map,vU); if(t.a<.42) discard; vec3 k=t.rgb; float gr=dot(k,vec3(.33));
-     float skin=smoothstep(.28,.50,(k.r-k.b)/max(k.r,.02))*smoothstep(.10,.22,k.r)*step(k.g,k.r)*step(k.b,k.g+.02); k*=mix(vec3(1.),vK.y<.40?vec3(1.):vK.y<.72?vec3(.57,.49,.43):vec3(.29,.225,.185),skin);
+     float skin=smoothstep(.28,.50,(k.r-k.b)/max(k.r,.02))*smoothstep(.10,.22,k.r)*step(k.g,k.r)*step(k.b,k.g+.02);
+     // The last third of each atlas cell contains the head. Preserve
+     // contrast around the eyes and add a little light reflected off the floor.
+     float face=(1.-vBody)*skin;
+     vec3 low=texture2D(map,vU,1.25).rgb;
+     k+=face*.32*clamp(k-low,-.30*k,.30*k);
+     k*=mix(vec3(1.),vK.y<.40?vec3(1.):vK.y<.72?vec3(.57,.49,.43):vec3(.29,.225,.185),skin);
      float tm=smoothstep(.86,.76,t.a)*step(.02,vTee+vBody); vec3 tc=vK.x>5.5?uTa:vK.x>4.5?uTm:vK.x>3.5?vec3(.045,.048,.056):vK.x>2.5?uTa:vK.x>1.5?uTm:cloth(vK.z); tc*=min(1.,.34/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.010)*(.45+min(gr,.5)*1.6),vK.x>.5?tm*.94:0.);
-     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.20+.50*max(0.,n.y)+.62*max(0.,dot(n,normalize(vec3(-sign(vK.x)*0.,.72,0.))))*.3; k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*uDim*vL*lit*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
+     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.20+.50*max(0.,n.y)+.62*max(0.,dot(n,normalize(vec3(-sign(vK.x)*0.,.72,0.))))*.3; k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*uDim*vL*(lit+face*vec3(.095,.074,.063))*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
   // nobody gets up right in front of the camera, and it doesn't look through anybody's head
   // light reaches the stands from the floor in front of them and the rig above
   mat.vertexShader = mat.vertexShader.replace('varying float vTee,vL,vH;', 'varying float vTee,vL,vH,vF,vBody;').replace('vTee=tee;', 'vTee=tee; vBody=step(fract(uv.x*4.),.6667); vF=dot(normalize(n+vec3(0.,1e-3,0.)),normalize(vec3(sin(iP.w)*.8,.45,cos(iP.w)*.8)));');

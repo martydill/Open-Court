@@ -7,9 +7,9 @@ import { dice } from './complexion.js';
 
 // n: how many at most. wide: how thick one is drawn, in metres; it stands for a few real ones. long: its length, shortest and longest. curl: whether it is a curl, which has no direction. from: how far up in the mass it begins, 0 at the skin and 1 on the outside
 export const LOCKS = {
-  crop: { n: 7500, wide: .00030, long: [.009, .019], from: [0, .45] }, swept: { n: 3600, wide: .00030, long: [.022, .048], from: [.72, 1] },
+  crop: { n: 7500, wide: .00030, long: [.009, .019], from: [0, .45] }, swept: { n: 4800, wide: .00030, long: [.022, .048], from: [.86, 1] },
   short: { n: 6500, wide: .00024, long: [.0014, .0030], from: [.1, .9], curl: true }, coil: { n: 5200, wide: .00026, long: [.0022, .0044], from: [.8, 1], curl: true },
-  twist: { n: 2600, wide: .00022, long: [.0018, .0036], from: [.6, 1], curl: true }, braids: { n: 900, wide: .00018, long: [.0020, .0050], from: [.7, 1], curl: true }
+  twist: { n: 3400, wide: .00022, long: [.0018, .0036], from: [.73, 1], curl: true }, braids: { n: 900, wide: .00018, long: [.0020, .0050], from: [.7, 1], curl: true }
 };
 const OVER = .0022; // how far a hair may hang over the edge of the others
 
@@ -25,7 +25,7 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { con
 const COMB = [0, -.148, -.989]; // the way combed hair runs, as in hair.js
 // Every hair as a curve through three points, with the way out of the head and a colour. root: what growHair says about each point: p at rest, at and t on his own head (where it is, and how far the hair stands out), n the way out of the hair, k surely hair, e metres from its edge, u place in the picture; and tris. r: dice. grain: from above, for straight hair. tone(u, p): the colour of the hair at that place in the picture and on the head. grows(u, p): whether any grows there; the mesh alone is too coarse to say. band: he wears a headband
 export function strands(type, { pts, tris }, r, { grain, tone, grows, band } = {}) {
-  const K = LOCKS[type], n = tris.length / 3, sum = new Float64Array(n), out = { a: [], b: [], c: [], up: [], tint: [] }; let all = 0;
+  const K = LOCKS[type], n = tris.length / 3, sum = new Float64Array(n), out = { a: [], b: [], c: [], up: [], tint: [], bend: [] }; let all = 0;
   for (let i = 0; i < n; i++) {
     const [a, b, c] = [0, 1, 2].map(q => pts[tris[i * 3 + q]]), x = [0, 1, 2].map(q => b.at[q] - a.at[q]), y = [0, 1, 2].map(q => c.at[q] - a.at[q]), area = Math.hypot(x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]), e = Math.min(a.e, b.e, c.e);
     all += area * Math.max(a.k, b.k, c.k) * (1 + 1.6 * Math.exp(-((e / .009) ** 2))); sum[i] = all; // more of them by the edge, where they show most
@@ -46,8 +46,13 @@ export function strands(type, { pts, tris }, r, { grain, tone, grows, band } = {
         if (Math.abs(D) > 1e-10) { const s = (gu * b2 - gv * a2) / D, z = (gv * a1 - gu * b1) / D; let g = along([0, 1, 2].map(j => (B.at[j] - A.at[j]) * s + (C.at[j] - A.at[j]) * z), up); if (dot(g, d) < 0) g = g.map(x => -x); const c = sm(.12, .5, clear) * sm(.008, .020, e); /* by the edge the clearest line in the picture is the edge itself */ d = along(d.map((x, j) => x * (1 - c) + g[j] * c), up); }
       }
       const g = (w3 - .5) * (type === 'swept' ? .22 : .55), x = [up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]], s = Math.min(long, e + OVER * (.3 + w4)) * (type === 'crop' ? Math.min(1, .45 + h / .008) : 1), drop = s * s / .19; // the head curves away under it
-      const rise = h * (type === 'swept' ? .06 + .10 * w4 : Math.max(0, 1.12 - from) * (.5 + .6 * w4)); mid = root.map((o, j) => o + (d[j] + x[j] * g * .4) * s * .5 + up[j] * (rise * .85 - drop * .25)); tip = root.map((o, j) => o + (d[j] + x[j] * g) * s + up[j] * (rise - drop));
+      // A few loose hairs rise above the combed locks, away from the hairline.
+      const loose = sm(.91, 1, w4) * sm(.005, .018, e);
+      const rise = (type === 'swept' ? .0012 * sm(.002, .010, e) : 0) + h * (type === 'swept' ? .07 + .15 * w4 + .17 * loose : Math.max(0, 1.12 - from) * (.5 + .6 * w4)); mid = root.map((o, j) => o + (d[j] + x[j] * (g * .4 + (w1 - .5) * .20)) * s * .5 + up[j] * (rise * .85 - drop * .25)); tip = root.map((o, j) => o + (d[j] + x[j] * g) * s + up[j] * (rise - drop));
     }
+    // The ribbon starts on a moving shell. Match its displacement there,
+    // then let the unsupported end trail with the outer hairs.
+    out.bend.push(18 * h * from * from, 18 * h);
     out.a.push(...root); out.b.push(...mid); out.c.push(...tip); out.up.push(...up); const c = tone([pu, pv], p), l = .68 + .62 * w3 * w3 + .12 * w4; out.tint.push(c[0] * l, c[1] * l, c[2] * l, w3);
   }
   return out;
@@ -57,7 +62,7 @@ export function strands(type, { pts, tris }, r, { grain, tone, grows, band } = {
 const LEVELS = 4;
 export function buildStrands(type, S) {
   const g = new THREE.InstancedBufferGeometry(), side = [], ix = []; for (let i = 0; i <= LEVELS; i++) { side.push(-1, i / LEVELS, 0, 1, i / LEVELS, 0); if (i < LEVELS) { const o = i * 2; ix.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(side, 3)); g.setIndex(ix); for (const [n, a, k] of [['aA', S.a, 3], ['aB', S.b, 3], ['aC', S.c, 3], ['normal', S.up, 3], ['aTint', S.tint, 4]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), k)); g.instanceCount = S.a.length / 3; return g;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(side, 3)); g.setIndex(ix); for (const [n, a, k] of [['aA', S.a, 3], ['aB', S.b, 3], ['aC', S.c, 3], ['normal', S.up, 3], ['aTint', S.tint, 4], ['aBend', S.bend, 2]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), k)); g.instanceCount = S.a.length / 3; return g;
 }
 // u: uClay, uRim, uFace, uBend, uPix: how wide a pixel is a metre away, and uNear: how plainly they show, 0 to 1
 export function patchStrands(m, type, u) {
@@ -65,13 +70,15 @@ export function patchStrands(m, type, u) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uWide: { value: K.wide } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 aA,aB,aC; attribute vec4 aTint; uniform vec3 uBend; uniform float uWide,uPix,uNear; varying vec3 vTan; varying vec4 vTint; varying vec2 vOn; varying float vThin;`)
-      .replace('#include <begin_vertex>', `float t=position.y; vec3 on=mix(mix(aA,aB,t),mix(aB,aC,t),t),tan_=normalize(mix(aB-aA,aC-aB,t)+1e-6),eye=-(modelViewMatrix*vec4(on,1.)).xyz; float px=length(eye)*uPix,w=uWide*(1.-.75*t*t),wide=max(w,px); vThin=w/wide*uNear; vOn=vec2(position.x,t); vTint=aTint; vTan=normalize(normalMatrix*tan_);
-      vec3 transformed=on+normalize(cross(tan_,transpose(mat3(modelViewMatrix))*eye)+1e-7)*wide*.5*position.x+uBend*t*.1;`);
+      attribute vec3 aA,aB,aC; attribute vec2 aBend; attribute vec4 aTint; uniform vec3 uBend; uniform float uWide,uPix,uNear; varying vec3 vTan; varying vec4 vTint; varying vec2 vOn; varying float vThin;`)
+      .replace('#include <begin_vertex>', `float t=position.y; vec3 on=mix(mix(aA,aB,t),mix(aB,aC,t),t),tan_=normalize(mix(aB-aA,aC-aB,t)+uBend*(aBend.y-aBend.x)*t+1e-6),eye=-(modelViewMatrix*vec4(on,1.)).xyz; float px=length(eye)*uPix,w=uWide*(.71+.52*aTint.w)*(1.-.86*t*t),wide=max(w,px); vThin=w/wide*uNear; vOn=vec2(position.x,t); vTint=aTint; vTan=normalize(normalMatrix*tan_);
+      vec3 sway=uBend*mix(aBend.x,aBend.y,t*t);
+      // Match the clearance of the shells above the scalp.
+      vec3 transformed=on+normal*.0008+sway+normalize(cross(tan_,transpose(mat3(modelViewMatrix))*eye)+1e-7)*wide*.5*position.x;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       #define FACES_LAMP(d) (dot(geometryNormal,d)>-.35) // as far as RE_Direct_Strand lets light through
       uniform vec3 uRim; uniform float uClay,uFace; varying vec3 vTan; varying vec4 vTint; varying vec2 vOn; varying float vThin; vec3 hairT;`)
-      .replace('#include <map_fragment>', `float open=smoothstep(-.15,.75,vOn.y); diffuseColor.rgb=mix(vTint.rgb*mix(.55,1.1,open),vec3(.30),uClay); diffuseColor.a=vThin*(1.-smoothstep(.55,1.,vOn.y)*.65)*smoothstep(0.,.12,vOn.y);`)
+      .replace('#include <map_fragment>', `float open=smoothstep(-.15,.75,vOn.y); diffuseColor.rgb=mix(vTint.rgb*mix(.55,1.1,open),vec3(.30),uClay); diffuseColor.a=vThin*(1.-.32*vOn.x*vOn.x)*(1.-smoothstep(.55,1.,vOn.y)*.65)*smoothstep(0.,.12,vOn.y);`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal),nonPerturbedNormal=normal; hairT=normalize(vTan);')
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
       void RE_Direct_Strand(const in IncidentLight l,const in vec3 gp,const in vec3 n,const in vec3 v,const in vec3 cn,const in PhysicalMaterial m,inout ReflectedLight r){

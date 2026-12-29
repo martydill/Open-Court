@@ -18,7 +18,7 @@ export class Rotation {
   fit(t) { return this.L.roster(t).filter(p => !p.inj || p.inj.dtd && p.inj.play); }
   // { five: ids by position, bench: ids in order, min: minutes by id }, always adding up to 240
   of(t, playoffs = this.L.s.phase === 'post') {
-    const { L } = this, { s } = L, team = s.teams[t], key = `${playoffs}`; let had = this.memo.get(t); if (!had || had.key !== key) this.memo.set(t, had = { key, plan: team.plan ? this.repair(t, team.plan) : this.auto(t, playoffs), day: null, tonight: null });
+    const { L } = this, { s } = L, team = s.teams[t], key = [playoffs, ...team.men.map(id => L.people.get(id).mor)].join(); let had = this.memo.get(t); if (!had || had.key !== key) this.memo.set(t, had = { key, plan: team.plan ? this.repair(t, team.plan) : this.auto(t, playoffs), day: null, tonight: null });
     if (team.plan || playoffs) return had.plan; if (had.day !== s.day) { had.day = s.day; had.tonight = { ...had.plan, min: this.spare(had.plan.min, L.staff.rest(t)) }; } return had.tonight; // the user's own minutes are left alone, and in the playoffs nobody is spared
   }
   // In preseason everybody gets a game: { five, bench, min } with the minutes spread over as many as fifteen men

@@ -20,7 +20,7 @@ export function bones(p) {
   { const [whom, much] = roll(); roll(); const [lip, all] = roll(), l = kin.filter(h => !bearded(h)); roll(); roll(); from.whole = [kin[Math.floor(whom * kin.length)], .08 + .20 * much]; from.mouth = shaves(p) ? [l[Math.floor(lip * l.length)], .75 + .25 * all] : [null, 0]; }
   const fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1); // the face goes with the body
   const young = 1 - age(p); // a young man's cheeks are fuller, his jaw and chin lighter, his brow flatter and his nose shorter
-  return {
+  const face = {
     from, // whom he takes after, and how much
     // in metres, at the place where each counts most, unless it says share
     jaw: n(.0050) - .0010 * young, angle: n(.0052) - .0008 * young, chin: { down: n(.0044) - .0026 * young, out: n(.0056), wide: n(.0042), cleft: r() < .16 ? .0005 + r() * .0009 : 0 },
@@ -31,6 +31,30 @@ export function bones(p) {
     ears: { out: n(.0050), size: n(.11), up: n(.0025) },
     odd: { chin: n(.0014), jaw: n(.0013), eye: n(.0006), ear: n(.0014) } // nobody's two halves are quite alike
   };
+  // Restore the planes lost when these scans are blended with another head.
+  // Move the eye and its lids together, leaving their fit intact.
+  if (head === 'O2') {
+    face.cheek.full = .64 * face.cheek.full - .0013;
+    face.cheek.bone *= .75;
+    face.brow.out += .0016;
+    face.jaw -= .0012;
+  } else if (head === 'O3') {
+    face.brow.out += .0025;
+    face.eyes.deep += .0008;
+    face.cheek.bone += .0017;
+    face.chin.out += .0014;
+  } else if (head && head !== 'hero') {
+    // On a fuller face, retain the transition from cheekbone to jaw.
+    // Keep a shallow brow from flattening the socket when seen from the front.
+    const full = sm(.0005, .005, face.cheek.full);
+    const flat = sm(.002, -.003, face.brow.out);
+    face.cheek.full -= .0016 * full;
+    face.cheek.bone += .0012 * sm(.002, -.004, face.cheek.bone);
+    face.brow.out += .0018 * flat;
+    face.eyes.deep += .00065 * flat;
+    face.chin.out += .0011 * sm(.001, -.004, face.chin.out);
+  }
+  return face;
 }
 // Add it to d, the difference between his head and the shared one at the points `at_` of the mesh P. shape(id): that difference for one of the scans, or nothing for the shared head itself
 export function mould(d, at_, P, b, shape) {

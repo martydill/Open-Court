@@ -22,6 +22,18 @@ test('hairs start in the hair and never go into the head', () => {
     for (let i = 0; i < n; i++) { const [a, b, c] = [S.a, S.b, S.c].map(l => three(l, i)), root = out(a); assert.ok(root > -5e-4 && root < HIGH + 5e-4, `${type} root ${root}`); assert.ok(out(b) > -.0012 && out(c) > -.0012, `${type} ${out(b)} ${out(c)}`); assert.ok(out(c) < HIGH * 2.2, `${type} stands ${out(c)}`); assert.ok(Math.abs(Math.hypot(...three(S.up, i)) - 1) < 1e-9); assert.ok(c[1] > EDGE - .008, `${type} hangs down to ${c[1]}`); }
   }
 });
+test('strand roots move with their shells and tips follow the outer layer', () => {
+  for (const [type, cut] of Object.entries(LOCKS)) {
+    const { a, bend } = grown(type);
+    assert.equal(bend.length, 2 * a.length / 3);
+    for (let i = 0; i < bend.length; i += 2) {
+      const root = bend[i], tip = bend[i + 1];
+      assert.ok(tip > 0 && tip <= 18 * HIGH + 1e-9);
+      const layer = Math.sqrt(root / tip);
+      assert.ok(layer >= cut.from[0] && layer <= cut.from[1], type);
+    }
+  }
+});
 test('a man has the same hairs every time, and others have other ones', () => { assert.deepEqual(grown('crop'), grown('crop')); assert.notDeepEqual(grown('crop').a.slice(0, 9), grown('crop', men[5]).a.slice(0, 9)); });
 test('none grow on bare skin or under a headband', () => {
   const half = grown('crop', men[0], { grows: (u, p) => p[0] > 0 }); assert.ok(half.a.length > 0); for (let i = 0; i < half.a.length; i += 3) assert.ok(half.a[i] > -1e-3);
