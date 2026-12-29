@@ -28,10 +28,10 @@ describe('chooseDunk', () => {
   });
   test('in traffic he keeps it simple', () => assert.deepEqual(Object.keys(tally({ free: 1 })).sort(), ['double', 'knee', 'one', 'side', 'two']));
   test('with some room more comes out, but no windmill', () => { const c = tally({ free: 2 }); assert.ok(c.tomahawk && c.reverse && !c.windmill); });
-  test('in the open everything is on, showpieces first', () => { const c = tally({ free: 2.2 }); assert.equal(Object.keys(c).length, 17); assert.ok(!c.glass); assert.ok(c.windmill > c.one); });
+  test('in the open everything is on, showpieces first', () => { const c = tally({ free: 2.2 }); assert.equal(Object.keys(c).length, 19); assert.ok(c.scoop && c.clutch1); assert.ok(!c.glass); assert.ok(c.windmill > c.one); });
   test('close take-offs rule out the long ones', () => {
     const m = tally({ d: 2.5 }); assert.ok(!m.windmill && !m.cradle && !m.spin360 && !m.between && !m.mill360 && !m.statue && !m.fly && !m.mill2); assert.ok(m.reverse && m.reverse1 && m.pump);
-    const c = tally({ d: 2 }); assert.ok(!c.windmill && !c.reverse && !c.reverse1 && !c.pump && !c.double);
+    const c = tally({ d: 2 }); assert.ok(!c.windmill && !c.reverse && !c.reverse1 && !c.pump && !c.clutch1 && !c.double);
   });
   test('only a good leaper turns all the way round', () => { assert.ok(tally({ jmp: 80 }).spin360); assert.ok(!tally({ jmp: 70 }).spin360); assert.ok(tally({ jmp: 70 }).cradle); assert.ok(tally({ jmp: 90 }).mill360 && !tally({ jmp: 80 }).mill360); assert.ok(tally({ jmp: 80 }).between && !tally({ jmp: 76 }).between); });
   test('he only throws it off the glass all alone, from far enough out and not from the side', () => { const g = o => tally({ free: 5, d: 3.6, ...o }).glass; assert.ok(g({})); assert.ok(!g({ free: 3 })); assert.ok(!g({ d: 2.9 })); assert.ok(!g({ d: 4.6 })); assert.ok(!g({ side: 1.1 })); });
@@ -48,13 +48,32 @@ describe('chooseDunk', () => {
 });
 
 // plays a dunk and calls each(G, p, a) after every step until he lands
-const NEW = ['knee', 'arch', 'side', 'fly', 'mill2', 'stand1', 'standrev'];
+const NEW = ['scoop', 'clutch1', 'knee', 'arch', 'side', 'fly', 'mill2', 'stand1', 'standrev'];
 function play(style, { left = false, x = 0, man = 0, user = false, hung = null, held = 0 } = {}, each) {
   const still = DUNKS[style].base === 'shot', G = empty({ dunk: style, user }), p = put(G.p[man], x, HOOP - (still ? 1.6 : 3.4), { yaw: 0 }); p.yaw = Math.atan2(-p.x, HOOP - p.z); G.poss = 0; G.give(p, 'hold'); if (user) G.ctrl = p; G.poseAll(DT); G.flight.step(DT);
   G.shooting.handed = () => left; G.acting.r = () => .99; if (!still) p.vz = 4; G.dunks.start(p, still); const a = p.act; if (hung) a.hung = hung; until(G, () => p.act !== a, 6, () => { G.controls.held = a.hg < held; if (p.act === a) each(G, p, a); }); return a;
 }
 const sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), unit = a => a.map(v => v / (len(a) || 1)), at = (p, n) => p.rig.bone(n, [0, 0, 0]), bend = (p, q) => { const u = unit(sub(at(p, q + ' Forearm'), at(p, q + ' UpperArm'))), f = unit(sub(at(p, q + ' Hand'), at(p, q + ' Forearm'))); return [Math.acos(Math.max(-1, Math.min(1, u[0] * f[0] + u[1] * f[1] + u[2] * f[2]))) * 180 / Math.PI, u, f]; };
 const axis = (p, j) => { const i = p.rig.L.C.Spine2 * 9; return [p.rig.G[i + j], p.rig.G[i + 3 + j], p.rig.G[i + 6 + j]]; }, inFront = (p, v) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), d = sub(v, at(p, 'Spine2')); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; };
+describe('a running takeoff', () => {
+  for (const [style, D] of Object.entries(DUNKS)) if (D.base !== 'shot') test(style + ': plants opposite the finishing hand and drives that knee up', () => {
+    for (const left of [false, true]) {
+      const G = empty({ dunk: style }), p = put(G.p[0], left ? -1 : 1, HOOP - 3.4, { vz: 4 });
+      p.pl = { ...p.pl, left }; p.yaw = Math.atan2(-p.x, HOOP - p.z);
+      G.poss = 0; G.give(p, 'hold'); G.poseAll(DT); G.flight.step(DT); G.acting.r = () => .5;
+      G.dunks.start(p, false, D.lob && style);
+      // Approach from the weak side. Only an incoming ball calls for the outside hand.
+      const a = p.act, finishLeft = D.lob ? !left : left, plant = finishLeft ? 'R' : 'L', drive = finishLeft ? 'L' : 'R';
+      assert.equal(a.hand, finishLeft ? 0 : 1);
+      until(G, () => a.t >= .55, 1);
+      assert.ok(at(p, plant + ' Toe0')[1] < .08, plant + ' foot down');
+      assert.ok(at(p, drive + ' Toe0')[1] > .18, drive + ' foot up');
+      until(G, () => a.t >= .71, 1);
+      assert.ok(at(p, drive + ' Calf')[1] > at(p, plant + ' Calf')[1] + .05, drive + ' knee leads');
+    }
+  });
+});
+
 describe('a drawn dunk', () => {
   for (const style of NEW) test(`${style}: neither shoulder is forced and the ball stays in his hands, clear of his head`, () => {
     for (const left of [false, true]) for (const man of [0, 4]) for (const x of [-.8, .8]) play(style, { left, man, x }, (G, p, a) => {
@@ -65,6 +84,9 @@ describe('a drawn dunk', () => {
   });
   test('they look like what they are called', () => {
     const top = {}, see = (k, v) => { top[k] = Math.max(top[k] ?? -9, v); }; const watch = (style, f) => { for (const left of [false, true]) play(style, { left }, (G, p, a) => { if (!a.done) f(G, p, a, left ? 1 : -1, inFront(p, [G.ball.x, G.ball.y, G.ball.z])); }); };
+    watch('scoop', (G, p, a, g, b) => { if (a.t < .72 && b[1] < .15) see('scoop', b[2]); }); assert.ok(top.scoop > .5, 'sweeps forward below the shoulder');
+    watch('clutch1', (G, p, a, g, b) => { if (a.t > .62 && a.t < .69) see('first', b[1]); if (a.t > .74 && a.t < .81) see('dip', -b[1]); if (a.t > .88) see('second', b[1]); });
+    assert.ok(top.first > .45 && top.dip > 0 && top.second > .6, 'raises it, pulls it down and raises it again');
     watch('knee', (G, p, a, g) => { const q = g < 0 ? 'R' : 'L', o = g < 0 ? 'L' : 'R'; see('knee', at(p, q + ' Calf')[1] - at(p, o + ' Calf')[1]); }); assert.ok(top.knee > .3, `one knee ${top.knee.toFixed(2)} above the other`);
     watch('arch', (G, p, a, g, b) => { if (a.t > .7) see('arch', -b[2]); }); assert.ok(top.arch > .12, `the ball ${top.arch.toFixed(2)} behind him`);
     watch('side', (G, p, a, g, b) => see('side', b[0] * g)); assert.ok(top.side > .6, `the ball ${top.side.toFixed(2)} out`);

@@ -13,6 +13,17 @@ export const DUNKS = {
   one: { rel: .93, say: n => tr('{name} throws it down', { name: n }), ball: [[.58, .08, .1, .36, -40], [.71, .22, .7, .19, -15], [.83, .2, .7, -.16, 0]], lean: [[.55, 0], [.80, -.24], [.95, .20], [1.3, 0]], legs: [[.6, 0, 0], [.80, -.1, .75], [.98, .25, .45], [1.28, 0, 0]] },
   two: { rel: .93, two: 1, say: n => tr('{name} with two hands', { name: n }), ball: [[.58, 0, .12, .36, -30], [.72, 0, .66, .22, -20], [.83, 0, .7, -.09, -10]], lean: [[.55, 0], [.82, -.28], [.95, .30], [1.3, 0]], legs: [[.6, 0, 0], [.82, -.15, .95], [.97, .45, .55], [1.28, 0, 0]] },
   tomahawk: { rel: .96, say: n => tr('Tomahawk by {name}', { name: n }), ball: [[.54, .08, .02, .36, 0], [.67, .17, .67, .27, 0], [.78, .15, .6, -.23, 0], [.86, .16, .61, -.24, -5]], lean: [[.5, 0], [.68, -.20], [.84, -.44], [.97, .38], [1.16, .16], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.35, 1.25], [.98, .55, .60], [1.28, 0, 0]] },
+  // A straight arm sweeps up from the hip, with the other arm trailing and the near knee tucked high.
+  scoop: { rel: .96, say: n => tr('{name} swings it over', { name: n }),
+    ball: [[.52, .18, -.30, .40, 35], [.64, .40, -.15, .63, 45], [.73, .45, .25, .65, 22], [.81, .32, .63, .37, -5], [.87, .22, .75, .04, -10]],
+    free: [[.56, .27, -.12, .37], [.73, .67, -.28, .02], [.88, .61, -.34, -.18], [1.1, .44, -.38, .18]],
+    lean: [[.50, .10], [.74, -.14], [.88, -.04], [.97, .28], [1.3, 0]],
+    legs: [[.58, 0, 0, 0, 0], [.78, -.22, .55, 1.10, 1.25], [.96, .12, .48, .72, .85], [1.28, 0, 0, 0, 0]] },
+  // Pull it down outside the shoulder before punching it back up with one hand.
+  clutch1: { rel: 1.0, say: n => tr('Double clutch by {name}', { name: n }),
+    ball: [[.54, .12, .12, .41, -25], [.65, .27, .59, .34, -10], [.78, .52, -.12, .42, -45], [.85, .49, .35, .42, -25], [.91, .27, .73, .10, -10]],
+    lean: [[.48, 0], [.65, -.15], [.78, .20], [.91, -.10], [1.01, .29], [1.32, 0]],
+    legs: [[.58, 0, 0, 0, 0], [.78, .45, 1.12, 1.1, 1.42], [.94, -.14, .65, .26, .78], [1.1, .22, .35, .24, .42], [1.3, 0, 0, 0, 0]] },
   windmill: { rel: .98, gather: .40, say: n => tr('Windmill by {name}', { name: n }), hang: .4, turn: [[.48, .02], [.66, -.71], [.80, -.12], [.98, .31], [1.12, .32], [1.36, 0]], ball: [[.42, .19, -.3, .34, -62], [.54, .32, -.62, .03, -166], [.65, .39, -.32, -.45, -259], [.76, .41, .33, -.6, -278], [.87, .21, .76, -.12, -362]], lean: [[.42, .08], [.65, -.12], [.82, -.28], [.98, .30], [1.34, 0]], legs: [[.6, 0, 0], [.80, .20, 1.0], [.99, .40, .50], [1.28, 0, 0]] },
   reverse: { rel: .95, two: 1, stand: .62, spin: [.56, .90, 1], hang: .5, say: n => tr('Reverse dunk by {name}', { name: n }), ball: [[.58, 0, .08, .36, -20], [.74, 0, .61, .32, -50], [.86, 0, .7, .02, -90]], lean: [[.55, 0], [.80, -.12], [.96, -.42], [1.12, -.20], [1.34, 0]], legs: [[.6, 0, 0], [.80, .35, 1.05], [.98, .10, .60], [1.28, 0, 0]] },
   double: { rel: 1.0, two: 1, say: n => tr('Double clutch by {name}', { name: n }), ball: [[.56, 0, .42, .54, -20], [.67, 0, .62, .32, -10], [.78, 0, -.16, .4, -40], [.89, 0, .7, .07, -20]], lean: [[.55, 0], [.67, -.18], [.80, .34], [.91, -.04], [1.01, .26], [1.34, 0]], legs: [[.6, 0, 0], [.80, 1.05, 1.55], [.95, .30, .85], [1.05, .30, .45], [1.30, 0, 0]] },
@@ -70,8 +81,8 @@ const draw = (r, w) => { let t = 0; for (const k in w) t += w[k]; let x = r() * 
 export function chooseDunk(r, { free, d, big, stand, last, jmp = 99, side = 0 }) {
   const w = stand ? { stand: free < 1.35 ? 5 : 2.6, stand1: free < 1.35 ? 1 : 2, standrev: free < 1.35 || d < .8 ? 0 : 1.2 }
     : free < 1.35 ? { two: 3.4, one: 2.8, knee: 2.6, double: 2, side: 1.2 } : free < 2.1 ? { one: 2.6, two: 2.4, tomahawk: 2.4, double: 2, knee: 1.8, side: 1.8, arch: 1.8, reverse: .6, reverse1: .6, pump: .5 }
-    : { tomahawk: 2.6, windmill: 2.6, fly: 2.4, cradle: 2, arch: 2, statue: 1.8, mill2: 1.8, reverse: 1.7, reverse1: 1.7, spin360: 1.7, between: 1.6, pump: 1.5, double: 1.4, side: 1.2, two: 1.1, mill360: 1.1, one: .7 };
-  const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; for (const n in LEAP) if (jmp < LEAP[n]) delete w[n]; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double']) delete w[n];
+    : { tomahawk: 1.6, scoop: 1, windmill: 2.6, fly: 2.4, cradle: 2, arch: 2, statue: 1.8, mill2: 1.8, reverse: 1.7, reverse1: 1.7, spin360: 1.7, between: 1.6, pump: 1.5, double: .8, clutch1: .6, side: 1.2, two: 1.1, mill360: 1.1, one: .7 };
+  const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; for (const n in LEAP) if (jmp < LEAP[n]) delete w[n]; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double', 'clutch1']) delete w[n];
   if (free > 3.5 && d > 3.2 && d < 4.4 && side < .9) w.glass = 1.6; // nobody near him: time to throw it off the backboard
   if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([last], .08); return draw(r, w) || (stand ? 'stand' : 'two');
 }
