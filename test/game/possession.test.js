@@ -8,6 +8,10 @@ const holder = (st = 'hold', o = {}) => { const G = empty(o), p = put(G.p[0], 0,
 
 describe('give', () => {
   test('a change of team resets the shot clock, the match-ups and grants a moment of safety', () => { const G = holder(); G.sc = 7; G.mm[0] = [1, 0, 2, 3, 4]; G.p[1].cut = {}; G.give(G.p[6]); assert.equal(G.sc, 24); assert.equal(G.poss, 1); assert.deepEqual(G.mm[0], [0, 1, 2, 3, 4]); assert.equal(G.p[1].cut, null); assert.ok(G.defense.noSteal > 1); });
+  test('a steal is over once somebody has the ball: whoever made it can’t take a later shot out of the air', () => {
+    const G = holder(), { ball: b } = G, p = G.p[0], e = put(G.p[5], 0, 2.5); b.steal = e; assert.ok(G.flight.nearestHands(Object.assign(b, { st: 'free', own: null, t: DT, y: 1.5 })) === e, 'the ball he has just poked loose is his');
+    G.give(p); assert.ok(!G.flight.nearestHands(Object.assign(b, { st: 'free', own: null, t: DT, y: 1.5, shot: { by: p, team: 0, pts: 2 } })));
+  });
   test('a pass to a team-mate does not', () => { const G = holder(); G.sc = 7; G.give(G.p[1]); assert.equal(G.sc, 7); assert.equal(G.poss, 0); });
   test('control follows the ball for the user team only', () => { const G = holder('hold', { user: true }); G.give(G.p[3]); assert.equal(G.ctrl, G.p[3]); G.give(G.p[7]); assert.equal(G.ctrl, G.p[3]); });
   test('catching a throw-in starts play', () => { const G = game(); G.inbounds.setup(0, G.inbounds.spot(8, 0)); G.give(G.p[2]); assert.equal(G.phase, 'inb'); G.give(G.p[1]); assert.equal(G.phase, 'live'); assert.equal(G.inbounds.cur, null); });
