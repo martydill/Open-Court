@@ -911,6 +911,7 @@
  "{name} steals the ball from {other}": "{name} vole le ballon à {other}",
  "{name} steals the ball": "{name} vole le ballon",
  "{name} loses the ball": "{name} perd le ballon",
+ "{call}. {team} ball": "{call}. Ballon aux {team}",
  "Out of bounds, {team} ball": "Sortie, ballon aux {team}",
  "({nth} foul, and he is out)": {
   "one": "(1re faute, et il est éliminé)",

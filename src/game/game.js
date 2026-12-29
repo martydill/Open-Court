@@ -56,6 +56,7 @@ import { Flight } from './flight.js';
 import { Hoops } from './hoops.js';
 import { Posing } from './posing.js';
 import { tr } from '../i18n.js';
+const SHOWN = [1.7, 3.2]; // seconds a message stays up: any other, and what the whistle was for, which has to outlast the cut to the throw-in
 export class Game {
   // lib: the motion library. opt: len (seconds), diff, user (somebody is playing team 0), auto (substitute for him too), fat (fatigue),
   // teams, line (line-ups), solo and who (practice), ret (practice: the ball comes back), stand (practice: half the width of what a basket stands on, .95 if left out), seed, dunk (always this style), dq (personal fouls that put a man out; none if left out),
@@ -142,7 +143,7 @@ export class Game {
   }
   // --------------------------------------------------------------- one 1/60 s step
   step(dt) {
-    this.t += dt; this.dt = dt; const live = this.playing; this.defense.noSteal = Math.max(0, this.defense.noSteal - dt); if (this.msg && (this.msg.t += dt) > 1.7) this.msg = null; this.controls.fadeMeter(dt);
+    this.t += dt; this.dt = dt; const live = this.playing; this.defense.noSteal = Math.max(0, this.defense.noSteal - dt); if (this.msg && (this.msg.t += dt) > SHOWN[this.msg.k === 'warn' ? 1 : 0]) this.msg = null; this.controls.fadeMeter(dt);
     if (this.o.solo) this.practice.step(dt); else if (live && !this.over) this.runClocks(dt);
     if (this.phase === 'dead' && (this.pt -= dt) <= 0 && this.next) this.resume(); if (this.phase === 'made' && (this.pt += dt) > 5) this.inbounds.setup(this.poss, this.inbounds.spot(2.3, this.hoop(1 - this.poss) * 1.1), 24);
     this.bench.rest(dt); if (this.phase === 'ft') this.freeThrows.step(dt); if (this.fouls.pending) this.fouls.settle();

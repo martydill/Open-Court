@@ -3,7 +3,7 @@ import { $, calm } from '../dom.js';
 import { hit } from '../audio.js';
 import { clamp } from '../math.js';
 import { HOT } from '../game/heat.js';
-import { english, tr } from '../i18n.js';
+import { clubWords, english, tr } from '../i18n.js';
 const NAMES = ['bad', 'ok', 'good'], percent = (m, a) => a ? Math.round(m / a * 100) + '%' : '0%'; // how well a shot was timed
 export const clockText = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s >= 10 ? '0:' + Math.floor(s) : s.toFixed(1);
 export class Hud {
@@ -29,7 +29,9 @@ export class Hud {
     [['sa', 'bh'], ['sb', 'bv']].forEach(([id, bar], i) => { const first = this.shown[id] == null, v = String(G.score[i]); if (this.shown[id] === v) return; this.put(id, v); if (first || calm) return; $(id).animate([{ transform: 'translateY(90%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,1.5,.4,1)' }); $(bar).animate([{ filter: 'brightness(2.4)' }, { filter: 'none' }], { duration: 900, easing: 'ease-out' }); });
     const [clock, shot] = this.clocks(G), live = G.phase === 'live'; $('hud').classList.toggle('low5', G.toGo <= 10 && live); ['tA', 'tB'].forEach((id, i) => { const n = G.coaching.left[i]; if (this.changed(id, n)) { $(id).style.setProperty('--n', n); $(id).hidden = !n; } }); this.put('per', this.quarter(G)); this.put('clk', clock); this.put('sc', shot); $('sc').classList.toggle('low', G.sc <= 5 && live);
   }
-  message(m) { if (!this.changed('msg', m || null)) return; const e = $('toast'); if (m) e.textContent = m.txt; e.className = m ? 'on ' + m.k : ''; }
+  message(m) { if (!this.changed('msg', m || null)) return; const e = $('toast'); if (m) e.textContent = this.called(this.app.G, m); e.className = m ? 'on ' + m.k : e.className === 'on warn' ? 'warn' : ''; } // a whistle keeps its plate while it fades
+  // what the whistle was for, and who throws the ball in because of it
+  called(G, m) { const n = m.k === 'warn' && G.phase === 'dead' && !G.brk && G.coaching.now == null && G.next; return n && !n.ft && !n.tip ? tr('{call}. {team} ball', { call: m.txt, ...clubWords(G.T[n.t]) }) : m.txt; }
   // --------------------------------------------------------------- the player you control
   // the touch buttons say what they would do now
   buttons(G, c, own, solo) {

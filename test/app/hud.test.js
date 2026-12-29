@@ -25,7 +25,11 @@ describe('score and clock', () => {
   test('the game behind the menu only shows in the building', () => { const { board } = show(game(), { demo: true }); assert.ok(board.clock); assert.equal(text('clk'), ''); });
 });
 
-describe('messages', () => { test('come up in their own style and go away again', () => { const G = mine(); G.say('Halftime', 'big'); const { again } = show(G); assert.equal(text('toast'), 'Halftime'); assert.equal(el('toast').className, 'on big'); G.msg = null; again(); assert.equal(el('toast').className, ''); }); });
+describe('messages', () => { test('come up in their own style and go away again', () => { const G = mine(); G.say('Halftime', 'big'); const { again } = show(G); assert.equal(text('toast'), 'Halftime'); assert.equal(el('toast').className, 'on big'); G.msg = null; again(); assert.equal(el('toast').className, ''); });
+  test('a whistle says what it was for and whose ball it is', () => { const G = mine(); G.halfcourt.call('8 second violation'); const { again } = show(G); assert.equal(text('toast'), `8 second violation. ${G.T[1].nick} ball`); assert.equal(el('toast').className, 'on warn'); G.msg = null; again(); assert.equal(el('toast').className, 'warn'); });
+  test('and stays up after the cut to the throw-in', () => { const G = mine(); G.halfcourt.call('8 second violation'); const { again } = show(G); until(G, () => G.phase === 'inb', 3); run(G, 1); again(); assert.equal(text('toast'), `8 second violation. ${G.T[1].nick} ball`); assert.equal(el('toast').className, 'on warn'); run(G, 1); assert.equal(G.msg, null); });
+  test('but nobody’s ball before free throws, a jump ball, a break or a timeout', () => { for (const set of [G => { G.next.ft = {}; }, G => { G.next.tip = true; }, G => { G.brk = true; }, G => { G.coaching.now = 0; }]) { const G = mine(); G.dead('Whistle', 1); set(G); show(G); assert.equal(text('toast'), 'Whistle'); } });
+});
 
 describe('the touch buttons', () => {
   test('say what they would do', () => {
