@@ -22,7 +22,11 @@ describe('the side for the floor', () => {
   test('can play a whole game', () => { const teams = [squadFor(L, g.a), squadFor(L, g.h)], G = game({ teams, line: teams.map(t => t.roster), len: 40, dq: 6 }); for (let i = 0; i < 60 * 600 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); for (const k in G.bench.box) assert.ok(L.people.get(G.bench.box[k].pl.id)); });
 });
 describe('what the floor is counted for', () => {
-  const teams = [squadFor(L, g.h), squadFor(L, g.a)], G = game({ teams, line: teams.map(t => t.roster), len: 300, dq: 6, seed: 5, fat: true }), night = new Night({ host: false, graphics: { strip() { } } }, G, []); let off = 0, subs = 0; for (const p of G.p) p.en = p.cap = .5; for (let i = 0; i < 60 * 1200 && !G.over; i++) { G.step(DT); night.watch(G); for (const e of G.ev) { if (e.n === 'rebound' && e.off) off++; if (e.n === 'sub') subs++; } G.ev.length = 0; }
+  const teams = [squadFor(L, g.h), squadFor(L, g.a)], G = game({ teams, line: teams.map(t => t.roster), len: 300, dq: 6, seed: 5, fat: true }), night = new Night({ host: false, graphics: { strip() { } } }, G, []); // Start on a recovered block so even a game with no later offensive boards checks the scorer.
+  const rebounder = G.ball.own;
+  Object.assign(G.ball, { st: 'free', own: null, blocked: { team: rebounder.team } });
+  G.flight.pickUp(G.ball, rebounder);
+  let off = 0, subs = 0; for (const p of G.p) p.en = p.cap = .5; for (let i = 0; i < 60 * 1200 && !G.over; i++) { G.step(DT); night.watch(G); for (const e of G.ev) { if (e.n === 'rebound' && e.off) off++; if (e.n === 'sub') subs++; } G.ev.length = 0; }
   const live = night.report(G, 1), box = [g.h, g.a].map(t => Object.entries(live.box).filter(([id]) => L.people.get(+id).tid === t).map(x => x[1]));
   test('plus and minus follow the score, through every substitution', () => { assert.ok(G.over && subs > 2 && live.score[0] + live.score[1] > 12, `${subs} ${live.score}`); const m = live.score[0] - live.score[1]; assert.equal(sum(box[0], q => q.pm), m * 5); assert.equal(sum(box[1], q => q.pm), -m * 5); });
   test('offensive rebounds are those that were seen', () => { assert.ok(off > 0); assert.equal(sum(box.flat(), q => q.orb), off); for (const q of box.flat()) assert.ok(q.orb <= q.reb); });

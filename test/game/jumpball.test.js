@@ -36,5 +36,9 @@ describe('overtime', () => {
   const level = o => { const G = game({ len: 60, ...o }); G.phase = 'live'; G.per = 2; G.score = [10, 10]; G.clock = 0; G.ev.length = 0; G.finish(); return G; };
   test('starts with a jump ball too', () => { const G = level({ tip: true }); assert.equal(G.phase, 'dead'); assert.match(G.msg.txt, /Overtime/); until(G, G => G.phase !== 'dead', 4); assert.equal(G.phase, 'tip'); const first = G.first; until(G, G => G.phase === 'live', 4); assert.equal(G.first, first); assert.equal(G.per, 3); });
   test('or with a throw-in, without them', () => { const G = level({}); until(G, G => G.phase !== 'dead', 4); assert.equal(G.phase, 'inb'); });
-  test('a timeout before it doesn\'t lose it', () => { const G = level({ tip: true }); assert.ok(G.coaching.timeout(0)); until(G, G => G.phase !== 'dead', 30); assert.equal(G.phase, 'tip'); });
+  test('asking for a timeout before the jump preserves both the timeout and the jump', () => {
+    const G = level({ tip: true }), left = G.coaching.left[0];
+    assert.ok(left > 0); assert.equal(G.coaching.timeout(0), false); assert.equal(G.coaching.left[0], left);
+    until(G, G => G.phase !== 'dead', 4); assert.equal(G.phase, 'tip');
+  });
 });

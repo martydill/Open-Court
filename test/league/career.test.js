@@ -51,6 +51,11 @@ describe('a game he plays on the floor', () => {
   const live = { score: us ? [30, 36] : [36, 30], len: 720, share: 1, hurt: [], ot: 0, quarters: [[9, 9], [9, 9], [6, 6], us ? [6, 12] : [12, 6]], spots: [], box: Object.fromEntries([g.h, g.a].flatMap((t, i) => L.rotation.of(t).five.map(id => line(id, i === us ? { pts: 6, fgm: 3, fga: 6, reb: 2 } : { pts: 6, fgm: 3, fga: 7, reb: 2 }))).concat([line(p.id, { min: 24, pts: 12, fgm: 6, fga: 8, reb: 1, ast: 4, tov: 0, pm: 8 })])) };
   test('goes into the books as he played it, and his side’s totals and the score stay', () => {
     const M = copy(L), G = M.today(), box = { blank: null }; let before; const { square } = M.career; M.career.square = function (a, r, x) { before = structuredClone(r); return square.call(this, a, r, x); }; const r = M.playDay(live), after = M.stats.box(G)[us]; assert.equal(r.mine, G); assert.deepEqual(box, { blank: null });
+    const shots = M.charts.of(G)[us];
+    for (const row of after) {
+      const mine = shots.filter(x => x.id === row.id), threes = mine.filter(x => x.pts === 3);
+      assert.deepEqual([mine.length, mine.filter(x => x.made).length, threes.length, threes.filter(x => x.made).length], [row.fga, row.fgm, row.tpa, row.tpm]);
+    }
     const q = after.find(x => x.id === p.id); assert.ok(q.fgm > q.fga * .55 && q.pts >= 24, JSON.stringify(q)); assert.ok(q.ast >= 7 && q.tov <= 1); assert.ok(q.reb >= q.orb && q.fga >= q.fgm && q.fgm >= q.tpm && q.pts === 2 * q.fgm + q.tpm + q.ftm);
     for (const k of ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'reb', 'ast', 'stl', 'blk', 'tov']) assert.equal(sum(after, x => x[k]), sum(before.box[us], x => x[k]), k); assert.ok(after.every(x => Object.values(x).every(v => typeof v !== 'number' || v >= 0 || v === x.pm))); assert.equal(sum(after, x => x.pts), us ? G.as : G.hs); assert.ok(us ? G.as > G.hs : G.hs > G.as);
   });
@@ -63,10 +68,11 @@ describe('a game he plays on the floor', () => {
 
 describe('his club and others', () => {
   test('a trade he asks for takes him, his page and nobody else’s opinion along', () => {
-    const L = copy(opened), { career: C } = L, { me } = L.s, was = L.s.user, trust = me.trust; assert.ok(L.trades.barred(C.p)); C.ask(-1); assert.ok(me.trust < trust); assert.equal(L.trades.barred(C.p), ''); days(L, s => s.day >= 20); let i = 0; while (L.s.user === was && i++ < 40) C.shop(); assert.notEqual(L.s.user, was); assert.equal(C.p.tid, L.s.user); assert.equal(me.to, null); assert.equal(me.trust, 50); assert.ok(L.flags.some(f => f.kind === 'me')); assert.ok(L.roster(was).length >= 13); days(L, s => s.day >= 40);
+    const L = copy(opened), { career: C } = L, { me } = L.s, was = L.s.user, trust = me.trust; assert.ok(L.trades.barred(C.p)); C.ask(-1); assert.ok(me.trust < trust); assert.equal(L.trades.barred(C.p), ''); days(L, s => s.user !== was || s.day >= 20); let i = 0; while (L.s.user === was && i++ < 40) C.shop(); assert.notEqual(L.s.user, was); assert.equal(C.p.tid, L.s.user); assert.equal(me.to, null); assert.equal(me.trust, 50); assert.ok(L.flags.some(f => f.kind === 'me')); assert.ok(L.roster(was).length >= 13); days(L, s => s.day >= 40);
   });
   test('he can think better of it', () => { const L = copy(opened), C = L.career, { trust } = L.s.me; C.ask(5); C.takeBack(); assert.equal(L.s.me.to, null); assert.ok(L.s.me.trust < trust); assert.ok(!C.p.asked); });
-  const ended = copy(opened); { const p = ended.career.p; p.con = { from: ended.s.season, y: [5000], opt: null, optAt: 1, rookie: false, kind: 'min' }; p.exp = 5; p.bird = 2; ended.s.me.trust = 60; playoffs(season(ended)); }
+  const ended = born(4); ended.open(); // A club makes an offer in the first week.
+  { const p = ended.career.p; p.con = { from: ended.s.season, y: [5000], opt: null, optAt: 1, rookie: false, kind: 'min' }; p.exp = 5; p.bird = 2; ended.s.me.trust = 60; playoffs(season(ended)); }
   test('the season is his own, not the owner’s', () => { const { review } = ended.s; assert.equal(ended.s.phase, 'end'); assert.ok(Array.isArray(review.won)); assert.equal(review.w + review.l, 82); assert.ok(!ended.s.fired); const { st } = ended.career.p; assert.ok(st.gp > 20); });
   const summer = copy(ended); summer.toDraft(); summer.toOptions();
   test('the draft and the contracts of the others go by without him', () => { assert.ok(summer.draft.done); assert.equal(summer.s.phase, 'opts'); assert.ok(!summer.s.todo.some(o => summer.people.get(o.id)?.tid === summer.s.user && o.take == null)); });
