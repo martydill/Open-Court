@@ -6,6 +6,7 @@ import { TIP } from './scramble.js';
 import { tr } from '../i18n.js';
 import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
+const CHECK = .55; // what is left of the speed of a shot that was slapped away once it has hit the floor, or half of them would end up out of bounds
 const NEAR = 1.4; // how far from the hands that wait for it a pass begins to be drawn toward them, in metres
 const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
@@ -65,7 +66,7 @@ export class Flight {
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
   // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves, and for a layup inAction() above. The difference is gone after a moment
-  aside(b) { this.left(b); if (b.st === 'pass' && b.pass.take) this.met(b, b.pass); }
+  aside(b) { this.left(b); this.G.arms.leaves(b); if (b.st === 'pass' && b.pass.take) this.met(b, b.pass); }
   left(b) { const q = b.st === 'pass' ? b.pass : b.st === 'free' ? b.shot : null; if (!q || !q.off) return; const k = b.st === 'pass' ? 1 - sm(0, Math.min(.2, q.T * .7), q.t) : 1 - sm(0, .2, b.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
   // And it is seen to stop in the hands that wait for it, which go by how he stands, and not to fly on past them to where the game has him catch it
   met(b, { to: p, take: { at } }) {
@@ -82,7 +83,7 @@ export class Flight {
   }
   // --------------------------------------------------------------- anybody's ball
   loose(b, dt) {
-    const G = this.G, y0 = b.y; if (G.scramble.tie) { G.scramble.pinned(b, dt); return; } this.integrate(b, dt, false); const sg = b.z > 0 ? 1 : -1; if (y0 > CT.RIM && b.y <= CT.RIM && hyp(b.x, b.z - sg * CT.HZ) < CT.R - .035) G.scoring.basket(sg);
+    const G = this.G, y0 = b.y; if (G.scramble.tie) { G.scramble.pinned(b, dt); return; } this.integrate(b, dt, false); if (b.slapped && (b.y < .2 || b.t > 1.5)) { b.slapped = false; if (b.y < .2) { b.vx *= CHECK; b.vz *= CHECK; } } const sg = b.z > 0 ? 1 : -1; if (y0 > CT.RIM && b.y <= CT.RIM && hyp(b.x, b.z - sg * CT.HZ) < CT.R - .035) G.scoring.basket(sg);
     if (b.net > 0) { b.net -= dt; const f = Math.exp(-9 * dt); b.vx *= f; b.vz *= f; b.x += (0 - b.x) * .04; if (b.vy < -2.6) b.vy += 24 * dt; } // held up by the net
     if (b.y < 2.3 && b.vy < 0 && b.shot && !b.shot.done) { b.shot.done = true; if (G.toGo <= 0) { G.finish(); return; } }
     if (G.goaltending.step() || G.scramble.touch(b)) return; if (G.phase === 'live' || G.phase === 'made') { const p = this.nearestHands(b); if (p) { if (!G.putbacks.tip(p) && !G.scramble.disputed(p, b)) this.pickUp(b, p); return; } } this.outOfBounds();

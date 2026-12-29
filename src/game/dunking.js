@@ -42,6 +42,10 @@ export class Dunking {
   }
   // where his hand meets a ball that is in the air: a lob, or his own throw off the glass
   meeting(p, a) { const [x, z] = this.G.movement.along(a, a.D.meet); return this.drawn(p, a, a.D.meet, x, z, a.y0).b; }
+  // where the ball will be at time t of a dunk, for whoever goes up to stop it
+  ahead(p, a, t) {
+    const [x, z] = this.G.movement.along(a, t), { b: [bx, by, bz], sh } = this.drawn(p, a, t, x, z, p.yaw), b = { x: bx, y: by, z: bz }, K = a.D.ball, e = K[K.length - 1][0]; if (t > e) this.throwDown({ ...a, sh }, b, clamp((t - e) / (a.rel - e), 0, 1), this.G.hoop(p.team)); return [b.x, b.y, b.z];
+  }
   // the ball during a dunk: drawn path, then through the rim
   carry(p, a, b) {
     const G = this.G, D = a.D, K = D.ball, t = a.t, q = this.drawn(p, a, t, p.x, p.z, p.yaw), h = G.hoop(p.team); a.sh = q.sh; if (D.toss && t >= D.toss && t < D.meet) { this.offGlass(p, a, b); return; }
