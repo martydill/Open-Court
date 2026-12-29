@@ -60,13 +60,32 @@ const CLOTH = `
 const RIPPLE = `
  uniform vec4 uHang;
  float clF(float th,float v,float s){ float q=th*6.28318; return aCl.x>2.5?(sin(q*9.+sin(q*2.+uHang.x)*1.6+v*2.+s)*.6+sin(q*5.+uHang.y-v*3.)*.5)*.0042*smoothstep(1.,2.,v):(sin(q*uHang.z+uHang.x+aCl.x*2.1+sin(q*2.+uHang.y)*1.5+s)*.7+sin(q*uHang.w-uHang.y+aCl.x*3.7+v*1.2+s*.6)*.5)*.0068*smoothstep(.35,1.9,v); }`;
+// Blending two rotations shortens a vector across the bend. Compare the
+// blended radius to its RMS length under the individual bones, so that
+// scaling a player uniformly does not inflate the joints. Limit the lift
+// and let it vanish smoothly where opposite rotations cancel completely.
+const SUPPORT = `
+attribute vec3 aSupport;
+vec3 restoreRadius(vec3 r, float squareRadius){
+  float d=dot(r,r);
+  float gain=sqrt(max(squareRadius,d)/max(d,1.e-12))-1.;
+  return r*clamp(gain,0.,.6);
+}`;
+const BEND = `
+if(dot(aSupport,aSupport)>0.){
+  vec3 x=mat3(boneMatX)*aSupport,y=mat3(boneMatY)*aSupport;
+  vec3 z=mat3(boneMatZ)*aSupport,w=mat3(boneMatW)*aSupport;
+  vec3 r=x*skinWeight.x+y*skinWeight.y+z*skinWeight.z+w*skinWeight.w;
+  transformed+=restoreRadius(r,dot(skinWeight,vec4(dot(x,x),dot(y,y),dot(z,z),dot(w,w))));
+}`;
 export function patchDepth(m, CL0) {
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
    #define CL0 ${CL0}
    #ifdef USE_SKINNING
-   ${CLOTH}
+   ${CLOTH}${SUPPORT}
    #endif`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
    #ifdef USE_SKINNING
+   ${BEND}
    if(aCl.x>.5) transformed+=clD(aCl.y,aCl.z)*aCl.w;
    #endif`); }; m.customProgramCacheKey = () => 'cl-depth'; return m;
 }
@@ -425,6 +444,9 @@ export function patchSurface(m, kind, u) {
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth. Hardly at all on the shoulders, where the straps lie close: the far strap would show through
       .replace('#include <project_vertex>', `#include <project_vertex>
       { float k=aUn; vJoin=aJoin; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,mix(.045,.014,smoothstep(1.50,1.58,position.y))*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
+    if (kind === 'skin' && !head) s.vertexShader = s.vertexShader
+      .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + SUPPORT)
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + BEND);
     if (uni || kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
       ${SEATED}`);
     if (kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHOE).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -841,9 +863,18 @@ export const MOTION_FRAG = `varying vec4 vNow,vOld;void main(){gl_FragColor=vec4
 export function motionVert(kind, CL0) {
   const cloth = kind === 'player', pose = (bones, n) => `mat4 bone${n}(float i){int w=textureSize(${bones},0).x,j=int(i+.5)*4;ivec2 a=ivec2(j%w,j/w);return mat4(texelFetch(${bones},a,0),texelFetch(${bones},a+ivec2(1,0),0),texelFetch(${bones},a+ivec2(2,0),0),texelFetch(${bones},a+ivec2(3,0),0));}
   ${cloth ? SWING(bones, n) : ''}
-  vec4 pose${n}(){vec4 p=vec4(position,1.),r=vec4(0.);for(int i=0;i<4;i++)if(skinWeight[i]>0.)r+=bone${n}(skinIndex[i])*p*skinWeight[i];${cloth ? `if(aCl.x>.5)r.xyz+=clD${n}(aCl.y,aCl.z)*aCl.w;` : ''}return modelMatrix*vec4(r.xyz,1.);}`;
+  vec4 pose${n}(){
+    vec4 p=vec4(position,1.),r=vec4(0.);
+    ${cloth ? 'vec3 radius=vec3(0.); float squareRadius=0.;' : ''}
+    for(int i=0;i<4;i++)if(skinWeight[i]>0.){
+      mat4 b=bone${n}(skinIndex[i]);
+      r+=b*p*skinWeight[i];
+      ${cloth ? 'if(dot(aSupport,aSupport)>0.){vec3 v=mat3(b)*aSupport; radius+=v*skinWeight[i]; squareRadius+=dot(v,v)*skinWeight[i];}' : ''}
+    }
+    ${cloth ? `if(squareRadius>0.)r.xyz+=restoreRadius(radius,squareRadius);
+    if(aCl.x>.5)r.xyz+=clD${n}(aCl.y,aCl.z)*aCl.w;` : ''}return modelMatrix*vec4(r.xyz,1.);}`;
   const stiff = `vec4 p=vec4(position${kind === 'hair' ? '+aT' : ''},1.),now=modelMatrix*p,old=uWas*p;`, boned = cloth || kind === 'coach';
-  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
+  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `${SUPPORT}attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
 void main(){${boned ? 'vec4 now=pose1(),old=pose0();' : stiff}vNow=uNow*now;vOld=uOld*old;gl_Position=projectionMatrix*viewMatrix*now;}`;
 }
 // The second half: find where this bit of the picture was in the last one (tH) and blend the two. What was there counts only as far as it looks like something near here now, so nothing leaves a trail.

@@ -42,6 +42,13 @@ Notes for changes to `src/characters/`, `src/game/physique.js`, `src/animation/e
 - `LIMBS` in `finer.js` includes the calf and knee from .265 to .625 m and leaves the foot alone. On the current mesh this adds 2,672 vertices over refining only the arms. `test/flex.test.js` checks the vertex budget, both sides of the body and the effect of changing definition.
 - During ordinary elbow bends, the biceps shortens toward the shoulder and the outer forearm rises near the elbow. Both use the same effort value. Subtract the full bend from both shapes in `flex` so that a celebration does not add the forearm twice. The wrist stays still so the hand still meets the ball. See `test/flex.test.js`.
 
+### Hands, torso and bending joints
+
+- After the arms and calves, `refineHands` in `hands.js` splits long edges past the wrist. Two smoothing passes keep the weights of each fingertip on its own finger. The wrist and finger roots define the plane on which the tendons fan out towards the knuckles. The depth of the skin in that plane keeps the relief off the palm, where `Rig.cup` fits the fingers to the ball.
+- `cut` in `flesh.js` carries the chest, shoulder blades and flanks through the shirt. It fades before the collar and tuck. Keep the shapes broad enough to read through fabric and check crossed arms with `test/proportions.test.js`.
+- When differently turned bones share a point, the blend can flatten the skin. `support.js` gives each such point near a joint a short vector along the resting normal. `restoreRadius` in `shaders.js` compares its blended length with the lengths after each bone turns it, returning some of the lost thickness. It leaves a rigid pose alone, including uniform scale. Keep the same correction in the shadow pass and both frames of `motionVert`. For example, a 20 mm support vector with equal weights on two bones turned 90 degrees apart in its plane restores about 5.86 mm.
+- `test/anatomy.test.js` measures hand refinement, finger weights, joint support and the trunk on the finished mesh. Check contact in the animation viewer with a hold, tuck, jumper and two-handed dunk.
+
 ## Clothes
 
 - `src/characters/slack.js` gives the shirt room above the waistband, in folds of each man's own. The diagonal folds gather just above the tuck. Their phase comes from the same three folds as the long ones so the pattern follows the player across kits. Keep it small in front (`FRONT`), because crossed arms and hands on the hips go by the shirt as it was modelled.
