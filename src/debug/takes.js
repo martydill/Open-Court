@@ -121,8 +121,11 @@ const showing = (S, kind) => { S.G.arms.pick = { kind, side: S.left ? 1 : -1 }; 
 const jumping = k => take('Defense and rebounds', 'contest-' + k, `Contest: ${CONTESTS[k].name.toLowerCase()}`, { lead: 1 }, S => { showing(S, k); S.context('onBall'); S.pose('stance'); if (k === 'chase') S.run([0, 1], 5, [0, -3]); S.holder(k === 'across' ? S.left ? -.4 : .4 : 0, k === 'chase' ? 1 : 1.2); S.after(.3, () => { S.G.defense.jump(S.p); S.halt(); }); S.lands(.6); });
 // a shot he gets a hand on: it goes up from the shooter's hands to where his will be
 const swatting = () => take('Defense and rebounds', 'contest-swat', 'Block: swat it away', { ball: true, lead: 1 }, S => {
-  const { G, p } = S, g = S.left ? 1 : -1, T = .16; showing(S, 'high'); S.context('onBall'); S.pose('stance'); S.hidden = true; S.clear = true; S.holder(0, 1.2); S.after(.3, () => { G.defense.jump(p); S.halt(); });
-  S.when(() => p.act && p.act.t > .26, () => { const b = S.loose({ x: p.x, y: 2.1 * p.s, z: p.z + 1 }); S.hidden = false; b.vx = g * .2 * p.s / T; b.vy = .62 * p.s / T; b.vz = -.62 / T; S.after(T, () => { S.context('loose'); G.arms.hit(p, b); Object.assign(b, { vx: -g * 2.2, vy: .6, vz: 4 }); }); }); S.lands(.6);
+  const { G, p } = S, g = S.left ? 1 : -1, T = .18; showing(S, 'high'); S.context('onBall'); S.pose('stance'); S.hidden = true; S.clear = true; S.holder(0, 1.2); S.after(.3, () => { G.defense.jump(p); S.halt(); });
+  S.when(() => p.act && p.act.t > .20, () => {
+    const b = S.loose({ x: p.x, y: 2.24 * p.s, z: p.z + .95 }), shot = { name: 'shot', t: 0, rel: T, rate: 1 }, who = { act: shot, vx: g * .2 * p.s / T, vz: -.45 / T }; S.hidden = false; Object.assign(b, { vx: who.vx, vz: who.vz, vy: .48 * p.s / T + GRAVITY * T / 2 }); p.act.goes = { p: who, a: shot, an: -g * .4, due: t => [b.x + b.vx * t, b.y + b.vy * t - GRAVITY * t * t / 2, b.z + b.vz * t] }; const on = () => { shot.t += STEP; if (shot.t < T) S.after(STEP, on); }; S.after(STEP, on);
+    S.after(T, () => { S.context('loose'); Object.assign(b, { vx: -g * 2.8, vy: .2, vz: 6.4 }); G.arms.hit(p, b); });
+  }); S.lands(.6);
 });
 const NEAR = { face: 1.1, tall: .85, late: 1.9 }; // metres to the man who shoots
 const raising = k => take('Defense and rebounds', 'hand-' + k, `On his feet: ${HANDS_UP[k].name.toLowerCase()}`, { lead: 1 }, S => { showing(S, k); S.context('onBall'); S.pose('stance'); const e = S.holder(0, NEAR[k] || 1.2); S.after(.3, () => { e.act = { name: 'shot', t: 0, rel: 9, rate: 1 }; }); S.after(1.3, () => { e.act = null; }); S.after(1.9, () => S.over()); });
