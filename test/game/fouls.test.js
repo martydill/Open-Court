@@ -81,6 +81,11 @@ describe('free throws', () => {
     const G = launch(line(1), [.999]), q = G.p[5]; assert.equal(G.phase, 'live'); assert.equal(G.freeThrows.inAir(), true); G.defense.jump(q); assert.equal(q.act, null);
     G.ball.shot.hit = true; assert.equal(G.freeThrows.inAir(), false); G.defense.jump(q); assert.equal(q.act.name, 'block');
   });
+  test('Shoot held before he can shoot counts from the moment he can, whenever it was pressed', () => {
+    let first = 0; { const G = empty({ user: true }); G.freeThrows.setup({ p: G.p[0], n: 1 }); while (G.freeThrows.cur.due) { run(G, DT); first++; } }
+    for (const n of [0, 20, first - 2, first - 1, first, first + 1, first + 8, first + 30]) { const G = empty({ user: true }), p = G.p[0]; G.freeThrows.setup({ p, n: 1 }); for (let i = 0; i < n; i++) run(G, DT); G.controls.press('shoot'); until(G, () => p.act && p.act.ft, 4); assert.equal(G.controls.hold, p.act, `after ${n} steps`); assert.equal(p.act.let, null); run(G, .5); G.controls.release('shoot'); until(G, () => G.phase === 'live', 2); assert.equal(p.st.fta, 1); }
+  });
+  test('but not if he let go before that, or was still holding it from the last one', () => { const G = empty({ user: true }), p = G.p[0]; G.freeThrows.setup({ p, n: 2 }); G.controls.press('shoot'); run(G, .2); G.controls.release('shoot'); run(G, 5); assert.equal(G.ball.own, p); assert.equal(p.act, null); G.controls.press('shoot'); until(G, () => G.freeThrows.cur.gone, 3); until(G, () => G.ball.own === p && !G.freeThrows.cur.due, 12); run(G, 1); assert.equal(p.act, null); });
   test('the shooter keeps his feet on the floor', () => { const G = line(); G.freeThrows.shoot(G.p[0]); const a = G.p[0].act; a.t = .7; assert.equal(airY(a), 0); assert.equal(liftAt(a), 0); });
 });
 

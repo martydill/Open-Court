@@ -188,7 +188,7 @@ export function buildHoop(team, rimZ, paint, accent) {
   front.into(hoop); rear.into(hoop, true);
 
   // the lamps come on when either clock runs out; practice shows a streak in place of the time
-  const clock = (shot, time) => { drawClock(face.getContext('2d'), shot, time); lit.needsUpdate = true; const over = /\d/.test(time) && (+shot === 0 || time === '0.0'); lamp.color.setRGB(...(over ? [1.9, 0, .012] : [.05, .004, .004])); };
+  const clock = (shot, time) => { drawClock(face.getContext('2d'), shot, time); lit.needsUpdate = true; const over = /\d/.test(time) && (shot !== '' && +shot === 0 || time === '0.0'); lamp.color.setRGB(...(over ? [1.9, 0, .012] : [.05, .004, .004])); };
   return { hoop, clock };
 }
 

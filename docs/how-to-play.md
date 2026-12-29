@@ -8,7 +8,7 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 
 **Full screen** is the button with four corners: at the top right of the main menu, by the pause and camera buttons during a game, and on the pause screen. Press it again to leave. In Chrome and Edge, Esc still pauses and goes back, and holding it down leaves full screen; in other browsers Esc leaves full screen and pauses the game. An iPhone may not have the button, as not every browser there can do it.
 
-**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. When the ball is well behind him it backs away a little so that you can see it. It doesn't sway or lean if your system asks for reduced motion.
+**Camera angles** are Behind, Close, Cinema, Side and High. Press C, Y on a gamepad or the camera button to change, or choose one on the pause screen. Free throws have a camera of their own: what you choose while somebody is at the line, on the pause screen or with those buttons, is only for free throws, and **Free throw** there brings back the usual view. Cinema stays low behind your player's shoulder, turns towards the hoop or the ball by itself, and blurs whatever is far from him. When the ball is well behind him it backs away a little so that you can see it. It doesn't sway or lean if your system asks for reduced motion.
 
 **Language**, in the options, is English or French. The game starts in your browser's language if it has it. Changing it loads the page again, so it is only in the options on the main menu. **Metric units**, next to it, shows heights, weights and distances in meters and kilos in either language, and is on to begin with in French.
 
@@ -71,6 +71,8 @@ In the front court your player takes the ball in the hand on the side he is goin
 **A held ball** is when two opponents have hold of it and neither lets go. After a moment the whistle goes and the two of them jump for it at the nearest circle, as at the start of the game. The side that had the ball keeps its shot clock if it wins the jump, and has lost the ball if it doesn't.
 
 **The jump ball** starts every game, and any overtime. You play the man who jumps: press Shoot as the ball comes down, so that he is at the top of his jump when it gets to him. Height helps, but good timing beats it. If you don't press anything he jumps by himself, a little late.
+
+**The shot clock** goes dark when less time than that is left in the quarter.
 
 **Quarters** end when the clock says so, or when a shot already on its way comes down. The ball has to have left the shooter’s hand before the horn: a shot let go after it doesn’t count. The same goes for the 24 seconds of the shot clock. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. A one-minute game has two halves. If the score is level at the end, there is overtime: five minutes in a full 48-minute game, less in a shorter one, but always at least a minute. After a miss that touches the rim, the side that shot has 14 seconds if it gets the ball back.
 
