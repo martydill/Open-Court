@@ -145,6 +145,8 @@ GitHub Actions runs the tests and the build on every pull request; a newer push 
 
 A pull request that changes nothing but the website (the files in `.github/website-only.sh`) only runs the website's test, and merging it updates the website without releasing the game.
 
+The bottom of the main menu shows which release it is. The workflows pass its tag to `scripts/build.js` and `scripts/site.js` as `BUILD`; anywhere else the menu says `dev`.
+
 Each release adds one to the patch number of the last. To start a new minor or major version, raise `version` in `package.json` in the pull request.
 
 ### Website

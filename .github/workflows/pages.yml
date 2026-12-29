@@ -36,8 +36,16 @@ jobs:
           node-version: 22
       - uses: actions/configure-pages@v6
         id: pages
+      - name: Look up the last release, for the main menu
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - run: npm run site
         env:
+          BUILD: ${{ steps.release.outputs.tag }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v5
         with:

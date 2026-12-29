@@ -89,6 +89,8 @@ jobs:
         with:
           node-version: 22
       - run: npm run build
+        env:
+          BUILD: ${{ steps.version.outputs.tag }}
 
       - name: Create the release
         env:

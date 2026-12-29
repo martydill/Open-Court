@@ -9,8 +9,9 @@ import { join } from 'node:path';
 test('the built page needs no other local files', t => {
   const out = mkdtempSync(join(tmpdir(), 'open-court-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
-  execFileSync(process.execPath, [join(import.meta.dirname, '../scripts/build.js'), out]);
+  execFileSync(process.execPath, [join(import.meta.dirname, '../scripts/build.js'), out], { env: { ...process.env, BUILD: 'v1.2.34' } });
   const page = readFileSync(join(out, 'index.html'), 'utf8');
+  assert.match(page, /<p id="build"[^>]*>Build <span[^>]*>1\.2\.34<\/span>/);
 
   for (const [, url] of page.matchAll(/<(?:script|link|img)\b[^>]*?\b(?:src|href)="([^"]*)"/g)) assert.match(url, /^(https|data):/);
 

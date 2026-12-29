@@ -12,7 +12,7 @@ const URL_ = 'https://example.com/ball';
 test('every page of the website is whole', t => {
   const out = mkdtempSync(join(tmpdir(), 'open-court-site-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
-  execFileSync(process.execPath, [join(import.meta.dirname, '../scripts/site.js'), out], { env: { ...process.env, SITE_URL: URL_ } });
+  execFileSync(process.execPath, [join(import.meta.dirname, '../scripts/site.js'), out], { env: { ...process.env, SITE_URL: URL_, BUILD: 'v1.2.34' } });
   const read = f => readFileSync(join(out, f), 'utf8');
 
   for (const f of PAGES) {
@@ -24,7 +24,7 @@ test('every page of the website is whole', t => {
       assert.ok(existsSync(join(out, file)), `${f} links to ${to}`);
       if (url.hash) assert.ok(read(file).includes(`id="${decodeURIComponent(url.hash.slice(1))}"`), `${f} links to ${to}`);
     }
-    if (f === 'play/index.html') { assert.ok(page.indexOf('type="importmap"') < page.indexOf('rel="modulepreload"')); assert.match(page, /modulepreload" href="src\/game\/game\.js"/); continue; }
+    if (f === 'play/index.html') { assert.match(page, /<p id="build"[^>]*>Build <span[^>]*>1\.2\.34<\/span>/); assert.ok(page.indexOf('type="importmap"') < page.indexOf('rel="modulepreload"')); assert.match(page, /modulepreload" href="src\/game\/game\.js"/); continue; }
     assert.doesNotMatch(page, /\{\{|undefined/);
   }
   assert.equal(read('index.html').match(/<li style=/g).length, 30);

@@ -1,5 +1,6 @@
 // Packs the game into one page, dist/index.html, that runs when opened straight from disk as well as from a server.
 // Browsers block module files and fetch() on file://, so the page carries its own styles, code and assets.
+// BUILD: the release it is for, such as v0.1.7, which the main menu shows. Without it the menu says dev.
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, posix, resolve } from 'node:path';
 
@@ -39,6 +40,7 @@ const { imports } = JSON.parse(map);
 for (const f of modules) imports[f] = moduleUrl(f);
 page = swap(page, mapTag, `<script type="importmap">${JSON.stringify({ imports })}</script>`);
 page = page.replace(/<link rel="stylesheet" href="(styles\/[^"]+)">/g, (_, f) => `<style>\n${read(f)}</style>`);
+if (process.env.BUILD) page = swap(page, '>dev</span>', `>${process.env.BUILD.replace(/^v/, '')}</span>`);
 // assets.js looks for an element with the file's path as its id before it fetches anything
 const assets = files('assets').map(f => `<script type="text/plain" id="${f}">${dataUrl(f)}</script>`).join('\n');
 page = swap(page, '<script type="module" src="src/main.js"', `${assets}\n<script type="module" src="${dataUrl('src/main.js', "import 'src/main.js';")}"`);

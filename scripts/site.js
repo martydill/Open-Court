@@ -1,5 +1,6 @@
 // Puts the website together in _site/: the page from site/, and the game itself in play/.
 // SITE_URL: the address it will be at. Link previews need it for their picture, and go without if it isn't there.
+// BUILD: the release the game is from, such as v0.1.7, which its main menu shows. Without it the menu says dev.
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { TEAMS } from '../src/game/league.js';
@@ -28,7 +29,8 @@ function game() {
   for (const d of ['src', 'styles', 'assets']) cpSync(join(root, d), join(out, 'play', d), { recursive: true });
   for (const f of ['LICENSE', 'credits.txt']) copyFileSync(join(root, f), join(out, 'play', f));
   const early = [...modules('src/main.js')].map(f => `<link rel="modulepreload" href="${f}">`).join('');
-  write('play/index.html', swap(read('index.html'), '</script></head>', `</script>${early}</head>`, 'index.html')); // after the import map, which has to come first
+  const page = process.env.BUILD ? swap(read('index.html'), '>dev</span>', `>${process.env.BUILD.replace(/^v/, '')}</span>`, 'index.html') : read('index.html');
+  write('play/index.html', swap(page, '</script></head>', `</script>${early}</head>`, 'index.html')); // after the import map, which has to come first
 }
 
 // Every club with its emblem, from img/clubs.webp: six in a row, in the order of TEAMS.
