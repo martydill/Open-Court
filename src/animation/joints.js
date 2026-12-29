@@ -10,8 +10,8 @@ export const square = (v, k) => { const d = dot(v, k); return unit([v[0] - k[0] 
 export const FOLD = 143 * R, KNEE = [3 * R, 128 * R]; // the most an elbow closes; how far a drawn knee opens and closes
 // flex: the wrist bent toward the palm or the back of the hand. side: toward the thumb or the little finger.
 // twist: how far the forearm turns the palm either way from the middle of its range, mid. in, out: the upper arm turned about its own length
-// give: how far beyond what is easy a shoulder goes at all, whatever a pose asks for
-const GIVE = 11 * R, BACK = (Y, more = 0) => (52 - 24 * sm(-.6, .4, Y)) * R + more, ACROSS = (Z, more = 0) => (15 + 25 * sm(-.5, .1, Z)) * R + more; // how far behind him an upper arm goes, a good deal less so once it is level than hanging, and how far across his chest or, less far, into his own back
+// give: how far beyond what is easy a shoulder goes at all, whatever a pose asks for. At most this three times over, back, across and turned, which is just short of what strain() calls forced (1.5)
+const GIVE = 10.8 * R, BACK = (Y, more = 0) => (52 - 24 * sm(-.6, .4, Y)) * R + more, ACROSS = (Z, more = 0) => (15 + 25 * sm(-.5, .1, Z)) * R + more; // how far behind him an upper arm goes, a good deal less so once it is level than hanging, and how far across his chest or, less far, into his own back
 const WRIST = { flex: 72 * R, side: 32 * R }, FOREARM = { mid: 15 * R, twist: 88 * R }, SHOULDER = { in: -80 * R, out: 105 * R }, OVERHEAD = Y => (95 + 30 * (1 - sm(.6, .95, Y))) * R; // the last is how far a raised arm's forearm turns from folded back over his head: with the elbow only half up, a good deal further, until it points up or ahead
 // How hard a place is for the shoulder. x, y and z are the chest's own axes: to his left, up and forward; g is 1 for the left arm and -1 for the right.
 // u: along the upper arm, f: along the forearm. 0 is easy, and it climbs steeply beyond what he can do.
