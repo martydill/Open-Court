@@ -196,7 +196,7 @@ Press **Career** on the main menu to be one player from the day he is drafted un
 - **On the floor** you play only him. When a teammate has the ball, Pass asks for it. There are no line-ups, plays or timeouts to call.
 - **On the bench** you can watch, or press Shoot to skip to your next turn. If you are out of the game for good, it skips to the end.
 - **The coach's trust** decides how much you play. It goes up and down with how well you play for somebody of your ratings, with winning, and with the two things he asks of you before each game. A new coach or a new club means winning somebody over again.
-- **Points** come from games, from what the coach asks and from practice. You spend them on ratings, under **My player**. High ratings cost more, and everything costs twice as much once you are as good as you were ever expected to be. From about thirty on, age takes some of it back.
+- **Points** come from games, from what the coach asks and from practice. You spend them on ratings, under **My player**, where the button beside each rating says how much it goes up and what that costs. High ratings cost more, and everything costs twice as much once you are as good as you were ever expected to be. From about thirty on, age takes some of it back.
 - **Your free days** go into practice, film with the coach, time with the team or rest.
 - **Contracts**: your club may offer an extension, and as a free agent you hear from clubs and can ask each of them once for more. You can also ask for a trade, to any club or to one of your choice, which costs you some of the coach's trust.
 - **Games you don't play** are simulated and count just the same. A short game on the floor is worked out for 48 minutes, as in league mode.

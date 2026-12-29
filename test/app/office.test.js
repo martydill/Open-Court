@@ -43,3 +43,9 @@ test('a club that is level on points shows no minus sign in the standings', () =
 test('the styles for a drawing of a court leave the pause screen alone', () => {
   const read = f => readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'); assert.match(read('index.html'), /class="seg gm floor"/); assert.doesNotMatch(read('styles/league.css'), /(^|[},\n])\.floor\{/);
 });
+
+test('the schedule opens at the next game, and other pages at the top', () => {
+  const L = started(5); days(L, s => s.day >= 20); const { app: { office: O } } = open(), root = O.root = document.createElement('div'), main = { scrollTop: 0, scrollLeft: 0, scrollTo() { }, scrollIntoView() { } }, seen = []; O.L = L;
+  root.querySelector = s => { if (/main|nav/.test(s)) return main; const e = all(root, s)[0]; if (e) e.scrollIntoView = () => seen.push(e); return e || null; };
+  O.go('standings'); assert.equal(seen.length, 0); O.go('schedule'); assert.equal(seen.length, 1); assert.ok(seen[0].classList.contains('game')); assert.match(words(seen[0]), /Next$/);
+});

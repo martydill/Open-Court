@@ -1739,6 +1739,7 @@
  "Box score": "Statistiques",
  "Full##rating": "Max",
  "{rating} can’t go higher": "{rating} : au maximum",
+ "+1 for {n} pts": "+1 pour {n} pts",
  "Raise {rating} for {points}": "Améliorer {rating} pour {points}",
  "age {n}": "{n} ans",
  "Potential {grade}": "Potentiel {grade}",
