@@ -178,6 +178,9 @@ export const BARBER = `
  // how much hair there is, 0 to 1. fw: the size of a pixel there, in metres
  float barbered(vec3 p,float fw){
   float rough=mix(.0062,.0018,uEdge.w),n=vn3(p*vec3(520.,300.,520.))*.6+vn3(p*vec3(1500.,900.,1500.))*.4,e=hairEdge(p)+(vn3(p*105.)-.5)*mix(.0048,.0020,uEdge.w),k=smoothstep(-.5,.5,(e+(n-.5)*rough)/max(rough*.55,fw))*mix(mix(.30,.62,uEdge.w),1.,smoothstep(-.001,mix(.012,.0065,uEdge.w),e+(n-.5)*.004))*(1.-onEar(p))*fadeAt(p); /* no line is quite straight, and the hair is thinner by its edge */
+  // Small groups of shorter hairs let the scalp show through near the line.
+  float fringe=(1.-smoothstep(.0,.009,e))*(1.-smoothstep(.0006,.0019,fw));
+  k*=1.-fringe*(.12+.35*(1.-n))*(1.-.55*uEdge.w);
   if(uWave.y!=0.){ float d=abs(p.x-uWave.y*(.047-.10*max(0.,.05-p.z)*step(p.z,.05))); k*=1.-smoothstep(.0014+fw,.0007,d)*smoothstep(-.045,-.030,p.z)*step(1.93,p.y); }
   return k; }
  // his colour; bleached hair is dark at the sides
