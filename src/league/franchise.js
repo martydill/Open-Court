@@ -161,7 +161,15 @@ export class Franchise {
   toFreeAgency() {
     const { s } = this; if (s.phase !== 'opts') return; for (const o of s.todo) { const p = this.people.get(o.id); if (p.tid !== s.user) continue; if (o.kind === 'option') this.option(p, o.take); else p.tender = o.take; } s.todo = []; this.career.close(); this.books.close(); s.season++; this.raiseCap(); s.tide = (this.draft.best() - s.best0) * .5; this.pass('fa', 0); s.bids = {}; s.news = s.news.filter(n => n.kind === 'mine' || n.at > this.now() - 40 * 864e5);
     for (const t of s.teams) { t.used = {}; t.hard = null; t.usedSpace = false; t.dead = t.dead.filter(d => d.from + d.y.length > s.season); }
-    for (const p of this.people.all) { if (p.tid < -1) continue; if (!(p.draft && p.draft.y === s.season)) p.exp++; if (p.tid < 0) { p.bird = 0; p.rights = null; continue; } p.bird++; const c = p.con; if (until(c) >= s.season) { if (c.next && c.from + c.next <= s.season) c.next = null; continue; } const t = p.tid; p.last = c.y[c.y.length - 1]; p.con = null; p.rfa = !!p.tender; p.tender = false; this.move(p, -1); p.rights = t; }
+    // Undrafted free agents belong to the incoming class too. Second-round
+    // minimum deals were drawn up before the new salary cap was known.
+    const rookies = new Set(s.draft.class);
+    for (const id of rookies) {
+      const p = this.people.get(id);
+      if (p?.draft?.n > 30 && p.con?.kind === 'min' && p.con.from === s.season)
+        p.con.y = p.con.y.map((pay, i) => Math.max(pay, minimum(i, s.cap)));
+    }
+    for (const p of this.people.all) { if (p.tid < -1) continue; if (!rookies.has(p.id) && p.draft?.y !== s.season) p.exp++; if (p.tid < 0) { p.bird = 0; p.rights = null; continue; } p.bird++; const c = p.con; if (until(c) >= s.season) { if (c.next && c.from + c.next <= s.season) c.next = null; continue; } const t = p.tid; p.last = c.y[c.y.length - 1]; p.con = null; p.rfa = !!p.tender; p.tender = false; this.move(p, -1); p.rights = t; }
     // the other clubs give up their rights to men they won't pay
     for (const t of s.teams) if (t.id !== this.boss || s.settings.gm) for (const p of this.contracts.holds(t.id)) if (p.ovr < 74 || this.market.price(p) < this.contracts.hold(p) * .55) { p.rights = null; p.rfa = false; } this.owner.newYear(); this.staff.expire(); this.career.hear();
   }

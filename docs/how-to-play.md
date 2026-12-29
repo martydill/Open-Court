@@ -72,7 +72,9 @@ In the front court your player takes the ball in the hand on the side he is goin
 
 **The jump ball** starts every game, and any overtime. You play the man who jumps: press Shoot as the ball comes down, so that he is at the top of his jump when it gets to him. Height helps, but good timing beats it. If you don't press anything he jumps by himself, a little late.
 
-**The shot clock** goes dark when less time than that is left in the quarter.
+**The shot clock** keeps running when a defender knocks the ball loose. If the defender tips it out, the offense keeps the time left at the whistle. The shot clock goes dark when less time than that is left in the quarter.
+
+A shooting foul stops the game clock at the whistle, even if the shot is still in the air.
 
 **Quarters** end when the clock says so, or when a shot already on its way comes down. The ball has to have left the shooter’s hand before the horn: a shot let go after it doesn’t count. The same goes for the 24 seconds of the shot clock. The scoreboard shows the time left in the quarter. The team that starts with the ball also starts the last quarter, and the other team starts the two between. Quarters last 1, 3, 6 or 12 minutes, as you choose under Options on the main menu; 3 is usual. If the score is level at the end, there is overtime: five minutes in a full 48-minute game, less in a shorter one, but always at least a minute. After a miss that touches the rim, the side that shot has 14 seconds if it gets the ball back.
 
@@ -80,7 +82,7 @@ In the front court your player takes the ball in the hand on the side he is goin
 
 **Near the end** the computer plays the score and the clock. It runs the clock down when it leads, holds for the last shot when it is close, looks for threes when only a three will do, and fouls on purpose when it can't afford to wait. From the second foul of that last stretch, every foul means free throws. It also holds for the last shot of the other quarters.
 
-**Timeouts** stop the clock, let everybody catch his breath and give you time to change things. Press T, View or Back on a gamepad, or go through Coaching on the pause screen. You need the ball, or a stoppage. Each team has three in a game with 1-minute quarters and seven in a longer one; overtime brings new ones. The marks under the score show how many are left. Near the end of the game, a timeout in your own half moves the ball up into the front court.
+**Timeouts** stop the clock, let everybody catch his breath and give you time to change things. Press T, View or Back on a gamepad, or go through Coaching on the pause screen. You need the ball, or a stoppage. Each team has three in a game with 1-minute quarters and seven in a longer one; overtime brings new ones you can use after the jump ball. The marks under the score show how many are left. Near the end of the game, a timeout in your own half moves the ball up into the front court.
 
 **Substitutions** are on the pause screen and under Coaching. A change is made at the next stoppage, and a timeout is one; until then the list shows who is coming on and who is coming off, and you can call it off. Whoever is about to shoot free throws takes them first and is changed at the stoppage after that. With Auto subs on, the coach makes changes as well.
 

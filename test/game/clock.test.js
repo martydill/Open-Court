@@ -21,7 +21,17 @@ describe('shot clock', () => {
     const G = held(); put(G.p[1], 6, 0); put(G.p[5], 3, 0); G.rnd = () => 0; G.passing.pass(G.p[0], G.p[1]); until(G, () => G.ball.st === 'pass', 1); G.sc = DT / 2; G.step(DT); assert.equal(G.msg.txt, 'Shot clock violation');
     run(G, 1); assert.equal(G.phase, 'dead'); assert.equal(G.ball.own, null); assert.equal(G.p[5].st.stl, 0); assert.equal(events(G, 'steal').length, 0); until(G, () => G.phase === 'inb', 2); assert.equal(G.poss, 1);
   });
-  test('stands still while nobody has the ball', () => { const G = held(); G.step(DT); assert.ok(G.sc < 24); const H = empty(); H.step(DT); assert.equal(H.sc, 24); });
+  test('a shot in the air stops the count, a deflection does not', () => {
+    const G = held(); inAir(G); G.step(DT); assert.equal(G.sc, 24);
+    const H = held(); H.sc = .2; Object.assign(H.ball, { x: 0, y: 1.6, z: 5 });
+    H.scramble.free(H.p[5], Math.PI / 2, 3, 1, H.p[0]); run(H, .5);
+    assert.equal(H.phase, 'dead'); assert.equal(H.next.t, 1); assert.ok(names(H).includes('horn'));
+  });
+  test('a defender tipping it out leaves only the remaining seconds', () => {
+    const G = held(); G.sc = 3; Object.assign(G.ball, { x: 7.5, y: .4, z: 5 });
+    G.scramble.free(G.p[5], Math.PI / 2, 3, 1, G.p[0]); run(G, .5);
+    assert.equal(G.next.t, 0); assert.equal(G.next.sc, G.sc); assert.ok(G.sc < 3 && G.sc > 2);
+  });
   test('ticks once with five seconds left', () => { const G = held(); G.sc = 5 + DT / 2; G.step(DT); G.step(DT); assert.equal(events(G, 'tick').length, 1); });
   test('running out hands the ball to the other team', () => {
     const G = held(); G.sc = DT / 2; G.step(DT); assert.equal(G.phase, 'dead'); assert.equal(G.msg.txt, 'Shot clock violation'); assert.ok(names(G).includes('whistle'));
@@ -103,4 +113,16 @@ describe('the end', () => {
     const G = empty(); G.per = 4; G.clock = 0; G.score = [0, 1]; G.fouls.pending = { p: G.p[0], e: G.p[5], t: 0, shot: {} }; G.finish(); assert.equal(G.over, false); G.fouls.pending = null; G.fouls.toLine(G.p[0], 2, 'x'); G.finish(); assert.equal(G.over, false);
     until(G, G => G.phase === 'ft', 4); G.rnd = () => .3; until(G, G => G.over, 15); assert.deepEqual(G.score, [2, 1]);
   });
+});
+
+test('the shooting foul stops the clock before the shot comes down', () => {
+  const G = held(); G.per = 4; G.clock = .42; inAir(G);
+  G.fouls.onShot(G.p[5], G.p[0], G.ball.shot);
+  until(G, () => G.phase === 'ft', 5);
+  assert.equal(G.clock, .42); assert.equal(G.score[0], 2); assert.ok(!names(G).includes('buzzer'));
+});
+
+test('a late timeout cannot advance a frontcourt inbound', () => {
+  const G = held({ user: true }); G.per = 4; G.clock = 10; G.ball.z = 1.5;
+  assert.ok(G.coaching.timeout(0)); assert.equal(G.next.s.z, 1.5);
 });
