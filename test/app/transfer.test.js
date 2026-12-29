@@ -7,8 +7,8 @@ import { LEAGUE, TEAMS } from '../../src/game/league.js';
 import { rosters as R } from '../../src/game/rosters.js';
 import { clubs as C } from '../../src/game/clubs.js';
 
-const START = plain(), nothing = () => { assert.deepEqual(plain(), START); assert.equal(storage.getItem('looseball.rosters'), null); assert.equal(storage.getItem('looseball.clubs'), null); };
-const men = (n = 8) => Array.from({ length: n }, (_, k) => ({ name: `Bix ${'ABCDEFGHIJ'[k]}`, position: 'PG', height: 75, overall: 80 })), league = (teams, more) => new File([JSON.stringify({ format: 'loose-ball-league', version: 1, teams, ...more })], 'a.json', { type: 'application/json' }), image = (name, text = name) => new File([text], name, { type: 'image/png' });
+const START = plain(), nothing = () => { assert.deepEqual(plain(), START); assert.equal(storage.getItem('opencourt.rosters'), null); assert.equal(storage.getItem('opencourt.clubs'), null); };
+const men = (n = 8) => Array.from({ length: n }, (_, k) => ({ name: `Bix ${'ABCDEFGHIJ'[k]}`, position: 'PG', height: 75, overall: 80 })), league = (teams, more) => new File([JSON.stringify({ format: 'open-court-league', version: 1, teams, ...more })], 'a.json', { type: 'application/json' }), image = (name, text = name) => new File([text], name, { type: 'image/png' });
 const quiet = async fn => { const { warn } = console; console.warn = () => { }; try { return await fn(); } finally { console.warn = warn; } };
 // choose these files, and wait until the game has looked at them
 // web: whether he lets it get logos from the web, or null to stop at the question

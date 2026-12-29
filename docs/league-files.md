@@ -10,7 +10,7 @@ The game comes with made-up teams, and nothing in this repository describes real
 
 ```json
 {
-  "format": "loose-ball-league",
+  "format": "open-court-league",
   "version": 1,
   "name": "Northern Lights League",
   "teams": [
@@ -51,7 +51,7 @@ PNG, SVG, WebP, JPEG and GIF work in every browser. Pictures over 512 pixels are
 
 | Field | What it is |
 |---|---|
-| `format`, `version` | Always `"loose-ball-league"` and `1` |
+| `format`, `version` | Always `"open-court-league"` and `1`. Older files say `"loose-ball-league"`, which still works |
 | `name` | The league's name |
 | `conferences` | Two of `{ "name": "East", "divisions": ["A", "B", "C"] }`. Without it, the names come from the teams |
 | `teams` | Up to 30. The league always has 30, so fewer teams replace only some of those in the game |

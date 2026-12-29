@@ -8,7 +8,7 @@ import { CUTS, FINISHES, PANELS, SOLES } from './shoes.js';
 import { ENDS, KICKS } from '../animation/jumpers.js';
 import { clamp, dice } from '../math.js';
 import { clubWords, english, tr } from '../i18n.js';
-export const FORMAT = 'loose-ball-league', VERSION = 1;
+export const FORMAT = 'open-court-league', VERSION = 1, ours = f => f === FORMAT || f === 'loose-ball-league'; // ours: files from before the game was renamed count too
 const copy = x => structuredClone(x), flat = s => String(s ?? '').normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), object = x => x && typeof x === 'object' && !Array.isArray(x), list = x => Array.isArray(x) ? x : [], real = x => x !== '' && x != null && typeof x !== 'boolean' && Number.isFinite(+x), fix = (x, n = 3) => +x.toFixed(n), own = (o, k) => Object.hasOwn(o, k) ? o[k] : undefined; // own: a word from a file looked up in a table, where "constructor" is no more than any other word
 // what the file calls things, and what the game does
 const RATES = { threePoint: 'three', midRange: 'mid', finishing: 'fin', freeThrows: 'ft', ballHandling: 'han', basketballIQ: 'iq', defense: 'def', blocking: 'blk', rebounding: 'reb', jumping: 'jmp', speed: 'spd', endurance: 'end' };
@@ -118,7 +118,7 @@ function places(teams, at, { conf, divs }, notes) {
 // x: the file, as JSON.parse gives it. Returns { names, places, clubs: [{ t: which place, d: the club, logo: where its picture is, men: its players or null }], free: men or null, notes }, and throws if it isn't a league file
 // shown: the club whose place is taken first by one that the league doesn't know
 export function read(x, shown = 0) {
-  if (object(x) && x.format == null && object(x.players) && x.teams) throw new Error(tr('That is a saved league. Load it on the League screen.')); if (!object(x) || x.format !== FORMAT) throw new Error(tr('That is not a league file.')); if (!(x.version <= VERSION)) throw new Error(tr('That file is for a newer version of the game.'));
+  if (object(x) && x.format == null && object(x.players) && x.teams) throw new Error(tr('That is a saved league. Load it on the League screen.')); if (!object(x) || !ours(x.format)) throw new Error(tr('That is not a league file.')); if (!(x.version <= VERSION)) throw new Error(tr('That file is for a newer version of the game.'));
   const teams = list(x.teams).filter(object), notes = [], odd = new Set(), look = (o, k) => { if (object(o)) for (const n in o) if (!KNOWN[k].includes(n)) odd.add(n); }, made = { position: 0, height: 0, ratings: 0 }; if (teams.length > TEAMS.length) throw new Error(tr('The league has {n} clubs, and there are {had} in the file.', { n: TEAMS.length, had: teams.length })); if (!teams.length && !x.conferences && !list(x.freeAgents).length) throw new Error(tr('There are no clubs in that file.')); look(x, 'file');
   const at = spots(teams, shown), names = { name: x.name == null ? LEAGUE.name : title(x.name, LONG.name).trim(), ...naming(x, teams, notes) }, over = [], left = [], people = (l, col) => { const men = []; list(l).forEach(q => { look(q, 'player'); if (object(q)) look(q.look, 'look'); let p = null; try { p = object(q) && readMan(q, men.length, col, made); } catch (e) { console.warn(e); } if (p) men.push(p); else left.push(title(object(q) ? q.name || q.last || q.first : '', 30) || tr('somebody without a name')); }); return men; };
   const out = teams.map((q, i) => {

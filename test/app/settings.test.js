@@ -6,9 +6,10 @@ const { store, loadChoice, loadOptions } = await import('../../src/app/settings.
 beforeEach(() => { storage.kept.clear(); globalThis.localStorage = storage; });
 
 describe('one value', () => {
-  test('comes back as it was put away, under a name of our own', () => { const v = { n: 'side', zoom: .8, on: false }; store('view', v); assert.deepEqual(store('view'), v); assert.deepEqual([...storage.kept.keys()], ['looseball.view']); store('ultra', false); assert.equal(store('ultra'), false); });
+  test('comes back as it was put away, under a name of our own', () => { const v = { n: 'side', zoom: .8, on: false }; store('view', v); assert.deepEqual(store('view'), v); assert.deepEqual([...storage.kept.keys()], ['opencourt.view']); store('ultra', false); assert.equal(store('ultra'), false); });
+  test('from before the game was renamed is still read, until there is a newer one', () => { storage.setItem('looseball.view', '1'); assert.equal(store('view'), 1); store('view', 2); assert.equal(store('view'), 2); assert.equal(storage.getItem('looseball.view'), '1'); });
   test('that was never written is null', () => assert.equal(store('view'), null));
-  test('that can’t be read any more is null', () => { storage.setItem('looseball.view', '{"n":'); assert.equal(store('view'), null); });
+  test('that can’t be read any more is null', () => { storage.setItem('opencourt.view', '{"n":'); assert.equal(store('view'), null); });
   test('a browser that allows no storage, or has no room, stops nothing', () => { const no = () => { throw new Error('denied'); }; globalThis.localStorage = { getItem: no, setItem: no }; assert.equal(store('view'), null); assert.doesNotThrow(() => store('view', 1)); assert.equal(loadChoice().me, 0); });
 });
 

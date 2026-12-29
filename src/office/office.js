@@ -7,7 +7,7 @@ import { rung } from '../league/owner.js';
 import { Franchise, SUMMER } from '../league/franchise.js';
 import { DEADLINE, STARS, DAYS, CUP, dayText, fullDate, seasonName } from '../league/rules.js';
 import { squadFor, omens } from '../league/live.js';
-import { FORMAT } from '../game/leaguefile.js';
+import { ours } from '../game/leaguefile.js';
 import { Night } from '../app/night.js';
 import { saves } from '../app/saves.js';
 import { h, btn, tint, logo, full, portrait } from './parts.js';
@@ -58,7 +58,7 @@ export class Office {
   async begin(man, start, club) { await this.busy(tr('Drawing up contracts')); this.id = 'L' + Date.now().toString(36); this.L = Franchise.create({ settings: { len: 720 }, career: { man, start, club } }); this.page = 'home'; this.view = {}; this.changed(); }
   async load(id) { await this.busy(tr('Opening your league')); try { const r = await saves.read(id); this.id = id; this.L = new Franchise(r.state); this.page = 'home'; this.view = {}; this.draw(); } catch (e) { console.error(e); this.L = null; this.say(tr('That league could not be opened.')); this.lobby(); } }
   // a league from a file. It is only kept once it has been shown, so a bad one leaves nothing behind
-  async bring(f) { try { const s = JSON.parse(await f.text(), (k, v) => typeof v === 'string' ? v.replace(/[<>]/g, '') : v); if (s?.format === FORMAT) { this.say(tr('That file has teams and players, not a saved league. Import it from Edit on the main menu.')); return; } this.L = new Franchise(Franchise.check(s)); this.kind = s.me ? 'career' : 'league'; this.id = 'L' + Date.now().toString(36); this.page = 'home'; this.view = {}; this.draw(); this.save(); } catch (e) { console.warn(e); this.L = null; this.say(tr('That file is not a saved league.')); } }
+  async bring(f) { try { const s = JSON.parse(await f.text(), (k, v) => typeof v === 'string' ? v.replace(/[<>]/g, '') : v); if (ours(s?.format)) { this.say(tr('That file has teams and players, not a saved league. Import it from Edit on the main menu.')); return; } this.L = new Franchise(Franchise.check(s)); this.kind = s.me ? 'career' : 'league'; this.id = 'L' + Date.now().toString(36); this.page = 'home'; this.view = {}; this.draw(); this.save(); } catch (e) { console.warn(e); this.L = null; this.say(tr('That file is not a saved league.')); } }
   exportFile() { const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(this.L.s)], { type: 'application/json' })), download: `open-court-${TEAMS[this.L.s.user].abbr}-${this.L.s.season}.json` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   // --------------------------------------------------------------- saving
   head(L) { const { s } = L, t = L.mine; const p = s.me && (s.me.over ? s.me.over.p : L.career.p); return { user: s.user, ...(p ? { me: { name: full(p), ovr: p.ovr } } : null), season: seasonName(s.season), stage: STAGE[s.phase].toLowerCase(), record: `${t.w}-${t.l}` }; }
