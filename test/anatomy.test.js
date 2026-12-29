@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { unpack } from '../src/animation/anim.js';
 import { FINE, finest, LIMBS } from '../src/characters/finer.js';
 import { refineHands } from '../src/characters/hands.js';
+import { handContact } from '../src/characters/contact.js';
+import { CT } from '../src/game/court.js';
 import { support } from '../src/characters/support.js';
 import { Flesh } from '../src/characters/flesh.js';
 import { motionJson } from './helpers.js';
@@ -84,5 +86,27 @@ test('chest and back contours reach the shirt and fade before the collar and tuc
       else back = Math.max(back, -d[3 * v + 2]);
     }
     assert.ok(front > .001 && back > .003, [group, front, back].join(', '));
+  }
+});
+
+test('a ball intersecting the fingertips moves the whole hand, independently on each side', () => {
+  const contact = handContact(g), j = g.bones.length * 16;
+  const bm = new Float32Array(j + 16);
+  for (let i = 0; i < j; i += 16) bm[i] = bm[i + 5] = bm[i + 10] = bm[i + 15] = 1;
+  const rest = bm.slice(0, j);
+  for (const [side, name] of ['L', 'R'].entries()) {
+    const p = g.H[name + ' Finger22'];
+    bm.set([p[0], p[1] - CT.B + .02, p[2], CT.B], j);
+    contact(bm, j);
+    const off = j + 4 + side * 4, other = j + 8 - side * 4;
+    assert.deepEqual([...bm.subarray(other, other + 3)], [0, 0, 0]);
+    assert.ok(Math.hypot(...p.map((x, i) => x + bm[off + i] - bm[j + i])) > CT.B + .009);
+    const once = bm.slice();
+    contact(bm, j);
+    assert.deepEqual(bm, once, 'replaying a frame must not accumulate an offset');
+    bm[j + 3] = 0;
+    contact(bm, j);
+    assert.ok(bm.subarray(j + 4).every(v => v === 0));
+    assert.deepEqual(bm.slice(0, j), rest);
   }
 });
