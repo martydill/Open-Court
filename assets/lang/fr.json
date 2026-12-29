@@ -2885,6 +2885,7 @@
  "Debug": "Debug",
  "Animation viewer": "Visionneuse d'animations",
  "Show frame rate": "Afficher les images par seconde",
+ "Build##version": "Version",
  "Quarter length": "Durée des quart-temps",
  "1 min": "1 min",
  "3 min": "3 min",
