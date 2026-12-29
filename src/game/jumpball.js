@@ -4,7 +4,7 @@ import { GRAVITY } from './court.js';
 import { hop } from './ratings.js';
 import { airY } from './jumps.js';
 import { tr } from '../i18n.js';
-export const TOSS = 9, FROM = 1.1, WAIT = 1; // how fast it goes up, and from how high; how long everybody stands ready first, in seconds
+export const TOSS = 8.2, FROM = 1.1, WAIT = 1; // how fast it goes up, and from how high; how long everybody stands ready first, in seconds
 const APART = .36, RATE = 1.12, TOP = .47, LOW = .14; // how far from the middle each jumper stands; how fast the captured jump is played, and when in it he is highest; how far under the top of his reach he taps it
 // Where the other four stand, for the team that attacks +z: at the back, one on each side of the circle, and one up ahead. The other team is the same turned half round
 const AROUND = [[.9, -4.2], [2.5, -1.1], [-2.5, -1.1], [-1.4, 2.7]], LIKES = [1.1, .6, .6, 0];

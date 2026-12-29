@@ -71,7 +71,7 @@ export class Office {
   // something was done: keep it, and show it
   changed() { this.save(); this.draw(); }
   // --------------------------------------------------------------- the frame
-  go(page, view) { this.page = page; if (view) this.view[page] = { ...this.view[page], ...view }; this.shut(); this.draw(); this.root.querySelector('.main')?.scrollTo(0, 0); }
+  go(page, view) { this.page = page; if (view) this.view[page] = { ...this.view[page], ...view }; this.shut(); this.draw(); this.root.querySelector('.main')?.scrollTo(0, 0); if (page === 'schedule') this.root.querySelector('.next')?.scrollIntoView({ block: 'center' }); }
   // what this page remembers between drawings
   state(page = this.page) { return this.view[page] ||= {}; }
   draw() {
