@@ -832,9 +832,9 @@ void main(){vec3 now=vec3(0.),mean=vec3(0.),sq=vec3(0.);float w=0.,front=1e9,blu
 export const DOWN_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px;${COC}${BACK}${SHADED}
 void main(){vec4 s=vec4(0.);float w=0.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*px;vec3 c=min(texture2D(tC,vUv+o).rgb,vec3(24.));float k=1./(1.+max(c.r,max(c.g,c.b)));s.rgb+=c*k;w+=k;}
  float zd=texture2D(tD,vUv).r;gl_FragColor=vec4(shaded(s.rgb/w,shadeAt(vUv)),uSteady>0.?texture2D(tC,vUv+.5*px).a:uBg>0.?beyond(vUv,zd):coc(lin(zd)));}`;
-export const DOF_FRAG = `varying vec2 vUv;uniform sampler2D tC;uniform vec2 px;uniform float uMaxC;
+export const DOF_FRAG = `uniform int uTaps;varying vec2 vUv;uniform sampler2D tC;uniform vec2 px;uniform float uMaxC;
 void main(){vec4 c0=texture2D(tC,vUv);vec3 a=c0.rgb;float w=1.;float cc=abs(c0.a);float r=.6;float mx=0.;
- for(int i=0;i<42;i++){float fi=float(i)+.5;float rad=sqrt(fi/42.);float th=fi*2.39996;vec2 o=vec2(cos(th),sin(th))*rad*uMaxC;vec4 s=texture2D(tC,vUv+o*px);
+ for(int i=0;i<uTaps;i++){float fi=float(i)+.5;float rad=sqrt(fi/float(uTaps));float th=fi*2.39996;vec2 o=vec2(cos(th),sin(th))*rad*uMaxC;vec4 s=texture2D(tC,vUv+o*px);
   float sc=s.a>c0.a+.6?min(abs(s.a),max(cc*1.6,s.a<0.?abs(s.a):cc)):abs(s.a);float d=rad*uMaxC;float k=smoothstep(d-1.,d+1.,sc);
   k*=1./(.35+sc*sc*.045); float hi=max(s.r,max(s.g,s.b));k*=1.+min(hi*.35,1.8);a+=s.rgb*k;w+=k;if(s.a<0.)mx=max(mx,k>0.05?abs(s.a):0.);}
  gl_FragColor=vec4(a/w,max(cc,mx));}`;

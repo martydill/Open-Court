@@ -21,6 +21,6 @@ async function start() {
 }
 function run(app, renderer) {
   const { pace, picture } = app, rate = new FrameRate(); let last = performance.now(); app.onresume = () => { last = performance.now(); };
-  renderer.setAnimationLoop(now => { const ms = now - last; last = now; app.step(clamp(ms / 1000, .001, .05)); if (pace.frame(ms)) app.resize(); if (pace.frames % 30 === 0) rate.show(pace.avg, picture.level); });
+  renderer.setAnimationLoop(now => { const ms = now - last; last = now; app.step(clamp(ms / 1000, .001, .05)); if (app.mode === 'pause') return; if (pace.frame(ms)) app.resize(); if (pace.frames % 30 === 0) rate.show(pace.avg, picture.level); });
 }
 start().catch(e => { console.error(e); $('load').classList.add('err'); $('msg').textContent = tr('The game needs WebGL 2 and could not start here. {why}', { why: e.message || e }); });
