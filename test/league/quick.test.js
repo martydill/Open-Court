@@ -10,6 +10,7 @@ describe('a simulated game', () => {
   test('every box score adds up', () => {
     for (const { r } of games) { assert.notEqual(r.score[0], r.score[1]); r.box.forEach((b, i) => { assert.equal(sum(b, q => q.pts), r.score[i]); assert.equal(sum(r.quarters, q => q[i]), r.score[i]); assert.ok(Math.abs(sum(b, q => q.min) - 5 * (48 + 5 * r.ot)) < 1e-6); assert.equal(sum(b, q => q.gs), 5); for (const q of b) { assert.equal(q.pts, 2 * q.fgm + q.tpm + q.ftm); assert.ok(q.fgm <= q.fga && q.tpm <= q.tpa && q.ftm <= q.fta && q.tpa <= q.fga && q.orb <= q.reb); } assert.ok(sum(b, q => q.ast) <= sum(b, q => q.fgm)); }); }
   });
+  test('six fouls and a man is out', () => { const L = league(5), all = [...games.map(x => x.r), ...Array.from({ length: 1500 }, (_, i) => simulate(L, { h: i % 30, a: (i + 11) % 30 }))].flatMap(r => r.box.flat()); assert.ok(all.some(q => q.pf === 6)); assert.equal(Math.max(...all.map(q => q.pf)), 6); });
   test('the averages are those of a real league', () => {
     const b = games.flatMap(x => x.r.box.flat()), n = games.length * 2, per = k => sum(b, q => q[k]) / n, near = (v, lo, hi, what) => assert.ok(v > lo && v < hi, `${what}: ${v.toFixed(3)}`); near(per('pts'), 108, 121, 'points'); near(per('fgm') / per('fga'), .45, .5, 'field goals'); near(per('tpm') / per('tpa'), .33, .39, 'threes'); near(per('ftm') / per('fta'), .72, .84, 'free throws'); near(per('reb'), 40, 48, 'rebounds'); near(per('ast'), 22, 30, 'assists'); near(per('tov'), 11, 16, 'turnovers'); near(sum(games, x => x.r.score[0] > x.r.score[1] ? 1 : 0) / games.length, .5, .68, 'home wins');
   });
@@ -19,6 +20,10 @@ describe('the rotation', () => {
   test('gives out 240 minutes to men who are fit', () => { for (let t = 0; t < 30; t++) { const p = L.rotation.of(t); assert.equal(new Set(p.five).size, 5); assert.ok(Math.abs(sum(Object.values(p.min), m => m) - 240) < .1); assert.ok(Math.max(...Object.values(p.min)) <= 44.01); } });
   test('puts men where they belong', () => { const men = [0, 1, 2, 3, 4].map(pos => ({ id: 10 + pos, pos, ovr: 80 })); assert.deepEqual(bestFive(men.slice().reverse()), [10, 11, 12, 13, 14]); assert.equal(misfit(2, 2), 0); assert.ok(misfit(0, 4) > misfit(0, 1)); });
   test('a very good man starts out of position rather than sit', () => { const men = [...[0, 1, 2, 3, 4].map(pos => ({ id: pos, pos, ovr: 75 })), { id: 9, pos: 0, ovr: 90 }]; assert.ok(bestFive(men).includes(9)); });
+  test('a club the user leaves goes back to its coach’s', () => {
+    const l = league(6), t = l.s.user, was = l.rotation.of(t, false).five, men = l.roster(t).slice().sort((a, b) => a.ovr - b.ovr).map(p => p.id); l.mine.plan = { five: men.slice(0, 5), bench: men.slice(5), min: Object.fromEntries(men.map(id => [id, 16])) }; l.rotation.dirty(t); assert.deepEqual(l.rotation.of(t).five, men.slice(0, 5));
+    l.takeOver(t ? 0 : 1); assert.equal(l.s.teams[t].plan, null); assert.deepEqual(l.rotation.of(t).five, was);
+  });
   test('the user’s plan holds, and an injury is filled in', () => {
     const l = league(6), t = l.s.user, was = l.rotation.of(t), five = [was.bench[0], ...was.five.slice(1)], bench = [was.five[0], ...was.bench.slice(1)], min = { ...was.min }; l.mine.plan = { five, bench, min }; l.rotation.dirty(t); assert.deepEqual(l.rotation.of(t).five, five);
     const p = l.people.get(five[2]); l.medical.hurt(p, { name: 'Broken hand', days: 30, cost: 0 }); const now = l.rotation.of(t); assert.ok(!now.five.includes(p.id) && !now.bench.includes(p.id)); assert.equal(now.five.length, 5); assert.ok(Math.abs(sum(Object.values(now.min), m => m) - 240) < .1); l.medical.pass(40); assert.deepEqual(l.rotation.of(t).five, five);

@@ -22,6 +22,19 @@ test('only somebody who runs a club can trade with another', () => {
   const L = started(5), t = L.s.user ? 0 : 1, offered = () => all(look(L, t).d, 'button').some(b => words(b) === 'Trade with them'); assert.ok(L.trades.open); assert.ok(offered()); L.s.me = {}; assert.equal(L.boss, -1); assert.ok(!offered());
 });
 
+// the office of a league, drawn page by page
+const office = L => { const { app: { office: O } } = open(), root = O.root = document.createElement('div'); O.L = L; root.querySelector = s => all(root, s)[0] || (/main|nav/.test(s) ? { scrollTop: 0, scrollLeft: 0, scrollTo() { } } : null); return { page: name => { O.page = name; O.draw(); return root; } }; };
+
+test('the rotation can be looked at with too few men for a five', () => {
+  const L = started(5), { page } = office(L); while (L.mine.men.length > 4) L.contracts.waive(L.people.get(L.mine.men.at(-1))); for (const p of L.roster(L.s.user)) p.inj = null; assert.match(words(page('rotation')), /Only 4 of your men are fit to play/);
+  const p = L.roster(L.s.user)[0]; p.inj = { name: 'Broken hand', days: 30, cost: 0 }; const seen = words(page('rotation')); assert.match(seen, /Only 3 of your men/); assert.ok(seen.includes('Broken hand'));
+});
+
+test('an offer that has come to nothing isn’t counted on the trade tab', () => {
+  const L = started(5), t = L.s.user, u = t ? 0 : 1, { page } = office(L), count = () => { const b = all(page('home'), 'button').find(b => words(b).startsWith('Trades')); return words(b).replace('Trades', '').trim(); }, p = L.roster(t)[0];
+  L.s.offers = []; assert.equal(count(), ''); L.trades.offer({ t: [t, u], men: [[p.id], [L.s.teams[u].men[0]]], picks: [[], []], terms: {} }, 'x'); assert.equal(count(), '1'); L.contracts.waive(p); assert.equal(count(), '');
+});
+
 test('a club that is level on points shows no minus sign in the standings', () => {
   const L = started(5), { app: { office: O } } = open(), root = O.root = document.createElement('div'); O.L = L; root.querySelector = s => all(root, s)[0] || { scrollTop: 0, scrollLeft: 0, scrollTo() { } };
   L.s.teams.forEach(t => Object.assign(t, { w: 10, l: 10, pf: 2000, pa: 2000 })); L.mine.pa = 2000.5; O.page = 'standings'; O.draw(); const seen = all(root, 'td').map(words); assert.ok(seen.includes('0.0')); assert.ok(!seen.includes('-0.0'));

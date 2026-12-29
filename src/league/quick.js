@@ -6,7 +6,7 @@ export const blank = () => ({ min: 0, pts: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ft
 export const STATS = Object.keys(blank());
 const LOOK = [1.02, 1.03, 1.02, .97, 1.34]; // how often each position has the ball in his hands to finish
 const HANDLE = [86, 78, 74, 64, 46]; // the ball handling to expect of each position
-const CARE = [1, 1, 1, .8, .55, .35]; // how freely a man still fouls, by how many he has
+const CARE = [1, 1, 1, .8, .55, .35, 0]; // how freely a man still fouls, by how many he has. With six he is only waiting to be replaced
 // What no rating shows: some big men see every pass and some guards chase every rebound. -1 to 1, most near 0, always the same for the same man.
 export const gift = (p, k) => { const h = n => { const x = Math.sin((p.id + 1) * 127.1 + k * 311.7 + n * 74.7) * 43758.5453; return x - Math.floor(x); }; return h(1) + h(2) - 1; };
 const rare = g => g + g ** 3 * 1.2; // the few who have the gift in full are something else
@@ -41,12 +41,12 @@ export function play(home, away, dice, { neutral = false, big = false } = {}) {
     const men = s.men, was = on[s === home ? 0 : 1], okay = m => m.pf < 6, value = m => { if (first) return m.slot != null ? 9 : 0; const due = m.left / rest, over = rest <= 6 && Math.abs(score[0] - score[1]) > 19; if (over) return (m.slot != null ? 0 : 1) + (m.min > 0 ? .3 : 0) + R() * .5 - (m.p.ovr - 75) * .02; return (close && m.slot != null && m.min > 18 ? .55 : 0) + due + (was && was.on.includes(m) ? .10 : 0) + R() * .16 - (m.pf >= 5 && rest > 5 ? .6 : m.pf >= 4 && rest > 14 ? .3 : m.pf >= 3 && rest > 24 ? .3 : 0); };
     let l = men.filter(okay); if (l.length < 5) l = men; return unit(s, l.map(m => [value(m), m]).sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]));
   };
-  const points = (t, m, n) => { score[t] += n; m.st.pts += n; for (const x of on[t].on) x.st.pm += n; for (const x of on[1 - t].on) x.st.pm -= n; }, foul = t => { const m = pick(on[t].on, x => x.rash * (CARE[x.pf] ?? .35)); m.pf++; m.st.pf++; return m; };
+  const points = (t, m, n) => { score[t] += n; m.st.pts += n; for (const x of on[t].on) x.st.pm += n; for (const x of on[1 - t].on) x.st.pm -= n; }, foul = t => { const m = pick(on[t].on, x => x.rash * (CARE[x.pf] ?? 0)); m.pf++; m.st.pf++; return m; };
   const line = (t, m, n) => { let last = false; for (let i = 0; i < n; i++) { m.st.fta++; if (last = R() < m.ft) { m.st.ftm++; points(t, m, 1); } } return last; };
   // one trip up the floor. Returns true when the same side keeps the ball
   const trip = (t, again) => {
     const O = on[t], D = on[1 - t], s = S[t], style = s.style, edge = s.edge + lift[t] + clamp(score[1 - t] - score[t], -45, 45) * .0018 + (left < 7 ? clamp(score[1 - t] - score[t], -3, 3) * .022 : 0); // the side behind digs in, the side ahead eases off, and at the end it runs the clock down instead of looking for a good shot
-    if (!again && R() < clamp(.128 - (O.han - 72) * .0015 - (O.pass - 75) * .0008 + (D.press) * .013 + (mean(D.on, m => m.def) - 77) * .0009 - edge * .15, .06, .22)) { const m = pick(O.on, x => x.loose * Math.pow(x.w, 1.25)); m.st.tov++; if (R() < .57) pick(D.on, x => x.stl).st.stl++; else if (R() < .22) { m.st.pf++; m.pf++; } return false; }
+    if (!again && R() < clamp(.128 - (O.han - 72) * .0015 - (O.pass - 75) * .0008 + (D.press) * .013 + (mean(D.on, m => m.def) - 77) * .0009 - edge * .15, .06, .22)) { const m = pick(O.on, x => x.loose * Math.pow(x.w, 1.25)); m.st.tov++; if (R() < .57) pick(D.on, x => x.stl).st.stl++; else if (R() < .22 && m.pf < 6) { m.st.pf++; m.pf++; } return false; }
     if (R() < .036) { foul(1 - t); return !line(t, pick(O.on, x => x.w * x.draw), 2) && R() < .15; } // a foul in the bonus
     if (R() < .062) foul(1 - t); const m = pick(O.on, x => x.w), st = m.st, down = left < 5 ? score[1 - t] - score[t] : 0, three = down === 3 ? R() < .85 : R() < clamp(m.try3 * (1 + style[1] * .13) - (again ? .22 : 0) - (down === 1 || down === 2 ? .35 : 0), 0, .8), space = (O.wide - 72) * .0008, tough = (m.use > 2.6 ? (m.use - 2.6) * .008 : 0), last = left <= 1, rush = last && down > -1 && down < 4 ? .09 : 0; // the last shot is a hard one, and there is no time for another
     if (three) {
