@@ -18,6 +18,10 @@ test('every view of another club is whole, before the season, during it and in t
   }
 });
 
+test('only somebody who runs a club can trade with another', () => {
+  const L = started(5), t = L.s.user ? 0 : 1, offered = () => all(look(L, t).d, 'button').some(b => words(b) === 'Trade with them'); assert.ok(L.trades.open); assert.ok(offered()); L.s.me = {}; assert.equal(L.boss, -1); assert.ok(!offered());
+});
+
 test('a club that is level on points shows no minus sign in the standings', () => {
   const L = started(5), { app: { office: O } } = open(), root = O.root = document.createElement('div'); O.L = L; root.querySelector = s => all(root, s)[0] || { scrollTop: 0, scrollLeft: 0, scrollTo() { } };
   L.s.teams.forEach(t => Object.assign(t, { w: 10, l: 10, pf: 2000, pa: 2000 })); L.mine.pa = 2000.5; O.page = 'standings'; O.draw(); const seen = all(root, 'td').map(words); assert.ok(seen.includes('0.0')); assert.ok(!seen.includes('-0.0'));
