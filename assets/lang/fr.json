@@ -808,7 +808,7 @@
  "Foul on {name}": "Faute de {name}",
  "Offensive foul on {name}": "Faute offensive de {name}",
  "{foul}. And one, and the ball": "{foul}. Panier, lancer et possession",
- "And one": "Panier et faute",
+ "Foul on {name}. And one": "Faute de {name}. Panier et lancer",
  "{foul}. Three shots and the ball": "{foul}. Trois lancers et possession",
  "{foul}. Two shots and the ball": "{foul}. Deux lancers et possession",
  "Foul on {name}. Three shots": "Faute de {name}. Trois lancers",

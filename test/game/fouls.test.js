@@ -21,7 +21,7 @@ describe('fouls', () => {
     let G = shooting({ pts: 2, done: true }); assert.equal(G.next.ft.n, 2); assert.equal(G.p[0].st.fga, 0); assert.equal(G.fouls.pending, null);
     G = shooting({ pts: 3, done: true }); assert.equal(G.next.ft.n, 3); assert.equal(G.p[0].st.fga, 0); assert.equal(G.p[0].st.tpa, 0); assert.match(G.msg.txt, /Three shots/);
   });
-  test('fouled on a make: one shot and the attempt stands', () => { const G = shooting({ pts: 2, scored: true, done: true }); assert.equal(G.next.ft.n, 1); assert.equal(G.msg.txt, 'And one'); assert.equal(G.p[0].st.fga, 1); });
+  test('fouled on a make: one shot and the attempt stands', () => { const G = shooting({ pts: 2, scored: true, done: true }); assert.equal(G.next.ft.n, 1); assert.equal(G.msg.txt, `Foul on ${G.p[5].name}. And one`); assert.equal(G.p[0].st.fga, 1); });
   test('what comes of a shot goes to the man who took it, even if somebody has come on for him', () => {
     for (const make of [true, false]) { const G = empty(), p = G.p[0], was = p.st, shot = { by: p, line: was, team: 0, pts: 3, x: 0, z: 5, d: 8, done: !make }; was.fga = was.tpa = 1; G.dt = DT; G.ball.shot = shot; G.fouls.pending = { p, e: G.p[5], shot, t: 0 }; assert.ok(G.bench.bring(p, G.bench.pool[0][5])); if (make) G.scoring.fieldGoal(0, shot); G.fouls.settle(); const n = +make; assert.deepEqual([was.pts, was.fgm, was.fga, was.tpm, was.tpa], [3 * n, n, n, n, n]); assert.deepEqual([p.st.pts, p.st.fgm, p.st.fga, p.st.tpa], [0, 0, 0, 0]); }
   });

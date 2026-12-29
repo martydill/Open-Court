@@ -103,7 +103,7 @@ describe('shooting fouls', () => {
   test('contact on the shot can be called', () => { const G = hit(0); assert.equal(G.p[5].st.pf, 1); assert.equal(G.fouls.pending.p, G.p[0]); assert.equal(G.fouls.pending.e, G.p[5]); assert.equal(events(G, 'whistle').length, 1); assert.equal(G.phase, 'live', 'play goes on until the ball comes down'); });
   test('no call without contact, or most of the time', () => { assert.equal(hit(.9).pend, undefined); assert.equal(hit(0, {}, .8).pend, undefined); });
   test('smart players foul less', () => { const r = iq => rash({ a: { iq } }); assert.ok(r(90) < r(50)); });
-  test('and one: the basket counts and he shoots one', () => { const G = hit(0); G.ball.shot.make = true; Object.assign(G.ball, { x: 0, y: 3.4, z: HOOP, vx: 0, vy: -1, vz: 0 }); until(G, G => G.next && G.next.ft, 2); assert.equal(G.score[0], 2); assert.equal(G.next.ft.n, 1); assert.equal(G.msg.txt, 'And one'); });
+  test('and one: the basket counts and he shoots one', () => { const G = hit(0); G.ball.shot.make = true; Object.assign(G.ball, { x: 0, y: 3.4, z: HOOP, vx: 0, vy: -1, vz: 0 }); until(G, G => G.next && G.next.ft, 2); assert.equal(G.score[0], 2); assert.equal(G.next.ft.n, 1); assert.equal(G.msg.txt, `Foul on ${G.p[5].name}. And one`); });
 });
 
 describe('scoring', () => {
