@@ -35,3 +35,9 @@ export function finest(f, ix, from, to, want, longest, even = 0, rounds = 10) {
 }
 // The arms, from under the straps of the shirt to the wrist, on the model at rest, and how fine they are
 export const ARMS = pos => v => { const x = Math.abs(pos[v * 3]), y = pos[v * 3 + 1], z = pos[v * 3 + 2], t = (x - .2335) * .694 - (y - 1.598) * .704 + (z + .027) * .153; return x > .15 && y > 1.05 && t > -.09 && t < .62; }, FINE = .020;
+
+// Refine the exposed calf and knee, leaving the ankle and foot alone.
+export const LIMBS = pos => {
+  const arm = ARMS(pos);
+  return v => arm(v) || (pos[v * 3 + 1] > .265 && pos[v * 3 + 1] < .625);
+};

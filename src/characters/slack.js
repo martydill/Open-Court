@@ -19,7 +19,14 @@ export class Slack {
   }
   // give one man's copy of the mesh his slack: P positions, N normals as signed bytes, folds: from billow()
   apply(P, N, folds) {
-    const { pos, N0 } = this, Q = pos.slice(); this.where.forEach((p, i) => { if (!p.k) return; let f = 0; for (const { n, at, lean, deep } of folds) f += deep * Math.sin(p.a * n + at + lean * (p.y - 1.2)); const d = p.k * p.room * (ROOM + FOLD * f / 1.6); Q[i * 3] += p.x * d; Q[i * 3 + 2] += p.z * d; });
+    const { pos, N0 } = this, Q = pos.slice(); this.where.forEach((p, i) => { if (!p.k) return; let f = 0; for (const { n, at, lean, deep } of folds) f += deep * Math.sin(p.a * n + at + lean * (p.y - 1.2));
+      // The loose cloth doubles back above the tuck. The ridges climb
+      // towards the sides and break up before they encircle the trunk.
+      const rise = p.y - 1.215 - .034 * p.x ** 2 - .012 * Math.sin(3 * p.a + folds[0].at);
+      const pull = Math.sin(5 * p.a + folds[1].at + rise * 16);
+      const bunch = (.003 + .0015 * pull) * Math.exp(-((rise / .076) ** 2)) *
+        Math.cos(94 * rise + pull + folds[2].at);
+      const d = p.k * p.room * Math.min(.029, ROOM + FOLD * f / 1.6 + bunch); Q[i * 3] += p.x * d; Q[i * 3 + 2] += p.z * d; });
     const M = this.normals(Q); for (const [v, i] of this.all) { if (!this.where[i].k && !(pos[i * 3 + 1] < HIGH[1] + .02)) continue; const n = [0, 1, 2].map(q => N[v * 3 + q] / 127 + M[i * 3 + q] - N0[i * 3 + q]), l = 127 / Math.max(1e-6, Math.hypot(...n)); for (let q = 0; q < 3; q++) { P[v * 3 + q] += Q[i * 3 + q] - pos[i * 3 + q]; N[v * 3 + q] = Math.round(n[q] * l); } }
   }
 }
