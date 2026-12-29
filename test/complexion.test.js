@@ -1,7 +1,7 @@
 // Men who share a head have skin of their own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAMS } from '../src/game/league.js';
+import { HEADS, TEAMS } from '../src/game/league.js';
 import { age, complexion, paint, shaves } from '../src/characters/complexion.js';
 const men = TEAMS.flatMap(t => t.roster), key = p => JSON.stringify(complexion(p));
 
@@ -41,4 +41,27 @@ test('eyebrows go with the hair of a man with light skin, and stay as they are o
 test('some are shaved, some have a beard, and a head that comes with one never gets a second', () => {
   const kinds = {}, all = men.map(p => [p.look.head, paint(p, false), shaves(p)]); for (const [head, d, off] of all) { const k = d.beard.join(); kinds[k] = (kinds[k] || 0) + 1; if (['O5', 'a15', 'k15', 'k18'].includes(head)) assert.equal(k, '0,0,0,0', head); if (head === 'D1' && !off) assert.notEqual(k, '1,1,0,0'); }
   assert.ok(Object.keys(kinds).length === 6, JSON.stringify(kinds)); assert.ok(kinds['0,0,0,0'] > men.length * .25 && kinds['0,0,0,0'] < men.length * .65, JSON.stringify(kinds)); assert.ok(new Set(all.map(([h, d]) => h + d.beard.join() + d.seed)).size === men.length);
+});
+
+test('all selectable heads keep the same player’s age and markings across detail levels', () => {
+  const ids = new Set(Object.values(HEADS).flat());
+  for (const man of men.slice(0, 12)) {
+    const base = complexion(man);
+    for (const head of ids) {
+      const skin = complexion({ ...man, look: { ...man.look, head } });
+      assert.equal(skin.young, base.young);
+      assert.equal(skin.seed, base.seed);
+      assert.deepEqual(skin.scar, base.scar);
+      for (const k of ['detail', 'pores', 'uneven']) assert.ok(skin[k] >= 0 && skin[k] <= 1, head + ' ' + k);
+    }
+  }
+});
+
+test('smooth scans receive more detail than scans with pronounced pores', () => {
+  for (const man of men.slice(0, 12)) {
+    const skin = head => complexion({ ...man, look: { ...man.look, head } });
+    const soft = skin('m05'), medium = skin('b03'), crisp = skin('O4');
+    assert.ok(soft.detail > medium.detail && medium.detail > crisp.detail);
+    assert.ok(soft.pores > crisp.pores);
+  }
 });

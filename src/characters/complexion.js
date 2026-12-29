@@ -6,6 +6,18 @@ const SCARS = [[.15, .60, 1.2, .034], [.21, .40, .5, .050], [.05, .165, .2, .036
 export const dice = (p, z) => { for (const c of (p.look?.who || [p.first, p.name]).join(' ')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); r(); return r; };
 // How old he looks: 0 is about twenty, 1 the middle thirties. Four in five look young, because the scans are of men older than most players. What makes a face look old goes by this: here, in the two shaders skinpress.js runs, and in bearing.js and bones.js.
 export const age = p => { const v = dice(p, 97)(); return v < .8 ? v * .25 : .2 + (v - .8) * 4; };
+// Group scans by the mean change between neighbouring texels on the
+// forehead and cheeks, summed over colour and normal maps (8-bit values).
+// The softer the scan, the more detail to restore when preparing the face.
+const soft = new Set('m05 k21 a11 k25 a01 k31 k29 D1 p06 k26 m03 p07 D5 p08 p05 a02 k16 a20 b06 k22 a09 a08 a21 k28 k27 b02'.split(' ')); // below 3
+const crisp = new Set('k24 k06 b04 a06 k18 D3 k02 c03 k11 k08 k30 D4 a14 k03 b07 k04 O4 m01'.split(' ')); // above 6
+function detailFor(head, pores) {
+  if (head === 'O3') return 1;
+  if (head === 'O2') return .8;
+  if (head === 'hero') return clamp((.8 - pores) * 1.5, 0, .45);
+  const base = soft.has(head) ? .83 : crisp.has(head) ? .24 : .56;
+  return base + .16 * (1 - pores);
+}
 export function complexion(p) {
   const r = dice(p, 17), some = (k, lo = .35) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; };
   const wear = r() ** 1.5, old = age(p), line = k => clamp(wear * .75 + r() * .55 - k, 0, 1) * old ** .8; // the lines of a face come together
@@ -22,6 +34,15 @@ export function complexion(p) {
   skin.young = 1 - old; // how much of the scan's own lines and folds is taken out
   skin.oil = .25 + dice(p, 61)() * .75; // how much the forehead, nose and cheekbones shine
   skin.scar = r() < .16 ? (([x, y, a, l]) => [(r() < .5 ? -1 : 1) * (x + r() * .02), y + (r() - .5) * .02, a + (r() - .5) * .5, l * (.7 + r() * .6)])(SCARS[Math.floor(r() * SCARS.length)]) : null;
+  // Keep the original age and individual pattern even on the smoothest scans.
+  skin.detail = detailFor(p.look?.head, skin.pores);
+  if (skin.detail) {
+    const k = skin.detail;
+    skin.pores += (1 - skin.pores) * .72 * k;
+    skin.uneven += (1 - skin.uneven) * .29 * k;
+    skin.relief += (1.18 - skin.relief) * .75 * k;
+    skin.shine += (.86 - skin.shine) * .70 * k;
+  }
   return skin;
 }
 // What is painted on the head's picture for one man: his beard, eyebrows, freckles and moles. PAINT_FRAG in shaders.js does it.

@@ -8,12 +8,33 @@ import { kind } from '../render/order.js';
 import { cast } from '../render/casting.js';
 import { clamp } from '../math.js';
 const b64 = (s, t) => unpack(s, [t]), ROOM = 1; // ROOM: metres along the touchline he leaves somebody throwing the ball in
+// Coaches, officials and courtside staff share the same head atlas. Keep
+// the eye and mouth islands below the neck out of the skin treatment.
+function staffHead(map) {
+  const m = new THREE.MeshStandardMaterial({ map, roughness: .55, side: THREE.DoubleSide });
+  m.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 faceUV=(fract(vMapUv)-vec2(.50,.68))/vec2(.19,.225);
+      float face=1.-smoothstep(.66,1.,length(faceUV));
+      vec3 c=diffuseColor.rgb, low=texture2D(map,vMapUv,1.8).rgb;
+      diffuseColor.rgb+=face*.46*clamp(c-low,-.32*c,.32*c);
+      float cheek=length((abs(faceUV)-vec2(.46,.09))/vec2(.33,.25));
+      diffuseColor.rgb*=1.+face*exp(-cheek*cheek)*vec3(.035,-.052,-.045);
+    `).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      float oil=1.-smoothstep(.12,.46,abs(faceUV.x));
+      roughnessFactor=mix(.66,.56-.12*oil,face);
+    `).replace('#include <opaque_fragment>', `
+      outgoingLight+=diffuseColor.rgb*face*vec3(.105,.082,.070)*max(0.,normal.z);
+      #include <opaque_fragment>`);
+  };
+  return m;
+}
 // One suited figure. C: { model, head, wear }, where wear is what he has on instead of the suit (see uniform.js). bones is the motion library with this person's own proportions; show(rig) puts the figure in the rig's pose; whoever calls it also keeps mesh.boundingSphere round him.
 export async function makeSuit(scene, lib, C, json, tex, zc) {
   const dir = `assets/coaches/${C.model}`, J = await json(`${dir}/model.json`), jobs = [tex(`${dir}/body.jpg`, 1), tex(C.head ? `assets/coaches/heads/${C.head}.jpg` : `${dir}/head.jpg`, 1), J.groups[2] && !C.head ? tex(`${dir}/opac.webp`, 1) : null], [tb0, th0, to] = await Promise.all(jobs), [tb, th] = C.wear ? paint(tb0.image, th0.image, C.wear) : [tb0, th0];
   const g = new THREE.BufferGeometry(), pos = b64(J.pos, 'uint16'), P = new Float32Array(pos.length), uv = b64(J.uv, 'uint16'), U = new Float32Array(uv.length); for (let i = 0; i < pos.length; i++) P[i] = J.pm[0] + pos[i] / 65535 * J.pm[1]; for (let i = 0; i < uv.length; i++) U[i] = J.um[0] + uv[i] / 65535 * J.um[1];
   if (C.wear) { const si = b64(J.si, 'uint8'), sw = b64(J.sw, 'uint8'); rollUp(P, U, J.H, i => { let k = i * 4; for (let j = k + 1; j < i * 4 + 4; j++) if (sw[j] > sw[k]) k = j; return lib.core[si[k]]; }); } g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.BufferAttribute(b64(J.nor, 'int8'), 3, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(b64(J.si, 'uint8'), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(b64(J.sw, 'uint8'), 4, true)); g.setIndex(new THREE.BufferAttribute(reuse(b64(J.idx, 'uint16'), J.groups), 1)); let o = 0; J.groups.forEach((n, i) => { if (n && (i < 2 || to)) g.addGroup(o, n, i); o += n; });
-  const mats = [new THREE.MeshStandardMaterial({ map: tb, roughness: .82, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ map: th, roughness: .55, side: THREE.DoubleSide })]; if (to) mats.push(new THREE.MeshStandardMaterial({ map: to, roughness: .7, alphaTest: .4, side: THREE.DoubleSide })); for (const m of mats) kind(m, 'suit');
+  const mats = [new THREE.MeshStandardMaterial({ map: tb, roughness: .82, side: THREE.DoubleSide }), staffHead(th)]; if (to) mats.push(new THREE.MeshStandardMaterial({ map: to, roughness: .7, alphaTest: .4, side: THREE.DoubleSide })); for (const m of mats) kind(m, 'suit');
   // the same bones with this person's own proportions
   const H = J.H, core = lib.core, d = (a, b) => Math.hypot(...[0, 1, 2].map(i => H[a][i] - H[b][i])), L = Object.create(lib); L.H = H; L.off = new Float32Array(lib.n * 3); core.forEach((n, i) => { const p = lib.par[i]; if (p >= 0) for (let q = 0; q < 3; q++) L.off[i * 3 + q] = H[n][q] - H[core[p]][q]; }); L.hipOff = [0, 1, 2].map(q => (H['L Thigh'][q] + H['R Thigh'][q]) / 2 - H.Pelvis[q]); const kl = (H['L Thigh'][1] - H['L Foot'][1]) / (lib.H['L Thigh'][1] - lib.H['L Foot'][1]);
   L.like = lib; L.size = H['L UpperArm'][1] / lib.H['L UpperArm'][1]; L.arm = lib.arm.map((a, i) => { const s = i ? 'R' : 'L'; return { ...a, l1: d(`${s} UpperArm`, `${s} Forearm`), l2: d(`${s} Forearm`, `${s} Hand`) }; }); // poses are written for a player: like is his body, size how big this one is beside it
