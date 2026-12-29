@@ -64,6 +64,13 @@ const finished = P => men.map(p => { const d = mould((heads[p.look.head] || new 
 test('heads are the size of real ones, and differ as much', () => {
   const P = points(), all = finished(P), where = c => Array.from(at, (v, i) => i).filter(i => c(Math.abs(P[at[i] * 3]), P[at[i] * 3 + 1], P[at[i] * 3 + 2])), top = where((x, y) => y > 1.92), jaw = where((x, y, z) => y > 1.785 && y < 1.81 && z > -.02), cheek = where((x, y, z) => y > 1.84 && y < 1.86 && z > .03), chin = where((x, y, z) => x < .02 && z > .10 && y > 1.75 && y < 1.80);
   const ends = (X, l, k) => l.reduce(([a, b], i) => [Math.min(a, X[i][k]), Math.max(b, X[i][k])], [9, -9]), wide = (l, k) => X => { const [a, b] = ends(X, l, k); return b - a; };
+  // Measure the front of the chin separately from the lower lip. Even a
+  // borrowed mouth should leave room for a distinct chin in profile.
+  const point = where((x, y, z) => x < .018 && z > .095 && y > 1.752 && y < 1.780);
+  const lip = where((x, y, z) => x < .012 && z > .095 && y > 1.788 && y < 1.816);
+  const gaps = all.map(X => ends(X, lip, 2)[1] - ends(X, point, 2)[1]);
+  gaps.forEach((gap, i) => assert.ok(gap < .013, `${men[i].name}: chin trails lips by ${(gap * 1000).toFixed(1)} mm`));
+  assert.ok(Math.max(...gaps) - Math.min(...gaps) > .008, 'profiles retain individual variation');
   // in millimetres: how much it varies (one standard deviation) and what is average
   for (const [name, get, low, high, mean] of [['skull width', wide(top, 0), 4.5, 7, 155], ['skull depth', wide(top, 2), 5.5, 8.5, 202], ['cheek width', wide(cheek, 0), 3.3, 7.5, 143], ['jaw width', wide(jaw, 0), 3.8, 8.5, 127], ['chin to crown', X => ends(X, top, 1)[1] - ends(X, chin, 1)[0], 6.5, 10, 235]]) {
     const l = all.map(X => get(X) * 1000), m = l.reduce((a, b) => a + b) / l.length, sd = Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length); assert.ok(sd > low && sd < high, `${name} varies by ${sd.toFixed(1)}`); assert.ok(Math.abs(m - mean) < 4, `${name} is ${m.toFixed(0)}`);
