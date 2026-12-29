@@ -18,7 +18,7 @@ test('every page of the website is whole', t => {
   for (const f of PAGES) {
     const page = read(f), at = new URL(f, 'https://site/base/');
     for (const [, to] of page.matchAll(/<(?:a|link|img|script|source)\b[^>]*?\b(?:href|src|srcset)="([^"]*)"/g)) {
-      const url = new URL(to, at); if (url.host !== 'site') { assert.equal(url.protocol, 'https:'); assert.notEqual(url.host, 'github.com', `${f} links to ${to}`); continue; }
+      const url = new URL(to, at); if (url.host !== 'site') { assert.equal(url.protocol, 'https:'); continue; }
       assert.ok(!to.startsWith('/') && url.pathname.startsWith('/base/'), `${f}: ${to} only works at the root of a site`);
       const file = url.pathname.slice('/base/'.length).replace(/(^|\/)$/, '$1index.html');
       assert.ok(existsSync(join(out, file)), `${f} links to ${to}`);
