@@ -5,9 +5,9 @@ import { TAP } from './fakes.js';
 import { tr } from '../i18n.js';
 const AGAIN = 1.5, PATIENT = 1.6, OPEN = .42; // calling for the ball: seconds before he can do it again, how long the man with the ball bears it in mind, and how risky a pass he still throws
 export class Controls {
-  // stick: which way he pushes, in court directions. held: the shoot button is down. hold: the shot being timed. meter: what the release meter shows. later: a button waiting for the ball to come round. asked: when he last called for the ball.
-  constructor(G) { this.G = G; this.stick = { x: 0, z: 0, sprint: false }; this.held = false; this.hold = null; this.meter = null; this.later = null; this.asked = -9; }
-  clear() { this.hold = null; this.meter = null; this.later = null; }
+  // stick: which way he pushes, in court directions. held: the shoot button is down. hold: the shot being timed. meter: what the release meter shows. later: a button waiting for the ball to come round. asked: when he last called for the ball. early: he holds the button at the line, but his man can't shoot yet.
+  constructor(G) { this.G = G; this.stick = { x: 0, z: 0, sprint: false }; this.held = false; this.hold = null; this.meter = null; this.later = null; this.asked = -9; this.early = false; }
+  clear() { this.hold = null; this.meter = null; this.later = null; this.early = false; }
   // --------------------------------------------------------------- the release meter
   // how well a shot was timed: e is seconds off, good 2 is perfect and 1 is close; w widens or narrows the window
   grade(a, w) { const at = a.let == null ? a.t + .09 : a.let, err = at - .576, e = Math.abs(err), good = a.eased ? 1 : e < .032 * w ? 2 : e < .08 * w ? 1 : 0; return { e, good, tag: good === 2 ? tr('Perfect release') : good ? err < 0 ? tr('Slightly early') : tr('Slightly late') : err < 0 ? tr('Early') : tr('Late') }; }
@@ -19,10 +19,11 @@ export class Controls {
     const G = this.G, c = G.ctrl, own = G.ball.own === c; if (G.coaching.now != null) { G.coaching.skip(); return; } if (G.o.lock && (!G.me || b === 'play')) return; if (b === 'play') { if (G.phase !== 'end') G.plays.press(); return; } if (b === 'shoot') this.held = true; if (G.phase === 'tip') { if (b === 'shoot') G.jumpBall.jump(c); return; } if (G.phase === 'ft') { if (b === 'shoot') this.freeThrow(); return; } if (G.o.solo && b === 'pass') { if (!own) G.practice.ballBack(); else if (!c.act) G.practice.nextSpot(); return; }
     if (!G.playing || !c || c.stun > 0 || b === 'pass' && G.inbounds.callFor(null)) return; if (own) this.attack(b, c); else if (G.o.lock && G.ball.own && G.ball.own.team === c.team) this.help(b, c, G.ball.own); else this.defend(b, c);
   }
-  freeThrow() { const G = this.G, { p, t } = G.freeThrows.cur; if (G.mine(p) && G.ball.own === p && !p.act && t > .3) { G.freeThrows.shoot(p); this.hold = p.act; } }
+  // Pressed while the ball is still on its way to him, it counts from the moment he can shoot, if it is still held then
+  freeThrow() { const G = this.G, { p, t, due } = G.freeThrows.cur; if (!G.mine(p)) return; const can = G.ball.own === p && !p.act && !due && t > .3; if (can) { G.freeThrows.shoot(p); this.hold = p.act; } this.early = !can && !this.hold; }
   // a shot or a pass asked for in the middle of a move comes as soon as he can make it. Letting go of the shot before then still times it, by how long he held it
   wait(c, go) { if (!this.G.moves.busy(c)) return false; this.later = { c, go, t: this.G.t, held: null }; return true; }
-  step() { const l = this.later, G = this.G; if (G.o.lock) this.answer(); if (!l || G.moves.busy(l.c) && G.ctrl === l.c) return; this.later = null; if (G.playing && G.ctrl === l.c && G.ball.own === l.c && !(l.c.stun > 0)) l.go(l.held); }
+  step() { const l = this.later, G = this.G; if (this.early) { if (G.phase === 'ft') this.freeThrow(); else this.early = false; } if (G.o.lock) this.answer(); if (!l || G.moves.busy(l.c) && G.ctrl === l.c) return; this.later = null; if (G.playing && G.ctrl === l.c && G.ball.own === l.c && !(l.c.stun > 0)) l.go(l.held); }
   attack(b, c) {
     if (b === 'pass') { this.passTo(this.G.passing.best(c)); return; } if (this.G.scramble.down(c)) return; if (b === 'shoot' && this.wait(c, held => { this.attack(b, c); if (held != null && this.hold) this.letGo(held * this.hold.rate); })) return; const G = this.G; if (b === 'shoot') { if (c.act) return; G.shooting.shoot(c); if (c.act && c.act.name === 'shot') this.hold = c.act; } else if (b === 'move') this.trick(c); else if (b === 'screen' && G.phase === 'live') { if (c.post) G.post.end(c); else if (G.post.start(c)) return; else if (G.o.solo) return; else if (G.picks.cur && G.picks.cur.h === c) G.picks.clear(); else G.picks.call(c); }
   }
@@ -32,9 +33,9 @@ export class Controls {
   // he asked a moment ago: he gets it as soon as nobody is in the way
   answer() { const G = this.G, h = G.ball.own, c = G.me; if (!c || G.t - this.asked > PATIENT || G.phase !== 'live' || !h || h === c || h.team !== c.team || h.act || G.ball.st === 'act' || G.moves.busy(h) || G.spacing.laneRisk(h, c) > OPEN) return; this.asked = -9; G.passing.pass(h, c); }
   defend(b, c) { if (b === 'shoot') { if (!this.G.putbacks.dunk(c)) this.G.defense.jump(c); } else if (b === 'pass') { if (!this.G.o.lock) this.swap(); } else if (b === 'move') { if (!this.G.scramble.dive(c)) this.G.defense.reach(c); } else if (b === 'screen' && this.G.poss === 1 && !this.G.o.solo && !this.G.o.lock) this.G.matchups.next(); }
-  release(b) { if (b === 'shoot') { this.held = false; if (this.later) this.later.held ??= this.G.t - this.later.t; } if (b === 'shoot' && this.hold) this.letGo(this.hold.t); }
+  release(b) { if (b === 'shoot') { this.held = this.early = false; if (this.later) this.later.held ??= this.G.t - this.later.t; } if (b === 'shoot' && this.hold) this.letGo(this.hold.t); }
   // The shoot button came up while the game wasn't listening, in a pause or another window. Nobody can say when he would have let go, so the shot is neither spoilt nor perfect
-  ease() { this.held = false; if (this.later) this.later.held ??= Infinity; if (this.hold) this.letGo(Infinity); }
+  ease() { this.held = this.early = false; if (this.later) this.later.held ??= Infinity; if (this.hold) this.letGo(Infinity); }
   // how far into the shot he let go: a tap is a pump fake, and Infinity is as in ease()
   letGo(t) { const a = this.hold; this.hold = null; if (a.let == null && !(t < TAP && this.G.fakes.start(this.G.ball.own))) { a.eased = t === Infinity; a.let = a.eased ? .626 : t; } }
   swap() { const G = this.G, h = G.ball.own, c = G.ctrl; if (h && h.team === 0) return; const bx = h ? h.x : G.ball.x, bz = h ? h.z : G.ball.z, l = G.team(0).filter(p => p !== c).sort((a, b) => hyp(a.x - bx, a.z - bz) - hyp(b.x - bx, b.z - bz)); const near = hyp(c.x - bx, c.z - bz); G.ctrl = hyp(l[0].x - bx, l[0].z - bz) < near ? l[0] : l[c._sw = ((c._sw || 0) + 1) % 2]; G.emit('switch'); }
