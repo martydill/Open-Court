@@ -10,3 +10,21 @@ export function drawSize(w, h, ratio, { scale, ultra }, { phone = false, ultra: 
 // Motion blur: how much of the time since the last frame the shutter is open, for frames dt seconds apart. The blur is as long at 30 frames a second as at 144. 0: no blur, because the clock stood still or jumped.
 const OPEN = 1 / 100;
 export const shutter = dt => dt > 1e-4 && dt < .2 ? Math.min(OPEN / dt, 2) : 0;
+
+// Keep the two best levels intact. A device offering only 4 samples keeps them through medium.
+export function effects(level, phone, twoSamples) {
+  const high = level < 2, low = level >= 4;
+  return {
+    samples: low ? 0 : high || !twoSamples ? 4 : 2,
+    shadow: low ? 1024 : high && !phone ? 2048 : 1536,
+    bloom: high ? 6 : low ? 3 : 4,
+    taps: high ? 42 : low ? 12 : 24
+  };
+}
+// The first (vertical) pass must also cover the horizontal pass's nine steps on each side.
+// Both need room for the floor's ripple and for linear filtering at either edge.
+export function spreadBox([x0, y0, x1, y1], w, h, step = 0) {
+  const dx = Math.ceil(.002 * w + 9 * step * h) + 2, dy = Math.ceil(.002 * h) + 2;
+  const x = Math.max(0, Math.floor(x0 * w) - dx), y = Math.max(0, Math.floor(y0 * h) - dy);
+  return [x, y, Math.min(w, Math.ceil(x1 * w) + dx) - x, Math.min(h, Math.ceil(y1 * h) + dy) - y];
+}

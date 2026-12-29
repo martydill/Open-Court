@@ -25,5 +25,11 @@ export class Lights {
     const fine = size < (this.fine ? 2.6 : 1.9); if (fine === this.fine) return; this.fine = fine; const w = fine ? 4 : WIDE;
     for (const l of [this.key, this.back]) { const c = l.shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); l.shadow.normalBias = fine ? .010 : .028; l.shadow.bias = fine ? -.0003 : -.0006; l.shadow.radius = SOFT * (c.far - c.near) / (2 * w); }
   }
+  resize(size) {
+    for (const { shadow } of [this.key, this.back]) if (shadow.mapSize.x !== size || !shadow.map) {
+      shadow.mapSize.set(size, size);
+      shadow.needsUpdate = true; // refresh both even when the lamps take turns
+    }
+  }
   takeTurns(on) { this.odd ^= 1; [this.key, this.back].forEach((l, k) => { l.shadow.autoUpdate = !on || this.odd === k; }); }
 }

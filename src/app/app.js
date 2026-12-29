@@ -78,7 +78,16 @@ export class App {
   place(id) { this.stage.enter(id, this.ball.mesh.material, this.teams[0]); const { place } = this.stage; this.picture.exposure = place ? place.exposure : .86; this.picture.steady.cut(); this.marks.show(!!place && $('mk').checked); room(place); this.hud.resetBoard(); }
   // --------------------------------------------------------------- one frame
   step(dt) {
-    const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } if (this.mode === 'viewer') { this.viewer.step(dt); return; } reactions.settle(dt); this.atmosphere.step(dt, this.mode !== 'pause'); if (this.mode === 'pause') { if (!replay.now) director.play(dt); this.draw(0); return; } this.graphics.step(dt, !!replay.now); this.announcer.step(dt); if (this.mode === 'intro') { this.intro.step(dt); return; } if (this.mode === 'menu') { this.showcase.step(dt); return; }
+    const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } if (this.mode === 'viewer') { this.viewer.step(dt); return; } reactions.settle(dt); this.atmosphere.step(dt, this.mode !== 'pause'); if (this.mode === 'pause') {
+      if (!replay.now) director.play(dt);
+      // Keep the menu responsive while drawing the court at about 30 fps.
+      if (!this.nextPausedDraw || this.time >= this.nextPausedDraw) {
+        this.nextPausedDraw = Math.max(this.time, (this.nextPausedDraw || this.time) + 1 / 30);
+        this.draw(0);
+      }
+      return;
+    }
+    this.nextPausedDraw = 0; this.graphics.step(dt, !!replay.now); this.announcer.step(dt); if (this.mode === 'intro') { this.intro.step(dt); return; } if (this.mode === 'menu') { this.showcase.step(dt); return; }
     if (this.shift.running) { this.shift.step(); return; } if (replay.now) { replay.step(dt); this.draw(dt); return; } if (this.mode === 'play') this.input.read(); if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
   }
   // a slow frame is played as several short steps
