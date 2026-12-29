@@ -53,10 +53,12 @@ export class Contracts {
     const { s } = this.L, team = s.teams[t], back = p.rights === t || p.lastTid === t && s.phase === 'fa'; p.con = { from: s.season, y: this.spread(pay, years, way.raise), opt: years > 1 ? opt : null, optAt: years - 1, kind: way.how }; if (!back) p.bird = 0; if (['mle', 'tmle', 'room', 'bae'].includes(way.how)) team.used[way.how] = (team.used[way.how] || 0) + pay; if (way.how === 'space') team.usedSpace = true;
     if (way.hard && team.hard !== 'apron1') team.hard = way.hard; p.rights = null; p.rfa = false; p.asked = false; p.cold = 0; p.signed = { season: s.season, day: s.phase === 'reg' ? s.day : 0, phase: s.phase }; this.L.move(p, t);
   }
+  // what a man is owed if he is let go today: the season it begins in, and the salaries. After the draft the season that has just ended is paid for
+  owes(p) { const { s } = this.L, from = Math.max(s.season + (s.phase === 'opts' ? 1 : 0), p.con.from); return { from, y: this.sure(p, from) }; }
   // Let a man go. stretch: pay what is left over twice the years plus one.
   waive(p, stretch) {
-    const L = this.L, { s } = L, t = p.tid, yr = Math.max(s.season, p.con.from), rest = this.sure(p, yr), out = L.market.claim(p); let owed = 0;
-    if (!out && rest.length && s.phase !== 'opts') { let y = rest; if (stretch) { const now = s.phase === 'reg' || s.phase === 'post' ? [rest[0]] : [], sum = rest.slice(now.length).reduce((a, b) => a + b, 0), n = (rest.length - now.length) * 2 + 1; if (sum) y = [...now, ...Array(n).fill(Math.round(sum / n))]; } owed = y.reduce((a, b) => a + b, 0); s.teams[t].dead.push({ id: p.id, name: `${p.first} ${p.name}`, from: yr, y }); }
+    const L = this.L, { s } = L, t = p.tid, { from: yr, y: rest } = this.owes(p), out = L.market.claim(p); let owed = 0;
+    if (!out && rest.length) { let y = rest; if (stretch) { const now = s.phase === 'reg' || s.phase === 'post' ? [rest[0]] : [], sum = rest.slice(now.length).reduce((a, b) => a + b, 0), n = (rest.length - now.length) * 2 + 1; if (sum) y = [...now, ...Array(n).fill(Math.round(sum / n))]; } owed = y.reduce((a, b) => a + b, 0); s.teams[t].dead.push({ id: p.id, name: `${p.first} ${p.name}`, from: yr, y }); }
     p.last = this.salary(p); if (out) { p.bird = 0; L.move(p, out.id); } else { p.con = null; p.rights = null; p.rfa = false; p.bird = 0; L.move(p, -1); } L.news('waive', out ? phrase('{team} waive {name}. The {other} claim him and his contract.', { team: L.clubs[t].nick, name: `${p.first} ${p.name}`, other: L.clubs[out.id].nick }) : phrase('{team} waive {name}.', { team: L.clubs[t].nick, name: `${p.first} ${p.name}` }), [t], [p.id]); return { claimed: out, owed };
   }
 }
