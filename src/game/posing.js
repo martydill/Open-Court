@@ -61,7 +61,7 @@ export class Posing {
   // how much of each captured dribble: tall or guarded, plain or varied
   dribble(p) { const g = p.A.gk, v = p.A.dv, left = p.A.dl ?? (p.sd > 0 ? 1 : 0), mix = {}; for (const [m, k] of [['', 1 - left], ['~', left]]) if (k > .01) Object.assign(mix, { ['dbA' + m]: k * (1 - g) * (1 - v), ['dbB' + m]: k * (1 - g) * v, ['dlA' + m]: k * g * (1 - v), ['dlB' + m]: k * g * v }); return { w: p.act ? 0 : 1, ph: p.drp, left, mix }; }
   // his feet while he stands and dribbles: outside the hips and nearly straight ahead, wider when guarded, with the foot on the ball's side back out of its way
-  base(p) { const g = p.A.gk, q = drawn(p), F = q && HANDLES[q.k].feet; if (F && q.t >= F.from && q.t < F.to) return { wide: F.wide, stag: -q.a * F.stag, out: .16, fore: F.fore, rate: 16 }; return { wide: mix(.47, .58, g), stag: -p.sd * mix(.12, .20, g), out: mix(.14, .20, g) }; }
+  base(p) { const g = p.A.gk, q = drawn(p), F = q && HANDLES[q.k].feet; if (F && q.t >= F.from && q.t < F.to) return { wide: F.wide, stag: -q.a * F.stag, out: .16, fore: F.fore, rate: 16 }; return { wide: mix(.47, .55, g), stag: -p.sd * mix(.12, .20, g), out: mix(.14, .20, g) }; }
   // or stands about: the foot on the side of the leading hand a little ahead
   feet({ p, idle: { feet: [wide, ahead, out] } }) { return { wide, stag: p.A.g.side ? -ahead : ahead, out }; }
   // shoulders, back and legs during a shot or dunk
