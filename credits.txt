@@ -50,5 +50,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Recorded sounds: from Freesound (freesound.org), all CC0, cut and mixed: basketball games by joedeshon (264291), blurry_bear (719952) and phillyfan972 (412161), an arena crowd by TRP (577098), crowd shouts by mglennsound (678546) and IENBA (488472), bouncing balls by DigPro120 (811910, 859910) and toddcircle (451642), shoes by Nolosoelite (708443), a net by Hann90 (518048), a rim by reedhos (244348), a backboard by craigsmith (675319), and whistles by SpliceSound (218318) and Rosa-Orenes256 (538422). All other sounds were made for this game.
+
 Rendering: three.js, MIT licence. Fonts: Anton and Saira, SIL Open Font License.
 Teams, players, uniforms, court and arena are fictional and were made for this game.

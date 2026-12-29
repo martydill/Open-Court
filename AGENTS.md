@@ -51,7 +51,7 @@ src/
   ui.js               Menus: clubs, line-ups, substitutions
   i18n.js, units.js   Words in the user's language, and heights, weights and distances in his units; see "Languages"
   audio.js            The sound, as the rest of the program uses it
-  sound/              How every sound is made and mixed (plain maths, except the mixer)
+  sound/              How every sound is made or fetched, and mixed (plain maths, except the mixer)
   shaders.js          Shared GLSL
   assets.js, dom.js, math.js   Loading, page helpers and shared maths
   game/               Rules, ball physics and AI; clubs, rosters, league files, and players' weights, builds and shoes
@@ -66,6 +66,7 @@ assets/
   heads/              Player head textures, named by head id; heads/close/ has each face at full resolution, with its bumps and shine
   coaches/<model>/    One folder per coach model; coaches/heads/ has alternative heads
   crowd/              Fan meshes and crowd images
+  sounds/             Recordings of games, crowds and the ball, named by sound and version
   outside/            Surfaces, skies, leaves, trees and scanned objects for the courts outside
 test/                 Tests for the game logic; see below
 docs/league-files.md  The format of league files
@@ -79,6 +80,7 @@ scripts/heads.py      Makes a new head for the game from a Rocketbox original, o
 scripts/outside.py    Makes the surfaces, skies and leaves in assets/outside/ from Poly Haven's originals
 scripts/things.js, scripts/things.py   Make the scanned objects there, the shapes first and then their pictures
 scripts/trees.js      Grows the trees there with EZ-Tree
+scripts/sounds.js     Cuts the recordings in assets/sounds/ from the originals on Freesound
 scripts/neck.py       Mends gaps at the back and side of the neck in the face textures
 scripts/smear.py      Rebuilds the skin at the edge of some faces, where the originals are smeared
 ```
@@ -95,7 +97,7 @@ Both halves of the code are built the same way: a small coordinator, and parts t
 - `KeyFocus` in `src/app/keyfocus.js` does the same for the keyboard and screen readers: when a screen is drawn afresh or another comes, it finds the control he was on, or a good one to begin with. A message for somebody who can't see the page goes through `announce` in `src/dom.js`.
 - `FullScreen` in `src/app/fullscreen.js` runs the full screen buttons. It puts the whole page in full screen, not only the canvas, so that menus and dialogs still show, and asks the browser to leave Esc to the game.
 - `App` in `src/app/app.js` owns the game being shown and the parts that show it, and `step()` runs one frame. `reactions.js` turns the game's events into sounds, captions and replays, and `atmosphere.js` adds what the stands, the organist and the arena make of them.
-- There are no sound files. `src/sound/bank.js` lists every sound: which slider it belongs to, how many versions it has and how loud it is. `court.js`, `crowd.js`, `music.js` and `outside.js` make them with the tools in `wave.js`, a few milliseconds at a time while the menu is up. Anything that takes long is a generator that yields often, so that it holds up no frame. `mixer.js` plays them: it picks a version that wasn't just heard, puts it on the side where it happened and adds the echo of the arena or of the place he practices in (`wet` in `places.js`). `air` there says what is heard outdoors all the time, in place of the crowd. New sounds go at the end of the list, or the others come out different. The beats on the main menu are `BEATS` in `music.js`, and `Atmosphere` changes to another after each has gone round twice. For a recording in place of a made-up sound, `make` only has to return its channels, at `RATE` samples a second. The numbers for how loud are measured, not guessed, so listen to a whole game after changing one.
+- The ball, the baskets, shoes, whistle, buzzer and crowd are recordings in `assets/sounds/`, a few versions of each. `scripts/sounds.js` cuts them from longer ones on Freesound, and `RECORDED` in `src/sound/recorded.js` says how many there are and how loud. Use only CC0 recordings, without music, announcers or the names of real teams in them, and credit them in `credits.txt`. Steps, chants, music and the rest are made by the program, and so is any recorded sound that can't be fetched. `src/sound/bank.js` lists every sound: which slider it belongs to, how many versions it has and how loud it is. `court.js`, `crowd.js`, `music.js` and `outside.js` make them with the tools in `wave.js`, a few milliseconds at a time while the menu is up. Anything that takes long is a generator that yields often, so that it holds up no frame. `mixer.js` plays them: it picks a version that wasn't just heard, puts it on the side where it happened and adds the echo of the arena or of the place he practices in (`wet` in `places.js`). `air` there says what is heard outdoors all the time, in place of the crowd. New sounds go at the end of the list, or the others come out different. The beats on the main menu are `BEATS` in `music.js`, and `Atmosphere` changes to another after each has gone round twice. For another recording in place of a made-up sound, add its cuts to `CUTS` in the script and a line to `RECORDED`. The numbers for how loud are measured, not guessed, so listen to a whole game after changing one. A made-up crowd is mostly `wall` in `crowd.js`, noise in the shape of a vowel, with some dozens of rough voices in front that slide about; voices that hold a note, and chords in the horns, sound like cars, and `held` in `test/sound/sounds.test.js` measures that.
 - `Highlights` in `src/broadcast/highlights.js` decides which plays are shown again, and `replay.js` shows them: a list of clips, one after the other. A play is never cut away from while the ball is live, so a block, a steal or a man left standing waits for the basket it leads to, or the whistle. `Recorder` keeps seven seconds; whatever is shown has to fit in that, along with the wait before it. For the angles by a play (9 and 10), `clearest` picks the side from which nobody is in the way.
 - `Showcase` in `src/broadcast/showcase.js` is what stands behind the main menu: the best man of the club that is chosen, in a spotlight. It changes his shirt when the choice changes, but the building only when a game is played.
 - `Rumble` in `src/app/rumble.js` turns the game's events into the gamepad's vibration, for the man the user plays only. `FEEL` lists them.
