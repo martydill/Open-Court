@@ -13,6 +13,7 @@ import { Footwork } from './footwork.js';
 import { PUSH } from '../animation/push.js';
 const leftward = (p, k) => [Math.cos(p.yaw) * k, -Math.sin(p.yaw) * k]; // k radians to his left, as a lean in world directions
 const HANGING = .615; // from the shoulder to the wrist of a man who hangs from his hands: his weight all but straightens his arms
+const LINE = { wide: .33, stag: .12, out: .12 }; // how he stands at the free-throw line, as he catches the ball too: the foot on his shooting side a little ahead, as it stays while he shoots
 export class Posing {
   constructor(G) { this.G = G; this.hands = new Hands(G); this.footwork = new Footwork(G); }
   step(p, dt) {
@@ -55,12 +56,12 @@ export class Posing {
   low(f) { const { p, a, own, ball, stop, halt, push, back, rest, work } = f, cel = f.cel || f.poise; if (cel) { const l = this.low({ ...f, cel: null, poise: null }); return { ...l, sink: l.sink + cel.sink, bow: l.bow + cel.bow }; } if (work) return { sink: Math.max(0, work.sink), bow: work.bow, tall: work.tall, brake: stop, halt }; const q = !a && own && ball.st === 'drib' && drawn(p); if (q) return { sink: curve(HANDLES[q.k].low, q.t, 1), bow: curve(HANDLES[q.k].low, q.t, 2), brake: stop, halt }; return rest ? { bow: .62, sink: .09 } : { bow: .40 * back + .04 * stop * p.hl.ahead, sink: Math.max(.10 * back, .11 * stop, PUSH.sink * push), brake: stop, halt }; }
   // where his feet go if his legs are not in a clip of their own
   footing(f) {
-    const { p, a, own, rest } = f; if (rest) return { wide: .44, stag: .05, out: .16, fore: .10 }; if (f.work && f.work.feet) return { out: .16, rate: 14, ...f.work.feet }; if (f.cel) return f.cel.feet; return own && f.ball.st === 'drib' && !p.sp ? this.base(p) : f.idle && !a ? this.feet(f) : null;
+    const { p, a, own, rest } = f; if (rest) return { wide: .44, stag: .05, out: .16, fore: .10 }; if (!a && this.G.freeThrows.shooter(p) && !f.cel && (own || !f.idle)) return { ...LINE, stag: p.pl.left ? LINE.stag : -LINE.stag }; if (f.work && f.work.feet) return { out: .16, rate: 14, ...f.work.feet }; if (f.cel) return f.cel.feet; return own && f.ball.st === 'drib' && !p.sp ? this.base(p) : f.idle && !a ? this.feet(f) : null;
   }
   // how much of each captured dribble: tall or guarded, plain or varied
   dribble(p) { const g = p.A.gk, v = p.A.dv, left = p.A.dl ?? (p.sd > 0 ? 1 : 0), mix = {}; for (const [m, k] of [['', 1 - left], ['~', left]]) if (k > .01) Object.assign(mix, { ['dbA' + m]: k * (1 - g) * (1 - v), ['dbB' + m]: k * (1 - g) * v, ['dlA' + m]: k * g * (1 - v), ['dlB' + m]: k * g * v }); return { w: p.act ? 0 : 1, ph: p.drp, left, mix }; }
   // his feet while he stands and dribbles: outside the hips and nearly straight ahead, wider when guarded, with the foot on the ball's side back out of its way
-  base(p) { const g = p.A.gk, q = drawn(p), F = q && HANDLES[q.k].feet; if (F && q.t >= F.from && q.t < F.to) return { wide: F.wide, stag: -q.a * F.stag, out: .16, fore: F.fore, rate: 16 }; return { wide: mix(.47, .58, g), stag: -p.sd * mix(.12, .20, g), out: mix(.14, .20, g) }; }
+  base(p) { const g = p.A.gk, q = drawn(p), F = q && HANDLES[q.k].feet; if (F && q.t >= F.from && q.t < F.to) return { wide: F.wide, stag: -q.a * F.stag, out: .16, fore: F.fore, rate: 16 }; return { wide: mix(.47, .55, g), stag: -p.sd * mix(.12, .20, g), out: mix(.14, .20, g) }; }
   // or stands about: the foot on the side of the leading hand a little ahead
   feet({ p, idle: { feet: [wide, ahead, out] } }) { return { wide, stag: p.A.g.side ? -ahead : ahead, out }; }
   // shoulders, back and legs during a shot or dunk
