@@ -5,10 +5,11 @@ import { clamp, sm } from '../math.js';
 export const free = (y, z) => { const low = 1.730 + .045 * sm(.075, .020, z); return sm(low, low + .040, y); };
 export const EYE = [.0326, 1.8716, .0970]; // the middle of his left eye
 // Shapes of face: how usual, and how far each measure is from the average, in the units below: above the eyes, below them, across the skull, the cheekbones and the jaw, and from front to back
-export const SHAPES = { oval: [2.4, 0, .1, 0, 0, -.2, 0], long: [1.5, .9, 1.2, -.7, -.9, -.6, .5], round: [1.5, -.7, -1.1, .5, 1.0, .5, -.4], square: [1.7, -.2, .1, .3, .3, 1.5, 0], heart: [1.1, .4, 0, .9, .5, -1.4, -.1], diamond: [1.1, .3, .3, -.8, 1.1, -.7, .2] };
-const UNIT = { up: .054, low: .058, cran: .026, cheek: .031, jaw: .042, deep: .030 }, ALL = Object.values(SHAPES).reduce((s, l) => s + l[0], 0); // each as a share of the measure
+export const SHAPES = { oval: [2.4, 0, .1, 0, 0, -.2, 0], long: [1.5, .9, 1.2, -.7, -.9, -.6, .5], round: [1.5, -.7, -1.1, .5, 1.0, .5, -.4], square: [1.7, -.2, .1, .3, .3, 1.5, 0], heart: [1.1, .4, 0, .8, .5, -1.0, -.1], diamond: [1.1, .3, .3, -.8, 1.1, -.7, .2] };
+const UNIT = { up: .048, low: .048, cran: .024, cheek: .028, jaw: .030, deep: .030 }, ALL = Object.values(SHAPES).reduce((s, l) => s + l[0], 0); // each as a share of the measure
 // The scans are all of broad heads with features of the usual size, which makes a face look small and lost in the middle of a box. So everybody's is brought in: only what lies outside the eyes and the mouth (from CORE metres out), as a share of how far out it is. The other two are shares of the measure, like UNIT.
-const CORE = .028, SLIM = { cran: .12, cheek: .18, jaw: .27 }, LESS = { up: .045, deep: .035 }, past = m => m > CORE ? (m - CORE) ** 2 / (m - CORE + .012) : 0;
+const CORE = .028, SLIM = { cran: .10, cheek: .12, jaw: .17 }, LESS = { up: .045, deep: .035 }, ALL_IN = .03, // ALL_IN: the same share off the whole width, features and all, so that the sides stay round
+  past = m => m > CORE ? (m - CORE) ** 2 / (m - CORE + .012) : 0;
 // Worked out from his name, like bones.js. look.who: the name he had before the user gave him another.
 export function skull(p) {
   let s = 89; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (s = s * 48271 % 2147483647) / 2147483647, n = () => clamp((r() + r() + r() + r() - 2) * 1.73, -2, 2); r(); r();
@@ -20,7 +21,7 @@ export function skull(p) {
   return { ...out, dome: n() * .0026, rise: n() * .0026, back: n() * .0036 };
 }
 // Where a face is measured (the lowest and highest y, and the furthest back), the width in metres from which it is held back, and the most it can come to
-const WIDEST = { cheek: [1.840, 1.860, .03, .143, .151], jaw: [1.785, 1.810, -.02, .123, .134] };
+const WIDEST = { cheek: [1.840, 1.860, .03, .147, .157], jaw: [1.785, 1.810, -.02, .126, .139] };
 // The same skull, but with cheeks and jaw no wider than looks right. Some scans are broad already, and a broad shape on top of that looks swollen. P: his head before it is bent, rest: the shared one, which says where on the face a point is, at: which points to go by
 export function eased(k, P, rest, at) {
   const out = { ...k }; for (const m in WIDEST) { const [low, high, back, from, most] = WIDEST[m]; let a = 9, b = -9; for (const v of at) { const x = P[v * 3], y = rest[v * 3 + 1]; if (y > low && y < high && rest[v * 3 + 2] > back) { a = Math.min(a, x); b = Math.max(b, x); } } const w = b - a, slim = SLIM[m] * 2 * past(w / 2), want = w * (1 + k[m]) - slim, room = most - from; if (want > from) out[m] = (from + room * (1 - Math.exp((from - want) / room)) + slim) / w - 1; } return out;
@@ -29,7 +30,7 @@ const soft = t => t > 0 ? t * t / (t + .010) : 0, bell = (d, r) => Math.exp(-(d 
 function push(k, x, y, z, o) {
   const g = free(y, z); if (!g) { o[0] = o[1] = o[2] = 0; return; }
   const a = sm(1.795, 1.852, y), b = sm(1.872, 1.922, y), front = sm(-.045, .030, z), blend = l => (1 - a) * l.jaw * front + a * ((1 - b) * l.cheek + b * l.cran);
-  o[0] = (x * blend(k) - Math.sign(x) * past(Math.abs(x)) * blend(SLIM)) * g;
+  o[0] = (x * blend(k) - Math.sign(x) * past(Math.abs(x)) * blend(SLIM) - x * ALL_IN) * g;
   o[1] = (k.up * soft(y - EYE[1]) - k.low * soft(EYE[1] - y) * front + sm(1.935, 1.995, y) * (k.dome * bell(Math.hypot(x, z + .01), .050) + k.rise * clamp(-(z + .005) / .06, -1, 1))) * g;
   o[2] = (-k.deep * soft(.035 - z) - k.back * bell(x, .055) * bell(y - 1.885, .040) * sm(-.02, -.08, z)) * g * sm(1.775, 1.835, y);
 }

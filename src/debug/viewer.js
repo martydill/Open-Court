@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { $, query } from '../dom.js';
 import { clamp, mix } from '../math.js';
 import { TEAMS } from '../game/league.js';
+import { effort } from '../animation/effort.js';
 import { Face } from '../animation/face.js';
 import { gamepad } from '../app/bindings.js';
 import { loadFont } from '../ui.js';
@@ -22,7 +23,7 @@ export class Viewer {
   async open() {
     const { app } = this, { match, squad, stage } = app; if (match.busy) return; match.busy = true; $('wL').replaceChildren(); $('wS').textContent = '';
     try { await match.say('Opening the gym'); app.newGame(); squad.queue.length = 0; app.place('gym'); app.marks.show(false); stage.house(0); } finally { match.busy = false; }
-    for (const c of squad.coaches) c.mesh.visible = false; squad.sideline.show(false); squad.officials.show(false); squad.press.show(false); app.markers.hide(); app.mode = 'viewer'; this.reel = null; this.mirror = $('avM').checked = false; this.team = Math.max(0, TEAMS.indexOf(app.teams[0])); this.who = 0; this.orbit.reset(); this.draw(); match.show('viewer'); this.measure(); await this.choose(this.item || this.list[0]); $('wait').hidden = true; $('avP').focus({ preventScroll: true });
+    for (const c of squad.coaches) c.mesh.visible = false; squad.sideline.show(false); squad.officials.show(false); squad.press.show(false); app.markers.hide(); app.atmosphere.clear(); app.mode = 'viewer'; this.reel = null; this.mirror = $('avM').checked = false; this.team = Math.max(0, TEAMS.indexOf(app.teams[0])); this.who = 0; this.orbit.reset(); this.draw(); match.show('viewer'); this.measure(); await this.choose(this.item || this.list[0]); $('wait').hidden = true; $('avP').focus({ preventScroll: true });
   }
   close() { const { app } = this; if (app.mode !== 'viewer') return; this.job++; this.reel = null; this.fingers.clear(); for (const q of app.squad.players) q.key = ''; app.match.menu(); $('avO').focus({ preventScroll: true }); } // his shirt is not the one he wears on the menu
   // --------------------------------------------------------------- choosing
@@ -36,7 +37,7 @@ export class Viewer {
   film(take, q) {
     const { app } = this, { ball, squad } = app, { G, p } = take; q.cl.on = false; ball.spin = null; p.face = new Face(p, q.mood); const spots = [];
     this.reel = record(take, t => {
-      p.face.update(G, STEP); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); q.cloth.step(q.cl, q.bm, STEP, q.x0 + 16); ball.follow(G.ball); const { position: b, quaternion: u } = ball, hips = p.rig.bone('Pelvis', [0, 0, 0]);
+      p.face.update(G, STEP); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); effort(p.rig, q.brawn, q.bm, q.x0); q.cloth.step(q.cl, q.bm, STEP, q.x0 + 16); ball.follow(G.ball); const { position: b, quaternion: u } = ball, hips = p.rig.bone('Pelvis', [0, 0, 0]);
       return { bm: q.bm.slice(), P: p.rig.P.slice(), ball: [b.x, b.y, b.z], turn: u.toArray(), seen: t.seen, tilt: G.hoops.rim.map(r => r.a), ago: G.hoops.through.map(s => G.t - s), note: t.note, hips };
     });
     const stand = p.rig.lift(p.rig.L.stand) * p.s; for (const f of this.reel) spots.push([f.hips[0], AIM * p.s + Math.max(0, f.hips[1] - stand) * RISE, f.hips[2]]); this.path = smooth(spots, EASE); G.p.forEach(o => { o.off = o !== p; }); squad.seen.G = null; app.G = G; this.take = take;

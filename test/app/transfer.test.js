@@ -7,8 +7,8 @@ import { LEAGUE, TEAMS } from '../../src/game/league.js';
 import { rosters as R } from '../../src/game/rosters.js';
 import { clubs as C } from '../../src/game/clubs.js';
 
-const START = plain(), nothing = () => { assert.deepEqual(plain(), START); assert.equal(storage.getItem('looseball.rosters'), null); assert.equal(storage.getItem('looseball.clubs'), null); };
-const men = (n = 8) => Array.from({ length: n }, (_, k) => ({ name: `Bix ${'ABCDEFGHIJ'[k]}`, position: 'PG', height: 75, overall: 80 })), league = (teams, more) => new File([JSON.stringify({ format: 'loose-ball-league', version: 1, teams, ...more })], 'a.json', { type: 'application/json' }), image = (name, text = name) => new File([text], name, { type: 'image/png' });
+const START = plain(), nothing = () => { assert.deepEqual(plain(), START); assert.equal(storage.getItem('opencourt.rosters'), null); assert.equal(storage.getItem('opencourt.clubs'), null); };
+const men = (n = 8) => Array.from({ length: n }, (_, k) => ({ name: `Bix ${'ABCDEFGHIJ'[k]}`, position: 'PG', height: 75, overall: 80 })), league = (teams, more) => new File([JSON.stringify({ format: 'open-court-league', version: 1, teams, ...more })], 'a.json', { type: 'application/json' }), image = (name, text = name) => new File([text], name, { type: 'image/png' });
 const quiet = async fn => { const { warn } = console; console.warn = () => { }; try { return await fn(); } finally { console.warn = warn; } };
 // choose these files, and wait until the game has looked at them
 // web: whether he lets it get logos from the web, or null to stop at the question
@@ -58,5 +58,5 @@ describe('out', () => {
   });
   test('or only the team on the screen', async () => { const S = open(9), t = TEAMS[9]; S.tap('Export'); all(S.top, '.line')[1].click(); const out = await file(0); assert.equal(out.teams.length, 1); assert.equal(out.teams[0].nickname, t.nick); assert.equal(out.teams[0].players.length, 10); assert.ok(!('freeAgents' in out)); assert.equal(downloads[0].name, `${t.city} ${t.nick}`.toLowerCase().replace(/[^a-z]+/g, '-') + '.json'); });
   test('the free agents’ list can’t be sent alone', () => { const S = open(-1); S.tap('Export'); assert.equal(all(S.top, '.line').length, 1); });
-  test('he can save his league first when a file would replace it', async () => { const S = await bring([league([{ city: 'Port', nickname: 'Testers' }])]); S.tap('Export the league first'); assert.equal(downloads[0].name, 'loose-ball-league-before.json'); assert.equal((await file(0)).teams[0].nickname, TEAMS[0].nick); assert.equal(S.title, 'Import', 'and then go on'); });
+  test('he can save his league first when a file would replace it', async () => { const S = await bring([league([{ city: 'Port', nickname: 'Testers' }])]); S.tap('Export the league first'); assert.equal(downloads[0].name, 'open-court-league-before.json'); assert.equal((await file(0)).teams[0].nickname, TEAMS[0].nick); assert.equal(S.title, 'Import', 'and then go on'); });
 });

@@ -17,4 +17,4 @@ export const REACHES = {
 };
 export const chooseReach = (c, r) => oneOf(REACHES, c, r);
 // in the lane as a pass goes by: a long arm out to where it will be
-export const LANE = { palm: [-.35, .10, .92], off: [.42, -.24, .06], twist: .5, lean: .12, bend: .14, sink: .06, feet: [.66, .20] };
+export const LANE = { palm: [-.35, .10, .92], off: [.42, -.24, .06], twist: .7, lean: .12, bend: .14, sink: .06, feet: [.66, .20] };

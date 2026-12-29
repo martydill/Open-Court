@@ -6,7 +6,7 @@ export const inches = s => s * 78.8 - 1, metres = s => inches(s) * .0254;
 // Litres in each part of the model at scale 1 with every girth at 1, both sides together. By itself that is a lean, very strong man of 6'6" and 225 lb.
 const LITRES = { head: 6, neck: 1.2, chest: 24, waist: 15.5, hips: 13.5, arm: 6.7, fore: 3, hand: 1, thigh: 22.5, calf: 7.8, foot: 2.4 };
 // Litres added by one unit of the shapes in characters/flesh.js; the ones left out move flesh from one place to another
-const SHAPE = { mus: 6.5, fat: 5.5, taper: 2, top: -.6 };
+const SHAPE = { mus: 6.5, fat: 5.5, taper: 2, top: -.6, barrel: 2.5, seat: 2.2 };
 const LEAN0 = 23.7, FAT0 = 2.35; // the model's own lean and fat mass in kilograms per square metre of height
 
 /* Body types. lean: lean mass against the average for the position, in kg per square metre; fat: share of body weight; odds: how common at PG, SG, SF, PF, C */
@@ -38,34 +38,44 @@ export function weigh(s, b) {
   const L = LITRES, v = L.head * b.hd ** 3 + L.neck * b.nk ** 2 + L.chest * b.ch * b.cz + L.waist * b.wa * b.wz + L.hips * b.hp ** 2 + (L.arm * b.ar ** 2 + L.fore * b.fa ** 2 + L.hand) * b.arm + (L.thigh * b.th ** 2 + L.calf * b.ca ** 2 + L.foot) * b.leg + Object.entries(SHAPE).reduce((a, [k, l]) => a + l * (b[k] || 0), 0);
   return v * s ** 3 * DENSITY * LB;
 }
+const THIN = .765; // no thighs get thinner than about this for the sake of the rest: a very tall, slight man has less muscle to show instead
+const SLIM = { ar: .805, fa: .845 }; // and no arms thinner than this, which are those of the thinnest professionals: he has a little less muscle to show for that too
+const RELIEF = .60; // how much more the muscles stand out than on the model, on a man with as much of them. Anybody who plays for a living is defined, and the model's own are flat
+const ARMS = .10, MIDDLING = -.66; // how much thicker the arms and neck are on a man with more muscle than most, for each unit of m in physique(), and the m of an ordinary player
+// Makes a body weigh what it should by the limbs and neck alone, half as much by those not in `most`, where it would show
+function trim(B, s, lb, most = /th|ca/) { for (let i = 0; i < 12; i++) { const k = 1 + (lb / weigh(s, B) - 1) * 1.4; for (const n in TOP) B[n] *= most.test(n) ? k : Math.sqrt(k); } }
+function spare(B, s, lb, most) { if (B.th < THIN) { B.mus -= (THIN - B.th) * 5; trim(B, s, lb, most); } }
 /* The body for a height, weight and fat. b: limb lengths, head size and personal quirks to start from.
    Girths: th, ca thigh and calf, ar, fa upper arm and forearm, ch, cz chest width and depth, wa, wz waist width and depth, hp hips, nk neck. sh: shoulder breadth.
    mus: how far the muscles stand out, fat: how soft the middle is, cut: how clearly the muscles show through the skin. */
 export function physique(s, w, b) {
   const q = mass(s, w), m = (q.lean - LEAN0) / 3.5, f = (q.fat - FAT0) / 3, fr = w.frame, g = (muscle, fat, frame = 0) => 1 + muscle * m + fat * f + frame * fr, o = k => b[k] || 0;
   const G = { th: g(.10, .05) + o('th'), ca: g(.09, .02) + o('ca'), ar: g(.05, .01) + .035 + o('ar'), fa: g(.035, .01) + .03 + o('fa'), ch: g(.07, .035, .025) + o('ch'), cz: g(.07, .06) + o('cz'), wa: g(.075, .045, -.01) - .04 + o('wa'), wz: g(.06, .11) - .02 + o('wa'), hp: g(.08, .06, -.012), nk: g(.12, .06) + o('nk') };
-  const B = { leg: b.leg, arm: b.arm, hd: b.hd, sh: g(.03, 0, .035) + o('sh'), mus: clamp(-.10 + .6 * m, -.85, .4), fat: clamp(f, -.4, 1.7), cut: clamp(.80 + .45 * m - 4 * (w.fat - .09), .12, 1), ...G };
+  const B = { leg: b.leg, arm: b.arm, hd: b.hd, sh: g(.03, 0, .035) + o('sh'), mus: clamp(-.10 + .6 * m, -.85, .4), fat: clamp(f, -.4, 1.7), cut: clamp(1.20 + .45 * m - 4.5 * (w.fat - .09), .25, 1.3), ...G };
   // the rest of the weight goes on, or comes off, all over, but less at the limbs, where it would show as muscle
   for (let i = 0; i < 12; i++) { const k = 1 + (w.lb / weigh(s, B) - 1) * .55; for (const n in G) B[n] *= /ar|fa|ca|nk/.test(n) ? Math.sqrt(k) : k; }
-  for (const n in B) B[n] = +B[n].toFixed(3); return B;
+  // how far his muscles stand out is settled last. What that adds comes off the arms, legs and neck again, most of it at the thighs, under his shorts, and enough at the arms that they are better shaped but hardly thicker: the skeleton follows the chest, shoulders and hips, and a game must play out the same
+  const solid = clamp(RELIEF + .6 * m, -.25, .6), more = solid - B.mus; B.mus = solid - 4 * clamp(w.fat - .12, 0, .1); B.ar -= .05 * more; B.fa -= .05 * more;
+  // and a slight man shows it at the arms and neck first, as a strong one does
+  const thick = clamp(ARMS * (m - MIDDLING), -.035, .02); B.ar *= 1 + thick; B.fa *= 1 + (thick > 0 ? .2 : .6) * thick; B.nk *= 1 + .8 * thick; trim(B, s, w.lb, /th/); spare(B, s, w.lb, /th/); for (const n in B) B[n] = +B[n].toFixed(3); return B;
 }
-/* The way a man happens to be made, whatever he weighs: slope, taper, calf and top, each from -1 to 1 (see SHAPES in characters/flesh.js).
+/* The way a man happens to be made, whatever he weighs: slope, taper, calf, top, barrel and seat, each from -1 to 1 (see SHAPES in characters/flesh.js).
    A trunk is never much wider at the waist than the model's own, or it hangs like a skirt: most men taper a little.
    They have their own dice, thrown from his name, so rosters stay as they were. Shoulders squarer than -.6 would lift the straps of his shirt. */
 export function frame(who) {
   let z = 31; for (const c of who) z = (z * 43 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); r();
   const dial = (low = 1) => { const u = r() * 2 - 1, v = Math.abs(u) ** .6; return u < 0 ? -v * low : v; }, r2 = x => Math.round(x * 100) / 100 + 0; // few men are average in everything; + 0 because -0 can't be saved
-  return { slope: r2(dial(.6)), taper: r2(.4 + .6 * dial()), calf: r2(dial()), top: r2(dial()) };
+  return { slope: r2(dial(.6)), taper: r2(.4 + .6 * dial()), calf: r2(dial()), top: r2(dial()), barrel: r2(dial()), seat: r2(dial()) };
 }
-// A body from physique() with a frame's four shapes added, at the same weight. Only the limbs and neck make up the difference:
+// A body from physique() with a frame's shapes added, at the same weight. Only the limbs and neck make up the difference:
 // the skeleton follows the chest, shoulders and hips, and a game must play out the same.
-const TOP = { ar: .05, fa: .04, nk: .06, th: -.07, ca: -.08 }; // how much thicker a full unit of top makes each; what gets thinner does so by less
+const TOP = { ar: .055, fa: .015, nk: .08, th: -.10, ca: -.14 }; // how much thicker a full unit of top makes each; what gets thinner does so by less
 export function figure(b, f, s, lb) {
   const B = { ...b, ...f }; for (const n in TOP) { const d = TOP[n] * f.top; B[n] *= 1 + (d < 0 ? .5 * d : d); }
-  for (let i = 0; i < 12; i++) { const k = 1 + (lb / weigh(s, B) - 1) * 1.4; for (const n in TOP) B[n] *= /th|ca/.test(n) ? k : Math.sqrt(k); } // less at the arms, as above
+  trim(B, s, lb); spare(B, s, lb, /th/); for (const [n, l] of [['ar', LITRES.arm], ['fa', LITRES.fore]]) if (B[n] < SLIM[n]) { B.mus -= l * B.arm * (SLIM[n] ** 2 - B[n] ** 2) / SHAPE.mus; B[n] = SLIM[n]; } B.mus = +B.mus.toFixed(3);
   for (const n in TOP) B[n] = +B[n].toFixed(3); return B;
 }
 // A new body for a man in a league saved when bodies were worked out differently, from what doesn't change: his bones, height, weight and name.
 // Raise BODIES when they are again. Nobody's arms are longer than LONGEST.
-export const BODIES = 3, LONGEST = .995;
+export const BODIES = 6, LONGEST = .995;
 export function remake(p) { const { b, w = measure(p) } = p.look; return figure(physique(p.s, w, { leg: b.leg, arm: Math.min(b.arm, LONGEST), hd: b.hd }), frame((p.look.who || [p.first, p.name]).join('')), p.s, w.lb); }

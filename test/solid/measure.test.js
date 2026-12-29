@@ -55,6 +55,6 @@ describe('the ball', () => {
 });
 
 test('nobody is caught in himself in a real game either', () => {
-  const G = game({ seed: 3 }), bad = {}; let men = 0; for (let i = 0; i < 45 * 60; i++) { G.step(DT); if (i % 3) continue; for (const p of G.p) { if (p.off) continue; men++; const b = G.ball, { out } = measure(p.rig, { ball: b.own === p || !b.own && b.st !== 'pass' && dist(p, b) < 1 ? b : null, held: b.own === p }); for (const k in out) if (k !== 'shoulder strain' && out[k] > LIMITS[k] + .02) (bad[k] ||= []).push(`${p.name} at ${G.t.toFixed(2)}: ${out[k].toFixed(3)}`); } }
+  const G = game({ seed: 3 }), bad = {}; let men = 0; for (let i = 0; i < 45 * 60; i++) { G.step(DT); if (i % 3) continue; for (const p of G.p) { if (p.off) continue; men++; const b = G.ball, { out } = measure(p.rig, { ball: b.own === p || !b.own && b.st !== 'pass' && dist(p, b) < 1 ? b : null, held: b.own === p }); for (const k in out) if (out[k] > LIMITS[k] + .02) (bad[k] ||= []).push(`${p.name} at ${G.t.toFixed(2)}: ${out[k].toFixed(3)}`); } }
   const n = Object.values(bad).flat().length; assert.ok(n < men * .0015, `${n} times in ${men}: ${JSON.stringify(bad, null, 1).slice(0, 1500)}`); // he is asked for the oddest things when two moves meet, so once in a while for a frame or two
 });

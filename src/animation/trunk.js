@@ -14,7 +14,8 @@ const HEART = .4, ENDS = [.86, .94, 1.66, 1.74]; // where in him the ways out be
 const mine = [0, 0, 0];
 function outline(b, y) {
   const n = ROWS.length; let i = 0; while (i < n - 2 && y > ROWS[i + 1][0]) i++; const P = ROWS[i], Q = ROWS[i + 1], k = clamp((y - P[0]) / (Q[0] - P[0]), 0, 1); mine[0] = mine[1] = mine[2] = 0;
-  for (let j = 0; j < 2; j++) { const r = j ? Q : P, q = j ? k : 1 - k, low = r[0] < 1.12, w = (low ? b.hips : b.chest) - 1, d = (low ? b.belly : r[0] > 1.38 ? b.deep : b.waist) - 1; mine[0] += q * (r[1] + r[2] * w); mine[1] += q * (r[3] + r[4] * d + r[5] * b.fat); mine[2] += q * (r[6] + r[7] * d); } return mine;
+  for (let j = 0; j < 2; j++) { const r = j ? Q : P, q = j ? k : 1 - k, low = r[0] < 1.12, w = (low ? b.hips : b.chest) - 1, d = (low ? b.belly : r[0] > 1.38 ? b.deep : b.waist) - 1; mine[0] += q * (r[1] + r[2] * w); mine[1] += q * (r[3] + r[4] * d + r[5] * b.fat); mine[2] += q * (r[6] + r[7] * d); }
+  const ribs = b.barrel * Math.max(0, 1 - ((y - 1.40) / .20) ** 2), seat = b.seat * Math.max(0, 1 - ((y - 1) / .14) ** 2); mine[0] += .008 * ribs + .017 * seat; mine[1] += .021 * ribs; mine[2] -= .010 * ribs + .018 * seat; return mine; // as in characters/flesh.js
 }
 /* How deep a place in the world is in his trunk, in metres on the model and nothing if it is outside. The shortest way out that an arm would take goes into way, as a unit vector in the world,
    and how high it is into high. This is asked hundreds of times a frame, so nothing is made on the way. room: how far from him it should be */
@@ -50,7 +51,7 @@ export function crowd(rig, U, F, W) {
 export function sunk(rig, U, F) { let d = 0; for (const k of [.4, .6, .8, 1]) d = Math.max(d, depthIn(rig, mix(U[0], F[0], k), mix(U[1], F[1], k), mix(U[2], F[2], k), ROOM[0])); return d * rig.s; }
 /* An arm that would go through his trunk goes round it. U, F and W: his shoulder, elbow and wrist, h: from the wrist to the knuckles, l1 and l2: how long his upper arm and forearm are and near: how
    close his hand comes to his shoulder, all in metres. firm: his hand is on the ball, so his elbow gives way and the hand only if that isn't enough. Returns [elbow, wrist], or nothing if the arm is clear of him already */
-const UPPER = [.6, .8, 1], FORE = [.2, .4, .6, .8, 1], HAND = [.5, 1], ROOM = [.012, .020, .006], TURN = .1, STAY = .5; // where along each of them he looks, and how far the bone in it stays from his shirt. Flesh gives, so it is less than an arm is thick
+const UPPER = [.6, .8, 1], FORE = [.2, .4, .6, .8, 1], HAND = [.5, 1], ROOM = [.012, .020, .006], TURN = .1, STAY = .5, TAUT = [.95, .99]; // where along each of them he looks, and how far the bone in it stays from his shirt. Flesh gives, so it is less than an arm is thick. TAUT: how straight an arm is when his elbow can't go anywhere without his hand
 // whether any of that touches him at all. Mostly not, and then there is nothing to do but ask his shoulder
 function touches(rig, U, F, W, h, low) {
   for (const k of UPPER) if (depthIn(rig, mix(U[0], F[0], k), mix(U[1], F[1], k), mix(U[2], F[2], k), ROOM[0]) > 0) return true;
@@ -60,7 +61,7 @@ function touches(rig, U, F, W, h, low) {
 export function around(rig, U, F, W, h, l1, l2, near, firm, side) {
   const S = rig.s, { P, L: { C } } = rig, low = Math.min(W[1], W[1] + h[1]) < Math.max(P[C.Pelvis * 3 + 1], P[C['L Calf'] * 3 + 1] + .08 * S, P[C['R Calf'] * 3 + 1] + .08 * S), f = [...F], w = [...W]; if (!touches(rig, U, F, W, h, low)) return loosen(rig, U, f, w, side, false) ? [f, w] : null; let moved = false, give = 1; const push = (x, y, z, room, a, b, depth = depthIn) => { const d = depth(rig, x, y, z, room); if (d <= 0) return 0; const k = d * S / (a * a + b * b * give); for (let j = 0; j < 3; j++) { f[j] += way[j] * k * a; w[j] += way[j] * k * b * give; } return d; };
   for (let n = 0; n < 10; n++) {
-    give = firm ? mix(.06, 1, n / 9) : 1; let most = 0; for (const k of UPPER) most = Math.max(most, push(mix(U[0], f[0], k), mix(U[1], f[1], k), mix(U[2], f[2], k), ROOM[0], k, 0));
+    give = firm ? mix(.06, 1, n / 9) : 1; const taut = sm(...TAUT, len(w.map((v, j) => v - U[j])) / (l1 + l2)); let most = 0; for (const k of UPPER) most = Math.max(most, push(mix(U[0], f[0], k), mix(U[1], f[1], k), mix(U[2], f[2], k), ROOM[0], k, k * taut));
     for (const k of FORE) { const x = mix(f[0], w[0], k), y = mix(f[1], w[1], k), z = mix(f[2], w[2], k); most = Math.max(most, push(x, y, z, ROOM[1], 1 - k, k), push(x, y, z, .010, 1 - k, k, depthInHead), low ? push(x, y, z, 0, 1 - k, k, depthInLegs) : 0); } for (const k of HAND) { const x = w[0] + h[0] * k, y = w[1] + h[1] * k, z = w[2] + h[2] * k; most = Math.max(most, push(x, y, z, ROOM[2], 0, 1), low ? push(x, y, z, 0, 0, 1, depthInLegs) : 0); }
     if (most < .001) break; moved = true; joint(U, f, w, l1, l2, near);
   } return loosen(rig, U, f, w, side, moved) || moved ? [f, w] : null;

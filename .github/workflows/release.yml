@@ -71,6 +71,6 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           SHA: ${{ github.event.pull_request.merge_commit_sha }}
         run: |
-          mv dist "loose-ball-$TAG"
-          zip -qr "loose-ball-$TAG.zip" "loose-ball-$TAG"
-          gh release create "$TAG" "loose-ball-$TAG.zip" --target "$SHA" --title "Loose Ball $TAG" --generate-notes
+          mv dist "open-court-$TAG"
+          zip -qr "open-court-$TAG.zip" "open-court-$TAG"
+          gh release create "$TAG" "open-court-$TAG.zip" --target "$SHA" --title "Open Court $TAG" --generate-notes

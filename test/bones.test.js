@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HEADS, TEAMS } from '../src/game/league.js';
-import { bones, kin, mould } from '../src/characters/bones.js';
+import { alike, bones, kin, mould } from '../src/characters/bones.js';
 import { EYE, SHAPES, bend, eased, free, skull } from '../src/characters/skull.js';
 import { BAND, ring } from '../src/characters/headband.js';
 import { bearded, deepest, iris, shaves, undertone } from '../src/characters/complexion.js';
@@ -31,7 +31,7 @@ test('men who share a head hardly ever take after the same man, and nobody has t
 
 test('a man takes after somebody of the same colouring, but keeps more of his own, and only one who shaves off a goatee gets another mouth', () => {
   const kind = h => HEADS.light.includes(h) ? 'light' : HEADS.east.includes(h) ? 'east' : 'dark';
-  for (const p of men) { const { head } = p.look, [mouth] = kin(p), [whom, share] = bones(p).from.whole; assert.ok(share >= .1 && share <= .4); for (const h of [mouth, whom]) if (h) { assert.equal(kind(h), kind(head), `${head} ${h}`); assert.ok(f.who.includes(h) || h === 'hero', h); assert.notEqual(h, head); } if (mouth) assert.ok(!bearded(mouth)); assert.equal(!!mouth, shaves(p), head); }
+  for (const p of men) { const { head } = p.look, [mouth] = kin(p), [whom, share] = bones(p).from.whole; assert.ok(share >= .08 && share <= .28); for (const h of [mouth, whom]) if (h) { assert.equal(kind(h), kind(head), `${head} ${h}`); assert.ok(f.who.includes(h) || h === 'hero', h); assert.notEqual(h, head); } if (mouth) assert.ok(!bearded(mouth)); assert.equal(!!mouth, shaves(p), head); }
 });
 
 test('a head keeps its seams closed, its neck as it was and its skin the right way out', () => {
@@ -85,4 +85,8 @@ test('a headband goes round every shape of head', () => {
     const p = men.find(q => skull(q).face === k), b = bend(skull(p)), flat = ring(P, tris), R = ring(P, tris, b); assert.equal(R.pos.length, flat.pos.length); assert.ok(R.pos.every(Number.isFinite) && R.nor.every(Number.isFinite));
     for (let i = 0; i < R.pos.length; i += 3) b(flat.pos.slice(i, i + 3)).forEach((x, q) => assert.ok(Math.abs(x - R.pos[i + q]) < 1e-9)); assert.ok(BAND[0] > 1.9);
   }
+});
+
+test('a second head is only mixed in if it is about as light', () => {
+  const l = HEADS.light[0], e = HEADS.east[0], d = HEADS.deep[0], b = HEADS.brown[0]; for (const [x, y, same] of [[l, HEADS.light[1], true], [d, b, true], [l, d, false], [l, 'D3', false], [e, l, false], [e, d, false]]) assert.equal(alike(x, y), same, `${x} ${y}`);
 });

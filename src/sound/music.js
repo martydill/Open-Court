@@ -1,4 +1,4 @@
-// The organist and what the arena plays in timeouts, breaks and introductions. Every tune was made up for the game.
+// The organist, what the arena plays in timeouts, breaks and introductions, and the beats on the menu. Every tune was made up for the game.
 // A tune is written as steps of a sixteenth: a drum's line has a mark for each step, and a melody is a list of [step, note, steps long], with notes counted in half tones from the A below middle C.
 import { TAU } from '../math.js';
 import { Filter, RATE, blank, decay, fade, filter, lay, noise, put, ring, shape, sine, thud } from './wave.js';
@@ -13,6 +13,12 @@ const INSTRUMENTS = {
   bass: (sec, n) => filter(shape(tone(sec, hertz(n - 24), saw(14)), [[0, 0], [.006, 1], [Math.min(sec * .6, .3), .65], [sec, 0]]), 'low', [[0, 1300], [.12, 420], [2, 300]], 1.2),
   // four players who don't start or tune quite alike, and let go of the note at once: a chord that is held sounds like cars
   brass: (sec, n) => { const x = blank(sec); for (const [d, at] of [[.993, 0], [.998, .009], [1.003, .004], [1.009, .013]]) lay(x, tone(sec, hertz(n) * d, saw(18, 1.15), .05), { at }); return filter(shape(x, [[0, 0], [.02, 1], [.09, .55], [Math.max(.1, sec * .6), .25], [sec, 0]]), 'low', [[0, 500], [.03, 2600], [.12, 1300], [.5, 800], [2, 700]], .7); },
+  // rounder than the bass, with just enough above the note for small speakers
+  sub: (sec, n) => shape(tone(sec, hertz(n - 24), [[1, 1], [2, .4], [3, .2], [4, .08]]), [[0, 0], [.008, 1], [sec * .75, .8], [sec, 0]]),
+  // the long bass of a drum machine: it drops onto its note, and is driven hard enough to be heard on small speakers
+  eight: (sec, n) => { const x = blank(sec), f = hertz(n - 24); let p = 0; for (let i = 0; i < x.length; i++) { const t = i / RATE; p += f * (1 + 1.6 * Math.exp(-t / .018)) / RATE; x[i] = Math.tanh(2.6 * sine(p) * Math.exp(-t / .9)) * .8; } return filter(fade(x, .002, Math.min(.05, sec / 3)), 'low', 1400); },
+  // two square waves a little apart, short and dark
+  synth: (sec, n) => { const odd = [1, 3, 5, 7, 9].map(k => [k, 1 / k]), x = tone(sec, hertz(n) * .996, odd); lay(x, tone(sec, hertz(n) * 1.004, odd)); return filter(shape(x, [[0, 0], [.004, 1], [sec * .6, .35], [sec, 0]]), 'low', [[0, 2600], [.15, 700], [2, 500]], 1.4); },
   bell: (sec, n) => { const x = blank(sec + .3), f = hertz(n + 12); ring(x, [[f, 1, .22], [f * 2.76, .3, .08], [f * 5.4, .12, .03]]); return fade(x, .001, .1); },
   strings: (sec, n) => { const x = tone(sec, hertz(n), saw(12, 1.1), .12); lay(x, tone(sec, hertz(n) * 1.006, saw(12, 1.1))); return filter(shape(x, [[0, 0], [Math.min(.35, sec * .3), 1], [sec * .8, .9], [sec, 0]]), 'low', 1900); }
 };
@@ -24,11 +30,19 @@ const DRUMS = {
   open: r => fade(decay(filter(noise(.3, r), 'high', 7000), .085), .0005, .04),
   boom: () => { const x = blank(1.1); thud(x, 130, 38, .3, 1.2); ring(x, [[92, .4, .12]]); return fade(x, .001, .2); },
   tom: () => { const x = blank(.4); thud(x, 210, 95, .09, 1); return fade(x, .0005, .05); },
+  // a snare with more of the stick and the room in it
+  crack: r => { const x = shape(filter(noise(.3, r), 'band', 2300, .45), [[0, 1.6], [.015, 1], [.09, .4], [.13, .1], [.3, 0]]); thud(x, 330, 175, .05, .9); for (let i = 0; i < x.length; i++) x[i] = Math.tanh(x[i] * 1.8); return fade(x, .0005, .03); },
+  snap: r => { const x = decay(filter(noise(.12, r), 'band', 2500, 2.2), .012); ring(x, [[2150, .5, .012]]); return fade(x, .0005, .02); },
+  // a record pushed forward and pulled back under the needle
+  scratch: r => { const sec = .17, x = noise(sec, r), n = x.length; let p = 0; for (let i = 0; i < n; i++) { const v = Math.abs(Math.sin(i / n * TAU)); p += (90 + 520 * v) / RATE; x[i] = (x[i] * .5 + (p % 1 - .5) * 1.3) * v; } const push = [[0, 500], [sec * .25, 2900], [sec * .5, 600], [sec * .75, 2300], [sec, 450]]; return fade(filter(x, 'band', push, 1.1), .002, .01); },
+  // the crackle of an old record
+  dust: r => { const x = filter(noise(5, r), 'band', 3000, .5); for (let i = 0; i < x.length; i++) x[i] *= .05; for (let i = 0; i < 45; i++) ring(x, [[1500 + 4500 * r(), .1 + .5 * r() ** 3, .0012]], 1, r() * 4.9); return fade(x, .3, .3); },
   crash: r => { const x = decay(filter(noise(1.8, r), 'high', 4200), .5); ring(x, [[3170, .2, .4], [4630, .2, .3], [5880, .15, .3]]); return fade(x, .001, .3); }
 };
 // Plays a tune through. Its last notes ring on over its beginning, so it can go round for as long as a timeout takes
-export function* play(r, { bpm, bars, drums = {}, parts = [], round = true }) {
-  const step = 15 / bpm, sec = bars * 16 * step, to = [blank(sec), blank(sec)], swing = i => i * step + (i % 2 ? step * .08 : 0);
+// swing: how late every second sixteenth comes, as a share of one
+export function* play(r, { bpm, bars, swing: late = .08, drums = {}, parts = [], round = true }) {
+  const step = 15 / bpm, sec = bars * 16 * step, to = [blank(sec), blank(sec)], swing = i => i * step + (i % 2 ? step * late : 0);
   for (const k in drums) { const { line, gain = 1, pan = 0 } = drums[k], hit = DRUMS[k](r); for (let i = 0; i < bars * 16; i++) { const c = line.replaceAll(' ', '')[i % line.replaceAll(' ', '').length]; if (c !== '.') put(to, hit, { at: swing(i), pan, gain: gain * (c === 'x' ? .55 : 1), round }); } yield; }
   for (const { on, notes, gain = 1, pan = 0, every = 0 } of parts) { const made = new Map(); for (const [at, n, len] of notes) for (const pitch of [].concat(n)) { const id = pitch + '/' + len; if (!made.has(id)) { made.set(id, INSTRUMENTS[on](len * step * .94, pitch)); yield; } for (let a = at; a < bars * 16; a += every || Infinity) put(to, made.get(id), { at: swing(a), pan, gain, round }); } }
   yield; return to;
@@ -48,6 +62,20 @@ const TRACKS = [
 ];
 export const track = (r, i) => play(r, TRACKS[i % TRACKS.length]);
 export const TUNES = TRACKS.length;
+// hip hop for the main menu: drums and bass first, with scratches and a bare synth on top, and no band or voices. Softer than what the arena plays, because it goes on for as long as he looks around
+const BEATS = [
+  // boom bap: a hard kick and snare that lean back, a bass line and scratches
+  { bpm: 91, bars: 8, swing: .32, drums: { kick: { line: 'X..X .... ..X. .x.. X..X ...x ..XX ....', gain: 1.15 }, crack: { line: '.... X... .... X..x .... X... .x.. X...', gain: .8 }, hat: { line: 'X.X. X.Xx X.X. X.X. X.X. X.X. XxX. X.X.', gain: .54, pan: .25 }, open: { line: '.... .... .... ..X. .... .... .... ....', gain: .28, pan: .25 }, scratch: { line: '.'.repeat(56) + 'X..X X.X.', gain: .82, pan: -.35 }, dust: { line: 'X' + '.'.repeat(31), gain: .52 } },
+    parts: [{ on: 'sub', gain: .5, every: 32, notes: [[0, -2, 2], [3, -2, 3], [10, 1, 2], [13, 3, 2], [16, -2, 2], [19, -2, 3], [26, -4, 1], [27, -4, 2], [30, -5, 2]] }] },
+  // trap: counted twice as fast as it feels, so that the hats can roll. A long 808, a clap on the third beat, and three notes of a dark synth
+  { bpm: 142, bars: 16, swing: 0, drums: { kick: { line: 'X... .... .... ..X. ..X. .... .... .... X... ..X. .... ..X. .... X... .... ....', gain: 1 }, hands: { line: '.... .... X... ....', gain: 1.61 }, crack: { line: '.... .... X... .... .... .... X... .... .... .... X... .... .... .... X... ..xx', gain: .4 }, hat: { line: 'X.X. X.X. X.X. X.X. X.X. X.X. XXXX X.X. X.X. X.X. X.X. XXXX X.X. X.xx XxXx XXXX', gain: .47, pan: .2 }, open: { line: '.... .... .... .... .... ..X. .... ....', gain: .24, pan: -.25 } },
+    parts: [{ on: 'eight', gain: .62, every: 64, notes: [[0, -5, 12], [14, -5, 4], [18, -5, 12], [32, -2, 6], [38, -2, 8], [46, -4, 6], [53, -4, 10]] }, { on: 'synth', gain: .1, pan: .3, notes: [0, 64].flatMap(b => [[b + 128, 7, 3], [b + 134, 8, 3], [b + 140, 7, 3], [b + 150, 3, 4], [b + 160, 7, 3], [b + 166, 10, 3], [b + 172, 8, 3], [b + 182, 2, 4]]).filter(([t]) => t < 256) }] },
+  // bounce: a busy kick, claps, and snaps on the offbeats
+  { bpm: 98, bars: 8, swing: .16, drums: { kick: { line: 'X..X ..X. ..X. X... X..X ..X. X.X. .X..', gain: 1.1 }, hands: { line: '.... X... .... X... .... X... .... X.XX', gain: 1.52 }, crack: { line: '.... X... .... X...', gain: .4 }, snap: { line: '..X. ..X. ..X. ..X.', gain: .54, pan: -.35 }, hat: { line: 'XxXx XxXx XxXx XXXX', gain: .36, pan: .3 }, scratch: { line: '.'.repeat(120) + 'X.XX.X.X', gain: .77, pan: .1 }, tom: { line: '.'.repeat(60) + 'XX.X', gain: .4, pan: -.2 } },
+    parts: [{ on: 'eight', gain: .5, every: 32, notes: [[0, 0, 3], [3, 0, 3], [6, 0, 4], [10, 3, 2], [12, 0, 4], [16, -2, 3], [19, -2, 3], [22, -2, 2], [24, 1, 2], [26, 0, 3], [29, -2, 3]] }] }
+];
+export const beat = (r, i) => play(r, BEATS[i % BEATS.length]);
+export const BEAT_COUNT = BEATS.length;
 // dark and slow while the lights are out, in D minor
 export const anthem = r => play(r, { bpm: 80, bars: 4, drums: { boom: { line: 'X... .... ..X. .... X... .... X..X ..X.', gain: 1.1 }, hands: { line: '.... .... X... ....', gain: .8 }, tom: { line: '.'.repeat(56) + 'X.X.XXXX', gain: .5, pan: -.2 }, hat: { line: '..x. ..x. ..x. .xx.', gain: .2, pan: .3 }, crash: { line: 'X' + '.'.repeat(63), gain: .22 } }, parts: [{ on: 'strings', gain: .17, pan: -.2, notes: [[0, [-7, 0, 5, 8], 16], [16, [-11, 1, 5, 8], 16], [32, [-9, 0, 3, 8], 16], [48, [-12, 0, 4, 7], 16]] }, { on: 'bass', gain: .36, notes: [[0, 5, 14], [16, 1, 14], [32, 8, 14], [48, 0, 8], [56, 0, 4], [60, 4, 4]] }, { on: 'brass', gain: .16, pan: .2, notes: [[0, 17, 6], [6, 20, 2], [8, 24, 8], [16, 25, 6], [22, 24, 2], [24, 20, 8], [32, 20, 6], [38, 22, 2], [40, 24, 8], [48, 24, 4], [52, 22, 4], [56, 19, 8]] }] });
 // the home team has won, in F

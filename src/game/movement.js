@@ -14,7 +14,7 @@ export class Movement {
     const G = this.G, own = G.ball.own === p; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) { this.sideline(p, G.ball.own === p); return; } }
     G.fatigue.step(p, dt); if (G.phase === 'inb' && G.inbounds.cur.p === p) { G.inbounds.step(p, dt); return; }
     const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.post) w = G.post.back(p, w, dt); if (p.sp && p.sp.half != null) w = G.post.round(p); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
-    const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; const top = this.topSpeed(p, w, own, slow), free = this.free(p, w, user, own), x = p.x, z = p.z; this.accelerate(p, free ? w : this.mind(p, w, top, user, own), top, dt);
+    G.moves.carry(p, w, dt); const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; const top = this.topSpeed(p, w, own, slow), free = this.free(p, w, user, own), x = p.x, z = p.z; this.accelerate(p, free ? w : this.mind(p, w, top, user, own), top, dt);
     p.x += p.vx * dt; p.z += p.vz * dt; this.keepIn(p, free, x, z); this.turn(p, w.face, own, dt); if (p.sp) this.spinRound(p, dt); if (G.o.solo) this.keepInGym(p); else this.sideline(p, G.ball.own === p);
     if (p.rt > 0 && !p.rhit && p.rt < .26) G.defense.steal(p);
   }
@@ -44,6 +44,7 @@ export class Movement {
   }
   accelerate(p, w, top, dt) {
     const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), halt = p.halts = hyp(tx, tz) < .3 /* he means to stop, which his feet have to know (posing.js) */, dec = tx * p.vx + tz * p.vz < 0 || halt, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
+    p.tox = tx; p.toz = tz; // for his feet too (footwork.js)
     if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x, z: p.z }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
   }
   turn(p, face, own, dt) {

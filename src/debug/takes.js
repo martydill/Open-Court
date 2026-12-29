@@ -14,6 +14,7 @@ import { BOARDS, WAITING } from '../animation/boards.js';
 import { REACHES } from '../animation/steals.js';
 import { DIVES, FALLS } from '../animation/dives.js';
 import { HOLDS } from '../animation/holds.js';
+import { CELEBRATIONS, ON_RIM } from '../animation/celebrations.js';
 import { STANDS, TRICKS, LONG } from '../animation/idles.js';
 export const STEP = 1 / 60; // seconds between two frames of a take
 const LONGEST = 12; // seconds: a take that is not over by then is stopped
@@ -28,13 +29,16 @@ const take = (group, id, name, more, play) => ({ group, id, name, ball: false, l
 const title = s => s.replace(/([a-z])(\d)/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const all = (table, names) => Object.keys(table).map(k => [k, names[k] || title(k)]); // what has no name here goes by its key, so nothing new is ever left out
 // --------------------------------------------------------------- on the move
-const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5], more.face); });
+const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [way[0] * -4.5, more.from ?? -3.5], more.face); });
+// running at so many metres a second, and then another way
+const turning = (id, name, speed, to, { way = [0, 1], from = [0, -3], face = null } = {}) => take('Moving', id, name, { lead: 1 }, S => { const g = S.left ? -1 : 1; S.context('wait'); S.run([way[0] * g, way[1]], speed, [from[0] * g, from[1]], face); if (!speed) S.halt(); S.after(.5, () => { S.want.x = to[0] * g; S.want.z = to[1]; S.speed = Math.max(speed, 4.4); }); S.after(1.5, () => S.over()); });
 const MOVING = [
   gait('stroll', 'Stroll', 1.1, [0, 1], { context: 'dead' }), gait('walk', 'Walk', 1.4), gait('walk2', 'Walk, second style', 1.4, [0, 1], { sty: { walk2: 1 } }),
   gait('jog', 'Jog', 3.1), gait('jog2', 'Jog, second style', 3.1, [0, 1], { sty: { jog2: 1 } }), gait('sprint', 'Sprint', p => p.a.spd, [0, 1], { from: -11, most: 1.9 }),
   gait('back', 'Backpedal', 2.8, [0, -1], { from: 6, face: [0, FAR] }), gait('left', 'Shuffle to his left', 2.8, [1, 0], { face: [0, FAR] }), gait('right', 'Shuffle to his right', 2.8, [-1, 0], { face: [0, FAR] }),
   take('Moving', 'turn', 'Turn round on the spot', {}, S => { S.context('wait'); S.after(.2, () => { S.want.face = [S.p.x, S.p.z - 5]; }); S.after(1.6, () => S.over()); }),
-  take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); })
+  take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); }),
+  turning('start', 'Set off', 0, [0, 1], { from: [0, -4] }), turning('cut', 'Cut to the side', 4.6, [1, 0]), turning('cut-sharp', 'Cut back at an angle', 4.2, [.8, -.6]), turning('about', 'Turn and run back', 3.4, [0, -1]), turning('slide-back', 'Shuffle one way, then the other', 3, [-1, 0], { way: [1, 0], from: [-1, 0], face: [0, FAR] })
 ];
 // --------------------------------------------------------------- with a live dribble
 const dribble = (id, name, speed, more = {}) => take('Dribbling', id, name, { ball: true, loop: [1, more.most || 3.2], lead: 1.2 }, S => { S.drib(); if (more.guarded) S.foe(0, 1.7); if (speed) S.run([0, 1], typeof speed === 'function' ? speed(S.p) : speed, [0, more.from ?? -3.5]); });
@@ -83,7 +87,8 @@ const dunk = (id, name, style, hang) => take('Dunks', id, name, { ball: true, le
   S.drive(4.6, 3.3, 0, false); S.lose(); S.near(3.3, () => { if (style.startsWith('putback')) S.miss(style); else S.lob(style); S.halt(); });
 });
 const DUNKING = [...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), dunk('hang-one', 'One hand, hanging on the rim', 'one', 'still'), dunk('hang-two', 'Two hands, hanging on the rim', 'two', 'still'),
-  ...all(HANGS, { tuck: 'Hanging, heels tucked up', swing: 'Hanging, legs swung up in front', kick: 'Hanging, one leg thrown up', bow: 'Hanging, feet out behind him' }).filter(([k]) => k !== 'still').map(([k, n]) => dunk('hang-' + k, n, k === 'kick' ? 'one' : 'two', k))];
+  ...all(HANGS, { tuck: 'Hanging, heels tucked up', swing: 'Hanging, legs swung up in front', kick: 'Hanging, one leg thrown up', bow: 'Hanging, feet out behind him' }).filter(([k]) => k !== 'still').map(([k, n]) => dunk('hang-' + k, n, k === 'kick' ? 'one' : 'two', k)),
+  ...Object.keys(ON_RIM).map(k => { const t = dunk('rim-' + k, ON_RIM[k].name, ON_RIM[k].two ? 'two' : 'one', 'still'); return { ...t, play: S => { S.G.antics.rim = k; t.play(S); } }; })];
 // --------------------------------------------------------------- with his back to the basket
 const POSTING = [
   take('Post', 'post', 'Backing him down', { ball: true, loop: [1.2, 3], lead: 1 }, S => { const { G, p } = S; S.at(0, CT.HZ - 6.2); S.drib(); S.foe(0, 1); G.post.start(p); S.want.z = 1; }),
@@ -161,12 +166,16 @@ const STANDING = [
   take('Standing about', 'knees', 'Hands on his knees', { loop: [1.3, 3], lead: 2.5 }, S => { S.free(); S.dead(); S.G.fatigue.tired = () => 1; }), plays('Standing about', 'call', 'Call for the ball', 'call'), plays('Standing about', 'point', 'Point', 'point', { at: [4, 3] })
 ];
 const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin it on a finger', palm: 'Palm it', tuck: 'Tuck it under an arm' }).map(([k, n]) => strike('Tricks with the ball', 'trick-' + k, n, k, true));
+// --------------------------------------------------------------- after a big play
+// on the spot, with the man he did it to in front of him, or on the way back up the floor
+const cheer = (id, name, k, speed) => take('Celebrations and taunts', id, name, { lead: 1 }, S => { const { G, p } = S, { len } = CELEBRATIONS[k]; S.free(); S.context('offIdle'); S.pose('idle'); if (speed) S.run([0, 1], speed, [0, -2 * speed]); S.after(.3, () => G.antics.strike(p, k, S.left ? 0 : 1, speed ? null : S.foe(S.left ? .8 : -.8, 3.4))); S.after(.3 + len + .5, () => S.over()); });
+const CHEERING = [...Object.keys(CELEBRATIONS).map(k => cheer('cheer-' + k, CELEBRATIONS[k].name, k, 0)), cheer('cheer-walk', 'Wag a finger at a walk', 'wag', 1.4), cheer('cheer-jog', 'Shimmy at a jog', 'shimmy', 3.2), cheer('cheer-run', 'Three fingers up at a run', 'three', 6)];
 // --------------------------------------------------------------- the captured clips, just as they are
 const CLIPS = { left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal', run: 'Run', walk2: 'Walk 2', jog2: 'Jog 2', idle: 'Stand', idle2: 'Stand, weight on one leg', stance: 'Defensive stance', ready: 'Ready with the ball', holdB: 'Hold the ball', dribA: 'Dribble A', dribB: 'Dribble B', dbA: 'Open dribble A', dbB: 'Open dribble B', dlA: 'Low dribble A', dlB: 'Low dribble B', dbM: 'Dribble on the move', behind: 'Behind the back', cheer1: 'Cheer 1', cheer2: 'Cheer 2', sad: 'Hang his head', fake: 'Fake 1', fake2: 'Fake 2', stretch: 'Stretch', shakearms: 'Shake out his arms', shakeleg: 'Shake out a leg', face: 'Wipe his face', scratch: 'Scratch', dust: 'Dust off his hands', look1: 'Look round 1', look2: 'Look round 2', clap: 'Clap 1', clap2: 'Clap 2', pump: 'Fist pump', arms: 'Raise his arms', wave: 'Wave', deny: 'Shake his head', angry: 'Angry' };
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
-export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...CONTACT, ...STANDING, ...PLAYING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...CONTACT, ...STANDING, ...PLAYING, ...CHEERING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
 export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
 
 // One performance: the stage, the man on it and his script.

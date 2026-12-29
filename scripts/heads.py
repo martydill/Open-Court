@@ -3,6 +3,7 @@
     python3 scripts/heads.py scan <checkout of microsoft/Microsoft-Rocketbox> [head id ...]
     python3 scripts/heads.py kin [head id ...]
     python3 scripts/heads.py hair [head id ...]
+    python3 scripts/heads.py drop <head id ...>
 
 Needs Pillow and NumPy, and is only run when a head is added. close-ups.py says where each head comes from.
 
@@ -12,6 +13,8 @@ Only the head's own mesh and pictures are needed from the checkout, and those of
 kin makes a new face out of two that are here already: one man's skin, hair and jaw with another's brows, eyes, nose or mouth. It works because every picture has the same layout. It makes the close-ups too.
 
 hair gives a man the hair and ears of another, where his own picture has none worth showing. Short hair in the game is the hair in the picture. Run it once, after close-ups.py.
+
+drop takes heads out again. a03 and a05 are older, grey men who only lend their features: scan them, run close-ups.py and kin, then drop them.
 """
 import base64
 import json
@@ -30,15 +33,18 @@ close = import_module('close-ups')
 HEADS, FACES, GAME = close.HEADS, close.HEADS.parent / 'data' / 'faces.json', close.HEADS.parent / 'data' / 'game.json'
 BASE = 'hero'  # whose shape is the mesh in game.json
 # id: the head whose neck, chest, eyes and teeth it is given
-SCANS = {'m06': 'hero', 'm02': 'c08', 'm05': 'D4', 'p03': 'a08', 'a01': 'a08', 'a02': 'a08', 'a09': 'a10', 'a13': 'a08', 'a20': 'a08', 'b04': 'a08', 'd01': 'a08', 'p08': 'a08', 's04': 'a08', 'm03': 'a08'}
+SCANS = {'m06': 'hero', 'm02': 'c08', 'm05': 'D4', 'p03': 'a08', 'a01': 'a08', 'a02': 'a08', 'a09': 'a10', 'a13': 'a08', 'a20': 'a08', 'b04': 'a08', 'd01': 'a08', 'p08': 'a08', 's04': 'a08', 'm03': 'a08', 'b07': 'a08', 'a14': 'a08', 'a03': 'a08', 'a05': 'a08'}
 # id: whose skin, hair and jaw it has, and whose eyes with their brows, nose and mouth. None: his own, when he has a beard. Nobody with a beard gives his mouth
 KIN = {
     'k01': ('m06', 'O4', 'm01', 'hero'), 'k02': ('hero', 'm06', 'm06', 'O4'), 'k03': ('m01', 'c08', 'hero', 'm06'), 'k04': ('O4', 'm01', 'm06', 'O2'), 'k05': ('m06', 'D4', 'hero', 'm04'), 'k06': ('hero', 'a21', 'm01', 'D2'),
     'k07': ('m04', 'D2', 'm02', 'O2'), 'k08': ('O2', 'm02', 'm04', 'D4'), 'k09': ('D2', 'O2', 'm01', 'm04'), 'k10': ('m02', 'a17', 'O2', 'D4'), 'k11': ('D4', 'm04', 'c08', 'O2'), 'k12': ('c08', 'a15', 'D2', 'hero'),
     'k13': ('a21', 'm04', 'D2', None), 'k14': ('a17', 'D4', 'm02', None), 'k15': ('a15', 'D1', 'O2', None), 'k16': ('D1', 'O2', 'm04', None), 'k17': ('w01', 'm02', 'c08', None), 'k18': ('O5', 'm01', 'hero', None),
+    'k19': ('a16', 'a13', 'b03', 'm03'), 'k20': ('a11', 'b07', 'a08', 'a20'), 'k21': ('p06', 'm05', 'a05', 'a02'), 'k22': ('b03', 'D5', 's04', 'a06'), 'k23': ('s04', 'p08', 'a03', 'b06'), 'k24': ('a06', 'b03', 'p06', 'D5'),
+    'k25': ('D5', 'a20', 'b01', 'p08'), 'k26': ('m03', 'a16', 'a14', 'O3'), 'k27': ('a20', 'a06', 'a11', 's04'), 'k28': ('b01', 'b06', 'd01', 'a14'), 'k29': ('a02', 'O3', 'm05', 'b07'), 'k30': ('b07', 'p06', 'a13', 'a01'),
+    'k31': ('p07', 'a08', 'a02', None), 'k32': ('s01', 'a01', 'b07', None),
 }
-# heads whose hair was only painted black in the picture, and who lends them his
-HAIR = {'O4': 'm06', 'a17': 'O2', 'w01': 'm01', 'a15': 'hero', 'D2': 'm02', 'a21': 'c08'}
+# heads whose hair was only painted black in the picture, or is as pale as the skin under it, and who lends them his
+HAIR = {'O4': 'm06', 'a17': 'O2', 'w01': 'm01', 'a15': 'hero', 'D2': 'm02', 'a21': 'c08', 'b07': 'a08'}
 # where those features are. In shares of a head's picture: the middle and half the size of an oval. On the head itself, in metres: its middle, half its width and height
 PLACES = {'eyes': ((.5, .262), (.150, .062), 1.882, .060, .030), 'nose': ((.4995, .325), (.056, .054), 1.845, .024, .026), 'mouth': ((.4995, .412), (.088, .040), 1.802, .042, .022)}
 
@@ -191,6 +197,14 @@ class Pack:
             f['si'].append(step)
         f['I'], f['tones'][head] = base64.b64encode(all_.tobytes()).decode(), tone
 
+    def drop(self, head):
+        f = self.faces
+        if head in f['who']:
+            i = f['who'].index(head)
+            f['I'] = base64.b64encode(np.delete(decode(f['I'], np.int8).reshape(len(f['who']), -1), i, 0).tobytes()).decode()
+            del f['who'][i], f['si'][i]
+        f['tones'].pop(head, None)
+
     def save(self):
         FACES.write_text(json.dumps(self.faces, separators=(',', ':')))
 
@@ -341,6 +355,11 @@ def main():
         for head in rest or HAIR:
             print(crop(head), flush=True)
         return
+    elif kind == 'drop' and rest:
+        for head in rest:
+            pack.drop(head)
+            for f in (f'{head}.jpg', f'close/{head}.webp', f'close/{head}_n.jpg'):
+                (HEADS / f).unlink(missing_ok=True)
     elif kind == 'kin':
         with Pool() as pool:
             for head in pool.imap(kin, rest or KIN):

@@ -80,8 +80,34 @@ export function evenArmholes(P, N, si, sw, ix, shirt, size = .012) {
     for (const [v, [d, on]] of near) { const k = 1 - sm(0, .030, d); if (k > 0) for (let i = 0; i < 3; i++) P[v * 3 + i] += go[on][i] * k; }
     const close = [...near.keys()], face = new Map(); for (const [v, [d]] of near) { const k = 1 - sm(.015, .035, d); if (k <= 0) continue; const o = v * 3, m = [0, 0, 0]; for (const q of close) { const l = (P[o] - P[q * 3]) ** 2 + (P[o + 1] - P[q * 3 + 1]) ** 2 + (P[o + 2] - P[q * 3 + 2]) ** 2; if (l > size * size * 9) continue; const w = Math.exp(-l / (2 * size * size)); for (let i = 0; i < 3; i++) m[i] += N[q * 3 + i] * w; } const l = Math.hypot(...m) || 1, u = m.map((x, i) => N[v * 3 + i] / 127 * (1 - k) + x / l * k), c = 127 / (Math.hypot(...u) || 1); face.set(v, u.map(x => Math.round(x * c))); }
     for (const [v, u] of face) for (let i = 0; i < 3; i++) N[v * 3 + i] = u[i];
-    even(P, si, sw, close, v => 1 - sm(.025, .060, near.get(v)[0]), size * 1.5);
+    even(P, si, sw, close, v => 1 - sm(.025, .060, near.get(v)[0]), size * 2);
   }
+}
+// The shirt round the armpits hung from the upper arm and the collarbone as well, and a raised arm pulled the corners of the armholes out like wings. Cloth isn't tied to either, so it keeps only `keep` of that and goes with the chest, but for the straps, which lie on the shoulder.
+export function freeArmholes(P, si, sw, ix, shirt, bones, keep = .3) {
+  const chest = bones.indexOf('Spine2'); for (const v of all(ix, shirt)) {
+    const W = new Map(), up = sm(1.50, 1.62, P[v * 3 + 1]); let loose = 0; for (let i = 0; i < 4; i++) { const w = sw[v * 4 + i] / 255, b = si[v * 4 + i], k = / (UpperArm|ArmRoot2?)$/.test(bones[b]) ? keep + (1 - keep) * (/Root/.test(bones[b]) ? up : 0) : / Clavicle$/.test(bones[b]) ? keep + (1 - keep) * up : 1; if (!w) continue; loose += w * (1 - k); W.set(b, (W.get(b) || 0) + w * k); }
+    if (loose) { W.set(chest, (W.get(chest) || 0) + loose); share(si, sw, v, W); }
+  }
+}
+// The skin along the lower half of an armhole went with the arm and slid up and in under the edge, so the shirt gaped and the armpit was a hollow. It takes the bones of the cloth beside it instead, and less and less of that further off: so it stays by the ribs, and is stretched from there to a raised arm, as over the muscles that run that way.
+// How far off goes along the skin, from the ribs: the inside of the arm hangs just as near, across the armpit
+// In front that ends lower down: the chest muscle does go up with the arm, and held back it stood in front of it as a jagged lip
+export function holdArmpits(P, si, sw, ix, skin, shirt, bones, near = .01, far = .08) {
+  const key = v => [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(), at = new Map(), of = new Map(), gap = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+  for (const v of all(ix, skin)) { if (P[v * 3 + 1] < 1.25 || Math.abs(P[v * 3]) < .06) continue; const k = key(v); if (!at.has(k)) at.set(k, { v, all: [], by: new Set(), d: 9 }); at.get(k).all.push(v); of.set(v, at.get(k)); } // points in the same place are one
+  for (let i = skin[0]; i < skin[1]; i += 3) for (let q = 0; q < 3; q++) { const a = of.get(ix[i + q]), b = of.get(ix[i + (q + 1) % 3]); if (a && b && a !== b) { a.by.add(b); b.by.add(a); } }
+  const arm = v => { let s = 0; for (let i = 0; i < 4; i++) if (/ (UpperArm|ArmRoot2?)$/.test(bones[si[v * 4 + i]])) s += sw[v * 4 + i] / 255; return s; }, set = [];
+  for (const l of openings(P, ix, shirt)) {
+    if (Math.abs(l.reduce((s, v) => s + P[v * 3], 0) / l.length) < .1) continue; // the neck or the hem
+    const mine = [...at.values()].filter(o => P[o.v * 3] * P[l[0] * 3] > 0), todo = []; for (const q of l) { let best = .05, on = null; for (const o of mine) { const d = gap(o.v, q); if (d < best && arm(o.v) < .3) { best = d; on = o; } } if (on) { on.d = 0; todo.push(on); } }
+    while (todo.length) { todo.sort((a, b) => b.d - a.d); const o = todo.pop(); for (const q of o.by) { const d = o.d + gap(o.v, q.v); if (d < q.d && d < far) { q.d = d; todo.push(q); } } }
+    for (const o of mine) {
+      const k = (1 - sm(near, far, o.d)) * (1 - sm(1.54, 1.61, P[o.v * 3 + 1] + .1 * sm(-.03, .05, P[o.v * 3 + 2]))); if (k <= 0) continue; const W = new Map(), add = (q, w) => { for (let i = 0; i < 4; i++) if (sw[q * 4 + i]) W.set(si[q * 4 + i], (W.get(si[q * 4 + i]) || 0) + sw[q * 4 + i] / 255 * w); }, D = l.map(q => gap(o.v, q)), d = Math.min(...D), u = D.map(x => Math.exp(-(((x - d) / .015) ** 2))), sum = u.reduce((s, x) => s + x, 0);
+      add(o.v, 1 - k); l.forEach((q, i) => { if (u[i] > .01) add(q, u[i] / sum * k); }); set.push([o, W]);
+    }
+  }
+  for (const [o, W] of set) for (const v of o.all) share(si, sw, v, W);
 }
 
 // Lay part of a garment on what is under it, and have it move the same way. The points that took hold are evened out with their neighbours, so edges stay clean lines; one that found nothing follows those beside it.
@@ -108,7 +134,8 @@ function lay(P, N, si, sw, ix, onto, cloth, { from, to, much, gap }) {
 }
 // The shirt is modelled standing off the shoulders, so its edges stuck out like wings: towards an edge it comes down to the skin. Cloth more than 2 cm off is hanging free, and mostly stays so.
 // skins: head and body, as the chest above the collar is part of the head; edge: how far each point is from the edge of the cloth, 255 being 8 cm
-export const settle = (P, N, si, sw, ix, skins, shirt, edge) => lay(P, N, si, sw, ix, skins, shirt, { from: 1.42, to: 1.76, much: v => sm(1.47, 1.56, P[v * 3 + 1]) * (1 - sm(.018, .045, edge[v] / 255 * .08)), gap: d => .005 + Math.max(0, d - .020) * .8 });
+const LOWER = .95; // how much of that the lower half of an armhole does: it stood off by up to 2 cm, and one could see into the shirt
+export const settle = (P, N, si, sw, ix, skins, shirt, edge) => lay(P, N, si, sw, ix, skins, shirt, { from: 1.37, to: 1.76, much: v => Math.max(sm(1.47, 1.56, P[v * 3 + 1]), LOWER * sm(1.38, 1.43, P[v * 3 + 1]) * sm(.11, .15, Math.abs(P[v * 3]))) * (1 - sm(.018, .045, edge[v] / 255 * .08)), gap: d => .005 + Math.max(0, d - .020) * .8 });
 
 // The shading baked into the skin is black under the uniform, and that blackness used to run out past its edges. Hidden skin takes the shade of the open skin near it.
 // hid: 0 in the open to 1 well under cloth

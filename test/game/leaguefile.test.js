@@ -9,7 +9,7 @@ import { LETTERS, clubs as C } from '../../src/game/clubs.js';
 import { apply, owner, read, write } from '../../src/game/leaguefile.js';
 import { league, season } from '../league/helpers.js';
 
-const json = (...a) => JSON.stringify(write(...a)), file = (teams, more) => ({ format: 'loose-ball-league', version: 1, teams, ...more }), bring = (...a) => { const p = read(file(...a)); apply(p); return p; }, START = json();
+const json = (...a) => JSON.stringify(write(...a)), file = (teams, more) => ({ format: 'open-court-league', version: 1, teams, ...more }), bring = (...a) => { const p = read(file(...a)); apply(p); return p; }, START = json();
 const man = (x, i = 0) => { bring([{ city: 'Port', nickname: 'Testers', players: Array.from({ length: 8 }, (_, k) => k === i ? { name: 'Alo Quill', ...x } : { name: `Bix ${'ABCDEFGH'[k]}` }) }]); return TEAMS.find(t => t.nick === 'Testers').roster[i]; };
 // a whole league that somebody made up
 const whole = () => file(Array.from({ length: 30 }, (_, i) => ({ city: `Town ${i}`, nickname: `Nick ${i}`, abbreviation: `T${i}`, conference: i % 2 ? 'North' : 'South Conference', division: `${i % 2 ? 'N' : 'S'}${Math.floor(i / 2) % 3} Division`, colors: ['#112233', '#ffffff'], players: Array.from({ length: 13 }, (_, k) => ({ name: `Man ${'abcdefghijklm'[k]}${'abcdefghijklmnopqrstuvwxyzåäöü'[i]}`, position: POS[k % 5], height: 73 + k % 5 * 2, overall: 88 - k * 2, age: 20 + k })) })), { name: 'Our League' });
@@ -72,7 +72,8 @@ describe('a file somebody made', () => {
   });
   test('six clubs in one division: one plays somewhere else, and we are told', () => { const x = whole(); x.teams[1].conference = x.teams[0].conference; x.teams[1].division = x.teams[0].division; const p = read(x), n = {}; for (const [c, d] of p.places) n[c * 3 + d] = (n[c * 3 + d] || 0) + 1; assert.deepEqual(Object.values(n), [5, 5, 5, 5, 5, 5]); assert.ok(p.notes.some(s => /already has five clubs/.test(s))); });
   test('what can’t be used is left out and named', () => { const { notes } = read(file([{ city: 'A', nickname: 'Bs', colors: ['mauve', '#123456'], court: { wood: 'glass' }, mascot: 'Bee', players: [{ number: 3 }, { name: 'Yes Man', shoesize: 50 }] }])), s = notes.join(' '); for (const w of ['mauve', 'glass', 'mascot', 'shoesize', 'need a name']) assert.ok(s.includes(w), w); });
-  test('anything else isn’t taken for a league file', () => { for (const x of [null, 5, [], {}, { format: 'x' }, { format: 'loose-ball-league' }, file([]), file([], { version: 9 }), file(Array(31).fill({ city: 'a' }))]) assert.throws(() => read(x)); assert.throws(() => read({ players: {}, teams: [] }), /saved league/); });
+  test('a file from before the game was renamed still comes in, and goes out under the new name', () => { assert.doesNotThrow(() => read({ ...JSON.parse(START), format: 'loose-ball-league' })); assert.equal(JSON.parse(START).format, 'open-court-league'); });
+  test('anything else isn’t taken for a league file', () => { for (const x of [null, 5, [], {}, { format: 'x' }, { format: 'open-court-league' }, file([]), file([], { version: 9 }), file(Array(31).fill({ city: 'a' }))]) assert.throws(() => read(x)); assert.throws(() => read({ players: {}, teams: [] }), /saved league/); });
   test('nonsense in any field does no harm', () => {
     const odd = [null, 5, -1e9, 'x', '<img src=x>', [], [[]], {}, { a: 1 }, true]; for (const v of odd) {
       for (const k of ['players', 'colors', 'slogans', 'arena', 'court', 'uniform', 'coach', 'emblem', 'logo', 'conference', 'division', 'city', 'nickname', 'abbreviation']) apply(read(file([{ city: 'A', nickname: 'B', [k]: v }])));

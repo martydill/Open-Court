@@ -6,6 +6,7 @@ import { TIP } from './scramble.js';
 import { tr } from '../i18n.js';
 import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
+const NEAR = 1.4; // how far from the hands that wait for it a pass begins to be drawn toward them, in metres
 const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
   // both: who has the ball in both hands, and taken: for how many seconds
@@ -30,7 +31,7 @@ export class Flight {
         const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) G.emit('glass'); } s.z = bz - sg * B; } } }
       if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x, z: s.z }); } } }
   step(dt) {
-    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null;
+    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null; if (b.st === 'ref') return; // the referee has it, see feeder.js
     b.spin += (b.w || 0) * dt; if (b.st === 'pass') this.passed(b, dt); else this.loose(b, dt);
   }
   // --------------------------------------------------------------- in somebody's hands
@@ -41,7 +42,8 @@ export class Flight {
   }
   // Off the floor or out of the air it comes to his hands in a moment, instead of being there at once. From farther away he has been put somewhere else, and has it already
   gather(b, p, dt) {
-    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k > 0) { if (b.lead) b.lead = b.lead.map(v => v * (1 - k)); b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); }
+    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k <= 0) return;
+    const seen = b.drawn || [b.px, b.py, b.pz], to = b.lead && [b.x + b.lead[0], b.y + b.lead[1], b.z + b.lead[2]]; b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); if (to) b.lead = [mix(to[0], seen[0] + p.vx * dt, k) - b.x, mix(to[1], seen[1], k) - b.y, mix(to[2], seen[2] + p.vz * dt, k) - b.z]; // where it is drawn comes from where it was drawn
   }
   // he lies on the floor with it, in front of him
   grounded(b, p) { const { scramble: S } = this.G, k = S.ground(p); if (!k) return; const [x, y, z] = S.lain(p); b.x = mix(b.x, x, k); b.y = mix(b.y, y, k); b.z = mix(b.z, z, k); }
@@ -51,7 +53,7 @@ export class Flight {
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was
   inAction(b, p, dt, at) {
-    const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); else if (a.D) G.finishing.carry(p, a, b); if (b.py == null) return;
+    const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); else if (a.D) { G.finishing.carry(p, a, b); b.lead = p.rig.risen(a.hand); } /* it goes up with his shoulder, and his arm stays as long as it was drawn */ if (b.py == null) return;
     if (a.name === 'layup') { const k = 1 - sm(a.t0, a.t0 + .16, a.t); if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt * 2, k * .8); b.y = mix(b.y, b.py, k * .8); b.z = mix(b.z, b.pz + p.vz * dt * 2, k * .8); } }
     else { const k = 1 - sm(0, a.post ? .26 : .13, a.t); if (k > 0) { b.x = mix(b.x, b.px, k * .85); b.y = mix(b.y, b.py, k * .85); b.z = mix(b.z, b.pz, k * .85); } }
   }
@@ -59,11 +61,17 @@ export class Flight {
   passed(b, dt) {
     const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
     b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
-    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
+    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { if (r.ref) { G.freeThrows.feeder.take(G.freeThrows.cur); G.emit('catch', { x: r.x, z: r.z }); return; } G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
-  // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves. The difference is gone after a moment
-  aside(b) { const q = b.st === 'pass' && b.pass; if (!q || !q.off) return; const k = 1 - sm(0, Math.min(.2, q.T * .7), q.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
+  // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves, and for a layup inAction() above. The difference is gone after a moment
+  aside(b) { this.left(b); if (b.st === 'pass' && b.pass.take) this.met(b, b.pass); }
+  left(b) { const q = b.st === 'pass' ? b.pass : b.st === 'free' ? b.shot : null; if (!q || !q.off) return; const k = b.st === 'pass' ? 1 - sm(0, Math.min(.2, q.T * .7), q.t) : 1 - sm(0, .2, b.t); if (k > 0) b.drawn = [b.x + q.off[0] * k, b.y + q.off[1] * k, b.z + q.off[2] * k]; }
+  // And it is seen to stop in the hands that wait for it, which go by how he stands, and not to fly on past them to where the game has him catch it
+  met(b, { to: p, take: { at } }) {
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw), v = [b.vx - p.vx, 0, b.vz - p.vz], l = Math.hypot(...v); if (l < 1) return; const hands = [p.x + c * at[0] + s * at[2], at[1], p.z - s * at[0] + c * at[2]], d = (b.drawn || [b.x, b.y, b.z]).map((q, i) => q - hands[i]), on = (d[0] * v[0] + d[2] * v[2]) / l, near = sm(-NEAR, -.12, on); if (near <= 0) return;
+    b.drawn = hands.map((h, i) => { const along = v[i] / l * on; return h + (d[i] - along) * (1 - near) + Math.min(0, on) * v[i] / l; });
+  }
   // each defender gets one try at a pass that comes within reach
   intercepted(b, q) {
     const G = this.G; for (const e of G.p) {

@@ -1,4 +1,4 @@
-# Loose Ball
+# Open Court
 
 A 3D five-on-five basketball game that runs in the browser, built with [three.js](https://threejs.org).
 

@@ -3,7 +3,8 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, clearPage, storage, Element } from '../page.js';
 import { game } from '../helpers.js';
-const { Match } = await import('../../src/app/match.js'), { TEAMS } = await import('../../src/game/league.js');
+import { FakeContext } from '../sound/audio.js';
+const { Match } = await import('../../src/app/match.js'), { TEAMS } = await import('../../src/game/league.js'), audio = await import('../../src/audio.js');
 
 function start({ mode = 'play', load = async () => { } } = {}) {
   clearPage(); globalThis.requestAnimationFrame = fn => setTimeout(fn, 0); const G = game({ user: true }), log = [], app = { G, mode, choice: { me: 0, op: 15, home: true, kit: { me: 'auto', op: 'auto' }, line: {} }, teams: G.T, isOpen: true, booked: null, finale: false, onresume: () => log.push('resumed'), openArena: say => { log.push('load'); return load(say); }, input: { clear: () => log.push('stopped'), resume: () => log.push('look again') }, graphics: { hideLower() { } }, director: { snap: false, angles: { show: () => log.push('camera') } }, squad: { dressSoon: i => log.push('dress ' + i), players: [], faces: { ready: () => true } }, shift: { running: false }, office: { remind() { }, fullTime: () => log.push('office'), abandon: () => log.push('abandon'), confirm: (title, text, yes, fn) => { log.push(title); app.yes = fn; } } }; app.fixture = app.choice; app.match = new Match(app); return { app, G, M: app.match, log };
@@ -50,7 +51,7 @@ describe('loading a match-up', () => {
 
 describe('the results', () => {
   test('name the winner, and list each club’s men by points, bench and all', () => {
-    const { app, G, M } = start(), sub = G.bench.pool[0][7]; G.score = [70, 81]; G.p[1].st.pts = 20; Object.assign(G.bench.line(sub), { pts: 25, fgm: 9, fga: 14 }); G.p[6].st.pts = 33; M.results(); assert.equal(app.mode, 'end'); assert.deepEqual(shown(), ['endp']); assert.equal(el('eT').textContent, `${G.T[1].nick} win`); assert.equal(el('eS').textContent, '70 to 81');
+    const { app, G, M } = start(), sub = G.bench.pool[0][7]; G.score = [70, 81]; G.p[1].st.pts = 20; Object.assign(G.bench.line(sub), { pts: 25, fgm: 9, fga: 14 }); G.p[6].st.pts = 33; M.results(); assert.equal(app.mode, 'end'); assert.deepEqual(shown(), ['endp']); assert.equal(el('eT').textContent, `${G.T[1].nick} win`); assert.equal(el('eS').textContent, '81 to 70');
     const [mine, theirs] = el('eB').innerHTML.split('</table>'), names = h => [...h.matchAll(/<\/i>([^<]*)<\/th><td>(\d+)/g)].map(m => [m[1], +m[2]]); assert.deepEqual(names(mine).slice(0, 2), [[sub.name, 25], [G.p[1].name, 20]]); assert.equal(names(mine).length, 6); assert.match(mine, /<td>9\/14<\/td>/); assert.deepEqual(names(theirs)[0], [G.p[6].name, 33]);
   });
   test('of a league game go to the office instead', () => { const { app, M, log } = start(); app.booked = {}; M.results(); assert.deepEqual(log, ['office']); assert.equal(app.mode, 'play'); });
@@ -73,6 +74,9 @@ describe('the choices on the menu', () => {
   test('are there again on the next visit', () => {
     storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['180'], [true, true, true, true, true, false, false, true, true, true, true, true]], 'all but the announcer'); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('an2', true); a.tick('vb', false); a.tick('ft', false); a.tick('fo', false); a.tick('as', false);
     const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['300'], [false, false, false, false, false, true, true, false, false, false, false, false]]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 300); storage.kept.clear();
+  });
+  test('the first click or key there starts the sound, if it is switched on, and nowhere else', () => {
+    storage.kept.clear(); globalThis.AudioContext = FakeContext; const heard = {}, usual = globalThis.addEventListener; try { globalThis.addEventListener = (n, fn) => { heard[n] = fn; }; const { app, tick } = menu(), press = n => heard[n](); audio.sound(false); app.mode = 'office'; press('click'); assert.ok(!audio.isOn()); app.mode = 'menu'; press('keydown'); assert.ok(audio.isOn()); tick('sd', false); assert.ok(!audio.isOn()); press('click'); assert.ok(!audio.isOn(), 'it stays off'); tick('sd', true); assert.ok(audio.isOn()); } finally { globalThis.addEventListener = usual; audio.sound(false); delete globalThis.AudioContext; storage.kept.clear(); }
   });
   test('Play says how the game would be played', () => { storage.kept.clear(); menu(); assert.equal(el('goS').textContent, 'Pro, 3 min'); el('diff').children[2].onclick(); assert.equal(el('goS').textContent, 'All-Star, 3 min'); el('len').children[0].onclick(); assert.equal(el('goS').textContent, 'All-Star, 1 min'); storage.kept.clear(); });
   test('the rest is on a page of its own, which goes back to the button that opened it', () => { menu(); el('opts').onclick(); assert.ok(!el('optp').hidden && el('menu').hidden); assert.equal(document.activeElement, el('opX')); el('opX').onclick(); assert.ok(el('optp').hidden && !el('menu').hidden); assert.equal(document.activeElement, el('opts')); });
