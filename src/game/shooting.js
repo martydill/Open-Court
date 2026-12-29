@@ -19,8 +19,8 @@ export class Shooting {
   odds(p, x, z, con, layup, sure = false) { const G = this.G, d = hyp(x, G.hoop(p.team) - z), three = G.is3(x, z, p.team); let b; if (sure) con *= this.nerve(p, three, layup); if (layup) b = .50 + p.a.fin / 100 * .34 - .42 * con; else if (three) b = (.165 + p.a.three / 100 * .345) * (1 - clamp((d - (sure && p.has.deadeye ? 8 : 7.6)) / 6.5, 0, .92)) * (1 - .52 * con); else b = (.20 + p.a.mid / 100 * .38 + clamp((4 - d) * .035, 0, .1)) * (1 - .46 * con); return clamp(layup || !sure ? b : b * G.heat.hand(p), .02, .97); }
   // a soft shot over somebody from d metres out
   touch(p, d, con) { return clamp((.27 + (p.a.fin * .6 + p.a.mid * .4) / 100 * .36 - .045 * Math.max(0, d - 1.8)) * (1 - .46 * con), .05, .8); }
-  // which hand finishes: usually the one on that side of the basket, otherwise his own
-  handed(p, k) { const G = this.G, q = p.x * G.dir(p.team), r = G.acting.r(); return p.pl.left ? !(q < -.5 ? r < .85 : r < k) : q > .5 ? r < .85 : r < k; }
+  // which hand finishes: usually the one on that side of the basket, otherwise his own. With k = 0 always use the strong hand.
+  handed(p, k) { if (k === 0) return !!p.pl.left; const G = this.G, q = p.x * G.dir(p.team), r = G.acting.r(); return p.pl.left ? !(q < -.5 ? r < .85 : r < k) : q > .5 ? r < .85 : r < k; }
   // his own way of shooting: legs on one clock (ph shifts it), ball and arms on another
   formOf(p, m = MOVES.jumper) { const f = p.pl.form, l = p.pl.left, ph = mix(-.045, .05, f.one); return { clip: l ? m.clip + '~' : m.clip, hand: l ? 0 : 1, f, ph, rel: m.rel, land: m.land + ph, end: m.end + ph, arc: [m.air[0] + ph, m.air[1] + ph] }; }
   // on a fake the arms go up ahead of the legs, which stay on the floor
