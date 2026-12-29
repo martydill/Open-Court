@@ -7,7 +7,7 @@ import { logos } from '../../src/app/logostore.js';
 import { CONF, DIVS, LEAGUE, TEAMS, kits } from '../../src/game/league.js';
 import { LETTERS, clubs as C, seats } from '../../src/game/clubs.js';
 
-const START = plain(), untouched = () => assert.deepEqual(plain(), START), nothing = () => { untouched(); assert.equal(storage.getItem('looseball.clubs'), null); };
+const START = plain(), untouched = () => assert.deepEqual(plain(), START), nothing = () => { untouched(); assert.equal(storage.getItem('opencourt.clubs'), null); };
 const form = (t = 0) => { const S = open(t); S.tap('Edit team'); return S; }, color = (S, name, v) => { const c = all(S.top, 'input').find(e => e.attrs['aria-label'] === name); assert.ok(c, name); c.value = v; c.oninput({ target: c }); };
 afterEach(again);
 

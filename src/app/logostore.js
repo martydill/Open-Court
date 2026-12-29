@@ -5,7 +5,7 @@ import { TEAMS } from '../game/league.js';
 import { digest } from '../math.js';
 import { database } from './database.js';
 import { tr } from '../i18n.js';
-const run = database('looseball-logos', 'logos'), SIDE = 512, SMALL = 200e3, HUGE = 12e6, ASIS = ['image/png', 'image/webp', 'image/jpeg', 'image/gif']; // SIDE: the longest side of a picture we make, in pixels. SMALL: one with a shorter address than this is kept as it came
+const run = database('opencourt-logos', 'logos', 'looseball-logos'), SIDE = 512, SMALL = 200e3, HUGE = 12e6, ASIS = ['image/png', 'image/webp', 'image/jpeg', 'image/gif']; // SIDE: the longest side of a picture we make, in pixels. SMALL: one with a shorter address than this is kept as it came
 let kept = null, busy = Promise.resolve(); // kept: ids in the database, or null when we couldn't look
 const decode = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(tr('That is not a picture this browser can show.'))); i.src = src; });
 const text = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });

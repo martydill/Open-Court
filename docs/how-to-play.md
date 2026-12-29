@@ -1,4 +1,4 @@
-# How to play Loose Ball
+# How to play Open Court
 
 Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
 

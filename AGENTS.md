@@ -1,4 +1,4 @@
-# Working on Loose Ball
+# Working on Open Court
 
 Notes for anyone, person or AI agent, who changes the code. What the game does and how it is played is in [docs/how-to-play.md](docs/how-to-play.md).
 

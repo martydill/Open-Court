@@ -74,9 +74,9 @@ function printed(team, ink) {
   return ctex(canvas(1024, 896, g => {
     g.textAlign = 'center'; g.textBaseline = 'middle'; const say = ([x, y, w, h], t, f, c, k = .94, dy = 0) => { g.fillStyle = c; g.font = f; g.fillText(t, x + w / 2, y + h / 2 + dy, w * k); };
     say(ART.city, team.city.toUpperCase(), `176px ${font}`, ink, .96, 10); say(ART.nick, team.nick.toUpperCase(), `132px ${font}`, ink, .96, 8); logo(g, team, 256, 640, 440);
-    let [x, y, w, h] = ART.plate; g.fillStyle = '#c9ccce'; g.fillRect(x, y, w, h); g.fillStyle = '#15181b'; g.fillRect(x + 5, y + 5, w - 10, h - 10); say(ART.plate, 'LOOSE BALL', `700 66px ${small}`, '#e9ebec', .84, -14); say(ART.plate, 'PORTABLE BACKSTOP  LB-10', `600 24px ${small}`, '#9aa2a7', .84, 34);
+    let [x, y, w, h] = ART.plate; g.fillStyle = '#c9ccce'; g.fillRect(x, y, w, h); g.fillStyle = '#15181b'; g.fillRect(x + 5, y + 5, w - 10, h - 10); say(ART.plate, 'OPEN COURT', `700 66px ${small}`, '#e9ebec', .84, -14); say(ART.plate, 'PORTABLE BACKSTOP  OC-10', `600 24px ${small}`, '#9aa2a7', .84, 34);
     [x, y, w, h] = ART.warn; g.fillStyle = '#f2b90f'; g.fillRect(x, y, w, h); g.fillStyle = '#111'; g.fillRect(x + 8, y + 8, w - 16, 48); say([x, y, w, 64], 'WARNING', `700 40px ${small}`, '#f2b90f'); g.beginPath(); g.moveTo(x + 52, y + 76); g.lineTo(x + 88, y + 136); g.lineTo(x + 16, y + 136); g.fill(); say([x + 16, y + 84, 72, 52], '!', `700 44px ${small}`, '#f2b90f'); g.fillStyle = '#222'; for (let i = 0; i < 4; i++) g.fillRect(x + 100, y + 80 + i * 16, 76 - i % 2 * 18, 6); for (let i = 0; i < 2; i++) g.fillRect(x + 16, y + 150 + i * 14, 160 - i * 50, 6);
-    say(ART.glass, 'LOOSE BALL', `700 58px ${small}`, '#f4f4f1', .94, 4); say(ART.weight, '100 KG', `700 84px ${small}`, '#aab0b4', .9, 6);
+    say(ART.glass, 'OPEN COURT', `700 58px ${small}`, '#f4f4f1', .94, 4); say(ART.weight, '100 KG', `700 84px ${small}`, '#aab0b4', .9, 6);
   }));
 }
 // a printed panel facing the court, then turned: ry about the upright, rz in its own plane
