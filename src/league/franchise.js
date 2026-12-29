@@ -182,8 +182,8 @@ export class Franchise {
   fresh() { const { s } = this; s.map = TEAMS.map(t => [t.conf, t.div]); this.align(); for (const t of s.teams) { Object.assign(t, record(), { hope: this.hope(t.id) }); } s.games = schedule(s.season, this.dice, this.cup.draw().map(g => g.clubs), this.clubs); this.preseason.open(); s.weekend = null; s.form = null; s.playoffs = null; s.awards = null; s.stars = null; s.review = null; s.offers = []; this.reindex(); this.ranks = null; this.market.modes = null; this.draft.open(); s.goal = this.owner.goal(); this.rotation.memo.clear(); this.training.fresh(); }
   makePicks(y) { const { s } = this; if (s.picks.some(k => k.y === y)) return; for (const t of s.teams) for (const r of [1, 2]) s.picks.push({ id: s.nextId++, y, r, from: t.id, own: t.id }); }
   spareMan() { const { dice } = this, age = 21 + dice.int(12), ovr = clamp(66 + dice.norm() * 3, 58, 73); return this.people.create(dice.int(5), age, ovr, age < 25 ? ovr + dice.next() * 8 : ovr, { exp: Math.max(0, age - 21 - dice.int(2)) }); }
-  // the user is let go, or walks away, and takes over another club
-  takeOver(t) { const { s } = this; this.locker.start(s.user); s.user = t; s.fired = false; s.trust = 55; s.offers = []; s.bids = {}; s.goal = this.owner.goal(); this.news('mine', phrase('You take charge of the {city} {team}.', { city: this.clubs[t].city, team: this.clubs[t].nick }), [t]); }
+  // the user is let go, or walks away, and takes over another club. The one he leaves goes back to its coach's rotation
+  takeOver(t) { const { s } = this; this.locker.start(s.user); this.mine.plan = null; this.rotation.dirty(s.user); s.user = t; s.fired = false; s.trust = 55; s.offers = []; s.bids = {}; s.goal = this.owner.goal(); this.news('mine', phrase('You take charge of the {city} {team}.', { city: this.clubs[t].city, team: this.clubs[t].nick }), [t]); }
   // --------------------------------------------------------------- a new league
   // career: { man, start, club }, when the user is to be one of the players; see Career.begin
   static create({ user = 0, seed = Math.floor(Math.random() * 2 ** 31), name = '', settings = {}, career = null } = {}) {
