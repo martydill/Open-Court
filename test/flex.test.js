@@ -3,19 +3,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unpack } from '../src/animation/anim.js';
 import { FULL } from '../src/animation/effort.js';
-import { ARMS, finer } from '../src/characters/finer.js';
+import { ARMS, FINE, finest } from '../src/characters/finer.js';
 import { Flesh, MIDDLE } from '../src/characters/flesh.js';
 import { motionJson } from './helpers.js';
 
 const g = motionJson(), { H, geo: { meta: M } } = g, u = n => unpack(g.geo.data[n], g.geo.shape[n]), dq = n => Float32Array.from(u(n), v => M[n][0] + v / 65535 * M[n][1]), S = []; M.groups.reduce((o, n) => { S.push([o, o + n]); return o + n; }, 0);
-const was = { pos: dq('pos'), nor: u('nor'), uv: dq('uv'), si: u('si'), sw: u('sw'), more: [u('ao')] }, ix = u('idx'), n0 = was.pos.length / 3, now = finer(was, ix, ...S[1], ARMS(was.pos)), n1 = now.pos.length / 3, at = (P, v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const was = { pos: dq('pos'), nor: u('nor'), uv: dq('uv'), si: u('si'), sw: u('sw'), more: [u('ao')] }, ix = u('idx'), n0 = was.pos.length / 3, now = finest(was, ix, ...S[1], ARMS, FINE, 1), n1 = now.pos.length / 3, at = (P, v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const spot = (P, v) => at(P, v).map(x => Math.round(x * 2e4)).join();
 // edges, by place, that only one triangle of the skin has
 const open = (P, ix, from, to) => { const m = new Map(); for (let i = from; i < to; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const k = [spot(P, ix[i + a]), spot(P, ix[i + b])].sort().join('|'); m.set(k, (m.get(k) || 0) + 1); } return [...m.values()].filter(k => k === 1).length; };
 
 test('the arms get more points, and nothing else changes', () => {
-  assert.ok(n1 > n0 + 300 && n1 < n0 + 3000, `${n1 - n0} more`); assert.ok(n1 < 65536); assert.deepEqual(now.pos.slice(0, n0 * 3), was.pos); assert.equal(now.ix.length, ix.length + now.added); assert.deepEqual(now.ix.slice(0, S[1][0]), ix.slice(0, S[1][0])); assert.deepEqual(now.ix.slice(S[1][1] + now.added), ix.slice(S[1][1]));
+  assert.ok(n1 > n0 + 4000 && n1 < n0 + 8000, `${n1 - n0} more`); assert.ok(n1 < 65536); const his = ARMS(was.pos); for (let v = 0; v < n0; v++) { const off = Math.hypot(...at(now.pos, v).map((x, k) => x - was.pos[v * 3 + k])); assert.ok(off < (his(v) ? .015 : 1e-9), `${v} moved ${off}`); } assert.equal(now.ix.length, ix.length + now.added); assert.deepEqual(now.ix.slice(0, S[1][0]), ix.slice(0, S[1][0])); assert.deepEqual(now.ix.slice(S[1][1] + now.added), ix.slice(S[1][1]));
   for (let v = n0; v < n1; v++) { assert.equal(now.sw[v * 4] + now.sw[v * 4 + 1] + now.sw[v * 4 + 2] + now.sw[v * 4 + 3], 255); assert.ok(at(now.pos, v).every(Number.isFinite)); } assert.equal(now.more[0].length, n1);
+});
+test('no triangle on the arms is big enough to be seen, and light and bones change evenly from one point to the next', () => {
+  const his = ARMS(now.pos); let long = 0, turn = 0, jump = 0; for (let i = S[1][0]; i < S[1][1] + now.added; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]].map(e => e.map(k => now.ix[i + k]))) { if (!his(a) || !his(b)) continue; const l = Math.hypot(...at(now.pos, a).map((x, k) => x - now.pos[b * 3 + k])); long = Math.max(long, l); turn = Math.max(turn, Math.acos(Math.min(1, dot(at(now.nor, a), at(now.nor, b)) / 127 ** 2))); const w = new Map(); for (let k = 0; k < 4; k++) { w.set(now.si[a * 4 + k], (w.get(now.si[a * 4 + k]) || 0) + now.sw[a * 4 + k]); w.set(now.si[b * 4 + k], (w.get(now.si[b * 4 + k]) || 0) - now.sw[b * 4 + k]); } jump = Math.max(jump, ...[...w.values()].map(Math.abs)); }
+  assert.ok(long < .030, `an edge of ${long} m`); assert.ok(turn < .7, `light turns by ${turn}`); assert.ok(jump < 100, `bones jump by ${jump}`);
 });
 test('no gap opens where the finer part begins', () => {
   const inside = (P, ix, from, to) => { const seen = new Map(); for (let i = from; i < to; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const k = [spot(P, ix[i + a]), spot(P, ix[i + b])].sort().join('|'); seen.set(k, (seen.get(k) || 0) + 1); } return seen; }, m = inside(now.pos, now.ix, S[1][0], S[1][1] + now.added), old = inside(was.pos, ix, ...S[1]);

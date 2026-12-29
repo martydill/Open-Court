@@ -21,9 +21,10 @@ export const tensed = {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // the part of v square to the unit vector k, made a unit long
 const square = (v, k) => { const d = dot(v, k), r = v.map((x, i) => x - k[i] * d), l = Math.hypot(...r); return r.map(x => x / l); };
-// surface normals of the whole mesh; points in the same place share one
+// surface normals of the whole mesh; points in the same place share one. Each triangle counts by its angle at the point and not by its size, or skin made of uneven triangles looks scratched where light runs along it
 function normals(P, ix, weld) {
-  const N = new Float32Array(P.length); for (let i = 0; i < ix.length; i += 3) { const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3, x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2], X = y * w - z * v, Y = z * u - x * w, Z = x * v - y * u; for (let q = 0; q < 3; q++) { const o = weld[ix[i + q]] * 3; N[o] += X; N[o + 1] += Y; N[o + 2] += Z; } }
+  const N = new Float32Array(P.length), e = new Float64Array(9), l = new Float64Array(3); for (let i = 0; i < ix.length; i += 3) { for (let q = 0; q < 3; q++) { const a = ix[i + q] * 3, b = ix[i + (q + 1) % 3] * 3; for (let k = 0; k < 3; k++) e[q * 3 + k] = P[b + k] - P[a + k]; l[q] = Math.sqrt(e[q * 3] ** 2 + e[q * 3 + 1] ** 2 + e[q * 3 + 2] ** 2); }
+    const X = e[2] * e[7] - e[1] * e[8], Y = e[0] * e[8] - e[2] * e[6], Z = e[1] * e[6] - e[0] * e[7], m = Math.sqrt(X * X + Y * Y + Z * Z); if (m < 1e-14) continue; for (let q = 0; q < 3; q++) { const r = (q + 2) % 3, c = -(e[q * 3] * e[r * 3] + e[q * 3 + 1] * e[r * 3 + 1] + e[q * 3 + 2] * e[r * 3 + 2]) / (l[q] * l[r]), w = Math.acos(clamp(c, -1, 1)) / m, o = weld[ix[i + q]] * 3; N[o] += X * w; N[o + 1] += Y * w; N[o + 2] += Z * w; } }
   for (let i = 0; i < weld.length; i++) { const o = i * 3, w = weld[i] * 3; if (w === o) { const l = 1 / Math.max(1e-12, Math.hypot(N[o], N[o + 1], N[o + 2])); for (let k = 0; k < 3; k++) N[o + k] *= l; } else for (let k = 0; k < 3; k++) N[o + k] = N[w + k]; } return N;
 }
 // pos, si, sw, ix: the mesh and its skinning; groups: [from, to] of the triangles for head, skin and the rest; bones: names; H: where each bone is at rest
