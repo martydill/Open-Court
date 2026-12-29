@@ -6,6 +6,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "node scripts/build.js",
+    "site": "node scripts/site.js",
     "motion": "node scripts/import-motion.js",
     "strings": "node scripts/strings.js",
     "test": "node --test \"test/**/*.test.js\"",
