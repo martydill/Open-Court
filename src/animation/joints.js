@@ -45,10 +45,13 @@ export function shouldered(x, y, z, u, f, g, aim, l1, l2, last, most, loose) {
   return moved || held ? { u: U, f: F, r, q: r - at, held } : null;
 }
 // The hand a wrist can really make. fore: along the forearm, zero: where the palm looks with the forearm untwisted, f and n: the fingers and palm that
-// are asked for. Returns the nearest he can do as [fingers, palm].
-export function wristed(fore, zero, f, n, g) {
+// are asked for. last: how this left him a frame ago, if it is not to turn or bend further than most since. Without that, a palm asked to look the way no forearm turns would flip from one end of its range to the other.
+// Returns the nearest he can do as [fingers, palm, how that is turned and bent].
+export function wristed(fore, zero, f, n, g, last = null, most = 0) {
   let k = cross(fore, f), s = len(k), a = Math.atan2(s, dot(fore, f)); k = s > 1e-6 ? unit(k) : unit(cross(fore, zero)); const flat = turned(n, k, -a), z0 = square(zero, fore), z1 = cross(fore, z0);
   let t = Math.atan2(dot(flat, z1), dot(flat, z0)) * g - FOREARM.mid; t = Math.atan2(Math.sin(t), Math.cos(t)); const m = Math.abs(t), T = FOREARM.twist; if (m > T) t = Math.sign(t) * T * (1 - sm(140 * R, 180 * R, m)); // half a turn out, either way round is as good: ease over from one to the other
-  t = (t + FOREARM.mid) * g; const palm = turned(z0, fore, t), side = cross(fore, palm), dir = cross(k, fore), fl = a * dot(dir, palm), dv = a * dot(dir, side), o = len2(fl / WRIST.flex, dv / WRIST.side), q = o > 1 ? 1 / o : 1, b = len2(fl, dv) * q; if (b < 1e-6) return [fore, palm];
-  const ax = unit(cross(fore, [0, 1, 2].map(i => palm[i] * fl + side[i] * dv))); return [turned(fore, ax, b), turned(palm, ax, b)];
+  if (last) t = last[0] + clamp(t - last[0], -most, most); const at = t;
+  t = (t + FOREARM.mid) * g; const palm = turned(z0, fore, t), side = cross(fore, palm), dir = cross(k, fore), fl0 = a * dot(dir, palm), dv0 = a * dot(dir, side), o = len2(fl0 / WRIST.flex, dv0 / WRIST.side), q = o > 1 ? 1 / o : 1; let fl = fl0 * q, dv = dv0 * q;
+  if (last) { const x = fl - last[1], y = dv - last[2], l = len2(x, y); if (l > most) { fl = last[1] + x * most / l; dv = last[2] + y * most / l; } } const b = len2(fl, dv), now = [at, fl, dv]; if (b < 1e-6) return [fore, palm, now];
+  const ax = unit(cross(fore, [0, 1, 2].map(i => palm[i] * fl + side[i] * dv))); return [turned(fore, ax, b), turned(palm, ax, b), now];
 }
