@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 test('the built page needs no other local files', t => {
-  const out = mkdtempSync(join(tmpdir(), 'loose-ball-'));
+  const out = mkdtempSync(join(tmpdir(), 'open-court-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
   execFileSync(process.execPath, [join(import.meta.dirname, '../scripts/build.js'), out]);
   const page = readFileSync(join(out, 'index.html'), 'utf8');

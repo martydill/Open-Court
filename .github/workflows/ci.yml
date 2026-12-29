@@ -33,7 +33,7 @@ jobs:
       - if: matrix.part == 1
         uses: actions/upload-artifact@v7
         with:
-          name: loose-ball
+          name: open-court
           path: dist/
           if-no-files-found: error
           retention-days: 7

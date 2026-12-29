@@ -58,5 +58,5 @@ describe('out', () => {
   });
   test('or only the team on the screen', async () => { const S = open(9), t = TEAMS[9]; S.tap('Export'); all(S.top, '.line')[1].click(); const out = await file(0); assert.equal(out.teams.length, 1); assert.equal(out.teams[0].nickname, t.nick); assert.equal(out.teams[0].players.length, 10); assert.ok(!('freeAgents' in out)); assert.equal(downloads[0].name, `${t.city} ${t.nick}`.toLowerCase().replace(/[^a-z]+/g, '-') + '.json'); });
   test('the free agents’ list can’t be sent alone', () => { const S = open(-1); S.tap('Export'); assert.equal(all(S.top, '.line').length, 1); });
-  test('he can save his league first when a file would replace it', async () => { const S = await bring([league([{ city: 'Port', nickname: 'Testers' }])]); S.tap('Export the league first'); assert.equal(downloads[0].name, 'loose-ball-league-before.json'); assert.equal((await file(0)).teams[0].nickname, TEAMS[0].nick); assert.equal(S.title, 'Import', 'and then go on'); });
+  test('he can save his league first when a file would replace it', async () => { const S = await bring([league([{ city: 'Port', nickname: 'Testers' }])]); S.tap('Export the league first'); assert.equal(downloads[0].name, 'open-court-league-before.json'); assert.equal((await file(0)).teams[0].nickname, TEAMS[0].nick); assert.equal(S.title, 'Import', 'and then go on'); });
 });
