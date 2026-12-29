@@ -40,7 +40,7 @@ export const ENDS = ['guide', 'wide', 'high', 'snap'];
    [time, where his wrist is from that shoulder: metres to the shooting side, up and forward, then which way his fingers point: degrees round from straight ahead, 90 for up and more for back over his head] */
 const ARM = [[.28, -.04, .08, .32, 100], [.36, -.06, .22, .29, 125], [.44, -.07, .32, .21, 143], [.54, -.07, .35, .175, 148], [.59, -.065, .44, .175, 128], [.636, -.055, .585, .215, 88], [.68, -.05, .605, .215, 25], [.73, -.05, .605, .215, -12], [.95, -.05, .60, .22, -16], [1.3, -.05, .58, .24, -20]];
 // The same as { k, at, h, n }: how much of it there is, over the captured arm, where his wrist is, along his fingers and out of his palm
-export function armOf(t) { const [x, y, z, d] = [1, 2, 3, 4].map(i => curve(ARM, t, i)), a = d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { k: sm(.26, .42, t), at: [x, y, z], h: [0, s, c], n: [0, -c, s] }; }
+export function armOf(t) { const [x, y, z, d] = [1, 2, 3, 4].map(i => curve(ARM, t, i)), a = d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { k: sm(.38, .505, t), at: [x, y, z], h: [0, s, c], n: [0, -c, s] }; }
 // how this shot is drawn, if it is one of those above
 export const jumperOf = a => a.name === 'shot' && !a.ft && JUMPERS[a.kind] || null;
 export const endOf = a => (jumperOf(a) || a.f).end || a.f.end || 'guide';
