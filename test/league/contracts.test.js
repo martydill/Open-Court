@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { minimum, maximum, ROSTER } from '../../src/league/rules.js';
 import { until } from '../../src/league/contracts.js';
-import { league, sum } from './helpers.js';
+import { league, playoffs, season, started, sum } from './helpers.js';
 
 describe('a new league', () => {
   const L = league(3), C = L.contracts;
@@ -23,6 +23,16 @@ describe('signing', () => {
   });
   test('a waived man still costs what he was promised, spread thinner when stretched', () => {
     const L = league(3), C = L.contracts, t = L.s.user, l = L.roster(t).filter(p => !p.con.opt); l[0].con.y = C.spread(20000, 3, .05); L.market.claim = () => null; const [a] = l, owed = sum(C.sure(a, L.s.season), x => x), now = C.salary(a), before = C.payroll(t), r = C.waive(a, true); assert.equal(a.tid, -1); assert.equal(a.con, null); assert.ok(Math.abs(r.owed - owed) < 20); assert.ok(C.payroll(t) < before); assert.ok(C.dead(t) < now); assert.ok(L.mine.dead[0].y.length > 3);
+  });
+  test('a man waived between the draft and July is owed the seasons to come', () => {
+    for (const stretch of [false, true]) {
+      const L = playoffs(season(started(7))), C = L.contracts, { s } = L; L.toDraft(); L.draft.run(true); L.toOptions(); assert.equal(s.phase, 'opts'); L.market.claim = () => null; const p = L.roster(s.user).find(p => C.left(p) === 3 && !p.con.opt) || L.roster(s.user).find(p => C.left(p) > 1 && !p.con.opt), rest = C.sure(p, s.season + 1), owed = sum(rest, x => x);
+      const r = C.waive(p, stretch); assert.ok(owed > 0 && Math.abs(r.owed - owed) < 20, `${r.owed} of ${owed}`); L.toFreeAgency(); const now = C.dead(s.user); assert.ok(stretch ? now > 0 && now < rest[0] : now >= rest[0], `${now}`);
+    }
+    const L = playoffs(season(started(7))); L.toDraft(); L.draft.run(true); L.toOptions(); const p = L.roster(L.s.user).find(p => L.contracts.left(p) === 1); assert.equal(L.contracts.waive(p).owed, 0, 'his last season is over');
+  });
+  test('a qualifying offer is forgotten when he signs for longer instead', () => {
+    const L = playoffs(season(started(7))), { s } = L; L.toDraft(); L.draft.run(true); const p = L.people.all.find(p => p.tid >= 0 && p.tid !== s.user && p.con && L.contracts.left(p) === 1 && !p.con.opt && p.exp > 4 && !p.con.rookie); p.tender = true; L.toOptions(); assert.ok(!p.tender); L.toFreeAgency(); assert.ok(!p.rfa);
   });
   test('a rookie’s team options are not owed when he is waived', () => { const L = league(3), C = L.contracts, p = L.people.all.find(q => q.tid >= 0 && q.con.opt === 'team' && q.con.optAt > L.s.season - q.con.from); assert.ok(C.sure(p, L.s.season).length < p.con.y.length - (L.s.season - p.con.from) + 1); assert.equal(C.sure(p, L.s.season).length, p.con.optAt - (L.s.season - p.con.from)); });
 });

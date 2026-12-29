@@ -145,6 +145,7 @@ export class Franchise {
   // options and offers to keep restricted free agents
   toOptions() {
     const { s } = this; if (s.phase !== 'draft' || !this.draft.done) return; this.staff.search(.5); this.draft.close(); this.pass('opts'); s.todo = []; const y = s.season + 1; for (const p of this.people.all) {
+      if (p.tender) p.tender = false; // last year's qualifying offer, if he signed for longer instead
       const c = p.con; if (!c || p.tid < 0 || c.from > s.season || this.career.is(p)) continue; const i = y - c.from, mine = p.tid === this.boss; if (c.opt === 'player' && i === c.optAt) { const out = this.market.price(p) > c.y[i] * 1.06 && this.dice.chance(.9); if (out) c.y.length = i; c.opt = null; if (mine || p.ovr > 82) this.news(mine ? 'mine' : 'sign', out ? phrase('{name} turns down his option and will be a free agent.', { name: `${p.first} ${p.name}` }) : phrase('{name} takes up his player option.', { name: `${p.first} ${p.name}` }), [p.tid], [p.id], p.ovr); }
       else if (c.opt === 'team' && i >= c.optAt && i < c.y.length) { const keep = this.market.price(p) + (this.people.age(p) < 24 ? (p.pot - p.ovr) * s.cap * .006 : 0) >= c.y[i] * .92; if (mine) s.todo.push({ id: p.id, kind: 'option', pay: c.y[i], take: keep }); else this.option(p, keep); }
       if (until(c) === s.season && !(c.opt === 'team') && (c.rookie || p.exp <= 3) && p.exp >= 1) { const pay = this.qualifying(p), keep = this.market.price(p) >= pay * .9; if (mine) s.todo.push({ id: p.id, kind: 'qualify', pay, take: keep }); else p.tender = keep; }
