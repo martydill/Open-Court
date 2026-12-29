@@ -527,15 +527,19 @@ export function patchSurface(m, kind, u) {
         { vec3 k=diffuseColor.rgb; float l=dot(k,vec3(.33)); vec2 e=(fract(vMapUv)-vec2(.2632,.0684))/.0172; float r=length(e),w=fwidth(r)+.02;
          if(uFine>.5){ // the iris lies behind the bulge of the cornea, so it shifts as he is seen from the side
           vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec2 ex=dFdx(e),ey=dFdy(e); float d=ex.x*ey.y-ex.y*ey.x; d=abs(d)<1e-9?1e-9:d; gTu=(px*ey.y-py*ex.y)/d; gTv=(py*ex.x-px*ey.x)/d; gTu/=max(1e-6,length(gTu)); gTv/=max(1e-6,length(gTv)); e/=uEye.x; gE=e; vec3 V=normalize(vViewPosition); e+=vec2(dot(V,gTu),dot(V,gTv))*-.16*smoothstep(1.1,.5,r); r=length(e); }
-         float t=atan(e.y,e.x),fib=vn(vec2(t*14.,r*2.5))*.6+vn(vec2(t*31.,r*4.))*.4; vec3 white,iris;
+         // Sample around a continuous circle so there is no seam at the angular wrap.
+         vec2 radial=e/max(r,.001);
+         float resolved=1.-smoothstep(.04,.26,w);
+         float fib=mix(.5,vn(radial*13.+r*2.5),resolved); vec3 white,iris;
          if(uFine>.5){
-          float far=smoothstep(1.1,2.6,abs(e.x)),vein=pow(1.-abs(vn(e*vec2(3.,7.)+vn(e*5.)*1.2)*2.-1.),9.)*far; white=vec3(.65,.64,.62)*mix(.84,1.,smoothstep(.95,1.30,r))*(.95+.08*vn(e*2.3+uEye.w)); white=mix(white,vec3(.52,.23,.19),clamp(vein*(.22+.55*uEye.z)+far*(.16+.20*uEye.z),0.,.8)); // the blood shows most towards the corners
-          fib=mix(fib,vn(vec2(t*22.,r*1.4+3.+uEye.w)),.5); // Both pupils respond to the same illumination, independently of the camera.
+          float far=smoothstep(1.1,2.6,abs(e.x)),vein=pow(1.-abs(vn(e*vec2(3.,7.)+vn(e*5.)*1.2)*2.-1.),9.)*far; white=vec3(.61,.595,.57)*mix(.84,1.,smoothstep(.95,1.30,r))*(.95+.08*vn(e*2.3+uEye.w)); white=mix(white,vec3(.52,.23,.19),clamp(vein*(.22+.55*uEye.z)+far*(.16+.20*uEye.z),0.,.8)); // the blood shows most towards the corners
+          fib=mix(fib,vn3(vec3(radial*28.,r*2.2+uEye.w)),.55*resolved);
+          w=.65*fwidth(r)+.008; // Both pupils respond to the same illumination, independently of the camera.
           float lightLevel=0.;
           #if NUM_DIR_LIGHTS > 0
           for(int i=0;i<NUM_DIR_LIGHTS;i++) lightLevel+=dot(directionalLights[i].color,vec3(.2126,.7152,.0722));
           #endif
-          float pu=clamp(uEye.y+.085-.15*smoothstep(4.,21.,lightLevel),.25,.52),crypt=smoothstep(.62,.80,vn(vec2(t*4.5+uEye.w,r*5.)))*smoothstep(pu+.06,pu+.20,r),frill=pu+.17+.05*(vn(vec2(t*7.,uEye.w))-.5); vec3 tint=mix(uRing,uIris,smoothstep(frill-.07,frill+.12,r)); /* another colour round the pupil, up to a ragged ring */
+          float pu=clamp(uEye.y+.085-.15*smoothstep(4.,21.,lightLevel),.25,.52),crypt=smoothstep(.62,.80,vn3(vec3(radial*4.5+uEye.w,r*5.)))*smoothstep(pu+.06,pu+.20,r),frill=pu+.17+.05*(vn(radial*7.+uEye.w)-.5); vec3 tint=mix(uRing,uIris,smoothstep(frill-.07,frill+.12,r)); /* another colour round the pupil, up to a ragged ring */
           // The brow shades the upper iris. Light entering the cornea
           // brightens the fibres on the opposite side, below the pupil.
           float falloff=mix(1.30,.66,smoothstep(-.85,.72,e.y));
@@ -552,7 +556,7 @@ export function patchSurface(m, kind, u) {
          if(uFine>.5){
           vec2 edge=vec2(.035,.025)+spread;
           vec2 lamp=1.-smoothstep(vec2(.19,.13)-edge,vec2(.19,.13)+edge,lq);
-          c1=step(.0,dot(r,l1))*lamp.x*lamp.y/(1.+16.*spread*spread);
+          c1=step(.0,dot(r,l1))*lamp.x*lamp.y*(.62+.52*exp(-42.*dot(lq,lq)))/(1.+16.*spread*spread);
           c2*=.65/(1.+35.*spread*spread);
          }
          float detail=uFine*smoothstep(0.,.12,uFace);
