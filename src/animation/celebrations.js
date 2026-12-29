@@ -24,7 +24,7 @@ const again = (from, every, times, path) => Array.from({ length: times }, (_, k)
 const swing = (t, from, to, hz) => Math.sin((t - from) * hz * TAU) * sm(from, from + .18, t) * (1 - sm(to - .22, to, t)); // to and fro, so many times a second, from one time to another
 const hold = (...v) => [[0, ...v]];
 const FIST = { at: 'arm', shape: 'fist', pole: [.75, -.35, -.55], path: hold(.13, -.50, .13, -.10, -.80, .58, -.96, .10, -.10) }; // a clenched fist at his side
-const FLEXED = [.215, .215, .080, -.86, .50, -.05, -.42, -.90, -.10], WIDE = [.52, .05, .15, .93, .25, .25, -.25, .93, -.05], DOWN = [.27, -.47, .14, .50, -.80, .35, -.75, -.35, .30], LOWER = [.25, -.60, -.75]; // both arms out to the side on the way up, and past his hips on the way in and out, with the elbows low until the hands are up, or he looks like a scarecrow
+const FLEXED = [.215, .215, .080, -.86, .50, -.05, -.42, -.90, -.10], WIDE = [.52, .05, .15, .60, .55, .55, -.65, .74, -.05], DOWN = [.27, -.47, .14, .30, -.80, .50, -.60, .25, .75], LOWER = [.25, -.60, -.75]; // both arms out to the side on the way up, and past his hips on the way in and out, with the elbows low until the hands are up, or he looks like a scarecrow. The palm looks ahead on the way, or his forearm winds up the wrong way round and flicks over
 const LOW = [.16, -.44, .20, -.05, -.55, .83, -.80, -.30, -.25];
 
 export const CELEBRATIONS = {

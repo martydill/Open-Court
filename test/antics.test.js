@@ -5,7 +5,7 @@ import { CELEBRATIONS, IN, NAMES, ON_RIM, OUT, along, choose, handOf, taste, tru
 import { CT } from '../src/game/court.js';
 import { TEAMS } from '../src/game/league.js';
 import { HANGS } from '../src/animation/dunks.js';
-import { STEP, Take, catalogue } from '../src/debug/takes.js';
+import { STEP, Take, catalogue, record } from '../src/debug/takes.js';
 import { MEN } from './solid.js';
 import { DT, HALF, empty, game, lib, put } from './helpers.js';
 
@@ -55,6 +55,14 @@ describe('in motion', () => {
   // an arm that swings as he runs is jerked about more than that without any celebration
   test('no hand moves faster than one does in a gesture, and none jerks', () => { for (const it of list.filter(i => i.id.startsWith('cheer-'))) { const T = new Take(lib(), MEN.guard, it); let was = null, v0 = null, top = 0, jerk = 0; while (!T.ended) { T.step(); if (T.t < .1) continue; const o = at(T.p, 'Pelvis'), now = [0, 1].map(i => at(T.p, hand(i)).map((v, j) => v - o[j])), v = was && now.map((q, i) => q.map((x, j) => (x - was[i][j]) / STEP)); if (v) for (const i of [0, 1]) { top = Math.max(top, Math.hypot(...v[i])); if (v0 && T.p.cel) jerk = Math.max(jerk, far(v[i], v0[i]) / STEP); } was = now; v0 = v; } assert.ok(top < 9, `${it.id}: ${top.toFixed(1)} m/s`); if (it.id !== 'cheer-run') assert.ok(jerk < 160, `${it.id}: ${jerk.toFixed(0)} m/s²`); } });
   test('his feet stay put while he stands', () => { for (const k of NAMES) { const T = new Take(lib(), MEN.guard, get('cheer-' + k)); let on = null, slid = 0; while (!T.ended) { T.step(); const q = T.p.cel; if (!q || q.t < 1 || q.t > q.len - .5) { on = null; continue; } const now = ['L Foot', 'R Foot'].map(n => at(T.p, n)); if (on) slid = Math.max(slid, ...now.map((f, i) => Math.hypot(f[0] - on[i][0], f[2] - on[i][2]))); else on = now; } assert.ok(slid < .06, `${k}: ${(slid * 100).toFixed(1)} cm`); } });
+});
+
+describe('forearms', () => {
+  // how far the palm is turned about the forearm, in degrees, from where it is with the arm untwisted
+  const roll = (rig, i) => { const A = rig.L.arm[i], G = rig.G, by = (b, v) => [0, 1, 2].map(k => G[b * 9 + k * 3] * v[0] + G[b * 9 + k * 3 + 1] * v[1] + G[b * 9 + k * 3 + 2] * v[2]), dot = (a, b) => a.reduce((n, v, k) => n + v * b[k], 0), f = by(A.F, A.f), flat = v => v.map((q, k) => q - f[k] * dot(v, f)), a = flat(by(A.F, A.h)), b = flat(by(A.Ha, A.h)), x = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; return Math.atan2(dot(x, f), dot(a, b)) * 180 / Math.PI; };
+  test('none winds up one way and then flicks over to the other', () => {
+    for (const item of list.filter(i => i.id.startsWith('cheer-'))) for (const mirror of [false, true]) { const t = new Take(lib(), MEN.guard, item, mirror); let was = null; record(t, () => { const now = [0, 1].map(i => roll(t.p.rig, i)); if (was && t.t > 0) now.forEach((v, i) => { const d = Math.abs(v - was[i]), turn = Math.min(d, 360 - d); assert.ok(turn < 32, `${item.id}${mirror ? ', mirrored' : ''}: the ${i ? 'right' : 'left'} forearm turns ${turn.toFixed(0)} degrees in a frame at ${t.t.toFixed(2)} s`); }); was = now; }); }
+  });
 });
 
 describe('in a game', () => {
