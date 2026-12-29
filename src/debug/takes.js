@@ -65,7 +65,7 @@ const SHOTS = [
   shot('hook', 'Hook shot', 3, S => { S.drib(); S.G.post.start(S.p); S.want.z = .4; contested(S); S.after(.9, () => shoots(S, 'hook')); S.lands(.8); }, { lead: .8 }),
   shot('stepback-shot', 'Stepback jump shot', 6, S => { S.drib(); S.run([0, 1], 2.4, [0, CT.HZ - 8]); S.after(.4, () => { S.G.moves.stepback(S.p); S.halt(); }); S.after(.4 + MOVES.stepback.d, () => shoots(S)); S.lands(.8); }, { lead: .8 }),
   shot('pump', 'Pump fake', 5.6, S => { S.after(.4, () => { shoots(S); S.G.fakes.start(S.p); }); S.lands(.7); }),
-  shot('free', 'Free throw', 4.5, S => { const { G, p } = S; S.after(.5, () => { G.freeThrows.cur = { p, n: 1, i: 0, t: 0, gone: 0 }; G.phase = 'ft'; G.rnd = () => .01; G.freeThrows.shoot(p); }); S.lands(1.5); })
+  shot('free', 'Free throw', 4.5, S => { const { G, p } = S; G.freeThrows.cur = { p, n: 1, i: 0, t: 0, gone: 0 }; G.phase = 'ft'; S.after(.5, () => { G.rnd = () => .01; G.freeThrows.shoot(p); }); S.lands(1.5); })
 ];
 // --------------------------------------------------------------- what is a player's own in a jump shot
 const form = (id, name, f) => ({ ...shot(id, name, 5.6, S => { S.after(.4, () => shoots(S, 'jumper', f)); S.lands(.8); }), group: 'Shooting form' });
