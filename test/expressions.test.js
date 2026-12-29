@@ -27,3 +27,12 @@ test("a man's own mouth takes his teeth along without bending them, and opens no
   for (const t of TEAMS) for (const p of t.roster.slice(0, 2)) { const was = (heads[p.look.head] || new Float32Array(f.n * 3)).slice(), d = level(rest(mould(was.slice(), at, P, bones(p), h => heads[h]), at, P, E, f.names, bearing(p)), was, bite); assert.ok(open(d) < 1e-3, `${p.name} ${(open(d) * 1000).toFixed(2)} mm`);
     for (const l of bite) { const by = l.filter(([, k]) => k === 1).map(([i]) => [0, 1, 2].map(q => d[i * 3 + q] - was[i * 3 + q])); for (const m of by) for (let q = 0; q < 3; q++) assert.ok(Math.abs(m[q] - by[0][q]) < 1e-6 && Math.abs(m[q]) < .013, `${p.name} ${m}`); } }
 });
+
+test('a grin lifts and rounds the cheeks and the inner brows respond to mood', () => {
+  const cheek = pick((x, y, z) => Math.abs(x - 43) < 8 && Math.abs(y - 1839) < 7 && z > 105);
+  const lift = mean(S.smile, cheek, 1);
+  assert.ok(lift > 4 && lift < 10, `cheek lift ${lift} mm`);
+  assert.ok(mean(S.smile, cheek, 2) > mean(OLD.smile, cheek, 2) + 1);
+  assert.ok(mean(S.sad, inBrow, 1) > mean(OLD.sad, inBrow, 1) + .5);
+  assert.ok(mean(S.focus, inBrow, 0, true) < mean(OLD.focus, inBrow, 0, true) - .5);
+});

@@ -58,3 +58,31 @@ test('effort and concentration narrow the eyes without preventing a full blink',
     assert.equal(rig.eye[2], 1);
   }
 });
+
+test('gaze follows small movements between fixations and converges more up close', () => {
+  const rig = { L: { C: { Head: 0 } }, G: [1,0,0,0,1,0,0,0,1], P: [0,1.8,0], eye: [] };
+  const p = { pl: men[0], rig, vx: 0, vz: 0, s: 1, en: 1 };
+  const face = new Face(p), G = { phase: 'live', ball: {}, o: { len: 180 } };
+  const target = [0, 1.9, 1], tick = () => face.update(G, 1 / 60);
+  face.target = () => target;
+  face.fix = face.bl = face.idle = face.sigh = 10;
+  for (let i = 0; i < 30; i++) {
+    const last = rig.eye[0] || 0;
+    target[0] += .003;
+    tick();
+    assert.ok(rig.eye[0] > last && rig.eye[0] < target[0]);
+  }
+  assert.ok(rig.eye[3] > .029 && rig.eye[3] < .034);
+  target[2] = 8;
+  for (let i = 0; i < 30; i++) tick();
+  assert.ok(rig.eye[3] < .005);
+  p.act = { name: 'shot', t: .25, rel: .4 };
+  face.bl = 0;
+  tick();
+  assert.equal(face.bt, -1);
+  p.act.t = .42;
+  for (let i = 0; i < 4; i++) tick();
+  assert.equal(rig.eye[2], 1);
+  for (let i = 0; i < 9; i++) tick();
+  assert.ok(rig.eye[2] < .5);
+});

@@ -17,6 +17,13 @@ export function soften(E, names, at, P) {
     const o = i * 3, v = at[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2], mouth = sm(1.850, 1.835, y), lids = sm(1.888, 1.880, y), below = sm(EYE + .001, EYE - .004, y), front = sm(.085, .110, z), u = (Math.abs(x) - MOUTH.x) / .013, w = (y - MOUTH.y) / .014, corner = Math.exp(-u * u - w * w) * front, middle = Math.exp(-((x / .017) ** 2) - ((y - MOUTH.y) / .013) ** 2) * front;
     // a smile goes out as much as up, and narrows the eyes from below
     const lid = focus[o + 1] * below; smile[o] *= 1 + .40 * mouth; smile[o + 1] = smile[o + 1] * (1 - .44 * mouth * sm(.006, .020, Math.abs(x))) + lid * .38;
+    // The cheek rises and rounds under the outer eye, tapering off before the lid seam.
+    const cheek = Math.exp(-(((Math.abs(x) - .043) / .022) ** 2) - ((y - 1.839) / .016) ** 2) * front * sm(1.862, 1.850, y);
+    smile[o + 1] += .0032 * cheek;
+    smile[o + 2] += .0018 * cheek;
+    const inner = Math.exp(-(((Math.abs(x) - .016) / .014) ** 2) - ((y - 1.896) / .012) ** 2) * front * sm(1.881, 1.890, y);
+    focus[o] -= .0014 * Math.sign(x) * inner * sm(0, .009, Math.abs(x));
+    sad[o + 1] += .002 * inner;
     // teeth on edge, but the corners don't hang
     effort[o] *= 1 - .15 * mouth; effort[o + 1] = effort[o + 1] * (1 - .30 * mouth) + .0026 * corner;
     for (let q = 0; q < 3; q++) sad[o + q] *= 1 - .55 * mouth; // disappointed, not in tears
