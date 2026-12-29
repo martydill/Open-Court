@@ -2,6 +2,7 @@
 // pre (camp and preseason) -> reg (the season) -> post (playoffs) -> end (the season in review) -> draft -> opts (options) -> fa (free agency) -> pre again.
 // The rules of each area live in the parts it is made of: L.contracts, L.market, L.trades and so on.
 import { TEAMS, STYLE } from '../game/league.js';
+import { USUAL, gameOf } from '../game/lengths.js';
 import { BODIES, remake } from '../game/physique.js';
 import { clamp } from '../math.js';
 import { Dice } from './dice.js';
@@ -43,6 +44,7 @@ export class Franchise {
   constructor(state) {
     if (state.bodies !== BODIES) { for (const p of Object.values(state.players)) p.look.b = remake(p); state.bodies = BODIES; } // saved with bodies of an older kind
     state.extra ||= []; state.settings.stopEvent ??= true; // saved before there was a cup
+    if (state.settings.len === 180) state.settings.len = gameOf(1); else if (state.settings.len === 300) state.settings.len = gameOf(USUAL); // saved when the choice was the length of the whole game: 3 minutes, or 5 unless the user had changed it
     state.map ||= TEAMS.map(t => [Math.floor(t.id / 15), Math.floor(t.id / 5) % 3]); // or before the user could move clubs to other divisions
     this.s = state; this.align(); this.dice = new Dice(state); this.flags = []; this.ranks = null; // flags: things the user should hear about before more days go by
     this.people = new People(this); this.contracts = new Contracts(this); this.market = new Market(this); this.trades = new Trades(this); this.picks = new Picks(this); this.medical = new Medical(this); this.rotation = new Rotation(this); this.books = new Books(this); this.stats = new Stats(this); this.charts = new Charts(this); this.records = new Records(this); this.playoffs = new Playoffs(this); this.preseason = new Preseason(this); this.cup = new Cup(this); this.weekend = new Weekend(this); this.form = new Form(this); this.draft = new Draft(this); this.owner = new Owner(this); this.staff = new Staff(this); this.locker = new Locker(this); this.training = new Training(this); this.career = new Career(this); this.people.redress(); this.reindex(); if (!state.staff && state.teams[0].men.length) this.staff.found(); // saved before clubs had staff
@@ -188,7 +190,7 @@ export class Franchise {
   // --------------------------------------------------------------- a new league
   // career: { man, start, club }, when the user is to be one of the players; see Career.begin
   static create({ user = 0, seed = Math.floor(Math.random() * 2 ** 31), name = '', settings = {}, career = null } = {}) {
-    const s = { v: VERSION, bodies: BODIES, name, rng: seed | 0, nextId: 1, season: FIRST, phase: 'pre', day: -CAMP, user, cap: CAP, players: {}, teams: TEAMS.map(t => ({ id: t.id, men: [], plan: null, style: t.coach.style, dead: (t.owed || []).map(o => ({ id: null, name: o.name, from: FIRST, y: o.y.slice() })), used: {}, usedSpace: false, hard: null, hype: 50, books: { gate: 0 }, ...record() })), picks: [], map: TEAMS.map(t => [t.conf, t.div]), games: [], extra: [], news: [], offers: [], bids: {}, todo: [], history: [], legends: [], records: empty(FIRST), playoffs: null, awards: null, stars: null, report: null, draft: null, trust: 60, goal: null, level0: 0, settings: { len: 300, diff: 'Pro', fat: true, auto: true, stopInjury: true, stopOffer: true, stopEvent: true, ...settings } }, L = new Franchise(s); L.founding(); if (career) L.career.begin(career.man, career.start, career.club); return L;
+    const s = { v: VERSION, bodies: BODIES, name, rng: seed | 0, nextId: 1, season: FIRST, phase: 'pre', day: -CAMP, user, cap: CAP, players: {}, teams: TEAMS.map(t => ({ id: t.id, men: [], plan: null, style: t.coach.style, dead: (t.owed || []).map(o => ({ id: null, name: o.name, from: FIRST, y: o.y.slice() })), used: {}, usedSpace: false, hard: null, hype: 50, books: { gate: 0 }, ...record() })), picks: [], map: TEAMS.map(t => [t.conf, t.div]), games: [], extra: [], news: [], offers: [], bids: {}, todo: [], history: [], legends: [], records: empty(FIRST), playoffs: null, awards: null, stars: null, report: null, draft: null, trust: 60, goal: null, level0: 0, settings: { len: gameOf(USUAL), diff: 'Pro', fat: true, auto: true, stopInjury: true, stopOffer: true, stopEvent: true, ...settings } }, L = new Franchise(s); L.founding(); if (career) L.career.begin(career.man, career.start, career.club); return L;
   }
   founding() {
     const { s, dice, people } = this; for (const t of TEAMS) {

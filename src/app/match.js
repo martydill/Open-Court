@@ -14,6 +14,7 @@ import { CourtPanel } from './courtpanel.js';
 import { placeOf } from '../venue/practice/places.js';
 import { SoundPanel } from './soundpanel.js';
 import { foulLimit } from '../game/fouls.js';
+import { quarterOf } from '../game/lengths.js';
 import { clubWords, small, tr } from '../i18n.js';
 const PANELS = ['menu', 'pausep', 'endp', 'teams', 'team', 'subp', 'coachp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'pracp', 'ctlp', 'bindp', 'soundp', 'optp', 'office', 'edit', 'viewer'], NO_HUD = ['menu', 'optp', 'endp', 'teams', 'team', 'subp', 'matchp', 'playp', 'shotp', 'boxp', 'logp', 'pracp', 'ctlp', 'bindp', 'soundp', 'office', 'edit', 'viewer'], buttons = id => [...$(id).children], press = (id, on) => buttons(id).forEach((b, i) => b.setAttribute('aria-pressed', on(b, i)));
 export class Match {
@@ -76,7 +77,7 @@ export class Match {
     if (app.booked) office.confirm(tr('Leave this game?'), tr('What has happened so far won’t count. It stays on your schedule, to be played from the start.'), tr('Leave'), () => office.abandon()); else office.confirm(tr('Quit this game?'), tr('You will lose the game so far.'), tr('Quit'), () => this.menu());
   }
   // under Play: how the game would be played
-  summary() { $('goS').textContent = tr('{difficulty}, {n} min', { difficulty: tr(this.opts.diff), n: this.opts.len / 60 }); }
+  summary() { $('goS').textContent = tr('{difficulty}, {n}-minute quarters', { difficulty: tr(this.opts.diff), n: quarterOf(this.opts.len) }); }
   // --------------------------------------------------------------- every button outside the game itself
   listen() {
     const { app } = this, { angles } = app.director, both = (...l) => { const fn = l.pop(); for (const a of l) $(a).onchange = e => { for (const b of l) $(b).checked = e.target.checked; fn(e.target.checked); }; }, choose = (id, k, value) => buttons(id).forEach(b => { b.onclick = () => { keep(k, value(b)); press(id, c => c === b); this.summary(); }; press(id, c => value(c) === this.opts[k]); }), keep = (k, v) => { this.opts[k] = v; store('options', this.opts); };
