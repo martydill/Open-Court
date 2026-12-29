@@ -13,7 +13,8 @@ export const IN = .42, OUT = .56; // seconds to raise his hands into one, and to
      path: [seconds, out to that side, up, forward, then the way the fingers point and the way the palm looks, each as out, up and forward], a smooth way through all of them
      more(t): added to the first six of those, for what goes to and fro
      tip: the place is for something this far along his fingers and not for his wrist; ring: it is for the ring of his thumb and finger
-     pole: where the elbow points [out, up, forward]; shape: what his fingers do: point, three, fist or open; late: how long it waits for the other hand
+     pole: where the elbow points [out, up, forward]; low: the same while the hand is still below his shoulder, if it is raised; shape: what his fingers do: point, three, fist or open; late: how long it waits for the other hand
+     tight: how hard he tenses that arm to show it off, from 0 to 1: see `tensed` in characters/flesh.js
    body: [seconds, chest turned to the side of the leading hand, leaning forward, leaning to that side, hips lowered in metres, bent from the hips, shoulders raised from 0 to 1], in radians. sway(t): added to those
    head(t): [forward, over to the side of the leading hand, turned to it], in radians
    feet: metres between his ankles, and how far the foot on the leading side is ahead, if he is standing
@@ -23,7 +24,7 @@ const again = (from, every, times, path) => Array.from({ length: times }, (_, k)
 const swing = (t, from, to, hz) => Math.sin((t - from) * hz * TAU) * sm(from, from + .18, t) * (1 - sm(to - .22, to, t)); // to and fro, so many times a second, from one time to another
 const hold = (...v) => [[0, ...v]];
 const FIST = { at: 'arm', shape: 'fist', pole: [.75, -.35, -.55], path: hold(.13, -.50, .13, -.10, -.80, .58, -.96, .10, -.10) }; // a clenched fist at his side
-const FLEXED = [.150, .262, .085, -.62, .77, .02, -.76, -.62, -.18], WIDE = [.40, -.10, .14, .62, -.10, .70, -.20, .90, .30];
+const FLEXED = [.215, .215, .080, -.86, .50, -.05, -.42, -.90, -.10], WIDE = [.52, .05, .15, .93, .25, .25, -.25, .93, -.05], DOWN = [.27, -.47, .14, .50, -.80, .35, -.75, -.35, .30], LOWER = [.25, -.60, -.75]; // both arms out to the side on the way up, and past his hips on the way in and out, with the elbows low until the hands are up, or he looks like a scarecrow
 const LOW = [.16, -.44, .20, -.05, -.55, .83, -.80, -.30, -.25];
 
 export const CELEBRATIONS = {
@@ -42,18 +43,18 @@ export const CELEBRATIONS = {
   // ------------------------------------------------------------- strength: for a block or a dunk
   flex: {
     name: 'Flex both arms', len: 2.6, on: { block: 3, dunk: 3 }, face: 'roar', shout: [.45, 1.5], look: 'ahead', feet: [.46, 0],
-    both: { at: 'arm', shape: 'fist', pole: [1, -.12, .22], path: [[0, .30, -.40, .16, .30, -.60, .74, -.80, .10, -.30], [.20, ...WIDE], [.52, ...FLEXED], [2.6, ...FLEXED]], more: t => { const k = Math.max(0, swing(t, .95, 2.15, 1.1)); return [-.018 * k, -.012 * k, 0, 0, 0, 0]; } },
+    both: { at: 'arm', shape: 'fist', tight: 1, low: LOWER, pole: [1, -.45, .12], path: [[0, ...DOWN], [.30, ...WIDE], [.70, ...FLEXED], [2.10, ...FLEXED], [2.38, ...WIDE], [2.6, ...DOWN]], more: t => { const k = Math.max(0, swing(t, .95, 2.15, 1.1)); return [-.018 * k, -.012 * k, 0, 0, 0, 0]; } },
     body: [[0, 0, .10, 0, .04, .03, .05], [.50, 0, -.07, 0, .01, 0, .20], [1.1, 0, -.05, 0, .03, 0, .28], [2.6, 0, -.05, 0, .01, 0, .20]], sway: t => [.10 * swing(t, .8, 2.2, .75), 0, 0, 0, 0, 0], head: t => [-.04, 0, .16 * swing(t, .8, 2.2, .75)]
   },
   arm: {
     name: 'Flex one arm and point at it', len: 2.6, on: { block: 1.5, dunk: 2 }, face: 'grin', look: 'arm', feet: [.38, .05],
-    lead: { at: 'arm', shape: 'fist', pole: [1, -.10, .35], path: [[0, .30, -.40, .16, .30, -.60, .74, -.80, .10, -.30], [.22, ...WIDE], [.56, ...FLEXED], [2.6, ...FLEXED]], more: t => { const k = Math.max(0, swing(t, .9, 2.2, 1.4)); return [-.020 * k, -.014 * k, 0, 0, 0, 0]; } },
+    lead: { at: 'arm', shape: 'fist', tight: 1, low: LOWER, pole: [1, -.45, .20], path: [[0, ...DOWN], [.30, ...WIDE], [.70, ...FLEXED], [2.10, ...FLEXED], [2.38, ...WIDE], [2.6, ...DOWN]], more: t => { const k = Math.max(0, swing(t, .9, 2.2, 1.4)); return [-.020 * k, -.014 * k, 0, 0, 0, 0]; } },
     off: { at: 'arm', shape: 'point', late: .12, pole: [.70, -.70, .10], path: hold(-.165, -.085, .325, -.96, .22, -.16, .02, -.52, -.85), more: t => [-.018 * Math.max(0, swing(t, .7, 2.1, 1.9)), 0, 0, 0, 0, 0] },
     body: hold(-.10, -.03, -.03, .01, 0, .12), head: t => [.04 * sm(.2, .5, t), 0, 0]
   },
   muscle: {
     name: 'Fists together, every muscle tight', len: 2.4, on: { block: 2, dunk: 3, two: 2 }, face: 'roar', shout: [.40, 1.75], look: 'ahead', feet: [.52, .04],
-    both: { at: 'arm', shape: 'fist', pole: [1, .10, .05], path: [[0, .34, -.28, .24, .40, -.10, .90, -.75, -.60, .20], [.17, .36, -.10, .24, .20, .50, .84, -.90, -.10, .20], [.42, -.085, -.375, .300, -.78, -.42, .46, -.30, -.42, -.85], [2.4, -.085, -.365, .305, -.78, -.42, .46, -.30, -.42, -.85]], more: t => { const k = swing(t, .5, 1.8, 6.5); return [.004 * k, .005 * k, 0, 0, 0, 0]; } },
+    both: { at: 'arm', shape: 'fist', tight: 1, pole: [1, .10, .05], path: [[0, .34, -.28, .24, .40, -.10, .90, -.75, -.60, .20], [.17, .36, -.10, .24, .20, .50, .84, -.90, -.10, .20], [.42, -.085, -.375, .300, -.78, -.42, .46, -.30, -.42, -.85], [2.4, -.085, -.365, .305, -.78, -.42, .46, -.30, -.42, -.85]], more: t => { const k = swing(t, .5, 1.8, 6.5); return [.004 * k, .005 * k, 0, 0, 0, 0]; } },
     body: [[0, 0, -.05, 0, 0, 0, .10], [.17, 0, -.09, 0, 0, 0, .20], [.46, 0, .24, 0, .07, .08, .50], [1.7, 0, .20, 0, .06, .07, .45], [2.4, 0, .10, 0, .02, .03, .10]], head: t => [-.16 * sm(.3, .6, t), 0, .05 * swing(t, .6, 1.8, 2.6)]
   },
   roar: {

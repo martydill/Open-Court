@@ -118,6 +118,11 @@ describe('scoring', () => {
     for (const [ago, n] of [[2, 1], [6, 0]]) { const G = drop(); G.t = 50; G.passing.last = { from: G.p[1], to: G.p[0], t: 50 - ago }; score(G); assert.equal(G.p[1].st.ast, n); assert.equal(events(G, 'score')[0].assist, n ? 1 : null); }
     const G = drop(); G.t = 5; G.passing.last = { from: G.p[1], to: G.p[2], t: 4 }; score(G); assert.equal(G.p[1].st.ast, 0);
   });
+  test('a pass from before a miss or a steal is no assist any more', () => {
+    const G = empty(), [p, q] = G.p, e = G.p[5], b = G.ball, pass = () => { G.passing.last = { from: q, to: p, t: G.t }; }; G.poss = 0;
+    pass(); b.shot = { by: p, line: p.st, team: 0, pts: 2 }; G.flight.pickUp(b, p); assert.equal(p.st.reb, 1); assert.equal(G.passing.last, null); // his own miss
+    pass(); G.give(p, 'drib'); assert.ok(G.passing.last, 'he has only begun to dribble'); G.give(e); G.give(p); assert.equal(G.passing.last, null);
+  });
   test('in the wrong basket it is two for the other side and nobody scored it', () => { const G = score(drop({ pts: 3 }, -1)); assert.deepEqual(G.score, [0, 2]); assert.equal(G.p[0].st.pts, 0); assert.equal(events(G, 'score')[0].by, null); });
   test('a loose ball that drops in counts two', () => assert.deepEqual(score(drop(null)).score, [2, 0]));
   test('the call describes the shot', () => { const say = s => score(drop(s)).msg.txt; assert.equal(say({}), 'Calder scores'); assert.equal(say({ pts: 3 }), 'Calder for three'); assert.equal(say({ pts: 3, kind: 'stepback' }), 'Stepback three, Calder'); assert.equal(say({ kind: 'stepback' }), 'Stepback by Calder'); assert.equal(say({ kind: 'euro' }), 'Euro step by Calder'); assert.equal(say({ kind: 'float' }), 'Floater by Calder'); assert.equal(say({ dunk: true, style: 'windmill' }), 'Windmill by Calder'); });
