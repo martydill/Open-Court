@@ -2,7 +2,7 @@
 import { ROUND } from './characters/fit.js';
 import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
-import { EFFORT } from './animation/effort.js';
+import { EFFORT, FULL, TIGHT } from './animation/effort.js';
 import { SHEET } from './art/ink.js';
 export const NOISE = `
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
@@ -70,6 +70,20 @@ const WEAR = `
  float band(float x,vec2 r,float e){ return smoothstep(r.x-e,r.x+e,x)*(1.-smoothstep(r.y-e,r.y+e,x)); }
  float armT(vec3 p){ return dot(vec3(abs(p.x),p.yz)-vec3(.2335,1.598,-.027),vec3(.694,-.704,.153)); }
  float headT(vec3 p){ return p.y-.126*(p.z-.02); }`;
+// The furrows between the muscles of an arm he tenses for show, which the mesh is too coarse for: metres in, or out for a vein. The bones and the middle of the arm are those of MIDDLE and `tensed` in characters/flesh.js, where the rest of the shape is.
+// a: how far along the bone, th: where round it, 0 on the side the elbow bends to and 1.57 on the outside. x is the height and y how much of it is in shade
+const TENSE = `
+ varying float vTight;
+ float hump(float x,float w){ x/=w; return exp(-x*x); }
+ vec2 cutAt(vec3 p){
+  p.x=abs(p.x); const vec3 A=vec3(.2335,1.598,-.027),D=vec3(.720,-.694,.022),B=vec3(.468,1.372,-.020),E=vec3(.633,-.680,.369),O=vec3(.684,.715,.144); vec2 q=vec2(0.);
+  { vec3 r=p-A; float a=dot(r,D)/.326,along=smoothstep(.26,.46,a)*smoothstep(1.02,.80,a); if(along>0.||a>.1&&a<.6){ float m=clamp((a-.3)/.7,0.,1.),th=atan(dot(r,O)+.039-.022*m,dot(r,vec3(-.115,-.089,.989))-.009),b=3.14159-abs(th);
+   float in1=hump(th+1.42-.35*(a-.5),.17)*along,out1=hump(th-1.38+.25*(a-.5),.17)*along,cap=hump(a-.36+.085*abs(th-.75),.030)*smoothstep(-.7,-.1,th)*smoothstep(2.3,1.7,th),split=hump(th-.02,.07)*smoothstep(.34,.46,a)*smoothstep(.70,.58,a),back=hump(b,.12)*smoothstep(.30,.42,a)*smoothstep(.78,.62,a);
+   float vein=hump(th-.46-.10*sin(a*13.),.030)*smoothstep(.40,.50,a)*smoothstep(.95,.85,a);
+   q+=vec2(-.0050*in1-.0050*out1-.0042*cap-.0009*split-.0022*back+.0009*vein,.9*in1+.9*out1+.6*cap+.15*split+.35*back); } }
+  { vec3 r=p-B; float a=dot(r,E)/.309,along=smoothstep(.04,.16,a)*smoothstep(.62,.34,a); if(along>0.){ float th=atan(dot(r,O)+.017-.016*a,dot(r,vec3(-.362,.162,.918))-.008+.012*clamp(a*2.,0.,1.));
+   float f1=hump(th-.12+.5*a,.15)*along,f2=hump(th-1.75,.15)*along; q+=vec2(-.0026*f1-.0026*f2,.45*f1+.45*f2); } }
+  return q; }`;
 // The face at full resolution, laid over the middle of the head's picture. CLOSE: its corner and size there; scripts/close-ups.py cuts out the same box.
 export const CLOSE = `
  uniform float uClose; uniform sampler2D tNear,tRelief; const vec4 CLOSE=vec4(432.,928.,1216.,1024.)/2048.; vec2 gQ; float gK=0.;
@@ -294,10 +308,10 @@ export function patchSurface(m, kind, u) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed+=exP;`);
     // muscles at work, on the skin and on the socks over it: how hard each one does is kept behind the face's weights, see animation/effort.js
-    if (kind === 'skin' && !head || kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPump,aPumpN;').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      float pump=0.; { int bw=textureSize(boneTexture,0).x,j=${CL0 - 4 + (EFFORT >> 2)},i=${EFFORT % 4}+(position.y>1.05?0:2)+(position.x>0.?0:1); j+=i/4; pump=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; objectNormal=normalize(objectNormal+aPumpN*pump); }`)
+    if (kind === 'skin' && !head || kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPump,aPumpN,aFlex,aFlexN;' + (kind === 'skin' ? ' varying float vTight;' : '')).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      float pump=0.,flex=0.; { int bw=textureSize(boneTexture,0).x,j=${CL0 - 4 + (EFFORT >> 2)},i=${EFFORT % 4}+(position.y>1.05?0:2)+(position.x>0.?0:1); j+=i/4; pump=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; flex=max(0.,pump-${FULL.toFixed(3)})*${(1 / (TIGHT - FULL)).toFixed(4)}; pump=min(pump,${FULL.toFixed(3)}); objectNormal=normalize(objectNormal+aPumpN*pump+aFlexN*flex); ${kind === 'skin' ? 'vTight=position.y>1.05?flex:0.;' : ''} }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      transformed+=aPump*pump;`);
+      transformed+=aPump*pump+aFlex*flex;`);
     if (kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { transformed-=normal*mix(.007,.0025,smoothstep(1.52,1.57,position.y))*aUn; int sd=position.x>0.?0:1; if(position.y>1.05) transformed+=normal*.0022*band(armT(position),uArm[sd],.004); else transformed+=normal*.0025*band(position.y,uLeg[sd],.004); }`)
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth. Hardly at all on the shoulders, where the straps lie close: the far strap would show through
@@ -321,7 +335,7 @@ export function patchSurface(m, kind, u) {
     let f = s.fragmentShader;
     f = f.replace('#include <common>', `#include <common>
       ${kind === 'skin' ? '#define FACES_LAMP(d) (max(dot(geometryNormal,d),dot(gSoft,d))>-mix(.24,.32,gThin))' : ''}
-      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform float uGive; uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gEar=0.,gCave=.5,gLip=0.,gSeam=0.; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen;' + CLOSE + INKED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${head ? BARBER + 'float gCut=0.,gBare=0.,gFw=0.;' : kind === 'skin' ? TATTOO : ''}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
+      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform float uGive; uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gEar=0.,gCave=.5,gLip=0.,gSeam=0.; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen;' + CLOSE + INKED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${head ? BARBER + 'float gCut=0.,gBare=0.,gFw=0.;' : kind === 'skin' ? TATTOO + TENSE : ''}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
     if (kind === 'cloth') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + HIGH_TOP);
     if (kind === 'skin') {
@@ -360,7 +374,7 @@ export function patchSurface(m, kind, u) {
         ${head ? `if(uBand>.5){ float t=headT(vRest),a=fwidth(t)*.8+1e-5; gW=band(t,vec2(1.922,1.952),a); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.45*band(t,vec2(1.916,1.958),.004)),uBandC,gW); }` : `{ float k=inkOn(vRest); if(k>0.) diffuseColor.rgb*=mix(vec3(1.),vec3(.055,.068,.082),pow(k,.72)*uTat*(.93+.14*vn3(vRest*210.))); } /* ink lies under the skin, so it is stained rather than painted, and turns a little blue */ { int sd=vRest.x>0.?0:1; bool up=vRest.y>1.05; float t=up?armT(vRest):vRest.y,a=fwidth(t)*.8+1e-5; vec2 r=up?uArm[sd]:uLeg[sd]; vec3 c=up?uArmC[sd]:uLegC[sd]; gW=band(t,r,a); float hem=gW-band(t,r+vec2(.010,-.010),a); float kn=.90+.10*sin(t*3400.)*(1.-smoothstep(.0002,.0008,a)); diffuseColor.rgb=mix(diffuseColor.rgb,c*kn*(1.-.35*hem),gW); }`}
         if(uFine>.5&&hairy<1.){ float g=dot(diffuseColor.rgb,vec3(.3,.5,.2)),n=1.-smoothstep(.0004,.0014,length(fwidth(vRest))); vec3 c=mix(vec3(g),diffuseColor.rgb,.76)*vec3(1.,.985,1.03); c*=1.+(vn3(vRest*46.)-.5)*.07*vec3(.5,1.1,1.)+(n>0.?n*((vn3(vRest*1300.)-.5)*.10+(vn3(vRest*420.)-.5)*.07):0.); diffuseColor.rgb=mix(c,diffuseColor.rgb,max(hairy,gW)); } // less orange, and never quite even
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42),uClay);`)
-        .replace('#include <normal_fragment_maps>', `${head ? 'vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.; vec2 fine=texture2D(tRelief,gQ).xy*2.-1.; mapN=mix(mapN,vec3(fine,sqrt(saturate(1.-dot(fine,fine)))),gK); mapN.xy*=normalScale*(1.+.25*gK)*(1.-nape(vRest)*smoothstep(1.750,1.725,vRest.y)); /* the picture is stretched so unevenly at the sides and back of the neck that bumps would show its triangles */ mapN.xy*=1.-.85*gBare; normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,nape(vRest)*smoothstep(.60,.95,vJoin))); // and the body does the same, so the two meet'}
+        .replace('#include <normal_fragment_maps>', `${head ? 'vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.; vec2 fine=texture2D(tRelief,gQ).xy*2.-1.; mapN=mix(mapN,vec3(fine,sqrt(saturate(1.-dot(fine,fine)))),gK); mapN.xy*=normalScale*(1.+.25*gK)*(1.-nape(vRest)*smoothstep(1.750,1.725,vRest.y)); /* the picture is stretched so unevenly at the sides and back of the neck that bumps would show its triangles */ mapN.xy*=1.-.85*gBare; normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>\nnormal=normalize(mix(normal,nonPerturbedNormal,nape(vRest)*smoothstep(.60,.95,vJoin))); // and the body does the same, so the two meet\nif(vTight>.01){ vec2 q=cutAt(vRest); float k=vTight*(1.-.6*gW),dx=dFdx(q.x),dy=dFdy(q.x); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); normal=normalize(normal-(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9)*k); diffuseColor.rgb*=pow(vec3(1.-.42*saturate(q.y)*k),vec3(.85,1.05,1.1)); }'}
         normal=normalize(mix(normal,nonPerturbedNormal,gW*.6)); gSoft=nonPerturbedNormal; ${head ? 'gEar=smoothstep(.073,.080,abs(vRest.x))*smoothstep(1.825,1.835,vRest.y)*(1.-smoothstep(1.905,1.915,vRest.y))*(1.-hairy); gThin=max(gEar,smoothstep(.022,.008,abs(vRest.x))*smoothstep(.118,.134,vRest.z)*smoothstep(1.815,1.835,vRest.y)*(1.-smoothstep(1.865,1.885,vRest.y))); // the ears and the nose let the most light through' : ''}
 
         if(uFine>.5){ float nr=(1.-smoothstep(.00012,.00045,length(fwidth(vRest))))*(1.-gW)*(1.-hairy); if(nr>.01){ vec3 q=vRest*1500.,e=vec3(.35,0.,0.); float h=grain(q); vec3 bg=(vec3(grain(q+e.xyy),grain(q+e.yxy),grain(q+e.yyx))-h)/e.x; float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest)); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); normal=normalize(normal-g*.09*nr); } } // the finest lines of the skin, smaller than the pictures can hold

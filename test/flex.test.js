@@ -1,0 +1,31 @@
+// An arm tensed for show, on the real player mesh: where it swells, and that the finer mesh it needs has no gaps.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { unpack } from '../src/animation/anim.js';
+import { FULL } from '../src/animation/effort.js';
+import { ARMS, finer } from '../src/characters/finer.js';
+import { Flesh, MIDDLE } from '../src/characters/flesh.js';
+import { motionJson } from './helpers.js';
+
+const g = motionJson(), { H, geo: { meta: M } } = g, u = n => unpack(g.geo.data[n], g.geo.shape[n]), dq = n => Float32Array.from(u(n), v => M[n][0] + v / 65535 * M[n][1]), S = []; M.groups.reduce((o, n) => { S.push([o, o + n]); return o + n; }, 0);
+const was = { pos: dq('pos'), nor: u('nor'), uv: dq('uv'), si: u('si'), sw: u('sw'), more: [u('ao')] }, ix = u('idx'), n0 = was.pos.length / 3, now = finer(was, ix, ...S[1], ARMS(was.pos)), n1 = now.pos.length / 3, at = (P, v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const spot = (P, v) => at(P, v).map(x => Math.round(x * 2e4)).join();
+// edges, by place, that only one triangle of the skin has
+const open = (P, ix, from, to) => { const m = new Map(); for (let i = from; i < to; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const k = [spot(P, ix[i + a]), spot(P, ix[i + b])].sort().join('|'); m.set(k, (m.get(k) || 0) + 1); } return [...m.values()].filter(k => k === 1).length; };
+
+test('the arms get more points, and nothing else changes', () => {
+  assert.ok(n1 > n0 + 300 && n1 < n0 + 3000, `${n1 - n0} more`); assert.ok(n1 < 65536); assert.deepEqual(now.pos.slice(0, n0 * 3), was.pos); assert.equal(now.ix.length, ix.length + now.added); assert.deepEqual(now.ix.slice(0, S[1][0]), ix.slice(0, S[1][0])); assert.deepEqual(now.ix.slice(S[1][1] + now.added), ix.slice(S[1][1]));
+  for (let v = n0; v < n1; v++) { assert.equal(now.sw[v * 4] + now.sw[v * 4 + 1] + now.sw[v * 4 + 2] + now.sw[v * 4 + 3], 255); assert.ok(at(now.pos, v).every(Number.isFinite)); } assert.equal(now.more[0].length, n1);
+});
+test('no gap opens where the finer part begins', () => {
+  const inside = (P, ix, from, to) => { const seen = new Map(); for (let i = from; i < to; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const k = [spot(P, ix[i + a]), spot(P, ix[i + b])].sort().join('|'); seen.set(k, (seen.get(k) || 0) + 1); } return seen; }, m = inside(now.pos, now.ix, S[1][0], S[1][1] + now.added), old = inside(was.pos, ix, ...S[1]);
+  const wide = at => { const [x, y] = at.split(',').map(v => v / 2e4); return Math.abs(x) > .27 && y > 1.05 && y < 1.55; }; let gaps = 0; for (const [k, c] of m) if (c === 1 && !(old.get(k) === 1) && k.split('|').every(wide)) gaps++; assert.equal(gaps, 0); assert.ok(open(now.pos, now.ix, S[1][0], S[1][1] + now.added) < open(was.pos, ix, ...S[1]) * 2 + 1);
+});
+test('the biceps stands out most, half way along, between a dip and the elbow; the triceps and the shoulder swell too', () => {
+  const groups = S.map(([a, b], i) => [a + (i > 1 ? now.added : 0), b + (i ? now.added : 0)]), F = new Flesh(now.pos, now.si, now.sw, now.ix, groups, g.bones, H), skin = [...new Set(now.ix.subarray(...groups[1]))];
+  for (const s of ['L', 'R']) {
+    const sg = s === 'L' ? 1 : -1, A = H[`${s} UpperArm`], E = H[`${s} Forearm`].map((v, i) => v - A[i]), l = Math.hypot(...E), d = E.map(v => v / l), h = H[`${s} Hand`].map((v, i) => v - H[`${s} Forearm`][i]), k = dot(h, d), f0 = h.map((v, i) => v - d[i] * k), f = f0.map(v => v / Math.hypot(...f0)), o0 = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], o = o0[0] * sg + o0[1] < 0 ? o0.map(v => -v) : o0;
+    const most = (from, to, side, w) => { let m = -1; for (const v of skin) { const p = at(now.pos, v); if (p[0] * sg < .2) continue; const r = p.map((x, i) => x - A[i]), t = dot(r, d) / l; if (t < from || t > to) continue; const [e, q] = MIDDLE.upper(t), a = Math.atan2(dot(r, o) - q, dot(r, f) - e); if (Math.hypot(dot(r, o) - q, dot(r, f) - e) > .11 || Math.abs(Math.atan2(Math.sin(a - side), Math.cos(a - side))) > w) continue; const m1 = at(F.flex.d, v).map((x, i) => x + FULL * F.pump.d[v * 3 + i]), out = f.map((x, i) => x * Math.cos(a) + o[i] * Math.sin(a)); m = Math.max(m, dot(m1, out)); } return m; };
+    const peak = most(.4, .52, .1, .5), dip = most(.22, .28, .2, .5), low = most(.76, .84, .1, .5), back = most(.4, .6, Math.PI, .5); assert.ok(peak > .032 && peak < .050, `${s} biceps ${peak}`); assert.ok(dip < peak * .45, `${s} dip ${dip}`); assert.ok(low < peak * .3, `${s} elbow ${low}`); assert.ok(back > .007 && back < peak / 2, `${s} triceps ${back}`); assert.ok(most(0, .12, .7, .6) > dip, `${s} shoulder`);
+  }
+});
