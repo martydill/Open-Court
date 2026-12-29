@@ -48,7 +48,7 @@ describe('league mode in French', () => {
     for (const [n, s] of Object.entries(fr.at)) for (let t of [...read(s), ...s.news.map(n => told(n.text))]) { assert.doesNotMatch(t, /[{}]|undefined|NaN|##|\[object/, n); for (const w of names) t = t.replaceAll(w, ''); assert.doesNotMatch(t, /\b(the|of|and|with|his|he|they|their|you|your|are|not|was|for)\b/, n); }
     assert.deepEqual([...missing], []);
   });
-  test('its news can be read in either language, whichever it was written in', () => { const line = fr.L.s.news.find(n => n.text.k === 'The {team} are champions.' || n.text.k === '{name} is fit again.').text; speak('en'); assert.match(told(line), / fit again\.$|are champions\.$/); speak('fr', tableOf('fr')); assert.match(told(line), / est remis\.$|sont champions\.$/); });
+  test('its news can be read in either language, whichever it was written in', () => { const line = fr.L.s.news.find(n => n.text.k === 'Training camp opens for the {season} season.').text; speak('en'); assert.match(told(line), /^Training camp opens /); speak('fr', tableOf('fr')); assert.match(told(line), /^Le camp d.entraînement de la saison /); });
   test('news from before it was kept that way still shows as it was written', () => { const s = copy(fr.at.autumn); s.news = [{ ...s.news[0], text: 'An old line about the Owls.', teams: [s.user], weight: 9 }]; s.goal = { ...s.goal, text: 'Make the playoffs' }; for (const code of ['en', 'fr']) { speak(code, tableOf('fr')); assert.ok(read(s).includes('An old line about the Owls.'), code); } });
 });
 
