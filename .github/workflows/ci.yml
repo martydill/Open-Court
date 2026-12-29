@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # to see which files changed
 
 # A newer push to a pull request makes the run for the last one pointless.
 concurrency:
@@ -12,9 +13,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request that only changes the website needs the website's own test and not the game's.
+  # This has to be settled here: with paths-ignore there would be no run at all, and release.yml would not let the pull request through.
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      website-only: ${{ steps.files.outputs.website-only }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          only=$(bash .github/website-only.sh)
+          echo "Only the website: $only"
+          echo "website-only=$only" >> "$GITHUB_OUTPUT"
+      - if: steps.files.outputs.website-only == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - if: steps.files.outputs.website-only == 'true'
+        run: node --test test/site.test.js
+
   # Whole games are slow to play, so the test files are shared out between three machines.
   test:
     name: Test (${{ matrix.part }} of 3)
+    needs: changes
+    if: needs.changes.outputs.website-only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

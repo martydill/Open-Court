@@ -256,13 +256,15 @@ npm run test:update-replays   # record the replays again
 
 GitHub Actions runs the tests and the build on every pull request; a newer push cancels the run for the last one. Merging a pull request into `main` builds the merged commit and publishes a GitHub release with the build attached as a zip. To save minutes, the tests aren't run again then, but nothing is released unless they passed on the pull request's last commit. If `main` has moved a lot since then, merge it into the branch first, so that the two are tested together. Closing one without merging releases nothing.
 
+A pull request that changes nothing but the website (the files in `.github/website-only.sh`) only runs the website's test, and merging it updates the website without releasing the game.
+
 Each release adds one to the patch number of the last. To start a new minor or major version, raise `version` in `package.json` in the pull request.
 
 ### Website
 
 `npm run site` puts the website together in `_site/`: the page from `site/`, and the game in `play/`. To look at it, run `python3 -m http.server 8000 -d _site`. All its addresses are relative, so it works under any path.
 
-After each release, `.github/workflows/pages.yml` puts it on GitHub Pages. That needs **GitHub Actions** as the source under Settings > Pages. It can also be started by hand from the Actions tab.
+After each release, and after a pull request that only changed the website, `.github/workflows/pages.yml` puts it on GitHub Pages. That needs **GitHub Actions** as the source under Settings > Pages. It can also be started by hand from the Actions tab.
 
 - The clubs on the page come from the code. `site/img/clubs.webp` has the emblems, six in a row in the order of `TEAMS`, and has to be drawn again if one of them changes.
 - It links to the repository and its latest release, which visitors can only open while the repository is public.

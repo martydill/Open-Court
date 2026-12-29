@@ -1,6 +1,7 @@
 name: Website
 
-# Puts the website on GitHub Pages after each release, so that it always has the released game. It can also be started by hand.
+# Puts the website on GitHub Pages after each release, so that it has the released game, and after a pull request that only changed the website.
+# It can also be started by hand.
 # Needs "GitHub Actions" as the source under Settings > Pages.
 on:
   workflow_run:
