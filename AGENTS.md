@@ -265,4 +265,4 @@ Each release adds one to the patch number of the last. To start a new minor or m
 After each release, `.github/workflows/pages.yml` puts it on GitHub Pages. That needs **GitHub Actions** as the source under Settings > Pages. It can also be started by hand from the Actions tab.
 
 - The clubs on the page come from the code. `site/img/clubs.webp` has the emblems, six in a row in the order of `TEAMS`, and has to be drawn again if one of them changes.
-- While the repository is private, don't link to it from the website: visitors can't open it.
+- It links to the repository and its latest release, which visitors can only open while the repository is public.
