@@ -25,7 +25,7 @@ describe('the screens of a career', () => {
 });
 
 describe('what can be done there', () => {
-  test('points become ratings', () => { const { L, tap, find, O } = desk(copy(at.autumn), 'me'), { me } = L.s, { p } = L.career; p.a.mid = 60; me.points = 8; O.draw(); tap('Raise mid-range for 8 points'); assert.equal(p.a.mid, 61); assert.equal(me.points, 0); assert.ok(find('Raise mid-range for 8 points').disabled); me.points = 100; O.draw(); tap('Spend them for me'); assert.ok(me.points < 40); });
+  test('points become ratings', () => { const { L, tap, find, O } = desk(copy(at.autumn), 'me'), { me } = L.s, { p } = L.career; p.a.mid = 60; me.points = 8; O.draw(); assert.equal(words(find('Raise mid-range for 8 points')), '+1 for 8 pts'); tap('Raise mid-range for 8 points'); assert.equal(p.a.mid, 61); assert.equal(me.points, 0); assert.ok(find('Raise mid-range for 8 points').disabled); me.points = 100; O.draw(); tap('Spend them for me'); assert.ok(me.points < 40); });
   test('his free days are his own', () => { const { L, root } = desk(copy(at.autumn), 'me'); all(root, '.line').find(b => words(b).startsWith('Rest')).click(); assert.equal(L.s.me.plan, 'rest'); });
   test('he can ask for a trade and take it back', () => { const { L, tap } = desk(copy(at.autumn), 'contract'); tap('Ask for a trade'); tap('Ask'); assert.equal(L.s.me.to, -1); tap('Take it back'); assert.equal(L.s.me.to, null); });
   test('he signs an extension', () => { const { L, tap, said } = desk(copy(at.options), 'contract'); tap('Sign'); assert.equal(L.s.me.extension, null); assert.ok(L.career.p.con.y.length > 1); assert.match(said.at(-1), /You stay with/); });

@@ -67,21 +67,21 @@ describe('quitting', () => {
 describe('the choices on the menu', () => {
   // the buttons and boxes as the page has them, listened to
   function menu() {
-    const p = start({ mode: 'menu' }), row = (id, l) => el(id).append(...l.map(v => { const b = new Element('button'); b.dataset.v = v; return b; })); row('diff', ['Rookie', 'Pro', 'All-Star']); row('len', ['60', '180', '300']); for (const id of ['ug', 'ug2']) el(id).parentNode = new Element();
+    const p = start({ mode: 'menu' }), row = (id, l) => el(id).append(...l.map(v => { const b = new Element('button'); b.dataset.v = v; return b; })); row('diff', ['Rookie', 'Pro', 'All-Star']); row('len', ['240', '720', '1440', '2880']); for (const id of ['ug', 'ug2']) el(id).parentNode = new Element();
     Object.assign(p.app, { picture: {}, director: { angles: { show() { } } } }); p.M.menus.cards = () => { }; p.M.listen(); const on = id => el(id).children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v), tick = (id, v) => { el(id).checked = v; el(id).onchange({ target: el(id) }); }; return { ...p, on, tick };
   }
   const boxes = () => ['sd', 'sd2', 'sd3', 'rp', 'rp2', 'an1', 'an2', 'vb', 'vb2', 'ft', 'fo', 'as'].map(id => el(id).checked);
   test('are there again on the next visit', () => {
-    storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['180'], [true, true, true, true, true, false, false, true, true, true, true, true]], 'all but the announcer'); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('an2', true); a.tick('vb', false); a.tick('ft', false); a.tick('fo', false); a.tick('as', false);
-    const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['300'], [false, false, false, false, false, true, true, false, false, false, false, false]]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 300); storage.kept.clear();
+    storage.kept.clear(); const a = menu(); assert.deepEqual([a.on('diff'), a.on('len'), boxes()], [['Pro'], ['720'], [true, true, true, true, true, false, false, true, true, true, true, true]], 'all but the announcer'); el('diff').children[0].onclick(); el('len').children[2].onclick(); a.tick('sd', false); a.tick('rp2', false); a.tick('an2', true); a.tick('vb', false); a.tick('ft', false); a.tick('fo', false); a.tick('as', false);
+    const b = menu(); assert.deepEqual([b.on('diff'), b.on('len'), boxes()], [['Rookie'], ['1440'], [false, false, false, false, false, true, true, false, false, false, false, false]]); assert.equal(b.M.opts.diff, 'Rookie'); assert.equal(b.M.opts.len, 1440); storage.kept.clear();
   });
   test('the first click or key there starts the sound, if it is switched on, and nowhere else', () => {
     storage.kept.clear(); globalThis.AudioContext = FakeContext; const heard = {}, usual = globalThis.addEventListener; try { globalThis.addEventListener = (n, fn) => { heard[n] = fn; }; const { app, tick } = menu(), press = n => heard[n](); audio.sound(false); app.mode = 'office'; press('click'); assert.ok(!audio.isOn()); app.mode = 'menu'; press('keydown'); assert.ok(audio.isOn()); tick('sd', false); assert.ok(!audio.isOn()); press('click'); assert.ok(!audio.isOn(), 'it stays off'); tick('sd', true); assert.ok(audio.isOn()); } finally { globalThis.addEventListener = usual; audio.sound(false); delete globalThis.AudioContext; storage.kept.clear(); }
   });
-  test('Play says how the game would be played', () => { storage.kept.clear(); menu(); assert.equal(el('goS').textContent, 'Pro, 3 min'); el('diff').children[2].onclick(); assert.equal(el('goS').textContent, 'All-Star, 3 min'); el('len').children[0].onclick(); assert.equal(el('goS').textContent, 'All-Star, 1 min'); storage.kept.clear(); });
+  test('Play says how the game would be played', () => { storage.kept.clear(); menu(); assert.equal(el('goS').textContent, 'Pro, 3-minute quarters'); el('diff').children[2].onclick(); assert.equal(el('goS').textContent, 'All-Star, 3-minute quarters'); el('len').children[0].onclick(); assert.equal(el('goS').textContent, 'All-Star, 1-minute quarters'); storage.kept.clear(); });
   test('the rest is on a page of its own, which goes back to the button that opened it', () => { menu(); el('opts').onclick(); assert.ok(!el('optp').hidden && el('menu').hidden); assert.equal(document.activeElement, el('opX')); el('opX').onclick(); assert.ok(el('optp').hidden && !el('menu').hidden); assert.equal(document.activeElement, el('opts')); });
   test('foul outs are for single games of the chosen length, or for none', async () => {
     const a = menu(), { M, app } = a; let o; M.prepare = async () => true; M.begin = x => { o = x; }; M.soundOn = () => { }; app.place = () => { }; app.wantsIntro = false; globalThis.window ||= globalThis; window.scrollTo = () => { };
-    for (const [i, n] of [[0, 3], [1, 3], [2, 4]]) { el('len').children[i].onclick(); await M.play(); assert.equal(o.dq, n); } a.tick('fo', false); await M.play(); assert.equal(o.dq, 0); storage.kept.clear();
+    for (const [i, n] of [[0, 3], [1, 6], [2, 6], [3, 6]]) { el('len').children[i].onclick(); await M.play(); assert.equal(o.dq, n); } a.tick('fo', false); await M.play(); assert.equal(o.dq, 0); storage.kept.clear();
   });
 });

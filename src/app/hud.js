@@ -47,7 +47,6 @@ export class Hud {
   passTarget(G, on, guards) { if (guards) { this.mate = G.zone.on(0) && G.zone.at[G.ctrl.id] || G.man(G.ctrl); this.app.markers.aim(this.mate); this.app.markers.place(null); return; } this.app.markers.place(on ? G.plays.spot : null); if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
   hint(G, vis) {
     const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? tr('Free throw {i} of {n}. Hold Shoot', { i: F.i + 1, n: F.n }) : tr('Free throw {i} of {n}', { i: Math.min(F.n, F.i + (F.gone ? 0 : 1)), n: F.n }); }
-    if (vis && G.phase === 'tip') return G.ctrl.act ? '' : tr('Press Shoot to jump as the ball comes down');
     if (vis && G.coaching.now != null) return tr('Press Shoot to play on');
     if (vis && G.phase === 'live' && G.scramble.down(G.ctrl)) return tr('Pass before somebody ties you up');
     if (vis && G.phase === 'live' && G.ball.own === G.ctrl && G.ctrl.used && !G.ctrl.act) return tr('No dribble left. Shoot or pass');
