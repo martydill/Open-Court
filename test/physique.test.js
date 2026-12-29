@@ -72,10 +72,33 @@ describe('flesh', () => {
     const [p] = shaped({ mus: -1, fat: 1, slope: 1, taper: 1, calf: -1, top: -1, barrel: 1, seat: 1 }); for (const v of ix.subarray(...groups[2])) for (let k = 0; k < 3; k++) assert.equal(p[v * 3 + k], P[v * 3 + k]);
     for (let i = 0; i < p.length; i++) assert.ok(Math.abs(p[i] - P[i]) < .05);
   });
-  test('the biceps swells on the side the elbow bends to, the calf at the back, and nothing else', () => {
-    const { d } = F.pump, A = g.H['L UpperArm'], E = g.H['L Forearm'], along = v => { const e = E.map((x, i) => x - A[i]); return e.reduce((s, x, i) => s + x * (P[v * 3 + i] - A[i]), 0) / e.reduce((s, x) => s + x * x, 0); }; let arm = 0, calf = 0;
-    for (let v = 0; v < P.length / 3; v++) { const o = v * 3, l = Math.hypot(d[o], d[o + 1], d[o + 2]); if (l < .0005) continue; assert.ok(l < .02); if (P[o + 1] > 1.05) { const t = along(v); if (P[o] > 0) assert.ok(t > 0 && t < 1.05, `${t}`); assert.ok(d[o + 2] > -.004); arm = Math.max(arm, l); } else { assert.ok(P[o + 1] > .2 && P[o + 1] < .6 && d[o + 2] < .001); calf = Math.max(calf, l); } }
-    assert.ok(arm > .012 && calf > .005, `${arm} ${calf}`);
+  test('elbow effort stays on the upper arm and proximal forearm, calf effort at the back', () => {
+    const { d } = F.pump;
+    const along = (v, from, to) => {
+      const side = P[v * 3] > 0 ? 'L ' : 'R ', a = g.H[side + from], e = g.H[side + to].map((x, i) => x - a[i]);
+      return e.reduce((sum, x, i) => sum + x * (P[v * 3 + i] - a[i]), 0) / e.reduce((sum, x) => sum + x * x, 0);
+    };
+    let arm = 0, calf = 0, fore = 0;
+    for (let v = 0; v < P.length / 3; v++) {
+      const o = v * 3, l = Math.hypot(d[o], d[o + 1], d[o + 2]);
+      if (l < .0005) continue;
+      assert.ok(l < .02);
+      if (P[o + 1] > 1.05) {
+        const t = along(v, 'UpperArm', 'Forearm');
+        if (t < 1.05) {
+          assert.ok(t > 0 && d[o + 2] > -.004);
+          arm = Math.max(arm, l);
+        } else {
+          const f = along(v, 'Forearm', 'Hand');
+          assert.ok(f > 0 && f < .65 && l < .005, `forearm at ${f} moved ${l}`);
+          fore = Math.max(fore, l);
+        }
+      } else {
+        assert.ok(P[o + 1] > .2 && P[o + 1] < .6 && d[o + 2] < .001);
+        calf = Math.max(calf, l);
+      }
+    }
+    assert.ok(arm > .012 && fore > .003 && calf > .005, `${arm} ${fore} ${calf}`);
   });
   test('normals stay one unit long', () => { const [, n] = shaped({ ...Object.fromEntries(SHAPES.map(k => [k, 1])), mus: -1.3, fat: 1.7 }); for (let i = 0; i < n.length; i += 3) { const l = Math.hypot(n[i], n[i + 1], n[i + 2]); assert.ok(l > 124 && l < 129, `${l}`); } });
 });

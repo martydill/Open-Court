@@ -5,8 +5,8 @@ import { clamp, sm } from '../math.js';
 import { FULL } from '../animation/effort.js';
 /* slope: shoulders that fall away from a thick neck, or square ones. taper: a broad back over a narrow waist, or straight up and down.
    calf: calves that sit high under the knee, or long low ones. top: muscle above the hips rather than below, or the other way round.
-   barrel: ribs that are deep and round, or a flat chest. seat: broad hips and a full seat, or narrow ones. */
-export const SHAPES = ['mus', 'fat', 'slope', 'taper', 'calf', 'top', 'barrel', 'seat'];
+   barrel: ribs that are deep and round, or a flat chest. seat: broad hips and a full seat, or narrow ones. cut: resting muscle relief. */
+export const SHAPES = ['mus', 'fat', 'slope', 'taper', 'calf', 'top', 'barrel', 'seat', 'cut'];
 const bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2)), SIDES = ['L', 'R'];
 // The bones of the arm don't run through the middle of it but along its outer edge. How far off that middle is, part of the way along: toward the side the elbow bends to, and toward the outside, in metres
 export const MIDDLE = { upper: t => [.009, -.039 + .022 * clamp((t - .3) / .7, 0, 1)], fore: t => [.008 - .012 * clamp(t * 2, 0, 1), -.017 + .016 * clamp(t, 0, 1)] };
@@ -18,6 +18,37 @@ export const tensed = {
   // the muscle that runs from the elbow to the thumb, and the ones that close the fist
   fore: (t, th) => .007 * lop(t, .20, .12, .20) * round(th, .9, .8) + .006 * lop(t, .27, .14, .20) * round(th, -1.3, .9)
 };
+// Relief at rest, in metres. Subtract the angular mean of each ridge so
+// that the muscle takes its fullness from its sides. The widths here are
+// narrow enough that the tails at +/- pi are negligible.
+const ridge = (angle, centre, width) => round(angle, centre, width) - width / (2 * Math.sqrt(Math.PI));
+function upper(t, a) {
+  // The deltoid wraps over the top of the humerus and tapers to a point
+  // on the outside. The biceps and triceps run down opposite sides.
+  const cap = .012 * lop(t, .12, .18, .19) * ridge(a, 1.30, 1.14);
+  const edge = .0038 * bump(t, .345, .085) * ridge(a, 1.18, .74);
+  const front = .0075 * lop(t, .51, .20, .18) * ridge(a, 0, .84);
+  const back = .008 * lop(t, .42, .23, .26) * ridge(a, 2.87, .93);
+  const outer = .004 * bump(t, .68, .16) * ridge(a, 1.50, .58);
+  // Even with the same mean radius a ridged cross section measures
+  // longer around. Take that excess off where the two bellies overlap.
+  const excess = .00032 * bump(t, .53, .19);
+  return sm(-.18, -.035, t) * sm(.94, .79, t) * (cap - edge + front + back + outer - excess);
+}
+function forearm(t, a) {
+  // The long muscle on the thumb side runs obliquely towards the wrist.
+  const outer = .006 * lop(t, .21, .16, .30) * ridge(a, 1.18 - .86 * t, .68);
+  const inner = .0045 * bump(t, .29, .22) * ridge(a, -1.18, .82);
+  return sm(-.04, .09, t) * sm(.85, .65, t) * (outer + inner);
+}
+function lower(t, a) {
+  // Zero faces back. The inner head of the calf descends farther, with a
+  // flatter plane on the shin and a narrow ridge just outside the tibia.
+  const inner = .008 * lop(t, .31, .14, .18) * ridge(a, -.62, .65);
+  const outer = .006 * lop(t, .245, .13, .15) * ridge(a, .71, .65);
+  const shin = .0035 * bump(t, .32, .24) * ridge(a, 2.53, .46);
+  return sm(.035, .12, t) * sm(.72, .48, t) * (inner + outer + shin);
+}
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 // the part of v square to the unit vector k, made a unit long
 const square = (v, k) => { const d = dot(v, k), r = v.map((x, i) => x - k[i] * d), l = Math.hypot(...r); return r.map(x => x / l); };
@@ -32,7 +63,7 @@ function normals(P, ix, weld) {
 // flex: what an arm that is tensed for show has on top of that
 export class Flesh {
   constructor(pos, si, sw, ix, groups, bones, H) {
-    const n = pos.length / 3, pump = new Float32Array(n * 3), flex = new Float32Array(n * 3), [mus, fat, slope, taper, calf, top, barrel, seat] = SHAPES.map(() => new Float32Array(n * 3)), part = bones.map(b => /^. (UpperArm|ArmRoot)/.test(b) ? 1 : /^. Fore/.test(b) ? 2 : /Thigh$/.test(b) ? 3 : /Calf$/.test(b) ? 4 : /^(Pelvis|Spine|Neck)|Clavicle$/.test(b) ? 5 : 0), W = new Float32Array(6);
+    const n = pos.length / 3, pump = new Float32Array(n * 3), flex = new Float32Array(n * 3), [mus, fat, slope, taper, calf, top, barrel, seat, cut] = SHAPES.map(() => new Float32Array(n * 3)), part = bones.map(b => /^. (UpperArm|ArmRoot)/.test(b) ? 1 : /^. Fore/.test(b) ? 2 : /Thigh$/.test(b) ? 3 : /Calf$/.test(b) ? 4 : /^(Pelvis|Spine|Neck)|Clavicle$/.test(b) ? 5 : 0), W = new Float32Array(6);
     const skull = new Set(ix.subarray(...groups[0])), hard = new Set([...ix.subarray(...groups[2]), ...ix.subarray(...groups[3])]); // hard: shoes and eyes keep their shape
     const limb = (s, a, b) => { const A = H[`${s} ${a}`], d = H[`${s} ${b}`].map((v, k) => v - A[k]), l = Math.hypot(...d); return { A, l, d: d.map(v => v / l) }; }, L = SIDES.map(s => [null, limb(s, 'UpperArm', 'Forearm'), limb(s, 'Forearm', 'Hand'), limb(s, 'Thigh', 'Calf'), limb(s, 'Calf', 'Foot')]);
     for (const l of L) { const u = l[1].d, f = l[2].d, k = dot(f, u), r = f.map((v, i) => v - u[i] * k), m = Math.hypot(...r); l.front = r.map(v => v / m); const o = [u[1] * l.front[2] - u[2] * l.front[1], u[2] * l.front[0] - u[0] * l.front[2], u[0] * l.front[1] - u[1] * l.front[0]], g = Math.sign(o[0] * (l === L[0] ? 1 : -1) + o[1]) || 1; l.out = o.map(v => v * g); }
@@ -43,19 +74,23 @@ export class Flesh {
         if (k === 1) { a = .013 * bump(t, .16, .20) * sm(-.5, .6, c[0] * sg + c[1] * .6) + .006 * bump(t, .55, .20); b = .003 * bump(t, .45, .30); u = a * .4; } // shoulder cap, then biceps and triceps
         else if (k === 2) { a = .007 * bump(t, .22, .20); b = .002 * bump(t, .2, .3); u = a * .4; } else if (k === 3) { a = .010 * bump(t, .55, .28); b = .008 * bump(t, .25, .35); u = -a * .65; } else { a = .010 * bump(t, .25, .17) * (.45 + .55 * sm(.5, -.6, c[2])); b = .002 * bump(t, .25, .25); u = -a * .4; h = (.012 * bump(t, .17, .11) - .013 * bump(t, .44, .14)) * (.35 + .65 * sm(.5, -.6, c[2])); }
         // a muscle at work: the biceps, on the side the elbow bends to, and the two heads of the calf
-        const arm = L[sg > 0 ? 0 : 1]; let m = c, p1 = 0, p2 = 0; // m: out from the middle of the arm
+        const arm = L[sg > 0 ? 0 : 1]; let m = c, p1 = 0, p2 = 0, relief = 0; // m: out from the middle of the arm
         if (k < 3) { const s = k === 1 ? 'upper' : 'fore', q = square(arm.front, d), w = square(arm.out, d), [e, f] = MIDDLE[s](t); m = r.map((v, i) => v - q[i] * e - w[i] * f); const l = 1 / Math.max(.02, Math.hypot(...m)); m = m.map(v => v * l);
           // A bent elbow draws the biceps towards the shoulder. The long
           // muscle on the thumb side of the forearm also lifts under load.
           const angle = Math.atan2(dot(m, w), dot(m, q));
+          relief = (k === 1 ? upper(t, angle) : forearm(t, angle)) * sm(.155, .215, ax);
           if (k === 1) {
             p1 = .018 * lop(t, .47, .20, .155) * round(angle, 0, .98)
               + .004 * bump(t, .62, .17) * round(angle, 1.32, .55)
               - .0025 * bump(t, .78, .11) * round(angle, 0, .76);
           } else p1 = .62 * tensed.fore(t, angle);
           p2 = tensed[s](t, angle) - FULL * p1; /* in place of what bending the elbow does */ }
-        else if (k === 4) p1 = .008 * bump(t, .22, .13) * sm(.2, -.7, c[2]) * (.75 + .25 * Math.abs(c[0]));
-        for (let i = 0; i < 3; i++) { flex[o + i] += m[i] * p2 * W[k]; pump[o + i] += m[i] * p1 * W[k]; mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
+        else if (k === 4) {
+          relief = lower(t, Math.atan2(sg * c[0], -c[2]));
+          p1 = .008 * bump(t, .22, .13) * sm(.2, -.7, c[2]) * (.75 + .25 * Math.abs(c[0]));
+        }
+        for (let i = 0; i < 3; i++) { cut[o + i] += m[i] * relief * W[k]; flex[o + i] += m[i] * p2 * W[k]; pump[o + i] += m[i] * p1 * W[k]; mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
       const up = 1 - sm(1.66, 1.745, y); // the neck stretches evenly to the head, which stays put, or it tears
       // the shoulder line: the muscle beside the neck goes one way and the point of the shoulder the other
       slope[o + 1] = (.026 * bump(ax, .095, .045) - .020 * bump(ax, .23, .065)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .022 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
@@ -68,7 +103,7 @@ export class Flesh {
       barrel[o] += w * sg * .008 * bump(y, 1.36, .12) * side; barrel[o + 2] += w * (.021 * bump(y, 1.40, .13) * bump(x, 0, .19) * front - .010 * bump(y, 1.42, .13) * back);
     }
     const key = new Map(), weld = new Int32Array(n); for (let i = 0; i < n; i++) { const k = [0, 1, 2].map(q => Math.round(pos[i * 3 + q] * 2e4)).join(); if (!key.has(k)) key.set(k, i); weld[i] = key.get(k); }
-    const N0 = normals(pos, ix, weld), turned = d => normals(pos.map((v, i) => v + d[i]), ix, weld).map((v, i) => v - N0[i]); this.pump = { d: pump, turn: turned(pump) }; this.flex = { d: flex, turn: turned(flex) }; this.shapes = [mus, fat, slope, taper, calf, top, barrel, seat].map((d, i) => ({ k: SHAPES[i], d, turn: turned(d) }));
+    const N0 = normals(pos, ix, weld), turned = d => normals(pos.map((v, i) => v + d[i]), ix, weld).map((v, i) => v - N0[i]); this.pump = { d: pump, turn: turned(pump) }; this.flex = { d: flex, turn: turned(flex) }; this.shapes = [mus, fat, slope, taper, calf, top, barrel, seat, cut].map((d, i) => ({ k: SHAPES[i], d, turn: turned(d) }));
   }
   // shape one man's copy of the mesh: P positions, N normals as signed bytes, b: how much of each shape
   apply(P, N, b) {

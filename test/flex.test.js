@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unpack } from '../src/animation/anim.js';
 import { FULL } from '../src/animation/effort.js';
-import { ARMS, FINE, finest } from '../src/characters/finer.js';
+import { ARMS, FINE, LIMBS, finest } from '../src/characters/finer.js';
 import { Flesh, MIDDLE } from '../src/characters/flesh.js';
 import { motionJson } from './helpers.js';
 
@@ -49,5 +49,36 @@ test('bending either elbow lifts the upper forearm and leaves the wrist still', 
     }
     assert.ok(peak > .003 && peak < .005, side + ' forearm ' + peak);
     assert.ok(wrist < .0001, side + ' wrist ' + wrist);
+  }
+});
+
+test('resting muscle definition follows the build and stops before hands and feet', () => {
+  const mesh = finest(was, ix, ...S[1], LIMBS, FINE, 1);
+  const groups = S.map(([a, b], i) => [a + (i > 1 ? mesh.added : 0), b + (i ? mesh.added : 0)]);
+  const flesh = new Flesh(mesh.pos, mesh.si, mesh.sw, mesh.ix, groups, g.bones, H);
+  const sculpt = cut => {
+    const p = mesh.pos.slice();
+    flesh.apply(p, mesh.nor.slice(), { cut });
+    return p;
+  };
+  const lean = sculpt(1.2), soft = sculpt(.6), skin = new Set(mesh.ix.subarray(...groups[1]));
+  const shift = (p, v) => Math.hypot(...at(p, v).map((x, i) => x - mesh.pos[v * 3 + i]));
+  assert.ok(mesh.pos.length / 3 < 65536);
+  assert.ok(mesh.pos.length / 3 - n1 < 3000);
+  for (const sign of [-1, 1]) {
+    let shoulder = 0, upper = 0, fore = 0, calf = 0, count = 0;
+    for (const v of skin) {
+      const [x, y] = at(mesh.pos, v);
+      if (sign * x <= 0) continue;
+      const d = shift(lean, v);
+      assert.ok(d < .009 && Math.abs(d - 2 * shift(soft, v)) < .000001);
+      if (y < .2 || Math.abs(x) > .68) assert.ok(d < .00001);
+      if (y > 1.55) shoulder = Math.max(shoulder, d);
+      if (y > 1.4 && y < 1.55) upper = Math.max(upper, d);
+      if (y > 1.15 && y < 1.38) fore = Math.max(fore, d);
+      if (y > .265 && y < .625) { count++; calf = Math.max(calf, d); }
+    }
+    assert.ok(count > 1000 && shoulder > .005 && upper > .004 && fore > .003 && calf > .005,
+      [count, shoulder, upper, fore, calf].join(', '));
   }
 });
