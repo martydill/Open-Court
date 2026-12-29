@@ -3,7 +3,7 @@
 import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
 import { age, bearded, shaves } from './complexion.js';
-import { EYE, free } from './skull.js';
+import { EYE, free, skull } from './skull.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
 // Whom he can take after: the scans themselves, not the faces scripts/heads.py made out of them, and only of about the same colouring. A man who has shaved off the goatee in his picture also needs a mouth, from somebody without a beard.
 const SCANS = l => l.filter(h => !/^k\d/.test(h)), DARK = SCANS([...new Set([...HEADS.deep, ...HEADS.brown])]);
@@ -54,6 +54,16 @@ export function bones(p) {
     face.eyes.deep += .00065 * flat;
     face.chin.out += .0011 * sm(.001, -.004, face.chin.out);
   }
+  // Link the chin and the corner of the jaw to the width of the lower
+  // face relative to the cheekbones. Retain variation within each shape.
+  const frame = skull(p);
+  const square = sm(-.055, .055, frame.jaw - frame.cheek);
+  face.chin.wide = .70 * face.chin.wide + .0034 * (square - .5);
+  face.contour = {
+    taper: .0046 - .0035 * square,
+    angle: .0017 * (square - .35),
+    hollow: .0027 * clamp(.85 - .65 * fat - 65 * face.cheek.full, .22, 1.15)
+  };
   return face;
 }
 // Add it to d, the difference between his head and the shared one at the points `at_` of the mesh P. shape(id): that difference for one of the scans, or nothing for the shared head itself
@@ -66,12 +76,38 @@ export function mould(d, at_, P, b, shape) {
     // most of what sets two heads apart is where a part sits, because one head is longer than the other. Only some of that is wanted, or the parts wouldn't fit together.
     for (let q = 1; q < 3; q++) mean[q] *= .65 / Math.max(1e-6, sum); for (let i = 0; i < n; i++) if (w[i]) for (let q = 0; q < 3; q++) d[i * 3 + q] += ((D ? D[i * 3 + q] : 0) - own[i * 3 + q] - mean[q]) * share * w[i];
   }
-  const { chin, cheek, brow, nose, eyes, ears, odd } = b;
+  const { chin, cheek, brow, nose, eyes, ears, odd, contour } = b;
+  // Measure the blended profile before moving the chin. A borrowed mouth
+  // can sit much farther forward than the one on the original scan.
+  let lip = 0, point = 0;
+  for (let i = 0; i < n; i++) {
+    const v = at_[i] * 3, y = P[v + 1];
+    if (Math.abs(P[v]) > .012 || P[v + 2] < .095) continue;
+    const z = P[v + 2] + d[i * 3 + 2];
+    if (y > 1.788 && y < 1.816) lip = Math.max(lip, z);
+    if (y > 1.752 && y < 1.780) point = Math.max(point, z);
+  }
+  const setback = lip - point - chin.out;
+  const projection = chin.out + (point && lip ? .006 * sm(.004, .016, setback) : 0);
   for (let i = 0; i < n; i++) {
     const o = i * 3, v = at_[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2]; if (y < 1.72) continue; const g = free(y, z); if (!g) continue; const m = Math.abs(x), s = Math.sign(x), front = sm(-.01, .05, z), eye = PARTS.eyes(m, y, z); let a = 0, h = 0, f = 0; // a: outwards, h: up, f: forward
     const low = sm(1.835, 1.795, y); a += s * sm(.018, .050, m) * low * (b.jaw * sm(-.02, .03, z) + b.angle * at(m, y, z, [.066, 1.795, .035], [.03, .022, .035])); a += (odd.jaw * sm(.02, .05, m) + odd.chin * well(m, .035)) * low * front;
-    { const k = at(m, y, z, [0, 1.765, .115], [.026, .022, .040]); h -= chin.down * k; f += chin.out * k; a += s * chin.wide * at(m, y, z, [.022, 1.768, .105], [.014, .018, .035]); f -= chin.cleft * at(m, y, z, [0, 1.770, .125], [.0035, .008, .03]); f -= b.under * -.5 * k; h -= b.under * 1.6 * at(m, y, z, [.022, 1.752, .070], [.035, .016, .035]); }
+    { const k = at(m, y, z, [0, 1.765, .115], [.026, .022, .040]); h -= chin.down * k; f += projection * k; a += s * sm(0, .009, m) * chin.wide * at(m, y, z, [.022, 1.768, .105], [.014, .018, .035]); f -= chin.cleft * at(m, y, z, [0, 1.770, .125], [.0035, .008, .03]); f -= b.under * -.5 * k; h -= b.under * 1.6 * at(m, y, z, [.022, 1.752, .070], [.035, .016, .035]); }
     { const k = at(m, y, z, [.060, 1.853, .078], [.018, .013, .030]) * (1 - eye), c = at(m, y, z, [.052, 1.822, .080], [.020, .017, .032]) * (1 - PARTS.mouth(m, y, z)); a += s * (cheek.bone * k * .8 + cheek.full * c * .8); f += cheek.bone * k * .55 + cheek.full * c * .5; h += cheek.up * k; }
+    // The jaw runs down and forward from the ear. Bring in its front
+    // corners without narrowing the neck or pulling the lips sideways.
+    if (y < 1.88 && z > .01) {
+      const arch = at(m, y, z, [.043, 1.846, .098], [.024, .016, .033]) * (1 - eye);
+      const hollow = at(m, y, z, [.060, 1.819, .067], [.021, .020, .037]);
+      const angle = at(m, y, z, [.066, 1.799, .036], [.021, .019, .029]);
+      const rim = at(m, y, z, [.046, 1.774, .077], [.027, .021, .052]);
+      const side = sm(.010, .032, z) * sm(.009, .032, m) * (1 - PARTS.mouth(m, y, z));
+      a += s * side * (contour.angle * angle - contour.taper * rim - contour.hollow * hollow);
+      f += side * ((.0017 + cheek.bone * .20) * arch - .58 * contour.hollow * hollow);
+      h += .0022 * rim * side;
+      // Ease the underside into the throat, leaving the neck seam fixed.
+      h += .0024 * at(m, y, z, [.026, 1.759, .059], [.034, .016, .029]) * sm(.01, .04, z);
+    }
     { const k = at(m, y, z, [.030, 1.893, .118], [.026, .008, .04]) * (1 - eye * .7); f += brow.out * k; h += brow.up * k; f += brow.slope * sm(1.905, 1.945, y) * sm(1.985, 1.955, y) * sm(.02, .08, z); a -= s * brow.temple * at(m, y, z, [.066, 1.905, .060], [.018, .020, .030]); }
     { // the nose: its tip and wings, its bridge, and its root between the eyes
       const tip = at(m, y, z, [0, 1.835, .145], [.020, .013, .040]), ridge = at(m, y, z, [0, 1.855, .135], [.010, .012, .03]), root = at(m, y, z, [0, 1.872, .125], [.011, .012, .03]); a += x * (nose.wide * tip * 1.15 + nose.root * Math.max(ridge * .8, root)); a -= x * nose.slim * sm(.040, .021, m) * sm(1.812, 1.828, y) * sm(1.882, 1.850, y) * sm(.085, .110, z); f += nose.out * tip + nose.hump * ridge + nose.out * .35 * root; h += -nose.down * tip + nose.up * tip * sm(.004, .012, m); a += nose.bent * Math.max(tip, ridge * .8);
