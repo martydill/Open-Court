@@ -9,6 +9,7 @@ const OFTEN = { block: .80, dunk: .62, three: .30, two: 0 }; // how often a man 
 const WAIT = { block: 3, dunk: 3, three: 1.8, two: 1.8 }; // seconds after the play until it is too late for one
 const FAST = 5.2, STILL = .6; // metres a second: too fast for one that takes both arms, and slow enough to move his feet for it
 const PULL = .36, GLASS = .381, TIPS = .165; // how far a chin-up lifts him, in metres; how far behind the middle of the ring the glass is; how far the pads of his fingers are from his wrist
+const UPRIGHT = .35, flexes = D => !!(D.both || D.lead).tight; // a man who shows off his arms on the run straightens up for it, by so much in radians. Leaning into his run, he would turn his biceps to the front, and nobody would see how high they stand
 export class Antics {
   // pick: a celebration to show whatever the moment, and rim the same for one on the rim. last: the latest by anybody. hits: who has slapped the glass since somebody last looked; it is no event of the game, which only shows it
   constructor(G) { this.G = G; this.r = dice(31); this.pick = null; this.rim = null; this.last = null; this.hits = []; this.tastes = new WeakMap(); }
@@ -38,7 +39,7 @@ export class Antics {
     if (d) { if (G.t - d.at > WAIT[d.kind]) p.due = null; else if (!busy && !q && (d.wait -= dt) <= 0 && (d.kind !== 'block' || G.phase !== 'live' || G.o.solo || G.ball.own && G.ball.own.team === p.team)) { const k = this.pick || choose(d.kind, this.taste(p).likes, this.last, this.r, f.sp > FAST - 1 ? 0 : G.phase === 'dead' || G.o.solo ? 1 : .35); /* he will have to run back in a moment, unless play has stopped */ this.last = k; this.strike(p, k, p.pl.left ? 0 : 1, d.of); q = p.cel; } }
     if (!q) return null; q.t += dt; q.at = G.t; if (f.own || f.a || p.emo || q.t >= q.len) { p.cel = null; return null; } if (busy || f.sp > FAST + .6 && !CELEBRATIONS[q.k].run) q.len = Math.min(q.len, q.t + OUT * .7); if (f.work || f.hold) return null; // what else he is doing shows at once, and this melts away under it
     const D = CELEBRATIONS[q.k], g = sign(q.lead), w = within(q), low = 1 - sm(.4, 1.8, f.sp), [twist, lean, bend, sink, bow, shrug] = trunk(D, q.t).map(v => v * w), h = D.head ? D.head(q.t) : [0, 0, 0];
-    return { q, D, twist: twist * g, lean, bend: bend * g, sink: Math.max(0, sink) * low, bow: bow * low, shrug: Math.max(0, shrug), head: [h[0] * w, h[1] * g * w, h[2] * g * w], feet: f.sp < STILL && q.len - q.t > .2 ? { wide: D.feet[0], stag: D.feet[1] * g, out: .16 } : null };
+    return { q, D, twist: twist * g, lean: flexes(D) ? lean - UPRIGHT * w * sm(1, 3, f.sp) : lean, bend: bend * g, sink: Math.max(0, sink) * low, bow: bow * low, shrug: Math.max(0, shrug), head: [h[0] * w, h[1] * g * w, h[2] * g * w], feet: f.sp < STILL && q.len - q.t > .2 ? { wide: D.feet[0], stag: D.feet[1] * g, out: .16 } : null };
   }
   // where his eyes go, in world space
   eyes({ p, W, c, s, cel: { q, D } }) {
@@ -48,12 +49,12 @@ export class Antics {
   hands(f) {
     const { p, W, dv, H, F, cel: { q, D } } = f, { rig } = p, S = p.s, x = rig.sx == null ? 0 : p.x - rig.sx, z = rig.sz == null ? 0 : p.z - rig.sz, moved = v => [v[0] + x, v[1], v[2] + z]; let body = null; const on = () => body ||= places(rig, p); // places on him are where they were a frame ago, and he may be running
     for (const i of BOTH) {
-      const h = handOf(D, i, q.lead); if (!h) continue; const g = sign(i), [l, u, w, a, b, c, d, e, n] = along(h, q.t), dir = h.at === 'face' ? on().turnHead : h.at === 'chest' ? on().turn : dv, v = unit(dir(g * a, b, c)), m = square(dir(g * d, e, n), v); let at;
-      if (h.at === 'arm') { const k = S * rig.armL, o = moved(rig.shoulder(i)), t = dv(g * l * k, u * k, w * k); at = o.map((y, j) => y + t[j]); }
+      const h = handOf(D, i, q.lead); if (!h) continue; const g = sign(i), [l, u, w, a, b, c, d, e, n] = along(h, q.t), his = h.at === 'arm' && flexes(D) /* a flex goes with his chest, which leans and turns as he runs. Upright over a chest that leans, his forearms would be turned further back than a shoulder lets them */, dir = h.at === 'face' ? on().turnHead : h.at === 'chest' || his ? on().turn : dv, v = unit(dir(g * a, b, c)), m = square(dir(g * d, e, n), v); let at;
+      if (h.at === 'arm') { const k = S * rig.armL, o = moved(rig.shoulder(i)), t = dir(g * l * k, u * k, w * k); at = o.map((y, j) => y + t[j]); }
       else if (h.at === 'other') { const o = i ? 'L ' : 'R ', from = rig.bone(o + 'Forearm', [0, 0, 0]), to = rig.bone(o + 'Hand', [0, 0, 0]), t = dv(0, u * S, w * S); at = moved(from.map((y, j) => mix(y, to[j], l) + t[j])); }
       else at = moved(on()[h.at](g * l, u, w));
       const r = h.ring ? rig.L.ring[i] : h.tip ? [h.tip, 0, h.shape === 'point' ? rig.L.tip[i][2] : 0] : null; if (r) { const side = cross(v, m); at = at.map((y, j) => y - (v[j] * r[0] + m[j] * r[1] + side[j] * r[2]) * S); } // the forefinger is not in the middle of his hand
-      const k = within(q, h.late) * (D.run && h === D.off ? 1 - sm(1.5, 3.5, f.sp) : 1); /* that arm swings as he runs */ H[i] = { p: at, f: v, n: m, w: k, pole: h.low ? h.low.map((y, j) => mix(y, h.pole[j], sm(-.12, .20, u))) : h.pole, rate: 30, tip: h.shape === 'point' ? k : 0, shape: h.shape, tight: (h.tight || 0) * k, up: h.at === 'arm' ? 1 : 0 }; F[i] = h.shape === 'open' ? .8 * k : 0;
+      const k = within(q, h.late) * (D.run && h === D.off ? 1 - sm(1.5, 3.5, f.sp) : 1); /* that arm swings as he runs */ H[i] = { p: at, f: v, n: m, w: k, pole: h.low ? h.low.map((y, j) => mix(y, h.pole[j], sm(-.12, .20, u))) : h.pole, rate: 30, tip: h.shape === 'point' ? k : 0, shape: h.shape, tight: (h.tight || 0) * k, up: h.at === 'arm' ? 1 : 0 }; if (his) { const o = H[i].pole, t = dir(g * o[0], o[1], o[2]), c = Math.cos(rig.yaw), s = Math.sin(rig.yaw); H[i].pole = [(c * t[0] - s * t[2]) * g, t[1], s * t[0] + c * t[2]]; } F[i] = h.shape === 'open' ? .8 * k : 0;
     }
   }
   // --------------------------------------------------------------- on the rim
