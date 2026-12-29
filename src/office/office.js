@@ -131,7 +131,7 @@ export class Office {
   abandon() { this.quitFloor(); this.page = 'home'; this.draw(); }
   hush() { if (isOn()) sound(false); }
   quitFloor() { this.hush(); const { app } = this; app.booked = app.night = null; document.body.classList.remove('career', 'locked'); app.graphics.hideLower(); app.graphics.hideStrip(); app.newGame(); app.demo = true; app.mode = 'office'; app.markers.hide(); app.match.show('office'); }
-  simulateRest() { const { app } = this, { G } = app; const share = Math.min(.99, Math.max(.01, 1 - G.clock / G.o.len)); app.replay.clear(); this.close(app.night.report(G, share)); }
+  simulateRest() { const { app } = this, { G } = app; const share = Math.min(.99, Math.max(.01, G.gone)); app.replay.clear(); this.close(app.night.report(G, share)); }
   fullTime() { const { app } = this; this.close(app.night.report(app.G, 1)); }
   // the game is over: into the books, along with everybody else's
   close(live) {

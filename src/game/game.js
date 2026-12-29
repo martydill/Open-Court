@@ -126,6 +126,8 @@ export class Game {
   get quarters() { return this.o.len > 60 ? 4 : 2; } // a one-minute game has two halves
   get after() { return this.per < this.quarters ? this.o.len * (1 - this.per / this.quarters) : 0; } // time in the quarters still to come
   get toGo() { return this.clock - this.after; }
+  // how much of the game has gone by, as a share of regulation: from 0 to 1, and beyond that in overtime, when the clock starts again
+  get gone() { return 1 - (this.clock - Math.max(0, this.per - this.quarters) * this.extra) / this.o.len; }
   get extra() { return Math.max(60, this.o.len * 5 / 48); } // how long overtime lasts: five minutes of a full game, less of a short one, but never under a minute
   // time is up and the last shot has come down. s: that shot, if it went in
   finish(s) {

@@ -10,6 +10,10 @@ test('every quarter and every overtime is counted once', () => {
   const r = night.report(G, 1); assert.deepEqual(r.quarters, [[5, 2], [1, 4], [3, 3], [2, 2], [1, 1], [4, 0]]); assert.equal(r.ot, 2); assert.deepEqual(r.score, [16, 12]);
 });
 
+test('how much of the game has gone goes on counting in overtime', () => {
+  const G = empty({ len: 180 }); assert.equal(G.gone, 0); G.clock = 45; nearly(G.gone, .75); G.clock = 0; G.per = 4; nearly(G.gone, 1); G.per = 5; G.clock = G.extra; nearly(G.gone, 1); G.clock = 0; nearly(G.gone, 1 + G.extra / 180); G.per = 6; G.clock = G.extra; nearly(G.gone, 1 + G.extra / 180);
+});
+
 // a game somebody is following. go(d): d seconds pass; basket(t, n): team t scores n
 function follow(game = { host: 0 }, omens = [], o = {}) { const G = empty(o), said = [], night = new Night({ ...game, graphics: { strip: (...a) => said.push(a) } }, G, omens); G.phase = 'live'; night.watch(G); return { G, night, said, go(d) { G.clock -= d; night.watch(G); G.ev.length = 0; }, basket(t, n) { G.score[t] += n; night.watch(G); }, sub(i, pl) { assert.ok(G.bench.bring(G.p[i], pl)); } }; }
 const nearly = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);

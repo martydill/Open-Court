@@ -43,9 +43,9 @@ export class Bench {
   }
   // The man the user plays comes off the bench: he is on the floor for the minutes his coach means to give him, in a few long turns. l: what the coach would do without him
   shift(l, pl) {
-    const { G } = this, { len, mins = .3 } = G.o, me = this.on(pl), gone = 1 - G.clock / len, owed = mins * gone - (this.time[pl.key] || 0) / len, rest = l.filter(([p, q]) => p !== me && q !== pl), taken = q => rest.some(c => c[1] === q);
+    const { G } = this, { len, mins = .3 } = G.o, me = this.on(pl), { gone } = G, owed = mins * gone - (this.time[pl.key] || 0) / len, rest = l.filter(([p, q]) => p !== me && q !== pl), taken = q => rest.some(c => c[1] === q);
     if (me) { const mine = l.find(([p]) => p === me), start = this.starters[0][me.role], sub = mine && mine[1] || [start, this.reserve(0, me)].find(q => q && !this.on(q) && !this.out.has(q.key) && !taken(q)); return sub && !taken(sub) && (me.en < TIRED || owed < -SHIFT && this.spell(pl) * len >= LEAST[1]) ? [...rest, [me, sub]] : rest; }
-    if (mins <= 0 || gone < .1 && mins < .5 || this.energy(pl) < .6 || owed < SHIFT * .5 && mins * len - (this.time[pl.key] || 0) < G.clock * .9 || this.spell(pl) * len < LEAST[1] && this.time[pl.key]) return rest;
+    if (mins <= 0 || gone < .1 && mins < .5 || this.energy(pl) < .6 || owed < SHIFT * .5 && mins * (gone * len + G.clock) - (this.time[pl.key] || 0) < G.clock * .9 || this.spell(pl) * len < LEAST[1] && this.time[pl.key]) return rest;
     const off = G.team(0).slice().sort((a, b) => Math.abs(a.pl.pos - pl.pos) - Math.abs(b.pl.pos - pl.pos) || a.en - b.en)[0]; return [...rest.filter(([p]) => p !== off), [off, pl]];
   }
   usual(t, brk) {
