@@ -1,7 +1,10 @@
 // The ten players and two coaches you see, the benches (see sideline.js), the referees (see officials.js) and the photographers and others at the ends (see press.js). They follow whichever game the app is showing.
 import * as THREE from 'three';
+import { handContact } from '../characters/contact.js';
 import { playerMaker } from '../characters/players.js';
 import { makeCoach } from '../characters/bench.js';
+import { NCL } from '../animation/cloth.js';
+import { CT } from '../game/court.js';
 import { effort } from '../animation/effort.js';
 import { Face } from '../animation/face.js';
 import { json, tex } from '../assets.js';
@@ -17,6 +20,7 @@ const ROOM = 2.4; // metres from his middle that a man keeps within, whatever he
 export class Squad {
   constructor(app, { pack, tx }, phone) {
     const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); this.lend = phone ? null : this.faces.lend; const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get, false, this.lend)); this.sideline = new Sideline(app, make, phone); this.officials = new Officials(app, phone); this.press = new PressRow(app, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
+    this.contact = handContact(pack);
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.o = [0, 0, 0];
   }
   meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash, p.band]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes(), ...this.officials.meshes(), ...this.press.meshes()]; }
@@ -51,7 +55,21 @@ export class Squad {
   // skip whoever is out of the picture, and settle the hair of the rest. three goes by the same spheres (boundingSphere) to leave men out of the reflection and out of each lamp's shadows
   view(camera, fov, dt) {
     const P = this.app.G.p; this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); this.players.forEach((q, i) => { if (P[i].off) { q.mesh.visible = false; return; } const m = q.bm, room = q.mesh.boundingSphere; room.center.set(m[12] + m[4], m[13] + m[5], m[14] + m[6]); room.radius = ROOM; this.sphere.copy(room).translate(q.mesh.position); q.mesh.visible = !!q.key && this.frustum.intersectsSphere(this.sphere); });
-    this.players.forEach((q, i) => { if (P[i].off) q.hair.visible = q.lash.visible = q.band.visible = false; else q.place(dt, camera.position, fov); }); this.sideline.view(camera, fov, dt, this.frustum); this.officials.view(camera, this.frustum); this.press.view(camera, this.frustum);
+    // Use the displayed ball, including replay interpolation. Its centre
+    // goes after the cloth offsets, in the same space as the bones.
+    const { mesh: ball } = this.app.ball;
+    this.players.forEach((q, i) => {
+      if (P[i].off) { q.hair.visible = q.lash.visible = q.band.visible = false; return; }
+      const j = q.x0 + 16 + 4 * NCL;
+      q.bm[j] = ball.position.x;
+      q.bm[j + 1] = ball.position.y;
+      q.bm[j + 2] = ball.position.z - this.zc;
+      q.bm[j + 3] = ball.visible ? CT.B : 0;
+      this.contact(q.bm, j);
+      q.sk.boneTexture.needsUpdate = true;
+      q.place(dt, camera.position, fov);
+    });
+    this.sideline.view(camera, fov, dt, this.frustum); this.officials.view(camera, this.frustum); this.press.view(camera, this.frustum);
   }
   bald(fn) { const v = this.players.map(p => p.hair.visible); for (const p of this.players) p.hair.visible = false; this.sideline.bald(fn); this.players.forEach((p, i) => { p.hair.visible = v[i]; }); } // hair is left out of distant reflections
 }

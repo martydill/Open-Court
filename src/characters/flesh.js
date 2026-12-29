@@ -96,6 +96,18 @@ export class Flesh {
       slope[o + 1] = (.026 * bump(ax, .095, .045) - .020 * bump(ax, .23, .065)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .022 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
       const w = W[5], front = sm(-.01, .08, z), back = sm(0, -.07, z), side = sm(.05, .16, ax), hip = Math.min(1, w + W[3]); // the outside of the hips goes with the thighs
       seat[o] += hip * sg * .018 * bump(y, 1.00, .09) * side; seat[o + 2] -= hip * .020 * bump(y, 1.00, .09) * bump(ax, .08, .09) * back; if (w < .01 || y < .85) continue;
+      // Carry the same contours through skin and shirt. Broad pectoral
+      // planes meet at a shallow sternum, with the lower edge rising
+      // towards the armpit. Keep the collar, armholes and tuck fixed.
+      const trunk = w * sm(1.18, 1.32, y) * sm(1.615, 1.54, y) * sm(.21, .155, ax);
+      const chest = bump(ax, .082, .075) * bump(y, 1.463 + .18 * ax, .063);
+      const sternum = bump(ax, 0, .021) * bump(y, 1.492, .083);
+      const rib = bump(y, 1.402 + .22 * ax, .024) * bump(ax, .082, .09);
+      const blade = bump(ax, .105, .054) * bump(y, 1.49, .086);
+      const spine = bump(ax, 0, .033) * bump(y, 1.44, .16);
+      cut[o + 2] += trunk * (front * (.007 * chest - .002 * sternum - .0024 * rib)
+        - back * (.006 * blade - .0025 * spine));
+      cut[o] += sg * trunk * side * (.005 * bump(y, 1.414, .094) - .003 * bump(y, 1.266, .078));
       mus[o] += w * sg * .010 * bump(y, 1.40, .12) * side; mus[o + 1] += w * .013 * bump(ax, .11, .055) * sm(1.57, 1.64, y) * up; mus[o + 2] += w * (.013 * bump(y, 1.47, .075) * bump(ax, .085, .075) * front - .009 * bump(y, 1.50, .11) * back); // lats, the slope to the neck, chest and upper back
       fat[o] += w * sg * .009 * bump(y, 1.13, .13) * side; fat[o + 2] += w * ((.038 * bump(y, 1.16, .14) * bump(x, 0, .15) + .007 * bump(y, 1.44, .08) * bump(ax, .08, .08)) * front - .010 * bump(y, 1.05, .12) * back); // flanks, belly, chest and seat
       taper[o] += w * sg * (.020 * bump(y, 1.40, .11) - .032 * bump(y, 1.12, .12)) * side; taper[o + 2] = w * (.006 * bump(y, 1.44, .11) - .014 * bump(y, 1.12, .12)) * (front - back);
