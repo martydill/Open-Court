@@ -44,6 +44,11 @@ export class Face {
     // a celebration says how he looks, and when he yells
     if (cel) { const { t, len } = p.cel, k = sm(.05, .4, t) * sm(0, .4, len - t), y = cel.shout ? sm(cel.shout[0] - .12, cel.shout[0] + .10, t) * (1 - sm(cel.shout[1] - .25, cel.shout[1], t)) : 0; if (cel.face === 'stern') { g[I.focus] = Math.max(g[I.focus], .85 * k); for (const n of ['jaw', 'part', 'smile']) g[I[n]] *= 1 - k; } if (y > 0) { g[I.jaw] = Math.max(g[I.jaw], (.78 + .08 * Math.sin(t * 31)) * y); g[I.effort] = Math.max(g[I.effort], .75 * y); g[I.focus] = Math.max(g[I.focus], .6 * y); g[I.smile] *= 1 - .6 * y; g[I.part] *= 1 - y; } if (cel.face === 'asleep') { bk = Math.max(bk, k); g[I.smile] = Math.max(g[I.smile], .35 * k); g[I.jaw] = 0; } }
     g[I.down] = sm(.02, -.36, this.eye[1]) * .9; g[I.brow] += sm(.12, .32, this.eye[1]) * .35; g[I.shut] = clamp(1 - g[I.jaw] * 5 - g[I.part] * 2 - g[I.smile] * 1.2 - g[I.effort] * 2, 0, 1);
-    for (let i = 1; i < NE; i++) { const r = i === I.down ? 30 : i === I.jaw || i === I.effort ? 13 : 7; w[i] += (g[i] - w[i]) * (1 - Math.exp(-dt * r)); } { const lid = B.lid * (1 - w[I.down]); w[I.blink] = lid + (1 - lid) * clamp(bk, 0, 1) * (1 - .45 * w[I.down]); } p.rig.eye[2] = w[I.blink];
+    for (let i = 1; i < NE; i++) { const r = i === I.down ? 30 : i === I.jaw || i === I.effort ? 13 : 7; w[i] += (g[i] - w[i]) * (1 - Math.exp(-dt * r)); }
+    // A little of a squint while concentrating or straining. Leave room for a full blink.
+    const squint = .075 * clamp(w[I.focus], 0, 1) + .09 * clamp(w[I.effort], 0, 1);
+    const lid = (B.lid + (1 - B.lid) * squint) * (1 - w[I.down]);
+    w[I.blink] = lid + (1 - lid) * clamp(bk, 0, 1) * (1 - .45 * w[I.down]);
+    p.rig.eye[2] = w[I.blink];
   }
 }

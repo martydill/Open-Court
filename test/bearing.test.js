@@ -37,3 +37,24 @@ test('a face at rest settles, keeps its own habits, and changes with the man', (
   run(60); const [low, high] = run(1800), i = Object.fromEntries(EX.map((n, k) => [n, k])); assert.ok(high[i.blink] <= 1.0001); assert.ok(high[i.brow] - low[i.brow] > .1 || high[i.blow] - low[i.blow] > .1, 'something moves');
   p.pl = by('open'); F.update(G, 1 / 30); assert.equal(F.b.look, 'open');
 });
+
+test('effort and concentration narrow the eyes without preventing a full blink', () => {
+  const rig = { L: { C: { Head: 0 } }, G: [1, 0, 0, 0, 1, 0, 0, 0, 1], P: [0, 1.8, 0], eye: [0, 0, 0] };
+  const p = { pl: men[0], rig, vx: 0, vz: 0, s: 1, en: 1 };
+  const face = new Face(p), G = { phase: 'dead', ball: {}, o: { len: 180 }, p: [p] };
+  face.glance = 10;
+  const blink = EX.indexOf('blink');
+  for (const expression of ['effort', 'focus']) {
+    face.w.fill(0);
+    face.bt = -1;
+    face.update(G, 0);
+    const rest = face.w[blink];
+    face.w[EX.indexOf(expression)] = 1;
+    face.update(G, 0);
+    assert.ok(face.w[blink] > rest && face.w[blink] < rest + .1);
+    face.bt = .07;
+    face.update(G, 0);
+    assert.equal(face.w[blink], 1);
+    assert.equal(rig.eye[2], 1);
+  }
+});
