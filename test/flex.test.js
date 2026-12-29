@@ -33,3 +33,21 @@ test('the biceps rises in one smooth dome, highest in the middle of what shows o
     const peak = most(.32, .44, 0, .5), near = most(.10, .18, 0, .5), far = most(.60, .68, 0, .5), low = most(.80, .88, 0, .5), back = most(.4, .6, Math.PI, .5); assert.ok(peak > .042 && peak < .058, `${s} biceps ${peak}`); assert.ok(near < peak * .5 && far < peak * .4, `${s} not in the middle: ${near}, ${peak}, ${far}`); assert.ok(low < peak * .1, `${s} elbow ${low}`); assert.ok(back > .010 && back < peak / 2, `${s} triceps ${back}`); assert.ok(most(0, .12, .7, .6) > .008, `${s} shoulder`);
   }
 });
+
+test('bending either elbow lifts the upper forearm and leaves the wrist still', () => {
+  const groups = S.map(([a, b], i) => [a + (i > 1 ? now.added : 0), b + (i ? now.added : 0)]);
+  const { pump } = new Flesh(now.pos, now.si, now.sw, now.ix, groups, g.bones, H);
+  for (const side of ['L', 'R']) {
+    const elbow = H[side + ' Forearm'], axis = H[side + ' Hand'].map((x, i) => x - elbow[i]);
+    let peak = 0, wrist = 0;
+    for (const v of new Set(now.ix.subarray(...groups[1]))) {
+      const offset = at(now.pos, v).map((x, i) => x - elbow[i]), t = dot(offset, axis) / dot(axis, axis);
+      if (Math.hypot(...offset.map((x, i) => x - t * axis[i])) > .09) continue;
+      const shift = Math.hypot(...at(pump.d, v));
+      if (t > .15 && t < .4) peak = Math.max(peak, shift);
+      if (t > .85 && t < 1) wrist = Math.max(wrist, shift);
+    }
+    assert.ok(peak > .003 && peak < .005, side + ' forearm ' + peak);
+    assert.ok(wrist < .0001, side + ' wrist ' + wrist);
+  }
+});

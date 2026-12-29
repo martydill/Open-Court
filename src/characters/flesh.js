@@ -44,7 +44,16 @@ export class Flesh {
         else if (k === 2) { a = .007 * bump(t, .22, .20); b = .002 * bump(t, .2, .3); u = a * .4; } else if (k === 3) { a = .010 * bump(t, .55, .28); b = .008 * bump(t, .25, .35); u = -a * .65; } else { a = .010 * bump(t, .25, .17) * (.45 + .55 * sm(.5, -.6, c[2])); b = .002 * bump(t, .25, .25); u = -a * .4; h = (.012 * bump(t, .17, .11) - .013 * bump(t, .44, .14)) * (.35 + .65 * sm(.5, -.6, c[2])); }
         // a muscle at work: the biceps, on the side the elbow bends to, and the two heads of the calf
         const arm = L[sg > 0 ? 0 : 1]; let m = c, p1 = 0, p2 = 0; // m: out from the middle of the arm
-        if (k < 3) { const s = k === 1 ? 'upper' : 'fore', q = square(arm.front, d), w = square(arm.out, d), [e, f] = MIDDLE[s](t); m = r.map((v, i) => v - q[i] * e - w[i] * f); const l = 1 / Math.max(.02, Math.hypot(...m)); m = m.map(v => v * l); if (k === 1) p1 = .017 * bump(t, .54, .17) * sm(.05, .85, dot(m, q)); p2 = tensed[s](t, Math.atan2(dot(m, w), dot(m, q))) - FULL * p1; /* in place of what bending the elbow does */ }
+        if (k < 3) { const s = k === 1 ? 'upper' : 'fore', q = square(arm.front, d), w = square(arm.out, d), [e, f] = MIDDLE[s](t); m = r.map((v, i) => v - q[i] * e - w[i] * f); const l = 1 / Math.max(.02, Math.hypot(...m)); m = m.map(v => v * l);
+          // A bent elbow draws the biceps towards the shoulder. The long
+          // muscle on the thumb side of the forearm also lifts under load.
+          const angle = Math.atan2(dot(m, w), dot(m, q));
+          if (k === 1) {
+            p1 = .018 * lop(t, .47, .20, .155) * round(angle, 0, .98)
+              + .004 * bump(t, .62, .17) * round(angle, 1.32, .55)
+              - .0025 * bump(t, .78, .11) * round(angle, 0, .76);
+          } else p1 = .62 * tensed.fore(t, angle);
+          p2 = tensed[s](t, angle) - FULL * p1; /* in place of what bending the elbow does */ }
         else if (k === 4) p1 = .008 * bump(t, .22, .13) * sm(.2, -.7, c[2]) * (.75 + .25 * Math.abs(c[0]));
         for (let i = 0; i < 3; i++) { flex[o + i] += m[i] * p2 * W[k]; pump[o + i] += m[i] * p1 * W[k]; mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
       const up = 1 - sm(1.66, 1.745, y); // the neck stretches evenly to the head, which stays put, or it tears
