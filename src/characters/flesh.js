@@ -13,8 +13,8 @@ export const MIDDLE = { upper: t => [.009, -.039 + .022 * clamp((t - .3) / .7, 0
 // An arm tensed for show, bent at the elbow, in metres out from its middle. t: how far along it a point is; th: where round it, 0 on the side the elbow bends to, 1.57 on the outside and -1.57 on the inside
 const round = (a, c, w) => bump(Math.atan2(Math.sin(a - c), Math.cos(a - c)), 0, w), lop = (t, c, a, b) => bump(t, c, t < c ? a : b);
 export const tensed = {
-  // the biceps drawn up into a ball; the triceps full behind it; the cap of the shoulder; and a dip between that and the biceps. The mesh is too coarse for the furrows: TENSE in shaders.js draws those
-  upper: (t, th) => .044 * lop(t, .455, .115, .15) * round(th, .12, .95) - .009 * bump(t, .78, .10) * round(th, .2, 1.1) + .011 * lop(t, .50, .17, .20) * round(th, Math.PI, 1) + .030 * lop(t, .05, .11, .11) * round(th, .7, 1.1) - .008 * bump(t, .255, .055) * round(th, .5, 1),
+  // drawn from photographs: the biceps in one long smooth dome, highest in the middle of what shows of the upper arm; the triceps in a long full curve below it; and the cap of the shoulder. The mesh is too coarse for the valley between them: TENSE in shaders.js draws that
+  upper: (t, th) => .052 * lop(t, .37, .14, .155) * round(th, 0, 1) - .007 * bump(t, .70, .10) * round(th, 0, 1) + .015 * lop(t, .46, .22, .24) * round(th, Math.PI, 1.1) + .014 * lop(t, .06, .12, .13) * round(th, .7, 1.1),
   // the muscle that runs from the elbow to the thumb, and the ones that close the fist
   fore: (t, th) => .007 * lop(t, .20, .12, .20) * round(th, .9, .8) + .006 * lop(t, .27, .14, .20) * round(th, -1.3, .9)
 };
