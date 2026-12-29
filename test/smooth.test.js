@@ -52,3 +52,44 @@ test('nobody jerks about in a game', () => {
   } }
   const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 20], ['Foot', 15]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
 });
+
+describe('changing direction', () => {
+  test('hips brake into a reversal at the same pace across frame rates', () => {
+    const ends = [30, 60, 120].map(hz => {
+      const r = rig(); let speed = 0, peak = 0;
+      for (let i = 0; i < hz; i++) {
+        const vl = i < hz / 2 ? 4 : -4, before = r.hips ?? 0;
+        const next = (r.sidle({ vf: 0, vl }, 4, 1 / hz) - before) * hz;
+        assert.ok(Math.abs(next) <= 7.001);
+        peak = Math.max(peak, Math.abs(next - speed)); speed = next;
+        if (i === hz / 2 - 1) assert.ok(r.hips > 1.45);
+      }
+      assert.ok(peak < 4 && r.hips < -1.4);
+      return r.hips;
+    });
+    assert.ok(Math.max(...ends) - Math.min(...ends) < .01);
+  });
+  test('a new look and a nod gather speed and still reach the other side', () => {
+    const r = rig();
+    for (let i = 0; i < 60; i++) {
+      const side = i < 30 ? 1 : -1, yaw = r.look[0], nod = r.nod[0];
+      r.update({ ...still, look: [10 * side, 1.85, 0], nod: [.2 * side, 0, 0] }, DT);
+      if (i === 30) {
+        assert.ok(yaw > 1 && nod > .19);
+        assert.ok(Math.abs(r.look[0] - yaw) < .08);
+        assert.ok(Math.abs(r.nod[0] - nod) < .08);
+      }
+    }
+    assert.ok(r.look[0] < -1 && r.nod[0] < -.19);
+  });
+  test('a target just behind either shoulder leaves the head facing forward', () => {
+    for (const side of [-1, 1]) {
+      const r = rig();
+      for (let i = 0; i < 45; i++) {
+        r.G[L.C.Spine2 * 9 + 8] = 1;
+        r.gaze({ ...still, look: [.01 * side, 1.85, -5] }, DT);
+      }
+      assert.ok(Math.abs(r.look[0]) < .001);
+    }
+  });
+});
