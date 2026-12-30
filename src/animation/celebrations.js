@@ -172,10 +172,25 @@ export function trunk(D, t) { const v = Array.from({ length: 6 }, (_, k) => D.bo
 
 /* On the rim, once the ball is through. t is in seconds since he began, and each is over again after `len`
    up: how far he pulls himself up, in shares of the way his arms let him. knees: thigh and knee added to his legs
-   slap: only for the hand that didn't dunk: how far it is on its way to the glass, 0 on the rim or by his side and 1 flat on the backboard */
+   slap: only for the hand that didn't dunk: how far it is on its way to the glass, 0 on the rim or by his side and 1 flat on the backboard
+   legs: a hang that starts at the catch, with thigh and knee on the free and dunking sides as in HANGS. turn: radians to his left.
+   free: a hand that never catches the rim, [time, out, up, forward] from that shoulder. He turns away from the gripping hand. */
+const hang = { two: true, least: .45, len: 1.7, up: () => 0, slap: () => 0, knees: [0, 0] };
+// The legs carry him round, then swing back past centre as his weight settles.
+const SWING = [[0, 0], [.43, .95], [.92, -.33], [1.36, .16], [1.7, 0]], twist = t => curve(SWING, t, 1);
+const side = { ...hang, legs: [.72, 1.02, .54, .92], up: t => .27 * sm(0, .32, t) * (1 - sm(.42, .82, t)) };
 export const ON_RIM = {
   chin: { name: 'Hanging, a chin-up', len: .86, least: .85, two: true, up: t => sm(0, .40, t) * (1 - sm(.50, .86, t)), knees: [.55, .95], slap: () => 0 },
-  slap: { name: 'Hanging, a slap on the backboard', len: .70, least: .62, two: false, up: t => .72 * sm(0, .30, t) * (1 - sm(.36, .70, t)), knees: [.25, .50], slap: t => { const u = clamp(t / .30, 0, 1); return u * u * (1.7 - .7 * u) * (1 - sm(.34, .68, t)); } }
+  slap: { name: 'Hanging, a slap on the backboard', len: .70, least: .62, two: false, up: t => .72 * sm(0, .30, t) * (1 - sm(.36, .70, t)), knees: [.25, .50], slap: t => { const u = clamp(t / .30, 0, 1); return u * u * (1.7 - .7 * u) * (1 - sm(.34, .68, t)); } },
+  low: { ...hang, name: 'Hanging low, arms and legs stretched out', legs: [-.26, -.72, -.24, -.68] },
+  high: { ...hang, name: 'Hanging high, elbows bent', legs: [.58, 1.28, .52, 1.18], up: t => .72 * sm(0, .30, t) * (1 - sm(1.18, 1.63, t)) },
+  left: { ...side, name: 'Hanging, twisting left', turn: twist },
+  right: { ...side, name: 'Hanging, twisting right', turn: t => -twist(t) },
+  solo: { ...hang, name: 'Hanging by one hand', two: false, legs: [-.16, .82, .4, .66], turn: t => .45 * twist(t),
+    free: [[0, .25, -.43, .14], [.32, .48, -.28, .16], [.83, .16, -.58, .08], [1.32, .26, -.52, .16], [1.7, .18, -.54, .12]] },
+  flare: { ...hang, name: 'Hanging by one hand, swinging out', two: false, legs: [.12, 1.12, 1.1, .86], turn: twist,
+    up: t => .38 * sm(0, .35, t) * (1 - sm(.53, 1.08, t)),
+    free: [[0, .32, -.36, .12], [.40, .61, .02, .06], [.78, .46, -.32, .23], [1.26, .21, -.53, .09], [1.7, .25, -.49, .14]] }
 };
 // what a man likes to do, worked out from his name: he keeps coming back to the same two or three. flash: how much he shows at all, from .5 to 1.4
 export function taste(pl) {

@@ -94,11 +94,24 @@ export class Hands {
     H[a.hand] = { p: k.q, f: k.h, n: k.n, w: k.fade, up: a.kind === 'hook' ? 0 : sm(0, .20, t) * (1 - sm(a.land - .10, a.land + .10, a.t)), pole: k.pole, rate: 30 }; if (end !== 'snap') { const z = sm(a.land - .10, a.land + .24, a.t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); if (z > 0) { h.p = to(h.p, W(-l * .24, 1.08 * p.s, .30)).map((v, i) => v + dv(0, 0, (a.kind === 'hook' ? .15 : .33) * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .05, -.35, .92)); h.n = to(h.n, dv(l * .60, -.78, -.15)); h.pole = [.40, -.60, -.45].map((v, i) => mix(k.pole[i], v, z)); h.w = 1 - sm(e - .26, e, a.t); } return; } // down in front of his shoulder once he has landed, and out round it, with his elbow no more than half bent
     const z = sm(.12, .42, t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); h.p = to(h.p, W(-l * .30, 1.12 * p.s + up, .30)); h.p = h.p.map((v, i) => v + dv(0, 0, (a.kind === 'hook' ? .16 : .33) * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .10, -.25, .95)); h.n = to(h.n, dv(l * .25, -.95, -.15)); h.w = Math.max(h.w, z); h.pole = [.55, -.55, -.35]; // down in front of him, not through his chest
   }
+  // Only the dunking hand takes his weight. Carry the free arm out from the finish,
+  // swing it from the shoulder and give it back to the landing clip as he drops.
+  freeOnRim({ p, a, dv, H, rim }, i, T) {
+    const g = sign(i), K = rim.D.free, at = j => curve(K, rim.t, j);
+    const d = dv(g * at(1), at(2), at(3)), S = p.s * p.rig.armL, sh = p.rig.shoulder(i);
+    const [f, n] = squared(d, dv(-g * .4, -.6, .75)), to = sh.map((v, j) => v + d[j] * S);
+    const enter = sm(0, .26, T), leave = a.dropped ? sm(0, .26, a.dt) : 0;
+    if (a.D.free && enter < 1) this.balance(H, a, p, dv);
+    const from = H[i], blend = (key, v) => from ? v.map((x, j) => mix(from[key][j], x, enter)) : v;
+    H[i] = { p: blend('p', to), f: blend('f', f), n: blend('n', n), w: (from ? 1 : enter) * (1 - leave), pole: [.70, -.45, -.30], rate: 16, arc: true };
+  }
   // On down after the ball, with the wrist broken over the front of the ring; then back until the fingers hook round it, or off it and away
   onRim(pose) {
     const { p, a, dv, H, F, rim } = pose, G = this.G, h = G.hoop(p.team), T = (a.rt || 0) + G.dt, keep = !a.dropped && !a.late && (a.hg || a.hang > 0 || a.user && G.controls.held), lv = dv(1, 0, 0), bar = [0, 0, 0]; a.kp = keep;
     for (const i of BOTH) {
-      const g = sign(i), main = a.two || i === a.hand; if (!main && !keep && !a.hg) {
+      const g = sign(i), main = a.two || i === a.hand;
+      if (!main && rim?.D.free && (keep || a.hg)) { this.freeOnRim(pose, i, T); continue; }
+      if (!main && !keep && !a.hg) {
         if (a.D.free) this.balance(H, a, p, dv);
         if (a.back) { const sh = p.rig.shoulder(i), d = dv(g * .10, 0, .36); H[i] = { p: [sh[0] + d[0], sh[1] - .22, sh[2] + d[2]], f: dv(-g * .2, .25, 1), n: dv(-g * .8, -.5, .1), w: sm(0, .16, T), arc: true, pole: [.7, -.6, 0], rate: 16 }; } continue; // his back is to the glass, so that arm stays in front of him
       } const phi = g * (a.two ? .47 : main ? .34 : .50), cp = Math.cos(phi), sp = Math.sin(phi); G.hoops.rimAt(h, a.ux, a.uz, lv[0], lv[2], phi, bar); const ix = cp * a.ux - sp * lv[0], iz = cp * a.uz - sp * lv[2], sh = p.rig.shoulder(i), hz = (bar[0] - sh[0]) * ix + (bar[2] - sh[2]) * iz, el = clamp(Math.atan2(bar[1] - sh[1], hz), .5, 1.75), [out, gb] = RIM_GRIP.map(v => v * p.s);

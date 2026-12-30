@@ -58,16 +58,26 @@ export class Antics {
     }
   }
   // --------------------------------------------------------------- on the rim
-  // Settled as the dunk goes through: a man who is going to hang there long enough may pull himself up, or slap the glass with his free hand. The user may let go at any time, so his waits until he has hung on for a moment
-  // a.rim: { k, t: seconds since he began } or null if he only hangs there
+  // Choose once as the ball goes through, before the other hand starts towards the rim.
   hanging(p, a) {
-    if (a.rim === undefined) { const { flash, likes } = this.taste(p), fits = k => !a.back && (ON_RIM[k].two || !a.two) && (a.user || a.hang >= ON_RIM[k].least), l = Object.keys(ON_RIM).filter(fits), u = this.r(), v = this.r() * l.reduce((n, k) => n + likes[k], 0); a.rim = this.rim ? { k: this.rim, t: 0 } : l.length && u < .70 * flash ? { k: l.length > 1 && v > likes[l[0]] ? l[1] : l[0], t: 0 } : null; }
-    return a.rim;
+    if (a.rim !== undefined) return a.rim;
+    const { flash, likes } = this.taste(p), fits = k => !a.back && (ON_RIM[k].two || !a.two) && (a.user || a.hang >= ON_RIM[k].least);
+    const choices = Object.keys(ON_RIM).filter(fits), show = this.r() < .70 * flash;
+    // Give even a player who prefers two hands a chance to ride out a one-handed finish.
+    const weight = k => likes[k] + (ON_RIM[k].free ? 1 : 0);
+    let pick = this.r() * choices.reduce((n, k) => n + weight(k), 0);
+    const k = this.rim || (show && choices.find(k => (pick -= weight(k)) <= 0));
+    return a.rim = k ? { k, t: 0 } : null;
   }
-  // how far he has pulled himself up, and how far the free hand is on its way to the glass
+  // A hang begins at the catch. Wait a moment for a chin-up or slap in case the user lets go.
   onRim(p, a, dt) {
-    const q = this.hanging(p, a); if (!q) return null; const D = ON_RIM[q.k]; if (a.hg > (a.user ? .22 : 0) && !a.dropped || q.t > 0 && a.dropped) q.t += dt; const off = a.dropped ? 1 - sm(0, .24, a.dt) : 1; if (D.slap(q.t) > .97 && !q.hit) { q.hit = true; this.hits.push(p.id); }
-    return { D, up: D.up(q.t) * off, slap: D.slap(q.t) * off };
+    const q = this.hanging(p, a); if (!q) return null;
+    const D = ON_RIM[q.k], wait = a.user && !D.legs ? .22 : 0;
+    if (a.hg > wait && !a.dropped || q.t > 0 && a.dropped) q.t += dt;
+    const off = a.dropped ? 1 - sm(0, .24, a.dt) : 1, slap = D.slap(q.t);
+    if (slap > .97 && !q.hit) { q.hit = true; this.hits.push(p.id); }
+    const turn = D.turn ? D.turn(q.t) * off * (D.free && !a.hand ? -1 : 1) : 0;
+    return { D, t: q.t, turn, up: D.up(q.t) * off, slap: slap * off };
   }
   lift(p, r) { return r ? r.up * PULL * p.s : 0; }
   // From its place on the ring to the glass and back again, out round the side of the ring. The pads of his fingers land first, because that is as far as an arm gets while the other holds him up
