@@ -41,6 +41,12 @@ test('arms are about as long as each other for the height', () => { const m = av
 test('trunks don’t spread towards the waist', () => {
   each((z, who, p) => assert.ok(z.waistWide / z.chestWide < (p.look.w.fat > .14 ? 1.21 : 1.15), `${who}: waist ${z.waistWide.toFixed(1)} cm wide, chest ${z.chestWide.toFixed(1)} cm`)); assert.ok(avg(men, 'waistWide') < avg(men, 'chestWide'));
 });
+test('the shirt tapers gradually from chest to waist, even on broad builds', () => {
+  each((z, who) => {
+    assert.ok(z.chestWide < 1.20 * z.waistWide, `${who}: chest to waist ${(z.chestWide / z.waistWide).toFixed(2)}`);
+    assert.ok(z.chestWide < 1.16 * z.bellyWide, `${who}: chest to midriff ${(z.chestWide / z.bellyWide).toFixed(2)}`);
+  });
+});
 test('crossed arms know how far out the front of every shirt is', () => {
   const off = [[1.29, 'bellyFront'], [1.40, 'chestFront']].flatMap(([u, k]) => { const l = men.map(({ p, z }) => [z[k] - swell(new Rig(lib(), p.s, p.look.b).broad, u), p.name]), m = l.reduce((a, q) => a + q[0], 0) / l.length; return l.map(q => [q[0] - m, `${q[1]} at ${u}`]); });
   for (const [d, who] of off) assert.ok(Math.abs(d) < .008, `${who}: ${(d * 1000).toFixed(1)} mm out`);

@@ -2,6 +2,7 @@
 import { ROUND } from './characters/fit.js';
 import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
+import { NCL } from './animation/cloth.js';
 import { EFFORT, FULL, TIGHT } from './animation/effort.js';
 import { SHEET } from './art/ink.js';
 export const NOISE = `
@@ -60,13 +61,54 @@ const CLOTH = `
 const RIPPLE = `
  uniform vec4 uHang;
  float clF(float th,float v,float s){ float q=th*6.28318; return aCl.x>2.5?(sin(q*9.+sin(q*2.+uHang.x)*1.6+v*2.+s)*.6+sin(q*5.+uHang.y-v*3.)*.5)*.0042*smoothstep(1.,2.,v):(sin(q*uHang.z+uHang.x+aCl.x*2.1+sin(q*2.+uHang.y)*1.5+s)*.7+sin(q*uHang.w-uHang.y+aCl.x*3.7+v*1.2+s*.6)*.5)*.0068*smoothstep(.35,1.9,v); }`;
+// Blending two rotations shortens a vector across the bend. Compare the
+// blended radius to its RMS length under the individual bones, so that
+// scaling a player uniformly does not inflate the joints. Limit the lift
+// and let it vanish smoothly where opposite rotations cancel completely.
+const SUPPORT = `
+// Keep the thickness of each finger by moving the centre of its pad
+// out of the ball. Projecting the surface alone would flatten the nail.
+vec3 contact(vec3 p, vec3 n, highp sampler2D bones, int offset){
+  int w=textureSize(bones,0).x, i=offset+${NCL};
+  vec4 ball=texelFetch(bones,ivec2(i%w,i/w),0);
+  if(ball.w<=0.) return p;
+  i+=position.x>0.?1:2;
+  vec3 shift=texelFetch(bones,ivec2(i%w,i/w),0).xyz;
+  p+=shift*smoothstep(.455,.628,abs(position.x));
+  vec3 d=p-ball.xyz;
+  if(dot(d,d)>.04) return p;
+  float radius=mix(.014,.009,smoothstep(.65,.72,abs(position.x)));
+  vec3 centre=d-n*(radius*inversesqrt(max(dot(n,n),1.e-6)));
+  float dist=length(centre), lift=ball.w+radius+.0006-dist;
+  float ease=smoothstep(.62,.655,abs(position.x))*smoothstep(.025,.085,dist);
+  return p+centre*(ease*clamp(lift,0.,.007)/max(dist,.001));
+}
+attribute vec3 aSupport;
+vec3 restoreRadius(vec3 r, float squareRadius){
+  float d=dot(r,r);
+  float gain=sqrt(max(squareRadius,d)/max(d,1.e-12))-1.;
+  return r*clamp(gain,0.,.6);
+}`;
+const BEND = CL0 => `
+if(dot(aSupport,aSupport)>0.){
+  vec3 x=mat3(boneMatX)*aSupport,y=mat3(boneMatY)*aSupport;
+  vec3 z=mat3(boneMatZ)*aSupport,w=mat3(boneMatW)*aSupport;
+  vec3 r=x*skinWeight.x+y*skinWeight.y+z*skinWeight.z+w*skinWeight.w;
+  transformed+=restoreRadius(r,dot(skinWeight,vec4(dot(x,x),dot(y,y),dot(z,z),dot(w,w))));
+}
+if(abs(position.x)>.455){
+  vec3 n=(mat3(boneMatX)*normal)*skinWeight.x+(mat3(boneMatY)*normal)*skinWeight.y
+        +(mat3(boneMatZ)*normal)*skinWeight.z+(mat3(boneMatW)*normal)*skinWeight.w;
+  transformed=contact(transformed,n,boneTexture,${CL0});
+}`;
 export function patchDepth(m, CL0) {
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
    #define CL0 ${CL0}
    #ifdef USE_SKINNING
-   ${CLOTH}
+   ${CLOTH}${SUPPORT}
    #endif`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
    #ifdef USE_SKINNING
+   ${BEND(CL0)}
    if(aCl.x>.5) transformed+=clD(aCl.y,aCl.z)*aCl.w;
    #endif`); }; m.customProgramCacheKey = () => 'cl-depth'; return m;
 }
@@ -425,6 +467,9 @@ export function patchSurface(m, kind, u) {
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth. Hardly at all on the shoulders, where the straps lie close: the far strap would show through
       .replace('#include <project_vertex>', `#include <project_vertex>
       { float k=aUn; vJoin=aJoin; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,mix(.045,.014,smoothstep(1.50,1.58,position.y))*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
+    if (kind === 'skin' && !head) s.vertexShader = s.vertexShader
+      .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + SUPPORT)
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + BEND(CL0));
     if (uni || kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
       ${SEATED}`);
     if (kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHOE).replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -698,7 +743,8 @@ export function patchBall(m, u) {
 }
 
 export const COURT_PARS = `
- uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc; varying vec3 vW;
+ uniform int uHardwood; // 7 full, 3 medium, 1 low
+ uniform vec3 uHeel[20]; uniform sampler2D uWear,uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc; varying vec3 vW;
  #ifdef OPEN
  uniform vec3 uLine; uniform float uWorn,uPool;
  // asphalt or concrete: how light it is, about 1. x: every grain, y: only what is broad enough to be seen from afar
@@ -738,7 +784,15 @@ export function patchCourt(m, u) {
       if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.42+.55*st.x)*.86,ar.a*(1.-worn)); vec3 white=uLine*(.45+.55*st.x);
       #else
       vec2 wuv=vW.xz/3.42; vec3 wood=texture2D(uWood,wuv).rgb; vec3 wl=textureLod(uWood,wuv,6.).rgb;
-      float far=smoothstep(.002,.02,length(fwidth(wuv))); float macro=vn(vW.xz*vec2(.55,.16)+3.)*.10+.95; wood*=macro;
+      // Sample inside each of wood.jpg's 60 strips. The colour changes at the actual end joints.
+      float strip=wuv.x*60., nearBoard=1.-smoothstep(.35,1.,fwidth(strip));
+      float grain=textureLod(uWood,vec2((floor(strip)+.5)/60.,wuv.y),4.).g;
+      float board=nearBoard*clamp((grain-.40)*4.+.42*(h11(floor(strip))-.5),-.65,.65);
+      bool fullWood=uHardwood==7, lowWood=uHardwood==1;
+      vec2 wear=vec2(0.);
+      if(fullWood) wear=texture2D(uWear,vW.xz/6.).rg;
+      else if(!lowWood) wear=texture2D(uWear,vW.xz/6.,1.).rg;
+      float macro=lowWood?1.:vn(vW.xz*vec2(.55,.16)+3.)*.10+.95; wood*=macro*(1.+.17*board);
       wood=wood*vec3(.62,.555,.49)*uTint;
       vec2 mk=marks(p); float inC=fill(bx(q,vec2(7.62,14.325)));
       float lum=dot(wood,vec3(.33))/max(1e-4,dot(wl*uTint*vec3(.62,.555,.49),vec3(.33))); vec3 col=wood; vec2 au=vec2(.5-p.x/20.,max(.0009,1.-(p.y+3.2)/17.525)); vec4 ar=texture2D(uArt,au);
@@ -750,11 +804,21 @@ export function patchCourt(m, u) {
       #ifdef OPEN
       L*=1.-.75*worn;
       #endif
-            col=mix(col,white,L);
+      col=mix(col,white,L);
+      #ifndef OPEN
+      float ink=max(L,max(ar.a,lg.a));
+      float fleck=fullWood?.08*(vn(vW.xz*90.)-.5)*nearBoard:0.;
+      col*=1.+ink*(.075*board+fleck);
+      col=col*(1.-.38*wear.g)+vec3(.12)*wear.r;
+      #endif
       diffuseColor.rgb=mix(col,vec3(.13),uClay);`)
-      .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; float roughnessFactor=.17+.20*scuff;
-      #ifdef OPEN
-      roughnessFactor=.84;
+      .replace('#include <roughnessmap_fragment>', `#ifdef OPEN
+      float roughnessFactor=.84;
+      #else
+      float polish=.5;
+      if(!lowWood) polish=.65*vn(vW.xz*vec2(1.4,.6))+.35*(fullWood?vn(vW.xz*9.):.5);
+      float scuff=clamp(polish-.54*board+.13*ink+.85*wear.r+1.25*wear.g,0.,1.);
+      float roughnessFactor=.15+.25*scuff;
       #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef STONE
@@ -762,7 +826,17 @@ export function patchCourt(m, u) {
       #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       float occ=1.; float tight=1.; // the ball, then the men: two feet and the hips of each, unless he is too far off for any of them to count; then one for each referee
-      for(int m=0;m<14;m++){ bool man=m>0&&m<11; if(man){ vec2 h=uBlob[20+m].xz-vW.xz; if(dot(h,h)>uBlobFar[m-1]) continue; } for(int k=man?0:2;k<3;k++){ int i=m>0?(k<2?m*2-1+k:20+m):0; vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}}
+      for(int m=0;m<14;m++){ bool man=m>0&&m<11; if(man){ vec2 h=uBlob[20+m].xz-vW.xz; if(dot(h,h)>uBlobFar[m-1]) continue; } for(int k=man?0:2;k<3;k++){ int i=m>0?(k<2?m*2-1+k:20+m):0; vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o;
+        if(i<21 && i>0 && q2<.25){
+          vec3 heel=uHeel[i-1]-vW;
+          vec2 axis=d.xz-heel.xz;
+          float t=clamp(-dot(heel.xz,axis)/max(dot(axis,axis),.0001),-.10,1.15);
+          float lift=max(0.,mix(heel.y,d.y-.05,clamp(t,0.,1.)));
+          float dist=length(heel.xz+t*axis);
+          float contact=1.-smoothstep(.024,.087+.42*lift,dist);
+          tight*=1.-.93*contact*(1.-smoothstep(.0,.16,lift));
+        }
+      }}
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc);
       #ifdef OPEN
       pool=mix(1.,1.-.8*smoothstep(-1.,8.,oc),uPool);
@@ -773,13 +847,33 @@ export function patchCourt(m, u) {
       { vec3 V=normalize(cameraPosition-vW); vec4 rp=uReflM*vec4(vW,1.); reflectedLight.indirectSpecular=texture2D(uSoft,rp.xy/rp.w).rgb*pow(1.-clamp(V.y,0.,1.),3.)*uReflOn*occ*tight; }
       #else
       { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
-        vec2 n=vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5; vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w+n*.0032;
-        // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
-        // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
-        vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
-        float lod=.15+1.5*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); vec3 r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
-        if(soft<1.){ r=vec3(0.); float wsum=0.; for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;wsum+=w;} r=mix(r,far4.rgb*wsum,soft)/wsum; }
-        reflectedLight.indirectSpecular=r*F*uReflOn*mix(.40,1.,occ*tight); }
+        vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w;
+        vec3 r;
+        if(lowWood){
+          // Mipmaps of the sharp mirror replace both spread passes. Keep the shoes in focus.
+          float depth=texture2D(uReflD,uv).r;
+          float away=1.-vViewPosition.z*(uReach.x+(1.-depth)*(uReach.y-uReach.x))/(uReach.x*uReach.y);
+          float lod=.12+.8*scuff+1.8*smoothstep(.12,.72,away);
+          r=min(textureLod(uRefl,uv,lod).rgb,vec3(2.3));
+        }else{
+          if(fullWood) uv+=(vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5)*.0032;
+          else uv.x+=board*.002;
+          // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
+          // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
+          vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
+          float lod=.08+1.95*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
+          if(soft<1.){
+            int radius=uHardwood/2;
+            r=vec3(0.); float wsum=0.;
+            for(int i=-radius;i<=radius;i++){
+              float w=exp(-float(i*i)*.16);
+              r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;
+              wsum+=w;
+            }
+            r=mix(r,far4.rgb*wsum,soft)/wsum;
+          }
+        }
+        reflectedLight.indirectSpecular=r*F*(1.29-.62*scuff)*uReflOn*mix(.14,1.,occ*tight); }
       #endif`);
   };
   return m;
@@ -841,9 +935,19 @@ export const MOTION_FRAG = `varying vec4 vNow,vOld;void main(){gl_FragColor=vec4
 export function motionVert(kind, CL0) {
   const cloth = kind === 'player', pose = (bones, n) => `mat4 bone${n}(float i){int w=textureSize(${bones},0).x,j=int(i+.5)*4;ivec2 a=ivec2(j%w,j/w);return mat4(texelFetch(${bones},a,0),texelFetch(${bones},a+ivec2(1,0),0),texelFetch(${bones},a+ivec2(2,0),0),texelFetch(${bones},a+ivec2(3,0),0));}
   ${cloth ? SWING(bones, n) : ''}
-  vec4 pose${n}(){vec4 p=vec4(position,1.),r=vec4(0.);for(int i=0;i<4;i++)if(skinWeight[i]>0.)r+=bone${n}(skinIndex[i])*p*skinWeight[i];${cloth ? `if(aCl.x>.5)r.xyz+=clD${n}(aCl.y,aCl.z)*aCl.w;` : ''}return modelMatrix*vec4(r.xyz,1.);}`;
+  vec4 pose${n}(){
+    vec4 p=vec4(position,1.),r=vec4(0.);
+    ${cloth ? 'vec3 radius=vec3(0.),handN=vec3(0.); float squareRadius=0.;' : ''}
+    for(int i=0;i<4;i++)if(skinWeight[i]>0.){
+      mat4 b=bone${n}(skinIndex[i]);
+      r+=b*p*skinWeight[i];
+      ${cloth ? 'if(dot(aSupport,aSupport)>0.){vec3 v=mat3(b)*aSupport; radius+=v*skinWeight[i]; squareRadius+=dot(v,v)*skinWeight[i];} if(abs(position.x)>.455)handN+=mat3(b)*normal*skinWeight[i];' : ''}
+    }
+    ${cloth ? `if(squareRadius>0.)r.xyz+=restoreRadius(radius,squareRadius);
+    if(abs(position.x)>.455)r.xyz=contact(r.xyz,handN,${bones},CL0);
+    if(aCl.x>.5)r.xyz+=clD${n}(aCl.y,aCl.z)*aCl.w;` : ''}return modelMatrix*vec4(r.xyz,1.);}`;
   const stiff = `vec4 p=vec4(position${kind === 'hair' ? '+aT' : ''},1.),now=modelMatrix*p,old=uWas*p;`, boned = cloth || kind === 'coach';
-  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
+  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `${SUPPORT}attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
 void main(){${boned ? 'vec4 now=pose1(),old=pose0();' : stiff}vNow=uNow*now;vOld=uOld*old;gl_Position=projectionMatrix*viewMatrix*now;}`;
 }
 // The second half: find where this bit of the picture was in the last one (tH) and blend the two. What was there counts only as far as it looks like something near here now, so nothing leaves a trail.

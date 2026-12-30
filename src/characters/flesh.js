@@ -25,10 +25,10 @@ const ridge = (angle, centre, width) => round(angle, centre, width) - width / (2
 function upper(t, a) {
   // The deltoid wraps over the top of the humerus and tapers to a point
   // on the outside. The biceps and triceps run down opposite sides.
-  const cap = .012 * lop(t, .12, .18, .19) * ridge(a, 1.30, 1.14);
-  const edge = .0038 * bump(t, .345, .085) * ridge(a, 1.18, .74);
-  const front = .0075 * lop(t, .51, .20, .18) * ridge(a, 0, .84);
-  const back = .008 * lop(t, .42, .23, .26) * ridge(a, 2.87, .93);
+  const cap = .009 * lop(t, .12, .18, .19) * ridge(a, 1.30, 1.14);
+  const edge = .0026 * bump(t, .345, .085) * ridge(a, 1.18, .74);
+  const front = .006 * lop(t, .51, .20, .18) * ridge(a, 0, .84);
+  const back = .0065 * lop(t, .42, .23, .26) * ridge(a, 2.87, .93);
   const outer = .004 * bump(t, .68, .16) * ridge(a, 1.50, .58);
   // Even with the same mean radius a ridged cross section measures
   // longer around. Take that excess off where the two bellies overlap.
@@ -71,7 +71,7 @@ export class Flesh {
       if (hard.has(v)) continue; const o = v * 3, x = pos[o], y = pos[o + 1], z = pos[o + 2], ax = Math.abs(x), sg = x < 0 ? -1 : 1; W.fill(0); for (let k = 0; k < 4; k++) W[part[si[v * 4 + k]]] += sw[v * 4 + k] / 255;
       if (skull.has(v) && y > 1.74) { fat[o] = sg * .0045 * bump(y, 1.805, .035) * sm(.02, .06, ax) * sm(-.03, .03, z); fat[o + 1] = -.004 * bump(y, 1.765, .02) * sm(.02, .07, z) * bump(x, 0, .05); continue; } // cheeks and under the chin
       for (let k = 1; k < 5; k++) { if (W[k] < .01) continue; const { A, l, d } = L[sg > 0 ? 0 : 1][k], p = [x - A[0], y - A[1], z - A[2]], t0 = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], t = t0 / l, r = p.map((q, i) => q - d[i] * t0), len = Math.max(.02, Math.hypot(...r)), c = r.map(q => q / len); let a = 0, b = 0, h = 0, u = 0; // h: high calves, u: muscle above the hips
-        if (k === 1) { a = .013 * bump(t, .16, .20) * sm(-.5, .6, c[0] * sg + c[1] * .6) + .006 * bump(t, .55, .20); b = .003 * bump(t, .45, .30); u = a * .4; } // shoulder cap, then biceps and triceps
+        if (k === 1) { a = .009 * bump(t, .16, .20) * sm(-.5, .6, c[0] * sg + c[1] * .6) + .005 * bump(t, .55, .20); b = .003 * bump(t, .45, .30); u = a * .4; } // shoulder cap, then biceps and triceps
         else if (k === 2) { a = .007 * bump(t, .22, .20); b = .002 * bump(t, .2, .3); u = a * .4; } else if (k === 3) { a = .010 * bump(t, .55, .28); b = .008 * bump(t, .25, .35); u = -a * .65; } else { a = .010 * bump(t, .25, .17) * (.45 + .55 * sm(.5, -.6, c[2])); b = .002 * bump(t, .25, .25); u = -a * .4; h = (.012 * bump(t, .17, .11) - .013 * bump(t, .44, .14)) * (.35 + .65 * sm(.5, -.6, c[2])); }
         // a muscle at work: the biceps, on the side the elbow bends to, and the two heads of the calf
         const arm = L[sg > 0 ? 0 : 1]; let m = c, p1 = 0, p2 = 0, relief = 0; // m: out from the middle of the arm
@@ -93,12 +93,25 @@ export class Flesh {
         for (let i = 0; i < 3; i++) { cut[o + i] += m[i] * relief * W[k]; flex[o + i] += m[i] * p2 * W[k]; pump[o + i] += m[i] * p1 * W[k]; mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
       const up = 1 - sm(1.66, 1.745, y); // the neck stretches evenly to the head, which stays put, or it tears
       // the shoulder line: the muscle beside the neck goes one way and the point of the shoulder the other
-      slope[o + 1] = (.026 * bump(ax, .095, .045) - .020 * bump(ax, .23, .065)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .022 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
+      slope[o + 1] = (.026 * bump(ax, .095, .045) - .020 * bump(ax, .23, .065)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .009 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
       const w = W[5], front = sm(-.01, .08, z), back = sm(0, -.07, z), side = sm(.05, .16, ax), hip = Math.min(1, w + W[3]); // the outside of the hips goes with the thighs
       seat[o] += hip * sg * .018 * bump(y, 1.00, .09) * side; seat[o + 2] -= hip * .020 * bump(y, 1.00, .09) * bump(ax, .08, .09) * back; if (w < .01 || y < .85) continue;
-      mus[o] += w * sg * .010 * bump(y, 1.40, .12) * side; mus[o + 1] += w * .013 * bump(ax, .11, .055) * sm(1.57, 1.64, y) * up; mus[o + 2] += w * (.013 * bump(y, 1.47, .075) * bump(ax, .085, .075) * front - .009 * bump(y, 1.50, .11) * back); // lats, the slope to the neck, chest and upper back
+      // Carry the same contours through skin and shirt. Broad pectoral
+      // planes meet at a shallow sternum, with the lower edge rising
+      // towards the armpit. Keep the collar, armholes and tuck fixed.
+      const trunk = w * sm(1.18, 1.32, y) * sm(1.615, 1.54, y) * sm(.21, .155, ax);
+      const chest = bump(ax, .082, .075) * bump(y, 1.463 + .18 * ax, .063);
+      const sternum = bump(ax, 0, .021) * bump(y, 1.492, .083);
+      const rib = bump(y, 1.402 + .22 * ax, .024) * bump(ax, .082, .09);
+      const blade = bump(ax, .105, .054) * bump(y, 1.49, .086);
+      const spine = bump(ax, 0, .033) * bump(y, 1.44, .16);
+      cut[o + 2] += trunk * (front * (.004 * chest - .0013 * sternum - .0014 * rib)
+        - back * (.0045 * blade - .0018 * spine));
+      cut[o] += sg * trunk * side * .003 * bump(y, 1.265, .11);
+      mus[o] += w * sg * .006 * bump(y, 1.40, .12) * side; mus[o + 1] += w * .009 * bump(ax, .11, .055) * sm(1.57, 1.64, y) * up; mus[o + 2] += w * (.008 * bump(y, 1.47, .075) * bump(ax, .085, .075) * front - .009 * bump(y, 1.50, .11) * back); // lats, the slope to the neck, chest and upper back
       fat[o] += w * sg * .009 * bump(y, 1.13, .13) * side; fat[o + 2] += w * ((.038 * bump(y, 1.16, .14) * bump(x, 0, .15) + .007 * bump(y, 1.44, .08) * bump(ax, .08, .08)) * front - .010 * bump(y, 1.05, .12) * back); // flanks, belly, chest and seat
-      taper[o] += w * sg * (.020 * bump(y, 1.40, .11) - .032 * bump(y, 1.12, .12)) * side; taper[o + 2] = w * (.006 * bump(y, 1.44, .11) - .014 * bump(y, 1.12, .12)) * (front - back);
+      // Spread the taper over the lower ribs and flanks so the waist flows into the shorts.
+      taper[o] += w * sg * (.007 * bump(y, 1.42, .11) - .013 * bump(y, 1.15, .14)) * side; taper[o + 2] = w * (.006 * bump(y, 1.44, .11) - .014 * bump(y, 1.12, .12)) * (front - back);
       top[o] += w * sg * .006 * bump(y, 1.42, .12) * side; top[o + 2] += w * (.008 * bump(y, 1.47, .075) * bump(ax, .085, .075) * front + .010 * bump(y, 1.02, .08) * bump(ax, .08, .07) * back); // chest and back against the seat
       barrel[o] += w * sg * .008 * bump(y, 1.36, .12) * side; barrel[o + 2] += w * (.021 * bump(y, 1.40, .13) * bump(x, 0, .19) * front - .010 * bump(y, 1.42, .13) * back);
     }
