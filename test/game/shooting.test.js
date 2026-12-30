@@ -203,12 +203,16 @@ describe('dunks', () => {
     const G = shooter(3.4, { user: true, dunk: 'two' }), p = G.p[0]; G.dunks.start(p); G.controls.held = true; until(G, () => p.act && p.act.hg > .3, 4); assert.ok(G.hoops.rim[0].a > .05, 'the rim bends'); assert.equal(events(G, 'hang').length, 1); until(G, () => events(G, 'drop').length, 3); until(G, () => !p.act, 3);
   });
   test('whatever his size, his fingers go over the rim when he hangs on it, not under', () => {
-    for (const dunk of ['one', 'two', 'reverse']) for (const id of [0, 1, 2, 3, 4]) {
+    // Pick the grip explicitly. A random backboard slap takes one hand off the rim mid-test.
+    const grips = [['one'], ['two'], ['reverse'], ['one', 'solo'], ['one', 'flare'], ['two', 'low'], ['two', 'high'], ['two', 'left'], ['two', 'right']];
+    for (const [dunk, hang] of grips) for (const id of [0, 1, 2, 3, 4]) {
       const G = shooter(3.4, { user: true, dunk }), p = G.p[id], L = p.rig.L, bones = new Float32Array(L.bones.length * 16); put(G.p[0], 5, 0); put(p, 0, HOOP - 3.4, { yaw: 0 }); G.give(p, 'hold'); G.ctrl = p; G.dunks.start(p); const a = p.act; G.controls.held = true; let n = 0;
+      a.rim = hang ? { k: hang, t: 0 } : null;
+      const hands = hang === 'solo' || hang === 'flare' ? [a.hand] : [0, 1];
       until(G, () => a.dropped, 6, () => {
         if (a.hg < .3 || a.dropped) return; n++; p.rig.write(bones); const t = G.hoops.rim[0].a, c = Math.cos(t), s = Math.sin(t), J = p.rig.FP; // a joint as [out from the steel, up from it], with the rim tipped back level
         const at = o => { const y = J[o + 1] - 3, z = J[o + 2] - HOOP - .36; return [Math.hypot(J[o], y * s + z * c + .36) - CT.R - .009, y * c - z * s - (CT.RIM - 3)]; };
-        for (const hand of [0, 1]) { const k = at((hand * 15 + 6) * 3), m = at((hand * 15 + 7) * 3), tip = at((hand * 15 + 8) * 3); assert.ok(k[0] > 0 && m[0] < 0, 'the middle finger reaches across'); const over = k[1] + (m[1] - k[1]) * k[0] / (k[0] - m[0]); assert.ok(over > .009 && over < .035, `${dunk}, player ${id}: ${(over * 100).toFixed(1)} cm above the middle of the steel`); assert.ok(tip[1] < m[1], 'and hooks down behind it'); }
+        for (const hand of hands) { const k = at((hand * 15 + 6) * 3), m = at((hand * 15 + 7) * 3), tip = at((hand * 15 + 8) * 3); assert.ok(k[0] > 0 && m[0] < 0, 'the middle finger reaches across'); const over = k[1] + (m[1] - k[1]) * k[0] / (k[0] - m[0]); assert.ok(over > .009 && over < .035, `${hang || dunk}, player ${id}: ${(over * 100).toFixed(1)} cm above the middle of the steel`); assert.ok(tip[1] < m[1], 'and hooks down behind it'); }
       }); assert.ok(n > 30);
     }
   });
