@@ -1,3 +1,4 @@
+import { Duels } from './duels.js';
 // Two men up against each other: who is leaning on whom, and where that puts the arms and the trunk of each. What each way looks like is in animation/holds.js.
 // It only shows what contact.js and the rest have decided, and rolls no dice, so none of it changes a game.
 import { clamp, hyp, mix, sm } from '../math.js';
@@ -6,7 +7,7 @@ import { inside } from '../animation/trunk.js';
 const SHADE = .13; // how far he leans to his own left when they stand chest to chest, in radians
 const BOTH = [0, 1], PALM = .025, KNUCKLES = .085, sign = i => i ? -1 : 1, unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }; // PALM: how far his wrist is from what his palm is on, in metres, and KNUCKLES how far behind it
 export class Holds {
-  constructor(G) { this.G = G; this.pick = null; this.pairs = new Map(); } // pick: a kind to show whatever the moment
+  constructor(G) { this.G = G; this.pick = null; this.pairs = new Map(); this.duels = new Duels(G); } // pick: a kind to show whatever the moment
   // Decide both roles before either rig moves. A screen absorbs the first
   // impact; a box-out keeps the pressure on while the other player circles.
   prepare(dt) {
@@ -46,7 +47,7 @@ export class Holds {
   }
   against(p, hold) {
     const pair = this.pairs.get(p);
-    if (!pair) return hold?.on;
+    if (!pair) return this.duels.against(p) || hold?.on;
     const other = pair.p === p ? pair.e : pair.p;
     return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, rate: pair.p === p ? 40 : 80 };
   }

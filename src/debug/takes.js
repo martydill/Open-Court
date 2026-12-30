@@ -193,7 +193,48 @@ const pair = (id, name, screen) => take('Contact', id, name, { paired: true }, S
   };
   S.after(1.7, () => S.over());
 });
-const CONTACT = [pair('screen-pair', 'Screen and fight over', true), pair('box-pair', 'Box out and fight for position', false), ...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
+// Run the usual dribble, shot and fall clocks while staging the opponent's path.
+const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: true, ball: true, lead: .6 }, S => {
+  const { G, p } = S, g = S.left ? -1 : 1, post = kind === 'post', drive = kind === 'drive', finish = kind === 'finish';
+  S.drib();
+  if (post) S.at(0, CT.HZ - 5.7, Math.PI);
+  else S.drive(finish ? 4.6 : 4, finish ? 3.6 : 6);
+  const e = S.partner = S.foe(0, 2);
+  e.A.seed = .5; e.rig.phase = 0; e.rig.idleT = 1; p.A.next = e.A.next = 1e9;
+  if (post) { G.post.start(p); S.want.z = 1; }
+  if (finish) { S.scores(); S.near(3.6, () => { G.shooting.layup(p, null); S.halt(); }); }
+  const pose = G.poseAll.bind(G), move = G.movement.step.bind(G.movement);
+  G.poseAll = dt => {
+    G.o.solo = false;
+    try { pose(dt); } finally { G.o.solo = true; }
+  };
+  G.movement.step = (q, dt) => {
+    if (q !== e || G.falls.falling(e)) return move(q, dt);
+    const t = S.t, x = e.x, z = e.z;
+    if (post) {
+      e.x = -g * .14; e.z = p.z + 1.2 - .57 * sm(-.35, .35, t);
+    } else if (drive) {
+      e.x = g * (1.12 - .48 * sm(0, .52, t) + .5 * sm(.97, 1.45, t));
+      e.z = p.z + .58 - .92 * sm(.16, 1.34, t);
+    } else {
+      e.x = g * (finish ? .145 - .32 * sm(.78, .99, t) : .07); e.z = CT.HZ - (finish ? 1.72 : 5.4);
+    }
+    e.vx = (e.x - x) / dt; e.vz = (e.z - z) / dt;
+    e.yaw = drive ? -g * 1.22 : Math.PI;
+    const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+    if (finish && p.act?.name === 'layup' && d < .54) G.contact.meet(p, e, dx / d, dz / d);
+    if (finish || kind === 'charge') e.set = 1;
+    if (kind === 'charge' && d < .64 && !p.chT) {
+      // Guarantee the whistle in this take only.
+      const rnd = G.rnd;
+      G.rnd = () => 0;
+      try { G.contact.charged(p, e); } finally { G.rnd = rnd; }
+      S.halt();
+    }
+  };
+  S.after(finish ? 2 : 1.6, () => S.over());
+});
+const CONTACT = [duel('post', 'Back down and resist'), duel('drive', 'Shoulder past the defender'), duel('finish', 'Finish through contact'), duel('charge', 'Take a charge'), pair('screen-pair', 'Screen and fight over', true), pair('box-pair', 'Box out and fight for position', false), ...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
 // --------------------------------------------------------------- waiting about
 const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
 const STANDING = [

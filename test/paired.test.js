@@ -65,3 +65,37 @@ test('a screen keeps one opponent through a close crossing, then releases him', 
   step();
   assert.equal(G.holds.pairs.size, 0);
 });
+
+for (const kind of ['post', 'drive', 'finish', 'charge']) {
+  for (const mirror of [false, true]) test(`${kind} follows both players through contact, mirror ${mirror}`, () => {
+    const take = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === kind + '-pair'), mirror);
+    const { G, p, partner: e } = take;
+    let frames = 0, peak = 0, prior = 0, released = false;
+    record(take, () => {
+      const pair = G.holds.duels.current;
+      if (pair?.kind !== kind) {
+        if (frames) released = true;
+        return;
+      }
+      assert.ok(pair.p === p && pair.e === e);
+      assert.ok(pair.t >= prior);
+      prior = pair.t;
+      frames++;
+      for (const q of [p, e]) assert.ok(q.rig.P.every(Number.isFinite));
+      if (kind === 'charge') {
+        assert.ok(G.falls.falling(e));
+        assert.equal(G.phase, 'dead');
+      } else if (kind === 'finish') {
+        assert.ok(p.act?.body?.e === e);
+        assert.equal(p.act.name, 'layup');
+      } else if (pair.k > .9) {
+        peak = Math.max(peak, pair.beat);
+        assert.ok(p.hd?.of === e && e.hd?.of === p);
+        if (kind === 'drive') assert.equal(G.holds.duels.against(p).skip, p.dw.i);
+      }
+    });
+    assert.ok(frames > 15);
+    if (kind === 'post' || kind === 'drive') assert.ok(peak > .8);
+    if (kind !== 'post') assert.ok(released);
+  });
+}

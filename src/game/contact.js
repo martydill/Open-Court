@@ -13,13 +13,13 @@ export class Contact {
   // Did the man with the ball run over somebody who was standing there? Not right under the basket, where nobody can claim his ground
   charged(p, e) {
     const G = this.G, a = p.act, up = a && a.name === 'layup', b = G.ball; if (G.phase !== 'live' || b.own !== p || p.team === e.team || a && !a.overlay && (!up || a.done) || e.act || e.stun > 0 || e.set < .2 || p.chT > 0 || G.dh(e, p.team) < 1.25) return false;
-    const x = e.x - p.x, z = e.z - p.z, l = hyp(x, z) || 1, vx = up ? a.lx || p.vx : p.vx, vz = up ? a.lz || p.vz : p.vz; if ((vx * x + vz * z) / l < 2.8) return false; p.chT = .6; if (G.rnd() > .45 + e.a.iq / 250) return false; this.jolt(e, x, z, 4.6); G.fouls.offensive(p, e); G.falls.start(e, x, z); return true;
+    const x = e.x - p.x, z = e.z - p.z, l = hyp(x, z) || 1, vx = up ? a.lx || p.vx : p.vx, vz = up ? a.lz || p.vz : p.vz; if ((vx * x + vz * z) / l < 2.8) return false; p.chT = .6; if (G.rnd() > .45 + e.a.iq / 250) return false; this.jolt(e, x, z, 4.6); G.fouls.offensive(p, e); if (G.falls.start(e, x, z)) G.holds.duels.impact('charge', p, e, x / l, z / l, (vx * x + vz * z) / l); return true;
   }
   /* p is on his way up to the basket and goes into e, who is along (nx, nz) from him. a.body: { e, x, z, v, k }: whom he met first, which way that was, how fast, and who came off better: k is 1 if he goes right through
      him, 0 if it throws him off, and .5 if they are as strong as each other. The shot, the foul and what it does to both of them go by that */
   meet(p, e, nx, nz) {
     const { G } = this, a = p.act; if (a.done || a.body || e.off || G.falls.falling(e) || G.scramble.diving(e)) return; const v = ((a.lx ?? p.vx) - e.vx) * nx + ((a.lz ?? p.vz) - e.vz) * nz; if (v < FELT) return;
-    const k = clamp(.5 + (this.push(p) - this.push(e)) * .9 + (p.a.fin - e.a.def) / 130, 0, 1), u = Math.min(5, v), low = a.dunk && k > .55 && v > HARD; a.body = { e, x: nx, z: nz, v, k }; this.jolt(p, -nx, -nz, u * (1.15 - .75 * k)); this.jolt(e, nx, nz, u * (.45 + .75 * k)); p.bt = e.bt = .55; e.reel = { t: 0, k: clamp(v / 4, .3, 1) * (.4 + .6 * k) };
+    const k = clamp(.5 + (this.push(p) - this.push(e)) * .9 + (p.a.fin - e.a.def) / 130, 0, 1), u = Math.min(5, v), low = a.dunk && k > .55 && v > HARD; a.body = { e, x: nx, z: nz, v, k }; G.holds.duels.impact('finish', p, e, nx, nz, v); this.jolt(p, -nx, -nz, u * (1.15 - .75 * k)); this.jolt(e, nx, nz, u * (.45 + .75 * k)); p.bt = e.bt = .55; e.reel = { t: 0, k: clamp(v / 4, .3, 1) * (.4 + .6 * k) };
     G.emit('bump', { v, x: p.x, z: p.z, men: [p.id, e.id], up: true }); if (low) G.falls.start(e, nx, nz); else if (k > .6 && v > 2.4 && !e.act && !G.mine(e)) e.stun = Math.max(e.stun, .18 + (k - .6) * .5);
   }
   // Bodies: heavier men give less ground, speed is shared out in the collision, and both of them feel it

@@ -18,6 +18,17 @@ In a game, `Holds.prepare` in `src/game/holds.js` pairs opponents before either 
 
 Checking only the lead player missed cases where the other player's forearm passed through a jersey. For pairs, both rigs check the other torso and head after limiting the shoulder rotation. The box-out arm comes forward as the opponent draws alongside. `test/paired.test.js` checks both sets of elbows and wrists, impact timing, screen footing and release.
 
+### Contact with the ball
+
+Under **Contact**, the four on-ball scenes use the same movement, dribble, shot and fall clocks as a game. The viewer scripts the defender’s path and guarantees a whistle for **Take a charge**. The game still decides the call in `contact.js`.
+
+- **Back down and resist** uses the post player's shove cycle. The defender braces, then yields as the ball handler sits back.
+- **Shoulder past the defender** turns the shoulders and tucks the free arm. Keep the dribbling hand on its original path.
+- **Finish through contact** raises the defender's hands on the gather. The first collision in `Contact.meet` starts the recoil on both sides.
+- **Take a charge** prepares a stationary defender for a head-on drive. On the whistle the driver's torso recoils while the existing fall carries the defender backwards.
+
+`Duels.prepare` in `src/game/duels.js` samples the two players once per frame. An impact lasts up to 0.46 seconds and ends early if the shot or fall ends. `Duels.pose` adds each reaction after the hand targets have been assigned. Check the mirrored scenes too. A tucked elbow can clear the defender and still intersect the driver's own ribs, which the Contact checks in `test/solid/others.test.js` measure across different builds.
+
 ## The rig
 
 - `Rig` in `src/animation/anim.js` eases a man from one pose to the next. When a clip or gesture starts, stops or gives way to the next, `carry` goes on from the pose he was in, and at the speed he was moving, and lets the difference in both melt away. His legs keep the pose but not the speed, or his feet would meet. `handover` does the same for a hand that is sent somewhere else, or that the ball has just left, and `pace` has a hand gather speed before it goes at full tilt, `heading` for the way he faces and `sidle` turns his hips to run when he moves sideways too fast to slide. A path that has been drawn, such as a dunk's or a dribble move's, sets `exact` on the hand so that it stays on the ball. `test/smooth.test.js` counts how often anybody jerks in a game.
