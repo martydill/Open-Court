@@ -8,7 +8,15 @@ Notes for changes to `src/animation/`, `src/debug/`, and whatever in `src/game/`
 
 The Left and Right keys, or , and ., go one frame back or forward. Double-click puts the camera back.
 
-`src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
+`src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one or two players, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
+
+## Paired contact
+
+In **Contact**, choose **Screen and fight over** or **Box out and fight for position**. Both players follow scripted paths. The viewer records both rigs on the same frame and tracks the midpoint between their hips. Mirror switches the side of the approach.
+
+In a game, `Holds.prepare` in `src/game/holds.js` pairs opponents before either is posed. Each player can belong to one pair. Closing speed sets the strength of the initial impact, while distance and facing control how long they lean on each other. The screener keeps both feet planted as the defender turns past the shoulder. On a rebound, the player in front shifts the hips back over planted feet. The trailing player reaches for the other player's back with one hand and keeps the other free.
+
+Checking only the lead player missed cases where the other player's forearm passed through a jersey. For pairs, both rigs check the other torso and head after limiting the shoulder rotation. The box-out arm comes forward as the opponent draws alongside. `test/paired.test.js` checks both sets of elbows and wrists, impact timing, screen footing and release.
 
 ## The rig
 

@@ -1,7 +1,8 @@
-// Every animation in the game, each as something one man can do by himself on an empty court, for the animation viewer.
+// Animation viewer takes for individual players and pairs.
 // The poses come out of the game itself: a take is a real game of one with a script for its player, so what it shows is what a game shows.
 // Plain maths, no page and no three.js.
 import { TEAMS } from '../game/league.js';
+import { sm } from '../math.js';
 import { Game } from '../game/game.js';
 import { CT, GRAVITY } from '../game/court.js';
 import { clearBall } from '../animation/trunk.js';
@@ -161,7 +162,38 @@ const AGAINST = {
 const leaning = k => { const { at: [l, f], yaw, way, speed, ball, post } = AGAINST[k] || AGAINST.feel; return take('Contact', 'hold-' + k, HOLDS[k].name, { ball: !!ball, loop: [1, 3], lead: 1 }, S => { const { G } = S, g = S.left ? -1 : 1; G.holds.pick = k; S.context(ball ? 'guardDrib' : 'onBall'); if (!ball) S.pose('stance'); if (post) S.at(0, CT.HZ - 4); if (ball) S.drib(); if (way) S.run(way, speed, way.map(v => v * -3), ball ? null : [0, FAR]); if (post) S.G.post.start(S.p); S.beside(l * g, f, yaw); }); };
 const falling = k => take('Contact', 'fall-' + k, FALLS[k].name, { lead: 1 }, S => { S.context('onBall'); S.pose('stance'); S.after(.3, () => { S.halt(); S.G.falls.start(S.p, 0, -1, k); }); S.lands(.6); });
 const reeling = () => take('Contact', 'reel', 'Bumped off balance', { lead: 1 }, S => { S.context('wait'); S.after(.3, () => { S.p.reel = { t: 0, k: 1 }; S.G.contact.jolt(S.p, 0, -1, 3); }); S.after(1.4, () => S.over()); });
-const CONTACT = [...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
+// Script the paths, leaving the poses, contact and release to the game.
+const pair = (id, name, screen) => take('Contact', id, name, { paired: true }, S => {
+  const { G, p } = S, g = S.left ? -1 : 1;
+  S.at(0, CT.HZ - 3);
+  const e = S.partner = S.foe(0, screen ? 2 : -1.6);
+  G.o.solo = false; G.poss = 0; G.phase = 'live';
+  e.A.seed = .5; e.rig.phase = 0; e.rig.idleT = 1;
+  p.A.next = e.A.next = 1e9;
+  if (screen) G.picks.cur = { by: p, h: G.p[1], st: 'set' };
+  else Object.assign(G.ball, { x: 0, y: 3.8, z: CT.HZ, shot: { team: 0, by: G.p[1] } });
+  S.pairStep = () => {
+    const t = S.t, x = e.x, z = e.z;
+    if (screen) {
+      const round = sm(.36, 1.04, t);
+      e.x = g * (.21 + .46 * round);
+      e.z = p.z + 2 - 2.6 * Math.max(0, t) + .47 * sm(.47, .97, t);
+      e.yaw = Math.PI - g * .61 * Math.sin(Math.PI * round);
+      e.hu = t > .53 && t < 1.04 ? .3 : 0;
+    } else {
+      G.ball.t = Math.max(0, t);
+      e.yaw = 0;
+      e.x = g * (.11 + .50 * sm(.72, 1.48, t));
+      e.z = p.z - 1.6 + .96 * sm(.04, .68, t) + .35 * sm(.72, 1.45, t);
+    }
+    const d = Math.hypot(e.x, e.z - p.z);
+    if (d < .64) { e.x *= .64 / d; e.z = p.z + (e.z - p.z) * .64 / d; }
+    e.vx = (e.x - x) / STEP; e.vz = (e.z - z) / STEP;
+    G.t += STEP; G.dt = STEP; G.poseAll(STEP);
+  };
+  S.after(1.7, () => S.over());
+});
+const CONTACT = [pair('screen-pair', 'Screen and fight over', true), pair('box-pair', 'Box out and fight for position', false), ...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
 // --------------------------------------------------------------- waiting about
 const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
 const STANDING = [
@@ -198,7 +230,7 @@ export class Take {
   get seen() { return this.item.ball && !this.hidden && !(this.G.ball.own && this.G.ball.own !== this.p); }
   // the next frame
   step() {
-    const { G } = this; this.t += STEP; for (const c of this.cues.splice(0)) if (c.test()) c.go(); else this.cues.push(c); if (this.clip) this.roll(); else G.step(STEP); G.ev.length = 0; if (this.clear) G.flight.nearestHands = () => null;
+    const { G } = this; this.t += STEP; for (const c of this.cues.splice(0)) if (c.test()) c.go(); else this.cues.push(c); if (this.pairStep) this.pairStep(); else if (this.clip) this.roll(); else G.step(STEP); G.ev.length = 0; if (this.clear) G.flight.nearestHands = () => null;
     if (this.t > LONGEST) this.ended = true;
   }
   // --------------------------------------------------------------- the script

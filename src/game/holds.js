@@ -6,12 +6,74 @@ import { inside } from '../animation/trunk.js';
 const SHADE = .13; // how far he leans to his own left when they stand chest to chest, in radians
 const BOTH = [0, 1], PALM = .025, KNUCKLES = .085, sign = i => i ? -1 : 1, unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }; // PALM: how far his wrist is from what his palm is on, in metres, and KNUCKLES how far behind it
 export class Holds {
-  constructor(G) { this.G = G; this.pick = null; } // pick: a kind to show whatever the moment
+  constructor(G) { this.G = G; this.pick = null; this.pairs = new Map(); } // pick: a kind to show whatever the moment
+  // Decide both roles before either rig moves. A screen absorbs the first
+  // impact; a box-out keeps the pressure on while the other player circles.
+  prepare(dt) {
+    const { G, pairs } = this, b = G.ball;
+    if (!G.playing || G.o.solo || G.unseen) { pairs.clear(); return; }
+    const board = G.phase === 'live' && b.st === 'free' && b.shot && !b.shot.done && !b.shot.scored && b.y >= 1.9;
+    if (!board && G.picks.cur?.st !== 'set' && !G.plays.cur) { pairs.clear(); return; }
+    const free = p => !p.off && !p.act && !p.emo && !p.rq && !p.up && !p.reel && !p.cr && !p.sp && !p.bk && !p.hs && !p.ob && !(p.got?.t < .7) && p.stun <= .2 && b.own !== p && (b.st !== 'pass' || b.pass?.to !== p);
+    const contacts = [];
+    for (const p of G.p) {
+      if (!free(p)) continue;
+      const screen = G.picks.stands(p);
+      if (!screen && (!board || b.shot.by === p && b.t < .7 || G.dh(p, b.shot.team) > 5.5 || hyp(p.vx, p.vz) > 1.6)) continue;
+      for (const e of G.p) {
+        if (e.team === p.team || !free(e)) continue;
+        const x = e.x - p.x, z = e.z - p.z, d = hyp(x, z);
+        if (d >= APART || d < .01) continue;
+        const c = Math.cos(p.yaw), s = Math.sin(p.yaw), front = (x * s + z * c) / d;
+        if (screen ? !(e.hu > 0 || hyp(e.vx, e.vz) > .8) : front > -.25 || !this.ahead(p, e) || x * Math.sin(e.yaw) + z * Math.cos(e.yaw) >= 0) continue;
+        const prev = pairs.get(p);
+        const last = prev?.p === p && prev.e === e && prev.screen === screen ? prev : null;
+        contacts.push({ p, e, screen, d, front, x, z, last, rank: d - (last ? .08 : 0) });
+      }
+    }
+    pairs.clear();
+    for (const { p, e, screen, d, front, x, z, last } of contacts.sort((a, b) => a.rank - b.rank)) {
+      if (pairs.has(p) || pairs.has(e)) continue;
+      const closing = ((p.vx - e.vx) * x + (p.vz - e.vz) * z) / d;
+      const side = last?.side || Math.sign(x * Math.cos(p.yaw) - z * Math.sin(p.yaw)) || 1;
+      const t = d <= TOUCHING || last?.t ? (last?.t || 0) + dt : 0;
+      const speed = last?.t ? last.speed : Math.max(last?.speed || 0, closing);
+      const pressure = (1 - sm(TOUCHING, APART, d)) * (screen ? sm(-.45, .28, front) : sm(.25, .85, -front));
+      const hit = pressure * sm(0, .075, t) * (1 - sm(.09, .34, t)) * sm(.3, 2.8, speed);
+      const pair = { p, e, screen, side, front, t, speed, pressure, hit };
+      pairs.set(p, pair); pairs.set(e, pair);
+    }
+  }
+  against(p, hold) {
+    const pair = this.pairs.get(p);
+    if (!pair) return hold?.on;
+    const other = pair.p === p ? pair.e : pair.p;
+    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true };
+  }
+  // Keep the screen legal: the feet stay set and the arms stay in.
+  brace(f) {
+    const pair = this.pairs.get(f.p), hit = pair?.hit || 0, side = pair?.side || 0;
+    return { lean: -.09 - .16 * hit, bend: -.09 * side * hit, twist: .16 * side * hit,
+      sink: .025 + .075 * hit, bow: 0, shrug: .28 * hit, feet: { wide: .57, stag: 0 } };
+  }
   // The hold a man is in, if any. p.hd: { kind, of: the other man, side: 1 if it is his left arm that touches him, k: how much of it he is doing }. Between one and the next his arms come down first
   on(f, dt) {
     const { p } = f; if (p.reel && (p.reel.t += dt) > REEL.end) p.reel = null; if (p.reel && !f.a && !f.work && !p.hd && !f.own) return this.reeling(f, p.reel); const was = p.hd, now = this.find(f), stays = was && now && now.of === was.of && now.kind === was.kind && (now.side === was.side || !f.own && Math.abs(now.l) < .22); if (!was && !now) return null;
-    const q = p.hd = was || { ...now, k: 0, t: 0 }, D = HOLDS[q.kind], to = stays || !was ? this.near(p, q.of) : 0, tau = to > q.k ? D.in : D.out; q.t += dt; q.k += (to - q.k) * (1 - Math.exp(-dt / tau)); if (!to && q.k < .04 || f.work && !f.arm) { p.hd = null; return null; } if (f.work) return null; // something else has his arms
+    const q = p.hd = was || { ...now, k: 0, t: 0 }, D = HOLDS[q.kind], to = stays || !was ? this.near(p, q.of) : 0, tau = to > q.k ? this.pairs.has(p) ? .052 : D.in : D.out; q.t += dt; q.k += (to - q.k) * (1 - Math.exp(-dt / tau)); if (!to && q.k < .04 || f.work && !f.arm) { p.hd = null; return null; } if (f.work) return null; // something else has his arms
     const { x, z } = q.of, [l, w] = this.from(f, x, z), n = hyp(l, w) || 1, k = q.k; const face = Math.max(0, w / n), A = D.lean * (1 - .25 * face); // face to face, each keeps his head on his own left of the other's
+    const pair = this.pairs.get(p);
+    if (pair?.p === q.of && q.kind === 'over') {
+      const turn = k * (.44 + .45 * pair.pressure);
+      return { q, D, pair, body: {
+        lean: .06 + .11 * turn, twist: -q.side * turn, bend: -q.side * (.14 * pair.pressure + .10 * pair.hit),
+        sink: .065 * k + .075 * pair.hit, bow: .05 * k, shrug: .45 * turn } };
+    }
+    if (pair?.p === q.of && q.kind === 'crash') {
+      const drive = pair.pressure * k;
+      return { q, D, pair, body: {
+        lean: .17 * drive, twist: -.27 * q.side * drive, bend: -.16 * q.side * drive,
+        sink: .09 * drive, bow: .08 * drive, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
+    }
     return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, lean: A * w / n * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
   }
   reeling({ p }, { t, k }) { const w = sm(0, .10, t) * (1 - sm(.32, REEL.end, t)) * k; return { reel: w, body: { twist: 0, lean: REEL.lean * w, bend: 0, sink: REEL.sink * w, bow: 0, shrug: .2 * w, feet: { wide: REEL.feet[0], stag: REEL.feet[1] * (p.pl.left ? 1 : -1) } } }; }
@@ -22,6 +84,11 @@ export class Holds {
   // the man he is up against and what the two of them are doing
   find(f) {
     const { G } = this, { p, a, own, ball: b } = f; if (a || p.emo || p.stun > .2 || !G.playing || G.o.solo && !this.pick || p.rq || p.up || p.got && p.got.t < .7 || p.cr || p.sp || p.bk || p.hs || p.ob || own && b.st !== 'drib' || b.st === 'pass' && b.pass.to === p) return null;
+    const pair = this.pairs.get(p);
+    if (pair?.e === p) {
+      const [l] = this.from(f, pair.p.x, pair.p.z);
+      return { kind: pair.screen ? 'over' : 'crash', of: pair.p, l, side: pair.screen ? pair.side : -pair.side };
+    }
     let e = null, d = APART; for (const q of G.p) { if (q.team === p.team || q.off || q.act && !q.act.overlay) continue; const r = hyp(q.x - p.x, q.z - p.z) - (p.hd && p.hd.of === q ? .08 : 0); if (r < d) { d = r; e = q; } } if (!e) return null;
     const [l, w] = this.from(f, e.x, e.z), kind = this.pick || this.kind(f, e, l, w); return kind ? { kind, of: e, l, side: this.side(f, e, kind, l) } : null;
   }
@@ -38,11 +105,21 @@ export class Holds {
   side({ p, own }, e, kind, l) { if (own && (kind === 'back' || Math.abs(l) < .25)) return -p.sd; if (Math.abs(l) > .10) return Math.sign(l); return p.hd && p.hd.of === e ? p.hd.side : p.pl.left ? -1 : 1; }
   hands(f) {
     const { G } = this, { p, own, H, F } = f, { q, D, reel } = f.hold, m = G.throws.mid(p); if (reel) { for (const i of BOTH) this.own(f, i, REEL.arms, [.40, -.75, -.40], reel, m); return; } const i = q.side > 0 ? 0 : 1, k = q.k; if (own && p.dw && p.dw.i === i) return;
-    if (D.free) { this.own(f, i, D.free, [.55, -.35, .10], k, m); } else {
-      const A = D.arm, g = sign(i), t = this.surface(p, q.of, A.y, A.round * -g), n = t.out.map(v => -v), across = [t.out[2] * g, 0, -t.out[0] * g], d = unit([0, 1, 2].map(j => across[j] * A.across + (j === 1 ? A.up : 0) - t.out[j] * .15)), a = d.reduce((s, v, j) => s + v * n[j], 0), v = unit(d.map((x, j) => x - n[j] * a)), to = t.at.map((x, j) => x + t.out[j] * PALM - v[j] * KNUCKLES), w = G.arms.within(p, i, to);
-      H[i] = { p: w, f: v, n, w: own ? Math.max(k, H[i] ? H[i].w * (1 - k) : 0) : k, pole: A.tuck ? this.elbow(f, q, A) : A.pole, rate: 16, soft: 26, arc: true, calm: true }; F[i] = .8;
+    if (f.hold.pair?.screen) {
+      // Swim the near forearm up past the screener's shoulder and tuck
+      // the trailing elbow behind the ribs.
+      const up = sm(0, .65, f.hold.pair.pressure) * (1 - sm(.32, .58, f.hold.pair.t));
+      G.arms.arm(f, i, [.20, .08 + .37 * up, .13], [.38, -.55, -.78], k, 26);
+      G.arms.arm(f, 1 - i, [.30, -.32, -.16], [.6, -.55, -.5], k, 16);
+      return;
     }
-    if (D.off && !own) { const j = 1 - i; this.own(f, j, D.off, [.60, -.60, -.25], k * .9, m); }
+    if (D.free) { this.own(f, i, D.free, [.55, -.35, .10], k, m); } else {
+      const A = f.hold.pair ? { ...D.arm, y: 1.39, round: .16, pole: [.62, -.68, -.36] } : D.arm, g = sign(i), t = this.surface(p, q.of, A.y, A.round * -g), n = t.out.map(v => -v), across = [t.out[2] * g, 0, -t.out[0] * g], d = unit([0, 1, 2].map(j => across[j] * A.across + (j === 1 ? A.up : 0) - t.out[j] * .15)), a = d.reduce((s, v, j) => s + v * n[j], 0), v = unit(d.map((x, j) => x - n[j] * a)), to = t.at.map((x, j) => x + t.out[j] * PALM - v[j] * KNUCKLES), w = G.arms.within(p, i, to);
+      H[i] = { p: w, f: v, n, w: own ? Math.max(k, H[i] ? H[i].w * (1 - k) : 0) : k, pole: A.tuck ? this.elbow(f, q, A) : A.pole, rate: f.hold.pair ? 25 : 16, soft: f.hold.pair ? 48 : 26, arc: true, calm: !f.hold.pair }; F[i] = .8;
+    }
+    if (f.hold.pair && q.kind === 'crash') {
+      G.arms.arm(f, 1 - i, [.41, .14 + .19 * k, .31], [.6, -.7, -.25], k, 14);
+    } else if (D.off && !own) { const j = 1 - i; this.own(f, j, D.off, [.60, -.60, -.25], k * .9, m); }
   }
   // With the other man beside him and not in front, an elbow that went out to the side would be in him: it goes back instead
   elbow(f, { of: e, side }, A) { const [l, w] = this.from(f, e.x, e.z), k = sm(.55, 1.05, Math.atan2(l * side, w)); return A.pole.map((v, j) => mix(v, A.tuck[j], k)); }
