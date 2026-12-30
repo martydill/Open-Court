@@ -2,13 +2,23 @@
 #viewer{display:block;padding:0;overflow:hidden;touch-action:none;cursor:grab}#viewer:active{cursor:grabbing}
 #avS,#avB{position:absolute;cursor:default;background:#04141a}
 #avS{left:0;top:0;bottom:0;width:calc(330px + var(--l));display:grid;grid-template-rows:auto auto 1fr;gap:12px;padding:var(--t) 0 0 var(--l)}
-#avS .hd,.avw{padding-right:14px}#avS h2{font-size:30px}.avw{display:grid;gap:8px}.avw label{display:grid;grid-template-columns:52px 1fr;gap:8px;color:var(--dim);min-height:0}.avw select{width:100%}
+#avS .hd,.avw{padding-right:14px}#avBrowse,#avDone{display:none}
+#avSearch{flex:1;background:#10232a;color:var(--ink);border:1px solid #34515b;border-radius:8px;font:inherit;padding:0 10px;height:46px}
+.avw{display:grid;gap:8px}.avw label{display:grid;grid-template-columns:52px 1fr;gap:8px;color:var(--dim);min-height:0}.avw select{width:100%}
 #avL{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;padding:0 14px var(--b) 0;scroll-padding:40px 0 14px}#avL h3{position:sticky;top:0;margin:0;padding:10px 0 7px;font-size:19px;background:#04141a;z-index:1}
 .avg{display:grid;gap:4px;margin-bottom:10px}.avg button{text-align:left;min-height:40px;padding:0 12px;line-height:1.1;background:#10232a}.avg button[aria-pressed=true]{background:var(--ink);color:#062329}@media(hover:hover){.avg button:hover{background:#1a474f}.avg button[aria-pressed=true]:hover{background:var(--ink)}}
 #avB{left:calc(330px + var(--l));right:0;bottom:0;display:grid;gap:4px;padding:12px var(--r) var(--b) 18px;border-left:1px solid #17333a}
 .avn{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px;font-variant-numeric:tabular-nums}.avn b{font:400 23px/1.1 Anton,Impact,sans-serif}.avn span{color:var(--dim)}#avC{margin-left:auto}
 #avR{width:100%;height:34px;margin:0;accent-color:var(--org)}.avk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}.avt{display:grid;grid-template-columns:54px 96px 54px;gap:6px}.avt button{padding:0}#avP{background:#c4420f}#avV{width:236px}#avZ{margin-left:auto}
+@media(max-width:799px),(max-height:480px){
+#avBrowse{display:block;flex:1;padding:0 6px;background:var(--teal)}#avSearch{display:none}.avg button{min-height:46px}}
 @media(max-width:799px) and (orientation:portrait){
-#avS{top:auto;right:0;width:auto;height:38%;gap:8px;padding:10px 0 0 var(--l)}#avS h2{font-size:24px}.avw{grid-template-columns:1fr 1fr}.avw label{display:block;font-size:0}
-#avB{left:0;bottom:38%;padding:8px var(--r) 8px var(--l);border-left:0;border-bottom:1px solid #17333a}.avn b{font-size:20px}.avn span{font-size:15px}#avC{margin-left:0}.avk{gap:6px 10px}.avt{grid-template-columns:44px 80px 44px}#avV{flex:1 1 150px;width:auto;gap:4px}#avV button{padding:0;font-size:16px}#avZ{padding:0 12px}}
-@media(max-height:480px){#avS{width:calc(250px + var(--l));gap:6px}#avS h2{font-size:22px}#avB{left:calc(250px + var(--l));padding-top:6px;gap:0}.avw{gap:4px}.avw select,.avk button{min-height:38px}.avk{gap:4px 10px}.avn b{font-size:18px}#avI{display:none}.avk label{min-height:38px}#avV{width:180px}}
+#viewer{display:flex;flex-direction:column-reverse}#avS,#avB{position:relative;flex:none}#avS:not(.browsing) #avL{display:none}
+#avS{width:auto;grid-template-rows:auto auto;gap:8px;padding:8px 0 var(--b) var(--l)}.avw{grid-template-columns:1fr 1fr}.avw label{display:block;font-size:0}
+#avB{left:0;padding:8px var(--r) 8px var(--l);border-left:0;border-bottom:1px solid #17333a}.avn b{font-size:20px}.avn span{font-size:15px}#avC{margin-left:0}.avk{gap:6px 10px}.avt{grid-template-columns:44px 80px 44px}#avV{flex:1 1 150px;width:auto;gap:4px}#avV button{padding:0;font-size:16px}#avZ{padding:0 12px}}
+@media(max-height:480px) and (orientation:landscape){#avS{width:calc(250px + var(--l));gap:6px}#avB{left:calc(250px + var(--l));padding-top:6px;gap:0}.avw{gap:4px}.avw select,.avk button{min-height:38px}.avk{gap:4px 10px}.avn b{font-size:18px}#avI{display:none}.avk label{min-height:38px}#avV{width:180px}}
+
+#avS.browsing{position:absolute;inset:0;width:auto;grid-template-rows:auto minmax(0,1fr);padding:var(--t) 0 0 var(--l)}
+#avS.browsing .avw,#avS.browsing #avBrowse,#avS.browsing #avX,#avS.browsing + #avB{display:none}
+#avS.browsing #avDone,#avS.browsing #avSearch{display:block}
+#avS.browsing .hd,#avS.browsing #avL{padding-right:var(--r)}

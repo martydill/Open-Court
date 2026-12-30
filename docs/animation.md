@@ -6,6 +6,8 @@ Notes for changes to `src/animation/`, `src/debug/`, and whatever in `src/game/`
 
 **Animation viewer**, under Debug on the main menu once `?debug` is added to the address, shows any player from any team doing anything the game can animate: running, dribbling, shots, layups, every dunk, post play, defense, stances, tricks with the ball, celebrations, and the captured clips by themselves. Drag the slider to scrub, or go frame by frame. **Mirrored** does it with the other hand.
 
+On a phone, tap **Browse animations** to use the whole screen for the list. Tap an animation to play it or **Done** to return without changing it. Search checks each word against both the group and the animation name, in any order. For example, **ball spin** finds **Spin the ball on a finger** under **Tricks with the ball**.
+
 The Left and Right keys, or , and ., go one frame back or forward. Double-click puts the camera back.
 
 `src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one or two players, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
