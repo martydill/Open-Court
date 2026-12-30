@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { handContact } from '../characters/contact.js';
 import { playerMaker } from '../characters/players.js';
-import { makeCoach } from '../characters/bench.js';
+import { loadSuit, makeCoach } from '../characters/bench.js';
 import { NCL } from '../animation/cloth.js';
 import { CT } from '../game/court.js';
 import { effort } from '../animation/effort.js';
@@ -18,8 +18,10 @@ import { PressRow } from './press.js';
 const BLOB = 1.5; // metres from the middle of a dark spot, over the floor, to where it has faded out; a little more than patchCourt in shaders.js looks
 const ROOM = 2.4; // metres from his middle that a man keeps within, whatever he does
 export class Squad {
-  constructor(app, { pack, tx }, phone) {
-    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = new FaceCache(phone ? 16 : 20, !phone); this.lend = phone ? null : this.faces.lend; const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get, false, this.lend)); this.sideline = new Sideline(app, make, phone); this.officials = new Officials(app, phone); this.press = new PressRow(app, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
+  static loadCoaches(teams) { return teams.map(t => loadSuit(t.coach, json, tex).catch(e => { console.warn(e); return null; })); }
+  static faceCache(phone) { return new FaceCache(phone ? 16 : 20, !phone); }
+  constructor(app, { pack, tx }, phone, faces) {
+    const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = faces; this.lend = phone ? null : this.faces.lend; const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get, false, this.lend)); this.sideline = new Sideline(app, make, phone); this.officials = new Officials(app, phone); this.press = new PressRow(app, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
     this.contact = handContact(pack);
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.o = [0, 0, 0];
   }
@@ -35,8 +37,14 @@ export class Squad {
   dressSoon(i) { if (!this.queue.includes(i)) this.queue.push(i); }
   // everybody on the floor; in practice your five, since you can change places with any of them
   dressAll() { const { G } = this.app; this.queue.length = 0; G.p.forEach((p, i) => { if (G.o.solo ? i < 5 : !p.off) this.dress(i); }); this.sideline.dressAll(); }
-  async hireCoaches(lib, teams, host) {
-    for (const c of this.coaches.splice(0)) c.dispose(); const l = await Promise.all([0, 1].map(k => makeCoach(this.app.stage.scene, lib, teams[k].coach, k, json, tex, this.zc, k === host ? 1 : -1).catch(e => { console.warn(e); return null; }))); this.coaches.push(...l.filter(Boolean)); this.sideline.hire(lib, teams); this.officials.hire(lib, teams, host); this.press.hire(lib, teams[host]);
+  async hireCoaches(lib, teams, host, suits = Squad.loadCoaches(teams)) {
+    for (const c of this.coaches.splice(0)) c.dispose();
+    const coaches = await Promise.all(suits.map(async (suit, k) => {
+      const loaded = await suit;
+      try { return loaded && makeCoach(this.app.stage.scene, lib, teams[k].coach, k, this.zc, k === host ? 1 : -1, loaded); }
+      catch (e) { console.warn(e); return null; }
+    }));
+    this.coaches.push(...coaches.filter(Boolean)); this.sideline.hire(lib, teams); this.officials.hire(lib, teams, host); this.press.hire(lib, teams[host]);
   }
   // --------------------------------------------------------------- every frame
   // copy the poses from the game

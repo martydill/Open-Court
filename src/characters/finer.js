@@ -25,11 +25,60 @@ export function finest(f, ix, from, to, want, longest, even = 0, rounds = 10) {
   for (let i = from; i < end; i++) { const v = ix[i]; if (weld.has(v)) continue; const k = [0, 1, 2].map(q => Math.round(pos[v * 3 + q] * 2e4)).join(); if (!key.has(k)) key.set(k, v); weld.set(v, key.get(k)); by.set(key.get(k), by.get(key.get(k)) || new Set()); }
   for (let i = from; i < end; i += 3) for (let q = 0; q < 3; q++) { const a = weld.get(ix[i + q]), b = weld.get(ix[i + (q + 1) % 3]), e = Math.min(a, b) * n + Math.max(a, b); if (a === b) continue; by.get(a).add(b); by.get(b).add(a); sides.set(e, (sides.get(e) || 0) + 1); }
   const rim = new Set(); for (const [e, c] of sides) if (c === 1) { rim.add(e % n); rim.add(Math.floor(e / n)); }
-  const list = [...by.keys()].filter(v => inside(v) && !rim.has(v)), wide = si.reduce((a, b) => Math.max(a, b), 0) + 1, size = wide + 3 + even, now = new Map([...by.keys()].map(v => { const x = new Float32Array(size); for (let k = 0; k < 4; k++) x[si[v * 4 + k]] += sw[v * 4 + k]; for (let k = 0; k < 3; k++) x[wide + k] = nor[v * 3 + k]; for (let k = 0; k < even; k++) x[wide + 3 + k] = more[k][v]; return [v, x]; }));
-  for (let r = 0; r < rounds; r++) { const next = list.map(v => { const x = new Float32Array(size), l = by.get(v); for (const w of l) { const y = now.get(w); for (let k = 0; k < size; k++) x[k] += y[k]; } const y = now.get(v); for (let k = 0; k < size; k++) x[k] = (x[k] / l.size + y[k]) / 2; return x; }); list.forEach((v, i) => now.set(v, next[i])); }
+  const list = [...by.keys()].filter(v => inside(v) && !rim.has(v));
+  // Only these points and their immediate neighbours contribute. Keep the fixed
+  // neighbours in both buffers so every round reads the same boundary values.
+  const used = new Set(list), bones = new Set();
+  for (const v of list) for (const w of by.get(v)) used.add(w);
+  for (const v of used) for (let k = v * 4; k < v * 4 + 4; k++) if (sw[k]) bones.add(si[k]);
+  const ids = [...bones], wide = ids.length, size = wide + 3 + even, column = new Map(ids.map((id, i) => [id, i]));
+  const offset = new Int32Array(n);
+  let now = new Float32Array(used.size * size), next = new Float32Array(now.length), at = 0;
+  for (const v of used) {
+    offset[v] = at;
+    for (let k = v * 4; k < v * 4 + 4; k++) if (sw[k]) now[at + column.get(si[k])] += sw[k];
+    for (let k = 0; k < 3; k++) now[at + wide + k] = nor[v * 3 + k];
+    for (let k = 0; k < even; k++) now[at + wide + 3 + k] = more[k][v];
+    at += size;
+  }
+  next.set(now);
+  for (let r = 0; r < rounds; r++) {
+    next.fill(0, 0, list.length * size);
+    for (const v of list) {
+      const a = offset[v], neighbours = by.get(v);
+      for (const w of neighbours) {
+        const b = offset[w];
+        for (let k = 0; k < size; k++) next[a + k] += now[b + k];
+      }
+      for (let k = a; k < a + size; k++) next[k] = (next[k] / neighbours.size + now[k]) / 2;
+    }
+    [now, next] = [next, now];
+  }
   // the places too: one step in and one out again, over and over, takes out dents and corners and leaves the arm as thick as it was
-  const spot = new Map([...by.keys()].map(v => [v, [pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]]])); for (let r = 0; r < rounds; r++) { const next = list.map(v => { const l = by.get(v), p = spot.get(v), m = [0, 0, 0]; for (const w of l) { const q = spot.get(w); for (let k = 0; k < 3; k++) m[k] += q[k] / l.size; } return p.map((x, k) => x + (m[k] - x) * (r % 2 ? -.53 : .5)); }); list.forEach((v, i) => spot.set(v, next[i])); }
-  const done = new Set(list); for (const [v, w] of weld) { if (!done.has(w)) continue; pos.set(spot.get(w), v * 3); const x = now.get(w), l = [...x.subarray(0, wide)].map((y, k) => [k, y]).filter(y => y[1] > 0).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), sum = l.reduce((a, y) => a + y[1], 0), b = l.map(y => Math.round(y[1] / sum * 255)), h = 127 / (Math.hypot(x[wide], x[wide + 1], x[wide + 2]) || 1); b[0] += 255 - b.reduce((a, y) => a + y, 0);
+  let spot = new Float64Array(pos), moved = spot.slice();
+  for (let r = 0; r < rounds; r++) {
+    const scale = r % 2 ? -.53 : .5;
+    for (const v of list) {
+      const a = v * 3, neighbours = by.get(v);
+      let x = 0, y = 0, z = 0;
+      for (const w of neighbours) {
+        x += spot[w * 3] / neighbours.size;
+        y += spot[w * 3 + 1] / neighbours.size;
+        z += spot[w * 3 + 2] / neighbours.size;
+      }
+      moved[a] = spot[a] + (x - spot[a]) * scale;
+      moved[a + 1] = spot[a + 1] + (y - spot[a + 1]) * scale;
+      moved[a + 2] = spot[a + 2] + (z - spot[a + 2]) * scale;
+    }
+    [spot, moved] = [moved, spot];
+  }
+  const done = new Set(list);
+  for (const [v, w] of weld) {
+    if (!done.has(w)) continue;
+    for (let k = 0; k < 3; k++) pos[v * 3 + k] = spot[w * 3 + k];
+    const x = now.subarray(offset[w], offset[w] + size), weights = [];
+    for (let k = 0; k < wide; k++) if (x[k] > 0) weights.push([ids[k], x[k]]);
+    const l = weights.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), sum = l.reduce((a, y) => a + y[1], 0), b = l.map(y => Math.round(y[1] / sum * 255)), h = 127 / (Math.hypot(x[wide], x[wide + 1], x[wide + 2]) || 1); b[0] += 255 - b.reduce((a, y) => a + y, 0);
     for (let k = 0; k < 4; k++) { si[v * 4 + k] = l[k] ? l[k][0] : 0; sw[v * 4 + k] = b[k] || 0; } for (let k = 0; k < 3; k++) nor[v * 3 + k] = Math.round(x[wide + k] * h); for (let k = 0; k < even; k++) more[k][v] = Math.round(x[wide + 3 + k]); }
   return { ...f, ix, added };
 }
