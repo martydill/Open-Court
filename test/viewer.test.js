@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
 import { CT } from '../src/game/court.js';
 import { CELEBRATIONS, ON_RIM } from '../src/animation/celebrations.js';
-import { DUNKS } from '../src/animation/dunks.js';
+import { DUNKS, HANGS } from '../src/animation/dunks.js';
 import { MOVES } from '../src/animation/moves.js';
 import { PASSES, CATCHES } from '../src/animation/passes.js';
 import { STANDS, TRICKS } from '../src/animation/idles.js';
 import { CONTESTS, HANDS_UP } from '../src/animation/contests.js';
 import { BOARDS, WAITING } from '../src/animation/boards.js';
 import { REACHES } from '../src/animation/steals.js';
-import { DIVES } from '../src/animation/dives.js';
-import { STEP, Take, catalogue, grouped, record, seam } from '../src/debug/takes.js';
+import { HOLDS } from '../src/animation/holds.js';
+import { ENDS, KICKS } from '../src/animation/jumpers.js';
+import { DIVES, FALLS } from '../src/animation/dives.js';
+import { STEP, Take, catalogue, grouped, searchAnimations, record, seam } from '../src/debug/takes.js';
 import { Orbit, smooth } from '../src/debug/orbit.js';
 import { lib } from './helpers.js';
 
@@ -26,10 +28,19 @@ function play(id, man = GUARD, mirror = false) {
 }
 
 describe('the list of animations', () => {
+  test('search finds the finger spin by name or group and clears back to the whole list', () => {
+    for (const q of ['ball Spin on finger', 'finger tricks', '  SPIN   ball  ']) assert.ok(searchAnimations(LIST, q).includes(get('trick-finger')), q);
+    assert.deepEqual(searchAnimations(LIST, '   '), LIST);
+    assert.deepEqual(searchAnimations(LIST, 'missing animation'), []);
+  });
   test('has one of each, in groups', () => { assert.equal(new Set(LIST.map(i => i.id)).size, LIST.length); for (const [g, l] of grouped(LIST)) { assert.ok(g && l.every(i => i.name)); assert.equal(new Set(l.map(i => i.name)).size, l.length, `two of the same name under ${g}`); } });
   test('every dunk, stance, trick, celebration and clip is in it', () => {
     for (const k in DUNKS) assert.ok(get('dunk-' + k), k); for (const k in STANDS) assert.ok(get('stand-' + k), k); for (const k in PASSES) assert.ok(get('pass-' + k), k); for (const k in CATCHES) assert.ok(get('catch-' + k), k); for (const k in TRICKS) assert.ok(get('trick-' + k), k); for (const k in CELEBRATIONS) assert.ok(get('cheer-' + k), k); for (const k in ON_RIM) assert.ok(get('rim-' + k), k); for (const k in L.clips) if (!k.endsWith('~')) assert.ok(get('clip-' + k), k);
-    for (const [id, T] of Object.entries({ contest: CONTESTS, hand: HANDS_UP, rebound: BOARDS, wait: WAITING, steal: REACHES, dive: DIVES })) for (const k in T) assert.ok(get(`${id}-${k}`), `${id}-${k}`);
+    for (const [id, T] of Object.entries({ contest: CONTESTS, hand: HANDS_UP, rebound: BOARDS, wait: WAITING, steal: REACHES, dive: DIVES, fall: FALLS, hold: HOLDS, legs: KICKS })) for (const k in T) assert.ok(get(`${id}-${k}`), `${id}-${k}`);
+  });
+  test('includes every follow-through and rim hang', () => {
+    for (const k of ENDS) assert.ok(get('end-' + k), k);
+    for (const k in HANGS) for (const id of k === 'still' ? ['hang-one', 'hang-two'] : ['hang-' + k]) assert.ok(get(id), id);
   });
   test('so is every move', () => { const by = { jumper: 'jumper', under: 'under', drop: 'drop-in', block: 'contest-high' }; for (const k in MOVES) assert.ok(get(by[k] || k), `${k} is a new move: add it to src/debug/takes.js`); });
 });

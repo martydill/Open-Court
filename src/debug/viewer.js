@@ -9,7 +9,7 @@ import { effort } from '../animation/effort.js';
 import { Face } from '../animation/face.js';
 import { gamepad } from '../app/bindings.js';
 import { loadFont } from '../ui.js';
-import { catalogue, grouped, record, STEP, Take } from './takes.js';
+import { catalogue, grouped, searchAnimations, record, STEP, Take } from './takes.js';
 import { Orbit, smooth } from './orbit.js';
 const REST = .6; // seconds on the last frame before it starts again
 const AIM = .97, RISE = .92, EASE = 14; // how high on a man the camera looks, in metres, how much of a jump it goes up with him, and over how many frames either way his path is smoothed
@@ -78,19 +78,47 @@ export class Viewer {
   // --------------------------------------------------------------- the page
   // the lists: teams, players and animations
   draw() {
-    if (!this.list) { this.list = catalogue(this.app.lib); this.rows = new Map(); for (const [g, l] of grouped(this.list)) { const h = document.createElement('h3'), d = document.createElement('div'); h.textContent = g; d.className = 'avg'; for (const i of l) { const b = document.createElement('button'); b.textContent = i.name; b.onclick = () => this.choose(i); this.rows.set(i, b); d.append(b); } $('avL').append(h, d); } }
+    if (!this.list) this.list = catalogue(this.app.lib);
+    $('avSearch').value = '';
+    this.filter();
     options('avT', TEAMS.map(t => `${t.city} ${t.nick}`), this.team); this.men();
   }
+  filter() {
+    const list = searchAnimations(this.list, $('avSearch').value), panel = $('avL'), empty = $('avEmpty');
+    this.rows = new Map(); empty.hidden = !!list.length; panel.replaceChildren(empty);
+    for (const [group, items] of grouped(list)) {
+      const h = document.createElement('h3'), d = document.createElement('div');
+      h.textContent = group; d.className = 'avg';
+      for (const item of items) {
+        const b = document.createElement('button');
+        b.textContent = item.name; b.setAttribute('aria-pressed', item === this.item);
+        b.onclick = () => { if (this.browsing) this.browse(false); this.choose(item); };
+        this.rows.set(item, b); d.append(b);
+      }
+      panel.append(h, d);
+    }
+    panel.scrollTop = 0;
+  }
+  get browsing() { return $('avS').classList.contains('browsing'); }
+  browse(open) {
+    $('avS').classList.toggle('browsing', open);
+    if (!open && $('avSearch').value) { $('avSearch').value = ''; this.filter(); }
+    this.mark();
+    const button = open ? $('avDone') : $('avBrowse');
+    (button.offsetWidth ? button : $('avSearch')).focus({ preventScroll: true });
+    this.measure();
+  }
   men() { options('avW', TEAMS[this.team].roster.map(p => `${p.num} ${p.first} ${p.name}`), this.who); }
-  mark() { for (const [i, b] of this.rows) b.setAttribute('aria-pressed', i === this.item); this.rows.get(this.item).scrollIntoView({ block: 'nearest' }); }
+  mark() { for (const [i, b] of this.rows) b.setAttribute('aria-pressed', i === this.item); this.rows.get(this.item)?.scrollIntoView({ block: 'nearest' }); }
   // where he is in it. Only what has changed is written, as this comes round every frame
   tell() {
     const { at, last, reel, playing } = this, k = Math.round(at), set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; }; if (!reel) return; if (+$('avR').value !== k) $('avR').value = k; set('avC', `${(k * STEP).toFixed(2)} s, frame ${k + 1} of ${last + 1}`); set('avI', reel[k].note ? `Clip: ${reel[k].note} s` : ''); set('avP', playing ? 'Pause' : 'Play');
   }
   // which part of the picture the controls leave free: beside the list and above the bar, or only above the bar on a narrow screen
-  measure() { if (this.app.mode !== 'viewer') return; const s = $('avS').getBoundingClientRect(), b = $('avB').getBoundingClientRect(), W = innerWidth, H = innerHeight, side = s.width < W * .7; this.free = [side ? s.right / W : 0, 0, 1, clamp(b.top / H, .2, 1)]; }
+  measure() { if (this.app.mode !== 'viewer' || this.browsing) return; const s = $('avS').getBoundingClientRect(), b = $('avB').getBoundingClientRect(), W = innerWidth, H = innerHeight, side = s.width < W * .7; this.free = [side ? s.right / W : 0, 0, 1, clamp(b.top / H, .2, 1)]; }
   listen() {
     const e = $('viewer'), { orbit, fingers } = this; if (!e) return; for (const id of ['avH', 'avO', 'frL']) $(id).hidden = !query.has('debug'); $('avO').onclick = () => this.open(); $('avX').onclick = () => this.close(); $('avP').onclick = () => this.play(!this.playing); $('avF').onclick = () => this.nudge(1); $('avE').onclick = () => this.nudge(-1); $('avZ').onclick = () => orbit.reset(); $('avR').oninput = () => this.seek(+$('avR').value);
+    $('avSearch').oninput = () => this.filter(); $('avBrowse').onclick = () => this.browse(true); $('avDone').onclick = () => this.browse(false);
     $('avT').onchange = () => { this.team = +$('avT').value; this.who = 0; this.men(); this.shoot(); }; $('avW').onchange = () => { this.who = +$('avW').value; this.shoot(); }; $('avM').onchange = () => { this.mirror = $('avM').checked; this.shoot(); }; const speeds = [...$('avV').children]; for (const b of speeds) b.onclick = () => { this.speed = +b.dataset.v; for (const c of speeds) c.setAttribute('aria-pressed', c === b); };
     addEventListener('resize', () => this.measure()); new ResizeObserver(() => this.measure()).observe($('avB')); const mine = v => v.target === e; // the picture behind the controls, not the controls
     e.addEventListener('pointerdown', () => { this.mouse = true; }, true); for (const n of ['click', 'change']) e.addEventListener(n, v => { if (this.mouse && v.isTrusted && !v.target.matches('select') === (n === 'click')) v.target.blur(); }); // used with the mouse, a control doesn't keep the keyboard, so that Space still plays
@@ -100,7 +128,7 @@ export class Viewer {
   }
   // Space plays and stops, unless somebody has gone to a control with the keyboard that it would press or open; the arrows or , and . go frame by frame
   key(e) {
-    const on = document.activeElement, is = s => !!on && on.matches(s); this.mouse = false; if (e.code === 'Escape') { this.close(); return; } if (!this.reel || e.ctrlKey || e.metaKey || e.altKey) return;
+    const on = document.activeElement, is = s => !!on && on.matches(s); this.mouse = false; if (e.code === 'Escape') { if (this.browsing) this.browse(false); else this.close(); return; } if (is('#avSearch') || this.browsing || !this.reel || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'Space') { if (is('button,select,[type=checkbox]')) return; e.preventDefault(); if (!e.repeat) this.play(!this.playing); return; } const way = { ArrowRight: 1, Period: 1, ArrowLeft: -1, Comma: -1 }[e.code]; if (way && !is('select')) { e.preventDefault(); this.nudge(way); }
   }
   // the right stick turns the camera and the triggers zoom; the rest of a gamepad goes round the controls, see padmenu.js

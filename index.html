@@ -27,8 +27,8 @@
 <h3>Playing</h3><div class="two"><label><input type="checkbox" id="vb" checked>Gamepad vibration</label></div><div class="seg"><button id="ctM">Controls</button><button id="sdM">Volumes</button></div>
 <h3>Language and units</h3><div class="two"><label>Language<select id="lang"></select></label><label><input type="checkbox" id="metric">Metric units</label></div></div></section>
 <section class="panel" id="viewer" data-t="no" aria-label="Animation viewer" data-look hidden>
-<div id="avS"><div class="hd"><h2>Animations</h2><button id="avX" data-back>Back</button></div>
-<div class="avw"><label>Team<select id="avT"></select></label><label>Player<select id="avW"></select></label></div><div id="avL"></div></div>
+<div id="avS"><div class="hd"><button id="avBrowse" aria-controls="avL">Browse animations</button><input type="search" id="avSearch" placeholder="Search animations" aria-label="Search animations" autocomplete="off"><button id="avDone" data-back>Done</button><button id="avX" data-back>Back</button></div>
+<div class="avw"><label>Team<select id="avT"></select></label><label>Player<select id="avW"></select></label></div><div id="avL"><p id="avEmpty" role="status" hidden>No matching animations</p></div></div>
 <div id="avB"><div class="avn"><b id="avN" role="status"></b><span id="avI"></span><span id="avC"></span></div><input type="range" id="avR" min="0" max="1" step="1" value="0" aria-label="Frame">
 <div class="avk"><div class="avt"><button id="avE" aria-label="Back one frame" title="Back one frame (left arrow)">−1</button><button id="avP" title="Play or pause (Space)">Pause</button><button id="avF" aria-label="Forward one frame" title="Forward one frame (right arrow)">+1</button></div>
 <div class="seg" id="avV" role="group" aria-label="Speed"><button data-v="1" aria-pressed="true">1×</button><button data-v=".5" aria-pressed="false">½×</button><button data-v=".25" aria-pressed="false">¼×</button><button data-v=".1" aria-pressed="false">⅒×</button></div>

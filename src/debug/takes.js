@@ -241,7 +241,7 @@ const STANDING = [
   ...all(STANDS, { folded: 'Arms folded', held: 'Arms folded, a hand on his arm', low: 'Arms folded low', chin: 'Hand to his chin', behind: 'Hands behind his back', front: 'Hands in front', hips: 'Hands on his hips', one: 'One hand on his hip', neck: 'Loosen his neck', bob: 'Nod to the music' }).map(([k, n]) => strike('Standing about', 'stand-' + k, n, k, false)),
   take('Standing about', 'knees', 'Hands on his knees', { loop: [1.3, 3], lead: 2.5 }, S => { S.free(); S.dead(); S.G.fatigue.tired = () => 1; }), plays('Standing about', 'call', 'Call for the ball', 'call'), plays('Standing about', 'point', 'Point', 'point', { at: [4, 3] })
 ];
-const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin it on a finger', palm: 'Palm it', tuck: 'Tuck it under an arm' }).map(([k, n]) => strike('Tricks with the ball', 'trick-' + k, n, k, true));
+const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin the ball on a finger', palm: 'Palm it', tuck: 'Tuck it under an arm' }).map(([k, n]) => strike('Tricks with the ball', 'trick-' + k, n, k, true));
 // --------------------------------------------------------------- after a big play
 // on the spot, with the man he did it to in front of him, or on the way back up the floor
 const cheer = (id, name, k, speed) => take('Celebrations and taunts', id, name, { lead: 1 }, S => { const { G, p } = S, { len } = CELEBRATIONS[k]; S.free(); S.context('offIdle'); S.pose('idle'); if (speed) S.run([0, 1], speed, [0, -2 * speed]); S.after(.3, () => G.antics.strike(p, k, S.left ? 0 : 1, speed ? null : S.foe(S.left ? .8 : -.8, 3.4))); S.after(.3 + len + .5, () => S.over()); });
@@ -343,4 +343,13 @@ function pose({ p, seen, G: { ball: b } }) { const { P } = p.rig, l = Float32Arr
 export function seam(poses, least) {
   const far = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return s; }; let best = poses.length - 1, d = Infinity;
   for (let k = Math.max(1, least); k < poses.length - 1; k++) { const e = far(poses[k], poses[0]) + far(poses[k + 1], poses[1]); if (e < d - 1e-9) { d = e; best = k; } } return best;
+}
+
+// Match words in any order across the heading and the animation name.
+export function searchAnimations(list, query) {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  return list.filter(({ group, name }) => {
+    const label = (group + ' ' + name).toLowerCase();
+    return words.every(word => label.includes(word));
+  });
 }
