@@ -105,7 +105,7 @@ export class App {
   film(dt) { const { G, director } = this; if (G.over && (this.finale || !this.reactions.waiting)) { const { team, p } = playerOfTheGame(G); director.winner(p || G.p[team * 5], dt); } else { if (director.snap) director.cam.roll = 0; director.play(dt); this.cutaway.step(dt); } }
   sync() { this.squad.sync(); this.ball.follow(this.G.ball); this.ball.mesh.visible = this.squad.officials.carry(this.ball) || !this.G.jumpBall.waiting; }
   draw(dt) {
-    const { stage, squad, ball, markers, director: { cam }, picture, reactions: { hype }, time } = this, again = !!this.replay.now; if (!again) squad.shade(ball); this.director.apply(time, dt); stage.view(cam, again ? 0 : .5); squad.view(stage.camera, cam.fov, dt); listen(cam); crowd(hype, this.atmosphere.hush); stage.stir(hype, time); ball.faceTo(stage.camera);
+    const { stage, squad, ball, markers, director: { cam }, picture, reactions: { hype }, time } = this, again = !!this.replay.now; if (!again) squad.shade(ball); this.director.apply(time, dt); stage.view(cam, again ? 0 : .5, !!this.intro.now); squad.view(stage.camera, cam.fov, dt); listen(cam); crowd(hype, this.atmosphere.hush); stage.stir(hype, time); ball.faceTo(stage.camera);
     const far = picture.quality.mirror > 2 || !again && cam.p.distanceTo(cam.t) > 6; picture.draw(cam, time, fn => markers.without(() => far ? squad.bald(fn) : fn()));
   }
   // cut short whatever is showing. False when there was nothing to skip.

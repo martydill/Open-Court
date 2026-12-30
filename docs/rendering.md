@@ -22,6 +22,8 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 
 ## The arena
 
+- The opening camera descends from 8.4 to 3.6 metres. Keep the hanging scoreboard visible throughout the introduction, or it appears mid-shot when the camera crosses the 7.6-metre cutoff used during play.
+
 - `Stage.capture` looks six ways from one point to collect the light in the building. Nothing moves between views, so the first view updates the shadows when needed and the next five reuse them. Restore the renderer's update flags afterwards so play and practice keep their usual shadow schedule.
 
 - `reach` in `src/venue/arena.js` says how much light each row of the stands gets. It falls off quickly on purpose, and the rows in the dark lose some of their color, so that the players stand out.

@@ -61,14 +61,14 @@ export class Stage {
   // --------------------------------------------------------------- every frame
   stir(hype, time) { this.time = time; const U = this.arena.crowdU; U.uHype.value = hype; U.uT.value = time; U.uFl.value = .2 + hype * .6; } // the crowd; uFl: how bright its camera flashes are
   // hide what is in the camera's way and light what it looks at
-  view(cam, ahead) {
+  view(cam, ahead, intro = false) {
     // In a close-up there is a soft lamp by the camera, and the shadows are drawn finer over a smaller area. near: 1 when a head fills the picture, 0 when he is some way off.
     const size = cam.p.distanceTo(cam.t) * cam.fov / 45, near = sm(4, 1, size); this.skin.uFace.value = (this.inGym ? .14 : .40) * near;
     // The group shot is too wide for the portrait lamp. Keep some fill through play
     // and compensate for the house lights dimming during introductions.
     this.skin.uCourtFill.value = this.inGym ? 0 : .12 + .12 * sm(8, 2, size) + .16 * this.court.uSpot.value.w;
     this.lights.focus(size);
-    this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && cam.p.y < 7.6; if (this.inGym) this.site.update(cam.p, this.time); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
+    this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && (intro || cam.p.y < 7.6); if (this.inGym) this.site.update(cam.p, this.time); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
   // for the picture reflected in the floor: no floor and no fans, but for those in the seats on the floor, and not even them on a phone
   mirrored(fn) { const { floor } = this, { fans, guests } = this.arena, low = guests && guests.under, far = [floor, fans && fans.group, guests && guests.group].filter(Boolean), was = far.map(o => o.visible); if (low) low.visible = guests.group.visible; for (const o of far) o.visible = false; fn(); if (low) low.visible = false; far.forEach((o, i) => { o.visible = was[i]; }); }
   // leave out the people in the front rows who aren't in the picture, or, with under, in its reflection
