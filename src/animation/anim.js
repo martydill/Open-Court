@@ -9,6 +9,8 @@ const D2R = Math.PI / 180, SPLAY = .17; // how far the model's shoes turn out by
 const PROTRACT = .5; // how far a shoulder comes forward, in radians about the breastbone
 // He stays square at shuffle speed, then opens his hips to run.
 const breakIntoRun = sp => sm(2.9, 3.9, sp);
+const isShot = name => name === 'shot' || name === 'shot~';
+const GATHER = .11; // time for a moving shooter to square up and bring his guide hand to a low bounce
 const REST = new Set(['idle', 'idle2', 'idle2~']); // the clips he stands about in
 const HOIST = 26 * D2R, INWARD = .03, RAISED = [0, 1.40]; // how far a collarbone slopes up from the breastbone to the shoulder with the arm straight up, how much nearer the neck that takes the joint, in metres, and how high the upper arm is, in radians over level, when that begins and when it is all done
 const JUMP = .4, CUT = 1.6, FLING = 11; // a drawn path that moves this far aside in one frame, in metres, is another path, and he has to get there, but further than CUT he has been put somewhere else; how fast he sends a hand anywhere, in metres a second
@@ -219,8 +221,13 @@ export class Rig {
     this.shr ??= 0; follow(this, 'shr', s.shrug || 0, 12, dt); if (this.shr > .01) { ax[0] = Math.sin(s.yaw); ax[1] = 0; ax[2] = Math.cos(s.yaw); axm(ax, .42 * this.shr, tm); mm(tm, 0, G, C['L Clavicle'] * 9, G, C['L Clavicle'] * 9); axm(ax, -.42 * this.shr, tm); mm(tm, 0, G, C['R Clavicle'] * 9, G, C['R Clavicle'] * 9); }
     // shoulders drawn forward round the chest when his arms are folded over it, in radians
     this.rnd ??= 0; follow(this, 'rnd', s.round || 0, 12, dt); if (this.rnd > .004) for (const [i, q] of [[0, 'L Clavicle'], [1, 'R Clavicle']]) { const o = C.Spine2 * 9; ax[0] = G[o + 1]; ax[1] = G[o + 4]; ax[2] = G[o + 7]; axm(ax, i ? this.rnd : -this.rnd, tm); mm(tm, 0, G, C[q] * 9, G, C[q] * 9); }
-    // leg shape and whole-body swing for dunks
-    if (s.legs && this.aw > .01) this.bendLegs(s.legs, this.aw); if (s.tilt) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, s.tilt, tm); for (let i = 0; i < L.n; i++) mm(tm, 0, G, i * 9, G, i * 9); }
+    // A rebounder can start dribbling before he lands. The extra knee bend
+    // is applied after carry(), so fade it out with the block clip too.
+    const block = this.act?.name === 'block' ? this.act : null;
+    if (block && !block.over) block.legs = s.legs;
+    const legs = s.legs || (block?.over && block.legs);
+    if (legs && this.aw > .01) this.bendLegs(legs, this.aw);
+    if (s.tilt) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, s.tilt, tm); for (let i = 0; i < L.n; i++) mm(tm, 0, G, i * 9, G, i * 9); }
     if (s.lie) this.tip(s.lie, s.yaw); this.gaze(s, dt); this.bowHead(s, dt);
     this.fk(acc.r, s); this.straight(); if (s.lie) { this.settle(s.lie); if (s.lie.tip < 0) this.part(); } else { if (this.lay) this.lay.on = false; this.brace(s, dt); this.plant(s, dt, lift); this.forward(); this.part(); } this.hinge();
     let still = 0; if (!s.act) { for (const k in this.stW) if (REST.has(k)) still += this.stW[k] / is; still *= 1 - this.wm; } else if (REST.has(s.act.name)) still = 1; // how much he just stands there, for the fingers of a hand with nothing to do
@@ -231,6 +238,9 @@ export class Rig {
   // A man turns with some weight, at the rate s.loose, unless an act, a spin or a drop step says exactly where he is: he may be told to look one way in one frame and another in the next, and his body doesn't shake for it, nor does he spin at full speed from one frame to the next. vyaw: how fast he turns, in radians a second.
   // Returns s with the way he faces, and his speed as seen from there. lag: how far that is behind, in radians. A tight one, as with the ball in his hands, is only for small turns: the ball goes round with a big one at once, and so does he
   heading(s, dt) {
+    // Keep the dribbler's turn through the gather. His last step can point
+    // away from the hoop for a frame before the shot sets his heading.
+    if (s.act?.gather && s.act.t < GATHER && isShot(s.act.name)) s = { ...s, loose: 50 };
     const was = this.lag || 0, yr = wrap(s.yaw - (this.yaw0 ?? s.yaw)); this.yaw0 = s.yaw; let o = wrap(was - yr); if (s.loose && dt > 0 && Math.abs(o) < (s.loose > 40 ? .25 : 1)) { const w = 2 * s.loose, v = this.vyaw || 0, e = Math.exp(-w * dt), q = (v + w * o) * dt; this.vyaw = (v - w * q) * e; o = (o + q) * e; } else { o = was * Math.exp(-dt * 20); this.vyaw = 0; } if (Math.abs(o) < 1e-4) o = 0; this.lag = o; if (!o) return s; const c = Math.cos(o), n = Math.sin(o); return { ...s, yaw: s.yaw + o, vf: s.vf * c + s.vl * n, vl: s.vl * c - s.vf * n };
   }
   // Going sideways faster than a man can shuffle, he turns his hips the way he is going and runs, and his chest stays with whoever he is watching. Backing off at a slant, he turns them
@@ -342,10 +352,20 @@ export class Rig {
   handover(i, h, s, dt) {
     const T = this.hk || (this.hk = [null, null]), all = this.ho || (this.ho = [null, null]), c = Math.cos(s.yaw), n = Math.sin(s.yaw), to = v => [c * v[0] - n * v[2], v[1], n * v[0] + c * v[2]], back = v => [c * v[0] + n * v[2], v[1], -n * v[0] + c * v[2]], place = v => { const w = back(v); return [w[0] + s.x, w[1], w[2] + s.z]; };
     const o = all[i]; if (!h) { if (T[i] && o) T[i] = { ...T[i], p: place(o.p), f: back(o.f), n: back(o.n) }; return; }
+    const a = this.act;
+    const shooting = a && !a.over && isShot(a.name);
+    // When the last bounce is still low, the guide hand meets the ball
+    // on the way up. It doesn't have to chase it down to the floor.
+    if (shooting && s.act?.gather && h.c && !h.on && a.elapsed < GATHER) {
+      if (!a.elapsed && h.c[1] < .75 * this.s && this.drawn[i]) a.guide = { i, from: this.drawn[i] };
+      if (a.guide?.i === i) {
+        const start = place(a.guide.from), w = sm(0, GATHER, a.elapsed);
+        h = { ...h, join: false, p: start.map((x, j) => x + w * (h.p[j] - x)) };
+      }
+    }
     // Roll the shooting hand around the ball from its previous grip.
     // Blending wrist positions directly would cut through the ball.
-    const a = this.act;
-    if (a && !a.over && (a.name === 'shot' || a.name === 'shot~') && a.elapsed < .09 && h.on && h.c && !h.wrap) {
+    if (shooting && a.elapsed < .09 && h.on && h.c && !h.wrap) {
       if (!a.elapsed && o?.on && !T[i].wrap && this.ik[i] > .9) a.grip = { i, f: o.f, n: o.n, pole: T[i].pole, on: T[i].on };
       const from = a.grip;
       if (from?.i === i) {
@@ -601,7 +621,7 @@ export class Rig {
     const land = block ? .14 * sm(.74, .85, this.act.t) * block : 0;
     // Load the takeoff leg before the captured jump, then extend it.
     const clip = s.act?.gather && s.act.name, t = s.act?.t || 0;
-    const finish = clip === 'layup' || clip === 'layup~', shot = clip === 'shot' || clip === 'shot~';
+    const finish = clip === 'layup' || clip === 'layup~', shot = isShot(clip);
     const load = finish ? .09 * sm(.34, .47, t) * (1 - sm(.50, .62, t))
       : shot ? .058 * sm(.02, .16, t) * (1 - sm(.19, .34, t)) : 0;
     const bt = this.ht || 0;
@@ -622,6 +642,17 @@ export class Rig {
       const q = k ? 'R' : 'L', i = C[q + ' Toe0'] * 3, u = this.sb / .13;
       const w = 1 - sm(0, 1, u), coast = this.sb * (1 - u) ** 2;
       this.leg2(q, (r.x - P[i]) * w + r.vx * coast, (r.y - this.sole(q)) * w, (r.z - P[i + 2]) * w + r.vz * coast);
+    }
+    // A sharp turn out of a stop can put each ankle across the other
+    // shin. Open the stance during the dip, before part swaps sides.
+    if (this.sb < .25 && !s.halt && !cut && isShot(s.act?.name)) {
+      const l = C['L Foot'] * 3, r = C['R Foot'] * 3, x = Math.cos(s.yaw), z = -Math.sin(s.yaw);
+      const across = (P[l] - P[r]) * x + (P[l + 2] - P[r + 2]) * z;
+      const d = (.16 * S - across) * .5 * Math.min(1, this.sb / .12) * (1 - sm(.15, .25, this.sb));
+      if (d > 0) {
+        this.leg2('L', d * x, 0, d * z);
+        this.leg2('R', -d * x, 0, -d * z);
+      }
     }
     // A trailing takeoff shoe has to swing past the other leg before
     // planting. Ease it off its last contact and lift it through the swing.
@@ -679,7 +710,23 @@ export class Rig {
   stepping(k, f, s, x, z, h, dt) {
     const H = s.halt, S = this.s, first = k === this.hl, wait = first ? 0 : .13, g = k ? -1 : 1, c = Math.cos(H.yaw), n = Math.sin(H.yaw), far = (first ? .62 : -.38) * H.spread, side = .17 * S; if (f.ex == null) return false; const to = () => [H.x + c * g * side + n * .10 * S + H.dx * far * S, H.z - n * g * side + c * .10 * S + H.dz * far * S];
     if (!f.go) { if (H.t < wait && f.on && len2(f.x - s.x, f.z - s.z) < .62 * S) { f.ox = f.x - x; f.oz = f.z - z; f.h = h; f.up = -h; return true; } const q = to(); f.go = { t: 0, d: clamp(len2(q[0] - f.ex, q[1] - f.ez) / (first ? 7 : 4.5), first ? .13 : H.t < wait ? .28 : .18, .32), x: f.ex, z: f.ez, h: Math.max(0, f.eh), at: q, stay: f.on && len2(q[0] - f.x, q[1] - f.z) < .13 * S }; }
-    const G = f.go; G.t += dt; const u = Math.min(1, G.t / G.d), e = u * (2 - u); if (u < .8) G.at = to(); if (G.stay) G.at = [f.x, f.z]; f.on = true; f.rt = 9; f.st = null; f.x = G.stay ? f.x : G.x + (G.at[0] - G.x) * e; f.z = G.stay ? f.z : G.z + (G.at[1] - G.z) * e; f.ox = f.x - x; f.oz = f.z - z; f.h = h; f.up = (G.stay ? 0 : G.h * (1 - e) + .055 * S * Math.sin(Math.PI * u)) - h; return true; }
+    const G = f.go; G.t += dt; const u = Math.min(1, G.t / G.d), e = u * (2 - u);
+    // The player can turn to shoot just before the foot comes down.
+    // Limit how fast the landing spot follows that turn.
+    if (u < .8 && !G.stay) {
+      const [tx, tz] = to(), dx = tx - G.at[0], dz = tz - G.at[1];
+      const w = Math.min(1, 2 * S * dt / (len2(dx, dz) || 1));
+      G.at[0] += dx * w;
+      G.at[1] += dz * w;
+    }
+    if (!G.stay) {
+      f.x = G.x + (G.at[0] - G.x) * e;
+      f.z = G.z + (G.at[1] - G.z) * e;
+    }
+    f.on = true; f.rt = 9; f.st = null;
+    f.ox = f.x - x; f.oz = f.z - z; f.h = h; f.up = (G.stay ? 0 : G.h * (1 - e) + .055 * S * Math.sin(Math.PI * u)) - h;
+    return true;
+  }
   // The foot he pushes off from, to turn or to get going (game/footwork.js): it swings out to where it is to land, and stays there until he has gone
   pushing(k, f, s, x, z, h, dt) {
     const H = s.cut; if (k !== H.k || f.ex == null) return false; const G = f.go && f.go.n === H.n ? f.go : f.go = { n: H.n, x: f.ex, z: f.ez, h: Math.max(0, f.eh), vx: f.vx, vz: f.vz, at: [H.x, H.z] }; f.roll = null; const u = H.stay ? 1 : clamp(H.t / H.on, 0, 1), e = u * u * (3 - 2 * u), on = H.stay ? 0 : H.on * u * (1 - u) * (1 - u); if (H.stay) G.at = [G.x, G.z]; else if (u < 1) G.at = [H.x, H.z]; // on: with the speed it had
