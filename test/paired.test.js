@@ -17,6 +17,7 @@ for (const id of ['screen-pair', 'box-pair']) {
         if (!pair) { if (hit) released = true; return; }
         assert.equal(pair, G.holds.pairs.get(e));
         assert.equal(pair.screen, screen);
+        if (screen) assert.ok(!p.mode.ready, "a screener has no ball to hold");
         assert.equal(pair.side, mirror ? -1 : 1);
         if (pair.hit > .5) {
           assert.equal(e.hd?.kind, screen ? 'over' : 'crash');

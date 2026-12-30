@@ -16,6 +16,8 @@ In **Contact**, choose **Screen and fight over** or **Box out and fight for posi
 
 In a game, `Holds.prepare` in `src/game/holds.js` pairs opponents before either is posed. Each player can belong to one pair. Closing speed sets the strength of the initial impact, while distance and facing control how long they lean on each other. The screener keeps both feet planted as the defender turns past the shoulder. On a rebound, the player in front shifts the hips back over planted feet. The trailing player reaches for the other player's back with one hand and keeps the other free.
 
+Blend the screener’s stance with a little idle motion. The ready pose implies a ball in his hands, while a pure defensive stance can pull the folded arms through his ribs. On drives and post-ups the defender’s free hand gathers speed as it rises. Keep the arm that clears a screen responsive so it can get past the other player’s shoulder.
+
 Checking only the lead player missed cases where the other player's forearm passed through a jersey. For pairs, both rigs check the other torso and head after limiting the shoulder rotation. The box-out arm comes forward as the opponent draws alongside. `test/paired.test.js` checks both sets of elbows and wrists, impact timing, screen footing and release.
 
 ### Contact with the ball

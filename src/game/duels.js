@@ -119,6 +119,7 @@ export class Duels {
     if (!attack) {
       const free = f.hold.q.side > 0 ? 1 : 0;
       this.G.arms.arm(f, free, [.42, .19 + .24 * k, .18], [.62, -.38, -.5], f.hold.q.k, 16);
+      f.H[free].calm = true;
     }
   }
 }
