@@ -352,7 +352,7 @@
   "events": {
    "bite": 2,
    "block": 3,
-   "bounce": 175,
+   "bounce": 176,
    "bump": 182,
    "buzzer": 4,
    "catch": 58,
@@ -851,7 +851,7 @@
   "events": {
    "ankle": 1,
    "bite": 1,
-   "bounce": 379,
+   "bounce": 382,
    "bump": 310,
    "buzzer": 6,
    "catch": 99,
@@ -1967,7 +1967,7 @@
    "best": 7
   },
   "events": {
-   "bounce": 22,
+   "bounce": 23,
    "catch": 7,
    "drop": 2,
    "dunk": 3,
