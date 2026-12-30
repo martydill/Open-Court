@@ -4,17 +4,18 @@ import { hit } from '../audio.js';
 import { clamp } from '../math.js';
 import { HOT } from '../game/heat.js';
 import { clubWords, english, tr } from '../i18n.js';
+import { nameOf, using } from './guide.js';
 const NAMES = ['bad', 'ok', 'good'], percent = (m, a) => a ? Math.round(m / a * 100) + '%' : '0%'; // how well a shot was timed
 export const clockText = s => s >= 60 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : s >= 10 ? '0:' + Math.floor(s) : s.toFixed(1);
 export class Hud {
-  constructor(app) { this.app = app; this.board = ''; this.tick = 0; this.mate = null; this.reset(); } // board: what the building's clock shows. mate: the man a pass would find.
+  constructor(app) { this.app = app; this.board = ''; this.tick = 0; this.mate = null; this.words = []; this.reset(); } // words: what stands on the three big buttons. board: what the building's clock shows. mate: the man a pass would find.
   reset() { this.shown = {}; } // shown: what is on the page already, so it is only touched when something changes
   resetBoard() { this.board = ''; }
   put(id, v) { if (this.changed(id, v)) $(id).textContent = v; }
   changed(k, v) { if (this.shown[k] === v) return false; this.shown[k] = v; return true; }
   update() {
     const { G, demo, playing, shift } = this.app, vis = playing && !shift.out, solo = !!G.o.solo, c = G.ctrl, own = G.ball.own === c; if (solo) this.practice(G.practice.stats); else this.scoreboard(G); if (demo) return;
-    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && (!c.act || G.fakes.canPass(c) || G.scramble.down(c)) && !solo && G.phase !== 'ft', vis && !solo && G.poss === 1 && G.phase === 'live' && !!(G.ball.own || G.ball.pass)); this.put('ib', playing && shift.out ? shift.gone ? tr('You are out of the game. Press Shoot to skip to the end') : tr('You are on the bench. Press Shoot to skip to your next turn') : this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
+    this.score(G); this.message(G.msg); this.buttons(G, c, own, solo); this.energy(G, c, vis); this.app.markers.over(c, vis && !own && !solo, this.app.time); this.passTarget(G, vis && own && (!c.act || G.fakes.canPass(c) || G.scramble.down(c)) && !solo && G.phase !== 'ft', vis && !solo && G.poss === 1 && G.phase === 'live' && !!(G.ball.own || G.ball.pass)); this.put('ib', playing && shift.out ? shift.gone ? tr('You are out of the game. Press {shoot} to go to the end', this.names()) : tr('You are on the bench. Press {shoot} to go to your next turn', this.names()) : this.hint(G, vis)); this.meter(G.controls.meter, c, vis); this.verdict(G.controls.meter);
   }
   // --------------------------------------------------------------- score and clock
   practice(R) { const { arena } = this.app.stage; this.put('pm', `${R.m}/${R.a}`); this.put('pp', percent(R.m, R.a)); this.put('pt', `${R.tm}/${R.ta}`); this.put('ps', String(R.streak)); const k = 's' + R.streak + '|' + R.m; if (k !== this.board) { this.board = k; arena.clock(String(R.streak), tr('STREAK')); } }
@@ -36,23 +37,26 @@ export class Hud {
   // --------------------------------------------------------------- the player you control
   // the touch buttons say what they would do now
   buttons(G, c, own, solo) {
-    const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = this.app.shift.out ? [english('Skip##button'), english('Pass'), english('Move')] : solo ? own ? [english('Shoot'), english('Spot'), english('Move')] : [english('Jump'), english('Ball'), english('Move')] : G.scramble.ready(c) ? [english('Jump'), english('Switch'), english('Dive')] : attack ? [english('Shoot'), english('Pass'), english('Move')] : [english('Jump'), english('Switch'), english('Steal')]; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = tr(words[i]); });
+    const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = this.app.shift.out ? [english('Skip##button'), english('Pass'), english('Move')] : solo ? own ? [english('Shoot'), english('Spot'), english('Move')] : [english('Jump'), english('Ball'), english('Move')] : G.scramble.ready(c) ? [english('Jump'), english('Switch'), english('Dive')] : attack ? [english('Shoot'), english('Pass'), english('Move')] : [english('Jump'), english('Switch'), english('Steal')]; this.words = words; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = tr(words[i]); });
     // on the bench and at the line there is nothing to pass and nowhere to go
     const post = own && (!!c.post || G.post.can(c)), guards = !solo && G.poss === 1 && G.playing && !own, screen = !G.o.lock && (own && G.phase === 'live' && (post || !solo) || guards) || !!G.me && G.phase === 'live' && attack, benched = this.app.shift.out || G.phase === 'ft', called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); this.put('bR', tr(guards && !G.o.lock ? 'Screens' : post ? 'Post up' : 'Screen')); if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
+    if (this.changed('out', this.app.shift.out)) $('hud').classList.toggle('bench', this.app.shift.out); // the first help waits until he is on the floor
     if (this.changed('benched', benched)) ['bP', 'bM'].forEach(id => { $(id).hidden = benched; }); const book = !solo && !G.o.lock && attack && G.playing, on = !!G.plays.running(0); if (this.changed('book', book)) $('bL').hidden = !book; this.put('bL', tr(on ? 'Call off' : 'Play##button'));
   }
   energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; const v = G.heat.of(c); this.put('enN', v >= HOT ? tr('{name}, hot', { name: c.name }) : v <= -HOT ? tr('{name}, cold', { name: c.name }) : c.name); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
   // looked up again every sixth frame, so it doesn't flicker
   // without the ball it is the man he has to guard, which a switch or the coach may have changed, or in a zone the place where he should be
   passTarget(G, on, guards) { if (guards) { this.mate = G.zone.on(0) && G.zone.at[G.ctrl.id] || G.man(G.ctrl); this.app.markers.aim(this.mate); this.app.markers.place(null); return; } this.app.markers.place(on ? G.plays.spot : null); if (!on) this.mate = null; else if (this.tick++ % 6 === 0) this.mate = G.passing.best(G.ctrl); this.app.markers.aim(this.mate); }
+  // what to call the buttons in a hint: a key, a gamepad button, or the word on the screen
+  names() { const d = using(this.app.input), [shoot, pass] = this.words; return { shoot: nameOf('shoot', d, shoot), pass: nameOf('pass', d, pass) }; }
   hint(G, vis) {
-    const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? tr('Free throw {i} of {n}. Hold Shoot', { i: F.i + 1, n: F.n }) : tr('Free throw {i} of {n}', { i: Math.min(F.n, F.i + (F.gone ? 0 : 1)), n: F.n }); }
-    if (vis && G.coaching.now != null) return tr('Press Shoot to play on');
+    const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? tr('Free throw {i} of {n}. Hold {shoot}', { i: F.i + 1, n: F.n, ...this.names() }) : tr('Free throw {i} of {n}', { i: Math.min(F.n, F.i + (F.gone ? 0 : 1)), n: F.n }); }
+    if (vis && G.coaching.now != null) return tr('Press {shoot} to play on', this.names());
     if (vis && G.phase === 'live' && G.scramble.down(G.ctrl)) return tr('Pass before somebody ties you up');
     if (vis && G.phase === 'live' && G.ball.own === G.ctrl && G.ctrl.used && !G.ctrl.act) return tr('No dribble left. Shoot or pass');
     if (vis && G.lane.warns(G.ctrl)) return tr('Get out of the lane');
     const play = vis && !G.o.solo && G.plays.hint; if (play) return play;
-    return I && I.p.team === 0 && vis && I.ready && G.ball.own === I.p && !I.p.act ? tr('Press Pass to call for the ball') : '';
+    return I && I.p.team === 0 && vis && I.ready && G.ball.own === I.p && !I.p.act ? tr('Press {pass} to call for the ball', this.names()) : '';
   }
   // --------------------------------------------------------------- the release meter
   hideMeter() { $('meter').hidden = true; }

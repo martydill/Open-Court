@@ -32,6 +32,8 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
 
+The first game of a visit, and the first practice, begin with a reminder of the main ones. If your gamepad is unplugged or runs out of battery, the game pauses.
+
 **Change buttons**, on the Controls page, puts any of these on another key or gamepad button. Each can have two. Choose a place in the list, then press what you want there; if it was for something else, the two trade places. Delete or Backspace empties a place, as long as there is something in the other one. Esc always pauses, Ctrl, Alt and the F keys belong to the browser, and the sticks and the buttons in the menus stay as they are. Your browser remembers the changes, the keyboard's and the gamepad's apart, and **Reset buttons** takes them back for the one you are looking at.
 
 In the menus and in league mode, Tab and Shift with Tab move from one control to the next, Enter or Space chooses, and Esc goes back. On a gamepad, move with the left stick or the D-pad. A chooses, B goes back, LB and RB change the page, and the right stick scrolls. A drop-down list is changed in place: press A, move up or down, and press A again, or B to leave it as it was.
@@ -225,6 +227,6 @@ Press **League** on the main menu to take over one of the thirty clubs and run i
 - **Coaches and staff**: a head coach, an assistant, a trainer and a head scout. The head coach helps at both ends of the floor, brings a playing style, and affects morale and how fast players improve. The assistant improves players, the trainer keeps them fit, and the scout sets how many scouting trips you get and how far to trust the reports. The owner gives you a staff budget. Anybody you let go is paid until the contract ends or another club hires them. Other clubs hire and fire too.
 - **Development**: ratings move every four weeks during the season as well as in the summer. Young players improve faster with minutes, good teachers, hard work and an older leader who plays near their position. Roster > Development shows who is rising or slipping.
 - **Personality and chemistry**: players can be loyal, follow the money, lead, sulk over a small role and so on. Chemistry grows with time together, leaders and happy players, and is worth a few wins either way. You can promise a player a starting place, twenty minutes a night or that he will stay. Kept promises build trust, and broken ones cost you.
-- **Games you play** may have quarters of 1, 3, 6 or 12 minutes. A short game counts as a full one: the winner stands, and the league works out a 48-minute score and box score that lean on what happened on the floor. A game with 12-minute quarters is entered as it was. Pause to simulate the rest.
+- **Games you play** may have quarters of 1, 3, 6 or 12 minutes. A short game counts as a full one: the winner stands, and the league works out a 48-minute score and box score that lean on what happened on the floor. A game with 12-minute quarters is entered as it was. Pause to simulate the rest; you can't come back to the game after that.
 
 Leagues are saved in the browser (IndexedDB) after everything you do. Settings can export one to a file.

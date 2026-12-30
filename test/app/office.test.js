@@ -49,3 +49,7 @@ test('the schedule opens at the next game, and other pages at the top', () => {
   root.querySelector = s => { if (/main|nav/.test(s)) return main; const e = all(root, s)[0]; if (e) e.scrollIntoView = () => seen.push(e); return e || null; };
   O.go('standings'); assert.equal(seen.length, 0); O.go('schedule'); assert.equal(seen.length, 1); assert.ok(seen[0].classList.contains('game')); assert.match(words(seen[0]), /Next$/);
 });
+
+test('the rest of a game is only simulated after a yes', () => {
+  const { app: { office } } = open(); let done = 0; office.simulateRest = () => { done++; }; const answer = name => { document.getElementById('simrest').onclick(); all(office.dialogs.at(-1), 'button').find(b => words(b) === name).click(); }; answer('Cancel'); assert.equal(done, 0); answer('Simulate'); assert.equal(done, 1);
+});
