@@ -33,6 +33,43 @@ describe('from one movement to the next', () => {
   test('his arms come down one way round after a block', () => { const r = rig(), v = 2, m = jerk(r, 'R Hand', 110, i => ({ ...still, x: i * v * DT, vl: v, act: i >= 40 && i < 70 ? { name: 'block', t: (i - 40) * DT } : null })); assert.ok(m < .12, `${m} m`); });
 });
 
+describe('footwork and hands between moves', () => {
+  test('the last step of a stop follows a late turn without jumping sideways', () => {
+    const r = rig(), f = { ex: -.3, ez: -.5, eh: .04, on: false };
+    r.hl = 0;
+    for (let i = 0; i < 15; i++) {
+      const halt = { x: 0, z: 0, dx: 0, dz: 1, spread: .5, yaw: i < 12 ? 0 : 1.5, t: i * DT };
+      const before = [f.x, f.z];
+      r.stepping(1, f, { ...still, halt }, 0, 0, 0, DT);
+      if (i >= 12) assert.ok(far([f.x, f.z], before) < .08, 'landing spot moved too far');
+    }
+  });
+
+  test('a rebounder keeps his knees bent as he starts to dribble', () => {
+    const r = rig();
+    for (let i = 0; i < 30; i++) {
+      r.update({ ...still, act: { name: 'block', t: .12 + i * DT }, legs: [-.1, .48, -.2, .62], lift: .15 }, DT);
+    }
+    const foot = at(r, 'R Foot');
+    r.update(still, DT);
+    assert.ok(far(foot, at(r, 'R Foot')) < .12, 'lost the bend in the air');
+  });
+
+  for (const [name, i] of [['shot', 0], ['shot~', 1]]) test(`the guide hand meets a low bounce on the way up in ${name}`, () => {
+    const r = rig(), wrist = i ? 'R Hand' : 'L Hand', side = i ? -1 : 1, hands = [null, null];
+    hands[i] = hand([.36 * side, 1.12, .3]);
+    for (let j = 0; j < 30; j++) r.update({ ...still, hands }, DT);
+    const before = at(r, wrist);
+    for (let j = 0; j < 12; j++) {
+      const y = Math.min(1.2, .28 + j * .15);
+      hands[i] = hand([.18 * side, y, .42], { c: [0, y, .42], exact: true, join: true, rate: 26 });
+      r.update({ ...still, yaw: j ? 0 : -side * .16, hands, act: { name, t: j * DT, gather: true } }, DT);
+      if (!j) assert.ok(far(at(r, wrist), before) < .10, 'wrist went straight down');
+    }
+    assert.ok(far(at(r, wrist), hands[i].p) < .09, 'late to the ball');
+  });
+});
+
 describe('interrupted actions', () => {
   for (const hz of [30, 60, 120]) test(`an interrupted jump keeps its height and momentum at ${hz} fps`, () => {
     const r = rig(), dt = 1 / hz;
