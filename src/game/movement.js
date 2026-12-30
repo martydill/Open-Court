@@ -26,9 +26,15 @@ export class Movement {
   // --------------------------------------------------------------- running
   // where he wants to go: the user's stick, or the computer's decision
   wish(p, dt, user, own) {
-    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) return this.screens(p) || w; // stick at rest: he stands exactly as you left him
+    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false, manual: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) {
+      // Brake a run the user started. A bump or a landing at rest uses ordinary recovery.
+      w.manual = G.playing && !!p.want?.manual && (p.vx !== 0 || p.vz !== 0);
+      return this.screens(p) || w;
+    }
     if (!G.playing) { if (!user) w.face = G.freeThrows.shooter(p) ? [0, G.hoop(p.team)] : [b.x, b.z]; return G.freeThrows.errand(p) || w; } if (!user) return G.ai.think(p, dt, user) || w;
-    const k = clamp((m - .1) / .8, 0, 1); w.x = i.x / (m || 1) * k; w.z = i.z / (m || 1) * k; w.sprint = i.sprint; const def = G.poss !== p.team || (!b.own && b.st === 'free'); if (def && b.own) { const d = hyp(b.own.x - p.x, b.own.z - p.z); if (d < 5.5 && !i.sprint) w.face = [b.own.x, b.own.z]; } if (b.st === 'free' && !i.sprint) w.face = null;
+    // A light touch walks. Full deflection and keyboard input still reach top speed.
+    w.manual = true;
+    const tilt = clamp((m - .12) / .78, 0, 1), k = tilt * (.65 + .35 * tilt); w.x = i.x / (m || 1) * k; w.z = i.z / (m || 1) * k; w.sprint = i.sprint; const def = G.poss !== p.team || (!b.own && b.st === 'free'); if (def && b.own) { const d = hyp(b.own.x - p.x, b.own.z - p.z); if (d < 5.5 && !i.sprint) { w.face = [b.own.x, b.own.z]; w.shuffle = true; } } if (b.st === 'free' && !i.sprint) w.face = null;
     if (own && p.A.ctx === 'guardDrib' && p.A.who) { const e = p.A.who, a = Math.atan2(e.x - p.x, e.z - p.z) - p.sd * -.75 * p.A.gk; w.face = [p.x + Math.sin(a) * 5, p.z + Math.cos(a) * 5]; } if (own && G.phase === 'live' && b.st === 'hold' && !p.used && m > .2) { b.st = 'drib'; p.drp = 0; } return w;
   }
   // the one man the user plays has said he will set a screen: he does it by himself for as long as the stick is at rest
@@ -41,11 +47,35 @@ export class Movement {
   }
   topSpeed(p, w, own, slow) {
     const G = this.G; if (p.post) return p.post.top * slow; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
+    // Limit the requested stride from the first step, even when crossing over from a sprint.
+    if (w.shuffle) {
+      const dx = w.face[0] - p.x, dz = w.face[1] - p.z;
+      const forward = (dx * w.x + dz * w.z) / (hyp(dx, dz) * hyp(w.x, w.z) || 1);
+      const slide = 3.65 + .24 * clamp((p.a.def - 70) / 25, -1, 1);
+      return Math.min(top, mix(3.15, slide, sm(-1, 0, forward)) + sm(0, 1, forward) * Math.max(0, top - slide));
+    }
     if (w.face && !own) { const d = hyp(p.vx, p.vz); if (d > .4) { const fy = Math.atan2(w.face[0] - p.x, w.face[1] - p.z), c = (Math.sin(fy) * p.vx + Math.cos(fy) * p.vz) / d; top = Math.min(top, c < -.3 ? 3.3 : c < .5 ? 3.9 : 9); } } return top; // slower backwards and sideways
   }
+  // Metres per second squared. A hard cut first sheds the old stride, then
+  // pushes off as speed falls. The same limit applies to both axes together.
+  stride(p, w, speed, target, dot) {
+    const agility = clamp(1 + .10 * (p.a.spd - 6.2) - .0012 * ((p.pl.lb || 220) - 220), .85, 1.15);
+    const braking = 18.5 * agility;
+    if (p.halts) return braking;
+    const first = 1 - sm(.5, 3.8, speed);
+    const push = (12 + (w.sprint ? 6 : 3) * first + (w.shuffle ? 2 : 0)) * agility;
+    const angle = dot / (speed * target || 1);
+    const cut = sm(.15, 1, 1 - angle) * sm(.4, 2, speed);
+    return mix(push, braking, Math.max(cut, sm(0, 1, speed - target)));
+  }
   accelerate(p, w, top, dt) {
-    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), halt = p.halts = hyp(tx, tz) < .3 /* he means to stop, which his feet have to know (posing.js) */, dec = tx * p.vx + tz * p.vz < 0 || halt, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
-    p.tox = tx; p.toz = tz; // for his feet too (footwork.js)
+    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), target = hyp(tx, tz), dot = tx * p.vx + tz * p.vz;
+    p.halts = target < .3;
+    const dec = dot < 0 || p.halts, tired = 1 - .25 * this.G.fatigue.tired(p);
+    p.strideRate = w.manual && !p.post && !p.sp && !p.hs && !p.act
+      ? this.stride(p, w, hyp(p.vx, p.vz), target, dot) * tired : null;
+    const acc = (p.strideRate ?? (dec ? 17 : 12.5) * tired) * dt;
+    p.tox = tx; p.toz = tz;
     if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x, z: p.z }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
   }
   turn(p, face, own, dt) {

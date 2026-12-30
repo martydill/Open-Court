@@ -2,6 +2,10 @@
 
 Notes for changes to `src/game/`. How clubs and league files are kept is in [league.md](league.md), and how men move and are drawn in [animation.md](animation.md). Start with [AGENTS.md](../AGENTS.md).
 
+## Movement
+
+In `src/game/movement.js`, `wish` marks direct input with `manual`, including releasing the stick. `stride` limits the change in velocity in m/s² according to speed, weight and the angle of the cut. Fatigue reduces that limit. A defender facing the ball uses the direction of the stick relative to the ball handler to choose a backpedal, slide or forward step. `footwork.js` and `posing.js` use `p.strideRate` to predict the turn and stopping point. Computer movement keeps its own rates. See `test/game/movement.test.js`.
+
 ## Dribbling, plays and offense
 
 - `carry` in `src/game/moves.js` settles which hand a man dribbles with in the front court: the one on the side he is going to, as he looks at the hoop, whatever hand he shoots with. `sideFor` says which side that is. If he only just puts the ball down he starts with that hand; on the run he changes over, unless a defender stands where the ball would go. It rolls no dice, and leaves the ball for a moment where a move has put it. `test/game/carry.test.js` checks it.
