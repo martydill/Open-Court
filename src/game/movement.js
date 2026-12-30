@@ -8,6 +8,7 @@ import { jumperOf } from '../animation/jumpers.js';
 import { tr as said } from '../i18n.js'; // tr is a rate of turning here
 const BRAKE = 9; // how hard somebody slows down for a line, in m/s²
 const OUTWARD = .5; // how much of the way the user steers has to be towards a line before he runs over it with the ball: .5 is 30 degrees
+const GYM = [2.3, 2.9]; // how far past the sidelines and the baselines a man can go in practice, in metres
 export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
@@ -25,9 +26,15 @@ export class Movement {
   // --------------------------------------------------------------- running
   // where he wants to go: the user's stick, or the computer's decision
   wish(p, dt, user, own) {
-    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) return this.screens(p) || w; // stick at rest: he stands exactly as you left him
+    const G = this.G, b = G.ball, w = { x: 0, z: 0, face: null, sprint: false, manual: false }, i = G.controls.stick, m = hyp(i.x, i.z); if (G.coaching.now != null) return G.coaching.huddle(p); if (user && m <= .12) {
+      // Brake a run the user started. A bump or a landing at rest uses ordinary recovery.
+      w.manual = G.playing && !!p.want?.manual && (p.vx !== 0 || p.vz !== 0);
+      return this.screens(p) || w;
+    }
     if (!G.playing) { if (!user) w.face = G.freeThrows.shooter(p) ? [0, G.hoop(p.team)] : [b.x, b.z]; return G.freeThrows.errand(p) || w; } if (!user) return G.ai.think(p, dt, user) || w;
-    const k = clamp((m - .1) / .8, 0, 1); w.x = i.x / (m || 1) * k; w.z = i.z / (m || 1) * k; w.sprint = i.sprint; const def = G.poss !== p.team || (!b.own && b.st === 'free'); if (def && b.own) { const d = hyp(b.own.x - p.x, b.own.z - p.z); if (d < 5.5 && !i.sprint) w.face = [b.own.x, b.own.z]; } if (b.st === 'free' && !i.sprint) w.face = null;
+    // A light touch walks. Full deflection and keyboard input still reach top speed.
+    w.manual = true;
+    const tilt = clamp((m - .12) / .78, 0, 1), k = tilt * (.65 + .35 * tilt); w.x = i.x / (m || 1) * k; w.z = i.z / (m || 1) * k; w.sprint = i.sprint; const def = G.poss !== p.team || (!b.own && b.st === 'free'); if (def && b.own) { const d = hyp(b.own.x - p.x, b.own.z - p.z); if (d < 5.5 && !i.sprint) { w.face = [b.own.x, b.own.z]; w.shuffle = true; } } if (b.st === 'free' && !i.sprint) w.face = null;
     if (own && p.A.ctx === 'guardDrib' && p.A.who) { const e = p.A.who, a = Math.atan2(e.x - p.x, e.z - p.z) - p.sd * -.75 * p.A.gk; w.face = [p.x + Math.sin(a) * 5, p.z + Math.cos(a) * 5]; } if (own && G.phase === 'live' && b.st === 'hold' && !p.used && m > .2) { b.st = 'drib'; p.drp = 0; } return w;
   }
   // the one man the user plays has said he will set a screen: he does it by himself for as long as the stick is at rest
@@ -40,11 +47,35 @@ export class Movement {
   }
   topSpeed(p, w, own, slow) {
     const G = this.G; if (p.post) return p.post.top * slow; let top = p.a.spd * (p.team === 1 ? G.D.spd : 1); if (!w.sprint) top *= .70; top *= 1 - .20 * G.fatigue.tired(p); if (own && G.ball.st !== 'hold') top *= w.sprint ? .90 : .94; if (p.stun > 0) top *= .22; if (p.burst > 0) top *= 1.16; if (p.act) top *= .35; top *= slow;
+    // Limit the requested stride from the first step, even when crossing over from a sprint.
+    if (w.shuffle) {
+      const dx = w.face[0] - p.x, dz = w.face[1] - p.z;
+      const forward = (dx * w.x + dz * w.z) / (hyp(dx, dz) * hyp(w.x, w.z) || 1);
+      const slide = 3.65 + .24 * clamp((p.a.def - 70) / 25, -1, 1);
+      return Math.min(top, mix(3.15, slide, sm(-1, 0, forward)) + sm(0, 1, forward) * Math.max(0, top - slide));
+    }
     if (w.face && !own) { const d = hyp(p.vx, p.vz); if (d > .4) { const fy = Math.atan2(w.face[0] - p.x, w.face[1] - p.z), c = (Math.sin(fy) * p.vx + Math.cos(fy) * p.vz) / d; top = Math.min(top, c < -.3 ? 3.3 : c < .5 ? 3.9 : 9); } } return top; // slower backwards and sideways
   }
+  // Metres per second squared. A hard cut first sheds the old stride, then
+  // pushes off as speed falls. The same limit applies to both axes together.
+  stride(p, w, speed, target, dot) {
+    const agility = clamp(1 + .10 * (p.a.spd - 6.2) - .0012 * ((p.pl.lb || 220) - 220), .85, 1.15);
+    const braking = 18.5 * agility;
+    if (p.halts) return braking;
+    const first = 1 - sm(.5, 3.8, speed);
+    const push = (12 + (w.sprint ? 6 : 3) * first + (w.shuffle ? 2 : 0)) * agility;
+    const angle = dot / (speed * target || 1);
+    const cut = sm(.15, 1, 1 - angle) * sm(.4, 2, speed);
+    return mix(push, braking, Math.max(cut, sm(0, 1, speed - target)));
+  }
   accelerate(p, w, top, dt) {
-    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), halt = p.halts = hyp(tx, tz) < .3 /* he means to stop, which his feet have to know (posing.js) */, dec = tx * p.vx + tz * p.vz < 0 || halt, acc = (dec ? 17 : 12.5) * (1 - .25 * this.G.fatigue.tired(p)) * dt;
-    p.tox = tx; p.toz = tz; // for his feet too (footwork.js)
+    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), target = hyp(tx, tz), dot = tx * p.vx + tz * p.vz;
+    p.halts = target < .3;
+    const dec = dot < 0 || p.halts, tired = 1 - .25 * this.G.fatigue.tired(p);
+    p.strideRate = w.manual && !p.post && !p.sp && !p.hs && !p.act
+      ? this.stride(p, w, hyp(p.vx, p.vz), target, dot) * tired : null;
+    const acc = (p.strideRate ?? (dec ? 17 : 12.5) * tired) * dt;
+    p.tox = tx; p.toz = tz;
     if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x, z: p.z }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
   }
   turn(p, face, own, dt) {
@@ -57,9 +88,9 @@ export class Movement {
   }
   spun(p, q) { p.sd = p.side = -q.a; p.sp = null; p.drp = 0; }
   // --------------------------------------------------------------- the lines
-  // Whom the lines don't stop: the user with the ball, if he steers him straight at one, whoever comes back from a throw-in and whoever fetches the ball for a free throw. Running along a line, letting go of the stick or a stepback doesn't take the user out
+  // Whom the lines don't stop: the user with the ball, if he steers him straight at one, whoever comes back from a throw-in and whoever fetches the ball for a free throw or after a basket. Running along a line, letting go of the stick or a stepback doesn't take the user out
   free(p, w, user, own) {
-    const G = this.G; if (G.o.solo || p.ob || G.phase === 'ft' && G.freeThrows.cur.man === p) return true; if (!(own && user) || p.bk || p.sp) return false;
+    const G = this.G; if (G.o.solo || p.ob || G.phase === 'ft' && G.freeThrows.cur.man === p || G.ai.fetches(p)) return true; if (!(own && user) || p.bk || p.sp) return false;
     const m = hyp(w.x, w.z) * OUTWARD, out = (at, v, L) => Math.abs(at) > L - 2 && v * Math.sign(at) > m; return m > 0 && (out(p.x, w.x, CT.X) || out(p.z, w.z, CT.Z));
   }
   // He sees the line coming and slows down for it, and walks back if something has taken him past the place where he stops
@@ -72,8 +103,10 @@ export class Movement {
     if (p.ob && Math.abs(p.x) < CT.X - .15 && Math.abs(p.z) < CT.Z - .15) p.ob = false; if (free || p.ob) return;
     for (const [k, v, was, L] of [['x', 'vx', x, CT.X], ['z', 'vz', z, CT.Z]]) { const most = Math.max(L - (this.G.playing ? EDGE.stay : .12), Math.abs(was)), s = Math.sign(p[k]); if (Math.abs(p[k]) > most) { p[k] = s * most; if (p[v] * s > 0) p[v] = 0; } }
   }
+  // No farther out than so far past the lines, or than x, z, where he was: somebody who jumps from beyond that isn't pulled back in
+  within(p, x, z, dx, dz) { const X = Math.max(CT.X + dx, Math.abs(x)), Z = Math.max(CT.Z + dz, Math.abs(z)); p.x = clamp(p.x, -X, X); p.z = clamp(p.z, -Z, Z); }
   // in practice he can walk round the basket stands and up to the walls. How wide the stands are depends on the place
-  keepInGym(p) { p.x = clamp(p.x, -CT.X - 2.3, CT.X + 2.3); p.z = clamp(p.z, -CT.Z - 2.9, CT.Z + 2.9); const wide = this.G.o.stand ?? .95; if (Math.abs(p.x) < wide && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) < 15.3) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * wide; } }
+  keepInGym(p) { this.within(p, 0, 0, ...GYM); const wide = this.G.o.stand ?? .95; if (Math.abs(p.x) < wide && Math.abs(p.z) > 14.9) { if (Math.abs(p.z) - 14.9 < wide - Math.abs(p.x)) p.z = Math.sign(p.z) * 14.9; else p.x = (p.x < 0 ? -1 : 1) * wide; } }
   // Out of bounds: a man with the ball has a foot on a line or over it. That goes by where he is and not by how his feet are drawn, so that a pose never changes a game. In the air he may be anywhere
   sideline(p, own) {
     const G = this.G, a = p.act; if (!own || G.o.solo || G.phase !== 'live' || G.toGo <= 0 || Math.abs(p.x) < CT.X - EDGE.foot && Math.abs(p.z) < CT.Z - EDGE.foot || a && !a.overlay && airY(a) > 0) return;
@@ -82,12 +115,12 @@ export class Movement {
   // --------------------------------------------------------------- shots, passes, dunks and blocks
   action(p, dt) {
     if (p.act.name === 'fall') { this.G.falls.move(p, p.act, dt); return; } if (p.act.name === 'dive' || p.act.name === 'tie') { this.G.scramble.move(p, p.act, dt); return; }
-    const G = this.G, a = p.act, own = G.ball.own === p, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done && !a.lost) G.dunks.bendRim(p, a, dt);
+    const G = this.G, a = p.act, own = G.ball.own === p, x = p.x, z = p.z, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done && !a.lost) G.dunks.bendRim(p, a, dt);
     if (a.out != null) a.out += dt; if (!hang && !a.fake) a.t += dt * (a.dunk && a.t > a.off0 ? a.air : a.rate); if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return; if (own && !a.done && !a.ft && (a.name === 'shot' || a.name === 'layup')) G.defense.watch(p, a);
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * BLOCK_DRAG); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
-    if (a.name !== 'layup') { const m = G.o.solo ? 2.3 : 0; p.x = clamp(p.x, -CT.X - .3 - m, CT.X + .3 + m); p.z = clamp(p.z, -CT.Z - m, CT.Z + m); } if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
+    if (G.o.solo) this.within(p, x, z, ...GYM); else if (a.name !== 'layup') this.within(p, x, z, .3, 0); if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {

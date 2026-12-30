@@ -38,6 +38,8 @@ In the menus and in league mode, Tab and Shift with Tab move from one control to
 
 On a touch screen, drag on the left to run and on the right to turn the camera, and tap a teammate to pass to him. The buttons say what they would do at that moment.
 
+**Movement**. Tilt the left stick or drag the touch stick a little to walk. Push farther to run. Hold Sprint as you start for a quicker first step. At speed, let go a step early to stop on your spot. Reverse direction and your player plants and pushes back the other way. Heavier or tired players need more room to stop. Near the opposing ball handler, move sideways without Sprint to slide while facing the ball. Hold Sprint to turn and chase.
+
 **With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
 
 How a pass is thrown depends on the moment. With somebody in the way it often goes off the floor or over his head, and both are harder to pick off than a chest pass. With a man right in front of him the passer reaches round him or hooks it over the top. On the dribble he may push it with one hand, and the length of the floor he throws it like a baseball. Good passers also throw it behind their back or without looking to a teammate beside them, while poor ones make their men reach. A pass to somebody open near the three-point line finds him ready to shoot.

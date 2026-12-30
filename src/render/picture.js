@@ -34,13 +34,22 @@ export class Picture {
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim }), blur: pass(S.DOF_FRAG, { uTaps: val(42), tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(dof.texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
       final: pass(S.FINAL_FRAG, { ...scene, tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp: val(.86), uGrain: val(.022), uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
   }
+  // These full-screen passes are outside the arena scene. Queue their shaders
+  // while the starters' faces load, before the first frame needs them.
+  compilePasses() {
+    const m = this.mat, passes = [m.spread, m.shrink, m.blur, m.fill, m.glowDown, m.glowUp, m.final];
+    if (this.quality.shade && !this.phone) passes.push(m.shade, m.even);
+    if (this.ultra) passes.push(m.steady);
+    this.renderer.compile(new THREE.Mesh(this.quad.geometry, passes), this.flatCam, this.flat);
+  }
   get quality() { return LEVELS[this.level]; }
   set exposure(v) { this.mat.final.uniforms.uExp.value = v; }
   // one step better (-1) or worse (1). False when there is none.
   change(d) { if (!LEVELS[this.level + d]) return false; this.level += d; return true; }
   resize() {
     const w = innerWidth, h = innerHeight, { mirror } = this.quality, [W, H] = [this.w, this.h] = drawSize(w, h, devicePixelRatio, this.quality, this); this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
-    const { samples, shadow, bloom, taps } = effects(this.level, this.phone, this.twoSamples);
+    const { samples, shadow, bloom, taps, hardwood } = effects(this.level, this.phone, this.twoSamples);
+    this.stage.court.uHardwood.value = hardwood;
     if (this.main.samples !== samples) { this.main.dispose(); this.main.samples = samples; }
     this.stage.lights.resize(shadow); this.bloom = bloom; this.mat.blur.uniforms.uTaps.value = taps;
     this.main.setSize(W, H); this.gloss.resize(Math.ceil(W / mirror), Math.ceil(H / mirror), this.level >= 2); this.shade.resize(...(this.quality.shade && !this.phone ? [W, H] : [4, 4])); this.smear.resize(...(this.ultra ? [W, H] : [4, 4])); for (const t of [this.half, this.dof, this.dof2]) t.setSize(W >> 1, H >> 1); this.down.forEach((t, i) => { const a = Math.max(2, W >> i + 1), b = Math.max(2, H >> i + 1); t.setSize(a, b); if (this.up[i]) this.up[i].setSize(a, b); });
@@ -51,7 +60,13 @@ export class Picture {
   draw(cam, time, inMirror) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
     this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || stage.inGym || this.level > 4 ? 0 : this.h * .0052 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
-    R.info.reset(); const floor = stage.court.uReflOn.value > 0 ? this.reflect(camera) : null; lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera); if (floor) { stage.see(this.under, true); this.gloss.frame(floor); stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); })); this.gloss.spread(this.run); }
+    R.info.reset(); const floor = stage.court.uReflOn.value > 0 ? this.reflect(camera) : null; lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera);
+    if (floor) {
+      stage.see(this.under, true); this.gloss.frame(floor);
+      stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); }));
+      // Outdoor paint always samples the blurred reflection, even at the lowest quality.
+      if (stage.court.uHardwood.value > 1 || 'OPEN' in stage.floor.material.defines) this.gloss.spread(this.run);
+    }
     scene.matrixWorldAutoUpdate = !floor; R.setRenderTarget(main); R.render(scene, camera); scene.matrixWorldAutoUpdate = true; // nothing has moved since the reflection
     // the shade is laid over the scene once, by the first pass that reads it
     const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;

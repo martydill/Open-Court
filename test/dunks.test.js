@@ -76,6 +76,19 @@ describe('a running takeoff', () => {
 });
 
 describe('a drawn dunk', () => {
+  test('one-hand windup keeps the driving knee ahead and the free arm below the head', () => {
+    for (const left of [false, true]) {
+      let frames = 0;
+      play('one', { left }, (G, p, a) => {
+        if (a.t < .79 || a.t > .85) return;
+        const [drive, other] = a.hand ? ['R', 'L'] : ['L', 'R'];
+        assert.ok(at(p, drive + ' Calf')[1] > at(p, other + ' Calf')[1] + .10 * p.s);
+        assert.ok(at(p, other + ' Hand')[1] < at(p, 'Head')[1]);
+        frames++;
+      });
+      assert.ok(frames);
+    }
+  });
   for (const style of NEW) test(`${style}: neither shoulder is forced and the ball stays in his hands, clear of his head`, () => {
     for (const left of [false, true]) for (const man of [0, 4]) for (const x of [-.8, .8]) play(style, { left, man, x }, (G, p, a) => {
       if (a.done || a.t < DUNKS[style].ball[0][0] + .1) return; const b = [G.ball.x, G.ball.y, G.ball.z], tag = `${left ? 'left' : 'right'}, player ${man}, at ${a.t.toFixed(2)}`;

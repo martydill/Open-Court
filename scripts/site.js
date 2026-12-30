@@ -46,6 +46,7 @@ function front() {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(join(root, 'site/img'), join(out, 'img'), { recursive: true });
+cpSync(join(root, 'site/fonts'), join(out, 'fonts'), { recursive: true });
 copyFileSync(join(root, 'site/site.css'), join(out, 'site.css'));
 front(); game();
 write('.nojekyll', ''); // GitHub Pages would otherwise run it through Jekyll when it is served from a branch
