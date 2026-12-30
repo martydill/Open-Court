@@ -8,7 +8,28 @@ Notes for changes to `src/animation/`, `src/debug/`, and whatever in `src/game/`
 
 The Left and Right keys, or , and ., go one frame back or forward. Double-click puts the camera back.
 
-`src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one man in it, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
+`src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one or two players, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
+
+## Paired contact
+
+In **Contact**, choose **Screen and fight over** or **Box out and fight for position**. Both players follow scripted paths. The viewer records both rigs on the same frame and tracks the midpoint between their hips. Mirror switches the side of the approach.
+
+In a game, `Holds.prepare` in `src/game/holds.js` pairs opponents before either is posed. Each player can belong to one pair. Closing speed sets the strength of the initial impact, while distance and facing control how long they lean on each other. The screener keeps both feet planted as the defender turns past the shoulder. On a rebound, the player in front shifts the hips back over planted feet. The trailing player reaches for the other player's back with one hand and keeps the other free.
+
+Blend the screener’s stance with a little idle motion. The ready pose implies a ball in his hands, while a pure defensive stance can pull the folded arms through his ribs. On drives and post-ups the defender’s free hand gathers speed as it rises. Keep the arm that clears a screen responsive so it can get past the other player’s shoulder.
+
+Checking only the lead player missed cases where the other player's forearm passed through a jersey. For pairs, both rigs check the other torso and head after limiting the shoulder rotation. The box-out arm comes forward as the opponent draws alongside. `test/paired.test.js` checks both sets of elbows and wrists, impact timing, screen footing and release.
+
+### Contact with the ball
+
+Under **Contact**, the four on-ball scenes use the same movement, dribble, shot and fall clocks as a game. The viewer scripts the defender’s path and guarantees a whistle for **Take a charge**. The game still decides the call in `contact.js`.
+
+- **Back down and resist** uses the post player's shove cycle. The defender braces, then yields as the ball handler sits back. Update `f.lent` with the post lean so that `rig.free`, used for the next shot, excludes it.
+- **Shoulder past the defender** turns the shoulders and tucks the free arm. Keep the dribbling hand on its original path.
+- **Finish through contact** raises the defender's hands on the gather. The first collision in `Contact.meet` starts the recoil on both sides.
+- **Take a charge** prepares a stationary defender for a head-on drive. On the whistle the driver's torso recoils while the existing fall carries the defender backwards.
+
+`Duels.prepare` in `src/game/duels.js` samples the two players once per frame. An impact lasts up to 0.46 seconds and ends early if the shot or fall ends. `Duels.pose` adds each reaction after the hand targets have been assigned. Check the mirrored scenes too. A tucked elbow can clear the defender and still intersect the driver's own ribs, which the Contact checks in `test/solid/others.test.js` measure across different builds.
 
 ## The rig
 
