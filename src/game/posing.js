@@ -47,7 +47,7 @@ export class Posing {
     const { p, a, sp } = f, h = p.hl || (p.hl = { v: sp, top: 0, t: 9, dx: 0, dz: 1, ahead: 0 }), slowing = dt > 0 ? (h.v - sp) / dt : 0; h.top = Math.max(sp, h.top - 5 * dt); h.v = sp; h.t += dt;
     if (a || p.sp || p.stun > 0 || p.off || p.emo) h.t = 9; else if (h.t > 1 && p.halts && sp > .5 && sp < 4.3 && slowing > 9 && h.top > (p.hs ? 2.2 : 4.2)) { h.t = h.top = 0; h.dx = p.vx / sp; h.dz = p.vz / sp; h.ahead = clamp(f.vf / sp, 0, 1); }
     if (h.t < .5 && !p.halts && sp > .8) h.t = .5; f.stop = sm(0, .12, h.t) * (1 - sm(.42, .85, h.t)); // off again: he comes out of it at once
-    if (h.t < .5) { const d = sp / 34; f.halt = { t: h.t, x: p.x + p.vx * d, z: p.z + p.vz * d, dx: h.dx, dz: h.dz, yaw: p.yaw + clamp(wrap((p.heads ?? p.yaw) - p.yaw), -2.4, 2.4), spread: mix(.38, .50, h.ahead) }; }
+    if (h.t < .5) { const d = sp / (2 * (p.strideRate ?? 17)); f.halt = { t: h.t, x: p.x + p.vx * d, z: p.z + p.vz * d, dx: h.dx, dz: h.dz, yaw: p.yaw + clamp(wrap((p.heads ?? p.yaw) - p.yaw), -2.4, 2.4), spread: mix(.38, .50, h.ahead) }; }
     if (f.stop > .05 && !f.own && !f.def) p.mode = { ...p.mode, stance: Math.max(p.mode.stance || 0, .6) };
   }
   // giving ground to the man with the ball, or to anybody he guards: the captured backpedal is a jog back up the floor, bolt upright. p.yd: how much of it he is doing
