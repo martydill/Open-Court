@@ -1,6 +1,6 @@
 // The trip to the line.
 import { clamp, hyp, TAU } from '../math.js';
-import { CT, GRAVITY, PRESS } from './court.js';
+import { CT, GRAVITY } from './court.js';
 import { zone } from './ratings.js';
 import { Feeder } from './feeder.js';
 import { tr } from '../i18n.js';
@@ -28,7 +28,7 @@ export class FreeThrows {
   // Where the man who fetches it goes: to the ball, over the line too but not into the basket's base or the photographers, and back to his place once he has thrown it
   errand(p) {
     const G = this.G, f = this.cur, b = G.ball; if (!f || f.man !== p || G.phase !== 'ft') return null; if (b.own === p || p.act) return { x: 0, z: 0, face: [f.ref.x, f.ref.z], sprint: false };
-    if (f.due && b.st === 'free') { const { x, z } = Math.abs(b.x) > 7.4 || Math.abs(b.z) > 14 ? b : G.ai.land(), end = Math.abs(x) < 1.1 ? 14.8 : PRESS.z - .4; return G.ai.go(p, x, clamp(z, -end, end), { slow: .6, stop: .1, sprint: hyp(x - p.x, z - p.z) > 4 }); } const w = G.ai.go(p, ...f.spots[p.id], { slow: .8, stop: .12, face: [b.x, b.z] }); if (hyp(w.x, w.z) > .3) w.face = null; w.x *= .6; w.z *= .6; return w;
+    if (f.due && b.st === 'free') { const { x, z } = Math.abs(b.x) > 7.4 || Math.abs(b.z) > 14 ? b : G.ai.land(), end = G.ai.verge(x); return G.ai.go(p, x, clamp(z, -end, end), { slow: .6, stop: .1, sprint: hyp(x - p.x, z - p.z) > 4 }); } const w = G.ai.go(p, ...f.spots[p.id], { slow: .8, stop: .12, face: [b.x, b.z] }); if (hyp(w.x, w.z) > .3) w.face = null; w.x *= .6; w.z *= .6; return w;
   }
   // the last one has been shot, and there is something else to come
   playOn(f) { const { G } = this; this.cur = null; G.next = f.then; G.resume(); }

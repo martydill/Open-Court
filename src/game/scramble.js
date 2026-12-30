@@ -8,11 +8,11 @@ import { tr } from '../i18n.js';
 const FAR = 2.9, NEAR = 1, LOW = .8, HIGH = 1.8; // how far from his hips, in metres, a ball can be for him to dive at it, how near it has to be to stay on his feet, how high it can still be when he gets there, and how high when the computer makes up its mind
 const LEAST = .55, SHORT = .70, SLIDE = .26; // how far forward a dive takes his hips at least, in metres, though his hands then come down on the ball nearer to him, but not nearer than this; seconds in which the floor stops him
 export const TOUCH = .46; // how close to his hands the ball has to come
-const TUG = .8, APART = .56; // seconds until the whistle goes on a held ball; how far from the ball each of them stands
+const TUG = .8, APART = .56, HAUL = 6; // seconds until the whistle goes on a held ball; how far from the ball each of them stands; how fast, in m/s, he can be pulled to where he stands
 const PATIENT = 2.4; // seconds the user may lie there with the ball before the pass goes by itself
 export const POKE = .62, TIP = .7; // the share of steals off the dribble that only knock the ball away, and how many passes are knocked down for each one that is picked off
 export class Scramble {
-  // tie: two men who both have hold of the ball { men, t, x, y, z, ax, az, low }, the first of team 0, with the line from him to the other and whether somebody is on the floor.
+  // tie: two men who both have hold of the ball { men, t, x, y, z, ax, az, low, man }, the first of team 0, with the line from him to the other, whether somebody is on the floor and who.
   // asked: who has made up his mind about diving for this ball. poked: who knocked it loose and from whom, until it is picked up { p, line, from }
   constructor(G) { this.G = G; this.tie = null; this.asked = new Set(); this.poked = null; this.soon = null; this.soonAt = null; }
   clear() { if (this.tie) for (const p of this.tie.men) if (p.act && p.act.name === 'tie') p.act = null; for (const p of this.G.p) if (this.diving(p)) p.act.got = p.act.tied = false; this.tie = null; this.poked = null; this.asked.clear(); }
@@ -99,11 +99,11 @@ export class Scramble {
   disputed(p, b) {
     const { G } = this; if (!this.loose && !this.missed || p.act || b.steal === p) return false; const from = q => this.diving(q) ? hyp(...this.hands(q).map((v, i) => v - (i ? b.z : b.x))) + (q.act.touched || q.act.t < MEET * .6 || q.act.t > LIE || b.y > LOW ? 9 : 0) : q.act || q.stun > 0 ? 9 : hyp(q.x - b.x, q.z - b.z), d = from(p), e = G.p.find(e => e.team !== p.team && !e.off && (this.diving(e) || Math.abs(from(e) - d) < .24) && from(e) < .78); if (!e || G.rnd() >= (b.y < 1.1 ? .6 : .2)) return false; this.grab(p, e); return true;
   }
-  // both have hold of it, and neither lets go. If one of them is down, they have it where his hands are once he has stopped sliding
+  // both have hold of it, and neither lets go. If one of them is down, they have it where his hands are, and slide along with him
   grab(p, e) {
     const { G } = this, b = G.ball, men = p.team ? [e, p] : [p, e], low = men.find(q => this.diving(q)); if (this.tie || G.phase !== 'live') return; for (const q of men) { q.sp = q.bk = q.hs = q.cr = q.post = null; q.vx = q.vz = 0; q.rt = 0; if (this.diving(q)) { q.act.tied = true; q.act.touched = true; } }
-    const on = low && this.gone(low.act, 9) - this.gone(low.act), [x, z] = low ? this.hands(low).map((v, i) => v + (i ? low.act.uz : low.act.ux) * on) : [mix(men[0].x, men[1].x, .5), mix(men[0].z, men[1].z, .5)], dx = low ? low.act.ux : men[1].x - men[0].x, dz = low ? low.act.uz : men[1].z - men[0].z, l = hyp(dx, dz) || 1, turn = low === men[1] ? -1 : 1;
-    this.tie = { men, t: 0, x, z, y: low ? .24 : 1.06, ax: turn * dx / l || (dz ? 0 : 1), az: turn * dz / l, low: !!low }; men.forEach((q, i) => { if (this.diving(q)) return; const g = i ? 1 : -1, side = low ? .64 : APART; q.act = { name: 'tie', t: 0, rate: 1, end: 9, seen: true, low: !!low, x: x + this.tie.ax * g * side, z: z + this.tie.az * g * side }; });
+    const [x, z] = low ? this.hands(low) : [mix(men[0].x, men[1].x, .5), mix(men[0].z, men[1].z, .5)], dx = low ? low.act.ux : men[1].x - men[0].x, dz = low ? low.act.uz : men[1].z - men[0].z, l = hyp(dx, dz) || 1, turn = low === men[1] ? -1 : 1;
+    this.tie = { men, t: 0, x, z, y: low ? .24 : 1.06, ax: turn * dx / l || (dz ? 0 : 1), az: turn * dz / l, low: !!low, man: low || null }; men.forEach((q, i) => { if (this.diving(q)) return; const g = i ? 1 : -1, side = low ? .64 : APART; q.act = { name: 'tie', t: 0, rate: 1, end: 9, seen: true, low: !!low, ox: this.tie.ax * g * side, oz: this.tie.az * g * side }; });
     Object.assign(b, { st: 'free', own: null, pass: null, shot: null, steal: null, vx: 0, vy: 0, vz: 0, t: 0, w: 0 }); G.emit('grab', { by: p.id, on: e.id });
   }
   // the ball while two men pull at it
@@ -120,11 +120,11 @@ export class Scramble {
   }
   // --------------------------------------------------------------- one step
   step(dt) {
-    const { G } = this, T = this.tie; if (T) { if (G.phase !== 'live') { this.clear(); return; } if ((T.t += dt) >= TUG) this.held(); return; } if (!this.loose) { if (G.ball.st !== 'free') this.asked.clear(); return; } for (const p of G.p) if (this.tempted(p) && this.dive(p)) break;
+    const { G } = this, T = this.tie; if (T) { if (G.phase !== 'live') { this.clear(); return; } if (T.man) [T.x, T.z] = this.hands(T.man); if ((T.t += dt) >= TUG) this.held(); return; } if (!this.loose) { if (G.ball.st !== 'free') this.asked.clear(); return; } for (const p of G.p) if (this.tempted(p) && this.dive(p)) break;
   }
   // moves a man who dives, lies there or pulls at the ball
   move(p, a, dt) {
-    const { G } = this, x = p.x, z = p.z; if (a.name === 'tie') { a.t += dt; const b = G.ball, k = Math.min(1, dt * 9); if (this.tie) { p.x += (a.x - p.x) * k; p.z += (a.z - p.z) * k; } p.yaw = wrap(p.yaw + clamp(wrap(Math.atan2(b.x - p.x, b.z - p.z) - p.yaw), -9 * dt, 9 * dt)); p.vx = p.vz = 0; if (!this.tie) p.act = null; return; }
+    const { G } = this, x = p.x, z = p.z; if (a.name === 'tie') { a.t += dt; const b = G.ball, k = Math.min(1, dt * 9); if (this.tie) { const x = (this.tie.x + a.ox - p.x) * k, z = (this.tie.z + a.oz - p.z) * k, m = Math.min(1, HAUL * dt / (hyp(x, z) || 1)); p.x += x * m; p.z += z * m; } p.yaw = wrap(p.yaw + clamp(wrap(Math.atan2(b.x - p.x, b.z - p.z) - p.yaw), -9 * dt, 9 * dt)); p.vx = p.vz = 0; if (!this.tie) p.act = null; return; }
     const was = this.gone(a); a.t += dt; if ((a.got || a.tied) && a.t > LIE) a.t = Math.max(LIE, a.t - dt); const d = this.gone(a) - was, m = a.got ? -.3 : .25; p.x = clamp(p.x + a.ux * d, -CT.X - m, CT.X + m); p.z = clamp(p.z + a.uz * d, -CT.Z - m, CT.Z + m); p.vx = (p.x - x) / dt; p.vz = (p.z - z) / dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -14 * dt, 14 * dt));
     if (!a.hit && a.t >= DOWN) { a.hit = true; G.emit('land', { x: p.x, z: p.z, floor: true }); } if (a.got) this.lies(p, a, dt); else if (a.shove) a.shove.t += dt; if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }

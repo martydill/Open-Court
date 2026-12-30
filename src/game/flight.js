@@ -8,10 +8,11 @@ import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
 const CHECK = .55; // what is left of the speed of a shot that was slapped away once it has hit the floor, or half of them would end up out of bounds
 const NEAR = 1.4; // how far from the hands that wait for it a pass begins to be drawn toward them, in metres
+const SNATCH = .25; // metres: if the place for it in his hands moves farther than that in one step, such as when he passes a rebound that is still over his head, it is brought there the same way
 const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
-  // both: who has the ball in both hands, and taken: for how many seconds
-  constructor(G) { this.G = G; this.both = null; this.taken = 0; this.off = [0, 0]; }
+  // both: who has the ball in both hands, taken: for how many seconds, and hold: where in them, from where he is
+  constructor(G) { this.G = G; this.both = null; this.taken = 0; this.hold = null; this.off = [0, 0]; }
   // A ball in his hands goes round him and not through him, but that is only how it is drawn. b.drawn is where, if not at x, y and z. The game goes on from where it really is, so how a man is
   // built or bends changes nothing in it. as(p, f): calls f, which puts his hands on the ball, with the ball where it is drawn
   // lead: metres to his left, up and in front of him between where the game has the ball and where his arms, the way he stands just now, take it
@@ -50,7 +51,7 @@ export class Flight {
   }
   // Off the floor or out of the air it comes to his hands in a moment, instead of being there at once. From farther away he has been put somewhere else, and has it already
   gather(b, p, dt) {
-    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k <= 0) return;
+    const at = [b.x - p.x, b.y, b.z - p.z], near = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2; if (this.both !== p) { this.both = p; this.taken = near ? 0 : GATHER; } else if (near && hyp(...at.map((x, m) => x - this.hold[m])) > SNATCH) this.taken = 0; this.hold = at; const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k <= 0) return;
     const seen = b.drawn || [b.px, b.py, b.pz], to = b.lead && [b.x + b.lead[0], b.y + b.lead[1], b.z + b.lead[2]]; b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); if (to) b.lead = [mix(to[0], seen[0] + p.vx * dt, k) - b.x, mix(to[1], seen[1], k) - b.y, mix(to[2], seen[2] + p.vz * dt, k) - b.z]; // where it is drawn comes from where it was drawn
   }
   // he lies on the floor with it, in front of him

@@ -17,7 +17,7 @@ export class Post {
   // --------------------------------------------------------------- in and out of it
   can(p) { const { G } = this, d = G.dh(p); return !p.post && G.phase === 'live' && G.moves.free(p) && d > NEAR + .3 && d < FAR && G.out(p) > .3 && (!!G.o.solo || G.acting.nearest(p)[0] < 2.4); }
   start(p) {
-    const { G } = this; if (!this.can(p)) return false; G.moves.putDown(p); if (G.picks.cur && G.picks.cur.h === p) G.picks.clear(); p.drv = 0; p.cut = null; const e = this.behind(p, 2.4), [, , lx, lz] = this.axes(p); if (e) { const l = (e.x - p.x) * lx + (e.z - p.z) * lz; if (Math.abs(l) > .25) p.sd = p.side = l > 0 ? 1 : -1; } // with his back turned, his left is the other way round: the ball goes on the side away from his man
+    const { G } = this; if (!this.can(p)) return false; G.moves.putDown(p); if (G.picks.cur && G.picks.cur.h === p) G.picks.clear(); p.drv = 0; p.cut = null; const e = this.behind(p, 2.4), [, , lx, lz] = this.axes(p); if (e) { const l = (e.x - p.x) * lx + (e.z - p.z) * lz; if (Math.abs(l) > .25) G.moves.into(p, l > 0 ? 1 : -1); } // with his back turned, his left is the other way round: the ball goes on the side away from his man
     p.post = { t: 0, shove: 0, top: 0, run: G.controls.stick.sprint, wait: 1.2 + G.rnd() * 1.6, think: .3 }; this.trap = null; G.emit('squeak', { x: p.x, z: p.z }); return true;
   }
   end(p) { p.post = null; this.trap = null; p.posted = this.G.t; }
