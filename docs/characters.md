@@ -13,6 +13,8 @@ Notes for changes to `src/characters/`, `src/game/physique.js`, `src/animation/e
 
 ## Skin
 
+- Skin grain and sweat beads use rest coordinates so they follow the skin. In `patchSurface`, `uWet` comes from exertion. The brow, temples and shoulders show the film sooner. Each bead changes the normal and roughness together. Compare a dry frame and a high-exertion frame at the same camera distance, then pull back to check that pores and beads fade without flicker.
+
 - Close-up folds in `shaders.js` follow the brow, smile, effort and focus weights already in the bone texture. Keep the indices in sync with `EX` in `animation/face.js`. The distances in `folds` are in millimetres on the undeformed head. `RELIEF` uses the slope to turn the normal and the depth to dim the hollow. It fades the folds as they get too small to resolve. Compare a relaxed face with a raised brow, a smile and a grimace under side lighting.
 - Thin skin at the nostrils and lips lets through some of the light from behind. The nose and ears also scatter more light round the edge. Keep the widest wrap in `FACES_LAMP` large enough to include the softened shadow edge.
 - In `src/animation/face.js`, the eyes follow moving targets every frame. The first two entries of `rig.eye` are yaw and pitch in radians, the third is lid closure and the fourth is the inward angle for each eye. The rig applies opposite signs to that angle. Players defer new blinks while aiming and reopen their eyes more slowly than they close them.
@@ -28,6 +30,8 @@ Notes for changes to `src/characters/`, `src/game/physique.js`, `src/animation/e
 - In a close-up, `Stage.view` turns on a soft lamp by the camera (`uFace`), and `Lights.focus` draws the shadows finer over a smaller area.
 
 ## Hair
+
+- The shells vary in color and shine across small locks. `strands.js` uses the existing per-strand tint seed to lift a few tips by up to 1.6 mm. The offset grows quadratically from zero at the root.
 
 - Short hair (`fade` and `crop`) is the hair in the photograph of the head, with thin shells over it for an outline (`src/characters/hair.js`). `INKED` in the shaders finds it by how dark it is, and by whether the skin around it is dark too, or a freckle would count as hair. It gives it another color if the player's differs. Fair hair is as bright as skin, so that is known by being yellower (`uGold`). Longer cuts cover the photograph with hair of their own. How many players wear them is set by `LONG` in `src/game/league.js`.
 - Close to the camera, a few thousand single hairs are drawn over the hair (`src/characters/strands.js`), so that its outline and its edge don't look like a cap's. `LOCKS` says how many each cut has, and how long and thick they are. They grow where `growHair` found hair, but only where `grows` in `players.js` finds it in the picture or in the barber's cut as well, because the mesh is too coarse to say. Short straight hair lies the way the lines in the photograph run (`grain`), except by the hairline, where the clearest line is the edge itself; and up close it goes without the shells, which showed as a pattern of dots. The hairs are made the first time a man is seen from near by, and `uNear` fades them in. Their light goes by the way out of the hair (`n`), not by the way it stands, which near the edge can be anything. Phones and the benches have none. `test/strands.test.js` checks where they are.
@@ -51,6 +55,8 @@ Notes for changes to `src/characters/`, `src/game/physique.js`, `src/animation/e
 - `test/anatomy.test.js` measures hand refinement, finger weights, joint support and the trunk on the finished mesh. Check contact in the animation viewer with a hold, tuck, jumper and two-handed dunk.
 
 ## Clothes
+
+- The jersey knit follows the cloth UVs. Its staggered holes fade at the binding and as a pixel approaches the spacing between holes. Sweat darkens the cloth and lowers its roughness, with the strongest patches high on the chest.
 
 - `src/characters/slack.js` gives the shirt room above the waistband, in folds of each man's own. The diagonal folds gather just above the tuck. Their phase comes from the same three folds as the long ones so the pattern follows the player across kits. Keep it small in front (`FRONT`), because crossed arms and hands on the hips go by the shirt as it was modelled.
 - `BINDING` in `src/shaders.js` uses the distance from the garment edge in metres to roll the trim and shade a stitch line. It follows the colored bands across texture seams. The line fades before the roll as the camera pulls back to avoid flicker.
