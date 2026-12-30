@@ -102,17 +102,20 @@ export class Posing {
     // The between-the-legs transfer keeps him square, so he has to reach forward on the short final swing.
     const pitch = a.back ? .18 - forward : a.D.swap ? forward + .22 : forward - (a.two ? .18 : .35);
     const lean = mix(curve(a.D.lean, a.t, 1), pitch, finish);
-    const up = a.hg && !a.dropped, first = a.D.ball[0][0]; return {
-      square: (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * mix(1, .6, sm(.12, .32, a.high)),
-      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), (up ? .25 : 0) + (rim ? rim.D.knees[1] * rim.up : 0)), stand: !!a.ft, turn: this.dunkTurn(a), actLean: lean * (a.hg ? .3 : 1) };
+    // Let the hips lead the turn. The shoulders follow part way while the hands stay fixed on the bar.
+    const up = a.hg && !a.dropped, first = a.D.ball[0][0], turn = rim?.turn || 0;
+    const square = (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t));
+    return {
+      square: square * (1 - Math.abs(turn) * (rim?.D.free ? .65 : .38)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * mix(1, .6, sm(.12, .32, a.high)),
+      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), (up ? .25 : 0) + (rim ? rim.D.knees[1] * rim.up : 0), rim?.D.legs), stand: !!a.ft, turn: this.dunkTurn(a) + turn, actLean: lean * (a.hg ? .3 : 1) };
   }
   // The captured jump is a layup: he turns his side to the rim on the way up and his back to it coming down. For a dunk he comes round to face it as
   // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.
   dunkTurn(a) { const up = a.arc[0], ahead = a.D.turn ? curve(a.D.turn, a.t, 1) * (a.hand ? 1 : -1) : a.two || a.D.spin || a.D.swap ? 0 : (a.hand ? .32 : -.32) * (1 - sm(a.land - .25, a.land, a.t)); return (ahead - this.G.L.facing(a.clip, Math.min(a.t, a.land))) * sm(up - .12, up + .16, a.t); }
   // thigh and knee, the same for both legs or, with two more numbers in the key, his free side's and then his dunking side's
-  // On the rim they go to one of HANGS as he swings, and back when he drops.
-  dunkLegs(a, thigh, knee) {
-    const K = a.D.legs, h = a.hg && HANGS[a.hung], k = h ? sm(.08, .50, a.hg) * (a.dropped ? 1 - sm(0, .25, a.dt) : 1) : 0, v = (i, j) => mix(curve(K, a.t, i), h ? h[j - 1] : 0, k) + (i % 2 ? thigh : knee);
+  // Use the legs drawn for this hang, or a pose from HANGS. Blend back to the landing as he drops.
+  dunkLegs(a, thigh, knee, legs) {
+    const K = a.D.legs, h = a.hg && (legs || HANGS[a.hung]), k = h ? sm(.08, .50, a.hg) * (a.dropped ? 1 - sm(0, .25, a.dt) : 1) : 0, v = (i, j) => mix(curve(K, a.t, i), h ? h[j - 1] : 0, k) + (i % 2 ? thigh : knee);
     // Keep the driving knee up as the layup stride gives way to a symmetric airborne pose.
     // A standing jump starts on both feet. Split poses already draw the knee drive.
     const split = K[0].length > 3;

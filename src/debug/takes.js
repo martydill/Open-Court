@@ -82,12 +82,12 @@ const LAYUPS = [
 // --------------------------------------------------------------- dunks: every one in the table
 const NAMES = { one: 'One hand', scoop: 'Underhand scoop', clutch1: 'One-handed double clutch', two: 'Two hands', reverse: 'Reverse, two hands', double: 'Double clutch', spin360: '360', cradle: 'Rock the cradle', reverse1: 'Reverse, one hand', between: 'Between the legs', glass: 'Off the backboard', alley: 'Alley-oop, one hand', alley2: 'Alley-oop, two hands', putback: 'Putback, one hand', putback2: 'Putback, two hands', putback3: 'Putback tomahawk', putback4: 'Putback, two hands and a knee up', statue: 'Statue of Liberty', mill360: '360 windmill', pump: 'Double clutch reverse', stand: 'Power dunk, standing', knee: 'Over the top, one knee up', arch: 'Two hands from behind his head', side: 'Swung over from the side', fly: 'Long glide, legs apart', mill2: 'Two-handed windmill', alley3: 'Alley-oop tomahawk', alleyrev: 'Alley-oop in reverse', stand1: 'One hand, standing', standrev: 'Reverse, standing' };
 const dunk = (id, name, style, hang) => take('Dunks', id, name, { ball: true, lead: 1 }, S => {
-  const { G, p } = S, D = DUNKS[style]; S.scores(); G.o.dunk = style; if (hang) { G.controls.held = true; S.when(() => p.act && p.act.dunk, () => { p.act.hung = hang; }); } S.lands(.9);
+  const { G, p } = S, D = DUNKS[style]; S.scores(); G.o.dunk = style; if (hang) { G.controls.held = true; S.when(() => p.act && p.act.dunk, () => { p.act.hung = hang; if (!G.antics.rim) p.act.rim = null; }); } S.lands(.9);
   if (D.base === 'shot') { S.at(0, CT.HZ - 1.5); S.after(.4, () => G.dunks.start(p, true)); return; }
   if (!D.lob) { S.drive(5.2, 3.5); S.near(3.5, () => { G.dunks.start(p, false); S.halt(); }); return; }
   S.drive(4.6, 3.3, 0, false); S.lose(); S.near(3.3, () => { if (style.startsWith('putback')) S.miss(style); else S.lob(style); S.halt(); });
 });
-const DUNKING = [...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), dunk('hang-one', 'One hand, hanging on the rim', 'one', 'still'), dunk('hang-two', 'Two hands, hanging on the rim', 'two', 'still'),
+const DUNKING = [...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), dunk('hang-one', 'One-handed dunk, two-handed hang', 'one', 'still'), dunk('hang-two', 'Two hands, hanging on the rim', 'two', 'still'),
   ...all(HANGS, { tuck: 'Hanging, heels tucked up', swing: 'Hanging, legs swung up in front', kick: 'Hanging, one leg thrown up', bow: 'Hanging, feet out behind him' }).filter(([k]) => k !== 'still').map(([k, n]) => dunk('hang-' + k, n, k === 'kick' ? 'one' : 'two', k)),
   ...Object.keys(ON_RIM).map(k => { const t = dunk('rim-' + k, ON_RIM[k].name, ON_RIM[k].two ? 'two' : 'one', 'still'); return { ...t, play: S => { S.G.antics.rim = k; t.play(S); } }; })];
 // --------------------------------------------------------------- with his back to the basket
