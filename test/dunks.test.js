@@ -26,9 +26,20 @@ describe('chooseDunk', () => {
     assert.deepEqual(Object.keys(tally({ stand: true, d: 1.6 })).sort(), ['stand', 'stand1', 'standrev']); assert.deepEqual(Object.keys(tally({ stand: true, d: 1.6, jmp: 60 })), ['stand']); assert.ok(!tally({ stand: true, d: 1.6, free: 1 }).standrev); assert.ok(!tally({ stand: true, d: .6 }).standrev);
     const c = tally({ stand: true, d: 1.6, free: 1 }); assert.ok(c.stand > c.stand1 * 3); for (const k in tally({})) assert.ok(DUNKS[k].base !== 'shot', k);
   });
-  test('in traffic he keeps it simple', () => assert.deepEqual(Object.keys(tally({ free: 1 })).sort(), ['double', 'knee', 'one', 'side', 'two']));
+  test('in traffic he keeps it simple', () => assert.deepEqual(Object.keys(tally({ free: 1 })).sort(), ['double', 'knee', 'one', 'plant-double', 'plant-one', 'plant-side', 'plant-two', 'side', 'two']));
   test('with some room more comes out, but no windmill', () => { const c = tally({ free: 2 }); assert.ok(c.tomahawk && c.reverse && !c.windmill); });
-  test('in the open everything is on, showpieces first', () => { const c = tally({ free: 2.2 }); assert.equal(Object.keys(c).length, 19); assert.ok(c.scoop && c.clutch1); assert.ok(!c.glass); assert.ok(c.windmill > c.one); });
+  test('in the open everything is on, showpieces first', () => { const c = tally({ free: 2.2 }); assert.equal(Object.keys(c).length, 37); assert.ok(c.scoop && c.clutch1); assert.ok(!c.glass); assert.ok(c.windmill > c.one); });
+  test('the two-foot gathers share the room and jump requirements of each finish', () => {
+    const open = tally({}), high = tally({ jmp: 80 }), low = tally({ jmp: 70 });
+    for (const [style, d] of Object.entries(DUNKS)) if (d.base === 'twoFoot') {
+      assert.ok(open[style] > 0 && open[d.finish] > 0, style);
+      assert.equal(!!high[style], !!high[d.finish], style);
+      assert.equal(!!low[style], !!low[d.finish], style);
+    }
+    for (const d of [2.5, 4.5]) assert.ok(Object.keys(tally({ d })).every(k => DUNKS[k].base !== 'twoFoot'));
+    assert.ok(tally({ big: true })['plant-two'] > open['plant-two']);
+    assert.ok(tally({ last: 'plant-tomahawk' })['plant-tomahawk'] < .15 * open['plant-tomahawk']);
+  });
   test('close take-offs rule out the long ones', () => {
     const m = tally({ d: 2.5 }); assert.ok(!m.windmill && !m.cradle && !m.spin360 && !m.between && !m.mill360 && !m.statue && !m.fly && !m.mill2); assert.ok(m.reverse && m.reverse1 && m.pump);
     const c = tally({ d: 2 }); assert.ok(!c.windmill && !c.reverse && !c.reverse1 && !c.pump && !c.clutch1 && !c.double);
@@ -57,7 +68,7 @@ function play(style, { left = false, x = 0, man = 0, jump, user = false, hung = 
 const sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), unit = a => a.map(v => v / (len(a) || 1)), at = (p, n) => p.rig.bone(n, [0, 0, 0]), bend = (p, q) => { const u = unit(sub(at(p, q + ' Forearm'), at(p, q + ' UpperArm'))), f = unit(sub(at(p, q + ' Hand'), at(p, q + ' Forearm'))); return [Math.acos(Math.max(-1, Math.min(1, u[0] * f[0] + u[1] * f[1] + u[2] * f[2]))) * 180 / Math.PI, u, f]; };
 const axis = (p, j) => { const i = p.rig.L.C.Spine2 * 9; return [p.rig.G[i + j], p.rig.G[i + 3 + j], p.rig.G[i + 6 + j]]; }, inFront = (p, v) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), d = sub(v, at(p, 'Spine2')); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; };
 describe('a running takeoff', () => {
-  for (const [style, D] of Object.entries(DUNKS)) if (D.base !== 'shot') test(style + ': plants opposite the finishing hand and drives that knee up', () => {
+  for (const [style, D] of Object.entries(DUNKS)) if (!D.base) test(style + ': plants opposite the finishing hand and drives that knee up', () => {
     for (const left of [false, true]) {
       const G = empty({ dunk: style }), p = put(G.p[0], left ? -1 : 1, HOOP - 3.4, { vz: 4 });
       p.pl = { ...p.pl, left }; p.yaw = Math.atan2(-p.x, HOOP - p.z);
@@ -71,6 +82,31 @@ describe('a running takeoff', () => {
       assert.ok(at(p, drive + ' Toe0')[1] > .18, drive + ' foot up');
       until(G, () => a.t >= .71, 1);
       assert.ok(at(p, drive + ' Calf')[1] > at(p, plant + ' Calf')[1] + .05, drive + ' knee leads');
+    }
+  });
+});
+
+describe('a running two-foot takeoff', () => {
+  for (const [style, D] of Object.entries(DUNKS)) if (D.base === 'twoFoot') test(style + ': both feet hold the floor before they push off together', () => {
+    for (const left of [false, true]) {
+      const G = empty({ dunk: style }), p = put(G.p[0], left ? -.8 : .8, HOOP - 3.4, { vz: 4 });
+      p.yaw = Math.atan2(-p.x, HOOP - p.z);
+      G.poss = 0; G.give(p, 'hold'); G.poseAll(DT); G.flight.step(DT);
+      G.shooting.handed = () => left; G.dunks.start(p, false);
+      const a = p.act, feet = () => ['L', 'R'].map(q => at(p, q + ' Toe0'));
+      assert.equal(a.clip, left ? 'twoFoot~' : 'twoFoot');
+      until(G, () => a.t >= .52, 1);
+      const plant = feet(), hips = at(p, 'Pelvis')[1];
+      assert.ok(Math.abs(plant[0][0] - plant[1][0]) > .22, 'feet apart');
+      until(G, () => a.t >= .59, 1, () => {
+        feet().forEach((toe, i) => {
+          assert.ok(toe[1] < .06, 'toe on the floor');
+          assert.ok(Math.hypot(toe[0] - plant[i][0], toe[2] - plant[i][2]) < .04, 'no sliding');
+        });
+      });
+      assert.ok(at(p, 'Pelvis')[1] > hips + .10, 'hips rise over the plant');
+      until(G, () => a.t >= .66, 1);
+      assert.ok(feet().every(toe => toe[1] > .15), 'both feet clear');
     }
   });
 });

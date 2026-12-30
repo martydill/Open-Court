@@ -38,6 +38,15 @@ const DRAWN = {
 const later = (K, by, from) => K.filter(k => k[0] >= from).map(([t, ...v]) => [+(t + by).toFixed(3), ...v]);
 {
   const L = DRAWN.layup, copy = (by, dur, more) => ({ from: 'layup', dur, time: [[0, 0], [.60 + by, .60], [dur, dur - by]], down: later(L.down, by, 0), air: L.air.map(t => t + by), hold: L.hold + by, over: L.over.map(t => t + by), ...more });
+  // A running jump off two feet. The long left step lowers the hips. The
+  // right foot blocks just ahead of it, then both ankles extend together.
+  // Keep the layup flight clock so the same swings still meet the rim.
+  DRAWN.twoFoot = copy(0, 1.78, {
+    hips: [[0, .955], [.10, .93], [.22, .95], [.32, .96], [.42, .88], [.50, .81], [.55, .86], [.60, .99], [.65, 1.14]],
+    back: [[0, 10, 20, 0, 0], [.22, 12, 20, -4, 0], [.40, 15, 25, 4, 0], [.49, 18, 28, 3, 0], [.60, 5, 8, 0, 0], [.68, -2, -3, 0, 0], ...later(L.back, 0, .9)],
+    left: [...L.left.slice(0, 3), [.30, .12, .30, .24, 6], [.40, .16, .16, .54, -12], [.44, .17, .11, .46, 0], [.53, .18, .11, .10, 0], [.59, .18, .15, -.10, 23], [.65, .16, .22, -.16, 46], [.79, .15, .21, -.07, 40], ...later(L.left, 0, 1.12)],
+    right: [...L.right.slice(0, 5), [.35, .13, .36, -.39, 54], [.44, .17, .25, .12, 10], [.49, .19, .115, .30, -4], [.54, .19, .11, .12, 0], [.59, .18, .15, -.06, 23], [.65, .16, .22, -.12, 46], [.79, .15, .21, .01, 40], ...later(L.right, 0, 1.12)]
+  });
   // One long step out to the right, with his weight over it, and a longer one back to the left, off which he goes up. How far he goes to each side is in EURO in moves.js, and the feet here stay where they are on the floor while he does
   DRAWN.euro = copy(.36, 2.12, {
     hips: [[0, .945], [.16, .955], [.30, .885], [.42, .855], [.54, .93], [.64, .955], [.74, .885], [.86, .86], [.95, .96], [1.01, 1.14]],

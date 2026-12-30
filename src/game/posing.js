@@ -117,10 +117,10 @@ export class Posing {
   dunkLegs(a, thigh, knee, legs) {
     const K = a.D.legs, h = a.hg && (legs || HANGS[a.hung]), k = h ? sm(.08, .50, a.hg) * (a.dropped ? 1 - sm(0, .25, a.dt) : 1) : 0, v = (i, j) => mix(curve(K, a.t, i), h ? h[j - 1] : 0, k) + (i % 2 ? thigh : knee);
     // Keep the driving knee up as the layup stride gives way to a symmetric airborne pose.
-    // A standing jump starts on both feet. Split poses already draw the knee drive.
-    const split = K[0].length > 3;
-    if (!split && a.D.base === 'shot' && !h) return [v(1), v(2)];
-    const drive = split || a.D.base === 'shot' ? 0 : sm(.59, .71, a.t) * (1 - sm(.71, .87, a.t));
+    // Both a standing jump and the running two-foot plant extend together.
+    const split = K[0].length > 3, both = a.D.base === 'shot' || a.D.base === 'twoFoot';
+    if (!split && both && !h) return [v(1), v(2)];
+    const drive = split || both ? 0 : sm(.59, .71, a.t) * (1 - sm(.71, .87, a.t));
     const f = v(1, 1), b = v(2, 2), d = v(split ? 3 : 1, 3) + .42 * drive, k2 = v(split ? 4 : 2, 4) + .18 * drive;
     return a.hand ? [f, b, d, k2] : [d, k2, f, b];
   }
