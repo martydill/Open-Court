@@ -86,3 +86,41 @@ test('gaze follows small movements between fixations and converges more up close
   for (let i = 0; i < 9; i++) tick();
   assert.ok(rig.eye[2] < .5);
 });
+
+test('portraits settle on the lens with the current player’s resting lids, even with the clock stopped', () => {
+  const rig = { L: { C: { Head: 0 }, H: { Head: [0, 1.8, 0], LEye: [.032, 1.9, .09] } },
+    G: [1,0,0,0,1,0,0,0,1], P: [0, 1.8, 1], eye: [] };
+  const p = { pl: men[0], rig, s: 1 }, face = new Face(p);
+  for (const [look, side] of [['sleepy', -1], ['keen', 1]]) {
+    p.pl = men[all.findIndex(b => b.look === look)];
+    face.w.fill(1);
+    face.portrait([side * .20, 1.9, 2.29]);
+    assert.ok(Math.abs(rig.eye[0] - Math.atan2(side * .20, 1.20)) < 1e-6);
+    assert.ok(Math.abs(rig.eye[1]) < 1e-6);
+    assert.ok(rig.eye[3] > .024 && rig.eye[3] < .027);
+    assert.equal(rig.eye[2], Math.fround(bearing(p.pl).lid));
+    assert.equal(rig.eye[2], face.w[EX.indexOf('blink')]);
+    assert.equal(face.w[EX.indexOf('jaw')], 0);
+    assert.equal(face.w[EX.indexOf('shut')], 1);
+  }
+});
+
+test('the upper lid follows a rising gaze and still closes during a blink', () => {
+  const rig = { L: { C: { Head: 0 } }, G: [1,0,0,0,1,0,0,0,1], P: [0,1.8,0], eye: [] };
+  const p = { pl: men[0], rig, vx: 0, vz: 0, s: 1, en: 1 };
+  const face = new Face(p), G = { phase: 'dead', ball: {}, o: { len: 180 } };
+  const down = EX.indexOf('down'), tick = () => face.update(G, 1 / 60);
+  face.target = () => [0, 3, 4];
+  face.fix = face.bl = face.idle = face.sigh = 10;
+  for (let i = 0; i < 30; i++) tick();
+  assert.ok(face.w[down] < -.15 && face.w[down] >= -.24);
+  face.bt = .05;
+  tick();
+  assert.ok(Math.abs(face.w[down]) < 1e-6);
+  assert.equal(rig.eye[2], 1);
+  for (let i = 0; i < 18; i++) tick();
+  assert.ok(face.w[down] < -.15);
+  face.target = () => [0, 1, 4];
+  for (let i = 0; i < 24; i++) tick();
+  assert.ok(face.w[down] > .3 && face.w[down] <= .9);
+});

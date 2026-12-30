@@ -1,4 +1,5 @@
 // Head-and-shoulders pictures of players for the office screens, taken with the game's own models, light and lens while no game is on.
+import { Face } from '../animation/face.js';
 const SIZE = 192, KEEP = 420;
 export class Portraits {
   constructor(app) { this.app = app; this.done = new Map(); this.queue = []; this.G = null; } // done: pictures by man and shirt
@@ -14,8 +15,16 @@ export class Portraits {
     if (!faces.ready(head)) { this.busy = true; faces.load(head).then(() => { this.busy = false; this.queue.unshift(job); }, () => { this.busy = false; }); return; } this.take(job);
   }
   take({ key, p, team, then }) {
-    const { app, G } = this, m = G.p[0], q = app.squad.players[0]; m.identify(p); m.rig.s = p.s; m.rig.shape(p.look.b); q.dress(p, team, 'home'); if (q.ready) { this.busy = true; q.ready.then(() => { this.busy = false; this.queue.unshift({ key, p, team, then }); }); return; } const a = .34 * (p.id % 2 ? 1 : -1); Object.assign(G.ball, { x: Math.sin(a) * 4, y: 1.95 * p.s, z: 1 + Math.cos(a) * 4 }); for (let i = 0; i < 20; i++) G.poseAll(1 / 60); /* he watches the ball, which is behind the camera, and needs a moment to turn his head */ app.squad.sync(); app.squad.players.forEach((x, i) => { if (i) x.mesh.visible = false; });
-    const { cam } = app.director, h = m.rig.bone('Head', [0, 0, 0]); cam.p.set(h[0] + Math.sin(a) * 1.32, h[1] + .07, h[2] + Math.cos(a) * 1.32); cam.t.set(h[0], h[1] - .012, h[2]); cam.fov = 25; cam.roll = 0; app.director.shallow(5, cam.p.distanceTo(cam.t) - .10); /* on the face, not the middle of the head */ app.squad.faces.trim(new Set([p.look.head])); app.picture.steady.cut(); app.draw(1 / 60);
+    const { app, G } = this, m = G.p[0], q = app.squad.players[0]; m.identify(p); m.rig.s = p.s; m.rig.shape(p.look.b); q.dress(p, team, 'home'); if (q.ready) { this.busy = true; q.ready.then(() => { this.busy = false; this.queue.unshift({ key, p, team, then }); }); return; } const a = .26 * (p.id % 2 ? 1 : -1); Object.assign(G.ball, { x: Math.sin(a) * 4, y: 2.10 * p.s, z: 1 + Math.cos(a) * 4 }); for (let i = 0; i < 20; i++) G.poseAll(1 / 60); /* he watches the ball, which is behind the camera, and needs a moment to turn his head */
+    const { cam } = app.director, h = m.rig.bone('Head', [0, 0, 0]); cam.p.set(h[0] + Math.sin(a) * 1.32, h[1] + .06, h[2] + Math.cos(a) * 1.32); cam.t.set(h[0], h[1] + .031, h[2]);
+    if (!m.face) m.face = new Face(m);
+    m.face.portrait(cam.p.toArray());
+    app.squad.sync(); app.squad.players.forEach((x, i) => { if (i) x.mesh.visible = false; });
+    // The saved square uses the shorter side of the canvas. Preserve
+    // the same headroom when the screen is taller than it is wide.
+    const aspect = Math.min(1, app.stage.camera.aspect);
+    cam.fov = 360 / Math.PI * Math.atan(Math.tan(11 * Math.PI / 180) / aspect);
+    cam.roll = 0; app.director.shallow(5, cam.p.distanceTo(cam.t) - .10); /* on the face, not the middle of the head */ app.squad.faces.trim(new Set([p.look.head])); app.picture.steady.cut(); app.draw(1 / 60);
     const src = app.renderer.domElement, c = document.createElement('canvas'), n = Math.min(src.width, src.height); c.width = c.height = SIZE; c.getContext('2d').drawImage(src, (src.width - n) / 2, (src.height - n) / 2, n, n, 0, 0, SIZE, SIZE); const url = c.toDataURL('image/jpeg', .86); this.done.set(key, url); if (this.done.size > KEEP) this.done.delete(this.done.keys().next().value); then(url);
   }
 }

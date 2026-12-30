@@ -34,7 +34,7 @@ const AO_FRAG = `
  float mic=mix(1.,smoothstep(.05,.75,ao),.55);
  reflectedLight.directDiffuse*=mic;reflectedLight.directSpecular*=mic*mic;
 #ifdef SKIN
- if(uFine>.5&&uFace>0.){ vec3 h=normalize(vec3(-.48,.52,.706)+geometryViewDir),h2=normalize(vec3(.62,.50,.60)+geometryViewDir),n=normalize(mix(gSoft,geometryNormal,.6)); reflectedLight.directSpecular+=uFace*vec3(1.,.97,.93)*(.060*pow(saturate(dot(n,h)),20.)+.014*pow(saturate(dot(n,h2)),20.))*(1.-hairy)*smoothstep(1.775,1.815,vRest.y)*(1.-.6*smoothstep(1.915,1.945,vRest.y)); } // the soft lamp by the camera, and the stands across the floor, lie on the forehead and cheeks as a sheen
+ if(uFine>.5&&uFace>0.){ vec3 h=normalize(vec3(-.48,.52,.706)+geometryViewDir),h2=normalize(vec3(.62,.50,.60)+geometryViewDir),n=normalize(mix(gSoft,geometryNormal,.6)); reflectedLight.directSpecular+=uFace*vec3(1.,.97,.93)*(.053*pow(saturate(dot(n,h)),15.)+.012*pow(saturate(dot(n,h2)),18.))*(1.-hairy)*smoothstep(1.775,1.815,vRest.y)*(1.-.6*smoothstep(1.915,1.945,vRest.y)); } // the soft lamp by the camera, and the stands across the floor, lie on the forehead and cheeks as a sheen
  float fair=uGive*smoothstep(.10,.34,dot(diffuseColor.rgb,vec3(.3,.5,.2)))*(1.-gW);
  // Use the light already on the skin to lift shadows without bleaching lit areas.
  // Divide out the pigment so dark and light skin respond to the same illumination.
@@ -56,14 +56,16 @@ const AO_FRAG = `
  // Keep the insides of the nostrils, lips and hair in shade.
  float faceBounce=uFace*smoothstep(1.75,1.81,vRest.y)*smoothstep(.03,.08,vRest.z)
                  *(1.-hairy)*(1.-gW)*(1.-gSeam)*ao;
- reflectedLight.indirectDiffuse+=faceBounce*diffuseColor.rgb*vec3(.51,.425,.37)
-                                *(.45+.55*dnv+.42*lid);
+ reflectedLight.indirectDiffuse+=faceBounce*diffuseColor.rgb*vec3(.34,.31,.30)
+                                *(.40+.60*dnv+.30*lid);
  reflectedLight.indirectDiffuse*=1.+gLip*vec3(.42,.30,.26); // the lower lip throws light up on the upper one
  reflectedLight.directSpecular*=1.-.97*gSeam; reflectedLight.indirectSpecular*=1.-.97*gSeam; // and the upper one keeps the lamps off the rim of the lower
  float pit=1.-.85*(1.-smoothstep(.05,.13,distance(vec3(abs(vRest.x),vRest.yz),vec3(.195,1.50,.0)))); reflectedLight.directSpecular*=pit; reflectedLight.indirectSpecular*=pit; // an armpit is matt, and a raised arm would turn it to the lamps
  reflectedLight.directSpecular*=mix(mix(1.7,1.05,uFine)+1.1*gSw,.5,gW)*gSh;reflectedLight.indirectSpecular*=mix(mix(1.45,1.35,uFine)+.75*gSw,.5,gW)*gSh; reflectedLight.directDiffuse*=1.-.10*gSw*(1.-gW);
  { float d=max(0.,.5-gCave)*2.*(1.-.75*lid),u=max(0.,gCave-.5)*2.; vec3 k=pow(vec3(1.-mix(.62,.42,smoothstep(.10,.34,dot(diffuseColor.rgb,vec3(.3,.5,.2))))*d),mix(vec3(.72,1.05,1.10),vec3(.86,1.02,1.05),uFine))*(1.+.10*u); reflectedLight.directDiffuse*=k; reflectedLight.indirectDiffuse*=k; float g=(1.-.85*d)*(1.+.25*u); reflectedLight.directSpecular*=g; reflectedLight.indirectSpecular*=g; } // light that finds its way out of a crease has been through skin, so it is red
- { reflectedLight.directDiffuse*=1.+.34*fair; reflectedLight.indirectDiffuse*=1.+.60*fair; float th=smoothstep(1.50,1.62,vRest.y)*(1.-smoothstep(1.76,1.80,vRest.y))*smoothstep(-.05,.03,vRest.z)*(1.-gW); reflectedLight.indirectDiffuse*=1.+th*(.10+.32*fair)*vec3(1.12,1.,.90); } /* his shirt and chest throw light up on his neck, warm from the skin it has touched */ // light scatters about in fair skin and comes out again beside the shirt nearly as bright. Without this the curve of the last pass makes it brown
+ { // Under the camera lamp, keep the shadow side of fair skin from washing out.
+   float portraitGain=1.-.70*smoothstep(.08,.40,uFace);
+   reflectedLight.directDiffuse*=1.+.34*fair*portraitGain; reflectedLight.indirectDiffuse*=1.+.60*fair*portraitGain; float th=smoothstep(1.50,1.62,vRest.y)*(1.-smoothstep(1.76,1.80,vRest.y))*smoothstep(-.05,.03,vRest.z)*(1.-gW); reflectedLight.indirectDiffuse*=1.+th*(.10+.32*fair)*vec3(1.12,1.,.90); } /* his shirt and chest throw light up on his neck, warm from the skin it has touched */ // light scatters about in fair skin and comes out again beside the shirt nearly as bright. Without this the curve of the last pass makes it brown
 #endif`;
 
 // Vertex side of the cloth: spread the swinging control points over the mesh and add folds that travel with them.
@@ -308,7 +310,7 @@ export const PAINT_FRAG = `
   {
    vec3 local=textureLod(tBase,vUv,1.8).rgb;
    vec3 delta=clamp(local-c,-.24*c,.24*c);
-   c+=delta*(vec3(.66,.39,.24)-.78*uDetail)*open*(1.-his);
+   c+=delta*(vec3(.75,.51,.38)-.48*uDetail)*open*(1.-his);
   }
   // a young man has no dark lines in his face: whatever is darker than the skin round it, and wider than a pore, is lifted to it
   { float calm=uYoung*creased(p); if(calm>0.){ float l=lit(tBase,vUv); c*=pow(clamp(l,.72,1.5),calm*(l>1.?.9:.5)); } }
@@ -330,6 +332,11 @@ export const PAINT_FRAG = `
   // lips. In the photographs the upper one lies in its own shadow, and the game shades it once more; and both are mauve, or on some men as red as lipstick. So the upper one gets most of its light back, and the color stays near that of his cheeks, with a little more red
   { float in_=smoothstep(1.,.84,lips),rim=smoothstep(1.45,1.05,lips)*smoothstep(1.,1.25,nose); if(rim>0.){ const vec3 L=vec3(.3,.5,.2); vec3 w=cheekLight(),l=(textureLod(tBase,vUv+vec2(.010,0.),3.6).rgb+textureLod(tBase,vUv-vec2(.010,0.),3.6).rgb)*.5; float W=dot(w,L),pale=smoothstep(.10,.34,W),top=smoothstep(.280,.296,p.y+p.x*p.x*.4);
     c*=mix(1.,pow(clamp(mix(.56,.66,top)*W/(dot(l,L)+.002),1.,1.75),.80),in_*top); float g=dot(c,L); vec2 q=vec2(l.r/w.r,l.b/w.b)*w.g/max(l.g,.001),to=vec2(clamp(q.x,1.+.17*pale,mix(1.12,1.42,pale)),min(q.y,1.03)); c*=mix(vec3(1.),vec3(mix(1.,to.x/q.x,in_),1.,to.y/q.y),rim*.85); c*=g/max(dot(c,L),1e-4); } } // the blue goes from a little way round them too, where the picture has a mauve edge
+  // A little more blood shows through the thin lower lip. Taper across
+  // the corners and keep the upper lip a shade darker than the lower one.
+  float lipMask=1.-smoothstep(.68,1.08,lips);
+  float upper=smoothstep(.278,.30,p.y+p.x*p.x*.4);
+  c*=mix(vec3(1.),mix(vec3(1.06,.86,.87),vec3(.95,.78,.78),upper),lipMask);
   c*=mix(vec3(1.),uMore.x>0.?vec3(1.12,.99,.98):vec3(.88,.79,.80),abs(uMore.x)*.75*smoothstep(1.02,.86,lips));
   { float a=vn(p*7.+s)*.5+vn(p*17.+s+5.)*.3+vn(p*43.+s+9.)*.2-.5,h=vn(p*12.+s+31.)*.6+vn(p*33.+s+3.)*.4-.5; c*=1.+uMore.z*open*(a*vec3(.20,.28,.32)+h*vec3(.02,-.12,-.09)); }
   // Fine differences in pigment and blood flow, fixed to the face. Keep
@@ -340,10 +347,10 @@ export const PAINT_FRAG = `
    float pigment=.6*vn(p*84.+s)+.4*vn(p*182.+s)-.5;
    float warmth=.65*vn(p*32.+s)+.35*vn(p*73.+s)-.5;
    float flush=max(cheek,tip)*(.56+warmth);
-   c*=1.+skin*uDetail*(pigment*vec3(.24,.32,.38)
+   c*=1.+skin*uDetail*(pigment*vec3(.14,.19,.23)
        +warmth*vec3(.09,-.09,-.06)+flush*vec3(.06,-.14,-.12));
    vec2 bag=(m-vec2(.135,.464))/vec2(.076,.024);
-   c*=1.-vec3(.14,.19,.15)*uDetail*exp(-dot(bag,bag));
+   c*=1.-vec3(.10,.13,.11)*uDetail*exp(-dot(bag,bag));
   }
   float b=beard(p); if(b>.004){ float t=uGrow.y,edge=b*mix(.55,1.,vn(p*44.+s)*.6+vn(p*13.+s)*.4+.2),h=max(max(hairs(p,118.,edge*mix(.45,.95,t),uGrow.x),hairs(p,97.,edge*mix(.30,.95,t),uGrow.x+37.)),max(hairs(p,150.,edge*mix(.50,.95,t),uGrow.x+11.),max(hairs(p,82.,edge*mix(.0,.90,t),uGrow.x+23.),hairs(p,131.,edge*mix(.40,.95,t),uGrow.x+53.))));
    float shade=smoothstep(.15,.95,edge)*mix(.14,.62,t)*mix(1.,.50,smoothstep(.03,.14,dot(uHair,vec3(.3,.5,.2)))); /* fair hair lets the skin through */ c=mix(c,uHair+c*.06,clamp(1.-(1.-shade)*(1.-h*mix(.62,.85,t)*smoothstep(.0,.25,edge)),0.,.94)*open); c+=uHair*h*shade*.8*h21(floor(p*300.)); }
@@ -533,13 +540,15 @@ export function patchSurface(m, kind, u) {
         float sp=texture2D(uSpec,vMapUv).g; ${head ? '{ vec4 q=texture2D(tRelief,gQ); sp=mix(sp,q.b,gK); gCave=mix(.5,q.a,gK*uFine); } gSh=mix(1.,clamp(sp/.31,.30,1.8),gK)*(1.-.60*uFine*smoothstep(.070,.077,abs(vRest.x))*smoothstep(1.815,1.825,vRest.y)); /* not the ears */ { vec2 le=(vec2(abs(gQ.x-.4848)-.1140,gQ.y-.5265))*vec2(1216.,1024.)/vec2(78.,40.); gSh*=mix(.30,1.,smoothstep(.75,1.25,length(le))); gSh=mix(gSh,min(gSh,1.35)*(1.-.55*exp(-dot((le+vec2(0.,1.75))/vec2(1.05,1.),(le+vec2(0.,1.75))/vec2(1.05,1.)))),uFine*gK); }' /* the thin skin under the eyes is dull */ : ''}
         // Rest coordinates keep the skin grain fixed through a pose. Fade each scale before it aliases.
         float pixelSkin=length(fwidth(vRest)),skinMask=(1.-gW)*(1.-hairy)*(1.-uClay);
+        // On the face the scan already carries fine pigmentation and pores.
+        // Keep their relief in the highlights without doubling the colour noise.
         float pore=.5;
         if(pixelSkin<.003 && skinMask>.0){
           float fineSkin=1.-smoothstep(.00035,.0014,pixelSkin);
           float mottling=vn3(vRest*75.)-.5;
           pore+=(vn3(vRest*380.)-.5)*.72*(1.-smoothstep(.0007,.003,pixelSkin));
           pore+=(vn3(vRest*1100.)-.5)*.55*fineSkin;
-          diffuseColor.rgb*=1.+skinMask*((pore-.5)*.23+mottling*vec3(.04,.14,.18)*(1.-smoothstep(.001,.003,pixelSkin)));
+          diffuseColor.rgb*=1.+skinMask${head ? '*(1.-.64*gK)' : ''}*((pore-.5)*.23+mottling*vec3(.04,.14,.18)*(1.-smoothstep(.001,.003,pixelSkin)));
         }
         float sn=vn3(vRest*vec3(16.,9.,16.))*.62+vn3(vRest*58.)*.38; float sweat=smoothstep(.48,.80,sn);
         // Sweat collects first on the shoulders, brow and temples.
@@ -573,7 +582,7 @@ export function patchSurface(m, kind, u) {
         ${head ? `if(uBand>.5){ float t=headT(vRest),a=fwidth(t)*.8+1e-5; gW=band(t,vec2(1.922,1.952),a); diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.45*band(t,vec2(1.916,1.958),.004)),uBandC,gW); }` : `{ float k=inkOn(vRest); if(k>0.) diffuseColor.rgb*=mix(vec3(1.),vec3(.055,.068,.082),pow(k,.72)*uTat*(.93+.14*vn3(vRest*210.))); } /* ink lies under the skin, so it is stained rather than painted, and turns a little blue */ { int sd=vRest.x>0.?0:1; bool up=vRest.y>1.05; float t=up?armT(vRest):vRest.y,a=fwidth(t)*.8+1e-5; vec2 r=up?uArm[sd]:uLeg[sd]; vec3 c=up?uArmC[sd]:uLegC[sd]; gW=band(t,r,a); float hem=gW-band(t,r+vec2(.010,-.010),a); float kn=.90+.10*sin(t*3400.)*(1.-smoothstep(.0002,.0008,a)); diffuseColor.rgb=mix(diffuseColor.rgb,c*kn*(1.-.35*hem),gW); }`}
         if(uFine>.5&&hairy<1.){ float g=dot(diffuseColor.rgb,vec3(.3,.5,.2)),n=1.-smoothstep(.0004,.0014,length(fwidth(vRest))); vec3 c=mix(vec3(g),diffuseColor.rgb,.76)*vec3(1.,.985,1.03); c*=1.+(vn3(vRest*46.)-.5)*.07*vec3(.5,1.1,1.)+(n>0.?n*((vn3(vRest*1300.)-.5)*.10+(vn3(vRest*420.)-.5)*.07):0.); diffuseColor.rgb=mix(c,diffuseColor.rgb,max(hairy,gW)); } // less orange, and never quite even
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42),uClay);`)
-        .replace('#include <normal_fragment_maps>', `${head ? 'vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.; vec2 fine=texture2D(tRelief,gQ).xy*2.-1.; mapN=mix(mapN,vec3(fine,sqrt(saturate(1.-dot(fine,fine)))),gK); mapN.xy*=normalScale*(1.+.36*gK)*(1.-nape(vRest)*smoothstep(1.750,1.725,vRest.y)); /* the picture is stretched so unevenly at the sides and back of the neck that bumps would show its triangles */ mapN.xy*=1.-.85*gBare; normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>\n{ float t=armT(vRest),arm=smoothstep(.17,.22,abs(vRest.x))*step(1.05,vRest.y)*mix(.85,.45,smoothstep(.28,.42,t))*(1.-smoothstep(.52,.60,t)); /* the picture of the bumps is drawn out so far round the arm that it looks scratched */ normal=normalize(mix(normal,nonPerturbedNormal,max(arm,nape(vRest)*smoothstep(.60,.95,vJoin)))); } // and the body does the same, so the two meet\n' + ARM_DETAIL}
+        .replace('#include <normal_fragment_maps>', `${head ? 'vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.; vec2 fine=texture2D(tRelief,gQ).xy*2.-1.; mapN=mix(mapN,vec3(fine,sqrt(saturate(1.-dot(fine,fine)))),gK); mapN.xy*=normalScale*(1.+.08*gK)*(1.-nape(vRest)*smoothstep(1.750,1.725,vRest.y)); /* the picture is stretched so unevenly at the sides and back of the neck that bumps would show its triangles */ mapN.xy*=1.-.85*gBare; normal=normalize(tbn*mapN);' : '#include <normal_fragment_maps>\n{ float t=armT(vRest),arm=smoothstep(.17,.22,abs(vRest.x))*step(1.05,vRest.y)*mix(.85,.45,smoothstep(.28,.42,t))*(1.-smoothstep(.52,.60,t)); /* the picture of the bumps is drawn out so far round the arm that it looks scratched */ normal=normalize(mix(normal,nonPerturbedNormal,max(arm,nape(vRest)*smoothstep(.60,.95,vJoin)))); } // and the body does the same, so the two meet\n' + ARM_DETAIL}
         normal=normalize(mix(normal,nonPerturbedNormal,gW*.6)); gSoft=nonPerturbedNormal; ${head ? 'gTransmission=smoothstep(.073,.080,abs(vRest.x))*smoothstep(1.825,1.835,vRest.y)*(1.-smoothstep(1.905,1.915,vRest.y))*(1.-hairy); gThin=max(gTransmission,smoothstep(.022,.008,abs(vRest.x))*smoothstep(.118,.134,vRest.z)*smoothstep(1.815,1.835,vRest.y)*(1.-smoothstep(1.865,1.885,vRest.y))); // the ears and the nose let the most light through' : ''}
 
         ${head ? RELIEF : ''}
@@ -634,9 +643,14 @@ export function patchSurface(m, kind, u) {
       if (kind === 'shoe') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + SHOE_PAINT).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(nonPerturbedNormal,normal,gBump));');
     }
-    if (kind === 'eye') { // whites and colour lifted, shaded by the lid, with the reflection of the lighting rig that makes an eye look alive
+    if (kind === 'eye') {
       f = f.replace('#include <map_fragment>', `#include <map_fragment>
-        { vec3 k=diffuseColor.rgb; float l=dot(k,vec3(.33)); vec2 e=(fract(vMapUv)-vec2(.2632,.0684))/.0172; float r=length(e),w=fwidth(r)+.02;
+        {
+         // The photographed pupils sit at +/-34.6 mm. The joints are at
+         // +/-32.6 mm. Centre each iris on its axis of rotation (6.2 mm per radius).
+         vec2 e=(fract(vMapUv)-vec2(.26355,.0684))/.0172;
+         e.x+=.30*sign(vRest.x);
+         float r=length(e),w=fwidth(r)+.02;
          if(uFine>.5){ // the iris lies behind the bulge of the cornea, so it shifts as he is seen from the side
           vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec2 ex=dFdx(e),ey=dFdy(e); float d=ex.x*ey.y-ex.y*ey.x; d=abs(d)<1e-9?1e-9:d; gTu=(px*ey.y-py*ex.y)/d; gTv=(py*ex.x-px*ey.x)/d; gTu/=max(1e-6,length(gTu)); gTv/=max(1e-6,length(gTv)); e/=uEye.x; gE=e; vec3 V=normalize(vViewPosition); e+=vec2(dot(V,gTu),dot(V,gTv))*-.16*smoothstep(1.1,.5,r); r=length(e); }
          // Sample around a continuous circle so there is no seam at the angular wrap.
@@ -644,7 +658,7 @@ export function patchSurface(m, kind, u) {
          float resolved=1.-smoothstep(.04,.26,w);
          float fib=mix(.5,vn(radial*13.+r*2.5),resolved); vec3 white,iris;
          if(uFine>.5){
-          float far=smoothstep(1.1,2.6,abs(e.x)),vein=pow(1.-abs(vn(e*vec2(3.,7.)+vn(e*5.)*1.2)*2.-1.),9.)*far; white=vec3(.61,.595,.57)*mix(.84,1.,smoothstep(.95,1.30,r))*(.95+.08*vn(e*2.3+uEye.w)); white=mix(white,vec3(.52,.23,.19),clamp(vein*(.22+.55*uEye.z)+far*(.16+.20*uEye.z),0.,.8)); // the blood shows most towards the corners
+          float far=smoothstep(1.1,2.6,abs(e.x)),vein=pow(1.-abs(vn(e*vec2(3.,7.)+vn(e*5.)*1.2)*2.-1.),9.)*far; white=vec3(.56,.57,.58)*mix(.72,1.,smoothstep(.95,1.42,r))*(.95+.08*vn(e*2.3+uEye.w)); white=mix(white,vec3(.52,.23,.19),clamp(vein*(.22+.55*uEye.z)+far*(.16+.20*uEye.z),0.,.8)); // the blood shows most towards the corners
           fib=mix(fib,vn3(vec3(radial*28.,r*2.2+uEye.w)),.55*resolved);
           w=.65*fwidth(r)+.008; // Both pupils respond to the same illumination, independently of the camera.
           float lightLevel=0.;
@@ -654,38 +668,47 @@ export function patchSurface(m, kind, u) {
           float pu=clamp(uEye.y+.085-.15*smoothstep(4.,21.,lightLevel),.25,.52),crypt=smoothstep(.62,.80,vn3(vec3(radial*4.5+uEye.w,r*5.)))*smoothstep(pu+.06,pu+.20,r),frill=pu+.17+.05*(vn(radial*7.+uEye.w)-.5); vec3 tint=mix(uRing,uIris,smoothstep(frill-.07,frill+.12,r)); /* another colour round the pupil, up to a ragged ring */
           // The brow shades the upper iris. Light entering the cornea
           // brightens the fibres on the opposite side, below the pupil.
-          float falloff=mix(1.30,.66,smoothstep(-.85,.72,e.y));
+          float falloff=mix(1.55,.48,smoothstep(-.85,.65,e.y));
           iris=falloff*tint*(.40+1.55*fib)*(1.-.45*crypt)*mix(1.20,.85,smoothstep(.40,.75,r))*(1.-.90*smoothstep(.74,1.02,r)); iris=mix(vec3(.0015),iris,smoothstep(pu-.03-w,pu+.03+w,r)); diffuseColor.rgb=mix(iris,white,smoothstep(.93-w,1.08+w,r)); }
          else {
-          white=clamp(mix(vec3(l),k,.70)*2.1,0.,.85)*mix(.72,1.,smoothstep(1.,1.4,r));
+          // The small head map includes the old iris. Keep it out of the whites.
+          white=mix(vec3(.56,.57,.58),vec3(.50,.38,.34),smoothstep(1.25,2.6,abs(e.x)))*mix(.72,1.,smoothstep(1.,1.4,r));
           iris=uIris*(.8+1.8*fib)*mix(1.5,.75,smoothstep(.42,.80,r))*(1.-.80*smoothstep(.74,1.,r)); iris=mix(vec3(.0025),iris,smoothstep(.40-w,.40+w,r)); diffuseColor.rgb=mix(iris,white,smoothstep(1.-w*1.5,1.+w*1.5,r)); } }`)
         .replace('#include <common>', '#include <common>\nvec3 gTu=vec3(0.),gTv=vec3(0.); vec2 gE=vec2(9.);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec3 ball=normal; if(uFine>.5) normal=normalize(normal+(gTu*gE.x+gTv*gE.y)*.42*smoothstep(1.25,.85,length(gE)));`)
-        .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition),r=reflect(-V,normal); vec3 wn=inverseTransformDirection(ball,viewMatrix); outgoingLight*=1.-mix(.38,.27,uFine)*smoothstep(.12,.55,wn.y);
-         vec3 l1=normalize(uFine>.5?vec3(-.34,.38,.86):vec3(-.42,.60,.68)),lx=normalize(cross(vec3(0.,1.,0.),l1)),ly=cross(l1,lx); vec2 lq=abs(vec2(dot(r,lx),dot(r,ly)))/max(dot(r,l1),.05); float c1=dot(r,l1)>0.?(1.-smoothstep(.19,.26,lq.x))*(1.-smoothstep(.12,.18,lq.y)):0.,c2=smoothstep(.975,.992,dot(r,normalize(uFine>.5?vec3(.46,.26,.85):vec3(.50,.42,.75)))); // Filter the two reflections as the eye shrinks to a few pixels.
-         float spread=min(.7,length(fwidth(r))*.35);
-         if(uFine>.5){
-          vec2 edge=vec2(.035,.025)+spread;
-          vec2 lamp=1.-smoothstep(vec2(.19,.13)-edge,vec2(.19,.13)+edge,lq);
-          c1=step(.0,dot(r,l1))*lamp.x*lamp.y*(.62+.52*exp(-42.*dot(lq,lq)))/(1.+16.*spread*spread);
-          c2*=.65/(1.+35.*spread*spread);
-         }
-         float detail=uFine*smoothstep(0.,.12,uFace);
-         vec3 glint=vec3(1.,.97,.92)*c1*1.5+vec3(.75,.88,1.)*c2*.55;
+        vec3 ball=normal; if(uFine>.5) normal=normalize(normal+(gTu*gE.x+gTv*gE.y)*.30*(1.-smoothstep(.90,1.35,length(gE))));`)
+        .replace('#include <opaque_fragment>', `{
+         vec3 V=normalize(vViewPosition),r=reflect(-V,normal);
+         // The brow shelters the top of the eye and the lids meet in shade
+         // at its edges. Use the round globe here, before the corneal bulge.
+         float high=inverseTransformDirection(ball,viewMatrix).y;
+         float side=1.-smoothstep(.45,.93,dot(V,ball));
+         outgoingLight*=mix(vec3(1.),vec3(.70,.56,.52),side)
+                        *(1.-.40*smoothstep(-.06,.40,high));
+         // A soft reflection of the camera light, with a dimmer skylight
+         // opposite. Filter both as the eye shrinks to a handful of pixels.
+         float spread=min(1.,length(fwidth(r)));
+         vec3 key=normalize(vec3(-.34,.18,.92)),fill=normalize(vec3(.48,.13,.87));
+         float width=.029+.10*spread*spread;
+         float catchlight=exp(-dot(r-key,r-key)/width)*(.029/width);
+         float sky=exp(-dot(r-fill,r-fill)/(width*2.))*(.029/width);
+         vec3 glint=vec3(1.,.98,.95)*catchlight*2.2+vec3(.69,.83,1.)*sky*.23;
          #if NUM_DIR_LIGHTS > 0
-         if(detail>0.){
+         if(uFine>.5 && uFace>0.){
            vec3 lamps=vec3(0.);
            for(int i=0;i<NUM_DIR_LIGHTS;i++){
              float alignment=saturate(dot(r,directionalLights[i].direction));
-             lamps+=directionalLights[i].color*(.18*pow(alignment,110.)+.025*pow(alignment,24.));
+             lamps+=directionalLights[i].color*(.10*pow(alignment,105.)+.012*pow(alignment,24.));
            }
-           glint=mix(glint,.40*glint+lamps/(1.+16.*spread*spread),detail);
+           glint+=lamps*smoothstep(0.,.12,uFace)/(1.+4.*spread*spread);
          }
          #endif
-         outgoingLight+=glint*mix(1.,.85,uFine); /* the first is a bank of lamps, not a point */ }
+         outgoingLight+=glint*(1.-.80*side);
+        }
         #include <opaque_fragment>`); }
-    f = f.replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.85+.045', 'vAO') + '#include <opaque_fragment>'); s.fragmentShader = f;
+    // The eye has its own reflections. A second rim light brightens the corners and pupil.
+    if (kind !== 'eye') f = f.replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.85+.045', 'vAO') + '#include <opaque_fragment>');
+    s.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'surf-' + kind + (head ? 'h' : '');
   return m;
