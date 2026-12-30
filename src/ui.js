@@ -15,8 +15,9 @@ export const loadFont = t => document.fonts ? Promise.race([document.fonts.load(
 export const floorPicture = (c, t) => floorPlan(c, floorOf('gym', t, 900));
 export function shirtPicture(c, t, k, name, num) { const s = shirt(t, k, name, num, .5); c.width = 230; c.height = 270; const g = c.getContext('2d'); g.beginPath(); g.moveTo(50, 8); g.quadraticCurveTo(115, 118, 180, 8); g.lineTo(206, 8); g.quadraticCurveTo(178, 92, 220, 128); g.lineTo(216, 270); g.lineTo(14, 270); g.lineTo(10, 128); g.quadraticCurveTo(52, 92, 24, 8); g.closePath(); g.clip(); g.drawImage(s, 10, 45, 236, 356, 0, 0, 230, 300); g.strokeStyle = t.kits[k][1]; g.lineWidth = 11; g.stroke(); }
 const stars = v => `<b class="ov">${v}</b>`;
+export function lineup(S, t) { const k = S.line[t.id], r = t.roster; if (!k) return r; const m = k.map(i => r[i]).filter(Boolean); return m.length === r.length ? m : r; }
 export function menus(S, on) { // S: { me, op, home, kit:[..], line:{id:[keys]} }
-  const roster = t => { const k = S.line[t.id], r = t.roster; if (!k) return r; const m = k.map(i => r[i]).filter(Boolean); return m.length === r.length ? m : r; };
+  const roster = t => lineup(S, t);
   function cards() { for (const [id, k, lab] of [['cA', 'me', tr('You')], ['cB', 'op', tr('Opponent')]]) { const t = TEAMS[S[k]], b = $(id); b.replaceChildren(badge(t, 74), el('span', 'nm', `<small>${t.city}</small>${t.nick}`), el('span', 'rt', `${t.ovr}`)); b.style.setProperty('--k', deep(t)); b.style.setProperty('--i', ink(deep(t))); b.setAttribute('aria-label', tr('{who}: {name}. Change team', { who: lab, name: `${t.city} ${t.nick}` })); }
     $('at').textContent = tr('at {place}', { place: TEAMS[S.home ? S.me : S.op].arena.name }); [...$('ven').children].forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'home') === S.home)); }
   // ---- grid of all thirty

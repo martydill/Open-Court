@@ -29,9 +29,18 @@ function staffHead(map) {
   };
   return m;
 }
+// Fetch the model and clothes independently of the scene so loading can start before the arena exists.
+export async function loadSuit(C, json, tex) {
+  const dir = `assets/coaches/${C.model}`, model = json(`${dir}/model.json`);
+  return Promise.all([model, tex(`${dir}/body.jpg`, 1), tex(C.head ? `assets/coaches/heads/${C.head}.jpg` : `${dir}/head.jpg`, 1),
+    model.then(J => J.groups[2] && !C.head ? tex(`${dir}/opac.webp`, 1) : null)]);
+}
 // One suited figure. C: { model, head, wear }, where wear is what he has on instead of the suit (see uniform.js). bones is the motion library with this person's own proportions; show(rig) puts the figure in the rig's pose; whoever calls it also keeps mesh.boundingSphere round him.
 export async function makeSuit(scene, lib, C, json, tex, zc) {
-  const dir = `assets/coaches/${C.model}`, J = await json(`${dir}/model.json`), jobs = [tex(`${dir}/body.jpg`, 1), tex(C.head ? `assets/coaches/heads/${C.head}.jpg` : `${dir}/head.jpg`, 1), J.groups[2] && !C.head ? tex(`${dir}/opac.webp`, 1) : null], [tb0, th0, to] = await Promise.all(jobs), [tb, th] = C.wear ? paint(tb0.image, th0.image, C.wear) : [tb0, th0];
+  return buildSuit(scene, lib, C, zc, await loadSuit(C, json, tex));
+}
+function buildSuit(scene, lib, C, zc, [J, tb0, th0, to]) {
+  const [tb, th] = C.wear ? paint(tb0.image, th0.image, C.wear) : [tb0, th0];
   const g = new THREE.BufferGeometry(), pos = b64(J.pos, 'uint16'), P = new Float32Array(pos.length), uv = b64(J.uv, 'uint16'), U = new Float32Array(uv.length); for (let i = 0; i < pos.length; i++) P[i] = J.pm[0] + pos[i] / 65535 * J.pm[1]; for (let i = 0; i < uv.length; i++) U[i] = J.um[0] + uv[i] / 65535 * J.um[1];
   if (C.wear) { const si = b64(J.si, 'uint8'), sw = b64(J.sw, 'uint8'); rollUp(P, U, J.H, i => { let k = i * 4; for (let j = k + 1; j < i * 4 + 4; j++) if (sw[j] > sw[k]) k = j; return lib.core[si[k]]; }); } g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.BufferAttribute(b64(J.nor, 'int8'), 3, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(b64(J.si, 'uint8'), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(b64(J.sw, 'uint8'), 4, true)); g.setIndex(new THREE.BufferAttribute(reuse(b64(J.idx, 'uint16'), J.groups), 1)); let o = 0; J.groups.forEach((n, i) => { if (n && (i < 2 || to)) g.addGroup(o, n, i); o += n; });
   const mats = [new THREE.MeshStandardMaterial({ map: tb, roughness: .82, side: THREE.DoubleSide }), staffHead(th)]; if (to) mats.push(new THREE.MeshStandardMaterial({ map: to, roughness: .7, alphaTest: .4, side: THREE.DoubleSide })); for (const m of mats) kind(m, 'suit');
@@ -47,8 +56,8 @@ export async function makeSuit(scene, lib, C, json, tex, zc) {
   };
   return man(true);
 }
-export async function makeCoach(scene, lib, C, k, json, tex, zc, side) {
-  const suit = await makeSuit(scene, lib, C, json, tex, zc), { mesh } = suit, rig = suit.fit(new Rig(suit.bones, 1));
+export function makeCoach(scene, lib, C, k, zc, side, loaded) {
+  const suit = buildSuit(scene, lib, C, zc, loaded), { mesh } = suit, rig = suit.fit(new Rig(suit.bones, 1));
   const me = { x: ROW.x - .4, z: side * 5.6, yaw: -Math.PI / 2, tz: side * 5.6, wait: 2, v: 0, mode: 'idle', mt: 0, g: null, last: '', on: true, cut: false }, R = Math.random, GL = { clap: 1.8, clap2: 2, arms: 1.7, angry: 2.2, deny: 1.8, look1: 3, look2: 3, hips: 4, face: 2, scratch: 2.2, pump: 1.6 };
   const play = (n, len) => { if (lib.clips[n]) me.g = { n, clip: n, t: 0, len: len || GL[n] || 2, up: false }; };
   return { mesh, me, name: C.name, event(n, e) { if (n === 'cut') me.cut = true; const mine = e.team === k || e.by != null && (e.by < 5 ? 0 : 1) === k; if (n === 'score') play(mine ? ['clap', 'clap2', e.dunk || e.pts === 3 ? 'pump' : 'clap'][Math.floor(R() * 3)] : R() < .5 ? ['deny', 'angry', 'hips'][Math.floor(R() * 3)] : 'look1'); else if (n === 'whistle' && R() < .6) play(R() < .5 ? 'arms' : 'deny'); else if ((n === 'steal' || n === 'block' || n === 'dive') && mine) play('clap'); else if (n === 'end') me.mode = (e.win === k) ? 'clap2' : 'sad'; },

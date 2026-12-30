@@ -16,8 +16,8 @@ function createRenderer(canvas) {
 }
 async function start() {
   await openLanguage(json); setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c'));
-  const [assets] = await Promise.all([loadAssets(), loadFonts()]);
-  $('msg').textContent = tr('Building the arena'); await wait(30); const app = await App.create(renderer, assets); languageMenu();
+  const [assets, setup] = await Promise.all([loadAssets(), App.loadTeams(), loadFonts()]);
+  $('msg').textContent = tr('Building the arena'); await wait(30); const app = await App.create(renderer, assets, setup); languageMenu();
   if (TEST) { window.T = hooks(app); app.sync(); $('load').remove(); window.READY = 1; return; }
   $('msg').textContent = tr('Compiling shaders'); await app.compile(); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); if (!document.hidden) app.match.soundOn(); run(app, renderer); // most browsers keep quiet until the first click or key, see Match.listen, but some let the menu's music begin at once
 }
