@@ -13,6 +13,9 @@ Notes for changes to `src/characters/`, `src/game/physique.js`, `src/animation/e
 
 ## Skin
 
+- The eye joints are about 32.6 mm from the middle of the face. The pupils in the shared texture are about 34.6 mm out. The eye shader brings them in by .30 of an iris radius on each side, before applying the player's iris size and the shift seen through the cornea. Both texture sizes use this placement and draw the whites separately, so the old iris cannot show through. The round part of the eye sets the shade at the corners. The bulge over the iris reflects the lamps and takes the place of the skin's rim light.
+- In a close-up, `PAINT_FRAG` softens changes of pigment across a few texels. `patchSurface` reduces the extra grain in the colour where the scan already has pores, while keeping the variation in roughness. Check the light across a cheek and below the brow on fair and dark heads. The camera lamp needs less fill on fair skin to keep the nose and lips distinct.
+
 - Skin grain and sweat beads use rest coordinates so they follow the skin. In `patchSurface`, `uWet` comes from exertion. The brow, temples and shoulders show the film sooner. Each bead changes the normal and roughness together. Compare a dry frame and a high-exertion frame at the same camera distance, then pull back to check that pores and beads fade without flicker.
 
 - Close-up folds in `shaders.js` follow the brow, smile, effort and focus weights already in the bone texture. Keep the indices in sync with `EX` in `animation/face.js`. The distances in `folds` are in millimetres on the undeformed head. `RELIEF` uses the slope to turn the normal and the depth to dim the hollow. It fades the folds as they get too small to resolve. Compare a relaxed face with a raised brow, a smile and a grimace under side lighting.

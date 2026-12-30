@@ -1,5 +1,5 @@
 // What the face is doing: blinks, eyes that lead the head, and expressions that follow the play.
-import { clamp, len2, sm } from '../math.js';
+import { clamp, len2, len3, sm } from '../math.js';
 import { CELEBRATIONS } from './celebrations.js';
 import { YELLS, bearing } from '../characters/bearing.js';
 export const EX = ['blink', 'jaw', 'smile', 'effort', 'sad', 'brow', 'focus', 'blow', 'part', 'down', 'shut'], NE = EX.length, I = Object.fromEntries(EX.map((n, i) => [n, i]));
@@ -12,24 +12,18 @@ const TICS = [
   [2.4, 2.2, (g, k, t) => { const s = Math.max(0, Math.sin(t * 13) * .6 + Math.sin(t * 7.7 + 1) * .5); g[I.jaw] += .26 * k * s; g[I.part] += .30 * k * (1 - s); g[I.brow] += .15 * k; }], // says something
   [1.2, 3.0, (g, k, t) => { g[I.jaw] += .07 * k * (.5 + .5 * Math.sin(t * 9)); g[I.blow] -= .12 * k; }] // chews
 ], USUAL = TICS.reduce((t, l) => t + l[0], 0);
+// The upper lid travels about 7.5 mm in the "down" shape. Reverse
+// a little of it as the eye turns up, stopping at a lift of 1.8 mm.
+const lidTravel = pitch => pitch > 0 ? -.24 * (1 - Math.exp(-9 * pitch)) : .9 * sm(0, -.36, pitch);
 export class Face {
   constructor(p, mood = 1) { this.p = p; this.know(); this.idle = 1 + Math.random() * 6; this.tic = null; this.mood = mood; this.w = new Float32Array(NE); this.g = new Float32Array(NE); this.eye = [0, 0]; this.drift = [0, 0]; this.fix = 0; this.bl = 1 + Math.random() * 3; this.bt = -1; this.glance = 0; this.gp = null; this.br = Math.random() * 6; this.heat = 0; this.joy = 0; this.low = 0; this.sigh = 4 + Math.random() * 8; this.w[I.shut] = 1; }
   know() { this.who = this.p.pl; this.b = bearing(this.who); this.yell = this.b.yell; }
   // where he is looking: the ball, his man, the rim, or somewhere else while play is stopped
   target(G, dt) { if (this.p.cel) return null; const p = this.p, b = G.ball, own = b.own === p, a = p.act, A = p.A || {}; if ((this.glance -= dt) < 0) { this.glance = .7 + Math.random() * 2.2; const r = Math.random(); if (p.emo) this.gp = null; else if (own && !a) this.gp = r < .35 ? 'rim' : r < .72 ? 'mate' : A.who ? 'man' : 'rim'; else if (G.phase === 'live' && !G.o.solo) this.gp = r < .72 ? 'ball' : r < .9 ? 'man' : 'ahead'; else this.gp = r < .4 ? 'ahead' : r < .7 ? 'mate' : 'ball'; if (this.gp === 'mate') { const l = G.p.filter(q => q !== p && q.team === p.team && !q.off); this.m = l[Math.floor(Math.random() * l.length)]; if (!this.m) this.gp = 'ball'; } }
     if (a && a.name === 'shot' || a && a.name === 'layup') return [0, 3.05, G.hoop(p.team)]; if (b.st === 'shot') return [b.x, b.y, b.z]; const k = this.gp, q = k === 'mate' ? this.m : k === 'man' ? A.who : null; if (q) return [q.x, 1.7 * q.s, q.z]; if (k === 'rim') return [0, 3.05, G.hoop(p.team)]; if (k === 'ball') return [b.x, b.y, b.z]; return null; }
-  update(G, dt) {
-    const p = this.p, R = p.rig, g = this.g, w = this.w, a = p.act, sp = len2(p.vx, p.vz), A = p.A || {}, live = G.phase === 'live', own = G.ball.own === p; dt = clamp(dt, 0, .1); g.fill(0);
-    if (p.pl !== this.who) this.know();
-    // Track the target every frame. Only the small fixation offsets are intermittent.
-    const C = R.L.C.Head, T = this.target(G, dt), M = R.G, c = C * 9;
-    const aiming = a && (a.name === 'shot' || a.name === 'layup') && a.t < (a.rel ?? .5);
-    if ((this.fix -= dt) < 0) {
-      this.fix = .18 + Math.random() * .42;
-      this.drift[0] = (Math.random() - .5) * .016;
-      this.drift[1] = (Math.random() - .5) * .012;
-      if (!T && Math.random() < .3) { this.ax = (Math.random() - .5) * .5; this.ay = (Math.random() - .6) * .2; }
-    }
+  // Target in head coordinates, measured from between the eyes.
+  aim(T) {
+    const p = this.p, R = p.rig, C = R.L.C.Head, M = R.G, c = C * 9;
     let y = this.ax || 0, q = this.ay || 0, convergence = 0;
     if (T) {
       const x = T[0] - R.P[C * 3], h = T[1] - R.P[C * 3 + 1], z = T[2] - R.P[C * 3 + 2];
@@ -37,12 +31,41 @@ export class Face {
       const lx = M[c] * x + M[c + 3] * h + M[c + 6] * z;
       const ly = M[c + 1] * x + M[c + 4] * h + M[c + 7] * z - (H?.LEye ? H.LEye[1] - H.Head[1] : .1) * scale;
       const lz = M[c + 2] * x + M[c + 5] * h + M[c + 8] * z - (H?.LEye ? H.LEye[2] - H.Head[2] : 0) * scale;
-      const distance = Math.max(.001, Math.hypot(lx, ly, lz)), visible = sm(0, .32, lz / distance);
+      const distance = Math.max(.001, len3(lx, ly, lz)), visible = sm(0, .32, lz / distance);
       y = visible * clamp(Math.atan2(lx, lz), -.5, .5);
       q = visible * clamp(Math.atan2(ly, len2(lx, lz)), -.36, .32);
       // Half the interocular distance subtends a larger angle at close range.
       convergence = visible * Math.min(.045, .032 * scale / distance) * Math.cos(y);
     }
+    this.yaw = y; this.pitch = q; this.convergence = convergence;
+  }
+  // The studio clock is stopped. Settle both eyes on the lens without
+  // waiting for a fixation or carrying over the previous man's expression.
+  portrait(lens) {
+    this.know();
+    this.aim(lens);
+    const eye = this.p.rig.eye;
+    eye[0] = this.yaw; eye[1] = this.pitch; eye[3] = this.convergence;
+    this.w.fill(0);
+    this.w[I.shut] = 1;
+    this.w[I.down] = lidTravel(this.pitch);
+    this.w[I.blink] = this.b.lid * (1 - Math.max(0, this.w[I.down]));
+    eye[2] = this.w[I.blink];
+  }
+  update(G, dt) {
+    const p = this.p, R = p.rig, g = this.g, w = this.w, a = p.act, sp = len2(p.vx, p.vz), A = p.A || {}, live = G.phase === 'live', own = G.ball.own === p; dt = clamp(dt, 0, .1); g.fill(0);
+    if (p.pl !== this.who) this.know();
+    // Track the target every frame. Only the small fixation offsets are intermittent.
+    const T = this.target(G, dt);
+    const aiming = a && (a.name === 'shot' || a.name === 'layup') && a.t < (a.rel ?? .5);
+    if ((this.fix -= dt) < 0) {
+      this.fix = .18 + Math.random() * .42;
+      this.drift[0] = (Math.random() - .5) * .016;
+      this.drift[1] = (Math.random() - .5) * .012;
+      if (!T && Math.random() < .3) { this.ax = (Math.random() - .5) * .5; this.ay = (Math.random() - .6) * .2; }
+    }
+    this.aim(T);
+    const { yaw: y, pitch: q, convergence } = this;
     const rate = 18 + 25 * sm(.04, .26, len2(y - this.eye[0], q - this.eye[1]));
     const ke = 1 - Math.exp(-dt * rate);
     this.eye[0] += (y + this.drift[0] - this.eye[0]) * ke;
@@ -76,12 +99,15 @@ export class Face {
     if (L > .01) { g[I.sad] = Math.max(g[I.sad], L * (mad ? .35 : 1) * (1 - .5 * sour)); g[I.smile] *= 1 - L; g[I.focus] = Math.max(g[I.focus], mad ? 1.1 * L * hardly : .2 * L); g[I.blow] = Math.min(g[I.blow], -(mad ? .28 : .16) * L); if (mad) { g[I.effort] = .50 * L; g[I.jaw] = .12 * L; } }
     // a celebration says how he looks, and when he yells
     if (cel) { const { t, len } = p.cel, k = sm(.05, .4, t) * sm(0, .4, len - t), y = cel.shout ? sm(cel.shout[0] - .12, cel.shout[0] + .10, t) * (1 - sm(cel.shout[1] - .25, cel.shout[1], t)) : 0; if (cel.face === 'stern') { g[I.focus] = Math.max(g[I.focus], .85 * k); for (const n of ['jaw', 'part', 'smile']) g[I[n]] *= 1 - k; } if (y > 0) { g[I.jaw] = Math.max(g[I.jaw], (.78 + .08 * Math.sin(t * 31)) * y); g[I.effort] = Math.max(g[I.effort], .75 * y); g[I.focus] = Math.max(g[I.focus], .6 * y); g[I.smile] *= 1 - .6 * y; g[I.part] *= 1 - y; } if (cel.face === 'asleep') { bk = Math.max(bk, k); g[I.smile] = Math.max(g[I.smile], .35 * k); g[I.jaw] = 0; } }
-    g[I.down] = sm(0, -.36, this.eye[1]) * .9; g[I.brow] += sm(.12, .32, this.eye[1]) * .35; g[I.shut] = clamp(1 - g[I.jaw] * 5 - g[I.part] * 2 - g[I.smile] * 1.2 - g[I.effort] * 2, 0, 1);
+    g[I.down] = lidTravel(this.eye[1]); g[I.brow] += sm(.12, .32, this.eye[1]) * .35; g[I.shut] = clamp(1 - g[I.jaw] * 5 - g[I.part] * 2 - g[I.smile] * 1.2 - g[I.effort] * 2, 0, 1);
     for (let i = 1; i < NE; i++) { const r = i === I.down ? 30 : i === I.jaw || i === I.effort ? 13 : i === I.brow || i === I.focus ? 11 : i === I.smile ? 5 : 7; w[i] += (g[i] - w[i]) * (1 - Math.exp(-dt * r)); }
     // A little of a squint while concentrating or straining. Leave room for a full blink.
     const squint = .105 * clamp(w[I.smile], 0, 1) + .075 * clamp(w[I.focus], 0, 1) + .09 * clamp(w[I.effort], 0, 1);
-    const lid = (B.lid + (1 - B.lid) * squint) * (1 - w[I.down]);
-    w[I.blink] = lid + (1 - lid) * clamp(bk, 0, 1) * (1 - .45 * w[I.down]);
+    // Let the blink take over completely from a raised lid.
+    if (w[I.down] < 0) w[I.down] *= 1 - bk;
+    const down = Math.max(0, w[I.down]);
+    const lid = (B.lid + (1 - B.lid) * squint) * (1 - down);
+    w[I.blink] = lid + (1 - lid) * clamp(bk, 0, 1) * (1 - .45 * down);
     p.rig.eye[2] = w[I.blink];
   }
 }
