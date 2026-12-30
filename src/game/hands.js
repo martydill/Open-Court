@@ -132,7 +132,7 @@ export class Hands {
   // one hand low by the ball and the other out in the lane, in front of his shoulders, which are well ahead of his hips when he is low
   guarding(f) {
     const G = this.G, { p, c, s, W, dv, H, F, ball: b } = f, z = Math.max(.34, G.throws.mid(p)[2] + .28 * p.s);
-    for (const i of BOTH) { const g = sign(i), o = Math.sin(G.t * (2.1 + p.A.seed) + p.id + i * 2) * .035 + Math.sin(G.t * 4.7 + i * 3 + p.id) * .015, lx = c * (b.x - p.x) - s * (b.z - p.z), bs = lx * g > 0 ? 1 : 0; H[i] = { p: W(g * .56 + o, (bs ? clamp(b.y + .12, .72, 1.12) : 1.38) * p.s + o, z), f: dv(g * .5, .55, .7), n: dv(-g * .1, -.1, 1), w: .85, pole: [.7, -.5, -.1], rate: 7, soft: 6 }; F[i] = .5; }
+    for (const i of BOTH) { const g = sign(i), o = Math.sin(G.t * (2.1 + p.A.seed) + p.id + i * 2) * .035 + Math.sin(G.t * 4.7 + i * 3 + p.id) * .015, lx = c * (b.x - p.x) - s * (b.z - p.z), bs = lx * g > 0 ? 1 : 0; H[i] = { p: W(g * .56 + o, (bs ? clamp(b.y + .12, .72, 1.12) : 1.38) * p.s + o, z), f: dv(g * .5, .55, .7), n: dv(-g * .1, -.1, 1), w: .85, pole: [.7, -.5, -.1], rate: 7, soft: 6, calm: true }; F[i] = .5; }
   }
   screening({ p, W, dv, H, F }) { for (const i of BOTH) { const g = sign(i); H[i] = { p: W(-g * .07, (i ? 1.13 : 1.21) * p.s, .27 + i * .035), f: dv(-g * .92, .18, .12), n: dv(0, -.12, -1), w: 1, pole: [.72, -.45, .05], rate: 10 }; F[i] = 1; } }
   // the small movements that are not in the captured clips

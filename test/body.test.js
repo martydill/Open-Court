@@ -54,6 +54,16 @@ describe('ground contact between moves', () => {
         assert.ok(frames.length >= 4 && frames.every(f => f.air < .018), id);
       }
     });
+    test(`${m[0].name} swings the takeoff foot clear of the floor before the plant`, () => {
+      for (const id of ['layup', 'stretch', 'dunk-one']) {
+        const heights = watch(id, p => {
+          const a = p.act;
+          if (!a || a.t < .36 || a.t > .40) return null;
+          return p.rig.sole(a.clip === 'layup~' ? 'R' : 'L') / p.s;
+        }, m).filter(h => h != null);
+        assert.ok(heights.length >= 2 && Math.max(...heights) > .07, `${id} clearance ${heights}`);
+      }
+    });
     for (const id of ['layup', 'dunk-one']) test(`${m[0].name} plants before takeoff in ${id}`, () => {
       const steps = watch(id, p => {
         const q = p.act?.clip === 'layup~' ? 'R' : 'L';
@@ -67,6 +77,34 @@ describe('ground contact between moves', () => {
     });
   }
 });
+
+for (const m of MEN) {
+  test(`${m[0].name} cushions a chest pass on contact`, () => {
+    const depth = watch('catch-chest', (p, { ball: b }) => {
+      if (!p.got || b.own !== p) return null;
+      return local(p, b.drawn || [b.x, b.y, b.z])[2] / p.s;
+    }, m).filter(x => x != null);
+    const give = depth[0] - depth[3];
+    assert.ok(give > .02 && give < .10, `ball came in ${give} m in the first 50 ms`);
+  });
+  // At 60 Hz, compare each joint with where its previous velocity would take it.
+  for (const [id, joint, limit] of [
+    ['about', 'Foot', .13], ['pullup', 'Hand', .11], ['legs', 'Hand', .11],
+    ['push', 'Hand', .16], ['rebound-side', 'Hand', .14], ['layup', 'Foot', .14],
+    ['pass-blind', 'Forearm', .16], ['pass-baseball', 'Hand', .13], ['catch-low', 'Hand', .04],
+    ['steal-across', 'Hand', .11], ['steal-pass', 'Hand', .16], ['hand-tall', 'Hand', .15]
+  ]) {
+    test(`${m[0].name} changes direction smoothly in ${id} (${joint})`, () => {
+      const frames = watch(id, p => ['L', 'R'].map(side => bone(p, side + ' ' + joint)), m);
+      for (let i = 2; i < frames.length; i++) {
+        frames[i].forEach((at, j) => {
+          const next = frames[i - 1][j].map((x, k) => 2 * x - frames[i - 2][j][k]);
+          assert.ok(far(at, next) < limit, `${joint} ${j} jumped ${far(at, next)} m at frame ${i}`);
+        });
+      }
+    });
+  }
+}
 
 test('a cut can interrupt a sprint stop without snapping upright', () => {
   for (const frame of [38, 41, 44, 47, 50]) {

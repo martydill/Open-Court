@@ -33,6 +33,95 @@ describe('from one movement to the next', () => {
   test('his arms come down one way round after a block', () => { const r = rig(), v = 2, m = jerk(r, 'R Hand', 110, i => ({ ...still, x: i * v * DT, vl: v, act: i >= 40 && i < 70 ? { name: 'block', t: (i - 40) * DT } : null })); assert.ok(m < .12, `${m} m`); });
 });
 
+describe('interrupted actions', () => {
+  for (const hz of [30, 60, 120]) test(`an interrupted jump keeps its height and momentum at ${hz} fps`, () => {
+    const r = rig(), dt = 1 / hz;
+    let was;
+    for (let i = -Math.round(.35 * hz); i <= 0; i++) {
+      was = at(r, 'Pelvis')[1];
+      r.update({ ...still, act: { name: 'block', t: .35 + i * dt }, lift: .15 }, dt);
+    }
+    const high = at(r, 'Pelvis')[1], up = (high - was) / dt;
+    r.update(still, dt);
+    const next = (at(r, 'Pelvis')[1] - high) / dt;
+    assert.ok(up > 1 && next > .5 * up && next < up, `${up} m/s, then ${next}`);
+    for (let i = 1; i < hz; i++) r.update(still, dt);
+    assert.ok(Math.abs(at(r, 'Pelvis')[1] - L.stand) < .04);
+    for (const q of ['L', 'R']) assert.ok(Math.abs(r.sole(q)) < .015);
+  });
+
+  test('a new hand target near the wrist does not snap the arm toward the previous target', () => {
+    const r = rig();
+    for (let i = 0; i < 40; i++) r.update(still, DT);
+    const low = at(r, 'R Hand');
+    for (let i = 0; i < 15; i++) {
+      const reach = hand([-.4, 1.7, .4], { w: .1, rate: 14, soft: 14 });
+      r.update({ ...still, hands: [null, reach] }, DT);
+    }
+    let speed = 0;
+    for (let i = 0; i < 6; i++) {
+      const was = at(r, 'R Hand'), h = hand(low, { rate: 34, soft: 34 });
+      r.update({ ...still, act: { name: 'block', t: .06 + i * DT }, hands: [null, h] }, DT);
+      const next = far(at(r, 'R Hand'), was) / DT;
+      assert.ok(next - speed < 7, `wrist accelerated from ${speed} to ${next} m/s`);
+      speed = next;
+    }
+  });
+
+  test('joining a block already in motion builds up to its takeoff speed', () => {
+    const r = rig(), speed = [];
+    for (let i = 0; i < 60; i++) r.update(still, DT);
+    for (let i = 0; i < 6; i++) {
+      const y = at(r, 'Pelvis')[1];
+      r.update({ ...still, act: { name: 'block', t: .22 + i * DT } }, DT);
+      speed.push((at(r, 'Pelvis')[1] - y) / DT);
+    }
+    assert.ok(speed[1] < 1.5 && speed[4] > 2, `takeoff speeds in m/s: ${speed}`);
+  });
+
+  test('a block can resume during its fade and blend out again', () => {
+    const r = rig(), bones = ['Pelvis', 'L Hand', 'R Hand', 'L Foot', 'R Foot'];
+    for (let i = 0; i < 45; i++) {
+      const act = i < 21 || i >= 24 && i < 34 ? { name: 'block', t: i * DT } : null;
+      const before = bones.map(n => at(r, n));
+      r.update({ ...still, act }, DT);
+      if (i === 24 || i === 34) bones.forEach((n, k) => {
+        const d = far(at(r, n), before[k]);
+        assert.ok(d < (k ? .15 : .05), `${n} moved ${d} m at frame ${i}`);
+      });
+    }
+  });
+
+  test('changing the turn of a shot blends from the previous facing', () => {
+    for (const side of [-1, 1]) {
+      const r = rig(), straight = rig();
+      for (let i = -24; i <= 16; i++) {
+        const act = i < 0 ? { name: 'block', t: (i + 24) * DT } : { name: 'shot', t: i * DT };
+        straight.update({ ...still, act }, DT);
+        r.update({ ...still, act, turn: i < 0 ? 0 : side * .7 }, DT);
+        const angle = side * (turned(r, 'Pelvis') - turned(straight, 'Pelvis'));
+        if (i === 0) assert.ok(Math.abs(angle) < 2, `turned ${angle} degrees at once`);
+        if (i === 16) assert.ok(Math.abs(angle - .7 * DEG) < 1);
+      }
+    }
+  });
+
+  test('a behind-the-back dribble leaves the running stride uninterrupted', () => {
+    for (const name of ['behind', 'behind~']) {
+      const run = rig(), dribble = rig();
+      for (let i = -60; i < 60; i++) {
+        const s = { ...still, vf: 5, z: 5 * i * DT };
+        run.update(s, DT);
+        dribble.update({ ...s, act: i >= 0 && i < 30 ? { name, t: i * DT, low: 0, fade: .1 } : null }, DT);
+        for (const n of ['Pelvis', 'L Toe0', 'R Toe0']) {
+          const d = far(at(run, n), at(dribble, n));
+          assert.ok(d < .005, `${name}: ${n} off by ${d} m at frame ${i}`);
+        }
+      }
+    }
+  });
+});
+
 describe('sideways at a run', () => {
   const go = (v, a, more) => { const r = rig(), vf = Math.cos(a) * v, vl = Math.sin(a) * v; let n = 0, was = 0; for (let i = 0; i < 180; i++) { r.update({ ...still, x: vl * i * DT, z: vf * i * DT, vf, vl, ...more }, DT); if (i > 60) n += (r.phase - was + 1) % 1; was = r.phase; } return { r, pace: n / (119 * DT) }; };
   for (const g of [1, -1]) test(`he turns his hips and runs, and his chest stays with his man (${g > 0 ? 'left' : 'right'})`, () => { const { r, pace } = go(3.9, g * Math.PI / 2); assert.ok(g * turned(r, 'Pelvis') > 55, `hips ${turned(r, 'Pelvis')}`); assert.ok(Math.abs(turned(r, 'Spine2')) < 65, `chest ${turned(r, 'Spine2')}`); assert.ok(pace < 2.4, `${pace} strides a second`); });

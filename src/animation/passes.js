@@ -9,6 +9,7 @@ import { suits } from './moves.js';
    ball    [seconds, out, up, forward]: the ball, and after it has gone, where the hand that threw it goes on to
    palm    [seconds, out, up, forward]: where that palm looks. With both hands, "out" is away from the ball instead, so -1 is pressed against the side of it
    free    the other hand once it is off the ball, out to its own side
+   freeSoft  how quickly the guide hand leaves its previous grip to follow the free hand path, per second
    elbow   [seconds, out, up, forward]: which way the elbow of the hand that throws it points, if not the usual way
    twist   how far his chest turns from where his feet point, toward the side the pass goes, in radians; lean and bend: forward, and to that side
    sink    how far he goes down for it, in metres
@@ -40,7 +41,9 @@ export const PASSES = {
     twist: [[0, 0], [.12, .18], [.24, .02], [.56, 0]], lean: [[0, .08], [.18, .16], [.56, .06]], bend: [[0, 0], [.18, .26], [.30, .20], [.56, 0]], sink: [[0, .04], [.18, .13], [.40, .08], [.56, .03]], feet: [.74, .16], pace: .95, safe: .7, when: { press: [1, 1], d: [1.5, 6.5] }, odds: c => 2.4 * c.iq / 80
   },
   baseball: {
-    name: 'Baseball pass', rel: .36, end: .74, off: .08, way: 'strong', ball: [[0, .23, -.3, .3], [.12, .54, -.1, .23], [.25, .61, .32, .03], [.36, .32, .56, .37], [.5, .08, .02, .63], [.74, .03, -.42, .45]], palm: [[0, -.73, .4, .58], [.14, -.23, .47, .99], [.25, -.04, .39, .71], [.36, -.06, .03, .96], [.5, -.19, -.81, .6]], elbow: [[0, .59, -.66, -.35], [.22, .66, -.48, -.38], [.36, .66, -.52, .43], [.5, .73, -.22, -.22]], free: [[0, .14, -.28, .30], [.18, .24, -.02, .56], [.28, .30, -.06, .52], [.42, .38, -.30, .22], [.74, .32, -.42, .16]],
+    // Ease the guide hand out of the cupped hip grip as the throwing hand takes over.
+    freeSoft: 36,
+    name: 'Baseball pass', rel: .36, end: .74, off: .02, way: 'strong', ball: [[0, .23, -.3, .3], [.12, .54, -.1, .23], [.25, .61, .32, .03], [.36, .32, .56, .37], [.5, .08, .02, .63], [.74, .03, -.42, .45]], palm: [[0, -.73, .4, .58], [.14, -.23, .47, .99], [.25, -.04, .39, .71], [.36, -.06, .03, .96], [.5, -.19, -.81, .6]], elbow: [[0, .59, -.66, -.35], [.22, .66, -.48, -.38], [.36, .66, -.52, .43], [.5, .73, -.22, -.22]], free: [[0, .14, -.28, .30], [.18, .24, -.02, .56], [.28, .30, -.06, .52], [.42, .38, -.30, .22], [.74, .32, -.42, .16]],
     twist: [[0, 0], [.20, .62], [.36, -.20], [.50, -.45], [.74, -.10]], lean: [[0, 0], [.22, -.08], [.40, .16], [.54, .24], [.74, .06]], bend: [[0, 0], [.34, -.08], [.74, 0]], sink: [[0, .03], [.20, .08], [.38, .02], [.74, .02]], feet: [.40, -.52], pace: 1.28, loop: true, safe: .9, when: { d: 11.5 }, odds: c => c.d > 14 ? 2.5 : .6
   },
   behind: {
