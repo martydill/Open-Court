@@ -1,0 +1,125 @@
+// On-ball contact. One sample per pair per frame, before either player poses.
+// The clocks for a shove, a finish and a charge belong to the play itself.
+import { APART } from '../animation/holds.js';
+import { clamp, hyp, sm } from '../math.js';
+
+export class Duels {
+  constructor(G) { this.G = G; this.current = null; }
+
+  impact(kind, p, e, x, z, speed) {
+    this.current = { kind, p, e, x, z, speed, t: 0 };
+  }
+
+  prepare(dt) {
+    const G = this.G, old = this.current, b = G.ball, p = b.own;
+    this.current = null;
+    if (G.unseen || G.o.solo) return;
+    if (old && (old.kind === 'charge' || old.kind === 'finish')) {
+      const { kind, p, e } = old;
+      if (!p.off && !e.off && !G.holds.pairs.has(e) && (kind === 'charge' ? G.falls.falling(e) : p.act?.body?.e === e) && old.t < .46) {
+        old.t += dt;
+        this.current = old;
+        return;
+      }
+    }
+    if (G.phase !== 'live' || !p || p.off) return;
+    const up = p.act?.name === 'layup' && !p.act.done && !p.act.body;
+    if (up || (!p.act && !p.sp && !p.hs && !p.bk && !p.cr && b.st === 'drib' && hyp(p.vx, p.vz) > 2.8)) {
+      // A set defender sees the gather before the bodies meet.
+      let best = 1.38;
+      for (const e of G.p) {
+        if (e.off || e.team === p.team || e.act || e.rq || e.up && e.up.of !== p || e.reel || e.emo || e.stun > 0 || e.set < .2 || G.holds.pairs.has(e)) continue;
+        const x = e.x - p.x, z = e.z - p.z, d = hyp(x, z);
+        if (d < .1 || d >= best || x * Math.sin(e.yaw) + z * Math.cos(e.yaw) > -.45 * d) continue;
+        if (x * Math.sin(p.yaw) + z * Math.cos(p.yaw) < (up ? .5 : .9) * d) continue;
+        this.current = { p, e, x: x / d, z: z / d, kind: up ? 'contest' : 'brace', k: 1 - sm(.63, 1.38, d) };
+        best = d;
+      }
+      if (this.current) return;
+    }
+    if (p.act || b.st !== 'drib' || p.cr || p.sp || p.hs || p.bk) return;
+    const post = p.post, speed = hyp(p.vx, p.vz);
+    if (!post && speed < 1.8) return;
+    let e, best = APART;
+    for (const q of G.p) {
+      if (q.off || q.team === p.team || q.act || q.emo || q.rq || q.up || q.reel || G.holds.pairs.has(q)) continue;
+      const x = q.x - p.x, z = q.z - p.z, d = hyp(x, z);
+      if (d < .1 || d >= best) continue;
+      const front = Math.sin(p.yaw) * x + Math.cos(p.yaw) * z;
+      if (post ? front > -.2 : front < -.28 || Math.abs(front) > .88 * d) continue;
+      e = q; best = d;
+    }
+    if (!e) return;
+    const kind = post ? 'post' : 'drive', x = (e.x - p.x) / best, z = (e.z - p.z) / best;
+    const k = 1 - sm(.66, APART, best);
+    const t = old?.p === p && old.e === e && old.kind === kind ? old.t + dt : 0;
+    // Brace just before the shove and absorb the pressure just after it.
+    const beat = post ? sm(.76, 1, post.shove) + 1 - sm(0, .31, post.shove) : sm(0, .15, t) * (1 - sm(.22, .48, t));
+    this.current = { kind, p, e, x, z, speed, t, k, beat };
+  }
+
+  // Keep a contesting arm outside the other jersey. Leave the ball hand
+  // and both hands of a finisher or a player falling to their own clips.
+  against(p) {
+    const a = this.current;
+    if (!a || p !== a.e && p !== a.p || p.act || p === a.p && a.kind !== 'drive') return null;
+    const other = p === a.p ? a.e : a.p;
+    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, rate: 52, skip: p === a.p ? p.dw?.i : null };
+  }
+
+  pose(f) {
+    const a = this.current;
+    if (!a || f.p !== a.p && f.p !== a.e) return;
+    const { p, c, s } = f, { kind, x, z, t } = a, attack = p === a.p;
+    const side = Math.sign((x * c - z * s) * (attack ? 1 : -1)) || 1;
+    if (kind === 'contest' || kind === 'brace') {
+      if (attack && kind === 'brace' && p.dw) {
+        this.G.arms.arm(f, 1 - p.dw.i, [.27, -.32, .15], [.5, -.72, -.35], a.k, 22);
+      }
+      if (attack || f.arm && f.arm.hands !== 'raised' || p.act) return;
+      const k = a.k, high = kind === 'contest';
+      f.work = { lean: -.14 * k, twist: 0, bend: 0, shrug: .25 * k, sink: (high ? .035 : .10) * k, bow: 0, feet: { wide: .52, stag: .06 } };
+      for (const i of [0, 1]) this.G.arms.arm(f, i, high ? [.38, .53, .02] : [.11, -.31, .20], [.65, -.42, -.32], k, 24);
+      return;
+    }
+    if (kind === 'finish' || kind === 'charge') {
+      const k = sm(0, .085, t) * (1 - sm(.14, .46, t)) * clamp(a.speed / 3, .5, 1);
+      if (attack) {
+        // Keep the shooting hand on its target while the ribs give way.
+        const force = (kind === 'charge' ? -.34 : -.18) * k;
+        f.recoil = [x * force, z * force];
+        if (kind === 'charge' && !p.act) f.work = { lean: -.12 * k, bend: 0, twist: -.28 * side * k, sink: .14 * k, bow: .09 * k, shrug: .4 * k };
+      } else if (kind === 'finish' && !p.act && !f.own && (!f.arm || f.arm.hands === 'raised') && !p.rq) {
+        // Hands stay high as the driver goes by. No swipe through the ball.
+        for (const i of [0, 1]) this.G.arms.arm(f, i, [.34, (i === 0 ? side > 0 : side < 0) ? .59 : .41, .03], [.55, .16, -.42], 1 - sm(.18, .43, t), 23);
+        f.recoil = [.15 * k * x, .15 * k * z];
+      }
+      return;
+    }
+    if (f.hold?.q?.of !== (attack ? a.e : a.p) || f.work !== f.hold.body) return;
+    const w = f.work, k = a.k * f.hold.q.k, push = k * a.beat;
+    if (kind === 'post') {
+      w.sink += .05 * k + .044 * push;
+      w.seat = attack ? .105 * k + .045 * push : .07 * push;
+      w.lean += attack ? -.17 * push : .19 * k - .29 * push;
+      // The shooting model subtracts the lean borrowed from a hold.
+      f.lent = w.lean;
+      w.twist -= side * (.14 * k + .12 * push);
+      if (!attack) w.feet = { wide: .58, stag: .23 * side };
+    } else {
+      w.sink += .064 * k;
+      w.twist -= side * (attack ? .35 : .20) * k;
+      w.bend += side * (attack ? .14 * k : -.21 * push);
+      w.shrug = .38 * push;
+    }
+    if (attack && kind === 'drive') {
+      const arm = side > 0 ? 0 : 1;
+      if (arm !== p.dw?.i && !f.H[arm]?.on) this.G.arms.arm(f, arm, [.34, -.16, .34], [.55, -.72, -.47], f.hold.q.k, 20);
+    }
+    if (!attack) {
+      const free = f.hold.q.side > 0 ? 1 : 0;
+      this.G.arms.arm(f, free, [.42, .19 + .24 * k, .18], [.62, -.38, -.5], f.hold.q.k, 16);
+      f.H[free].calm = true;
+    }
+  }
+}

@@ -33,6 +33,19 @@ describe('knocked down', () => {
   });
 });
 describe('a held ball', () => {
+  test('the low tie follows the ball where it is drawn', () => {
+    let seen = 0;
+    everybody('held-low', (t, p, tag) => {
+      const { ball, scramble } = t.G;
+      if (!scramble.tie || scramble.tie.t < .45 || !ball.drawn) return;
+      for (const q of ['L Hand', 'R Hand']) {
+        const d = Math.hypot(...sub(at(p, q), ball.drawn));
+        assert.ok(d < .21, `${tag}: ${q} is ${d.toFixed(2)} m from the visible ball`);
+      }
+      seen++;
+    });
+    assert.ok(seen > 10);
+  });
   for (const k of ['held', 'held-low']) test(`${k}: joints hold`, () => sound(k));
   for (const low of [false, true]) test(low ? 'all four hands are on it with one of them on the floor' : 'all four hands are on it, and the two keep their heads apart', () => {
     const G = empty(), a = put(G.p[0], 0, -.6), c = put(G.p[5], 0, .6); G.phase = 'live'; Object.assign(G.ball, { x: 0, y: low ? .12 : 1.1, z: 0 }); if (low) { a.z = -1.9; assert.ok(G.scramble.dive(a, 'flat')); G.scramble.touch = () => false; for (let i = 0; i < 27; i++) G.step(DT); }

@@ -57,10 +57,28 @@ export function courtArt(team, px = 2048) {
   g.fillStyle = Q.apron; g.fillRect(-10, -BACK, 20, BACK); g.fillRect(-10, -BACK, 10 - 7.645, DEEP); g.fillRect(7.645, -BACK, 10 - 7.645, DEEP);
   // the lane, with a shadow of the emblem in it
   const q = g.createLinearGradient(0, 0, 0, 5.8); g.fillStyle = Q.paint; g.fillRect(-2.44, 0, 4.88, 5.79); q.addColorStop(0, 'rgba(0,0,0,.22)'); q.addColorStop(1, 'rgba(255,255,255,.05)'); g.fillStyle = q; g.fillRect(-2.44, 0, 4.88, 5.79);
+  g.save();
+  g.globalAlpha = .14; logo(g, team, 0, 3.45, 2.1);
+  g.globalAlpha = .85; g.strokeStyle = team.col[1];
+  for (const e of [-1, 1]) line(g, .035, [[e * 2.35, 0], [e * 2.35, 5.70], [0, 5.70]]);
+  g.restore();
   // lettering reads upright for someone looking at this basket
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink; const put = (t, x, y, h, max) => lettering(g, team.kit.font, t, x, y, h, max);
   put(team.city.toUpperCase(), -4.55, -1.02, 1.05, 5.7); put(team.nick.toUpperCase(), 4.55, -1.02, 1.05, 5.7);
   for (const e of [-1, 1]) { g.save(); g.translate(e * 8.14, 9.2); g.rotate(e * Math.PI / 2); g.globalAlpha = .92; put(e < 0 ? team.arena.name.toUpperCase() : team.words[0], 0, 0, .52, 6); g.restore(); logo(g, team, e * 8.16, 4.2, .84); }
   return c;
 }
-export function centerArt(team, px = 1024) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); logo(g, team, px / 2, px / 2, px * .70); return c; }
+export function centerArt(team, px = 1024) {
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  const g = c.getContext('2d');
+  g.translate(px / 2, px / 2); g.scale(px / 7.2, px / 7.2);
+  // Twin pinstripes with breaks at half court, beneath the club's emblem.
+  for (const [radius, width, color] of [[2.67, .065, team.court.paint], [2.75, .025, team.col[1]]]) {
+    g.strokeStyle = color; g.lineWidth = width;
+    for (const a of [0, Math.PI]) {
+      g.beginPath(); g.arc(0, 0, radius, a + .045, a + Math.PI - .045); g.stroke();
+    }
+  }
+  logo(g, team, 0, 0, 7.2 * .70);
+  return c;
+}

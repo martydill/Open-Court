@@ -144,10 +144,24 @@ export class Arms {
   // A shot is on its way: he keeps his man behind him, or gets his hands ready
   waiting(f) {
     const { G } = this, { p, ball: b, c, s, sp } = f, o = b.shot; if (G.phase !== 'live' || !o || o.done || o.scored || b.st !== 'free' || b.y < 1.9 || G.dh(p, o.team) > 5.5 || o.by === p && b.t < .7) return null; const slow = 1 - sm(1.6, 3.2, sp); if (slow <= 0) return null; let e = null, d = 1.25;
+    const pair = G.holds.pairs.get(p);
+    if (pair?.e === p) return null; // the trailing player is fighting for position
     for (const q of G.p) if (q.team !== p.team && !q.off) { const r = hyp(q.x - p.x, q.z - p.z); if (r < d && G.dh(q, o.team) > G.dh(p, o.team) && s * (q.x - p.x) + c * (q.z - p.z) < -.15) { d = r; e = q; } } const D = WAITING[e ? 'box' : 'ready'], k = slow * sm(.05, .30, b.t);
+    if (pair && !pair.screen && e) {
+      const load = k * pair.pressure, side = pair.side;
+      return { hands: 'wait', D, k, side, seal: load * sm(.46, .91, -pair.front), body: {
+        twist: side * .22 * load, lean: .13 * k, bend: -.08 * side * load,
+        sink: D.sink * k + .035 * load, bow: .26 * k, shrug: .2 * pair.hit,
+        shift: .045 * side * load, seat: .115 * load, feet: { wide: .69, stag: -.13 * side } } };
+    }
     return { hands: 'wait', D, k, body: { twist: 0, lean: D.lean * k, bend: 0, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: { wide: D.feet[0], stag: D.feet[1] * (p.pl.left ? -1 : 1) } } };
   }
-  wait(f, { D, k }) { for (const i of BOTH) this.arm(f, i, D.hand, D.pole, k, 10, D.palm); }
+  wait(f, { D, k, side, seal }) {
+    for (const i of BOTH) {
+      const hand = side && sign(i) === side ? [.60, -.32, .17 - .35 * seal] : D.hand;
+      this.arm(f, i, hand, D.pole, k, 10, D.palm);
+    }
+  }
   // --------------------------------------------------------------- shared
   // one arm to a place measured from the middle of his shoulders. Without a palm it hangs open, facing in and down
   arm(f, i, [l, u, w], pole, k, rate, palm = [-.35, -.80, .45]) { const { p, W, dv, H, F } = f, g = sign(i), S = p.s, m = this.G.throws.mid(p), n = unit(dv(g * palm[0], palm[1], palm[2])), q = this.within(p, i, W(m[0] + g * l * S, m[1] + u * S, m[2] + w * S), stretch(u)); H[i] = { p: q, f: this.along(p, i, q, n), n, w: k, pole, rate, soft: rate, up: 1 }; F[i] = .6; }

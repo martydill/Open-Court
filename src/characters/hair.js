@@ -157,7 +157,12 @@ export function patchHair(m, u, type, under) {
       vec3 P=vRest; float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens=0.,th=0.,tone=1.,row=1.,s=max(0.,(vS-uCore)/(1.-uCore));
       { ${FIELD[type]} }
 ${photo ? PHOTO(type, under) : LONG_HAIR(type, under)}`)
-      .replace('#include <normal_fragment_maps>', `{ vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0011' : type === 'crop' ? '.0060' : type === 'short' ? '.0022' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
+      .replace('#include <normal_fragment_maps>', `{
+        // Vary the sheen between small locks without moving the roots as the head turns.
+        float lockTone=(vn3(vRest*vec3(195.,105.,195.))-.5)*(1.-far);
+        strand=clamp(strand+lockTone*.56,0.,1.);
+        diffuseColor.rgb*=1.+lockTone*.68;
+        vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0011' : type === 'crop' ? '.0060' : type === 'short' ? '.0022' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
         ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : 'cross(COMB,vec3(P.x,P.y-1.80,P.z))'}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.68'});` : ''} }`)
       // light glances off strands in bands across them, and gets through curls rather than stopping at their edge
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
@@ -165,8 +170,8 @@ ${photo ? PHOTO(type, under) : LONG_HAIR(type, under)}`)
         float nl=dot(n,l.direction),wrap=saturate((nl+.35)/1.35); vec3 h=normalize(l.direction+v);
         ${combed ? `float tl=dot(hairT,l.direction),lit=smoothstep(-.25,.35,nl); vec3 t1=normalize(hairT+n*.10),t2=normalize(hairT-n*.16); float a=dot(t1,h),b=dot(t2,h);
         r.directDiffuse+=l.color*mix(wrap*wrap,sqrt(max(0.,1.-tl*tl))*wrap,.6)*BRDF_Lambert(m.diffuseContribution);
-        r.directSpecular+=l.color*lit*${type === 'crop' ? '(pow(max(0.,1.-b*b),16.)*(m.diffuseContribution*.16+.0045))' : '(pow(max(0.,1.-a*a),70.)*.016+pow(max(0.,1.-b*b),14.)*(m.diffuseContribution*.16+.003))'}*(.19+1.62*strand);`
-        : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10)+pow(d,38.)*.016*strand*strand);`} }
+        r.directSpecular+=l.color*lit*${type === 'crop' ? '(pow(max(0.,1.-b*b),16.)*(m.diffuseContribution*.16+.0045))' : '(pow(max(0.,1.-a*a),70.)*.016+pow(max(0.,1.-b*b),14.)*(m.diffuseContribution*.16+.003))'}*(.13+2.25*strand*strand);`
+        : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10)+pow(d,46.)*.036*strand*strand);`} }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Hair`)
       .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${photo ? '.30' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');

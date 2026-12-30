@@ -23,6 +23,34 @@ const often = (choose, c) => { const n = {}; for (let i = 0; i < 1000; i++) { co
 describe('the tables', () => {
   test('times run forward, and one hand never leaves the other without a place', () => { for (const [k, D] of Object.entries({ ...CONTESTS, ...BOARDS })) { for (const f of ['arm', 'far', 'off', 'legs', 'twist', 'lean', 'bend']) if (D[f]) D[f].forEach((r, i) => assert.ok(!i || r[0] > D[f][i - 1][0], `${k}: ${f}`)); assert.ok(D.two || D.off, k); } for (const [k, D] of Object.entries({ ...HANDS_UP, ...REACHES })) assert.ok(D.two || D.off, k); });
 });
+describe('defensive footwork', () => {
+  for (const id of ['guard-left', 'guard-right']) test(id + ' keeps a low, open stance throughout the slide', () => {
+    everybody(id, (t, p, tag) => {
+      if (t.t < 0) return;
+      const d = sub(at(p, 'L Foot'), at(p, 'R Foot'));
+      const width = (Math.cos(p.yaw) * d[0] - Math.sin(p.yaw) * d[2]) / p.s;
+      assert.ok(width > .15, tag + ': feet together or crossed');
+      assert.ok(Math.min(p.rig.sole('L'), p.rig.sole('R')) < .04 * p.s, tag + ': both feet up');
+      assert.ok(at(p, 'Pelvis')[1] < .95 * p.s, tag + ': standing too tall');
+    });
+  });
+  for (const id of ['contest-straight', 'rebound-two']) test(id + ' lands under the hips and bends both knees', () => {
+    let frames = 0;
+    everybody(id, (t, p, tag) => {
+      const a = p.board?.a || p.act;
+      if (!a || a.name !== 'block' || a.t < .89 || a.t > .94) return;
+      const hips = at(p, 'Pelvis');
+      for (const [i, q] of ['L', 'R'].entries()) {
+        const d = sub(at(p, q + ' Foot'), hips);
+        assert.ok(Math.abs(Math.sin(p.yaw) * d[0] + Math.cos(p.yaw) * d[2]) < .12 * p.s, tag + ': ankle behind hips');
+        assert.ok(knee(p, i) > 55, tag + ': stiff knee');
+      }
+      frames++;
+    });
+    assert.ok(frames >= 4);
+  });
+});
+
 describe('contests', () => {
   for (const k of Object.keys(CONTESTS)) test(`${k}: sound, and up over his head`, () => { sound('contest-' + k); let top = 0; everybody('contest-' + k, (t, p) => { top = Math.max(top, at(p, 'L Hand')[1] - at(p, 'Head')[1], at(p, 'R Hand')[1] - at(p, 'Head')[1]); }); assert.ok(top > .25, `${top.toFixed(2)} m over his head`); });
   for (const k of [...Object.keys(CONTESTS), 'swat']) test(`${k}: no hand turns over on the way down, and the free arm is not tucked up`, () => {

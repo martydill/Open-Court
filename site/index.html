@@ -1,60 +1,201 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Open Court: 3D basketball in your browser</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#04161a">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#09090b">
 <meta name="description" content="A free five-on-five basketball game in 3D that runs in your browser. Play a game, run a club for decades, or live one player's career.">
 <meta property="og:type" content="website"><meta property="og:title" content="Open Court"><meta property="og:description" content="A five-on-five basketball game in 3D that runs in your browser."><meta name="twitter:card" content="summary_large_image">{{preview}}
 <link rel="icon" href="img/ball.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Saira+Semi+Condensed:wght@500;600&display=swap">
+<link rel="preload" href="fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="site.css"></head>
-<body>
-<a class="skip" href="#main">Skip to the content</a>
-<header class="hero">
-  <picture><source media="(max-width:900px)" srcset="img/hero-tall.webp"><img src="img/hero.webp" width="1600" height="900" alt="Kelan Imani of the Brooklyn Tide dribbling in front of his man at the three-point line" fetchpriority="high"></picture>
-  <video muted loop playsinline preload="none" aria-hidden="true"><source media="(max-width:900px)" src="img/hero-tall.mp4" type="video/mp4"><source src="img/hero.mp4" type="video/mp4"></video>
-  <nav aria-label="Site"><a class="name" href="./">Open Court</a><a href="https://github.com/martydill/Open-Court">GitHub</a><a class="btn small" href="play/">Play</a></nav>
-  <div class="intro">
-    <h1>Open Court</h1>
-    <p>Five-on-five basketball in 3D. It runs in your browser, with nothing to install and no account to make.</p>
-    <a class="btn" href="play/">Play now</a>
+<body id="overview">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4q0-2 2-1l14 8q2 1 0 2L7 21q-2 1-2-1z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a class="name" href="./"><img src="img/ball.svg" alt="">Open Court</a>
+  <nav aria-label="Site" id="links">
+    <a href="#overview" aria-current="location">Overview</a>
+    <a href="#screenshots">Screenshots</a>
+    <a href="#teams">Teams</a>
+    <a href="#courts">Courts</a>
+  </nav>
+  <div class="actions">
+    <a class="github" aria-label="Open Court on GitHub" href="https://github.com/martydill/Open-Court">
+      <svg viewBox="0 0 16 16" fill="currentColor" stroke="none"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.48-2.7-.95-2.7-.95-.36-.93-.89-1.18-.89-1.18-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.88.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.64 7.64 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.55.74.55 1.5v2.2c0 .22.14.47.55.39A8 8 0 0 0 8 0Z"/></svg>
+    </a>
+    <a class="btn small" href="play/">Play now <svg><use href="#arrow"/></svg></a>
+    <button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
   </div>
-  <button class="pause" type="button" aria-label="Pause the clips" hidden></button>
 </header>
-
 <main id="main">
-<section class="teal">
-  <div class="head"><h2>Go up and get it</h2>
-  <p>Drive, pull up, or throw one down over two defenders.</p></div>
-  <div class="shots">
-    <img src="img/dunk.webp" width="1600" height="811" loading="lazy" alt="An alley-oop thrown down over two defenders, seen from above the rim">
-    <img src="img/putback.webp" width="1400" height="709" loading="lazy" alt="A two-handed putback dunk, seen from behind">
-    <img src="img/rise.webp" width="1400" height="709" loading="lazy" alt="A two-handed dunk away from three defenders, seen from the floor">
-    <img src="img/jumper.webp" width="1400" height="709" loading="lazy" alt="A jump shot from the left wing over two defenders, beside the bench">
+<section class="hero">
+  <img src="img/dunk.jpg" alt="Winston Donnelly rises above two defenders for an alley-oop" fetchpriority="high">
+  <video muted loop playsinline preload="none" aria-hidden="true">
+    <source media="(max-width:680px)" src="img/hero-tall.mp4" type="video/mp4">
+    <source src="img/hero.mp4" type="video/mp4">
+  </video>
+  <button id="motion" hidden aria-label="Play background video">
+    <svg viewBox="0 0 24 24"><use href="#play"/><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+  </button>
+  <div class="intro">
+    <h1>Open <span>Court</span></h1>
+    <p>Free five-on-five basketball in your browser.<br>No downloads. No sign-up. Just hoops.</p>
+    <div class="actions">
+      <a class="btn" href="play/"><svg><use href="#play"/></svg>Play now</a>
+      <button class="btn secondary" id="watch"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><use href="#play" x="6" y="6" width="12" height="12"/></svg>Watch gameplay</button>
+    </div>
   </div>
 </section>
-
-<section class="night">
-  <div class="head"><h2>Run a team, or play for one</h2>
-  <p>Draft, trade and sign your way through the seasons in league mode, or take one player from draft night to retirement.</p></div>
+<section id="screenshots">
+  <div class="row">
+    <h2>Screenshots</h2>
+    <div class="actions">
+      <button class="prev" aria-label="Previous screenshots"><svg><use href="#arrow"/></svg></button>
+      <button class="next" aria-label="Next screenshots"><svg><use href="#arrow"/></svg></button>
+    </div>
+  </div>
+  <div class="rail">
+    <img src="img/alley.webp" alt="Number 22 rises above the defense">
+    <img src="img/camera-cinema.jpg" alt="A contested jump shot from the sideline camera">
+    <img src="img/rooftop.webp" alt="A floodlit rooftop court at dusk">
+    <img src="img/finish.webp" loading="lazy" alt="A one-handed finish under the arena lights">
+    <img src="img/arena.jpg" loading="lazy" alt="A packed house at Union Terminal">
+    <img src="img/camera-side.jpg" loading="lazy" alt="A half-court set from the broadcast camera">
+    <img src="img/tomahawk.jpg" loading="lazy" alt="A tomahawk dunk seen from under the net">
+    <img src="img/league-home.jpg" loading="lazy" alt="The Meteors' front office in league mode">
+    <img src="img/introductions.jpg" loading="lazy" alt="Dale Orozco leads the Ironclads onto the court">
+  </div>
+</section>
+<section id="teams">
+  <h2>30 teams</h2>
+  <p>Run a club through decades of drafts, trades and signings, or follow one player from draft night to retirement.</p>
   <ul class="clubs">{{clubs}}</ul>
 </section>
-
-<section class="sun">
-  <div class="head"><h2>Or just shoot around</h2></div>
+<section id="courts">
+  <h2>Practice courts</h2>
+  <p>Work on your shot at the beach, in the park or up on the roof.</p>
   <div class="courts">
-    <img src="img/beach.webp" width="1600" height="900" loading="lazy" alt="A painted court on the beach, with palm trees and surfboards">
-    <img src="img/rooftop.webp" width="1000" height="563" loading="lazy" alt="A floodlit court on a roof at night">
-    <img src="img/park.webp" width="1000" height="563" loading="lazy" alt="An asphalt court in a city park">
+    <img src="img/beach.webp" loading="lazy" alt="A painted beach court framed by palm trees">
+    <img src="img/park.webp" loading="lazy" alt="A green court in a city park">
+    <img src="img/rooftop.webp" loading="lazy" alt="A floodlit rooftop court at dusk">
   </div>
+  <a class="btn" href="play/"><svg><use href="#play"/></svg>Play now</a>
 </section>
-
-<section class="last"><h2>Your ball</h2><a class="btn" href="play/">Play now</a></section>
 </main>
-<footer><span class="name">Open Court</span><a href="https://github.com/martydill/Open-Court/releases/latest">Download</a><a href="https://github.com/martydill/Open-Court">GitHub</a><a href="play/credits.txt">Credits</a><a href="play/LICENSE">License</a></footer>
+<footer><a class="name" href="#overview"><img src="img/ball.svg" alt="">Open Court</a><a href="https://github.com/martydill/Open-Court/releases/latest">Download</a><a href="https://github.com/martydill/Open-Court">GitHub</a><a href="play/credits.txt">Credits</a><a href="play/LICENSE">License</a></footer>
+<dialog aria-label="Open Court media">
+  <button class="close" aria-label="Close"><svg><use href="#close"/></svg></button>
+  <video controls muted loop playsinline preload="none"><source media="(max-aspect-ratio:1/1)" src="img/hero-tall.mp4" type="video/mp4"><source src="img/hero.mp4" type="video/mp4"></video>
+  <figure>
+    <img alt="">
+    <div class="row">
+      <button class="prev" aria-label="Previous image"><svg><use href="#arrow"/></svg></button>
+      <figcaption aria-live="polite"></figcaption>
+      <button class="next" aria-label="Next image"><svg><use href="#arrow"/></svg></button>
+    </div>
+  </figure>
+</dialog>
 <script>
-// The clips at the top: a three, an alley-oop and a dunk, drawn frame by frame with ?test and the Ultra picture. hero.webp and hero-tall.webp are their first frames, so make those again with the clips.
-// The picture stays for anybody who asked for less movement or less data, until he presses play.
-{ const v = document.querySelector('.hero video'), b = document.querySelector('.pause'), show = () => { b.classList.toggle('off', v.paused); b.setAttribute('aria-label', v.paused ? 'Play the clips' : 'Pause the clips'); };
-  v.muted = true; v.onplay = v.onpause = show; v.onplaying = () => v.classList.add('on'); b.onclick = () => { if (v.paused) v.play().catch(show); else v.pause(); }; b.hidden = false; show();
-  if (!matchMedia('(prefers-reduced-motion:reduce)').matches && !navigator.connection?.saveData) v.play().catch(show); }
+const find = selector => document.querySelector(selector);
+const menu = find('#menu');
+function toggleMenu(open) { menu.setAttribute('aria-expanded', open); }
+menu.onclick = () => toggleMenu(menu.getAttribute('aria-expanded') !== 'true');
+document.addEventListener('click', e => { if (!menu.contains(e.target)) toggleMenu(false); });
+const links = [...document.querySelectorAll('nav a')];
+function highlight() {
+  const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+  const active = atEnd ? links.at(-1) : links.filter(a => find(a.hash).getBoundingClientRect().top <= innerHeight * .35).pop();
+  for (const a of links) {
+    if (a === active) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll', highlight, {passive:true});
+highlight();
+
+const rail = find('.rail'), modal = find('dialog'), video = find('dialog video'), figure = find('figure');
+const background = find('.hero video'), motion = find('#motion');
+const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+let animate = !reduced.matches && !navigator.connection?.saveData;
+function updateBackground() {
+  if (animate && !modal.open) {
+    background.play().catch(() => { if (!modal.open) animate = false; });
+  } else background.pause();
+}
+background.onplaying = () => {
+  background.classList.add('ready');
+  motion.setAttribute('aria-label', 'Pause background video');
+};
+background.onpause = () => motion.setAttribute('aria-label', 'Play background video');
+background.onerror = () => {
+  background.classList.remove('ready');
+  motion.hidden = true;
+};
+motion.onclick = () => {
+  animate = background.paused;
+  updateBackground();
+};
+reduced.onchange = () => {
+  animate = !reduced.matches && !navigator.connection?.saveData;
+  updateBackground();
+};
+motion.hidden = false;
+updateBackground();
+
+function moveRail(direction) {
+  const end = rail.scrollWidth - rail.clientWidth;
+  const step = rail.children[1].offsetLeft - rail.children[0].offsetLeft;
+  if (direction > 0 && rail.scrollLeft >= end - 1) rail.scrollLeft = 0;
+  else if (direction < 0 && rail.scrollLeft <= 1) rail.scrollLeft = end;
+  else rail.scrollLeft += direction * step;
+}
+find('.prev').onclick = () => moveRail(-1);
+find('.next').onclick = () => moveRail(1);
+
+let images, current;
+function show(index) {
+  current = (index + images.length) % images.length;
+  const shot = images[current];
+  find('figure img').src = shot.src;
+  find('figure img').alt = shot.alt;
+  find('figcaption').textContent = shot.alt;
+}
+for (const container of [rail, find('.courts')]) {
+  const group = [...container.children];
+  group.forEach((img, index) => {
+    const button = document.createElement('button');
+    img.replaceWith(button);
+    button.append(img);
+    button.onclick = () => {
+      images = group;
+      show(index);
+      video.hidden = true;
+      figure.hidden = false;
+      background.pause();
+      modal.showModal();
+    };
+  });
+}
+find('figure .prev').onclick = () => show(current - 1);
+find('figure .next').onclick = () => show(current + 1);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') toggleMenu(false);
+  if (!modal.open || figure.hidden) return;
+  if (e.key === 'ArrowLeft') show(current - 1);
+  if (e.key === 'ArrowRight') show(current + 1);
+});
+find('#watch').onclick = () => {
+  figure.hidden = true;
+  video.hidden = false;
+  background.pause();
+  modal.showModal();
+  video.currentTime = 0;
+  video.play().catch(() => {});
+};
+find('.close').onclick = () => modal.close();
+modal.onclick = e => { if (e.target === modal) modal.close(); };
+modal.onclose = () => { video.pause(); updateBackground(); };
 </script>
 </body></html>

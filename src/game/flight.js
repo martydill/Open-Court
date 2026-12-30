@@ -8,10 +8,11 @@ import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
 const CHECK = .55; // what is left of the speed of a shot that was slapped away once it has hit the floor, or half of them would end up out of bounds
 const NEAR = 1.4; // how far from the hands that wait for it a pass begins to be drawn toward them, in metres
+const SNATCH = .25; // metres: if the place for it in his hands moves farther than that in one step, such as when he passes a rebound that is still over his head, it is brought there the same way
 const GATHER = .1; // seconds to bring the ball into both hands, done before a pass leaves them
 export class Flight {
-  // both: who has the ball in both hands, and taken: for how many seconds
-  constructor(G) { this.G = G; this.both = null; this.taken = 0; this.off = [0, 0]; }
+  // both: who has the ball in both hands, taken: for how many seconds, and hold: where in them, from where he is
+  constructor(G) { this.G = G; this.both = null; this.taken = 0; this.hold = null; this.off = [0, 0]; }
   // A ball in his hands goes round him and not through him, but that is only how it is drawn. b.drawn is where, if not at x, y and z. The game goes on from where it really is, so how a man is
   // built or bends changes nothing in it. as(p, f): calls f, which puts his hands on the ball, with the ball where it is drawn
   // lead: metres to his left, up and in front of him between where the game has the ball and where his arms, the way he stands just now, take it
@@ -24,6 +25,13 @@ export class Flight {
     const { G } = this, b = G.ball, off = this.off, k = Math.exp(-dt * 8), w = off[1] < 0 === off[0] < 0 ? dt * 6 : -dt * 6 /* and a little way round him, or it would stay stuck behind his back */, q = [b.x + off[0] * k + off[1] * w, 0, b.z + off[1] * k - off[0] * w]; let near = false; // it goes on from where it is seen, or it would come out of him on another side each time
     if (!b.own && b.st !== 'pass' && hyp(b.vx, b.vz) < 3.5) for (const t of AHEAD) for (const p of G.p) { if (p.off || hyp(p.x - b.x, p.z - b.z) > .8) continue; q[1] = Math.max(CT.B, b.y + b.vy * t); const to = clearBall(p.rig, p, q, CT.B, true); if (to) { q[0] = to[0]; q[2] = to[2]; near = true; } } // where it is and where it will be, so that it is out of his way by the time it gets there
     const e = near ? 1 - Math.exp(-dt * 30) : 1; off[0] += (q[0] - b.x - off[0]) * e; off[1] += (q[2] - b.z - off[1]) * e; if (hyp(...off) < .003) { off[0] = off[1] = 0; return; } if (b.own && b.drawn) return; b.drawn = [b.x + off[0], b.y, b.z + off[1]];
+    // A tie has no single owner. If the ball clears a diving player's
+    // head, both sets of hands must follow the same visible displacement.
+    const tie = G.scramble.tie;
+    if (tie) {
+      const reach = sm(.18, .43, tie.t); // let the arms clear the knees on the way down
+      for (const p of tie.men) p.rig.along([off[0] * reach, 0, off[1] * reach]);
+    }
   }
   integrate(s, dt, ghost) { // gravity, rim, glass, floor
     const G = this.G, n = 4, h = dt / n, B = CT.B; for (let i = 0; i < n; i++) { s.vy -= GRAVITY * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; const sg = s.z > 0 ? 1 : -1, hz = sg * CT.HZ, dx = s.x, dz = s.z - hz, r = hyp(dx, dz);
@@ -43,7 +51,7 @@ export class Flight {
   }
   // Off the floor or out of the air it comes to his hands in a moment, instead of being there at once. From farther away he has been put somewhere else, and has it already
   gather(b, p, dt) {
-    if (this.both !== p) { this.both = p; this.taken = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2 ? 0 : GATHER; } const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k <= 0) return;
+    const at = [b.x - p.x, b.y, b.z - p.z], near = hyp(b.x - b.px, b.y - b.py, b.z - b.pz) < 2; if (this.both !== p) { this.both = p; this.taken = near ? 0 : GATHER; } else if (near && hyp(...at.map((x, m) => x - this.hold[m])) > SNATCH) this.taken = 0; this.hold = at; const k = .8 * (1 - sm(0, GATHER, this.taken)); this.taken += dt; if (k <= 0) return;
     const seen = b.drawn || [b.px, b.py, b.pz], to = b.lead && [b.x + b.lead[0], b.y + b.lead[1], b.z + b.lead[2]]; b.x = mix(b.x, b.px + p.vx * dt, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz + p.vz * dt, k); if (to) b.lead = [mix(to[0], seen[0] + p.vx * dt, k) - b.x, mix(to[1], seen[1], k) - b.y, mix(to[2], seen[2] + p.vz * dt, k) - b.z]; // where it is drawn comes from where it was drawn
   }
   // he lies on the floor with it, in front of him

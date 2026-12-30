@@ -30,17 +30,28 @@ export class Viewer {
   async choose(item) { this.item = item; this.mark(); await this.shoot(); }
   // everything that takes time comes first, and what is showing stays until the new one is ready. Whoever asks last wins
   async shoot() {
-    const job = ++this.job, { app, man, item, mirror } = this, team = TEAMS[this.team], { squad } = app; try { await Promise.all([squad.faces.load(man.look.head), loadFont(team)]); } catch (e) { console.error(e); if (job === this.job) $('avN').textContent = 'His face did not load. Check your connection and try again.'; return; }
-    if (job !== this.job || app.mode !== 'viewer') return; const q = squad.players[0]; q.dress(man, team, 'home'); squad.faces.trim(new Set([...app.match.heads(5), man.look.head])); this.film(new Take(app.lib, man, item, mirror), q); this.at = 0; this.hold = 0; this.playing = true; $('avR').max = this.last; $('avN').textContent = item.name; app.picture.steady.cut(); this.tell();
+    const job = ++this.job, { app, man, item, mirror } = this, team = TEAMS[this.team], { squad } = app;
+    const opponent = item.paired && TEAMS[1].roster.find(q => q.key !== man.key);
+    try { await Promise.all([squad.faces.load(man.look.head), loadFont(team), ...(opponent ? [squad.faces.load(opponent.look.head), loadFont(TEAMS[1])] : [])]); } catch (e) { console.error(e); if (job === this.job) $('avN').textContent = 'His face did not load. Check your connection and try again.'; return; }
+    if (job !== this.job || app.mode !== 'viewer') return; const q = squad.players[0]; q.dress(man, team, 'home'); if (opponent) squad.players[5].dress(opponent, TEAMS[1], 'away'); squad.faces.trim(new Set([...app.match.heads(5), man.look.head, ...(opponent ? [opponent.look.head] : [])])); this.film(new Take(app.lib, man, item, mirror), q); this.at = 0; this.hold = 0; this.playing = true; $('avR').max = this.last; $('avN').textContent = item.name; app.picture.steady.cut(); this.tell();
   }
   // play it through and keep every frame
   film(take, q) {
     const { app } = this, { ball, squad } = app, { G, p } = take; q.cl.on = false; ball.spin = null; p.face = new Face(p, q.mood); const spots = [];
+    const partner = take.partner, other = squad.players[5];
+    if (partner) { other.cl.on = false; partner.face = new Face(partner, other.mood); }
+    const capture = (man, model) => {
+      man.face.update(G, STEP); man.rig.write(model.bm); model.bm.set(man.face.w, model.x0);
+      effort(man.rig, model.brawn, model.bm, model.x0); model.cloth.step(model.cl, model.bm, STEP, model.x0 + 16);
+      return { bm: model.bm.slice(), P: man.rig.P.slice() };
+    };
     this.reel = record(take, t => {
-      p.face.update(G, STEP); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); effort(p.rig, q.brawn, q.bm, q.x0); q.cloth.step(q.cl, q.bm, STEP, q.x0 + 16); ball.follow(G.ball); const { position: b, quaternion: u } = ball, hips = p.rig.bone('Pelvis', [0, 0, 0]);
-      return { bm: q.bm.slice(), P: p.rig.P.slice(), ball: [b.x, b.y, b.z], turn: u.toArray(), seen: t.seen, tilt: G.hoops.rim.map(r => r.a), ago: G.hoops.through.map(s => G.t - s), note: t.note, hips };
+      const main = capture(p, q), second = partner && capture(partner, other);
+      ball.follow(G.ball); const { position: b, quaternion: u } = ball, hips = p.rig.bone('Pelvis', [0, 0, 0]);
+      if (partner) for (const i of [0, 2]) hips[i] = (hips[i] + second.P[i]) / 2;
+      return { ...main, second, ball: [b.x, b.y, b.z], turn: u.toArray(), seen: t.seen, tilt: G.hoops.rim.map(r => r.a), ago: G.hoops.through.map(s => G.t - s), note: t.note, hips };
     });
-    const stand = p.rig.lift(p.rig.L.stand) * p.s; for (const f of this.reel) spots.push([f.hips[0], AIM * p.s + Math.max(0, f.hips[1] - stand) * RISE, f.hips[2]]); this.path = smooth(spots, EASE); G.p.forEach(o => { o.off = o !== p; }); squad.seen.G = null; app.G = G; this.take = take;
+    const stand = p.rig.lift(p.rig.L.stand) * p.s; for (const f of this.reel) spots.push([f.hips[0], AIM * p.s + Math.max(0, f.hips[1] - stand) * RISE, f.hips[2]]); this.path = smooth(spots, EASE); G.p.forEach(o => { o.off = o !== p && o !== partner; }); squad.seen.G = null; app.G = G; this.take = take;
   }
   // --------------------------------------------------------------- playing
   step(dt) { this.pad(dt); if (!this.reel) return; if (this.playing) this.run(dt); this.pose(); const { app } = this, { director: { cam }, stage } = app, a = this.spot(); this.orbit.aim(cam, a, stage.camera.aspect, this.free); app.draw(dt); this.tell(); }
@@ -55,7 +66,11 @@ export class Viewer {
   // him, the ball and the baskets as they were, between the two nearest frames
   pose() {
     const { app, at, reel, last, take } = this, i = Math.floor(at), w = at - i, a = reel[i], b = reel[Math.min(last, i + 1)], q = app.squad.players[0], { ball, stage: { baskets } } = app, { P } = take.p.rig, S = this.turns || (this.turns = [new THREE.Quaternion(), new THREE.Quaternion()]);
-    for (let k = 0; k < q.bm.length; k++) q.bm[k] = a.bm[k] + (b.bm[k] - a.bm[k]) * w; q.sk.boneTexture.needsUpdate = true; for (let k = 0; k < P.length; k++) P[k] = mix(a.P[k], b.P[k], w);
+    const show = (a, b, q, P) => {
+      for (let k = 0; k < q.bm.length; k++) q.bm[k] = a.bm[k] + (b.bm[k] - a.bm[k]) * w; q.sk.boneTexture.needsUpdate = true; for (let k = 0; k < P.length; k++) P[k] = mix(a.P[k], b.P[k], w);
+    };
+    show(a, b, q, P);
+    if (take.partner) show(a.second, b.second, app.squad.players[5], take.partner.rig.P);
     ball.mesh.visible = a.seen; if (a.seen) { const c = b.seen ? b : a; ball.position.set(...a.ball.map((v, k) => mix(v, c.ball[k], w))); ball.quaternion.copy(S[0].fromArray(a.turn)).slerp(S[1].fromArray(c.turn), w); } else ball.position.set(0, -9, 99); // out of the way, with its shadow
     for (const k of [0, 1]) { baskets.tilt[k] = mix(a.tilt[k], b.tilt[k], w); baskets.swing(k, a.ago[k] + w * STEP); }
   }
