@@ -53,7 +53,7 @@ export class Match {
     const { app } = this; this.busy = true; try { if (!app.stage.has(place)) await this.say(tr('Opening the {place}', { place: small(tr(placeOf(place).name)) })); await app.stage.fetch(place); const fresh = !app.stage.has(place); app.place(place); if (fresh) await app.compile(); return true; } catch (e) { console.error(e); app.place(null); announce($('wT').textContent = tr('That court did not open. Try another one.')); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
   }
   begin(o) {
-    const { app } = this; document.body.classList.toggle('locked', !!o.lock); app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
+    const { app } = this; document.body.classList.toggle('locked', !!o.lock); app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); this.guide.brief(!!o.solo); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
   }
   loadFaces() { for (const k of this.heads(10)) this.app.squad.faces.load(k); }
   // --------------------------------------------------------------- practice

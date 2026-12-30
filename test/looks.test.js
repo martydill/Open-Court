@@ -15,6 +15,15 @@ const at = (p, n) => p.rig.bone(n, [0, 0, 0]), side = (p, v) => Math.cos(p.yaw) 
 const elbow = (p, q) => { const [U, F, H] = ['UpperArm', 'Forearm', 'Hand'].map(n => at(p, `${q} ${n}`)); return angle(sub(F, U), sub(H, F)); }, seen = b => b.drawn || [b.x, b.y, b.z], sideOf = i => i ? 'R' : 'L';
 
 describe('hands', () => {
+  test('hold-hip: the elbow stays beside him and the wrist cups the ball from the front', () => {
+    play('hold-hip', (p, t) => {
+      if (t.t < 0) return;
+      const q = sideOf(p.A.grip === 'hip' ? 1 : 0);
+      assert.ok(fore(p, at(p, q + ' Forearm')) > fore(p, at(p, q + ' UpperArm')) - .16 * p.s);
+      assert.ok(fore(p, at(p, q + ' Hand')) > fore(p, seen(t.G.ball)));
+      assert.ok(elbow(p, q) < 80);
+    });
+  });
   // joints and tips of the fingers, from the matrices the mesh is drawn with
   const bm = new Float32Array(L.bones.length * 16), fingers = p => { p.rig.write(bm); return L.bones.flatMap((b, i) => /Finger/.test(b.n) ? [[0, 1, 2].map(k => bm[i * 16 + k] * b.H[0] + bm[i * 16 + 4 + k] * b.H[1] + bm[i * 16 + 8 + k] * b.H[2] + bm[i * 16 + 12 + k])] : []); };
   // the hand comes round from somewhere else in the first moments, and may brush it then
@@ -44,7 +53,25 @@ describe('shots', () => {
   test('up and under: down under the arm he drew, and then up on the other side of it', () => play('under', (p, t) => { const a = p.act; if (!a || a.kind !== 'under') return; const y = at(p, 'Head')[1]; t.low = Math.min(t.low ?? 9, y); if (a.done && !t.told) { t.told = true; assert.ok(t.low < 1.62 * p.s, `head at ${t.low.toFixed(2)} m`); assert.ok(y > t.low + .7); } }));
   for (const id of ['layup', 'roll', 'stretch', 'reverse', 'clutch', 'power', 'euro', 'under']) test(`${id}: at the end of a long arm`, () => play(id, (p, t, m) => { const a = p.act; if (!a || a.name !== 'layup' || a.done || a.t < a.rel - .06) return; t.least = Math.min(t.least ?? 180, elbow(p, sideOf(a.hand))); if (a.t > a.rel - .02) assert.ok(t.least < 45, `elbow bent ${t.least.toFixed(0)} degrees${m ? ', mirrored' : ''}`); }));
   // some are cocked behind the head on purpose
-  for (const k of Object.keys(DUNKS)) if (LIST.some(i => i.id === `dunk-${k}`)) test(`${k}: he brings it down with a long arm`, () => { let least = 180; play(`dunk-${k}`, p => { const a = p.act; if (a && a.dunk && !a.done && a.t > a.rel - .14) least = Math.min(least, elbow(p, sideOf(a.hand))); }); assert.ok(least < 40, `never straighter than ${least.toFixed(0)} degrees`); });
+  for (const k of Object.keys(DUNKS)) if (LIST.some(i => i.id === `dunk-${k}`)) test(`${k}: he brings it down with a long arm`, () => {
+    let least = 180;
+    for (const mirror of [false, true]) {
+      let frames = 0;
+      play(`dunk-${k}`, p => {
+        const a = p.act; if (!a?.dunk) return;
+        if (!a.done && a.t > a.rel - .14) least = Math.min(least, elbow(p, sideOf(a.hand)));
+        if (!a.done || frames >= 2) return;
+        // The ball crosses the ring between release and the next frame. Check both arms on a two-handed finish.
+        for (const q of a.two ? ['L', 'R'] : [sideOf(a.hand)]) {
+          const bend = elbow(p, q);
+          assert.ok(bend < 60, `${q} elbow bent ${bend.toFixed(0)} degrees at the rim, frame ${frames}`);
+        }
+        frames++;
+      }, [mirror]);
+      assert.equal(frames, 2);
+    }
+    assert.ok(least < 40, `never straighter than ${least.toFixed(0)} degrees`);
+  });
 });
 
 describe('on the floor', () => {

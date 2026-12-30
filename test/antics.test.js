@@ -30,6 +30,70 @@ describe('who likes what', () => {
   test('nothing that takes both arms for a man who has to run', () => { for (const kind of KINDS) for (let u = 0; u < 1; u += .01) assert.ok(CELEBRATIONS[choose(kind, {}, null, () => u, 0)].run, kind); });
 });
 
+describe('rim hangs', () => {
+  test('every hang can be picked in a game, and only one-handed dunks leave a hand free', () => {
+    const { G, p } = scene(), A = G.antics;
+    for (const two of [false, true]) {
+      const seen = new Set();
+      for (let i = 0; i < 500; i++) {
+        let rolls = 0; A.r = () => rolls++ ? i / 500 : 0;
+        const a = { two, hang: 1 }, q = A.hanging(p, a);
+        assert.equal(A.hanging(p, a), q); assert.equal(rolls, 2);
+        seen.add(q.k);
+      }
+      assert.deepEqual(seen, new Set(Object.keys(ON_RIM).filter(k => !two || ON_RIM[k].two)));
+    }
+    A.r = () => 0;
+    assert.equal(A.hanging(p, { back: true, hang: 1 }), null);
+    assert.equal(A.hanging(p, { hang: .2 }), null);
+    assert.ok(A.hanging(p, { user: true, hang: 0 }));
+  });
+  test('the free hand stays down through the swing, on either side', () => {
+    for (const k of ['solo', 'flare']) for (const mirror of [false, true]) {
+      const T = new Take(lib(), MEN.guard, get('rim-' + k), mirror);
+      let n = 0, wide = 0;
+      while (!T.ended) {
+        T.step(); const { p } = T, a = p.act; if (!a?.hg || a.dropped) continue;
+        const free = at(p, hand(1 - a.hand)), held = at(p, hand(a.hand));
+        assert.ok(held[1] - free[1] > .4, k);
+        wide = Math.max(wide, (free[0] - p.x) * (a.hand ? 1 : -1)); n++;
+      }
+      assert.ok(n > 60 && wide > .5, k);
+    }
+  });
+  test('he twists both ways under fixed hands and can release at the peak', () => {
+    for (const [k, sign] of [['left', 1], ['right', -1]]) {
+      const T = new Take(lib(), MEN.guard, get('rim-' + k)), { p, G } = T;
+      let grip, peak = 0, landed = false;
+      while (!T.ended) {
+        T.step(); const a = p.act; if (!a?.hg) continue;
+        if (a.dropped) { if (a.ld) landed = true; continue; }
+        if (a.hg < .2) continue;
+        grip ||= [at(p, hand(0)), at(p, hand(1))];
+        grip.forEach((v, i) => assert.ok(far(at(p, hand(i)), v) < .05, k));
+        const j = p.rig.L.C.Pelvis * 9;
+        peak = Math.max(peak, sign * Math.atan2(p.rig.G[j + 2], p.rig.G[j + 8]));
+        if (a.hg >= .43) G.controls.held = false;
+        assert.ok(a.hg < .5);
+      }
+      assert.ok(peak > .5 && landed, k);
+    }
+  });
+  test('the high hold keeps his hips and heels up above a low hang', () => {
+    const pose = k => {
+      const T = new Take(lib(), MEN.guard, get('rim-' + k)), heights = [];
+      while (!T.ended) {
+        T.step(); const { p } = T, a = p.act;
+        if (a?.hg > .5 && a.hg < 1.1) heights.push(['Pelvis', 'L Foot', 'R Foot'].map(n => at(p, n)[1]));
+      }
+      return heights;
+    };
+    const low = pose('low'), high = pose('high');
+    assert.ok(low.length > 30 && low.length === high.length);
+    high.forEach((v, i) => v.forEach((y, j) => assert.ok(y - low[i][j] > (j ? .45 : .2))));
+  });
+});
+
 describe('when', () => {
   const shot = more => ({ pts: 2, ...more }), begins = (s, more) => { const { G, p } = scene(more); G.antics.r = () => .2; G.antics.scored(p, s); return p.due?.kind ?? null; };
   test('after a dunk or a three, but not after any two or a free throw', () => { assert.equal(begins(shot({ dunk: true })), 'dunk'); G3(); assert.equal(begins(shot()), null); assert.equal(begins(shot({ pts: 1, ft: true })), null); function G3() { const { G, p } = scene(); G.antics.r = () => .1; G.antics.scored(p, shot({ pts: 3 })); assert.equal(p.due.kind, 'three'); } });
@@ -62,5 +126,5 @@ describe('in motion', () => {
 
 describe('in a game', () => {
   const play = (seed, mute) => { const G = game({ seed, len: 300 }), A = G.antics; if (mute) { A.start = () => { }; A.hanging = () => null; } const seen = new Set(), out = []; let done = 0, most = 0; const strike = A.strike; A.strike = (...a) => { strike.apply(A, a); done++; seen.add(a[1]); }; for (let i = 0; i < 80 / DT; i++) { G.step(DT); G.ev.length = 0; most = Math.max(most, G.p.filter(p => p.cel).length); if (i % 30 === 0) out.push(G.score.join('-'), G.ball.st, ...G.p.map(p => `${p.x.toFixed(6)} ${p.z.toFixed(6)}`)); } return { out, done, seen, most }; };
-  test('they do happen, and the same game is played without them', () => { let done = 0; for (const seed of [7, 8]) { const a = play(seed), b = play(seed, true); assert.deepEqual(a.out, b.out, `seed ${seed}`); assert.equal(b.done, 0); assert.ok(a.most <= 3); done += a.done; } assert.ok(done >= 2, `${done}`); });
+  test('they do happen, and the same game is played without them', () => { for (const seed of [7, 9]) { const a = play(seed), b = play(seed, true); assert.deepEqual(a.out, b.out, `seed ${seed}`); assert.equal(b.done, 0); assert.ok(a.most <= 3); assert.ok(a.done > 0, `no celebration in seed ${seed}`); } });
 });

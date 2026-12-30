@@ -3,7 +3,11 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { liftAt } from './jumps.js';
 import { DUNKS, HANGS, curve, chooseDunk } from '../animation/dunks.js';
-const HIGH = .32; // sets how high he jumps, in metres: enough for his wrist to come over the ring from above. Less, and he can only lay it in
+// Extra height over the reach needed for a dunk, in metres. A two-foot jump from rest has less lift.
+function clearance(jump, standing) {
+  const power = clamp(jump / 100, 0, 1);
+  return .11 + .20 * power * power * power - (standing ? .065 : 0);
+}
 // The throw-down that ends every dunk, however he wound up for it: his arm swings over like a hammer, long at the top and shorter as he pulls it down.
 // ARM: how far the ball gets from his shoulders, in metres; LONG: how much of the time his arm stays that long; ABOVE: how high over the ring he lets go
 const ARM = .80, LONG = .50, ABOVE = .11;
@@ -18,20 +22,30 @@ export class Dunking {
     // On a lob or putback the catching hand determines where he can meet the ball.
     const G = this.G, A = G.acting, h = G.hoop(p.team), d = G.dh(p), side = G.shooting.handed(p, .15), left = stand || lob ? side : G.shooting.handed(p, 0); let free = 9; for (const e of G.p) if (e.team !== p.team && !e.off) { const ex = e.x - p.x, ez = e.z - p.z, l = hyp(ex, ez) || 1, ahead = (ex * -p.x + ez * (h - p.z)) / (l * (d || 1)); free = Math.min(free, l + (ahead > .35 ? 0 : ahead > -.2 ? .7 : 1.7) + (e.stun > .15 ? 1.2 : 0), hyp(e.x, e.z - h) + .7); }
     const st = lob || G.o.dunk || chooseDunk(A.r, { free, d, big: p.role > 2, stand, last: this.last, jmp: p.a.jmp, side: Math.abs(Math.atan2(p.x, G.out(p))) }), D = DUNKS[st]; this.last = st; const base = D.base || 'layup', clip = base === 'layup' && left ? 'layup~' : base, ang = Math.atan2(-p.x, h - p.z), t0 = D.t0 ?? (d > 4.2 ? .08 : d > 2.6 ? .28 : .50), rr = G.L.root(clip, D.rel, [0, 0, 0]), arc = D.arc || [.62, 1.40], u = clamp((D.rel - arc[0]) / (arc[1] - arc[0]), 0, 1);
-    const hip = CT.RIM + HIGH - (1.27 + .62 * (p.rig.armL - 1)) * p.s, lift = clamp((hip - p.rig.lift(rr[1]) * p.s) / (4 * u * (1 - u)), .1, .95), off = D.stand || SHORT; let hang = 0; if (!G.mine(p)) hang = A.r() < (free > 2.6 ? .5 : .16) * (D.hang ?? 1) ? .45 + A.r() * .6 : 0;
-    return { name: 'layup', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: (D.two ? side : left) ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .12, lift, reach: p.s * p.rig.armL, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
+    const high = clearance(p.a.jmp, base === 'shot'), hips = extra => CT.RIM + extra - (1.27 + .62 * (p.rig.armL - 1)) * p.s;
+    const liftFor = extra => (hips(extra) - p.rig.lift(rr[1]) * p.s) / (4 * u * (1 - u));
+    // The clip times the catch and swing from a full jump. Keep that clock independent of how high he gets.
+    const descent = { arc, lift: clamp(liftFor(.32), .1, .95), start: hips(.32) };
+    const lift = clamp(liftFor(high), -.35, .95), off = D.stand || SHORT; let hang = 0; if (!G.mine(p)) hang = A.r() < (free > 2.6 ? .5 : .16) * (D.hang ?? 1) ? .45 + A.r() * .6 : 0;
+    return { name: 'layup', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: (D.two ? side : left) ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .12, lift, high, descent, reach: p.s * p.rig.armL, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
   }
   // hanging on the rim after a dunk. True while he is up there, and the clip waits for him.
   hang(p, a, dt) {
     const G = this.G; if (a.D.spin) a.yaw = a.y0 + Math.PI * a.D.spin[2] * a.sdir * sm(a.D.spin[0], a.D.spin[1], a.t); const held = a.user && G.controls.held; let on = false;
     // top: how high his hips are when he hangs with his arms all but straight. He stops there exactly, not at the first frame past it, and once he has fallen by he can't catch the rim. With his back to the glass he swings further from it, so he hangs higher.
-    const hips = t => p.rig.lift(G.L.root(a.clip, t, [0, 0, 0])[1]) * p.s + liftAt(a, t), top = CT.RIM - (a.back ? HANG - .03 : HANG) - (1.2 + .62 * (p.rig.armL - 1)) * p.s; if (a.done && !a.hg && hips(a.t) < top - .05) a.late = true;
+    const hips = t => p.rig.lift(G.L.root(a.clip, t, [0, 0, 0])[1]) * p.s + liftAt(a.descent, t), top = CT.RIM - (a.back ? HANG - .03 : HANG) - (1.2 + .62 * (p.rig.armL - 1)) * p.s; if (a.done && !a.hg && hips(a.t) < top - .05) a.late = true;
+    a.descent.top = top;
     if (a.done && !a.lost && !a.dropped && !a.late && (a.hang > 0 || held || a.hg)) {
       if (hips(a.t) < top + .001 && (a.user ? held && a.hg < 1.7 : a.hg < a.hang)) {
         if (!a.hg) { let lo = a.t - dt * a.air, hi = a.t; if (hips(lo) > top) { for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (hips(m) > top) lo = m; else hi = m; } a.t = hi; } }
         on = true; if (!a.hg) { a.hx = p.x; a.hz = p.z; G.emit('hang', { by: p.id }); } a.hg += dt; G.misconduct.hanging(p); const m = dt * .34 * Math.exp(-a.hg * 3.4); a.hx += a.ux * m; a.hz += a.uz * m; a.th = .50 * Math.sin(4.3 * a.hg) * Math.exp(-.85 * a.hg);
       } else if (a.hg) { a.dropped = true; a.dt = 0; G.emit('drop', { by: p.id }); }
     } if (!on && a.th) a.th *= Math.exp(-dt * 7); return on;
+  }
+  // A lower jumper has less distance to fall to the same grip. Below it everyone drops from the rim.
+  rimLift(p, a) {
+    const { descent } = a, full = liftAt(descent, a.t), y = p.rig.lift(this.G.L.root(a.clip, a.t, [0, 0, 0])[1]) * p.s + full;
+    return mix(full, liftAt(a), clamp((y - descent.top) / (descent.start - descent.top), 0, 1));
   }
   // his weight on the rim
   bendRim(p, a, dt) { const G = this.G, R = G.hoops.rim[G.hoops.at(G.hoop(p.team))]; a.rt = (a.rt || 0) + dt; if (a.dropped) a.dt += dt; if (a.rt < .10 || a.hg && !a.dropped) R.load = a.hg ? 1 : .6; if (!a.hitR && a.rt > .035) { a.hitR = 1; R.v += a.two ? 4.4 : 3.4; G.emit('rim', { v: 4 }); } }
@@ -58,6 +72,12 @@ export class Dunking {
   throwDown(a, b, u, h) {
     const f = (b.x - a.sh[0]) * a.ux + (b.z - a.sh[2]) * a.uz, y = b.y - a.sh[1], l = (b.x - a.sh[0]) * a.uz - (b.z - a.sh[2]) * a.ux, F = -a.sh[0] * a.ux + (h - a.sh[2]) * a.uz, Y = CT.RIM + ABOVE - a.sh[1], S = -a.sh[0] * a.uz - (h - a.sh[2]) * a.ux; // forward, up and to the side of his shoulders: now, and where it has to go
     const k = Math.pow(u, 1.5), an = mix(Math.atan2(y, f), Math.atan2(Y, F), k), r = mix(mix(Math.hypot(f, y), ARM * a.reach, sm(0, .45, u)), Math.hypot(F, Y), sm(LONG, 1, u)), q = r * Math.cos(an), s = mix(l, S, sm(0, .8, u)); b.x = a.sh[0] + a.ux * q + a.uz * s; b.y = a.sh[1] + r * Math.sin(an); b.z = a.sh[2] + a.uz * q - a.ux * s;
+    // On a lower jump he must extend up before turning the ball down over the front iron.
+    // Short swings start the downward stroke sooner so he is still holding it as it descends.
+    const short = sm(.10, .055, a.rel - a.D.ball.at(-1)[0]);
+    const peak = mix(.56, .40, short), down = Math.max(0, (u - peak) / (1 - peak));
+    const over = CT.RIM + ABOVE + .18 * (1 - Math.pow(down, mix(2, 1.3, short)));
+    b.y = mix(b.y, Math.max(b.y, over), sm(0, peak, u));
   }
   // his own pass: up off the backboard, over the rim both ways, and back to his hand
   offGlass(p, a, b) {

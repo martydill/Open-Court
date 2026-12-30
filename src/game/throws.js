@@ -35,7 +35,7 @@ export class Throws {
     }
     const i = a.hand, g = a.side, j = 1 - i, h = hold(i, unit(dv(g * P[0], P[1], P[2]))), up = sm(-.15, .25, curve(D.ball, t, 2)); H[i] = { ...h, w: own ? 1 : k, on: own ? GRIP : null, begin: !t, slip: SLIP, pole: D.elbow ? [1, 2, 3].map(i => curve(D.elbow, t, i)) : [mix(.55, .75, up), mix(-.55, -.05, up), mix(-.45, -.10, up)], rate: own ? 26 : 30 }; F[i] = own ? 1 : 2;
     const m = this.mid(p), q = W(m[0] - g * curve(D.free, t, 1) * S, m[1] + curve(D.free, t, 2) * S, m[2] + curve(D.free, t, 3) * S), off = D.off ? sm(D.off, D.off + .12, t) : 1, e = sign(j), n1 = unit(dv(-e * .55, -.65, .40)), f1 = flat(unit(q.map((v, k) => v - joint(j)[k])), n1), s = hold(j, unit(dv(-e * .90, .15, .15))), n = unit(blend(s.n, n1, off));
-    H[j] = { p: blend(s.p, q, off), f: flat(blend(s.f, f1, off), n), n, w: k * (D.off ? 1 : sm(0, .12, t)), pole: [.60, -.55, -.35], rate: 16 }; F[j] = 1 - .6 * off;
+    H[j] = { p: blend(s.p, q, off), f: flat(blend(s.f, f1, off), n), n, w: k * (D.off ? 1 : sm(0, .12, t)), pole: [.60, -.55, -.35], rate: 16, soft: D.freeSoft }; F[j] = 1 - .6 * off;
   }
   // his trunk, knees and feet while he throws or catches: null if he does neither
   body(f) {

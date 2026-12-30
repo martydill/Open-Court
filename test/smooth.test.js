@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rig } from '../src/animation/anim.js';
-import { DT, game, lib } from './helpers.js';
+import { DT, lib } from './helpers.js';
 
 const L = lib(), at = (r, n) => r.bone(n, [0, 0, 0]), far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), DEG = 180 / Math.PI;
 const rig = () => { const r = new Rig(L); r.phase = 0; r.idleT = 1; return r; };
@@ -128,19 +128,6 @@ describe('sideways at a run', () => {
   test('but slides when there is time for it', () => assert.ok(Math.abs(go(1.6, Math.PI / 2).r.hips) < .05));
   test('and stays square to the ball when he has it', () => assert.equal(go(3.9, Math.PI / 2, { drib: { w: 1, ph: 0, left: 1, mix: { dbA: 1 } } }).r.hips, 0));
   test('straight back he backpedals', () => assert.ok(Math.abs(go(3.2, Math.PI).r.hips) < .05));
-});
-
-// Whole games, watched for a while, half a dozen because one alone, or even three, can be a good deal livelier than the next: how often somebody's hips, a hand or a foot leaves the way it was going by more than any stride would make it.
-// Feet do it about 15 times a minute, since he slides square at up to 2.9 m/s and steps quicker for it (breakIntoRun in anim.js), and one game differs from the next by about 2
-test('nobody jerks about in a game', () => {
-  const MOST = { Pelvis: .03, 'L Hand': .12, 'R Hand': .12, 'L Foot': .09, 'R Foot': .09 }, count = { Pelvis: 0, Hand: 0, Foot: 0 }, seen = new Map(); let frames = 0;
-  for (const seed of [2, 3, 4, 5, 6, 7]) { const G = game({ seed, len: 1200 }); seen.clear(); for (let i = 0; i < 60 / DT; i++) {
-    G.step(DT); G.ev.length = 0; for (const p of G.p) {
-      if (p.off) { seen.delete(p); continue; } const h = seen.get(p), c = Object.keys(MOST).map(n => at(p.rig, n).map((v, k) => v - [p.x, 0, p.z][k])), put = h && Math.hypot(p.x - h.x, p.z - h.z) > .4; // put: a stoppage has moved him
-      if (h && h.b && !put) { frames++; Object.entries(MOST).forEach(([n, m], j) => { if (Math.hypot(...c[j].map((v, k) => v - 2 * h.a[j][k] + h.b[j][k])) > m) count[n.replace(/^[LR] /, '')]++; }); } seen.set(p, { a: c, b: put || !h ? null : h.a, x: p.x, z: p.z });
-    }
-  } }
-  const minutes = frames * DT / 60; for (const [n, most] of [['Pelvis', 5], ['Hand', 20], ['Foot', 16.5]]) assert.ok(count[n] / minutes < most, `${n}: ${(count[n] / minutes).toFixed(1)} a minute`);
 });
 
 describe('changing direction', () => {

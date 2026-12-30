@@ -6,7 +6,7 @@ const bound = code => Object.values(KEYS).some(l => l.includes(code)), playKey =
 const REACH = 46, RUN = 1.12; // pixels from the middle of the stick to its edge, and how far past it counts as running
 const capture = (e, id) => { try { e.setPointerCapture(id); } catch (x) { } };
 export class Input {
-  constructor(app, canvas) { this.app = app; this.canvas = canvas; this.keys = new Set(); this.pad = {}; this.down = false; this.last = null; this.eaten = null; this.stick = { id: null, x: 0, y: 0, ox: 0, oy: 0, t: 0, mv: 0 }; this.look = { id: null, x: 0, y: 0, mv: 0 }; this.listenKeys(); this.listenButtons(); this.listenCanvas(); } // down: the shoot button is, as far as anybody can tell in a pause. last: what he played with last, as in guide.js. eaten: the key that remap.js was given, until it comes up. stick and look: the finger on each, where it went down and how far it has moved
+  constructor(app, canvas) { this.app = app; this.canvas = canvas; this.keys = new Set(); this.pad = {}; this.down = false; this.last = null; this.slot = -1; this.eaten = null; this.stick = { id: null, x: 0, y: 0, ox: 0, oy: 0, t: 0, mv: 0 }; this.look = { id: null, x: 0, y: 0, mv: 0 }; this.listenKeys(); this.listenButtons(); this.listenCanvas(); } // down: the shoot button is, as far as anybody can tell in a pause. last: what he played with last, as in guide.js. slot: which gamepad that was. eaten: the key that remap.js was given, until it comes up. stick and look: the finger on each, where it went down and how far it has moved
   get controls() { return this.app.G.controls; }
   // a pause stops him running, but a shot he has begun waits for him
   clear() { this.keys.clear(); }
@@ -16,6 +16,8 @@ export class Input {
   forget() { this.clear(); this.down = this.pad.shoot = false; }
   // the window is no longer in front, so nobody will say when the keys come up
   leave() { this.down = false; this.clear(); if (this.app.mode !== 'pause') this.controls.ease(); }
+  // The gamepad is gone: its battery is empty, or somebody pulled the plug. Nothing on it is down any more, and whoever was playing with it needs time to get it back
+  unplugged(i) { if (i !== this.slot) return; this.slot = -1; this.pad = {}; if (this.last !== 'pad') return; this.app.match.pause(); this.leave(); }
   // the first press of anything skips what is showing
   act(n) { if (this.app.skip()) return; if (this.app.mode !== 'play' || this.app.shift.press(n)) return; if (n === 'shoot') this.down = true; this.controls.press(n); }
   letGo(n) { if (n === 'shoot') this.down = false; if (this.app.mode !== 'pause') this.controls.release(n); }
@@ -27,13 +29,13 @@ export class Input {
   touch() { const { id, x, y } = this.stick; return id == null ? { x: 0, y: 0, run: false } : { x, y, run: hyp(x, y) > RUN }; }
   arrows() { const k = n => KEYS[n].some(c => this.keys.has(c)) ? 1 : 0, x = k('right') - k('left'), y = k('up') - k('down'); if (!x && !y) return null; const l = hyp(x, y); return { x: x / l, y: y / l, run: !!k('sprint') }; }
   gamepad(v) {
-    const g = gamepad(); if (!g) return v; const x = g.axes[0] || 0, y = -(g.axes[1] || 0), rx = g.axes[2] || 0, ry = g.axes[3] || 0, down = i => !!(g.buttons[i] && g.buttons[i].value > .4); if (hyp(x, y) > .18) { v = { x, y, run: v.run }; this.last = 'pad'; } if (PAD.sprint.some(down)) v = { ...v, run: true }; if (hyp(rx, ry) > .2) this.app.director.orbit(rx * 7, ry * 7);
+    const g = gamepad(); if (!g) return v; this.slot = g.index; const x = g.axes[0] || 0, y = -(g.axes[1] || 0), rx = g.axes[2] || 0, ry = g.axes[3] || 0, down = i => !!(g.buttons[i] && g.buttons[i].value > .4); if (hyp(x, y) > .18) { v = { x, y, run: v.run }; this.last = 'pad'; } if (PAD.sprint.some(down)) v = { ...v, run: true }; if (hyp(rx, ry) > .2) this.app.director.orbit(rx * 7, ry * 7);
     for (const n of [...PLAY, 'pause', 'camera', 'timeout']) { const d = PAD[n].some(down); if (d === !!this.pad[n]) continue; this.pad[n] = d; this.last = 'pad'; if (n === 'pause') { if (d) this.app.match.pause(); } else if (n === 'camera') { if (d) this.app.director.angles.next(); } else if (n === 'timeout') { if (d) this.timeout(); } else if (d) this.act(n); else this.letGo(n); } return v;
   }
   // gamepad buttons that went down in a menu or a replay: the game hears nothing of them until they come up
   hold(down) { for (const n in PAD) if (PAD[n].some(i => down.has(i))) this.pad[n] = true; }
   // --------------------------------------------------------------- keyboard and buttons
-  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n); }); addEventListener('blur', () => this.leave()); }
+  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n); }); addEventListener('blur', () => this.leave()); addEventListener('gamepaddisconnected', e => this.unplugged(e.gamepad.index)); }
   // Space held since before the pause: it is no press of the button that a pause puts him on
   waits(e) { return this.app.mode === 'pause' && this.down && playKey(e.code) === 'shoot'; }
   keyDown(e) {

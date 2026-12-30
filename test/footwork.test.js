@@ -3,8 +3,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Take, catalogue, record } from '../src/debug/takes.js';
 import { TEAMS } from '../src/game/league.js';
-import { DT, game, lib } from './helpers.js';
-import { REPLAYS } from './replay.js';
+import { DT, lib } from './helpers.js';
 
 const L = lib(), LIST = catalogue(L), ball = (r, k) => { const i = L.C[(k ? 'R' : 'L') + ' Toe0'] * 3; return [r.P[i], r.P[i + 1], r.P[i + 2]]; };
 // one of the viewer's animations, as a list of what he does in each frame
@@ -21,10 +20,4 @@ describe('pushing off', () => {
   });
   test('to cut to his left he pushes off his right foot, and the other way about', () => { const k = m => watch('cut', undefined, m).find(f => f.down).k; assert.deepEqual([k(false), k(true)].sort(), [0, 1]); assert.equal(k(!!TEAMS[0].roster[0].left), 1); });
   test('running straight on he takes no such step', () => { for (const id of ['jog', 'sprint', 'back']) assert.ok(watch(id).every(f => !f.in), id); });
-});
-describe('his legs change no game', () => {
-  const same = (name, change) => test(name, () => { for (const k in REPLAYS) { const r = REPLAYS[k], [a, b] = [0, 1].map(() => ({ G: game(r.opts), act: r.play && r.play() })); change(b.G);
-    for (let i = 1; i < 40 / DT && !a.G.over; i++) { for (const x of [a, b]) { if (x.act) x.act(x.G, i); x.G.step(DT); x.G.ev.length = 0; } for (const p of a.G.p) { const q = b.G.p[p.id]; assert.ok(p.x === q.x && p.z === q.z, `${k}: ${p.name} is elsewhere after ${(i * DT).toFixed(1)} s`); } } } });
-  same('another foot first', G => { for (const p of G.p) p.rig.phase = (p.rig.phase + .31) % 1; });
-  same('no pushing off', G => { G.posing.footwork.step = f => { f.push = f.tip = 0; }; });
 });

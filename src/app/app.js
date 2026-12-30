@@ -69,8 +69,18 @@ export class App {
   // --------------------------------------------------------------- the place
   // everything that belongs to a match-up: building, floor, uniforms, faces, coaches. say(text) reports progress when it will take a while.
   async openArena(say) {
-    const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]], host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen; await Promise.all(teams.map(loadFont)); this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
-    const faces = [...this.match.heads(5)].map(squad.faces.load); if (moved) { if (say) await say(tr('Building {place}', { place: teams[host].arena.name })); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(null); } if (say) await say(tr('Suiting up')); await Promise.all(faces); if (!first) await squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5))); if (moved || first) await squad.hireCoaches(this.lib, teams, host); if (moved) await this.compile(); this.opened = matchUp; this.match.nameBars();
+    const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]], host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen; if (!first) await Promise.all(teams.map(loadFont)); this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
+    const faces = [...this.match.heads(5)].map(squad.faces.load);
+    if (first && !TEST) this.picture.compilePasses();
+    if (moved) { if (say) await say(tr('Building {place}', { place: teams[host].arena.name })); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(null); }
+    if (say) await say(tr('Suiting up'));
+    await Promise.all(faces);
+    // Start borrowed features before dressing so a face need only be painted once
+    // if its textures arrive while the coaches load. The menu needn't wait for them.
+    const features = squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5)));
+    if (!first) await features;
+    if (moved || first) await squad.hireCoaches(this.lib, teams, host);
+    if (moved) await this.compile(); this.opened = matchUp; this.match.nameBars();
   }
   // Everything there is to draw made ready behind the curtain, by as many threads as the browser has for it. Otherwise each thing is made ready when the camera first turns to it, and the picture stands still for a moment. If that takes too long, go on without
   compile() { return Promise.race([this.renderer.compileAsync(this.stage.scene, this.stage.camera).catch(() => {}), wait(8000)]); }

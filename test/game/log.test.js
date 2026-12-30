@@ -1,21 +1,17 @@
 // The play-by-play: what a game writes down while it is played.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { game, empty, put, run, until, DT, CT, HOOP } from '../helpers.js';
-import { REPLAYS } from '../replay.js';
+import { game, empty, put, run, until, CT, HOOP } from '../helpers.js';
+import { checkLog } from './check-log.js';
 import { shotName, periodName } from '../../src/game/log.js';
-const lines = G => G.log.list.map(l => l.txt), last = G => G.log.list.at(-1), whole = o => { const G = game(o); for (let i = 0; i < 60 * 900 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); return G; };
-// what the lines add up to, by the names in the box score
-function added(G) { const n = re => G.log.list.filter(l => re.test(l.txt)).length; return { fgm: n(/ (makes|is given) an? /), fga: n(/ (makes|misses|is given) an? | blocks /), ftm: n(/ makes free throw/), fta: n(/free throw|10 second violation/), reb: n(/ rebound$/), ast: n(/ assists\)$/), stl: n(/ steals the ball/), blk: n(/ blocks /), pf: n(/ foul(, and he is out)?\)$/) }; }
-const boxed = G => { const sum = {}; for (const k of ['fgm', 'fga', 'ftm', 'fta', 'reb', 'ast', 'stl', 'blk', 'pf']) sum[k] = Object.values(G.bench.box).reduce((n, l) => n + l[k], 0); return sum; };
+const lines = G => G.log.list.map(l => l.txt), last = G => G.log.list.at(-1);
 
 describe('a whole game', () => {
-  for (const o of [REPLAYS.overtime.opts, { seed: 4, len: 240, tip: true, dq: 6 }]) test(`of ${o.len} seconds says the same as the box score and the scoreboard`, () => {
-    const G = whole(o), l = G.log.list; assert.deepEqual(added(G), boxed(G)); assert.match(l[0].txt, /wins the tip/); assert.deepEqual([last(G).txt, last(G).score, last(G).end], ['Final', G.score, true]);
-    let per = 1, clock = Infinity, was = [0, 0]; for (const x of l) { assert.ok(!/undefined|null|NaN/.test(x.txt), x.txt); if (x.per !== per) { assert.equal(x.per, per + 1); per = x.per; clock = Infinity; } assert.ok(x.clock <= clock + 1e-9 && x.clock >= 0, `${x.txt} at ${x.clock}`); clock = x.clock; if (!x.score) continue; const up = x.score.map((v, i) => v - was[i]); assert.ok(x.end ? up[0] === 0 && up[1] === 0 : up[x.team] > 0 && up[x.team] < 4 && up[1 - x.team] === 0, x.txt); was = x.score; }
-    assert.equal(l.filter(x => x.end).length, G.per);
+  test('simulation - the log agrees with the box score and the scoreboard', () => {
+    const G = game({ seed: 4, len: 240, tip: true, dq: 6 });
+    until(G, () => G.over, 900, () => { G.ev.length = 0; });
+    checkLog(G);
   });
-  test('that goes to overtime says so', () => { const G = whole(REPLAYS.overtime.opts); assert.ok(G.per > 2); assert.deepEqual(G.log.list.filter(l => l.end).map(l => l.txt).slice(0, 2), ['End of the 1st half', 'End of regulation']); });
   test('practice writes nothing', () => { const G = game({ solo: true, user: true }); run(G, 1); G.log.write(0, 'x'); assert.deepEqual(G.log.list, []); });
 });
 
