@@ -99,3 +99,14 @@ for (const kind of ['post', 'drive', 'finish', 'charge']) {
     if (kind !== 'post') assert.ok(released);
   });
 }
+
+test('backing down changes the visible lean without carrying it into the next shot', () => {
+  const lean = enabled => {
+    const t = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === 'post-pair'));
+    if (!enabled) t.G.holds.duels.prepare = () => {};
+    return record(t, () => [t.p.rig.lean, t.p.rig.free]);
+  };
+  const paired = lean(true), solo = lean(false);
+  assert.ok(paired.some(([pitch], i) => Math.abs(pitch - solo[i][0]) > .05));
+  paired.forEach(([, free], i) => assert.ok(Math.abs(free - solo[i][1]) < 1e-6));
+});

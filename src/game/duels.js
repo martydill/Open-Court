@@ -102,6 +102,8 @@ export class Duels {
       w.sink += .05 * k + .044 * push;
       w.seat = attack ? .105 * k + .045 * push : .07 * push;
       w.lean += attack ? -.17 * push : .19 * k - .29 * push;
+      // The shooting model subtracts the lean borrowed from a hold.
+      f.lent = w.lean;
       w.twist -= side * (.14 * k + .12 * push);
       if (!attack) w.feet = { wide: .58, stag: .23 * side };
     } else {

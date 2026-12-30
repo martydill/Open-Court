@@ -22,7 +22,7 @@ Checking only the lead player missed cases where the other player's forearm pass
 
 Under **Contact**, the four on-ball scenes use the same movement, dribble, shot and fall clocks as a game. The viewer scripts the defender’s path and guarantees a whistle for **Take a charge**. The game still decides the call in `contact.js`.
 
-- **Back down and resist** uses the post player's shove cycle. The defender braces, then yields as the ball handler sits back.
+- **Back down and resist** uses the post player's shove cycle. The defender braces, then yields as the ball handler sits back. Update `f.lent` with the post lean so that `rig.free`, used for the next shot, excludes it.
 - **Shoulder past the defender** turns the shoulders and tucks the free arm. Keep the dribbling hand on its original path.
 - **Finish through contact** raises the defender's hands on the gather. The first collision in `Contact.meet` starts the recoil on both sides.
 - **Take a charge** prepares a stationary defender for a head-on drive. On the whistle the driver's torso recoils while the existing fall carries the defender backwards.
