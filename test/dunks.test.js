@@ -14,7 +14,14 @@ describe('curve', () => {
 
 describe('dunk choreography', () => {
   for (const [name, d] of Object.entries(DUNKS)) test(`${name} is well formed`, () => {
-    for (const k of ['ball', 'lean', 'legs']) for (let i = 1; i < d[k].length; i++) assert.ok(d[k][i][0] > d[k][i - 1][0], `${k} keys out of order`);
+    for (const k of ['ball', 'lean', 'legs', 'turn', 'free']) {
+      if (!d[k] && (k === 'turn' || k === 'free')) continue;
+      const keys = d[k];
+      for (let i = 1; i < keys.length; i++) {
+        assert.equal(keys[i].length, keys[0].length, `${k} changes shape`);
+        assert.ok(keys[i][0] > keys[i - 1][0], `${k} keys out of order`);
+      }
+    }
     assert.ok(d.ball.at(-1)[0] < d.rel, 'the ball path must end before the release');
     assert.ok(d.rel < (d.land || 1.36)); if (d.spin) assert.ok(d.spin[0] < d.spin[1] && d.spin[1] < d.rel && Number.isInteger(d.spin[2]), 'he has to finish his turn before the release'); assert.match(d.say('Calder'), /Calder/);
   });
@@ -112,6 +119,51 @@ describe('a running two-foot takeoff', () => {
 });
 
 describe('a drawn dunk', () => {
+  for (const style of ['double', 'clutch1', 'pump']) test(style + ': the driving knee comes up with the dip and drops on the second reach', () => {
+    for (const left of [false, true]) {
+      let tucked = false, opened = false;
+      play(style, { left }, (G, p, a) => {
+        const knee = at(p, a.hand ? 'R Calf' : 'L Calf');
+        const drop = (at(p, 'Pelvis')[1] - knee[1]) / p.s;
+        if (a.t > .77 && a.t < .82 && G.ball.y < at(p, 'Spine2')[1] && drop < .15) tucked = true;
+        if (tucked && !a.done && a.t > a.rel - .05 && drop > .30) opened = true;
+      });
+      assert.ok(tucked && opened);
+    }
+  });
+  for (const style of ['tomahawk', 'statue', 'fly']) test(style + ': the knee leads while the dunking shoulder winds back, then that shoulder leads at the rim', () => {
+    for (const left of [false, true]) {
+      let wound = false, reached = false;
+      play(style, { left }, (G, p, a) => {
+        const [drive, other] = a.hand ? ['R', 'L'] : ['L', 'R'];
+        const forward = name => inFront(p, at(p, name))[2] / p.s;
+        const lead = joint => forward(drive + joint) - forward(other + joint);
+        if (a.t >= .79 && a.t <= .82) {
+          assert.ok(lead(' Calf') > .20);
+          assert.ok(lead(' UpperArm') < 0);
+          wound = true;
+        }
+        if (a.t >= a.rel - .03 && !a.done) {
+          assert.ok(lead(' UpperArm') > .06);
+          assert.ok(forward(other + ' Hand') < 0);
+          reached = true;
+        }
+      });
+      assert.ok(wound && reached);
+    }
+  });
+  test('on the long jump he cocks the elbow in flight before extending over the rim', () => {
+    for (const left of [false, true]) {
+      let cocked = false, extended = false;
+      play('fly', { left }, (G, p, a) => {
+        if (a.t < .82 || a.done) return;
+        const [angle] = bend(p, a.hand ? 'R' : 'L');
+        if (a.t < .91 && angle > 80) cocked = true;
+        if (cocked && a.t > .95 && angle < 35) extended = true;
+      });
+      assert.ok(extended);
+    }
+  });
   test('one-hand windup keeps the driving knee ahead and the free arm below the head', () => {
     for (const left of [false, true]) {
       let frames = 0;

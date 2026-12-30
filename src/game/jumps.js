@@ -24,7 +24,21 @@ export function blockTravel(p, seconds) {
 export function legT(a) { const t = Math.max(0, a.t - a.ph); if (!a.ft) return t; const u = t < .26 ? t : .26 + .125 * (1 - Math.exp(-(t - .26) / .125)); return u - .05 * sm(a.rel + .10, a.end - .12, a.t); }
 // thigh and knee of each leg in the air, how far the toes drop, and how much his knees point at the hoop: drawn for this kind of shot, or his own way
 export function shotLegs(a) {
-  const t = a.t - a.ph, J = jumperOf(a), K = J ? J.legs : moveOf(a).legs, four = v => (a.hand ? [v[2], v[3], v[0], v[1]] : v).concat(0, a.kind === 'hook' ? 0 : ((J && J.point) ?? 1) * sm(.42, .56, t)); if (K) { const v = [1, 2, 3, 4].map(i => curve(K, t, i)); return four(J && J.sway && a.sway < 0 ? [v[2], v[3], v[0], v[1]] : v); }
+  const t = a.t - a.ph, J = jumperOf(a), K = J ? J.legs : moveOf(a).legs;
+  // Point both feet on the way up and bring them level before landing.
+  const toe = a.fake || a.ft ? 0 : .21 * sm(.46, .61, t) * (1 - sm(.74, .92, t));
+  const four = v => (a.hand ? [v[2], v[3], v[0], v[1]] : v).concat(toe, a.kind === 'hook' ? 0 : ((J && J.point) ?? 1) * sm(.42, .56, t)); if (K) { const v = [1, 2, 3, 4].map(i => curve(K, t, i)); return four(J && J.sway && a.sway < 0 ? [v[2], v[3], v[0], v[1]] : v); }
   const u = sm(.45, .62, t) * (1 - sm(.80, .95, t)) * a.f.amt; return four((KICKS[a.f.kick] || KICKS.still).map(v => v * u));
 }
-export function layupLegs(a) { const u = sm(.62, .86, a.t) * (1 - sm(1.02, 1.30, a.t)), v = sm(.70, .98, a.t) * (1 - sm(1.10, 1.34, a.t)), fl = moveOf(a).knee ?? 1, D = [.95 * u * fl, 1.45 * u * fl], Q = [-.12 * v, .42 * v]; return a.hand ? [...Q, ...D] : [...D, ...Q]; }
+// On the captured layup the knee leads the reach. The heel folds up a little
+// later, then the takeoff foot swings through. A floater has a shorter stride.
+export function layupLegs(a) {
+  const t = a.t, scale = moveOf(a).knee ?? 1;
+  const drive = sm(.62, .81, t) * (1 - sm(.88, 1.27, t));
+  const fold = sm(.65, .90, t) * (1 - sm(.98, 1.31, t));
+  const trail = sm(.66, .86, t) * (1 - sm(.94, 1.22, t));
+  const through = sm(.97, 1.15, t) * (1 - sm(1.15, 1.33, t));
+  const knee = [1.08 * drive * scale, 1.25 * fold * scale];
+  const plant = [(.18 * through - .26 * trail) * scale, .55 * fold];
+  return a.hand ? [...plant, ...knee] : [...knee, ...plant];
+}

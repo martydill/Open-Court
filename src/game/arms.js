@@ -31,7 +31,11 @@ export class Arms {
   hang(f, { D, g, k }) { const near = g > 0 ? 0 : 1; for (const i of BOTH) { const K = key(i === near || D.two ? D.arm : D.off, 1); this.arm(f, i, K, [.55, -.60, -.30], k, 26, palmAt(D.palm, K[1])); } }
   // the man in the clip comes down with his side to where he was going: turned back, he keeps his chest to it
   face(t) { return -this.G.L.facing('block', t); }
-  legs(D, s, t) { const [a, b, c, d] = [1, 2, 3, 4].map(i => curve(D.legs, t, i)); return s.side > 0 ? [a, b, c, d] : [c, d, a, b]; }
+  legs(D, s, t) {
+    const [a, b, c, d] = [1, 2, 3, 4].map(i => curve(D.legs, t, i));
+    const toe = .24 * sm(.27, .43, t) * (1 - sm(.54, .72, t));
+    return s.side > 0 ? [a, b, c, d, toe] : [c, d, a, b, toe];
+  }
   // up for a rebound if nobody has the ball, or else at the man who does
   show(p, a) { const { r } = this, c = a.both ? this.bounce(p, a) : this.shot(p); return { board: !!a.both, kind: a.both ? chooseBoard(c, r) : chooseContest(c, r), side: c.side, ...this.pick }; }
   // what there is to go by when he jumps at a shot. front: 1 between him and the hoop, -1 straight behind him; wide: how far to one side the ball is

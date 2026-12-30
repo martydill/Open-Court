@@ -28,6 +28,8 @@ export function chooseDive(c, r) { const l = Object.keys(DIVES).filter(k => fits
 // What the rig needs t seconds in. side: 1 if he pushes off with his right foot, so that the left one leads, and -1 the other way round. has: 0 to 1, how much he has propped himself up to look for somebody to give the ball to
 export function lying({ kind, t }, side = 1, has = 0) {
   const { body: B, legs: K } = DIVES[kind], R = Math.PI / 180, on = sm(-.04, .17, t), L = [1, 2, 3, 4].map(i => curve(K, t, i) * on); // on: he goes into it from whatever stride he was in
+  // The trailing heel flicks up as his chest hits the floor, then settles.
+  L[3] += .34 * sm(DOWN - .12, DOWN + .04, t) * (1 - sm(DOWN + .06, DOWN + .36, t));
   return { tip: curve(B, t, 1) * on * R, arch: (curve(B, t, 2) * on + 14 * has) * R, air: Math.max(0, curve(B, t, 3)), nod: -curve(B, t, 4) * on - .12 * has, legs: side > 0 ? L : [L[2], L[3], L[0], L[1]] };
 }
 /* The hand on side g, 1 for his left, when it isn't on the ball: [to his left, height, in front of his hips], and how much of that he does. Out in front as he flies, flat on the floor when he is down,
@@ -40,7 +42,7 @@ export const SHOVE = { go: .28, end: .72 };
 // Where the ball is t seconds into that, and where it would be if his hands had kept it: [to his left, height, in front of his hips]. at: radians to his left it goes, reach: how far in front of him it lay
 export function shove(t, at, reach) { const a = sm(0, .14, t), b = sm(.13, SHOVE.go + .03, t), to = [Math.sin(at) * .56, .60, .46 + Math.cos(at) * .56], l = [0, mix(.14, .34, a), mix(reach, .74, a)]; return l.map((v, i) => mix(v, to[i], b)); }
 // Two men who both have hold of the ball: how each sinks, bends and swings his shoulders t seconds into it. low: it is on the floor, and he is down there after it
-export function tug(t, low, g) { const w = Math.sin(t * 13) * sm(.05, .3, t); return { sink: low ? .30 : .10, bow: low ? .88 : .06, lean: low ? .30 : -.03, twist: g * w * .16, bend: 0, turn: 0, shrug: .12, feet: low ? { wide: .58, stag: .22, fore: .06 } : { wide: .56, stag: g * .26, fore: 0 } }; }
+export function tug(t, low, g) { const w = Math.sin(t * 13) * sm(.05, .3, t); return { sink: (low ? .30 : .10) + .027 * g * w, bow: (low ? .88 : .06) + .055 * g * w, lean: low ? .30 : -.03, twist: g * w * .16, bend: 0, turn: 0, shrug: .12, feet: low ? { wide: .58, stag: .22, fore: .06 } : { wide: .56, stag: g * .26, fore: 0 } }; }
 /* Knocked over backwards, or down on his backside: the same table the other way round, with everything tipped back. slide: how far he goes on the floor, in metres.
    He sits up on his hands and looks at the referee, and gets to his feet if nothing stops play for longer */
 export const SEAT = .46, SITS = 1.70, STANDS = 2.60;
@@ -54,6 +56,6 @@ export const FALLS = {
     legs: [[0, .10, .40, 0, .30], [.12, .50, .90, .30, .80], [.28, 1.05, 1.40, .85, 1.35], [SEAT, 1.34, 1.12, 1.09, .63], [.64, 1.22, 1.12, .97, .63], [.90, 1.34, 1.12, 1.09, .63], [1.25, 1.42, 1.14, 1.16, .63], [SITS, 1.42, 1.14, 1.16, .63], [2.05, 1.55, 1.80, 1.20, 1.90], [2.32, 1.55, 1.75, .85, 1.55], [STANDS, 0, 0, 0, 0]]
   }
 };
-export function fallen({ kind, t }, side = 1) { const { body: B, legs: K } = FALLS[kind], R = Math.PI / 180, L = [1, 2, 3, 4].map(i => curve(K, t, i)); return { tip: curve(B, t, 1) * R, arch: curve(B, t, 2) * R, air: Math.max(0, curve(B, t, 3)), nod: curve(B, t, 4), legs: side > 0 ? L : [L[2], L[3], L[0], L[1]] }; }
+export function fallen({ kind, t }, side = 1) { const { body: B, legs: K } = FALLS[kind], R = Math.PI / 180, L = [1, 2, 3, 4].map(i => curve(K, t, i)); return { tip: curve(B, t, 1) * R, arch: curve(B, t, 2) * R, air: Math.max(0, curve(B, t, 3)), nod: curve(B, t, 4) + .14 * sm(.18, SEAT, t) * (1 - sm(.55, .86, t)), legs: side > 0 ? L : [L[2], L[3], L[0], L[1]] }; }
 // The hand on side g on the way down: out for balance, then on the floor beside and behind him, and off it again. As palm() above
 export function brace({ kind, t }, g) { const down = sm(.10, SEAT, t), flat = kind === 'flat' ? sm(.44, .62, t) * (1 - sm(.80, 1.20, t)) : 0; return { at: [g * (.48 - .16 * down + .22 * flat), 1.15 + (.045 + .010 * sm(.80, 1.10, t) - 1.15) * down, .28 - .60 * down + .30 * flat], w: sm(0, .12, t) * (1 - sm(1.80, 2.05, t)) }; }

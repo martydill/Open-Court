@@ -56,6 +56,21 @@ describe('dribbles', () => {
 });
 
 describe('shots', () => {
+  for (const id of ['layup', 'layup-side', 'float']) test(`${id}: the guide hand separates below the head as the shooting knee drives up`, () => {
+    for (const mirror of [false, true]) {
+      let frames = 0;
+      play(id, p => {
+        const a = p.act;
+        if (a?.name !== 'layup' || a.t < .74 || a.t > .82) return;
+        const q = sideOf(a.hand), other = sideOf(1 - a.hand);
+        assert.ok(at(p, other + ' Hand')[1] < at(p, 'Head')[1]);
+        const lead = (at(p, q + ' Calf')[1] - at(p, other + ' Calf')[1]) / p.s;
+        assert.ok(id === 'float' ? lead > .08 && lead < .25 : lead > .25);
+        frames++;
+      }, [mirror]);
+      assert.ok(frames);
+    }
+  });
   for (const id of ['jumper', 'three', 'pullup', 'fade', 'drift']) test(`${id}: arms in line, legs hanging, and straight down again`, () => play(id, (p, t, m) => {
     const a = p.act; if (!a || a.name !== 'shot') return; const g = a.hand ? -1 : 1, q = sideOf(a.hand), o = sideOf(1 - a.hand), tag = `${a.t.toFixed(2)} s${m ? ', mirrored' : ''}`;
     const away = g * (side(p, at(p, `${q} Hand`)) - side(p, at(p, `${q} UpperArm`))); if (a.t > a.rel + .03) assert.ok(away < .20, `the shooting hand is ${away.toFixed(2)} m out at ${tag}`);
@@ -67,6 +82,20 @@ describe('shots', () => {
   });
   test('up and under: down under the arm he drew, and then up on the other side of it', () => play('under', (p, t) => { const a = p.act; if (!a || a.kind !== 'under') return; const y = at(p, 'Head')[1]; t.low = Math.min(t.low ?? 9, y); if (a.done && !t.told) { t.told = true; assert.ok(t.low < 1.62 * p.s, `head at ${t.low.toFixed(2)} m`); assert.ok(y > t.low + .7); } }));
   for (const id of ['layup', 'roll', 'stretch', 'reverse', 'clutch', 'power', 'euro', 'under']) test(`${id}: at the end of a long arm`, () => play(id, (p, t, m) => { const a = p.act; if (!a || a.name !== 'layup' || a.done || a.t < a.rel - .06) return; t.least = Math.min(t.least ?? 180, elbow(p, sideOf(a.hand))); if (a.t > a.rel - .02) assert.ok(t.least < 45, `elbow bent ${t.least.toFixed(0)} degrees${m ? ', mirrored' : ''}`); }));
+  for (const [k, d] of Object.entries(DUNKS)) if (d.lob && !d.two) test(`${k}: only one hand reaches for the catch`, () => {
+    for (const mirror of [false, true]) {
+      let frames = 0;
+      play(`dunk-${k}`, p => {
+        const a = p.act;
+        if (!a?.dunk || Math.abs(a.t - d.meet) > .03) return;
+        const head = at(p, 'Head')[1];
+        assert.ok(at(p, sideOf(a.hand) + ' Hand')[1] > head);
+        assert.ok(at(p, sideOf(1 - a.hand) + ' Hand')[1] < head);
+        frames++;
+      }, [mirror]);
+      assert.ok(frames);
+    }
+  });
   // some are cocked behind the head on purpose
   for (const k of Object.keys(DUNKS)) if (LIST.some(i => i.id === `dunk-${k}`)) test(`${k}: he brings it down with a long arm`, () => {
     let least = 180;
@@ -155,5 +184,63 @@ describe('on the floor', () => {
   for (const k of Object.keys(DIVES)) test(`${k}: he goes forward as he dives`, () => play(`dive-${k}`, (p, t) => { const a = p.act; if (!a || a.name !== 'dive') return; t.from ||= at(p, 'Pelvis'); if (a.t > MEET + .2 && !t.told) { t.told = true; const v = sub(at(p, 'Pelvis'), t.from), d = Math.hypot(v[0], v[2]); assert.ok(d > .55, `${d.toFixed(2)} m`); } }));
   test('a pass from there leaves both hands, and not before his arms go out', () => {
     let went = 0; play('dive-pass', (p, t) => { const a = p.act, b = t.G.ball; if (!a || !a.shove) return; if (b.own === p) { t.had = a.shove.t; t.near = Math.max(...['L', 'R'].map(q => len(sub(at(p, `${q} Hand`), seen(b))))); } else if (!t.told) { t.told = true; went++; assert.ok(t.had > SHOVE.go - .03, `${t.had.toFixed(2)} s`); assert.ok(t.near < .25, `${t.near.toFixed(2)} m from his hands`); } }); assert.equal(went, 2);
+  });
+});
+
+describe('weight transfer and recovery', () => {
+  // Compare the finished poses on either side of a game event, with either hand.
+  function change(id, sample, check) {
+    for (const mirror of [false, true]) {
+      const frames = [];
+      play(id, (p, t) => {
+        if (t.t < 0) return;
+        const hips = at(p, 'Pelvis');
+        frames.push({ time: t.t, forward: fore(p, hips), height: hips[1], ...sample(p) });
+      }, [mirror]);
+      check(frames);
+    }
+  }
+  test('a chest pass carries his weight through the release', () => {
+    change('pass-chest', p => ({ release: p.act && p.act.t - p.act.rel }), frames => {
+      const gather = frames.find(f => f.release != null && f.release < -.08);
+      const push = frames.find(f => f.release > .06);
+      assert.ok(push.forward > gather.forward + .04);
+      assert.ok(frames.at(-1).forward < push.forward - .05);
+    });
+  });
+  test('he meets a chest pass, then gives ground and bends his knees', () => {
+    change('catch-chest', p => ({ caught: p.got?.t }), frames => {
+      const meet = frames.find(f => f.caught != null), give = frames.find(f => f.caught > .14);
+      assert.ok(meet.forward > give.forward + .05);
+      assert.ok(meet.height > give.height + .01);
+    });
+  });
+  test('the shooting hand stays up while the guide arm comes down', () => {
+    change('end-guide', p => {
+      const a = p.act;
+      if (!a || a.name !== 'shot') return {};
+      const hand = i => at(p, sideOf(i) + ' Hand')[1];
+      return { after: a.t - a.rel, lead: hand(a.hand) - hand(1 - a.hand) };
+    }, frames => {
+      const drop = frames.find(f => f.after > .34);
+      assert.ok(drop.lead > .31, drop.lead);
+    });
+  });
+  test('he sits back over bent knees through a defensive slide in either direction', () => {
+    for (const id of ['guard-left', 'guard-right']) change(id, () => ({}), frames => {
+      const mean = key => frames.reduce((sum, f) => sum + f[key], 0) / frames.length;
+      assert.ok(mean('forward') < -.03);
+      assert.ok(mean('height') < .83);
+    });
+  });
+  test('the back heel kicks up on impact and settles as he slides', () => {
+    change('dive-flat', p => ({
+      dive: p.act?.t, left: at(p, 'L Foot')[1], right: at(p, 'R Foot')[1]
+    }), frames => {
+      const kick = frames.find(f => f.dive > .48), slide = frames.find(f => f.dive > .78);
+      assert.ok(Math.abs(kick.left - kick.right) > .08);
+      const heel = kick.left > kick.right ? 'left' : 'right';
+      assert.ok(kick[heel] - slide[heel] > .16);
+    });
   });
 });

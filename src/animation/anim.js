@@ -198,7 +198,7 @@ export class Rig {
     const drive = (.80 * this.pump * (1 - W.run) + .26 * W.run * this.wm) * (1 - this.aw) * (1 - this.dw) * (1 - this.gw);
     if (drive > .004) {
       ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw);
-      const swing = .47 * this.pump * drive * Math.cos(2 * Math.PI * (this.phase - .41));
+      const swing = (.47 * this.pump + .42 * W.run) * drive * Math.cos(2 * Math.PI * (this.phase - .41));
       for (const q of ['L ', 'R ']) {
         axm(ax, q === 'L ' ? -swing : swing, tm);
         for (const part of ['UpperArm', 'Forearm', 'Hand']) mm(tm, 0, G, C[q + part] * 9, G, C[q + part] * 9);
