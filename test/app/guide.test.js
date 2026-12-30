@@ -48,6 +48,14 @@ describe('the page', () => {
   });
 });
 
+describe('the first help', () => {
+  test('names the keys or buttons he has, once in a game and once in practice', () => {
+    const { app } = program(), { guide } = app.match, shown = {}; for (const id of ['hint', 'keys']) { const e = document.getElementById(id); e.classList = { add: n => { shown[id] = n; }, remove: () => { shown[id] = null; } }; } const clear = () => { page.keys.kids = []; shown.keys = null; };
+    guide.brief(false); assert.deepEqual(shown, { hint: 'on', keys: 'on' }); assert.match(page.keys.text, /Hold Space, let go/); assert.match(page.keys.text, /Pass, switch playerE/); assert.match(page.keys.text, /Esc, then Controls/); page.keys.onanimationend(); assert.deepEqual(shown, { hint: null, keys: null });
+    clear(); guide.brief(false); assert.equal(shown.keys, null, 'the next game'); app.input.last = 'pad'; guide.brief(true); assert.match(page.keys.text, /Left stick/); assert.match(page.keys.text, /Next spotA/); clear(); guide.brief(true); assert.equal(shown.keys, null);
+  });
+});
+
 describe('what it says is what happens', () => {
   // p.0 with the ball, 6 m out, running at the hoop at v and pushing the stick to one side (x) and towards it (z)
   const dribbler = (x, z, { v = 0, sprint = false, d = 6 } = {}) => { const G = empty({ user: true }), p = put(G.p[0], 0, HOOP - d); p.a = { ...p.a, han: 85, mid: 85 }; p.vz = v; p.yaw = 0; G.phase = 'live'; G.poss = 0; G.ctrl = p; G.sc = 20; G.give(p, 'drib'); G.controls.stick = { x, z, sprint }; return [G, p]; };

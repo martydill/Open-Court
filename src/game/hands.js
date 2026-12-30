@@ -36,8 +36,13 @@ export class Hands {
     const { p, H, F, ball: b } = f, A = p.A, y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), dir = (l, u, f) => [c * l + s * f, u, -s * l + c * f], base = [b.x, b.y - A.air * p.s, b.z], one = A.grip ? (A.grip === 'hip' ? 1 : 0) : -1, line = this.G.freeThrows.shooter(p);
     for (const i of BOTH) {
       const g = sign(i); if (one >= 0 && i !== one) continue; const sh = p.rig.shoulder(i), up = mix(mix(.42, -.60, sm(.12, .42, (sh[1] - base[1]) / p.s)), -.05, A.cup); // the fingers follow the forearm: down when the ball is low, up when it is high
-      const [f, n] = squared(one >= 0 ? dir(-g * .15, -.70, .70) : dir(-g * .12, up, .9), one >= 0 ? dir(-g * .9, .30, .05) : dir(-g, .02 + A.cup * .75, .06));
-      H[i] = { p: [0, 1, 2].map(k => base[k] - n[k] * .142 - f[k] * .085), f, n, w: 1, c: base, on: GRIP, pole: one >= 0 ? [.6, -.2, -.75] : line ? [.15, -.8, -.6] : [.55 + .35 * A.gk, -.5, -.45 + .45 * A.gk], rate: 14 }; F[i] = 1; // guarded, he leans over it: elbows wide, clear of his chest
+      // Turn the palm under the ball as it reaches the hip. Doing it while the ball is still in front snaps the wrist across it.
+      const hip = one >= 0 ? sm(.16, .30, g * A.bp[0]) : 0;
+      const [f, n] = one >= 0
+        ? squared(dir(-g * mix(.15, .72, hip), mix(-.70, -.68, hip), mix(.70, .10, hip)), dir(-g * mix(.9, .68, hip), mix(.30, .72, hip), mix(.05, -.40, hip)))
+        : squared(dir(-g * .12, up, .9), dir(-g, .02 + A.cup * .75, .06));
+      const pole = one >= 0 ? [mix(.6, .90, hip), mix(-.2, -.30, hip), mix(-.75, -.32, hip)] : line ? [.15, -.8, -.6] : [.55 + .35 * A.gk, -.5, -.45 + .45 * A.gk];
+      H[i] = { p: [0, 1, 2].map(k => base[k] - n[k] * .142 - f[k] * .085), f, n, w: 1, c: base, on: GRIP, pole, rate: 14 }; F[i] = 1; // guarded, he leans over it: elbows wide, clear of his chest
     }
   }
   shooting(f) {

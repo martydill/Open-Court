@@ -23,3 +23,30 @@ describe('the people in the front rows', () => {
   test('are handed over only when that changes', () => { const c = crowd(), a = c.all[0].mesh.geometry.attributes.iP; c.look(sees(0, 1, 2)); assert.ok(!a.needsUpdate); c.look(sees(1)); assert.ok(a.needsUpdate); a.needsUpdate = false; c.look(sees(1)); assert.ok(!a.needsUpdate); });
   test('are not drawn when none of them is', () => { const c = crowd(); c.look(sees()); assert.equal(c.all[0].mesh.visible, false); c.look(sees(2)); assert.equal(c.all[0].mesh.visible, true); assert.deepEqual(c.who()[0], [3, 4, 5]); });
 });
+
+test('all six views of the empty building share one shadow update and restore the renderer', async () => {
+  const { Stage } = await import('../../src/render/stage.js');
+  const shadowMap = { autoUpdate: true, needsUpdate: false }, shafts = { visible: true };
+  const stage = Object.assign(Object.create(Stage.prototype), {
+    scene: { environment: 'light' }, court: { uReflOn: { value: 1 } }, zc: 0,
+    arena: { shafts }, baskets: { meshes: [] }, actors: () => [], renderer: { shadowMap },
+    pmrem: { fromScene() {
+      let updates = 0;
+      for (let i = 0; i < 6; i++) {
+        if (shadowMap.autoUpdate || shadowMap.needsUpdate) updates++;
+        shadowMap.needsUpdate = false;
+      }
+      return updates;
+    } }
+  });
+  assert.equal(stage.capture(4), 1);
+  assert.deepEqual(shadowMap, { autoUpdate: true, needsUpdate: false });
+  shadowMap.autoUpdate = false;
+  assert.equal(stage.capture(5), 0);
+  stage.pmrem.fromScene = () => { throw new Error('capture failed'); };
+  assert.throws(() => stage.capture(4), /capture failed/);
+  assert.equal(stage.scene.environment, 'light');
+  assert.equal(shafts.visible, true);
+  assert.equal(stage.court.uReflOn.value, 1);
+  assert.deepEqual(shadowMap, { autoUpdate: false, needsUpdate: false });
+});

@@ -1,13 +1,14 @@
 // Defending: where to stand, contesting, blocking and stealing.
 import { clamp, mix, hyp, wrap } from '../math.js';
 import { hop, rash } from './ratings.js';
-import { airY } from './jumps.js';
+import { blockRise, blockTravel } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 const BOARD = 2.5; // how far from the hoop a man who boxes out stands at most, in metres
 const WARY = .4; // what is left of the chance of a steal after each reach that missed a moment ago: he is watching for the next one
 import { MOVES, moveOf } from '../animation/moves.js';
 import { tr } from '../i18n.js';
-const SURE = .15, EARLY = .18, ARM = .74, STRETCH = .35; // how long before the ball leaves a hand it is settled whether it is blocked, in seconds; how much sooner a dunk is met, on its way to the rim and not over it; from the shoulder to the palm, for a man of scale 1; how far out of reach a ball may be that he still gets to by stretching and leaning, in metres
+const SURE = .15, EARLY = .18, ARM = .74, STRETCH = .24; // how long before the ball leaves a hand it is settled whether it is blocked, in seconds; how much sooner a dunk is met, on its way to the rim and not over it; from the shoulder to the palm, for a man of scale 1; how far out of reach a ball may be that he still gets to by stretching and leaning, in metres
+const inTime = t => t >= .16 && t <= .72;
 const KEEP = 1.06; // how far he turns it toward the middle of the floor, so that it stays in play, in radians
 // How far a ball still has to go before it leaves a shooter's hands, for a man of scale 1: [seconds before, to the side of his shooting hand, up, forward]. Measured over a few hundred shots, which differ little here
 const DUE = {
@@ -29,7 +30,10 @@ export class Defense {
   jump(p) { const G = this.G; if (p.act || p.stun > 0 || G.freeThrows.inAir()) return; G.fatigue.spend(p, .05); const b = G.ball; p.act = { name: 'block', t: .06, rate: 1.12, rel: .44, end: .94, land: .74, yaw: Math.atan2(b.x - p.x, b.z - p.z), x: p.x, z: p.z, fade: .15, mv: [p.vx * .75, p.vz * .75], both: !b.own, lift: hop(p), arc: [.21, .73] }; G.emit('squeak', { x: p.x, z: p.z }); }
   // --------------------------------------------------------------- a hand on a shot
   // How far short of a ball at x, y, z his hand is at time t of his jump, with his arm straight, in metres. It goes by his size and his jump and not by how he is drawn
-  short(e, x, y, z, t = e.act.t) { const S = e.s, R = ARM * S, joint = 2.38 * S - R + airY({ ...e.act, t }) * 1.15; return Math.max(0, hyp(Math.max(0, hyp(x - e.x, z - e.z) - .14), Math.max(0, y - joint)) - R); }
+  short(e, x, y, z, t = e.act.t, d = hyp(x - e.x, z - e.z)) {
+    const joint = 1.64 * e.s + blockRise(e, t), arm = ARM * e.s * e.rig.armL;
+    return Math.max(0, hyp(Math.max(0, d - .14 * e.s), Math.max(0, y - joint)) - arm);
+  }
   // Every step of a shot that is still in his hands. A moment before it leaves them it is settled whether somebody gets to it, so that whoever does can swing at it. a.stop: he who does, or null
   watch(p, a) {
     const T = this.left(a); if (a.stop === undefined && T <= SURE) { a.stop = this.stopper(p, a, Math.max(0, T)); if (a.stop) a.stop.act.goes = { p, a, an: this.away(a.stop, ...this.due(p, a, Math.max(0, T))) }; }
@@ -44,13 +48,19 @@ export class Defense {
   // who in the air gets a hand on this shot, if anybody does, T seconds from now
   stopper(p, a, T = 0) {
     const G = this.G, [x, y, z] = this.due(p, a, T); for (const e of G.p) {
-      if (e.team === p.team || !e.act || e.act.name !== 'block') continue; const t = e.act.t + T * (e.act.rate || 1); if (t < .16 || t > .72) continue; const d = hyp(e.x + e.vx * T - x, e.z + e.vz * T - z); if (d > (a.name === 'layup' ? 1.0 : .92)) continue; const near = 1 - (this.short(e, x, y, z, t) + .05) / STRETCH; if (near <= 0) continue;
+      if (e.team === p.team || !e.act || e.act.name !== 'block') continue; const t = e.act.t + T * (e.act.rate || 1);
+      if (!inTime(t)) continue;
+      const [dx, , dz] = blockTravel(e, T), d = hyp(e.x + dx - x, e.z + dz - z); if (d > (a.name === 'layup' ? 1.0 : .92)) continue;
+      const near = 1 - (this.short(e, x, y, z, t, d) + .05) / STRETCH; if (near <= 0) continue;
       const pr = Math.min(1, near) * ((moveOf(a) || a).block ?? 1) * (a.dunk ? a.D.base === 'shot' ? ODDS.stand : ODDS.dunk : a.name === 'layup' ? ODDS.layup : ODDS.shot) * (e.a.blk / 60) * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.45, .45) * 1.1) * clamp(1.5 - d, .3, 1.1) * (e.team ? G.D.def : G.mine(e) ? 1.12 : 1) * (G.mine(e) ? 1 : .65) * (e.act.bit ? .3 : 1) * (e.has.wall ? 1.25 : 1); if (G.rnd() < pr) return e;
     } return null;
   }
   // The ball leaves his hand, or would have. With his whole hand behind it a blocker slaps it away hard and flat; with his fingertips he only takes the pace off it, and it goes up
   blocks(p, a, three) {
-    const G = this.G, b = G.ball, e = a.stop === undefined ? this.stopper(p, a) : a.stop; if (!e || !e.act || e.act.name !== 'block') return false; const far = this.short(e, b.x, b.y, b.z); if (far > STRETCH + .10 || hyp(e.x - b.x, e.z - b.z) > 1.15) return false;
+    const G = this.G, b = G.ball, e = a.stop === undefined ? this.stopper(p, a) : a.stop;
+    if (!e || !e.act || e.act.name !== 'block' || !inTime(e.act.t)) return false;
+    const far = this.short(e, b.x, b.y, b.z);
+    if (far > STRETCH || hyp(e.x - b.x, e.z - b.z) > 1.0) return false;
     const k = 1 - clamp(far / (STRETCH - .05), 0, 1), an = e.act.goes ? e.act.goes.an : this.away(e, b.x, b.y, b.z), r = G.rnd(), v = mix(SWATS.tip[0], SWATS.full[0], k) * (1.12 - .24 * r); b.st = 'free'; b.own = null; b.vx = Math.sin(an) * v + e.vx * .4; b.vz = Math.cos(an) * v + e.vz * .4; b.vy = mix(SWATS.tip[1], SWATS.full[1], k) + r * 1.2; G.heat.missed(p, { pts: three ? 3 : 2, d: G.dh(p) }); b.shot = null; b.blocked = { team: p.team }; b.t = 0; b.last = e.team; b.slapped = true; if (a.dunk) a.lost = true; /* he comes down without having touched the rim */ G.arms.hit(e, b, p);
     G.acting.react(e, G.acting.r() < .5 ? 'pump' : 'angry', .9, 1.5); G.acting.react(p, 'deny', .8, 1.6); G.antics.blocked(e, p); e.st.blk++; G.log.blocked(e, p, a, G.chart.take(p, ...G.shooting.from(p, a), three ? 3 : 2)); G.emit('block', { by: e.id, on: p.id }); G.say(tr('Blocked by {name}', { name: e.name }), 'big'); return true;
   }
