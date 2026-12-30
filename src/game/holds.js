@@ -48,7 +48,7 @@ export class Holds {
     const pair = this.pairs.get(p);
     if (!pair) return hold?.on;
     const other = pair.p === p ? pair.e : pair.p;
-    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true };
+    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, rate: pair.p === p ? 40 : 80 };
   }
   // Keep the screen legal: the feet stay set and the arms stay in.
   brace(f) {
