@@ -35,6 +35,23 @@ const AO_FRAG = `
  reflectedLight.directDiffuse*=mic;reflectedLight.directSpecular*=mic*mic;
 #ifdef SKIN
  if(uFine>.5&&uFace>0.){ vec3 h=normalize(vec3(-.48,.52,.706)+geometryViewDir),h2=normalize(vec3(.62,.50,.60)+geometryViewDir),n=normalize(mix(gSoft,geometryNormal,.6)); reflectedLight.directSpecular+=uFace*vec3(1.,.97,.93)*(.060*pow(saturate(dot(n,h)),20.)+.014*pow(saturate(dot(n,h2)),20.))*(1.-hairy)*smoothstep(1.775,1.815,vRest.y)*(1.-.6*smoothstep(1.915,1.945,vRest.y)); } // the soft lamp by the camera, and the stands across the floor, lie on the forehead and cheeks as a sheen
+ float fair=uGive*smoothstep(.10,.34,dot(diffuseColor.rgb,vec3(.3,.5,.2)))*(1.-gW);
+ // Use the light already on the skin to lift shadows without bleaching lit areas.
+ // Divide out the pigment so dark and light skin respond to the same illumination.
+ if(uCourtFill>0.){
+   const vec3 luma=vec3(.2126,.7152,.0722);
+   float direct=dot(reflectedLight.directDiffuse,luma)/max(.01,dot(diffuseColor.rgb,luma));
+   float shade=1.-smoothstep(.16,1.25,direct);
+   float bare=(1.-hairy)*(1.-gW)*(1.-gSeam)*ao;
+   // A broad source by the lens and a warmer one below. The court stays below
+   // the player when the camera tilts. Use the smooth normal so pores don't sparkle.
+   float front=saturate(dot(gSoft,geometryViewDir));
+   float up=dot(gSoft,viewMatrix[1].xyz);
+   float floorLight=saturate(.42-.58*up);
+   vec3 fill=vec3(.64,.63,.62)*front+vec3(.62,.55,.49)*floorLight;
+   // Fair skin already gets stronger indirect light below. Leave the jaw in relief.
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*fill*uCourtFill*bare*shade*(1.-.56*fair);
+ }
  // Broad bounce from the court reaches under the brow and cheekbones.
  // Keep the insides of the nostrils, lips and hair in shade.
  float faceBounce=uFace*smoothstep(1.75,1.81,vRest.y)*smoothstep(.03,.08,vRest.z)
@@ -46,7 +63,7 @@ const AO_FRAG = `
  float pit=1.-.85*(1.-smoothstep(.05,.13,distance(vec3(abs(vRest.x),vRest.yz),vec3(.195,1.50,.0)))); reflectedLight.directSpecular*=pit; reflectedLight.indirectSpecular*=pit; // an armpit is matt, and a raised arm would turn it to the lamps
  reflectedLight.directSpecular*=mix(mix(1.7,1.05,uFine)+1.1*gSw,.5,gW)*gSh;reflectedLight.indirectSpecular*=mix(mix(1.45,1.35,uFine)+.75*gSw,.5,gW)*gSh; reflectedLight.directDiffuse*=1.-.10*gSw*(1.-gW);
  { float d=max(0.,.5-gCave)*2.*(1.-.75*lid),u=max(0.,gCave-.5)*2.; vec3 k=pow(vec3(1.-mix(.62,.42,smoothstep(.10,.34,dot(diffuseColor.rgb,vec3(.3,.5,.2))))*d),mix(vec3(.72,1.05,1.10),vec3(.86,1.02,1.05),uFine))*(1.+.10*u); reflectedLight.directDiffuse*=k; reflectedLight.indirectDiffuse*=k; float g=(1.-.85*d)*(1.+.25*u); reflectedLight.directSpecular*=g; reflectedLight.indirectSpecular*=g; } // light that finds its way out of a crease has been through skin, so it is red
- { float fair=uGive*smoothstep(.10,.34,dot(diffuseColor.rgb,vec3(.3,.5,.2)))*(1.-gW); reflectedLight.directDiffuse*=1.+.34*fair; reflectedLight.indirectDiffuse*=1.+.60*fair; float th=smoothstep(1.50,1.62,vRest.y)*(1.-smoothstep(1.76,1.80,vRest.y))*smoothstep(-.05,.03,vRest.z)*(1.-gW); reflectedLight.indirectDiffuse*=1.+th*(.10+.32*fair)*vec3(1.12,1.,.90); } /* his shirt and chest throw light up on his neck, warm from the skin it has touched */ // light scatters about in fair skin and comes out again beside the shirt nearly as bright. Without this the curve of the last pass makes it brown
+ { reflectedLight.directDiffuse*=1.+.34*fair; reflectedLight.indirectDiffuse*=1.+.60*fair; float th=smoothstep(1.50,1.62,vRest.y)*(1.-smoothstep(1.76,1.80,vRest.y))*smoothstep(-.05,.03,vRest.z)*(1.-gW); reflectedLight.indirectDiffuse*=1.+th*(.10+.32*fair)*vec3(1.12,1.,.90); } /* his shirt and chest throw light up on his neck, warm from the skin it has touched */ // light scatters about in fair skin and comes out again beside the shirt nearly as bright. Without this the curve of the last pass makes it brown
 #endif`;
 
 // Vertex side of the cloth: spread the swinging control points over the mesh and add folds that travel with them.
@@ -488,7 +505,7 @@ export function patchSurface(m, kind, u) {
     let f = s.fragmentShader;
     f = f.replace('#include <common>', `#include <common>
       ${kind === 'skin' ? '#define FACES_LAMP(d) (max(dot(geometryNormal,d),dot(gSoft,d))>-mix(.29,.32,gThin))' : ''}
-      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform float uGive; uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gTransmission=0.,gCave=.5,gLip=0.,gSeam=0.; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen;' + CLOSE + INKED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${head ? CREASES + BARBER + 'float gCut=0.,gBare=0.,gFw=0.;' : kind === 'skin' ? TATTOO + TENSE : ''}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
+      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform float uGive,uCourtFill; uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gTransmission=0.,gCave=.5,gLip=0.,gSeam=0.; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen;' + CLOSE + INKED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${head ? CREASES + BARBER + 'float gCut=0.,gBare=0.,gFw=0.;' : kind === 'skin' ? TATTOO + TENSE : ''}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
     if (kind === 'cloth') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + HIGH_TOP);
     if (kind === 'skin') {
@@ -503,8 +520,9 @@ export function patchSurface(m, kind, u) {
          reflectedLight.directDiffuse += (wi*mix(directLight.color,vec3(dot(directLight.color,vec3(.2126,.7152,.0722))),.45)+gLamp*gTransmission*vec3(.066,.015,.007)*saturate(-dot(gSoft,directLight.direction)))*diffuseBRDF*(1.-F);`)
         // Two highlights: a tight one from the oil on the skin over a broad one from the skin itself
         .replace('irradiance * specularBRDF *', 'irradiance * mix(specularBRDF,BRDF_GGX(directLight.direction,geometryViewDir,geometryNormal,gDull),.5) *'));
+      // The broad reflection under a film of sweat stays soft on shoulders and arms.
       // Red light goes furthest through skin, so the soft edge of a shadow is warm.
-      f = f.replace('#include <lights_fragment_begin>', 'gDull=material; gDull.roughness=min(1.,material.roughness*1.9);\n' + THREE_CHUNK.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow && FACES_LAMP\( directLight\.direction \) \) \? getShadow\( directionalShadowMap.*? : 1\.0);/, 'gLamp=directLight.color; directLight.color *= pow(vec3($1),mix(vec3(.80,.97,1.04),vec3(.90,.98,1.02),smoothstep(.10,.34,dot(diffuseColor.rgb,vec3(.3,.5,.2)))));'));
+      f = f.replace('#include <lights_fragment_begin>', 'gDull=material; gDull.roughness=clamp(material.roughness*1.9,.52,1.);\n' + THREE_CHUNK.lights_fragment_begin.replace(/directLight\.color \*= (\( directLight\.visible && receiveShadow && FACES_LAMP\( directLight\.direction \) \) \? getShadow\( directionalShadowMap.*? : 1\.0);/, 'gLamp=directLight.color; directLight.color *= pow(vec3($1),mix(vec3(.80,.97,1.04),vec3(.90,.98,1.02),smoothstep(.10,.34,dot(diffuseColor.rgb,vec3(.3,.5,.2)))));'));
       // The bare floor sends up light so yellow that skin in shadow turned orange; taken as mostly neutral, the way a camera set for the lamps shows it.
       // Bumps too fine for a pixel would sparkle, so they make the skin rougher there instead.
       f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ vec3 dn=fwidth(normal); material.roughness=min(1.,sqrt(material.roughness*material.roughness+min(dot(dn,dn)*.30,.16)*uFine)); }');
