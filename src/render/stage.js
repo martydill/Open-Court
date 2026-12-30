@@ -14,7 +14,7 @@ export class Stage {
   // teams: yours and theirs. host: 0 or 1, whose building it is.
   constructor(renderer, { pack, tx, crowd, fans }, teams, host, phone) {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, .15, 140); this.scene.background = new THREE.Color(0x020304); this.tex = { wood: tx.wood, crowd, fans }; this.rimZ = pack.net.rim[2]; this.phone = phone; this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4();
-    this.skin = { uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 }, uGive: { value: 1 } }; // shared by the players' materials. uGive: how much more light fair skin gives back than its color says, which it needs under the lamps of the arena and not in the sun
+    this.skin = { uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 }, uCourtFill: { value: 0 }, uGive: { value: 1 } }; // shared by the players' materials. uGive: how much more light fair skin gives back than its color says, which it needs under the lamps of the arena and not in the sun
     this.court = { uHardwood: { value: 7 }, uWear: { value: floorWear(phone) }, uHeel: { value: Array.from({ length: 20 }, () => v3(0, -9, 0)) }, uClay: this.skin.uClay, uRefl: { value: null }, uReflD: { value: null }, uSoft: { value: null }, uReach: { value: new THREE.Vector2(this.camera.near, this.camera.far) }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlob: { value: Array.from({ length: SHADOWS }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(13).fill(.30)] }, uBlobFar: { value: Array(10).fill(0) } }; // and by the floor's
     this.site = null; this.siteEnv = null; this.place = null; this.actors = () => []; // site: the last place to practice in that was built, and siteEnv the light in it. place: the one we are in, from places.js, or null in the arena. actors: everything that comes and goes, left out of the captured light
     this.build(teams, host); this.zc = this.arena.zc; this.baskets = new Baskets(this.scene, pack, this.zc); this.baskets.attach(this.arena); this.lights = new Lights(this.scene, phone);
@@ -55,7 +55,11 @@ export class Stage {
   // hide what is in the camera's way and light what it looks at
   view(cam, ahead) {
     // In a close-up there is a soft lamp by the camera, and the shadows are drawn finer over a smaller area. near: 1 when a head fills the picture, 0 when he is some way off.
-    const size = cam.p.distanceTo(cam.t) * cam.fov / 45, near = sm(4, 1, size); this.skin.uFace.value = (this.inGym ? .14 : .40) * near; this.lights.focus(size);
+    const size = cam.p.distanceTo(cam.t) * cam.fov / 45, near = sm(4, 1, size); this.skin.uFace.value = (this.inGym ? .14 : .40) * near;
+    // The group shot is too wide for the portrait lamp. Keep some fill through play
+    // and compensate for the house lights dimming during introductions.
+    this.skin.uCourtFill.value = this.inGym ? 0 : .12 + .12 * sm(8, 2, size) + .16 * this.court.uSpot.value.w;
+    this.lights.focus(size);
     this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && cam.p.y < 7.6; if (this.inGym) this.site.update(cam.p, this.time); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
   // for the picture reflected in the floor: no floor and no fans, but for those in the seats on the floor, and not even them on a phone
   mirrored(fn) { const { floor } = this, { fans, guests } = this.arena, low = guests && guests.under, far = [floor, fans && fans.group, guests && guests.group].filter(Boolean), was = far.map(o => o.visible); if (low) low.visible = guests.group.visible; for (const o of far) o.visible = false; fn(); if (low) low.visible = false; far.forEach((o, i) => { o.visible = was[i]; }); }
