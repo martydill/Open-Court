@@ -31,7 +31,15 @@ export class Stage {
   // light bouncing around the building, captured with nobody on the floor
   capture(z) {
     const S = this.scene, U = this.court, hide = [this.arena.shafts, ...this.baskets.meshes, ...this.actors()], was = hide.map(o => o.visible), mirror = U.uReflOn.value, env = S.environment; hide.forEach(o => { o.visible = false; }); U.uReflOn.value = 0; S.environment = null;
-    const rt = this.pmrem.fromScene(S, .012, .1, 120, { size: 256, position: v3(0, 1.6, this.zc + z) }); S.environment = env; U.uReflOn.value = mirror; hide.forEach((o, i) => { o.visible = was[i]; }); return rt;
+    // Only the camera turns between the six faces. Draw the lamps' shadows once.
+    const shadows = this.renderer.shadowMap, { autoUpdate, needsUpdate } = shadows;
+    shadows.autoUpdate = false; shadows.needsUpdate = autoUpdate || needsUpdate;
+    try {
+      return this.pmrem.fromScene(S, .012, .1, 120, { size: 256, position: v3(0, 1.6, this.zc + z) });
+    } finally {
+      shadows.autoUpdate = autoUpdate; shadows.needsUpdate = needsUpdate;
+      S.environment = env; U.uReflOn.value = mirror; hide.forEach((o, i) => { o.visible = was[i]; });
+    }
   }
   // is everything for this place there already?
   has(id) { return !!this.site && this.site.place.id === id; }
