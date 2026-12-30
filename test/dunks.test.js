@@ -127,7 +127,10 @@ describe('a drawn dunk', () => {
   });
   for (const style of NEW) test(`${style}: neither shoulder is forced and the ball stays in his hands, clear of his head`, () => {
     for (const left of [false, true]) for (const man of [0, 4]) for (const x of [-.8, .8]) play(style, { left, man, x }, (G, p, a) => {
-      if (a.done || a.t < DUNKS[style].ball[0][0] + .1) return; const b = [G.ball.x, G.ball.y, G.ball.z], tag = `${left ? 'left' : 'right'}, player ${man}, at ${a.t.toFixed(2)}`;
+      if (a.done || a.t < DUNKS[style].ball[0][0] + .1) return;
+      // The standing gather keeps the visible ball over the planted feet
+      // while the simulation already moves him towards the rim.
+      const b = G.ball.drawn || [G.ball.x, G.ball.y, G.ball.z], tag = `${left ? 'left' : 'right'}, player ${man}, at ${a.t.toFixed(2)}`;
       for (const [i, q] of ['L', 'R'].entries()) { const [, u, f] = bend(p, q), s = strain(axis(p, 0), axis(p, 1), axis(p, 2), u, f, i ? -1 : 1); assert.ok(s < 3.6, `${tag}: ${q} shoulder ${s.toFixed(1)}`); if (a.two || i === a.hand) { const d = len(sub(at(p, q + ' Hand'), b)); assert.ok(d < .30, `${tag}: ${q} hand ${(d * 100).toFixed(0)} cm from the middle of the ball`); } }
       assert.ok(len(sub(at(p, 'Head'), b)) > .25, `${tag}: the ball is in his face`);
     });
