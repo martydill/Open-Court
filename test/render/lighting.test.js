@@ -3,12 +3,16 @@ import assert from 'node:assert/strict';
 import '../page.js';
 const { Stage } = await import('../../src/render/stage.js');
 
-function scene() {
-  const stage = Object.assign(Object.create(Stage.prototype), {
+function makeStage() {
+  return Object.assign(Object.create(Stage.prototype), {
     skin: { uFace: {}, uCourtFill: {} }, court: { uSpot: { value: { w: 0 } } },
     lights: { focus() {}, aim() {} }, baskets: { clearView() {} }, arena: { sb: {} },
     site: { update() {} }, zc: 0
   });
+}
+
+function scene() {
+  const stage = makeStage();
   return (distance, dim = 0, place = null, fov = 45) => {
     stage.place = place;
     stage.court.uSpot.value.w = dim;
@@ -31,4 +35,17 @@ test('dimming the arena increases skin fill without brightening the shared lamp 
   assert.equal(spotlight.portrait, close.portrait);
   for (const place of [{ open: true }, { open: false }]) assert.equal(view(1, 1, place).fill, 0);
   assert.deepEqual(view(1), close);
+});
+
+test('the hanging scoreboard stays visible as the opening camera descends', () => {
+  const stage = makeStage();
+  const visible = (y, intro) => {
+    stage.view({ p: { distanceTo: () => 20, y }, t: { x: 0, z: 0 }, fov: 52 }, 0, intro);
+    return stage.arena.sb.visible;
+  };
+  for (const y of [8.4, 7.6, 7.5, 3.6]) assert.equal(visible(y, true), true);
+  assert.equal(visible(8.4, false), false);
+  assert.equal(visible(3.6, false), true);
+  stage.place = {};
+  assert.equal(visible(3.6, true), false);
 });
