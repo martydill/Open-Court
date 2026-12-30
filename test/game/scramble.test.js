@@ -83,7 +83,7 @@ describe('a loose-ball foul', () => {
 
 test('with the ball knocked loose again and again all of it comes up, and none of it gets stuck', () => {
   const n = {}; for (let seed = 1; seed <= 2; seed++) {
-    const G = game({ seed, len: 240 }); let still = 0, next = 2; for (let i = 0; i < 100 * 60 && !G.over; i++) {
+    const G = game({ seed, len: 240 }); G.unseen = true; let still = 0, next = 2; for (let i = 0; i < 100 * 60 && !G.over; i++) {
       G.step(DT); for (const e of G.ev) n[e.n] = (n[e.n] || 0) + 1; G.ev.length = 0; const b = G.ball, h = b.own; if (G.phase === 'live' && b.st === 'drib' && (next -= DT) < 0) { next = 1.5; const d = G.team(1 - h.team).reduce((a, p) => dist(p, h) < dist(a, h) ? p : a); G.scramble.free(d, i, 3, 1, h); }
       still = G.scramble.tie || G.p.some(p => G.scramble.diving(p)) ? still + DT : 0; assert.ok(still < 8, `seed ${seed}: down for ${still.toFixed(1)} s at ${G.t.toFixed(1)}`); for (const p of G.p) assert.ok(Number.isFinite(p.x + p.z + p.yaw), p.name);
     } const line = Object.values(G.bench.box).reduce((a, l) => a + l.stl, 0); assert.equal(G.log.list.filter(l => l.kind === 'steal').length, line, 'every steal is in the play-by-play');

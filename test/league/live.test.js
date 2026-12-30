@@ -19,10 +19,10 @@ test('playing the day enters the result and everybody else’s', () => { const l
 describe('the side for the floor', () => {
   const S = squadFor(L, g.h); test('starters first, by position, then the bench', () => { assert.deepEqual(S.roster.slice(0, 5).map(p => p.id), L.rotation.of(g.h).five); assert.ok(S.roster.length >= 8); assert.ok(S.league); });
   test('is a copy, so nothing on the floor changes the man himself', () => { S.roster[0].a.three = 1; assert.notEqual(L.people.get(S.roster[0].id).a.three, 1); });
-  test('can play a whole game', () => { const teams = [squadFor(L, g.a), squadFor(L, g.h)], G = game({ teams, line: teams.map(t => t.roster), len: 40, dq: 6 }); for (let i = 0; i < 60 * 600 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); for (const k in G.bench.box) assert.ok(L.people.get(G.bench.box[k].pl.id)); });
+  test('can play a whole game', () => { const teams = [squadFor(L, g.a), squadFor(L, g.h)], G = game({ teams, line: teams.map(t => t.roster), len: 40, dq: 6 }); G.unseen = true; for (let i = 0; i < 60 * 600 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); for (const k in G.bench.box) assert.ok(L.people.get(G.bench.box[k].pl.id)); });
 });
 describe('what the floor is counted for', () => {
-  const teams = [squadFor(L, g.h), squadFor(L, g.a)], G = game({ teams, line: teams.map(t => t.roster), len: 300, dq: 6, seed: 5, fat: true }), night = new Night({ host: false, graphics: { strip() { } } }, G, []); // Start on a recovered block so even a game with no later offensive boards checks the scorer.
+  const teams = [squadFor(L, g.h), squadFor(L, g.a)], G = game({ teams, line: teams.map(t => t.roster), len: 300, dq: 6, seed: 5, fat: true }), night = new Night({ host: false, graphics: { strip() { } } }, G, []); G.unseen = true; // Start on a recovered block so even a game with no later offensive boards checks the scorer.
   const rebounder = G.ball.own;
   Object.assign(G.ball, { st: 'free', own: null, blocked: { team: rebounder.team } });
   G.flight.pickUp(G.ball, rebounder);

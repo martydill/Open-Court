@@ -64,7 +64,7 @@ describe('hot and cold hands', () => {
   test('it fades with time, and a break takes half', () => { const G = game({ seed: 4 }), p = G.p[0]; G.heat.by.somebody = 1; run(G, 5); assert.ok(G.heat.by.somebody < 1 && G.heat.by.somebody > .9); const v = G.heat.by.somebody; G.heat.cool(); assert.equal(G.heat.by.somebody, v / 2); assert.ok(p); });
   test('it stays with the man who sits down', () => { const G = game(), p = G.p[0], { key } = p; G.heat.made(p, three); G.bench.bring(p, G.bench.pool[0][5]); assert.equal(G.heat.of(p), 0); assert.ok(G.heat.by[key] > 0); });
   test('every shot in a game counts once', () => {
-    const G = game({ seed: 6, len: 120 }), n = { made: 0, missed: 0 }; for (const k in n) { const f = G.heat[k]; G.heat[k] = function (...a) { n[k]++; return f.apply(this, a); }; } let given = 0; until(G, () => G.over, 600, () => { given += events(G, 'goaltend').filter(e => !e.off).length; G.ev.length = 0; });
+    const G = game({ seed: 6, len: 120 }), n = { made: 0, missed: 0 }; G.unseen = true; for (const k in n) { const f = G.heat[k]; G.heat[k] = function (...a) { n[k]++; return f.apply(this, a); }; } let given = 0; until(G, () => G.over, 600, () => { given += events(G, 'goaltend').filter(e => !e.off).length; G.ev.length = 0; });
     const box = Object.values(G.bench.box), made = box.reduce((a, q) => a + q.fgm, 0), shots = box.reduce((a, q) => a + q.fga, 0); assert.ok(Math.abs(n.made + given - made) <= 1, `${n.made} of ${made}`); assert.ok(Math.abs(n.missed - (shots - made)) <= 2, `${n.missed} of ${shots - made}`);
   });
   test('a shot nobody took is nobody’s', () => { const G = G0(); G.ball.shot = { by: null, pts: 2, d: 5, done: true }; G.heat.step(DT); assert.deepEqual(G.heat.by, {}); });

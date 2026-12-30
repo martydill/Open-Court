@@ -18,6 +18,6 @@ describe('with the ball', () => {
 });
 // Four games, because two are too few: a millimetre's difference in how somebody dribbles deals new ones, and the share at the rim, about 26% over many games, then swings by several points
 test('shots come from all over the floor', () => {
-  const n = Array(10).fill(0); for (const seed of [1, 2, 3, 4]) { const G = game({ seed, len: 900, home: seed, away: seed + 9 }); for (let i = 0; i < 60 * 3000 && !G.over; i++) { G.step(DT); G.ev.length = 0; } for (const s of G.chart.list) n[areaOf(s.x, s.o, s.pts === 3)]++; }
+  const n = Array(10).fill(0); for (const seed of [1, 2, 3, 4]) { const G = game({ seed, len: 900, home: seed, away: seed + 9 }); G.unseen = true; for (let i = 0; i < 60 * 3000 && !G.over; i++) { G.step(DT); G.ev.length = 0; } for (const s of G.chart.list) n[areaOf(s.x, s.o, s.pts === 3)]++; }
   const all = n.reduce((a, b) => a + b), part = (...l) => l.reduce((a, i) => a + n[i], 0) / all, said = n.join(' '); assert.ok(part(0) > .20 && part(0) < .46, said); assert.ok(part(2, 3, 4) > .04, said); assert.ok(part(5, 9) > .03, said); assert.ok(part(7) < .24, said); assert.ok(part(5, 6, 7, 8, 9) < .58, said);
 });

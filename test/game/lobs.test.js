@@ -33,5 +33,5 @@ describe('an alley-oop', () => {
   test('picked off, there is no dunk and nobody hangs on the rim', () => {
     const r = run({ user: true }), { G, p, q } = r; G.ctrl = q; const a = lob(r); a.user = true; G.controls.held = true; put(G.p[5], p.x + .3, p.z + .3); G.rnd = rolls([], 0); until(G, () => G.ball.own === G.p[5], 1); G.rnd = () => .5; until(G, () => !q.act, 3, () => assert.ok(!a.hg)); assert.ok(a.lost); assert.deepEqual(G.score, [0, 0]); assert.equal(events(G, 'dunk').length, 0); assert.equal(events(G, 'hang').length, 0);
   });
-  test('computer teams throw a few, not many', () => { let n = 0; for (const seed of [15, 50]) { const G = game({ seed, len: 60 }), seen = new Set(); for (let i = 0; !G.over && i < 300 / DT; i++) { G.step(DT); if (G.ball.pass && G.ball.pass.lob) seen.add(G.ball.pass.lob); } n += seen.size; } assert.ok(n <= 4, `${n} lobs in two short games`); });
+  test('computer teams throw a few, not many', () => { let n = 0; for (const seed of [15, 50]) { const G = game({ seed, len: 60 }), seen = new Set(); G.unseen = true; for (let i = 0; !G.over && i < 300 / DT; i++) { G.step(DT); if (G.ball.pass && G.ball.pass.lob) seen.add(G.ball.pass.lob); } n += seen.size; } assert.ok(n <= 4, `${n} lobs in two short games`); });
 });
