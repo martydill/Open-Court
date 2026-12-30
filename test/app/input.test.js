@@ -6,7 +6,7 @@ const { Input } = await import('../../src/app/input.js'), { PAD } = await import
 
 const near = (a, b, why) => assert.ok(Math.abs(a - b) < 1e-9, `${why || ''} ${a} is not ${b}`);
 // A program that writes down what it is told. mates: where each teammate is on the screen
-let program = null; for (const n of ['keydown', 'keyup', 'blur']) globalThis.addEventListener(n, e => program.heard[n]?.(e));
+let program = null; for (const n of ['keydown', 'keyup', 'blur', 'gamepaddisconnected']) globalThis.addEventListener(n, e => program.heard[n]?.(e));
 function start({ mode = 'play', yaw = 0, mates = [] } = {}) {
   clearPage(); pad.now = null; const log = [], team = [{ s: 1, x: -1 }, ...mates.map((at, i) => ({ s: 1, x: i }))], app = {
     mode, skips: false, skip() { if (app.skips) log.push('skip'); return app.skips; }, replay: { now: null }, intro: { end: () => log.push('intro over') }, stage: { project: x => mates[x] },
@@ -64,6 +64,12 @@ describe('a pause in the middle of a shot', () => {
   }
   test('and in another window counts as let go, after the pause', () => { const p = start(); p.key('Space'); assert.deepEqual(pause(p, () => press('blur')), ['shoot', 'eased']); });
   test('with space held doesn’t press the button that plays on, but a new press does', () => { const p = start(); p.key('Space'); p.app.mode = 'pause'; p.input.clear(); assert.ok(p.key('Space', { repeat: true }).prevented); assert.ok(p.up('Space').prevented); assert.ok(!p.key('Space').prevented); assert.ok(!p.up('Space').prevented); });
+});
+
+describe('a gamepad that goes dead', () => {
+  const pulled = (i = 0) => press('gamepaddisconnected', { gamepad: { index: i } }), hold = (...down) => { gamepad([0, 1, 0, 0], ...down); pad.now.index = 0; };
+  test('pauses the game, and nothing on it stays down', () => { const p = start(); hold(PAD.shoot[0]); p.input.read(); p.log.length = 0; p.app.match.pause = () => { p.log.push('pause'); p.app.mode = 'pause'; }; pad.now = null; pulled(); assert.deepEqual(p.log, ['pause']); assert.ok(!p.input.down); p.app.mode = 'play'; p.input.resume(); assert.deepEqual(p.log, ['pause', 'eased']); hold(PAD.shoot[0]); p.input.read(); assert.equal(p.log.at(-1), 'shoot', 'a new press when it is back'); });
+  test('is no matter to somebody who plays with the keys, or with another one', () => { const p = start(); hold(); p.input.read(); p.key('KeyW'); pad.now = null; pulled(); near(p.stick().z, 1); const q = start(); hold(); q.input.read(); pulled(1); assert.deepEqual([...p.log, ...q.log], []); });
 });
 
 describe('Escape', () => {

@@ -8,7 +8,7 @@ import { distance, distanceInWords, height, useMetric, weight } from '../src/uni
 import { everyLine, languages, linesIn, linesOfPage, tableOf } from '../scripts/strings.js';
 import { Commentary } from '../src/broadcast/commentary.js';
 import { dice } from '../src/math.js';
-const { caps, choose, translatePage } = await import('../src/app/language.js'), { spell } = await import('../src/app/guide.js');
+const { caps, choose, translatePage } = await import('../src/app/language.js'), { spell, GUIDE, BRIEF } = await import('../src/app/guide.js');
 afterEach(() => { speak('en'); useMetric(false); });
 const forms = v => typeof v === 'string' ? [v] : Object.values(v), places = s => [...s.matchAll(/\{(\w+)[^}]*\}/g)].map(m => m[1]);
 // What a translation can use although the English line doesn't, see tr() and clubWords()
@@ -41,7 +41,7 @@ describe('a line', () => {
   });
   test('keeps what looks like a place or a pattern in a name', () => assert.equal(tr('{name} scores', { name: '$& {b}' }), '$& {b} scores'));
   test('a club gives its nickname and its city', () => assert.deepEqual(clubWords({ nick: 'Owls', city: 'Detroit' }), { team: 'Owls', city: 'Detroit' }));
-  test('the buttons in the list of controls stay buttons', () => { speak('fr', tableOf('fr')); for (const k of Object.keys(tableOf('fr'))) if (/\{(shoot|pass|move|screen|play)[|}]/.test(k) && !k.includes('{name}')) for (const d of ['keys', 'pad', 'touch']) assert.ok(spell(k, d).some(([, button]) => button), k); });
+  test('the buttons in the list of controls stay buttons', () => { speak('fr', tableOf('fr')); for (const [, k] of [...GUIDE.flatMap(([, l]) => l), ...BRIEF.flat()]) if (/\{(shoot|pass|move|screen|play)[|}]/.test(k)) for (const d of ['keys', 'pad', 'touch']) assert.ok(spell(k, d).some(([, button]) => button), k); });
 });
 
 describe('units', () => {

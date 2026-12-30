@@ -48,7 +48,13 @@ describe('hints', () => {
   const says = (G, o) => { show(G, o); return text('ib'); };
   test('there are none in ordinary play, or when the game isn’t his to play', () => { assert.equal(says(mine()), ''); const G = mine(); G.p[0].used = true; assert.match(says(G), /No dribble left/); assert.equal(says(G, { playing: false }), ''); });
   test('at the line: which shot it is, and whose', () => {
-    const G = mine(); G.freeThrows.setup({ p: G.p[0], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2', 'the referee still has the ball'); until(G, () => G.ball.own === G.p[0], 3); assert.equal(says(G), 'Free throw 1 of 2. Hold Shoot'); G.freeThrows.cur.i = 1; assert.equal(says(G), 'Free throw 2 of 2. Hold Shoot'); G.freeThrows.setup({ p: G.p[5], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2'); Object.assign(G.freeThrows.cur, { i: 1, gone: 1 }); assert.equal(says(G), 'Free throw 1 of 2', 'still the first while it is in the air');
+    const G = mine(); G.freeThrows.setup({ p: G.p[0], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2', 'the referee still has the ball'); until(G, () => G.ball.own === G.p[0], 3); assert.equal(says(G), 'Free throw 1 of 2. Hold Space'); G.freeThrows.cur.i = 1; assert.equal(says(G), 'Free throw 2 of 2. Hold Space'); G.freeThrows.setup({ p: G.p[5], n: 2 }); assert.equal(says(G), 'Free throw 1 of 2'); Object.assign(G.freeThrows.cur, { i: 1, gone: 1 }); assert.equal(says(G), 'Free throw 1 of 2', 'still the first while it is in the air');
+  });
+  test('they name the button he has, and on a touch screen the word that stands on it', () => {
+    const G = mine(), { app, again } = show(G), said = last => { app.input = { last }; again(); return text('ib'); }; G.freeThrows.setup({ p: G.p[0], n: 1 }); until(G, () => G.ball.own === G.p[0], 3); assert.deepEqual(['keys', 'pad', 'touch'].map(said), ['Space', 'X', 'Shoot'].map(b => `Free throw 1 of 1. Hold ${b}`));
+    G.phase = 'live'; G.coaching.timeout(0); said('touch'); assert.equal(text('ib'), `Press ${words()[0]} to play on`); assert.equal(said('keys'), 'Press Space to play on');
+    app.shift = { out: true, gone: false }; assert.equal(said('touch'), 'You are on the bench. Press Skip to go to your next turn'); assert.equal(words()[0], 'Skip'); assert.ok(el('hud').classes.has('bench')); assert.equal(said('pad'), 'You are on the bench. Press X to go to your next turn');
+    app.shift = { out: false }; G.coaching.now = null; G.inbounds.setup(0, G.inbounds.spot(7, 0)); assert.equal(said('keys'), 'Press E to call for the ball'); assert.ok(!el('hud').classes.has('bench'));
   });
   test('none at the jump ball', () => { const G = game({ user: true, tip: true }); assert.equal(G.phase, 'tip'); assert.equal(says(G), ''); });
   test('a timeout can be cut short', () => { const G = mine(); assert.ok(G.coaching.timeout(0)); assert.match(says(G), /play on/); });

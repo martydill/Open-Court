@@ -72,19 +72,21 @@ export function patchStrands(m, type, u) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aA,aB,aC; attribute vec2 aBend; attribute vec4 aTint; uniform vec3 uBend; uniform float uWide,uPix,uNear; varying vec3 vTan; varying vec4 vTint; varying vec2 vOn; varying float vThin;`)
       .replace('#include <begin_vertex>', `float t=position.y; vec3 on=mix(mix(aA,aB,t),mix(aB,aC,t),t),tan_=normalize(mix(aB-aA,aC-aB,t)+uBend*(aBend.y-aBend.x)*t+1e-6),eye=-(modelViewMatrix*vec4(on,1.)).xyz; float px=length(eye)*uPix,w=uWide*(.71+.52*aTint.w)*(1.-.86*t*t),wide=max(w,px); vThin=w/wide*uNear; vOn=vec2(position.x,t); vTint=aTint; vTan=normalize(normalMatrix*tan_);
-      vec3 sway=uBend*mix(aBend.x,aBend.y,t*t);
+      // A few fine tips lift clear of the silhouette. Keep the roots attached.
+      float lift=smoothstep(.87,1.,aTint.w)*t*t;
+      vec3 sway=uBend*mix(aBend.x,aBend.y,t*t)+normal*lift*.0016;
       // Match the clearance of the shells above the scalp.
       vec3 transformed=on+normal*.0008+sway+normalize(cross(tan_,transpose(mat3(modelViewMatrix))*eye)+1e-7)*wide*.5*position.x;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       #define FACES_LAMP(d) (dot(geometryNormal,d)>-.35) // as far as RE_Direct_Strand lets light through
       uniform vec3 uRim; uniform float uClay,uFace; varying vec3 vTan; varying vec4 vTint; varying vec2 vOn; varying float vThin; vec3 hairT;`)
-      .replace('#include <map_fragment>', `float open=smoothstep(-.15,.75,vOn.y); diffuseColor.rgb=mix(vTint.rgb*mix(.55,1.1,open),vec3(.30),uClay); diffuseColor.a=vThin*(1.-.32*vOn.x*vOn.x)*(1.-smoothstep(.55,1.,vOn.y)*.65)*smoothstep(0.,.12,vOn.y);`)
+      .replace('#include <map_fragment>', `float open=smoothstep(-.15,.75,vOn.y); diffuseColor.rgb=mix(vTint.rgb*mix(.40,1.22,open),vec3(.30),uClay); diffuseColor.a=vThin*(1.-.32*vOn.x*vOn.x)*(1.-smoothstep(.55,1.,vOn.y)*.65)*smoothstep(0.,.12,vOn.y);`)
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal),nonPerturbedNormal=normal; hairT=normalize(vTan);')
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
       void RE_Direct_Strand(const in IncidentLight l,const in vec3 gp,const in vec3 n,const in vec3 v,const in vec3 cn,const in PhysicalMaterial m,inout ReflectedLight r){
         float nl=dot(n,l.direction),wrap=saturate((nl+.35)/1.35),lit=smoothstep(-.25,.35,nl),tl=dot(hairT,l.direction); vec3 h=normalize(l.direction+v); float a=dot(normalize(hairT+n*.08),h),b=dot(normalize(hairT-n*.14),h);
         r.directDiffuse+=l.color*mix(wrap*wrap,sqrt(max(0.,1.-tl*tl))*wrap,${K.curl ? '.35' : '.22'})*BRDF_Lambert(m.diffuseContribution);
-        r.directSpecular+=l.color*lit*(pow(max(0.,1.-a*a),${K.curl ? '30.)*.004' : '60.)*.010'}+pow(max(0.,1.-b*b),12.)*(m.diffuseContribution*.20+.002))*(.3+1.4*vTint.w); }
+        r.directSpecular+=l.color*lit*(pow(max(0.,1.-a*a),${K.curl ? '36.)*.007' : '65.)*.014'}+pow(max(0.,1.-b*b),12.)*(m.diffuseContribution*.20+.002))*(.3+1.4*vTint.w); }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Strand`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.45,.95,open); reflectedLight.indirectSpecular*=.35*open; reflectedLight.directDiffuse*=mix(.55,1.,open); reflectedLight.directSpecular*=open;')

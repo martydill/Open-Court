@@ -38,6 +38,11 @@ export const GUIDE = [
     ['Change a list', '{choose}, up or down, then {choose} again'], ['Resume', '{main}'], ['Skip a replay', 'Any button']
   ].map(l => [...l, ['pad']]).concat([['Move around', 'Tab, and Shift with Tab to go back', ['keys']], ['Choose', 'Enter or Space', ['keys']], ['Back', '{pause}', ['keys']]])]
 ];
+// what a new player needs for his first minute in a game, and alone in practice. The touch buttons say what they are for, so there it is left out
+export const BRIEF = [
+  [['Run', '{run}'], ['Sprint', '{sprint}'], ['Jump shot', 'Hold {shoot}, let go at the top'], ['Pass, switch player', '{pass}'], ['Dribble move, steal', '{move}'], ['Everything else', '{pause}, then Controls']],
+  [['Run', '{run}'], ['Sprint', '{sprint}'], ['Jump shot', 'Hold {shoot}, let go at the top'], ['Next spot', '{pass}'], ['Crossover', '{move}'], ['Everything else', '{pause}, then Controls']]
+];
 const TWIN = { ShiftLeft: 'ShiftRight', ShiftRight: 'ShiftLeft' }, keysFor = what => KEYS[what].map((c, i, l) => keyName(c, !l.includes(TWIN[c]))); // one Shift is only called left or right if the other does something else
 // the keys he runs with: the first of each, and the second if there are four of those too
 function running() { const l = ['up', 'left', 'down', 'right'].map(k => KEYS[k]), all = i => l.map(q => keyName(q[i], true)).join(' '), keys = all(0); if (l.some(q => !q[1])) return keys; return l.every(q => /^Arrow/.test(q[1])) ? tr('{keys} or the arrow keys', { keys }) : keys + tr(' or ') + all(1); }
@@ -51,6 +56,10 @@ function named(device, what, all, says, id) {
   const word = words()[device][what]; if (word) return [[all ? word[0].toUpperCase() + word.slice(1) : word, false]]; let l = device === 'touch' ? (says ? [says] : TAPS[what]).map(s => tr(s)) : device === 'pad' ? (PAD[what] || MENU[what]).map(i => padName(i, id)) : keysFor(what);
   l = [...new Set(l)]; return (all ? l : l.slice(0, 1)).map(n => [n, true]);
 }
+// what he plays with: whatever he used last, or else what there is
+export const using = input => input?.last || (touch ? 'touch' : gamepad() ? 'pad' : 'keys');
+// what to call a button in a hint. says: what stands on the one on a touch screen just then
+export const nameOf = (what, device, says) => named(device, what, false, says, (gamepad() || {}).id)[0][0];
 // a line of the guide in pieces, each [text, is it a button]
 export function spell(line, device, id = '') {
   return tr(line).split(/(\{[^}]+\})/).filter(Boolean).flatMap(s => { const m = s.match(/^\{(\w+)(\*)?(?:\|(.+))?\}$/); return m ? named(device, m[1], !!m[2], m[3], id).flatMap((n, i) => i ? [[tr(' or '), false], n] : [n]) : [[s, false]]; });
@@ -58,19 +67,24 @@ export function spell(line, device, id = '') {
 export const linesFor = (lines, device) => lines.filter(([, , only]) => !only || only.includes(device));
 export const pageFor = device => GUIDE.map(([title, lines]) => [title, linesFor(lines, device)]).filter(([, lines]) => lines.length);
 const el = (tag, ...kids) => { const e = document.createElement(tag); e.append(...kids); return e; };
+const list = (lines, device, id) => el('dl', ...lines.flatMap(([what, how]) => [el('dt', tr(what)), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))]));
 export class Guide {
-  // from: the panel to go back to while the page is open. device: what it is showing
+  // from: the panel to go back to while the page is open. device: what it is showing. told: whether he has had the first help, in a game and in practice
   constructor(app) {
-    this.app = app; this.from = null; this.device = 'keys'; $('ctC').onclick = () => app.match.remap.open(this.device, d => this.again(d)); $('ctM').onclick = () => this.open('optp'); $('ctP').onclick = () => this.open('pausep'); $('ctX').onclick = () => this.close();
+    this.app = app; this.from = null; this.device = 'keys'; this.told = [false, false]; $('ctC').onclick = () => app.match.remap.open(this.device, d => this.again(d)); $('ctM').onclick = () => this.open('optp'); $('ctP').onclick = () => this.open('pausep'); $('ctX').onclick = () => this.close();
     $('ctD').replaceChildren(...DEVICES.map(([k, text]) => { const b = el('button', tr(text)); b.dataset.v = k; b.onclick = () => this.draw(k); return b; }));
   }
   // it starts with whatever he has been playing with
-  open(from) { const { app } = this; this.from = from; this.draw(app.input.last || (touch ? 'touch' : gamepad() ? 'pad' : 'keys')); app.match.show('ctlp'); $('ctlp').scrollTop = 0; $('ctX').focus({ preventScroll: true }); }
+  open(from) { const { app } = this; this.from = from; this.draw(using(app.input)); app.match.show('ctlp'); $('ctlp').scrollTop = 0; $('ctX').focus({ preventScroll: true }); }
+  // The first help beside the court, once a visit. It fades by itself, and only then is it gone: a replay in between hides it for a while. #hint is for a touch screen, #keys for anything else, and the page shows one of them
+  brief(solo) {
+    const i = +solo, both = [$('hint'), $('keys')]; if (this.told[i]) return; this.told[i] = true; const d = using(this.app.input); $('keys').replaceChildren(list(BRIEF[i], d === 'touch' ? 'keys' : d, (gamepad() || {}).id)); for (const e of both) { e.classList.add('on'); e.onanimationend = () => both.forEach(b => b.classList.remove('on')); }
+  }
   // back from changing the buttons
   again(device) { this.draw(device); this.app.match.show('ctlp'); $('ctC').focus({ preventScroll: true }); }
   close() { const { from } = this; this.from = null; this.app.match.show(from); $(from === 'optp' ? 'ctM' : 'ctP').focus({ preventScroll: true }); }
   draw(device) {
     this.device = device; $('ctC').hidden = device === 'touch'; const id = (gamepad() || {}).id; for (const b of $('ctD').children) b.setAttribute('aria-pressed', b.dataset.v === device);
-    $('ctL').replaceChildren(...pageFor(device).map(([title, lines]) => el('section', el('h3', tr(title)), el('dl', ...lines.flatMap(([what, how]) => [el('dt', tr(what)), el('dd', ...spell(how, device, id).map(([t, button]) => button ? el('kbd', t) : t))])))));
+    $('ctL').replaceChildren(...pageFor(device).map(([title, lines]) => el('section', el('h3', tr(title)), list(lines, device, id))));
   }
 }
