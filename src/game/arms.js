@@ -2,12 +2,12 @@
 // All of it only shows what the game has decided, with dice of its own, so none of it changes a game. The one exception is bring: where a rebound is on its way down.
 import { clamp, dice, sm, mix, hyp } from '../math.js';
 import { GRAVITY } from './court.js';
-import { airY } from './jumps.js';
+import { airY, blockTravel } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 import { CONTESTS, SLAP, HANDS_UP, palmAt, chooseContest, chooseHandsUp } from '../animation/contests.js';
 import { BOARDS, DOWN, WAITING, chooseBoard } from '../animation/boards.js';
 import { REACHES, LANE, chooseReach } from '../animation/steals.js';
-const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, HIGH = .605, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, HIGHER = .15, LOWER = .26, NEARER = .20, QUICK = 17, PAST = .6, sign = i => i ? -1 : 1; // HIGHER and LOWER: how much higher or lower than the game has him a man is drawn who goes up for a shot, so that his arm is straight as he meets it, and NEARER how far from where it is a ball he slaps is drawn, at most, in metres; QUICK: how fast his arm can turn at the shoulder, in radians a second. PAST: how far his hand goes on to the side after a slap, out from between the shooter's arms. REACH: from the shoulder to the wrist, with the elbow a little bent; HIGH: for a hand held straight up, where a bent elbow would only bow out to the side; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
+const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, HIGH = .605, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, HIGHER = .09, LOWER = .14, NEARER = .12, QUICK = 17, PAST = .6, sign = i => i ? -1 : 1; // HIGHER and LOWER: how much higher or lower than the game has him a man is drawn who goes up for a shot, so that his arm is straight as he meets it, and NEARER how far from where it is a ball he slaps is drawn, at most, in metres; QUICK: how fast his arm can turn at the shoulder, in radians a second. PAST: how far his hand goes on to the side after a slap, out from between the shooter's arms. REACH: from the shoulder to the wrist, with the elbow a little bent; HIGH: for a hand held straight up, where a bent elbow would only bow out to the side; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
 const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, flat = (v, n) => { const d = dot(v, n); return unit(v.map((q, k) => q - n[k] * d)); }, blend = (a, b, k) => a.map((v, j) => mix(v, b[j], k)), swept = (o, a, b, k, l = k) => { const u = a.map((v, j) => v - o[j]), w = b.map((v, j) => v - o[j]), m = Math.hypot(...u) || 1, n = Math.hypot(...w) || 1, c = clamp(dot(u, w) / m / n, -1, 1), an = Math.acos(c), s = Math.sin(an); if (s < .02) return blend(a, b, k); const p = Math.sin(an * (1 - k)) / s / m, q = Math.sin(an * k) / s / n, R = mix(m, n, l); return o.map((v, j) => v + (u[j] * p + w[j] * q) * R); } /* from a to b round o, and not straight past it */, key = (K, t) => [1, 2, 3].map(i => curve(K, t, i));
 const stretch = u => mix(REACH, HIGH, sm(.15, .50, u)); // how far from the shoulder a hand may be, u above it
 const raise = u => { const k = sm(-.15, .25, u); return [mix(.55, .45, k), mix(-.65, -.15, k), mix(-.40, .40, k)]; }; // where the elbow points with the hand u above the shoulders: down and back, and out in front once it is up
@@ -46,12 +46,18 @@ export class Arms {
   }
   // --------------------------------------------------------------- a hand on somebody's shot
   // the ball has just left it, or him. at: where it was; by: whose shot it was
-  hit(p, b, by) { const a = p.act; if (!a) return; a.on = by; a.past = this.beside(p, by); a.hit = { t: a.t, at: [b.x, b.y, b.z], v: [b.vx, b.vy, b.vz], an: Math.atan2(b.vx, b.vz) }; b.hand = { p, a, off: null }; }
+  hit(p, b, by) { const a = p.act; if (!a) return; a.on = by; a.past = this.beside(p, by); a.hit = { t: null, at: [b.x, b.y, b.z], v: [b.vx, b.vy, b.vz], an: Math.atan2(b.vx, b.vz) }; b.hand = { p, a, off: null }; }
   // which way his hand goes on past the shooter's: to the outside of the arm that had the ball, where the other one isn't
   beside(p, by) { const r = by && by.rig, a = by && by.act; if (!a || a.hand == null || r.sx == null) return null; const [l, h] = [0, 1].map(i => r.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0])), k = a.hand ? 1 : -1, x = (h[0] - l[0]) * k, z = (h[2] - l[2]) * k, u = by.x - p.x, w = by.z - p.z, d = hyp(u, w) || 1, side = Math.sign(-x * w + z * u) || 1; return [-w / d * side, 0, u / d * side]; }
   // He is about to get to a shot, or has. T: seconds until he does, u: seconds since. If the shooter thinks better of it he only has his hand up
   slapping(p, a) {
-    if (a.hit) return { T: 0, u: (a.t - a.hit.t) / (a.rate || 1), at: a.hit.at, v: a.hit.v, an: a.hit.an }; const q = a.goes, b = this.G.ball; if (!q) return null; const o = q.a, T = this.G.defense.left(o); if (q.p.act !== o || b.own && b.own !== q.p || o.done) { a.goes = null; return null; }
+    // The shooter can move before or after the blocker in this step. Start the follow-through
+    // from the first pose they share after contact, so neither order skips the contact frame.
+    if (a.hit) {
+      a.hit.t ??= a.t;
+      return { T: 0, u: (a.t - a.hit.t) / (a.rate || 1), at: a.hit.at, v: a.hit.v, an: a.hit.an };
+    }
+    const q = a.goes, b = this.G.ball; if (!q) return null; const o = q.a, T = this.G.defense.left(o); if (q.p.act !== o || b.own && b.own !== q.p || o.done) { a.goes = null; return null; }
     return { T, u: 0, at: q.due ? q.due(T) : this.G.defense.due(q.p, o, Math.max(0, T)), v: null, an: q.an };
   }
   // Where his wrist goes for that, and which way the palm looks. His arm swings about the shoulder like a flail: drawn back and bent, straight as it meets the ball, and on down past it. w: how much of it is this and not the way he holds his hand up
@@ -70,11 +76,21 @@ export class Arms {
     const turned = Math.acos(clamp(dot(w, a.way), -1, 1)), most = QUICK * this.G.dt; if (turned > most) w = unit(a.way.map((v, j) => mix(v, w[j], most / turned))); a.way = w; const long = Math.max(l, mix(.60, .40, sm(.42, .70, (a.t - a.hit.t) / (a.rate || 1))) * p.s * p.rig.armL) /* and straight, until he is clear of them: an elbow that bends would go through them */; return o.map((v, j) => v + w[j] * long);
   }
   // Does he have to stretch for it (1), or is it so close that he gets that shoulder out of the way, so as to meet it with a straight arm (-1)?
-  far(p, a, { T, at }, g) { const o = this.joint(p, g > 0 ? 0 : 1), up = airY({ ...a, t: a.t + T * (a.rate || 1) }) - airY(a) + .14 * p.s * sm(.03, .12, T) /* and his arm takes the shoulder up with it */, d = Math.hypot(at[0] - o[0] - p.vx * T, at[1] - o[1] - up, at[2] - o[2] - p.vz * T) / (p.s * p.rig.armL); return clamp((d - .62) / .14, -1, 1); }
+  far(p, a, { T, at }, g) { const o = this.joint(p, g > 0 ? 0 : 1), [dx, dy, dz] = blockTravel(p, T), up = dy + .14 * p.s * sm(.03, .12, T) /* and his arm takes the shoulder up with it */, d = Math.hypot(at[0] - o[0] - dx, at[1] - o[1] - up, at[2] - o[2] - dz) / (p.s * p.rig.armL); return clamp((d - .62) / .14, -1, 1); }
   // He goes a little higher than the game has him if his arm would be too short for it, and a little less high if it would have to bend. a.over: by how much, in metres
   rise(f, dt) {
-    const { p, a } = f, s = f.arm && f.arm.slap; if (!s && !a.over) return; let by = 0; if (s && s.T < SLAP.draw[0]) { const i = f.arm.s.side > 0 ? 0 : 1, { to } = this.slap(f, i, s), j = this.socket(p, i), R = FULL * p.s * p.rig.armL, h = Math.sqrt(Math.max(0, R * R - (to[0] - j[0] - p.vx * s.T) ** 2 - (to[2] - j[2] - p.vz * s.T) ** 2)), soon = s.u ? 0 : airY({ ...a, t: a.t + s.T * (a.rate || 1) }) - airY(a); by = to[1] - j[1] - h - soon; }
-    const k = s && s.u ? 1 - sm(.02, .30, s.u) : 1; a.over = clamp((a.over || 0) + (s && !s.u ? by * (1 - Math.exp(-dt * mix(45, 15, sm(0, .10, s.T)))) : 0), -LOWER * p.s, HIGHER * p.s); f.lift = Math.max(Math.min(f.lift, 0), f.lift + a.over * k * (1 - sm(.58, .72, a.t)));
+    const { p, a } = f, s = f.arm && f.arm.slap;
+    if (!s && !a.over) return;
+    if (s && !s.u && s.T < SLAP.draw[0]) {
+      const i = f.arm.s.side > 0 ? 0 : 1, { to } = this.slap(f, i, s), j = this.socket(p, i);
+      const [dx, dy, dz] = blockTravel(p, s.T), R = FULL * p.s * p.rig.armL;
+      const h = Math.sqrt(Math.max(0, R * R - (to[0] - j[0] - dx) ** 2 - (to[2] - j[2] - dz) ** 2));
+      const by = to[1] - j[1] - h - dy, k = 1 - Math.exp(-dt * mix(45, 15, sm(0, .10, s.T)));
+      a.over = clamp((a.over || 0) + by * k, -LOWER * p.s, HIGHER * p.s);
+    } else if (!s) a.over *= Math.exp(-dt * 16);
+    const k = s && s.u ? 1 - sm(.02, .30, s.u) : 1;
+    const airborne = sm(.21, .34, a.t) * (1 - sm(.58, .72, a.t));
+    f.lift = Math.max(Math.min(f.lift, 0), f.lift + (a.over || 0) * k * airborne);
   }
   // The ball is seen to come off his palm, wherever that is, and is where the game has it a moment later
   leaves(b) {
