@@ -34,6 +34,14 @@ export class Picture {
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim }), blur: pass(S.DOF_FRAG, { uTaps: val(42), tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(dof.texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
       final: pass(S.FINAL_FRAG, { ...scene, tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp: val(.86), uGrain: val(.022), uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
   }
+  // These full-screen passes are outside the arena scene. Queue their shaders
+  // while the starters' faces load, before the first frame needs them.
+  compilePasses() {
+    const m = this.mat, passes = [m.spread, m.shrink, m.blur, m.fill, m.glowDown, m.glowUp, m.final];
+    if (this.quality.shade && !this.phone) passes.push(m.shade, m.even);
+    if (this.ultra) passes.push(m.steady);
+    this.renderer.compile(new THREE.Mesh(this.quad.geometry, passes), this.flatCam, this.flat);
+  }
   get quality() { return LEVELS[this.level]; }
   set exposure(v) { this.mat.final.uniforms.uExp.value = v; }
   // one step better (-1) or worse (1). False when there is none.
