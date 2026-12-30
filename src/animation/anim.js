@@ -517,6 +517,15 @@ export class Rig {
       const pin = this.takeoff ||= { x: P[i], z: P[i + 2] };
       const w = sm(.45, .49, t) * (1 - sm(.56, .65, t)) * this.aw;
       this.leg2(q, (pin.x - P[i]) * w, -this.sole(q) * w, (pin.z - P[i + 2]) * w);
+    } else if ((clip === 'twoFoot' || clip === 'twoFoot~') && t >= .44 && t < .66 && !cut) {
+      const first = clip === 'twoFoot' ? 'L' : 'R', pins = this.takeoff ||= {};
+      for (const q of ['L', 'R']) {
+        const start = q === first ? .44 : .50;
+        if (t < start) continue;
+        const i = C[q + ' Toe0'] * 3, pin = pins[q] ||= { x: P[i], z: P[i + 2] };
+        const w = sm(start, start + .025, t) * (1 - sm(.58, .66, t)) * this.aw;
+        this.leg2(q, (pin.x - P[i]) * w, -this.sole(q) * w, (pin.z - P[i + 2]) * w);
+      }
     } else this.takeoff = null;
     for (let k = 0; k < 2; k++) { const t = C[k ? 'R Toe0' : 'L Toe0'] * 3, f = F[k]; if (dt > 0) { f.vx = cut || f.ex == null ? 0 : (P[t] - f.ex) / dt; f.vz = cut || f.ex == null ? 0 : (P[t + 2] - f.ez) / dt; } f.ex = P[t]; f.ez = P[t + 2]; f.eh = f.h + f.up; }
     const still = Math.max(0, 1 - this.wm * 1.6) * (this.gn && this.gn.startsWith('shakeleg') ? 1 - this.gw : 1); for (let k = 0; k < 2; k++) this.rest(k ? 'R' : 'L', F[k], still, cut ? 0 : dt);

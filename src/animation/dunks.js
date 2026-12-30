@@ -72,6 +72,27 @@ export const DUNKS = {
   standrev: { base: 'shot', rel: .72, two: 1, t0: .04, air: .66, off: .41, land: .965, end: 1.2, arc: [.40, .99], stand: .58, spin: [.30, .64, 1], say: n => tr('{name}, in reverse', { name: n }), ball: [[.06, 0, -.28, .36, 0], [.28, 0, -.2, .38, 0], [.44, 0, .5, .47, -30], [.6, 0, .7, .07, -90]], lean: [[0, 0], [.22, .14], [.52, -.10], [.72, -.38], [.86, -.18], [1.0, 0]], legs: [[.38, 0, 0], [.56, .30, .90], [.74, .10, .55], [.93, 0, 0]] },
   stand: { base: 'shot', rel: .70, two: 1, t0: .04, air: .66, off: .41, land: .965, end: 1.2, arc: [.40, .99], say: n => tr('{name} with the power dunk', { name: n }), ball: [[.06, 0, -.28, .36, 0], [.3, 0, -.2, .38, 0], [.45, 0, .54, .43, -10], [.58, 0, .7, -.02, -10]], lean: [[0, 0], [.25, .16], [.56, -.20], [.71, .28], [.95, 0]], legs: [[.4, 0, 0], [.58, -.05, .80], [.74, .35, .45], [.93, 0, 0]] }
 };
+// Running two-foot finishes share the hand paths, release and calls with
+// their one-foot counterparts. Both feet push before the airborne pose
+// starts. Bring them back underneath him together for the landing.
+const power = [[.62, 0, 0], [.78, -.14, .72], [.94, .24, .58], [1.10, .28, .35], [1.28, 0, 0]];
+const bow = [[.62, 0, 0], [.82, -.32, 1.15], [.99, .40, .72], [1.14, .24, .32], [1.28, 0, 0]];
+const tuck = [[.62, 0, 0], [.79, .84, 1.35], [.96, .28, .74], [1.10, .18, .40], [1.28, 0, 0]];
+const turn = [[.62, 0, 0], [.80, .32, .92], [.98, .06, .55], [1.18, .16, .24], [1.28, 0, 0]];
+const sweep = [[.62, 0, 0, 0, 0], [.81, -.10, .72, .39, 1.06], [.99, .29, .53, .43, .59], [1.28, 0, 0, 0, 0]];
+const plants = {
+  one: { legs: power }, two: { legs: power }, tomahawk: { legs: bow }, arch: { legs: bow },
+  windmill: { legs: sweep }, mill2: { legs: power },
+  spin360: { legs: turn, spin: [.57, .97, 2] }, mill360: { legs: turn, spin: [.56, .97, 2] },
+  // Fold around the ball only after the block foot has pushed off.
+  between: { legs: [[.60, 0, 0, 0, 0], [.75, -.12, .52, 1.94, .72], [.82, 0, .70, 1.98, .90], [1.02, .3, .5, .4, .5], [1.28, 0, 0, 0, 0]] },
+  double: { legs: tuck }, clutch1: { legs: tuck },
+  reverse: { legs: turn }, reverse1: { legs: turn }, pump: { legs: tuck },
+  scoop: { legs: sweep }, side: { legs: sweep }, cradle: { legs: sweep }, statue: { legs: bow }
+};
+for (const [finish, pose] of Object.entries(plants)) {
+  DUNKS['plant-' + finish] = { ...DUNKS[finish], ...pose, base: 'twoFoot', finish };
+}
 // What his legs do while he hangs on the rim: thigh and knee, the free side's and then the dunking side's.
 // still: as he came. tuck: heels up under him. swing: both legs up in front. kick: one leg thrown up. bow: arched, with his feet behind him
 export const HANGS = { still: [.15, .30, .15, .30], tuck: [.35, 1.55, .25, 1.45], swing: [1.25, .75, 1.15, .65], kick: [.10, .55, 1.65, .60], bow: [-.38, .95, -.30, .70] };
@@ -87,7 +108,21 @@ export function chooseDunk(r, { free, d, big, stand, last, jmp = 99, side = 0 })
     : { tomahawk: 1.6, scoop: 1, windmill: 2.6, fly: 2.4, cradle: 2, arch: 2, statue: 1.8, mill2: 1.8, reverse: 1.7, reverse1: 1.7, spin360: 1.7, between: 1.6, pump: 1.5, double: .8, clutch1: .6, side: 1.2, two: 1.1, mill360: 1.1, one: .7 };
   const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; for (const n in LEAP) if (jmp < LEAP[n]) delete w[n]; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double', 'clutch1']) delete w[n];
   if (free > 3.5 && d > 3.2 && d < 4.4 && side < .9) w.glass = 1.6; // nobody near him: time to throw it off the backboard
-  if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([last], .08); return draw(r, w) || (stand ? 'stand' : 'two');
+  if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([DUNKS[last]?.finish || last], .08);
+  // Split each eligible finish's weight in place. This keeps the same
+  // single roll, difficulty gates and odds for each kind of finish.
+  if (!stand && d >= 2.7 && d <= 4.2) {
+    const choices = {}, share = big ? .60 : .40;
+    for (const [name, weight] of Object.entries(w)) {
+      if (!plants[name]) choices[name] = weight;
+      else {
+        choices[name] = weight * (1 - share);
+        choices['plant-' + name] = weight * share;
+      }
+    }
+    return draw(r, choices);
+  }
+  return draw(r, w) || (stand ? 'stand' : 'two');
 }
 // what he does with a teammate's lob. free: metres to the nearest defender
 export const chooseLob = (r, { big, free, jmp = 99 }) => draw(r, { alley: big ? 1.6 : 3, alley2: big ? 4 : 1.4, alley3: free > 1.2 && jmp > 72 ? 1.6 : 0, alleyrev: free > 1.6 && jmp > 74 ? 1.1 : 0 });
