@@ -42,3 +42,42 @@ describe('hands', () => {
 describe('dribbling on the move in the viewer', () => {
   for (const id of ['drib-walk', 'drib-jog', 'drib-sprint', 'cross-run', 'behind']) test(id, () => { const y = watch(id, (p, G) => G.ball.st === 'drib' ? G.ball.y : 9); assert.ok(Math.max(...y) < 9, 'he carries it'); assert.ok(Math.min(...y) < .25 && y.length * STEP > .9, `never lower than ${Math.min(...y)}`); });
 });
+
+describe('ground contact between moves', () => {
+  for (const m of MEN) {
+    test(`${m[0].name} gets a shoe down while braking and gathering`, () => {
+      for (const id of ['stop', 'pullup', 'stepback-shot']) {
+        const frames = watch(id, p => {
+          const a = p.act, t = id === 'stop' ? p.hl.t : a?.t;
+          return { t, air: Math.min(p.rig.sole('L'), p.rig.sole('R')) / p.s };
+        }, m).filter(f => f.t >= .14 && f.t <= .23);
+        assert.ok(frames.length >= 4 && frames.every(f => f.air < .018), id);
+      }
+    });
+    for (const id of ['layup', 'dunk-one']) test(`${m[0].name} plants before takeoff in ${id}`, () => {
+      const steps = watch(id, p => {
+        const q = p.act?.clip === 'layup~' ? 'R' : 'L';
+        return { t: p.act?.t, toe: bone(p, q + ' Toe0'), height: p.rig.sole(q) };
+      }, m).filter(f => f.t >= .49 && f.t <= .56);
+      assert.ok(steps.length >= 3);
+      for (const f of steps) {
+        assert.ok(Math.abs(f.height) < .015, `sole height ${f.height}`);
+        assert.ok(far(f.toe, steps[0].toe) < .025, 'takeoff foot moved');
+      }
+    });
+  }
+});
+
+test('a cut can interrupt a sprint stop without snapping upright', () => {
+  for (const frame of [38, 41, 44, 47, 50]) {
+    const t = new Take(L, MEN[0][0], LIST.find(i => i.id === 'stop'), false);
+    t.after(frame * STEP, () => { t.want.x = 1; t.want.sprint = true; });
+    const rows = record(t, () => ['Pelvis', 'L Toe0', 'R Toe0'].map(n => bone(t.p, n)));
+    for (let i = frame; i < frame + 12; i++) {
+      rows[i].forEach((at, j) => {
+        const next = rows[i - 1][j].map((x, k) => 2 * x - rows[i - 2][j][k]);
+        assert.ok(far(at, next) < (j ? .13 : .04), `stop interrupted at ${frame}, joint ${j} jumped at ${i}`);
+      });
+    }
+  }
+});

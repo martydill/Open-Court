@@ -35,6 +35,17 @@ describe('drawn layups', () => {
       assert.ok(D.ball.at(-1)[0] > MOVES[k].rel && D.off < MOVES[k].rel, `${k}: one hand lets it go, and follows through`);
     }
   });
+  for (const k of OWN) test(`${k}: the shooting knee stays up through release and comes down for landing`, () => {
+    for (const left of [false, true]) for (const man of [0, 4]) {
+      let drive = 0, landing = false;
+      finish(k, 3, 0, { left, man }, (G, p, a) => {
+        const rise = (at(p, left ? 'L Calf' : 'R Calf')[1] - at(p, left ? 'R Calf' : 'L Calf')[1]) / p.s;
+        if (a.t >= a.rel - .13 && a.t <= a.rel) { assert.ok(rise > .13, `${k} at ${a.t}: knee lead ${rise}`); drive++; }
+        if (a.t >= MOVES[k].land && !landing) { assert.ok(Math.abs(rise) < .08); landing = true; }
+      });
+      assert.ok(drive && landing);
+    }
+  });
   for (const k of Object.keys(LAYUPS)) test(`${k}: no joint is forced, and the ball never leaves his hand until he lets it go`, () => {
     everywhere(k, (G, p, a, tag) => {
       for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 136, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); if (a.t > a.t0 + .15) assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); assert.ok(shin(p, q) < 20, `${tag}: ${q} shin`); assert.ok(knee(p, q) > -12 && knee(p, q) < 135, `${tag}: ${q} knee`); }

@@ -22,7 +22,17 @@ export class Throws {
   hands(f) {
     const { p, a, W, dv, H, F, ball: b, own } = f, D = PASSES[a.kind], t = a.t, S = p.s, [l, u, w] = this.path(p, a), at = own ? [b.x, b.y, b.z] : W(l, u, w), gone = sm(a.rel, a.rel + .10, t), k = 1 - sm(a.end - .18, a.end, t), P = [1, 2, 3].map(i => curve(D.palm, t, i)), joint = i => p.rig.shoulder(i);
     const hold = (i, n) => { const s = joint(i), o = dv(0, .12, .20), f = flat(unit(at.map((v, j) => v - s[j])).map((v, j) => v + o[j]), n); return { p: at.map((v, j) => v - n[j] * GRIP[0] - f[j] * GRIP[1]), f, n }; }; // the fingers follow the arm
-    if (D.two) { for (const i of BOTH) { const g = sign(i), h = hold(i, unit(dv(g * P[0], P[1], P[2]))), z = gone, n = flat(blend(h.n, dv(g * .55, -.75, .25), z), h.f); H[i] = { p: blend(h.p, W(l + g * .15 * S, u, w + .02), z), f: h.f, n, w: own ? 1 : k, on: own ? GRIP : null, begin: !t, slip: SLIP, pole: [.62, -.42, -.10], rate: own ? 24 : 20 }; F[i] = own ? 1 : 2; } return; }
+    if (D.two) {
+      for (const i of BOTH) {
+        const g = sign(i), h = hold(i, unit(dv(g * P[0], P[1], P[2])));
+        // Roll the thumbs down and reach along the pass. The grip alone points the fingers across a bounce pass.
+        const z = own ? 0 : gone, fwd = dv(g * .16, D.floor ? -.68 : -.10, 1);
+        const fingers = unit(blend(h.f, fwd, z)), n = flat(blend(h.n, dv(g * .75, -.55, .12), z), fingers);
+        H[i] = { p: blend(h.p, W(l + g * .23 * S, u, w + .06), z), f: fingers, n, w: own ? 1 : k, on: own ? GRIP : null, begin: !t, slip: SLIP, pole: [.62, -.42, -.10], rate: own ? 24 : 20 };
+        F[i] = own ? 1 : 2;
+      }
+      return;
+    }
     const i = a.hand, g = a.side, j = 1 - i, h = hold(i, unit(dv(g * P[0], P[1], P[2]))), up = sm(-.15, .25, curve(D.ball, t, 2)); H[i] = { ...h, w: own ? 1 : k, on: own ? GRIP : null, begin: !t, slip: SLIP, pole: D.elbow ? [1, 2, 3].map(i => curve(D.elbow, t, i)) : [mix(.55, .75, up), mix(-.55, -.05, up), mix(-.45, -.10, up)], rate: own ? 26 : 30 }; F[i] = own ? 1 : 2;
     const m = this.mid(p), q = W(m[0] - g * curve(D.free, t, 1) * S, m[1] + curve(D.free, t, 2) * S, m[2] + curve(D.free, t, 3) * S), off = D.off ? sm(D.off, D.off + .12, t) : 1, e = sign(j), n1 = unit(dv(-e * .55, -.65, .40)), f1 = flat(unit(q.map((v, k) => v - joint(j)[k])), n1), s = hold(j, unit(dv(-e * .90, .15, .15))), n = unit(blend(s.n, n1, off));
     H[j] = { p: blend(s.p, q, off), f: flat(blend(s.f, f1, off), n), n, w: k * (D.off ? 1 : sm(0, .12, t)), pole: [.60, -.55, -.35], rate: 16 }; F[j] = 1 - .6 * off;

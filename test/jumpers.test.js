@@ -70,6 +70,18 @@ describe('as real shooters stand', () => {
   });
   // In photographs of good shooters the ball waits over the forehead, and then the arm goes up steeply beside the head and stays there. The captured one was pushed out ahead of him, off to the side and only half as high
   const reach = (kind, form = {}) => { const l = []; for (const left of [false, true]) for (const man of [0, 4]) shoot(kind, { left, man, form }, (G, p, a) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), g = a.hand ? -1 : 1, q = a.hand ? 'R' : 'L', from = (v, o) => { const d = sub(v, o); return [g * (c * d[0] - s * d[2]) / p.s, d[1] / p.s, (s * d[0] + c * d[2]) / p.s]; }, [U, F, H, N] = ['UpperArm', 'Forearm', 'Hand'].map(n => at(p, `${q} ${n}`)).concat([at(p, 'Head')]), w = from(H, U), b = G.ball; l.push({ t: a.t, done: a.done, land: a.land, up: Math.asin(w[1] / Math.hypot(...w)) * DEG, side: from(H, N)[0], elbow: arm(p, a.hand).elbow, upper: from(F, U)[1], ball: from([b.x, b.y, b.z], N) }); }); return l; };
+  test('jump shot follow-through reaches forward as the wrist folds', () => {
+    for (const left of [false, true]) {
+      let frames = 0;
+      shoot('jumper', { left }, (G, p, a) => {
+        if (a.t < .76 || a.t > .82) return;
+        const q = left ? 'L' : 'R', arm = sub(at(p, q + ' Hand'), at(p, q + ' UpperArm'));
+        assert.ok(arm[2] > .26 * p.s);
+        frames++;
+      });
+      assert.ok(frames);
+    }
+  });
   test('the ball waits over his forehead, with his elbow up under it', () => { const l = reach('jumper').filter(m => m.t > .50 && m.t < .54); assert.ok(l.length); for (const m of l) { const [x, y, z] = m.ball.map(v => v * 100); assert.ok(x > 5 && x < 22 && y > 33 && y < 50 && z > 8 && z < 26, `${x.toFixed(0)}, ${y.toFixed(0)}, ${z.toFixed(0)} cm from his head`); assert.ok(m.upper > 0, 'elbow under his shoulder'); } });
   for (const [k, form] of [['jumper', {}], ['jumper', { out: .105, side: .045, hi: -.085, one: 1 }], ['jumper', { out: .105, side: .045, hi: .065, one: 0, flare: 1 }], ['pullup', {}], ['over', {}], ['quick', {}]]) test(`${k} ${JSON.stringify(form)}: he lets go with his arm up beside his head, and leaves it there until he lands`, () => {
     let n = 0; for (const m of reach(k, form)) if (m.t > .63 && m.t < m.land - .12) { n++; const tag = `at ${m.t.toFixed(2)}`; assert.ok(m.up > 58 && m.up < 82, `arm ${m.up.toFixed(0)} degrees up ${tag}`); assert.ok(m.side > .08 && m.side < .26, `hand ${(m.side * 100).toFixed(0)} cm to the side of his head ${tag}`); if (m.done && m.t > .68) assert.ok(m.elbow < 32, `elbow bent ${m.elbow.toFixed(0)} degrees ${tag}`); } assert.ok(n > 30);
