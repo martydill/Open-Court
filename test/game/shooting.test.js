@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DUNKS } from '../../src/animation/dunks.js';
+import { blockRise, blockTravel } from '../../src/game/jumps.js';
 import { rash } from '../../src/game/ratings.js';
 import { CT, empty, put, run, until, fly, events, rolls, HOOP, DT } from '../helpers.js';
 
@@ -91,6 +92,36 @@ describe('release', () => {
 
 describe('blocks', () => {
   const block = (roll, act = { t: .4 }, d = .5, o) => { const G = shooter(5, o); G.shooting.shoot(G.p[0]); put(G.p[5], 0, G.p[0].z + d + .3, { act: { name: 'block', ...act } }); G.p[0].act.t = .64; Object.assign(G.ball, { x: 0, y: 2.5, z: G.p[0].z + .3 }); G.rnd = rolls([roll], .99); G.shooting.launch(G.p[0]); return G; };
+  test('only a high enough jumper at the right point in his jump can touch a high shot', () => {
+    const G = shooter(), p = G.p[0], e = put(G.p[5], 0, p.z + .35);
+    G.rnd = () => 0;
+    Object.assign(G.ball, { x: 0, y: 3.03, z: p.z });
+    const reaches = (jmp, t) => {
+      e.act = null; rate(e, { jmp }); G.defense.jump(e); e.act.t = t;
+      return G.defense.stopper(p, { name: 'shot' }) === e;
+    };
+    assert.ok(!reaches(45, .5));
+    assert.ok(reaches(95, .5));
+    assert.ok(!reaches(95, .2) && !reaches(95, .68));
+  });
+  test('the forecast follows the moving defender and his actual jump clip', () => {
+    const G = shooter(), e = put(G.p[5], -1, 0, { vx: 5, vz: -2 });
+    G.defense.jump(e); e.act.t = .30;
+    const [dx, dy, dz] = blockTravel(e, 9 * DT), up = blockRise(e, e.act.t);
+    for (let i = 0; i < 9; i++) G.movement.action(e, DT);
+    assert.ok(Math.abs(e.x + 1 - dx) < .01 && Math.abs(e.z - dz) < .01);
+    assert.ok(Math.abs(blockRise(e, e.act.t) - up - dy) < .001);
+  });
+  test('a predicted block is cancelled if the ball gets beyond his fingers or he lands', () => {
+    const G = shooter(), p = G.p[0], e = put(G.p[5], 0, p.z + .35);
+    G.defense.jump(e); e.act.t = .5;
+    const a = { name: 'shot', stop: e };
+    Object.assign(G.ball, { x: 0, y: 3.2, z: p.z });
+    assert.equal(G.defense.blocks(p, a), false);
+    e.act.t = .77; G.ball.y = 2.35;
+    assert.equal(G.defense.blocks(p, a), false);
+    assert.equal(G.ball.own, p); assert.equal(e.st.blk, 0);
+  });
   test('a block is a missed attempt and leaves the ball loose', () => { const G = block(0); assert.equal(G.p[5].st.blk, 1); assert.equal(G.p[0].st.fga, 1); assert.equal(G.ball.shot, null); assert.equal(G.ball.st, 'free'); assert.equal(G.ball.last, 1); assert.deepEqual(events(G, 'block'), [{ n: 'block', by: 5, on: 0 }]); });
   test('needs luck, the right moment and to be close enough', () => { assert.equal(block(.5).p[5].st.blk, 0); assert.equal(block(0, { t: .1 }).p[5].st.blk, 0); assert.equal(block(0, { t: .8 }).p[5].st.blk, 0); assert.equal(block(0, undefined, 1).p[5].st.blk, 0); });
   test('a blocked three is a missed three', () => { const G = shooter(8); G.shooting.shoot(G.p[0]); put(G.p[5], 0, G.p[0].z + .5, { act: { name: 'block', t: .4 } }); Object.assign(G.ball, { x: 0, y: 2.5, z: G.p[0].z + .3 }); G.rnd = () => 0; G.shooting.launch(G.p[0]); assert.equal(G.p[0].st.tpa, 1); });

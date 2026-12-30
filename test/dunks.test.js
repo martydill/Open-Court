@@ -49,8 +49,9 @@ describe('chooseDunk', () => {
 
 // plays a dunk and calls each(G, p, a) after every step until he lands
 const NEW = ['scoop', 'clutch1', 'knee', 'arch', 'side', 'fly', 'mill2', 'stand1', 'standrev'];
-function play(style, { left = false, x = 0, man = 0, user = false, hung = null, held = 0 } = {}, each) {
+function play(style, { left = false, x = 0, man = 0, jump, user = false, hung = null, held = 0 } = {}, each) {
   const still = DUNKS[style].base === 'shot', G = empty({ dunk: style, user }), p = put(G.p[man], x, HOOP - (still ? 1.6 : 3.4), { yaw: 0 }); p.yaw = Math.atan2(-p.x, HOOP - p.z); G.poss = 0; G.give(p, 'hold'); if (user) G.ctrl = p; G.poseAll(DT); G.flight.step(DT);
+  if (jump != null) p.a = { ...p.a, jmp: jump };
   G.shooting.handed = () => left; G.acting.r = () => .99; if (!still) p.vz = 4; G.dunks.start(p, still); const a = p.act; if (hung) a.hung = hung; until(G, () => p.act !== a, 6, () => { G.controls.held = a.hg < held; if (p.act === a) each(G, p, a); }); return a;
 }
 const sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), unit = a => a.map(v => v / (len(a) || 1)), at = (p, n) => p.rig.bone(n, [0, 0, 0]), bend = (p, q) => { const u = unit(sub(at(p, q + ' Forearm'), at(p, q + ' UpperArm'))), f = unit(sub(at(p, q + ' Hand'), at(p, q + ' Forearm'))); return [Math.acos(Math.max(-1, Math.min(1, u[0] * f[0] + u[1] * f[1] + u[2] * f[2]))) * 180 / Math.PI, u, f]; };
@@ -97,6 +98,28 @@ describe('a drawn dunk', () => {
     for (const style of ['side', 'fly', 'stand1']) for (const left of [false, true]) { let was = null, n = 0; play(style, { left }, (G, p, a) => { const o = 1 - a.hand ? 'R' : 'L', h = inFront(p, at(p, o + ' Hand')); if (was && a.t > DUNKS[style].ball[0][0]) assert.ok(len(sub(h, was)) < 13 * DT, `${style} at ${a.t.toFixed(2)}`); was = h; if (!a.done && a.t > a.rel - .15) { n++; assert.ok(bend(p, o)[0] < 80, `${style}: elbow at ${bend(p, o)[0].toFixed(0)}`); } }); assert.ok(n > 3); }
   });
 });
+test('a better jumper gets higher, and the same man gets more lift with a run-up', () => {
+  for (const man of [0, 4]) {
+    const rise = (style, jump) => {
+      let peak = 0;
+      play(style, { man, jump }, (G, p) => {
+        const standing = p.rig.lift(p.rig.L.stand) * p.s;
+        peak = Math.max(peak, at(p, 'Pelvis')[1] - standing);
+        // Even fully upright, an ordinary jumper should have room above his head under the ring.
+        if (jump === 55) assert.ok(2 * p.s + peak < CT.RIM - .08);
+      });
+      return peak;
+    };
+    let lastRun = 0, lastStand = 0;
+    for (const jump of [55, 75, 95]) {
+      const run = rise('two', jump), stand = rise('stand', jump);
+      assert.ok(run > lastRun + .03 && stand > lastStand + .03, `player ${man} at ${jump}`);
+      assert.ok(run > stand + .06, `player ${man} at ${jump}: ${run} running, ${stand} standing`);
+      lastRun = run; lastStand = stand;
+    }
+  }
+});
+
 describe('the throw-down', () => {
   // the wrist, the knuckles and the ball over the ring, frame by frame; r is the frame in which he lets go
   const knuckles = (p, i) => { const { L, G } = p.rig, A = L.arm[i], m = A.Ha * 9; return at(p, (i ? 'R' : 'L') + ' Hand')[1] + .10 * (G[m + 3] * A.hd[0] + G[m + 4] * A.hd[1] + G[m + 5] * A.hd[2]) / len(A.hd); };
@@ -105,7 +128,8 @@ describe('the throw-down', () => {
     for (const left of [false, true]) for (const man of [0, 1, 4]) {
       const [l, r] = film(style, { left, man, x: .5 }), tag = `${left ? 'left' : 'right'}, player ${man}: `, before = l.slice(Math.max(0, r - 12), r), top = Math.max(...before.map(f => f.ball)), last = l[r - 1]; assert.ok(top > .27, `${tag}the ball only gets ${(top * 100).toFixed(0)} cm over the ring`); assert.ok(top - last.ball > .08, `${tag}it comes down ${((top - last.ball) * 100).toFixed(0)} cm in his hand`);
       const v = (l[r - 1].ball - l[r - 2].ball) / DT; assert.ok(v < -2.2, `${tag}at ${v.toFixed(1)} m/s`); assert.ok(before.every(f => f.gap < .30) && l[r].gap < .30, `${tag}his hand comes off it`);
-      const high = Math.max(...before.map(f => f.wrist)); assert.ok(high > .15, `${tag}his wrist is ${(high * 100).toFixed(0)} cm over the ring`); for (let i = r; i < r + 4; i++) assert.ok(l[i].hand < l[i - 1].hand - .02, `${tag}his hand stops ${i - r} frames after the ball has gone, ${(l[i - 1].hand - l[i].hand).toFixed(3)}`); assert.ok(l[r + 3].hand < .04, `${tag}his fingers are not in the hoop: the knuckles are ${(l[r + 3].hand * 100).toFixed(0)} cm over the ring`);
+      // A low finish can clear the iron with the wrist below the centre of the ball.
+      const high = Math.max(...before.map(f => f.wrist)); assert.ok(high > .08, `${tag}his wrist is ${(high * 100).toFixed(0)} cm over the ring`); for (let i = r; i < r + 4; i++) assert.ok(l[i].hand < l[i - 1].hand - .02, `${tag}his hand stops ${i - r} frames after the ball has gone, ${(l[i - 1].hand - l[i].hand).toFixed(3)}`); assert.ok(l[r + 3].hand < .04, `${tag}his fingers are not in the hoop: the knuckles are ${(l[r + 3].hand * 100).toFixed(0)} cm over the ring`);
     }
   });
 });
@@ -115,6 +139,7 @@ describe('hanging on the rim', () => {
     const seen = {}; for (const hung in HANGS) for (const left of [false, true]) for (const style of ['one', 'two', 'reverse', 'fly']) {
       let was = null, mid = null; const a = play(style, { left, user: true, hung, held: .9 }, (G, p, a) => {
         G.antics.hanging = () => null; // he only hangs there: a chin-up tucks his knees, see antics.test.js
+        if (a.hg) assert.ok(Number.isFinite(G.dunks.rimLift(p, a)), `${style} lost its lift on the rim`);
         const o = at(p, 'Pelvis'), f = ['L Foot', 'R Foot'].map(n => { const d = sub(at(p, n), o), c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; }); if (was && a.hg) f.forEach((v, i) => assert.ok(len(sub(v, was[i])) < 9 * DT, `${style}, ${hung}: foot at ${a.hg.toFixed(2)}`)); was = f; if (a.hg > .7 && !mid) mid = left ? [f[1], f[0]] : f;
         if (a.dropped && a.t > a.land) assert.ok(f.every(v => v[1] < -.55), `${style}, ${hung}: his feet are not under him`);
       }); assert.ok(a.hg > .8 && mid, `${style}, ${hung}`); if (style === 'two' && !left) seen[hung] = mid;

@@ -12,7 +12,7 @@ const lower = (p, s) => { const F = at(p, s + 'Forearm'), H = at(p, s + 'Hand'),
 const blocks = [];
 
 before(() => {
-  for (let seed = 1; blocks.length < 24 && seed < 20; seed++) {
+  for (let seed = 1; blocks.length < 24 && seed < 40; seed++) {
     const G = game({ seed, len: 240 }), D = G.defense, own = D.stopper.bind(D); let now = null, busy = -9; D.stopper = (...x) => { const r = G.rnd; G.rnd = () => r() / 8; try { return own(...x); } finally { G.rnd = r; } }; // blocks are rare, so here most shots in reach are
     for (let i = 0; i < 90 * 60; i++) {
       if (G.ball.st === 'act' || G.p.some(p => p.act)) busy = G.t; G.unseen = G.t > busy + 1; G.step(DT); const e = G.ev.find(e => e.n === 'block'); if (e) { const p = G.p[e.by], b = G.ball; now = { p, q: G.p[e.on], s: p.act.show.side > 0 ? 'L ' : 'R ', t: G.t, elbow: elbow(p, p.act.show.side > 0 ? 'L ' : 'R '), gap: 9, deep: 0, v: Math.hypot(b.vx, b.vz) }; } G.ev.length = 0; if (!now) continue;

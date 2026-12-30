@@ -30,7 +30,7 @@ export class Posing {
       act: null, lift: 0, lent: null, work: null, cel: null, poise: null, rim: null, take: null, arm: null, upright: 0, stop: 0, halt: null, cut: null, push: 0, tip: 0, way: null, back: 0, H: [null, null], F: [0, 0], GR: [0, 0] };
   }
   // the captured clip he is in, and how far off the floor
-  clip(f, dt) { const G = this.G, { p, a } = f, q = !a && f.own && f.ball.st === 'hold' && p.board; if (q && q.a.t < q.a.end) { f.act = { name: 'block', t: q.a.t, fade: q.a.fade }; f.lift = liftAt(q.a); } else if (p.emo) { p.emoT += dt; f.act = { name: p.emo, t: p.emoT % G.L.clips[p.emo].dur }; } else if (a && a.name === 'tie') { p.mode = { stance: .5, ready: .5 }; } else if (a && (a.name === 'dive' || a.name === 'fall')) f.act = { name: 'idle', t: 0, fade: .10 }; else if (a && !a.overlay) { f.act = { name: a.clip || a.name, t: a.f ? legT(a) : a.t, fade: a.fade }; if (a.f && (a.done || G.ball.own !== p)) G.shooting.motion(p, a, null); if (a.lift) f.lift = liftAt(a); if (a.dunk && a.done && !a.lost && (a.hg || a.hang > 0 || a.user)) { f.rim = G.antics.onRim(p, a, dt); f.lift += G.antics.lift(p, f.rim); } } else if (!a && f.own && p.cr && f.ball.st === 'drib') f.act = this.handChange(p); }
+  clip(f, dt) { const G = this.G, { p, a } = f, q = !a && f.own && f.ball.st === 'hold' && p.board; if (q && q.a.t < q.a.end) { f.act = { name: 'block', t: q.a.t, fade: q.a.fade }; f.lift = liftAt(q.a); } else if (p.emo) { p.emoT += dt; f.act = { name: p.emo, t: p.emoT % G.L.clips[p.emo].dur }; } else if (a && a.name === 'tie') { p.mode = { stance: .5, ready: .5 }; } else if (a && (a.name === 'dive' || a.name === 'fall')) f.act = { name: 'idle', t: 0, fade: .10 }; else if (a && !a.overlay) { f.act = { name: a.clip || a.name, t: a.f ? legT(a) : a.t, fade: a.fade }; if (a.f && (a.done || G.ball.own !== p)) G.shooting.motion(p, a, null); if (a.dunk && (a.kp || a.hg)) f.lift = G.dunks.rimLift(p, a); else if (a.lift) f.lift = liftAt(a); if (a.dunk && a.done && !a.lost && (a.hg || a.hang > 0 || a.user)) { f.rim = G.antics.onRim(p, a, dt); f.lift += G.antics.lift(p, f.rim); } } else if (!a && f.own && p.cr && f.ball.st === 'drib') f.act = this.handChange(p); }
   // On the rim he hangs from his arms, so his body sinks until they are all but straight. The game stops him where a man of plain arms would hang, and doesn't know that his shoulders come up or the rim bends.
   // a.sag: how far below that he is drawn, in metres. It goes again as he drops, before he lands
   sink(f, dt) {
@@ -75,9 +75,16 @@ export class Posing {
   lean(p, a, work, { tip, way, cel }) { if (cel) { const l = leftward(p, cel.bend), t = tip > .003 ? tip : 0, j = p.jt || { x: 0, z: 0 }; return [l[0] + j.x + (t && way.ax * t), l[1] + j.z + (t && way.az * t)]; } const own = tip > .003 && !work ? [way.ax * tip, way.az * tip] : work ? leftward(p, work.bend) : a && a.D && !a.dunk ? this.G.finishing.bend(p, a) : a && jumperOf(a) ? leftward(p, bendOf(a)) : !a && drawn(p) && this.G.ball.own === p ? this.sway(p, drawn(p)) : null; return p.jt ? own ? [p.jt.x + own[0], p.jt.z + own[1]] : [p.jt.x, p.jt.z] : own; }
   sway(p, q) { const k = curve(HANDLES[q.k].bend, q.t, 1) * q.a; return leftward(p, k); } // over the ball, in a drawn dribble move
   dunkBody(p, a, rim) {
+    // Keep his shoulders back as the ball goes through. Leaning over the ring here folds his elbows
+    // out to the sides. With one hand the dunking shoulder is already turned towards the rim.
+    const finish = sm(a.rel - .13, a.rel, a.t) * (1 - sm(a.rel + .05, a.rel + .20, a.t));
+    const forward = (.32 - a.high) * 2;
+    // The between-the-legs transfer keeps him square, so he has to reach forward on the short final swing.
+    const pitch = a.back ? .18 - forward : a.D.swap ? forward + .22 : forward - (a.two ? .18 : .35);
+    const lean = mix(curve(a.D.lean, a.t, 1), pitch, finish);
     const up = a.hg && !a.dropped, first = a.D.ball[0][0]; return {
-      square: (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * .6,
-      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), (up ? .25 : 0) + (rim ? rim.D.knees[1] * rim.up : 0)), stand: !!a.ft, turn: this.dunkTurn(a), actLean: (curve(a.D.lean, a.t, 1) + (a.back ? 0 : .20) * sm(a.rel - .07, a.rel + .03, a.t) * (1 - sm(a.rel + .10, a.rel + .32, a.t))) * (a.hg ? .3 : 1) }; // his trunk goes down with the ball
+      square: (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * mix(1, .6, sm(.12, .32, a.high)),
+      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), (up ? .25 : 0) + (rim ? rim.D.knees[1] * rim.up : 0)), stand: !!a.ft, turn: this.dunkTurn(a), actLean: lean * (a.hg ? .3 : 1) };
   }
   // The captured jump is a layup: he turns his side to the rim on the way up and his back to it coming down. For a dunk he comes round to face it as
   // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.

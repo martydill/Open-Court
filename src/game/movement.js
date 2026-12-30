@@ -1,7 +1,7 @@
 // Moves each player for one step: running, or the shot, pass, dunk or block he is in the middle of.
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT, EDGE } from './court.js';
-import { airY } from './jumps.js';
+import { airY, BLOCK_DRAG } from './jumps.js';
 import { EURO, MOVES, moveOf } from '../animation/moves.js';
 import { curve } from '../animation/dunks.js';
 import { jumperOf } from '../animation/jumpers.js';
@@ -86,7 +86,7 @@ export class Movement {
     if (a.out != null) a.out += dt; if (!hang && !a.fake) a.t += dt * (a.dunk && a.t > a.off0 ? a.air : a.rate); if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return; if (own && !a.done && !a.ft && (a.name === 'shot' || a.name === 'layup')) G.defense.watch(p, a);
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
-    if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * 2.2); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
+    if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * BLOCK_DRAG); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
     if (a.name !== 'layup') { const m = G.o.solo ? 2.3 : 0; p.x = clamp(p.x, -CT.X - .3 - m, CT.X + .3 + m); p.z = clamp(p.z, -CT.Z - m, CT.Z + m); } if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips

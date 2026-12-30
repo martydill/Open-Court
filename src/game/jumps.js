@@ -7,6 +7,19 @@ import { KICKS, jumperOf } from '../animation/jumpers.js';
 export function airY(a) { const m = moveOf(a); if (a.ft || !m) return 0; const [up, down] = a.name === 'shot' && a.arc || m.air, u = (a.t - up) / (down - up); return u > 0 && u < 1 ? 4 * u * (1 - u) * (m.air[2] + (a.name !== 'layup' && a.lift || 0)) : 0; }
 // lift added on top of the captured jump
 export function liftAt(a, t = a.t) { const q = a.arc || [.62, 1.40], u = clamp((t - q[0]) / (q[1] - q[0]), 0, 1); return (a.lift || 0) * 4 * u * (1 - u); }
+// How high the hips are above standing in the block clip, including the player's extra spring.
+export function blockRise(p, t) {
+  const { rig, act } = p, L = rig.L;
+  return (rig.lift(L.root('block', t, [0, 0, 0])[1]) - rig.lift(L.stand)) * p.s + liftAt(act, t);
+}
+// His velocity decays as he jumps. Integrate the same curve for the reach check and the arm swing.
+export const BLOCK_DRAG = 2.2;
+export function blockTravel(p, seconds) {
+  if (!seconds) return [0, 0, 0];
+  const a = p.act, rate = a.rate || 1, t = a.t + seconds * rate;
+  const by = a.mv ? (Math.exp(-BLOCK_DRAG * a.t) - Math.exp(-BLOCK_DRAG * t)) / (BLOCK_DRAG * rate) : 0;
+  return [a.mv ? a.mv[0] * by : p.vx * seconds, blockRise(p, t) - blockRise(p, a.t), a.mv ? a.mv[1] * by : p.vz * seconds];
+}
 // where the legs and trunk are in the captured shot. On a free throw they rise onto the toes, stop short of the jump and settle again.
 export function legT(a) { const t = Math.max(0, a.t - a.ph); if (!a.ft) return t; const u = t < .26 ? t : .26 + .125 * (1 - Math.exp(-(t - .26) / .125)); return u - .05 * sm(a.rel + .10, a.end - .12, a.t); }
 // thigh and knee of each leg in the air, how far the toes drop, and how much his knees point at the hoop: drawn for this kind of shot, or his own way
