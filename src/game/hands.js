@@ -71,13 +71,25 @@ export class Hands {
     if (D.free) this.balance(H, a, p, dv);
     for (const i of BOTH) if (a.two || i === a.hand || D.swap) {
       const on = D.swap ? i === a.hand ? sm(D.swap - .22, D.swap - .02, t) : 1 - sm(D.swap + .01, D.swap + .16, t) : 1; if (on <= 0) continue; const bp = D.swap && i === a.hand ? wait : held; // the other hand is there before the ball is
-      const g = sign(i), f = [bp[0] - a.sh[0] - c * g * .22, bp[1] - a.sh[1], bp[2] - a.sh[2] + s * g * .22], fl = Math.hypot(...f) || 1; for (let q = 0; q < 3; q++) f[q] /= fl; let n = a.two ? dv(-g * mix(.80, .45, snap), mix(.6, .9, snap) * Math.sin(palm), mix(.6, .9, snap) * Math.cos(palm)) : dv(-g * .10, Math.sin(palm), Math.cos(palm)); const fd = n[0] * f[0] + n[1] * f[1] + n[2] * f[2]; n = n.map((v, q) => v - f[q] * fd); const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
+      const g = sign(i), f = [bp[0] - a.sh[0] - c * g * .22, bp[1] - a.sh[1], bp[2] - a.sh[2] + s * g * .22], fl = Math.hypot(...f) || 1; for (let q = 0; q < 3; q++) f[q] /= fl; let n = a.two ? dv(-g * mix(.80, .45, snap), mix(.6, .9, snap) * Math.sin(palm), mix(.6, .9, snap) * Math.cos(palm)) : dv(-g * .10, Math.sin(palm), Math.cos(palm));
+      // Receive the transfer from the side. Reaching under the thigh palm up
+      // would force the wrist to flip over as the arm swings out.
+      if (D.swap && i === a.hand) {
+        const side = dv(-g, .2, .2);
+        n = n.map((v, j) => mix(side[j], v, sm(D.swap + .01, D.swap + .14, t)));
+      }
+      // Roll the palm behind the ball as the elbow rises.
+      if (D.roll && t < D.roll + .19) {
+        const start = D.roll, side = dv(-g, .15, .2);
+        n = n.map((v, j) => mix(side[j], v, sm(start, start + .19, t)));
+      }
+      const fd = n[0] * f[0] + n[1] * f[1] + n[2] * f[2]; n = n.map((v, q) => v - f[q] * fd); const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
       H[i] = { p: [0, 1, 2].map(q => bp[q] - n[q] * .142 - f[q] * .085), f, n, w: w * on, on: GRIP, arc: !!D.swap, pole: (a.two ? [.7 - .2 * m, .1 * m - .45 * (1 - m), .5 * m] : [.35 + .3 * m, mix(-.45, .25, m), .35 * m - .65 * (1 - m)]).map((v, q) => mix(v, a.back ? v : OVER[q], snap)), rate: 40 }; (a.lastH || (a.lastH = []))[i] = { p: [...H[i].p], f: [...f], n: [...n] };
     }
   }
   // the free arm of a one-handed dunk, held out for balance or to keep somebody off
   balance(H, a, p, dv) {
-    const i = 1 - a.hand, g = sign(i), K = a.D.free, { sh } = this.G.dunks.drawn(p, a, a.t, p.x, p.z, p.yaw), on = sm(K[0][0] - .06, K[0][0] + .12, a.t), was = H[i]; if (on <= 0) return; const q = [curve(K, a.t, 1) * g, curve(K, a.t, 2), curve(K, a.t, 3)].map(v => v * p.s), d = dv(...q), l = Math.hypot(q[0] - g * .2 * p.s, q[1], q[2]) || 1, f = [(q[0] - g * .2 * p.s) / l, q[1] / l, q[2] / l]; let n = [-g * .25, -.55, .75]; const k = n[0] * f[0] + n[1] * f[1] + n[2] * f[2]; n = n.map((v, j) => v - f[j] * k); const m = Math.hypot(...n) || 1; // the palm looks ahead and down
+    const i = 1 - a.hand, g = sign(i), K = a.D.free, sh = a.D.base === 'shot' && !a.done ? a.sh : this.G.dunks.drawn(p, a, a.t, p.x, p.z, p.yaw).sh, on = sm(K[0][0] - .06, K[0][0] + .12, a.t), was = H[i]; if (on <= 0) return; const q = [curve(K, a.t, 1) * g, curve(K, a.t, 2), curve(K, a.t, 3)].map(v => v * p.s), d = dv(...q), l = Math.hypot(q[0] - g * .2 * p.s, q[1], q[2]) || 1, f = [(q[0] - g * .2 * p.s) / l, q[1] / l, q[2] / l]; let n = [-g * .25, -.55, .75]; const k = n[0] * f[0] + n[1] * f[1] + n[2] * f[2]; n = n.map((v, j) => v - f[j] * k); const m = Math.hypot(...n) || 1; // the palm looks ahead and down
     H[i] = { p: sh.map((v, j) => v + d[j]), f: dv(...f), n: dv(...n.map(v => v / m)), w: 1 - sm(a.land - .12, a.land + .08, a.t), pole: [.70, -.45, -.30], rate: 14, arc: true }; if (!was || on >= 1) return;
     const to = k => was[k].map((v, j) => mix(v, H[i][k][j], on)); H[i] = { ...H[i], p: to('p'), f: to('f'), n: to('n'), w: mix(was.w, 1, on), pole: to('pole') };
   }
@@ -119,8 +131,16 @@ export class Hands {
       const deep = main ? 1 - sm(.06, .15, T) : 0; if (deep > 0) { const at = [bar[0] + ix * .09, bar[1] + .105 * p.s, bar[2] + iz * .09], ff = [ix * .42, -.91, iz * .42], nn = [-ix * .91, -.42, -iz * .91]; P = P.map((v, m) => mix(v, at[m], deep)); for (let m = 0; m < 3; m++) { f[m] = mix(f[m], ff[m], deep); n[m] = mix(n[m], nn[m], deep); } }
       if (!a.lastH) a.lastH = []; if (main && a.lastH[i] && !a.lastH[i].left) { a.lastH[i].left = true; a.lastH[i].p = p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]); } /* where it really was, which may be short of the place it was sent to */ if (main && T < .06 && a.lastH[i]) { const k = 1 - Math.pow(1 - T / .06, 1.6), q = a.lastH[i]; P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } // on from where the dunk left it
       if (!main && a.D.free) { const k = sm(0, .34, T); this.balance(H, a, p, dv); const q = H[i]; if (k < 1) { P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } w = 1; } // from where it was held out
-      const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - .12); if (go > 0) { const u = sm(0, .26, go), d = dv(g * .10, 0, .40), rs = [sh[0] + d[0], sh[1] - .02, sh[2] + d[2]], md = [bar[0] - ix * .24, bar[1] - .10, bar[2] - iz * .24], v1 = (1 - u) * (1 - u), v2 = 2 * u * (1 - u), v3 = u * u; P = P.map((v, m) => v * v1 + md[m] * v2 + rs[m] * v3); grip *= 1 - sm(0, .07, go); w *= 1 - sm(.24, .52, go); } // let go: back over the rim and down
-      H[i] = { p: P, f, n, w, on: [out, cc], wrap: grip, arc: true, pole: a.back ? [.8, -.1, .3] : [.55, -.25, .42].map((v, m) => mix(v, OVER[m], deep)), rate: main ? 45 : 20 }; F[i] = .35; if (!main && rim && rim.slap > 0) G.antics.slap(pose, i, rim);
+      const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - .12); if (a.dropped) {
+        // After the fingers open the wrists descend with the shoulders.
+        // Bring the arms down in front while he still has room to land.
+        const u = sm(0, .30, go), d = dv(g * .10, .65 - .75 * u, .48 * Math.sin(2 * u));
+        const leave = sm(0, .04, go);
+        P = P.map((v, k) => mix(v, sh[k] + d[k] * p.s, leave));
+        grip *= 1 - sm(0, .07, go);
+        w *= 1 - sm(.16, .36, go);
+      } else if (go > 0) { const u = sm(0, .26, go), d = dv(g * .10, 0, .40), rs = [sh[0] + d[0], sh[1] - .02, sh[2] + d[2]], md = [bar[0] - ix * .24, bar[1] - .10, bar[2] - iz * .24], v1 = (1 - u) * (1 - u), v2 = 2 * u * (1 - u), v3 = u * u; P = P.map((v, m) => v * v1 + md[m] * v2 + rs[m] * v3); grip *= 1 - sm(0, .07, go); w *= 1 - sm(.24, .52, go); } // let go: back over the rim and down
+      H[i] = { p: P, f, n, w, on: a.dropped ? null : [out, cc], released: go > 0, wrap: grip, arc: true, pole: a.back ? [.8, -.1, .3] : [.55, -.25, .42].map((v, m) => mix(v, OVER[m], deep)), rate: main ? 45 : 20 }; F[i] = .35; if (!main && rim && rim.slap > 0) G.antics.slap(pose, i, rim);
     }
   }
   // --------------------------------------------------------------- without the ball

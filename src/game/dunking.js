@@ -31,7 +31,7 @@ export class Dunking {
   }
   // hanging on the rim after a dunk. True while he is up there, and the clip waits for him.
   hang(p, a, dt) {
-    const G = this.G; if (a.D.spin) a.yaw = a.y0 + Math.PI * a.D.spin[2] * a.sdir * sm(a.D.spin[0], a.D.spin[1], a.t); const held = a.user && G.controls.held; let on = false;
+    const G = this.G; if (a.D.spin) a.yaw = this.facing(a, a.t); const held = a.user && G.controls.held; let on = false;
     // top: how high his hips are when he hangs with his arms all but straight. He stops there exactly, not at the first frame past it, and once he has fallen by he can't catch the rim. With his back to the glass he swings further from it, so he hangs higher.
     const hips = t => p.rig.lift(G.L.root(a.clip, t, [0, 0, 0])[1]) * p.s + liftAt(a.descent, t), top = CT.RIM - (a.back ? HANG - .03 : HANG) - (1.2 + .62 * (p.rig.armL - 1)) * p.s; if (a.done && !a.hg && hips(a.t) < top - .05) a.late = true;
     a.descent.top = top;
@@ -56,17 +56,27 @@ export class Dunking {
     const D = a.D, K = D.ball, S = p.s, hipY = this.G.L.root(a.clip, t, [0, 0, 0])[1] * S + liftAt(a, t), ln = curve(D.lean, t, 1), sy = hipY + .57 * S * Math.cos(ln * .7), sf = .57 * S * Math.sin(ln * .7), l = curve(K, k, 1) * (a.hand ? -1 : 1) * S, f = sf + curve(K, k, 3) * S, c = Math.cos(yaw), s = Math.sin(yaw);
     return { b: [x + c * l + s * f, sy + curve(K, k, 2) * S, z - s * l + c * f], sh: [x + s * sf, sy, z + c * sf] };
   }
+  // A reverse lob arrives part way through the turn.
+  facing(a, t) { const spin = a.D.spin; return spin ? a.y0 + Math.PI * spin[2] * a.sdir * sm(spin[0], spin[1], t) : a.y0; }
   // where his hand meets a ball that is in the air: a lob, or his own throw off the glass
-  meeting(p, a) { const [x, z] = this.G.movement.along(a, a.D.meet); return this.drawn(p, a, a.D.meet, x, z, a.y0).b; }
+  meeting(p, a) { const [x, z] = this.G.movement.along(a, a.D.meet); return this.drawn(p, a, a.D.meet, x, z, this.facing(a, a.D.meet)).b; }
   // where the ball will be at time t of a dunk, for whoever goes up to stop it
   ahead(p, a, t) {
     const [x, z] = this.G.movement.along(a, t), { b: [bx, by, bz], sh } = this.drawn(p, a, t, x, z, p.yaw), b = { x: bx, y: by, z: bz }, K = a.D.ball, e = K[K.length - 1][0]; if (t > e) this.throwDown({ ...a, sh }, b, clamp((t - e) / (a.rel - e), 0, 1), this.G.hoop(p.team)); return [b.x, b.y, b.z];
   }
   // the ball during a dunk: drawn path, then through the rim
   carry(p, a, b) {
-    const G = this.G, D = a.D, K = D.ball, t = a.t, q = this.drawn(p, a, t, p.x, p.z, p.yaw), h = G.hoop(p.team); a.sh = q.sh; if (D.toss && t >= D.toss && t < D.meet) { this.offGlass(p, a, b); return; }
+    const G = this.G, D = a.D, K = D.ball, t = a.t, q = this.drawn(p, a, t, p.x, p.z, p.yaw), h = G.hoop(p.team); a.sh = q.sh;
+    if (D.toss && t >= D.toss && t < D.meet) { this.offGlass(p, a, b); return; }
     const w = D.meet ? sm(D.meet - .001, D.meet, t) : sm(Math.max(a.t0, K[0][0] - .14), Math.max(a.t0 + .08, K[0][0]), t); b.x = mix(b.x, q.b[0], w); b.y = mix(b.y, q.b[1], w); b.z = mix(b.z, q.b[2], w);
     const e = K[K.length - 1][0]; if (t > e) this.throwDown(a, b, clamp((t - e) / (a.rel - e), 0, 1), h);
+    // Keep the standing gather at the launch spot. Move the drawn ball
+    // and shoulders with the hips without changing the game's approach.
+    if (D.base === 'shot' && t < .64) {
+      const w = 1 - sm(.32, .64, t);
+      b.lead = [(a.x - p.x) * w, 0, (a.z - p.z) * w];
+      a.sh = q.sh.map((v, i) => v + b.lead[i]);
+    }
   }
   // From where he has it cocked, over the front of the ring with a long arm, then hard down through the middle. u: how much of that is done, from 0 to 1
   throwDown(a, b, u, h) {

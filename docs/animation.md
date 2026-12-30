@@ -73,6 +73,12 @@ For the left and right twists, turn the pose in `dunkBody` and ease off the shou
 
 In the running one-handed dunk, the free arm swings out to balance the ball going back. Its five-column leg keys keep the driving knee ahead through the windup.
 
+Near full extension, a small change in the distance from hip to ankle can straighten the knee in a single frame. On a running dunk, `Rig.pushOff` remembers the previous bend on each planted toe and limits how quickly that knee can open. On a standing dunk, the game already moves him towards the rim during the gather. `Dunking.carry` puts the difference in `ball.lead` and `Posing` uses that same offset for his body. Both feet stay planted until he starts to jump.
+
+For a tomahawk or a side swing, `roll` gives the time when the palm starts turning from the side of the ball into the grip in the keys. The receiving hand on a between-the-legs dunk also comes in from the side so the forearm clears the thigh. For a reverse lob, aim the pass using the direction he will be facing when he catches it.
+
+When he drops from a hang, release the grip in `Hands.onRim` and lower the wrists with the shoulders. Leaving the hands fixed to the rim until the arms fade out makes the elbows buckle at landing. `test/looks.test.js` checks how far the joints turn between pictures, as well as the distance from the fingers to the ball.
+
 Layups other than the plain one are drawn the same way in `layups.js`, from photographs of real ones: a finger roll, one stretched out high, a scoop round a blocker, a reverse, a double clutch, a power layup off two feet, and the ball and the arms of the euro step and the up and under. Each is a path for the ball and the shooting hand, one for the other hand, a turn, a lean and the legs, and `src/game/finishing.js` puts them on him. `test/layups.test.js` checks that no joint is forced, that the hand stays on the ball and that nothing goes through the rim.
 
 `blockRise` and `blockTravel` in `src/game/jumps.js` give the arm swing and the block decision the same forecast. The captured jump peaks later than the parabola used for extra lift. In `Arms.rise` the correction fades in after takeoff and fades out when the shot is cancelled or the player lands. The follow-through starts on the first shared pose after contact, since the shooter can move before or after the defender in a step.
