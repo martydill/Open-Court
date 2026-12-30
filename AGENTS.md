@@ -127,14 +127,16 @@ For a new language, add it to `LANGUAGES` in `src/i18n.js`, make a file with `{}
 The simulation runs without a browser, so the tests need only Node 22 or later. There is nothing to install.
 
 ```sh
+npm run test:quick            # a selection of short checks for local work
 npm test                      # everything; takes well over ten minutes on four cores
 node --test test/game/zone.test.js   # one file, while you work
 npm run test:coverage         # the same, with a coverage table
 npm run test:update-replays   # record the replays again
 ```
 
+- `test:quick` selects files in `package.json` and skips tests whose names start with `simulation - `. Put costly setup inside those tests so skipping them also skips the work. The full suite and CI still run every test file.
 - `test/game/` covers the rules, physics, controls and AI in `src/game/`, one file per area. `test/league/` covers league mode, up to several whole years at a time. `test/app/`, `test/broadcast/`, `test/camera/` and `test/render/` cover the parts of the program that don't draw. `test/sound/` measures every sound (how loud, how high, how long, whether it clicks) and checks the mixer against a stand-in for the browser's audio. Those that need a page or three.js get stand-ins from `test/page.js`, and `test/app/screens.js` adds what it takes to press the editor's buttons and fill in its forms.
-- `test/replay.test.js` plays whole games from fixed seeds, checks the rules after every step and compares the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone, and so should a change to how players move their bodies: the recordings have the score, the clock, the box score, where everybody is and who has the ball, but no poses. Poses are checked by tests of their own, such as `test/smooth.test.js`, `test/feet.test.js`, `test/body.test.js`, `test/joints.test.js` and those in `test/solid/`. If you meant to change how the game plays, record them again and check the diff.
+- `test/replay.test.js` and `test/overtime.test.js` play whole games from fixed seeds, check the rules after every step and compare the result with `test/fixtures/replays.json`. A refactor should leave the recordings alone, and so should a change to how players move their bodies: the recordings have the score, the clock, the box score, where everybody is and who has the ball, but no poses. `test/replay-checks.js` uses those same games for the field and footwork checks. `test/game-motion.test.js` watches six games for smoothness, foot placement and holds. Other pose tests include `test/smooth.test.js`, `test/feet.test.js`, `test/body.test.js`, `test/joints.test.js` and those in `test/solid/`. If you meant to change how the game plays, record them again and check the diff.
 - Tests marked `todo` describe known bugs. They are reported but don't fail the run.
 
 ## Builds and releases
