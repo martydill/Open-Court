@@ -564,15 +564,18 @@ export function patchSurface(m, kind, u) {
           // A continuous sheen at normal effort. Only a few beads form during heavy exertion.
           if(nr>.02 && gSw>.50){
             float density=.055*smoothstep(.50,.93,gSw)*mix(.3,1.,max(brow,max(temple,shoulder)));
+            // Let beads gather above the eyes and forward of the ears, clear of the cheeks.
+            float forehead=max(brow,temple*smoothstep(1.85,1.875,vRest.y))*smoothstep(.012,.05,vRest.z);
+            density+=.10*forehead*smoothstep(.50,.77,gSw);
             vec4 beadShape=bead(vRest*310.,density);
             float drop=nr*smoothstep(.0,.68,beadShape.w);
             roughnessFactor=mix(roughnessFactor,.2,drop);
-            gSh*=1.+.4*drop;
+            gSh*=1.+(.4+.36*forehead)*drop;
             vec3 bg=beadShape.xyz*310.;
             float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest));
             vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
             vec3 g=(r1*dx+r2*dy)*sign(dot(px,r1))/max(abs(dot(px,r1)),1e-9);
-            normal=normalize(normal-g*nr*min(.00042,.45/max(length(g),1e-4)));
+            normal=normalize(normal-g*nr*min(.00042+.00026*forehead,.45/max(length(g),1e-4)));
           }
         }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
