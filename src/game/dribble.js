@@ -36,10 +36,30 @@ export class Dribble {
     const k = (u - u0) / (u1 - u0); let y; if (u < uf) { const t = (u - u0) * per, d = (uf - u0) * per, v = (CT.B - R[1] + 4.9 * d * d) / d; y = R[1] + v * t - 4.9 * t * t; } else { const t = (u - uf) * per, d = (u1 - uf) * per, v = (T[1] - CT.B + 4.9 * d * d) / d; y = CT.B + v * t - 4.9 * t * t; }
     return [mix(R[0], T[0], k), Math.max(CT.B, y), mix(R[2], T[2], k)];
   }
-  // pulled around the body, on the far hip from the defender, then handed to the other side
+  // Bounce across the body as he turns. Keep the game's possession path and draw the bounce with the same flight as a crossover.
   spin(p, at) {
-    const q = p.sp, D = p.dw, S = p.s, u = clamp(q.t / q.d, 0, 1), g = u < .62 ? q.a : -q.a, k = sm(.55, .74, u), l = mix(q.a, -q.a, k); if (!q.s) q.s = this.local(p, this.G.ball); const T = [l * .27, (.90 - .20 * Math.sin(Math.PI * k)) * S, .24 + .16 * Math.sin(Math.PI * k)], w0 = sm(0, .16, u), B = [0, 1, 2].map(m => mix(q.s[m], T[m], w0)); at(B[0], B[1], B[2]);
-    const f = [-g * .30, -.42, .86], n = [-g * .62, -.70, -.12], fl = Math.hypot(...f), nl = Math.hypot(...n); D.i = g > 0 ? 0 : 1; D.w = [0, 1, 2].map(m => B[m] - n[m] / nl * .142 - f[m] / fl * .095); D.f = f; D.n = n; D.touch = true; p.drp = 0;
+    const q = p.sp, D = p.dw, S = p.s, u = clamp(q.t / q.d, 0, 1), k = sm(.55, .74, u), l = mix(q.a, -q.a, k);
+    if (!q.s) q.s = this.local(p, this.G.ball);
+    const T = [l * .27, (.90 - .20 * Math.sin(Math.PI * k)) * S, .24 + .16 * Math.sin(Math.PI * k)], B = T.map((v, i) => mix(q.s[i], v, sm(0, .16, u)));
+    at(...B);
+    const off = .46, down = .625, on = .83, g = u < down ? q.a : -q.a, reach = sm(.30, off, u) * (1 - sm(on, .98, u));
+    const spot = side => [side * .27, .78 * S, .36];
+    // The hands follow through and receive outside the knees. Neither follows the ball to the floor.
+    const hand = side => {
+      const f = unit([-side * .30, -.42, .86]), n = unit([-side * .62, -.70, -.12]);
+      const w = spot(side).map((v, i) => mix(B[i], v, reach) - n[i] * .142 - f[i] * .095);
+      return { i: side > 0 ? 0 : 1, w, f, n };
+    };
+    const flying = u > off && u < on, h = hand(g);
+    if (flying) {
+      const path = this.flight(spot(q.a), spot(-q.a), u, off, down, on, q.d);
+      // Leave room for the knees as the hips turn past the ball.
+      path[2] += .10 * Math.sin(Math.PI * (u - off) / (on - off));
+      this.G.flight.lead(p, path.map((v, i) => v - B[i]));
+      D.o = { ...hand(-g), k: u < down ? sm(off, down, u) : 1 - sm(down, on, u) };
+    } else if (reach) this.G.flight.lead(p, spot(g).map((v, i) => (v - B[i]) * reach));
+    if ((q.pt ?? 0) < down && u >= down) this.G.emit('bounce', { v: 6, x: p.x, z: p.z });
+    q.pt = u; Object.assign(D, h, { touch: !flying }); p.drp = 0;
   }
   // a change of hands that comes from a clip, which has the ball and the hands as well as the body. Clips go from right to left.
   captured(p, v, here, at) {
