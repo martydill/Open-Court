@@ -10,7 +10,10 @@
 // leaves his back to the rim. stand: metres short of the rim he finishes. hang: how much less often he hangs on it
 import { tr } from '../i18n.js';
 export const DUNKS = {
-  one: { rel: .93, say: n => tr('{name} throws it down', { name: n }), ball: [[.58, .08, .1, .36, -40], [.71, .22, .7, .19, -15], [.83, .2, .7, -.16, 0]], lean: [[.55, 0], [.80, -.24], [.95, .20], [1.3, 0]], legs: [[.6, 0, 0], [.80, -.1, .75], [.98, .25, .45], [1.28, 0, 0]] },
+  one: { rel: .93, say: n => tr('{name} throws it down', { name: n }), ball: [[.58, .08, .1, .36, -40], [.71, .22, .7, .19, -15], [.83, .2, .7, -.16, 0]], lean: [[.55, 0], [.80, -.24], [.95, .20], [1.3, 0]],
+    // The free arm sweeps out as the ball goes back. Keep the driving knee ahead until the downswing.
+    free: [[.56, .22, .02, .35], [.72, .50, .08, .32], [.85, .64, -.19, .13], [.97, .52, -.40, -.04], [1.18, .36, -.42, .18]],
+    legs: [[.60, 0, 0, 0, 0], [.72, -.14, .38, .61, .70], [.82, -.23, .65, .69, .97], [.94, .02, .46, .45, .69], [1.08, .21, .32, .22, .34], [1.28, 0, 0, 0, 0]] },
   two: { rel: .93, two: 1, say: n => tr('{name} with two hands', { name: n }), ball: [[.58, 0, .12, .36, -30], [.72, 0, .66, .22, -20], [.83, 0, .7, -.09, -10]], lean: [[.55, 0], [.82, -.28], [.95, .30], [1.3, 0]], legs: [[.6, 0, 0], [.82, -.15, .95], [.97, .45, .55], [1.28, 0, 0]] },
   tomahawk: { rel: .96, say: n => tr('Tomahawk by {name}', { name: n }), ball: [[.54, .08, .02, .36, 0], [.67, .17, .67, .27, 0], [.78, .15, .6, -.23, 0], [.86, .16, .61, -.24, -5]], lean: [[.5, 0], [.68, -.20], [.84, -.44], [.97, .38], [1.16, .16], [1.34, 0]], legs: [[.6, 0, 0], [.82, -.35, 1.25], [.98, .55, .60], [1.28, 0, 0]] },
   // A straight arm sweeps up from the hip, with the other arm trailing and the near knee tucked high.

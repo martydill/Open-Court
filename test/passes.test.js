@@ -28,6 +28,19 @@ describe('the tables', () => {
 const seen = b => { const [x, y, z] = b.drawn || [b.x, b.y, b.z]; return { x, y, z }; };
 
 describe('passes', () => {
+  test('bounce pass follow-through points both hands forward and down', () => {
+    let frames = 0;
+    everybody('pass-bounce', (t, p, tag) => {
+      const a = p.act;
+      if (!a || a.name !== 'pass' || a.t < a.rel + .12 || a.t > a.rel + .16) return;
+      for (const A of p.rig.L.arm) {
+        const f = turnBy(p.rig, A.Ha, A.hd);
+        assert.ok(f[1] < -.25 && f[0] * Math.sin(p.yaw) + f[2] * Math.cos(p.yaw) > .45, tag);
+      }
+      frames++;
+    });
+    assert.ok(frames);
+  });
   for (const [k, D] of Object.entries(PASSES)) test(`${k}: no joint is forced, his hand is on the ball, and it goes when it should`, () => {
     let was = null, now = null, left = 0; everybody('pass-' + k, (t, p, tag) => {
       const a = p.act, b = t.G.ball; if (!a || a.name !== 'pass') { was = null; return; } assert.equal(a.kind, k); if (a !== now) { now = a; was = null; }

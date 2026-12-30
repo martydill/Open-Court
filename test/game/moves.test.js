@@ -17,6 +17,21 @@ describe('dribble moves', () => {
   test('a stepback moves away from the hoop and sets up the shot', () => { const [G, p] = handler(); G.moves.stepback(p); assert.ok(p.vz < -3); assert.ok(p.bk && p.sbT > 1); const d = G.dh(p); until(G, () => !p.bk, 1); assert.ok(G.dh(p) > d + .3); });
   test('a shot off the stepback is remembered as one', () => { const [G, p] = handler(); G.moves.stepback(p); p.bk = null; G.shooting.shoot(p); assert.equal(p.act.name, 'shot'); p.act.t = .64; Object.assign(G.ball, { y: 2.5 }); G.shooting.launch(p); assert.equal(G.ball.shot.kind, 'stepback'); });
   test('a spin turns all the way round and changes hands', () => { const [G, p] = handler({ user: true }); const sd = p.sd; G.moves.spin(p); assert.ok(p.sp); let turned = 0, y = p.yaw; until(G, () => !p.sp, 1, () => { turned += Math.atan2(Math.sin(p.yaw - y), Math.cos(p.yaw - y)); y = p.yaw; }); assert.ok(Math.abs(Math.abs(turned) - 2 * Math.PI) < .4, `${turned} rad`); assert.equal(p.sd, -sd); });
+  test('a spin bounces once between hands, clear of both at the floor', () => {
+    for (const side of [-1, 1]) {
+      const [G, p] = handler({ user: true }); p.sd = side; G.moves.spin(p);
+      let low = Infinity, caught = false;
+      until(G, () => !p.sp, 1, () => {
+        if (!p.sp || !p.dw) return;
+        const b = G.ball, y = b.drawn ? b.drawn[1] : b.y;
+        if (y < .35) assert.equal(p.dw.touch, false);
+        low = Math.min(low, y);
+        if (low < .2 && p.dw.touch && p.dw.i === (side > 0 ? 1 : 0)) caught = true;
+      });
+      assert.ok(low >= CT.B - .001 && low < CT.B + .06 && caught);
+      assert.equal(events(G, 'bounce').length, 1);
+    }
+  });
   test('he spins away from the defender', () => { const f = x => { const [G, p] = handler(); p.yaw = 0; put(G.p[5], x, 5.8); G.moves.spin(p); return p.sp.g; }; assert.equal(f(.5), 1); assert.equal(f(-.5), -1); });
   test('a hesitation slows him, then he bursts', () => { const [G, p] = handler({ user: true }); G.controls.stick = { x: 0, z: 1, sprint: true }; run(G, .8); const v = p.vz; G.moves.hesitate(p); run(G, .25); assert.ok(p.vz < v * .8); until(G, () => !p.hs, 1); assert.ok(p.burst > .5); });
   test('each needs a live dribble and free hands', () => {

@@ -81,3 +81,55 @@ describe('the camera', () => {
   test('follows a smooth path that keeps up with him', () => { const l = Array.from({ length: 50 }, (_, i) => [i * .1, i % 2]), s = smooth(l, 6); s.forEach((p, i) => assert.ok(Math.abs(p[0] - l[i][0]) < 1e-9)); assert.ok(Math.abs(s[25][1] - .5) < .1); });
 });
 test('the hoop he goes to is the one takes are staged for', () => assert.ok(Math.abs(new Take(L, GUARD, get('jumper')).G.hoop(0) - CT.HZ) < 1e-9));
+
+describe('basketball footwork and celebration timing', () => {
+  function motion(id, man, mirror = false) {
+    const t = new Take(L, man, get(id), mirror), { p } = t;
+    return record(t, () => {
+      const at = name => p.rig.bone(name, [0, 0, 0]), l = at('L Foot'), r = at('R Foot');
+      const width = (l[0] - r[0]) * Math.cos(p.yaw) - (l[2] - r[2]) * Math.sin(p.yaw);
+      const hands = ['L', 'R'].map(side => at(side + ' Hand')[1] / p.s);
+      return { fist: Math.min(...p.rig.sh.map(h => h.fist)), air: Math.min(p.rig.sole('L'), p.rig.sole('R')), width: width / p.s, hips: at('Pelvis')[1] / p.s, low: Math.min(...hands), high: Math.max(...hands) };
+    });
+  }
+  for (const man of [GUARD, CENTER]) {
+    test('both shuffles keep the trail foot inside the lead foot for ' + man.name, () => {
+      for (const id of ['left', 'right']) assert.ok(motion(id, man).every(f => f.width > .12), id);
+    });
+    test('a backdown stays low and wide for ' + man.name, () => {
+      const steps = motion('post', man).slice(24);
+      assert.ok(steps.length && steps.every(f => f.width > .20 && f.hips < 1 && f.air < .015));
+    });
+    test('the arms drive before reaching running speed for ' + man.name, () => {
+      assert.ok(motion('start', man).slice(38, 46).some(f => f.high > f.hips + .14));
+    });
+  }
+  test('the fist rises twice and the crowd lift starts with a dip', () => {
+    for (const mirror of [false, true]) {
+      const pump = motion('cheer-pump', GUARD, mirror), crowd = motion('cheer-hype', GUARD, mirror);
+      assert.ok(pump[40].fist > .90);
+      assert.ok(pump[40].high > pump[54].high + .40 && pump[70].high > pump[54].high + .40);
+      assert.ok(crowd[60].hips > crowd[42].hips + .04 && crowd[60].low > 1.85);
+    }
+  });
+});
+
+describe('triple threat and jab step', () => {
+  for (const man of [GUARD, CENTER]) for (const mirror of [false, true]) {
+    test(`${man.name} jabs with the ${mirror ? 'left' : 'right'} foot and keeps the other planted`, () => {
+      const t = new Take(L, man, get('jab'), mirror), { p } = t;
+      const frames = record(t, () => {
+        const toe = side => p.rig.bone(side + ' Toe0', [0, 0, 0]);
+        return { lead: toe(mirror ? 'L' : 'R'), pivot: toe(mirror ? 'R' : 'L'), hips: p.rig.P[1] };
+      });
+      const start = frames[12], plant = frames[42], end = frames[86];
+      assert.ok(Math.abs(start.lead[0] - start.pivot[0]) > .40 * p.s);
+      assert.ok(plant.lead[2] - start.lead[2] > .25 * p.s);
+      assert.ok(plant.hips < start.hips - .05 * p.s);
+      assert.ok(Math.abs(end.lead[2] - start.lead[2]) < .12 * p.s);
+      for (const { pivot } of frames.slice(16, 75)) {
+        assert.ok(Math.hypot(pivot[0] - start.pivot[0], pivot[2] - start.pivot[2]) < .04 * p.s);
+      }
+    });
+  }
+});
