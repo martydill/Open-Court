@@ -529,9 +529,9 @@ export function patchSurface(m, kind, u) {
         float shoulder=smoothstep(1.37,1.56,vRest.y)*(1.-smoothstep(1.60,1.72,vRest.y));
         float temple=smoothstep(.052,.08,abs(vRest.x))*smoothstep(1.80,1.88,vRest.y);
         float film=smoothstep(.53-.33*uWet,.84-.34*uWet,sn+.19*max(brow,max(temple,shoulder)));
-        gSw=skinMask*sqrt(uWet)*film;
+        gSw=skinMask*uWet*film;
         diffuseColor.rgb*=1.-gSw*vec3(.06,.09,.11);
-        float roughnessFactor=clamp(roughness-(sp-.32)*${head ? 'mix(.30,.42,gK*uFine)' : '.30'}+(pore-.5)*.24-sweat*.08-gSw*.22,.21,.72); roughnessFactor=mix(roughnessFactor,.9,max(hairy,smoothstep(mix(1.885,1.900,uFine),mix(1.905,1.942,uFine),vRest.y)*mix(.75,.88,uFine))) /* the top of the forehead leans back and would glare under the lamps */; roughnessFactor=mix(roughnessFactor,.82,gW); ${head ? '{ vec2 l=(gQ-vec2(.4848,.266))*vec2(1.1875,1.)/vec2(.070,.017); float k=gK*uFine*exp(-dot(l,l)); roughnessFactor=mix(roughnessFactor,.30,.55*k); gSh*=1.+.35*k; } // lips are moist' : ''}`)
+        float roughnessFactor=clamp(roughness-(sp-.32)*${head ? 'mix(.30,.42,gK*uFine)' : '.30'}+(pore-.5)*.24-sweat*.08-gSw*.16,.25,.72); roughnessFactor=mix(roughnessFactor,.9,max(hairy,smoothstep(mix(1.885,1.900,uFine),mix(1.905,1.942,uFine),vRest.y)*mix(.75,.88,uFine))) /* the top of the forehead leans back and would glare under the lamps */; roughnessFactor=mix(roughnessFactor,.82,gW); ${head ? '{ vec2 l=(gQ-vec2(.4848,.266))*vec2(1.1875,1.)/vec2(.070,.017); float k=gK*uFine*exp(-dot(l,l)); roughnessFactor=mix(roughnessFactor,.30,.55*k); gSh*=1.+.35*k; } // lips are moist' : ''}`)
         .replace('#include <common>', '#include <common>\nuniform sampler2D uSpec;')
         .replace('#include <map_fragment>', `${head ? `vec4 sampledDiffuseColor=texture2D(map,vMapUv); closeUp(vMapUv); sampledDiffuseColor=mix(sampledDiffuseColor,texture2D(tNear,gQ),gK); // Phones and reserves use the small head map. Keep its existing
         // features visible without loading close-up textures for every seat.
@@ -561,15 +561,18 @@ export function patchSurface(m, kind, u) {
         ${head ? RELIEF : ''}
         if(uFine>.5){ float nr=(1.-smoothstep(.00012,.00045,length(fwidth(vRest))))*(1.-gW)*(1.-hairy); if(nr>.01){ vec3 q=vRest*1500.,e=vec3(.35,0.,0.); float h=grain(q); vec3 bg=(vec3(grain(q+e.xyy),grain(q+e.yxy),grain(q+e.yyx))-h)/e.x; float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest)); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); normal=normalize(normal-g*.09*nr); } } // the finest lines of the skin, smaller than the pictures can hold
         { float fw=length(fwidth(vRest)),nr=1.-smoothstep(.00065,.0026,fw);
-          if(nr>.02&&gSw>.12){
-            float n=.69*smoothstep(.12,.78,gSw);
-            vec4 b1=bead(vRest*310.,n),b2=bead(vRest*185.+3.7,n*.45)*1.5;
-            float drop=nr*smoothstep(.0,.68,max(b1.w,b2.w));
-            roughnessFactor=mix(roughnessFactor,.14,drop);
-            gSh*=1.+1.25*drop;
-            diffuseColor.rgb*=1.-.16*drop;
-            vec3 bg=b1.w>b2.w?b1.xyz*310.:b2.xyz*185.; float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest)); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float gl=length(g)*.0011;
-            normal=normalize(normal-g*.0011*nr*min(1.,1.0/max(gl,1e-4)));
+          // A continuous sheen at normal effort. Only a few beads form during heavy exertion.
+          if(nr>.02 && gSw>.50){
+            float density=.055*smoothstep(.50,.93,gSw)*mix(.3,1.,max(brow,max(temple,shoulder)));
+            vec4 beadShape=bead(vRest*310.,density);
+            float drop=nr*smoothstep(.0,.68,beadShape.w);
+            roughnessFactor=mix(roughnessFactor,.2,drop);
+            gSh*=1.+.4*drop;
+            vec3 bg=beadShape.xyz*310.;
+            float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest));
+            vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
+            vec3 g=(r1*dx+r2*dy)*sign(dot(px,r1))/max(abs(dot(px,r1)),1e-9);
+            normal=normalize(normal-g*nr*min(.00042,.45/max(length(g),1e-4)));
           }
         }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
