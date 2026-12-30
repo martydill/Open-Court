@@ -17,9 +17,9 @@ export class Flight {
   // built or bends changes nothing in it. as(p, f): calls f, which puts his hands on the ball, with the ball where it is drawn
   // lead: metres to his left, up and in front of him between where the game has the ball and where his arms, the way he stands just now, take it
   lead(p, [l, u, f]) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw); this.G.ball.lead = [c * l + s * f, u, c * f - s * l]; }
-  as(p, f) { const b = this.G.ball, was = [b.x, b.y, b.z], own = b.own === p, near = was.map((v, i) => v + (b.lead ? b.lead[i] : 0)), q = own ? clearBall(p.rig, p, near, CT.B, b.st === 'drib') || (b.lead ? near : null) : null; b.drawn = q || b.drawn; if (q) [b.x, b.y, b.z] = q; f(); if (q) [b.x, b.y, b.z] = was; }
+  as(p, f, origin = p) { const b = this.G.ball, was = [b.x, b.y, b.z], own = b.own === p, near = was.map((v, i) => v + (b.lead ? b.lead[i] : 0)), q = own ? clearBall(p.rig, origin, near, CT.B, b.st === 'drib') || (b.lead ? near : null) : null; b.drawn = q || b.drawn; if (q) [b.x, b.y, b.z] = q; f(); if (q) [b.x, b.y, b.z] = was; }
   // his rig has moved since: when he turns or jumps fast, a ball that was clear of him needn't be any more
-  settle(p) { const b = this.G.ball; if (b.own !== p) return; const was = b.drawn || [b.x, b.y, b.z], to = clearBall(p.rig, p, was, CT.B, b.st === 'drib'); if (!to) return; b.drawn = to; p.rig.along(to.map((v, i) => v - was[i])); }
+  settle(p, origin = p) { const b = this.G.ball; if (b.own !== p) return; const was = b.drawn || [b.x, b.y, b.z], to = clearBall(p.rig, origin, was, CT.B, b.st === 'drib'); if (!to) return; b.drawn = to; p.rig.along(to.map((v, i) => v - was[i])); }
   // Nobody's ball, falling out of the net or bouncing up where somebody hangs or stands: it slides off him. off: how far it has been moved so far. A pass or a shot is too fast for that
   brush(dt) {
     const { G } = this, b = G.ball, off = this.off, k = Math.exp(-dt * 8), w = off[1] < 0 === off[0] < 0 ? dt * 6 : -dt * 6 /* and a little way round him, or it would stay stuck behind his back */, q = [b.x + off[0] * k + off[1] * w, 0, b.z + off[1] * k - off[0] * w]; let near = false; // it goes on from where it is seen, or it would come out of him on another side each time

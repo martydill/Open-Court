@@ -17,6 +17,7 @@ const HEAVE = 2.5; // most hip speed carried into another clip, in metres a seco
 const ASIDE = 4; // how fast a leg gets out of the way of the other, in radians a second
 const SWING = 22, HALF = 2.2; // how fast an elbow gets out of the way, in radians a second; from how much of a turn, in radians, he thinks about which way to go round
 const TURNED = 16, EASE = 4, GRIP_EASE = 5, FLOW = 2, SENT = .9, HEADWAY = .05; // a shoulder that has been stopped goes round to where it is wanted at TURNED radians a second. An elbow or a hand moves by EASE (GRIP_EASE while holding the ball) metres a second more than was asked for, and no more than FLOW of what was, unless the hand is all but there (SENT). HEADWAY: the least it has to get on, as a part of that
+const UNWRAP = 12; // wrist rotation as the fingers leave the rim, in radians a second
 const ROLL = 24, GRIPPED = 32, KNEEL = 20; // how fast a wrist turns against the forearm, with nothing in the hand and with the ball in it, and a thigh about its own length, in radians a second
 const SOFT = .08; // how near to straight a knee starts to slow down, in radians
 const FOREARMS = .055; // how close the middles of two crossed forearms come, in metres
@@ -502,7 +503,7 @@ export class Rig {
     this.stop(i, !!(this.hk && this.hk[i] && this.hk[i].on && this.ik[i] > .5));
     const A = this.L.arm[i], P = this.P, G = this.G, a = A.U * 3, b = A.F * 3, c = A.Ha * 3, g = i ? -1 : 1, u = [0, 1, 2].map(k => P[b + k] - P[a + k]), f = [0, 1, 2].map(k => P[c + k] - P[b + k]), l = len(f), x = cr(u, f, [0, 0, 0]), an = Math.atan2(len(x), dt3(u, f));
     if (an > FOLD) { const m = axm(nz(x), FOLD - an, M3()); mv(m, 0, f, f); for (let k = 0; k < 3; k++) P[c + k] = P[b + k] + f[k]; mm(m, 0, G, A.F * 9, G, A.F * 9); mm(m, 0, G, A.Ha * 9, G, A.Ha * 9); }
-    const I = A.Ha * 9, v = V(), w = V(); for (let k = 0; k < 3; k++) f[k] /= l; mv(G, I, A.hd, v); mv(G, I, A.pn, w); nz(v); const q = wristed(f, mv(G, A.F * 9, A.pn, V()), Array.from(v), square(w, v), g, this.twl && this.twl[i], (this.hk && this.hk[i] && this.hk[i].on ? GRIPPED : ROLL) * this.dt); this.twn[i] = q[2]; this.hand(i, q[0], q[1]); }
+    const I = A.Ha * 9, v = V(), w = V(); for (let k = 0; k < 3; k++) f[k] /= l; mv(G, I, A.hd, v); mv(G, I, A.pn, w); nz(v); const q = wristed(f, mv(G, A.F * 9, A.pn, V()), Array.from(v), square(w, v), g, this.twl && this.twl[i], (this.hk?.[i]?.released ? UNWRAP : this.hk?.[i]?.on ? GRIPPED : ROLL) * this.dt); this.twn[i] = q[2]; this.hand(i, q[0], q[1]); }
   // point a hand: f along the fingers, n out of the palm
   hand(i, f, n) { const m = this.hm || (this.hm = M3()); fr(Float32Array.from(f), n, m); mm(m, 0, this.L.arm[i].Rh, 0, this.G, this.L.arm[i].Ha * 9); }
   norm(a) { const q = a.q; for (let i = 0; i < q.length; i += 4) { const l = 1 / Math.max(1e-6, Math.sqrt(q[i] * q[i] + q[i + 1] * q[i + 1] + q[i + 2] * q[i + 2] + q[i + 3] * q[i + 3])); q[i] *= l; q[i + 1] *= l; q[i + 2] *= l; q[i + 3] *= l; } }
@@ -601,7 +602,7 @@ export class Rig {
     const land = block ? .14 * sm(.74, .85, this.act.t) * block : 0;
     // Load the takeoff leg before the captured jump, then extend it.
     const clip = s.act?.gather && s.act.name, t = s.act?.t || 0;
-    const finish = clip === 'layup' || clip === 'layup~', shot = clip === 'shot' || clip === 'shot~';
+    const finish = clip === 'layup' || clip === 'layup~', twoFoot = clip === 'twoFoot' || clip === 'twoFoot~', shot = clip === 'shot' || clip === 'shot~';
     const load = finish ? .09 * sm(.34, .47, t) * (1 - sm(.50, .62, t))
       : shot ? .058 * sm(.02, .16, t) * (1 - sm(.19, .34, t)) : 0;
     const bt = this.ht || 0;
@@ -625,14 +626,17 @@ export class Rig {
     }
     // A trailing takeoff shoe has to swing past the other leg before
     // planting. Ease it off its last contact and lift it through the swing.
-    if (finish && t > .30 && t < .47 && !cut && dt > 0) {
+    if (twoFoot && s.act.dunk && t > .35 && t < .44 && !cut && dt > 0) {
+      // Soften the leading knee just before the first shoe touches down.
+      this.leg2(clip === 'twoFoot' ? 'L' : 'R', 0, 0, 0, null, 0, .42 * sm(.35, .41, t));
+    } else if (finish && t > .30 && t < .47 && !cut && dt > 0) {
       const k = clip === 'layup' ? 0 : 1, q = k ? 'R' : 'L', f = F[k], i = C[q + ' Toe0'] * 3;
-      if (!f.on && f.ex != null) {
-        const end = 1 - sm(.39, .47, t), lag = Math.exp(-dt * 55) * end;
-        const up = .10 * S * sm(.31, .38, t) * (1 - sm(.38, .47, t));
+      if ((!f.on || s.act.dunk) && f.ex != null) {
+        const end = 1 - sm(.39, .47, t), lag = f.on ? 0 : Math.exp(-dt * 55) * end;
+        const up = f.on ? 0 : .10 * S * sm(s.act.dunk ? .26 : .31, .38, t) * (1 - sm(.38, .47, t));
         const h = this.sole(q), dy = Math.max(0, up - h, (f.eh - h) * lag);
         f.up += dy;
-        this.leg2(q, (f.ex - P[i]) * lag, dy, (f.ez - P[i + 2]) * lag);
+        this.leg2(q, (f.ex - P[i]) * lag, dy, (f.ez - P[i + 2]) * lag, null, 0, s.act.dunk ? .58 : 0);
       }
     }
     // Stretching a running finish to reach the rim can drag the takeoff
@@ -642,15 +646,15 @@ export class Rig {
       const q = clip === 'layup' ? 'L' : 'R', i = C[q + ' Toe0'] * 3;
       const pin = this.takeoff ||= { x: P[i], z: P[i + 2] };
       const w = sm(.45, .49, t) * (1 - sm(.56, .65, t)) * this.aw;
-      this.leg2(q, (pin.x - P[i]) * w, -this.sole(q) * w, (pin.z - P[i + 2]) * w);
-    } else if ((clip === 'twoFoot' || clip === 'twoFoot~') && t >= .44 && t < .66 && !cut) {
+      this.pushOff(q, pin, w, s.act.dunk && dt);
+    } else if (twoFoot && t >= .44 && t < .66 && !cut) {
       const first = clip === 'twoFoot' ? 'L' : 'R', pins = this.takeoff ||= {};
       for (const q of ['L', 'R']) {
         const start = q === first ? .44 : .50;
         if (t < start) continue;
         const i = C[q + ' Toe0'] * 3, pin = pins[q] ||= { x: P[i], z: P[i + 2] };
         const w = sm(start, start + .025, t) * (1 - sm(.58, .66, t)) * this.aw;
-        this.leg2(q, (pin.x - P[i]) * w, -this.sole(q) * w, (pin.z - P[i + 2]) * w);
+        this.pushOff(q, pin, w, s.act.dunk && dt);
       }
     } else this.takeoff = null;
     for (let k = 0; k < 2; k++) { const t = C[k ? 'R Toe0' : 'L Toe0'] * 3, f = F[k]; if (dt > 0) { f.vx = cut || f.ex == null ? 0 : (P[t] - f.ex) / dt; f.vz = cut || f.ex == null ? 0 : (P[t + 2] - f.ez) / dt; } f.ex = P[t]; f.ez = P[t + 2]; f.eh = f.h + f.up; }
@@ -706,9 +710,21 @@ export class Rig {
     const reach = (len3(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) + len3(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2])) * .997, hx = x - o[0] * S - P[a], hz = z - o[2] * S - P[a + 2], short = P[a + 1] - Math.sqrt(Math.max(0, reach * reach - hx * hx - hz * hz)) - P[c + 1] - low * (1 - w) + sole();
     if (short > 0) { const A = -o[1] * S, B = len2(o[0], o[2]) * S, n = len2(A, B); to[0] = o[2]; to[1] = 0; to[2] = -o[0]; nz(to); axm(to, Math.min(.6, Math.atan2(B, A) - Math.acos(Math.min(1, (A + short) / n))), Z); mm(Z, 0, G, g, G, g); toe(); }
     this.leg2(q, x - P[e], low * (1 - w) - sole(), z - P[e + 2]); }
-  leg2(q, dx, dy, dz, to = null, tw = 0) { // move one ankle, keep the foot's own angle, bend at the knee it already has, or tw of the way round to one that points to
+  pushOff(q, pin, w, dt) {
+    // Near full extension a few centimetres of reach can straighten the
+    // knee in one frame. Limit how fast each planted leg can open on a dunk.
+    const i = this.L.C[q + ' Toe0'] * 3, P = this.P;
+    const bend = dt > 0 ? Math.max(0, (pin.bend || 0) - 18 * dt) : 0;
+    this.leg2(q, (pin.x - P[i]) * w, -this.sole(q) * w, (pin.z - P[i + 2]) * w, null, 0, bend, dt > 0 ? pin : null);
+  }
+  leg2(q, dx, dy, dz, to = null, tw = 0, bend = 0, pin = null) { // move one ankle, keep the foot's own angle, bend at the knee it already has, or tw of the way round to one that points to
     const C = this.L.C, P = this.P, G = this.G, a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, e = C[q + ' Toe0'] * 3, l1 = len3(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]), l2 = len3(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2]), t = this.lt || (this.lt = V()), d = this.ld || (this.ld = V()), p = this.lp || (this.lp = V()), u0 = this.lu0 || (this.lu0 = V()), u1 = this.lu1 || (this.lu1 = V()), w0 = this.lw0 || (this.lw0 = V()), w1 = this.lw1 || (this.lw1 = V()), Z = this.lz || (this.lz = M3());
-    t[0] = P[c] + dx; t[1] = P[c + 1] + dy; t[2] = P[c + 2] + dz; for (let k = 0; k < 3; k++) { d[k] = t[k] - P[a + k]; u0[k] = P[b + k] - P[a + k]; w0[k] = P[c + k] - P[b + k]; } let D = len3(d[0], d[1], d[2]); const D2 = clamp(D, Math.abs(l1 - l2) + .05, (l1 + l2) * .9985); for (let k = 0; k < 3; k++) d[k] /= D;
+    t[0] = P[c] + dx; t[1] = P[c + 1] + dy; t[2] = P[c + 2] + dz; for (let k = 0; k < 3; k++) { d[k] = t[k] - P[a + k]; u0[k] = P[b + k] - P[a + k]; w0[k] = P[c + k] - P[b + k]; } const D = len3(d[0], d[1], d[2]);
+    const reach = (l1 + l2) * .9985;
+    const max = bend ? Math.min(reach, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(bend))) : reach;
+    const D2 = clamp(D, Math.abs(l1 - l2) + .05, max);
+    if (pin) pin.bend = Math.acos(clamp((D2 * D2 - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1));
+    for (let k = 0; k < 3; k++) d[k] /= D;
     const pd = dt3(u0, d); const T = C[q + ' Thigh'] * 9; for (let k = 0; k < 3; k++) p[k] = u0[k] - d[k] * pd; const fwd = Math.max(0, .06 - p[0] * G[T + 2] - p[1] * G[T + 5] - p[2] * G[T + 8]); for (let k = 0; k < 3; k++) p[k] += G[T + 2 + k * 3] * fwd; /* a leg that is all but straight bends the way the thigh faces */ if (to) { nz(p); for (let k = 0; k < 3; k++) p[k] += (to[k] - p[k]) * tw; } const pq = dt3(p, d); for (let k = 0; k < 3; k++) p[k] -= d[k] * pq; nz(p);
     const ca = clamp((l1 * l1 + D2 * D2 - l2 * l2) / (2 * l1 * D2), -1, 1), sa = Math.sqrt(1 - ca * ca), ox = P[c], oy = P[c + 1], oz = P[c + 2]; for (let k = 0; k < 3; k++) { const kn = P[a + k] + d[k] * l1 * ca + p[k] * l1 * sa, an = P[a + k] + d[k] * D2; u1[k] = kn - P[a + k]; w1[k] = an - kn; P[b + k] = kn; P[c + k] = an; } P[e] += P[c] - ox; P[e + 1] += P[c + 1] - oy; P[e + 2] += P[c + 2] - oz;
     nz(u0); nz(u1); nz(w0); nz(w1); between(u0, u1, Z); mm(Z, 0, G, C[q + ' Thigh'] * 9, G, C[q + ' Thigh'] * 9); between(w0, w1, Z); mm(Z, 0, G, C[q + ' Calf'] * 9, G, C[q + ' Calf'] * 9); }

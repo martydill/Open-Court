@@ -25,11 +25,26 @@ describe('hands', () => {
     });
   });
   // joints and tips of the fingers, from the matrices the mesh is drawn with
-  const bm = new Float32Array(L.bones.length * 16), fingers = p => { p.rig.write(bm); return L.bones.flatMap((b, i) => /Finger/.test(b.n) ? [[0, 1, 2].map(k => bm[i * 16 + k] * b.H[0] + bm[i * 16 + 4 + k] * b.H[1] + bm[i * 16 + 8 + k] * b.H[2] + bm[i * 16 + 12 + k])] : []); };
+  const bm = new Float32Array(L.bones.length * 16), fingers = (p, side = '') => { p.rig.write(bm); return L.bones.flatMap((b, i) => /Finger/.test(b.n) && b.n.startsWith(side) ? [[0, 1, 2].map(k => bm[i * 16 + k] * b.H[0] + bm[i * 16 + 4 + k] * b.H[1] + bm[i * 16 + 8 + k] * b.H[2] + bm[i * 16 + 12 + k])] : []); };
   // the hand comes round from somewhere else in the first moments, and may brush it then
   for (const id of ['hold', 'hold-hip', 'trick-palm', 'trick-tuck', 'trick-juggle', 'trick-finger', 'jumper', 'three', 'fade', 'layup', 'roll', 'euro', 'dunk-one', 'dunk-two', 'dunk-tomahawk', 'catch-chest']) test(`${id}: the fingers lie on the ball and not in it`, () => {
     let n = 0, bad = 0; play(id, (p, t) => { const b = t.G.ball; if (b.own !== p || b.st === 'drib' || t.t < -.5) return; n++; const d = Math.min(...fingers(p).map(v => len(sub(v, seen(b))))); if (d < CT.B - .015) bad++; assert.ok(d > CT.B - .07, `${((CT.B - d) * 100).toFixed(1)} cm deep at ${t.t.toFixed(2)}`); }); assert.ok(n > 20); assert.ok(bad < n * .02 + 18, `${bad} of ${n} pictures`);
   });
+  for (const style of ['between', 'plant-between', 'mill360', 'plant-mill360', 'alleyrev', 'stand', 'stand1', 'standrev']) {
+    test(style + ': he keeps contact through the gather, transfer or catch', () => {
+      let frames = 0;
+      play('dunk-' + style, (p, t) => {
+        const a = p.act, b = t.G.ball;
+        if (!a?.dunk || a.done || b.own !== p || a.t < (a.D.base === 'shot' ? .24 : .70)) return;
+        for (const side of a.two ? ['L', 'R'] : ['']) {
+          const gap = Math.min(...fingers(p, side).map(v => len(sub(v, seen(b))))) - CT.B;
+          assert.ok(Math.abs(gap) < .04, `${side} fingers ${(gap * 100).toFixed(1)} cm off the ball at ${a.t.toFixed(3)}`);
+        }
+        frames++;
+      });
+      assert.ok(frames >= 10);
+    });
+  }
   test('his hands turn over as he throws the ball from one to the other', () => { let lo = 180, hi = 0; play('trick-juggle', (p, t) => { if (t.t < 1 || t.t > 5) return; const r = p.rig, A = r.L.arm[1], g = A.Ha * 9, a = Math.acos(Math.max(-1, Math.min(1, [0, 1, 2].reduce((q, k) => q + r.G[g + 3 + k] * A.pn[k], 0)))) * DEG; lo = Math.min(lo, a); hi = Math.max(hi, a); }, [false]); assert.ok(hi - lo > 25, `${(hi - lo).toFixed(0)} degrees`); });
 });
 
@@ -71,6 +86,68 @@ describe('shots', () => {
       assert.equal(frames, 2);
     }
     assert.ok(least < 40, `never straighter than ${least.toFixed(0)} degrees`);
+  });
+});
+
+describe('dunk transitions at 60 fps', () => {
+  // Measure the final joint orientations. A hand may be in a legal pose
+  // on both frames and still turn half way over between them.
+  const rotation = (p, bone) => {
+    const i = L.C[bone] * 9;
+    return Array.from(p.rig.G.subarray(i, i + 9));
+  };
+  const relative = (arm, hand) => hand.map((_, i) => {
+    const row = Math.floor(i / 3), col = i % 3;
+    return arm[row] * hand[col] + arm[row + 3] * hand[col + 3] + arm[row + 6] * hand[col + 6];
+  });
+  const turn = (a, b) => Math.acos(Math.max(-1, Math.min(1, (a.reduce((s, x, i) => s + x * b[i], 0) - 1) / 2))) * DEG;
+  function changes(id, during, read, limit, distance = (a, b) => Math.abs(a - b)) {
+    let frames = 0;
+    play(id, (p, t) => {
+      if (!p.act?.dunk || !during(p.act)) return;
+      const now = ['L', 'R'].map(q => read(p, q));
+      if (t.previous) {
+        now.forEach((v, i) => {
+          const d = distance(v, t.previous[i]);
+          assert.ok(d < limit, `${id} ${sideOf(i)} changes by ${d.toFixed(1)} degrees at ${t.t.toFixed(3)} s`);
+        });
+        frames++;
+      }
+      t.previous = now;
+    });
+    assert.ok(frames > 3, id);
+  }
+  test('both feet stay planted through a standing gather', () => {
+    for (const k of ['stand', 'stand1', 'standrev']) {
+      let frames = 0;
+      play('dunk-' + k, (p, t) => {
+        if (!p.act?.dunk || p.act.t > .38) return;
+        const feet = ['L', 'R'].map(q => at(p, q + ' Toe0'));
+        t.plant ||= feet;
+        feet.forEach((v, i) => {
+          assert.ok(v[1] < .07 && len(sub(v, t.plant[i])) < .025, k + ' steps during the gather');
+        });
+        frames++;
+      });
+      assert.ok(frames > 20);
+    }
+  });
+  test('the plant knee extends over several frames', () => {
+    for (const k of ['one', 'two', 'plant-two', 'plant-statue', 'alley3']) changes('dunk-' + k, a => a.t >= .30 && a.t <= .65, (p, q) => {
+      const [h, k, f] = ['Thigh', 'Calf', 'Foot'].map(n => at(p, q + ' ' + n));
+      return angle(sub(k, h), sub(f, k));
+    }, 25);
+  });
+  test('the forearm rolls into the gather', () => {
+    for (const k of ['tomahawk', 'side', 'stand1', 'plant-side']) changes('dunk-' + k, a => a.t < (a.D.base === 'shot' ? .25 : .60),
+      (p, q) => rotation(p, q + ' Forearm'), 40, turn);
+  });
+  test('the wrist unwinds after the rim', () => {
+    for (const k of ['reverse', 'reverse1', 'pump', 'standrev', 'alleyrev', 'putback3', 'plant-reverse']) changes('dunk-' + k, a => a.done && a.rt > .16,
+      (p, q) => relative(rotation(p, q + ' Forearm'), rotation(p, q + ' Hand')), 26, turn);
+  });
+  test('the elbows fold gradually on the way down from a hang', () => {
+    for (const item of LIST) if (item.group === 'Dunks' && !item.id.startsWith('dunk-')) changes(item.id, a => a.dropped, elbow, 32);
   });
 });
 
