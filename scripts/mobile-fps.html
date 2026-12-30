@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Court mobile FPS benchmark</title>
+<style>
+  body { margin: 0; background: #101826; color: white; font: 16px/1.45 system-ui, sans-serif }
+  iframe { position: fixed; inset: 0; border: 0; width: 100%; height: 100%; pointer-events: none }
+  pre { position: relative; margin: 0; padding: 12px; background: #101826ed; white-space: pre-wrap }
+</style>
+<iframe title="Game" src="../index.html?test"></iframe>
+<pre role="status">Loading the arena…</pre>
+<script type="module">
+  // Developer tool. Use the same file in each checkout, outside the shipped game.
+  const frame = document.querySelector('iframe'), out = document.querySelector('pre');
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const short = new URLSearchParams(location.search).has('short');
+  let interrupted = document.hidden;
+  document.addEventListener('visibilitychange', () => { interrupted = true; });
+
+  async function benchmark() {
+    const game = frame.contentWindow, deadline = performance.now() + 180000;
+    while (!game.READY) {
+      if (game.document.querySelector('#load.err') || performance.now() > deadline) throw Error('Game failed to start. Check WebGL and the server.');
+      await wait(100);
+    }
+    const T = game.T, { app, renderer } = T, picture = app.picture;
+    if (!picture.phone) throw Error('Use a phone or emulate a screen with a short side below 600 CSS pixels.');
+    const gl = renderer.getContext(), pixel = new Uint8Array(4);
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+    const report = [gpu, game.innerWidth + ' × ' + game.innerHeight + ' CSS pixels, DPR ' + game.devicePixelRatio];
+    game.addEventListener('resize', () => { interrupted = true; });
+    T.G = app.makeGame({ user: false, len: 1e9, seed: 12345 });
+    app.match.show(null); T.setMode('play'); T.setDemo(true); T.setSnap(); T.sync();
+
+    async function batch(n, status) {
+      out.textContent = [...report, status].join('\n');
+      await wait(50);
+      if (interrupted) throw Error('Visibility or size changed. Reload to restart.');
+      const start = performance.now();
+      for (let i = 0; i < n; i++) T.step(1 / 60);
+      // Include completion of the last frame, even if WebGL queues work.
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const elapsed = performance.now() - start;
+      if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL error. Discard this run.');
+      if (!(elapsed > 0)) throw Error('Timer precision too low.');
+      await wait(0);
+      if (interrupted) throw Error('Visibility or size changed. Reload to restart.');
+      return elapsed;
+    }
+
+    const n = short ? 3 : 30;
+    for (const level of [2, 6]) {
+      picture.level = level; app.resize();
+      const label = 'Level ' + level + ' · ' + picture.w + ' × ' + picture.h;
+      if (level === 2) await batch(2, 'Compiling shaders…');
+      await batch(short ? 2 : 30, label + ' · warming up…');
+      const times = [];
+      for (let i = 1; i <= 4; i++) times.push(await batch(n, label + ' · batch ' + i + '/4'));
+      const ms = times.reduce((a, b) => a + b) / (n * times.length);
+      report.push(label + ' · ' + n * times.length + ' frames',
+        (1000 / ms).toFixed(3) + ' FPS · ' + ms.toFixed(2) + ' ms/frame',
+        'Batch ms: ' + times.map(t => t.toFixed(1)).join(', '));
+    }
+    out.textContent = [...report, 'Complete · render throughput'].join('\n');
+  }
+  benchmark().catch(e => { out.textContent = e.message; });
+</script>
+</html>
