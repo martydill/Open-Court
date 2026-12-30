@@ -2,6 +2,8 @@
 
 A 3D five-on-five basketball game that runs in the browser, built with [three.js](https://threejs.org).
 
+Play it at https://martydill.github.io/Open-Court/play/
+
 ## Screenshots
 
 ![An alley-oop thrown down with one hand over two defenders, seen from above the rim in a replay](docs/screenshots/dunk.jpg)
