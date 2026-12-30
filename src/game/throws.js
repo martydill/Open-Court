@@ -48,7 +48,13 @@ export class Throws {
   // at: the ball as he takes it, to his left, up and in front of him, and to: where it will be by itself, which he turns to
   catching({ p, a, own, ball: b, c, s }) {
     const q = p.got; if (own && q && !a && b.st === 'hold') { const k = 1 - sm(.02, TAKE + .10, q.t); return k > 0 ? { kind: q.kind, at: q.at, to: q.at, k, had: true } : null; }
-    if (own || a || p.emo || b.st !== 'pass' || !b.pass || b.pass.to !== p || b.pass.lob) return null; const met = this.meeting(p, b, c, s), left = met.t, kind = this.kind(p, met, b.pass), at = this.before(p, met.at, kind, b.pass.take), k = 1 - sm(CATCHES[kind].early ? .34 : .20, CATCHES[kind].early ? .60 : .42, left); b.pass.take = { kind, at, to: met.at }; return k > 0 ? { kind, at, to: met.at, k } : null;
+    if (own || a || p.emo || b.st !== 'pass' || !b.pass || b.pass.to !== p || b.pass.lob) return null;
+    const met = this.meeting(p, b, c, s), left = met.t, kind = this.kind(p, met, b.pass), at = this.before(p, met.at, kind, b.pass.take), k = 1 - sm(CATCHES[kind].early ? .34 : .20, CATCHES[kind].early ? .60 : .42, left);
+    // The bounce replaces a predicted height with a measured one. Ease
+    // the correction while the ball is still out of reach.
+    const was = b.pass.take;
+    if (was && b.pass.hit) at[1] = mix(at[1], was.at[1], sm(.04, .15, left) * Math.exp(-18 * this.G.dt));
+    b.pass.take = { kind, at, to: met.at }; return k > 0 ? { kind, at, to: met.at, k } : null;
   }
   // The nearest place to that where his hands can take it: in front of his chest or beside it, however he leans or is turned just now, and far enough from his shoulders to have room for his arms. When he pulls up or crouches they are well ahead of his hips,
   // and a ball half a metre in front of those would have his hands behind them. Straight behind him, he keeps to the side he is on, was
@@ -66,7 +72,17 @@ export class Throws {
   // he has it: remember where, so that it comes in from there
   caught(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z, h = [c * x - s * z, b.y, s * x + c * z], q = b.pass && b.pass.to === p && b.pass.take, near = q && hyp(...q.to.map((v, i) => v - h[i])) < .3, kind = b.pass && b.pass.to !== p ? 'one' : near ? q.kind : this.kind(p, { at: h }, b.pass); p.got = { t: 0, at: near ? q.at : this.before(p, h, kind), h, kind, cut: !!b.pass && b.pass.to !== p }; const off = p.got.at.map((v, i) => v - h[i]); if (near && hyp(...off) < .6) this.G.flight.lead(p, off); } // where his hands were waiting, if that is about right
   // The ball on its way in, from where he caught it (q.h). It is drawn between the hands that waited for it (q.at), which go by how he stands
-  bring(p, b, at) { const q = p.got; if (!q || q.t >= TAKE) return; const k = 1 - sm(.02, TAKE, q.t), h = [b.x, b.y, b.z]; at(...q.h); b.x = mix(h[0], b.x, k); b.y = mix(h[1], b.y, k); b.z = mix(h[2], b.z, k); this.G.flight.lead(p, q.at.map((v, i) => (v - q.h[i]) * k)); }
+  bring(p, b, at) {
+    const q = p.got;
+    if (!q || q.t >= TAKE) return;
+    const k = 1 - sm(.02, TAKE, q.t), h = [b.x, b.y, b.z];
+    at(...q.h);
+    b.x = mix(h[0], b.x, k); b.y = mix(h[1], b.y, k); b.z = mix(h[2], b.z, k);
+    // Give with the catch as the elbows bend, then let the hold take
+    // over. Move the drawn ball and the two hand targets together.
+    const give = q.cut ? 0 : .16 * sm(0, .045, q.t) * (1 - sm(.045, .14, q.t));
+    this.G.flight.lead(p, q.at.map((v, i) => (v - q.h[i]) * k - (i === 1 ? 0 : v * give)));
+  }
   // his hands turn from the way he caught it to the way he holds it
   settle(f) { const h = [...f.H], { k } = f.take, { got } = f.p, soft = got && got.cut && got.t < .15 ? { soft: 40 } : {}; this.receive({ ...f, take: { ...f.take, ball: [f.ball.x, f.ball.y, f.ball.z], k: 1 } }); for (const i of BOTH) { const q = f.H[i]; if (!h[i]) continue; const v = unit(blend(h[i].f, q.f, k)), n = flat(unit(blend(h[i].n, q.n, k)), v), on = h[i].on && q.on, m = [f.ball.x, f.ball.y, f.ball.z]; f.H[i] = { ...h[i], p: on ? m.map((c, j) => c - n[j] * GRIP[0] - v[j] * GRIP[1]) : blend(h[i].p, q.p, k), f: v, n, pole: blend(h[i].pole, q.pole, k), ...soft }; /* round the ball from one hold to the other, not through it */ } }
   // his hands go out to where it will be, and close on it
