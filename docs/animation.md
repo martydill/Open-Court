@@ -61,7 +61,7 @@ A low tie has two players holding a ball with no single owner. `Flight.brush` ca
 
 In triple threat the narrow ready clip used to leave the ankles about 20 cm apart. `Posing.footing` sets a staggered base about shoulder width apart and releases it for a pivot. A jab shares the ball fake clip, which kept both shoes on the floor. `Rig.jabStep` now sends only the attacking foot forward and out as the hips sink, with a lift on the way out and another on the return. The planted foot keeps its normal lock. A pass or drive can interrupt the step and the remaining offset decays.
 
-Off the ball and on defense, the hips stay square through a lateral shuffle. `breakIntoRun` in `anim.js` eases into a running turn between 2.4 and 3.5 metres per second at the reference height. Any later, and his feet have to hurry: `test/smooth.test.js` counts how often they jerk. The left and right clips have different strides, so the rig blends both toward the same stride length and mixes in the defensive stance to keep the feet apart.
+Off the ball and on defense, the hips stay square through a lateral shuffle. `breakIntoRun` in `anim.js` eases into a running turn between 2.9 and 3.9 metres per second at the reference height. The left and right clips have different strides, so the rig blends both toward the same stride length and mixes in the defensive stance to keep the feet apart.
 
 When a sprint ends, `Posing.pullUp` begins braking below 5.2 m/s. The leading foot has to land before the player comes to rest. `Rig.stepping` brings it forward faster than the trailing foot. If he cuts during those steps, `Rig.plant` carries the toes’ previous positions and velocities into the new stride for up to 130 ms while the hips come out of the crouch.
 

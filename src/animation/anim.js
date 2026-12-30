@@ -7,8 +7,8 @@ import { around, crowd, joint, offHim, sunk } from './trunk.js';
 import { ease, graft, redraw } from './redraw.js';
 const D2R = Math.PI / 180, SPLAY = .17; // how far the model's shoes turn out by themselves, in radians
 const PROTRACT = .5; // how far a shoulder comes forward, in radians about the breastbone
-// He stays square at shuffle speed, then opens his hips to run. Later than this his feet get hurried on the way: count the jerks in test/smooth.test.js
-const breakIntoRun = sp => sm(2.4, 3.5, sp);
+// He stays square at shuffle speed, then opens his hips to run.
+const breakIntoRun = sp => sm(2.9, 3.9, sp);
 const REST = new Set(['idle', 'idle2', 'idle2~']); // the clips he stands about in
 const HOIST = 26 * D2R, INWARD = .03, RAISED = [0, 1.40]; // how far a collarbone slopes up from the breastbone to the shoulder with the arm straight up, how much nearer the neck that takes the joint, in metres, and how high the upper arm is, in radians over level, when that begins and when it is all done
 const JUMP = .4, CUT = 1.6, FLING = 11; // a drawn path that moves this far aside in one frame, in metres, is another path, and he has to get there, but further than CUT he has been put somewhere else; how fast he sends a hand anywhere, in metres a second
