@@ -44,8 +44,17 @@ export class Squad {
   }
   // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips, and one under each referee
   shade(ball) {
-    const { uBlob: { value: B }, uBlobFar: { value: far } } = this.app.stage.court, o = this.o; B[0].copy(ball.position); this.app.G.p.forEach((p, i) => {
-      const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; } feet.forEach((b, k) => { p.rig.bone(k ? 'R Toe0' : 'L Toe0', o); b.set(o[0], o[1] + .05, o[2] + this.zc); }); p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc); far[i] = (BLOB + Math.max(...feet.map(b => Math.hypot(b.x - hips.x, b.z - hips.z)))) ** 2;
+    const { uBlob: { value: B }, uBlobFar: { value: far }, uHeel: { value: heels } } = this.app.stage.court, o = this.o; B[0].copy(ball.position); this.app.G.p.forEach((p, i) => {
+      const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; }
+      feet.forEach((b, k) => {
+        const side = k ? 'R ' : 'L ', rig = p.rig;
+        rig.bone(side + 'Toe0', o);
+        b.set(o[0], o[1] + .05, o[2] + this.zc);
+        rig.bone(side + 'Foot', o);
+        // The ankle sits above the sole even when the heel is planted.
+        heels[2 * i + k].set(o[0], o[1] - rig.L.H[side + 'Foot'][1] * rig.s, o[2] + this.zc);
+      });
+      p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc); far[i] = (BLOB + Math.max(...feet.map(b => Math.hypot(b.x - hips.x, b.z - hips.z)))) ** 2;
     }); this.officials.shade(B, 31);
   }
   // skip whoever is out of the picture, and settle the hair of the rest. three goes by the same spheres (boundingSphere) to leave men out of the reflection and out of each lamp's shadows
