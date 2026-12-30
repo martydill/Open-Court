@@ -15,6 +15,15 @@ const at = (p, n) => p.rig.bone(n, [0, 0, 0]), side = (p, v) => Math.cos(p.yaw) 
 const elbow = (p, q) => { const [U, F, H] = ['UpperArm', 'Forearm', 'Hand'].map(n => at(p, `${q} ${n}`)); return angle(sub(F, U), sub(H, F)); }, seen = b => b.drawn || [b.x, b.y, b.z], sideOf = i => i ? 'R' : 'L';
 
 describe('hands', () => {
+  test('hold-hip: the elbow stays beside him and the wrist cups the ball from the front', () => {
+    play('hold-hip', (p, t) => {
+      if (t.t < 0) return;
+      const q = sideOf(p.A.grip === 'hip' ? 1 : 0);
+      assert.ok(fore(p, at(p, q + ' Forearm')) > fore(p, at(p, q + ' UpperArm')) - .16 * p.s);
+      assert.ok(fore(p, at(p, q + ' Hand')) > fore(p, seen(t.G.ball)));
+      assert.ok(elbow(p, q) < 80);
+    });
+  });
   // joints and tips of the fingers, from the matrices the mesh is drawn with
   const bm = new Float32Array(L.bones.length * 16), fingers = p => { p.rig.write(bm); return L.bones.flatMap((b, i) => /Finger/.test(b.n) ? [[0, 1, 2].map(k => bm[i * 16 + k] * b.H[0] + bm[i * 16 + 4 + k] * b.H[1] + bm[i * 16 + 8 + k] * b.H[2] + bm[i * 16 + 12 + k])] : []); };
   // the hand comes round from somewhere else in the first moments, and may brush it then
