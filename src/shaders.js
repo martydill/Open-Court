@@ -743,7 +743,8 @@ export function patchBall(m, u) {
 }
 
 export const COURT_PARS = `
- uniform sampler2D uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc; varying vec3 vW;
+ uniform int uHardwood; // 7 full, 3 medium, 1 low
+ uniform vec3 uHeel[20]; uniform sampler2D uWear,uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc; varying vec3 vW;
  #ifdef OPEN
  uniform vec3 uLine; uniform float uWorn,uPool;
  // asphalt or concrete: how light it is, about 1. x: every grain, y: only what is broad enough to be seen from afar
@@ -783,7 +784,15 @@ export function patchCourt(m, u) {
       if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.42+.55*st.x)*.86,ar.a*(1.-worn)); vec3 white=uLine*(.45+.55*st.x);
       #else
       vec2 wuv=vW.xz/3.42; vec3 wood=texture2D(uWood,wuv).rgb; vec3 wl=textureLod(uWood,wuv,6.).rgb;
-      float far=smoothstep(.002,.02,length(fwidth(wuv))); float macro=vn(vW.xz*vec2(.55,.16)+3.)*.10+.95; wood*=macro;
+      // Sample inside each of wood.jpg's 60 strips. The colour changes at the actual end joints.
+      float strip=wuv.x*60., nearBoard=1.-smoothstep(.35,1.,fwidth(strip));
+      float grain=textureLod(uWood,vec2((floor(strip)+.5)/60.,wuv.y),4.).g;
+      float board=nearBoard*clamp((grain-.40)*4.+.42*(h11(floor(strip))-.5),-.65,.65);
+      bool fullWood=uHardwood==7, lowWood=uHardwood==1;
+      vec2 wear=vec2(0.);
+      if(fullWood) wear=texture2D(uWear,vW.xz/6.).rg;
+      else if(!lowWood) wear=texture2D(uWear,vW.xz/6.,1.).rg;
+      float macro=lowWood?1.:vn(vW.xz*vec2(.55,.16)+3.)*.10+.95; wood*=macro*(1.+.17*board);
       wood=wood*vec3(.62,.555,.49)*uTint;
       vec2 mk=marks(p); float inC=fill(bx(q,vec2(7.62,14.325)));
       float lum=dot(wood,vec3(.33))/max(1e-4,dot(wl*uTint*vec3(.62,.555,.49),vec3(.33))); vec3 col=wood; vec2 au=vec2(.5-p.x/20.,max(.0009,1.-(p.y+3.2)/17.525)); vec4 ar=texture2D(uArt,au);
@@ -795,11 +804,21 @@ export function patchCourt(m, u) {
       #ifdef OPEN
       L*=1.-.75*worn;
       #endif
-            col=mix(col,white,L);
+      col=mix(col,white,L);
+      #ifndef OPEN
+      float ink=max(L,max(ar.a,lg.a));
+      float fleck=fullWood?.08*(vn(vW.xz*90.)-.5)*nearBoard:0.;
+      col*=1.+ink*(.075*board+fleck);
+      col=col*(1.-.38*wear.g)+vec3(.12)*wear.r;
+      #endif
       diffuseColor.rgb=mix(col,vec3(.13),uClay);`)
-      .replace('#include <roughnessmap_fragment>', `float scuff=vn(vW.xz*2.3)*.5+vn(vW.xz*9.)*.3+vn(vW.xz*41.)*.2; float roughnessFactor=.17+.20*scuff;
-      #ifdef OPEN
-      roughnessFactor=.84;
+      .replace('#include <roughnessmap_fragment>', `#ifdef OPEN
+      float roughnessFactor=.84;
+      #else
+      float polish=.5;
+      if(!lowWood) polish=.65*vn(vW.xz*vec2(1.4,.6))+.35*(fullWood?vn(vW.xz*9.):.5);
+      float scuff=clamp(polish-.54*board+.13*ink+.85*wear.r+1.25*wear.g,0.,1.);
+      float roughnessFactor=.15+.25*scuff;
       #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef STONE
@@ -807,7 +826,17 @@ export function patchCourt(m, u) {
       #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       float occ=1.; float tight=1.; // the ball, then the men: two feet and the hips of each, unless he is too far off for any of them to count; then one for each referee
-      for(int m=0;m<14;m++){ bool man=m>0&&m<11; if(man){ vec2 h=uBlob[20+m].xz-vW.xz; if(dot(h,h)>uBlobFar[m-1]) continue; } for(int k=man?0:2;k<3;k++){ int i=m>0?(k<2?m*2-1+k:20+m):0; vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o; if(i<21&&i>0) tight*=1.-.80*smoothstep(.17,.03,sqrt(q2))*smoothstep(.20,.06,d.y);}}
+      for(int m=0;m<14;m++){ bool man=m>0&&m<11; if(man){ vec2 h=uBlob[20+m].xz-vW.xz; if(dot(h,h)>uBlobFar[m-1]) continue; } for(int k=man?0:2;k<3;k++){ int i=m>0?(k<2?m*2-1+k:20+m):0; vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o;
+        if(i<21 && i>0 && q2<.25){
+          vec3 heel=uHeel[i-1]-vW;
+          vec2 axis=d.xz-heel.xz;
+          float t=clamp(-dot(heel.xz,axis)/max(dot(axis,axis),.0001),-.10,1.15);
+          float lift=max(0.,mix(heel.y,d.y-.05,clamp(t,0.,1.)));
+          float dist=length(heel.xz+t*axis);
+          float contact=1.-smoothstep(.024,.087+.42*lift,dist);
+          tight*=1.-.93*contact*(1.-smoothstep(.0,.16,lift));
+        }
+      }}
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc);
       #ifdef OPEN
       pool=mix(1.,1.-.8*smoothstep(-1.,8.,oc),uPool);
@@ -818,13 +847,33 @@ export function patchCourt(m, u) {
       { vec3 V=normalize(cameraPosition-vW); vec4 rp=uReflM*vec4(vW,1.); reflectedLight.indirectSpecular=texture2D(uSoft,rp.xy/rp.w).rgb*pow(1.-clamp(V.y,0.,1.),3.)*uReflOn*occ*tight; }
       #else
       { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
-        vec2 n=vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5; vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w+n*.0032;
-        // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
-        // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
-        vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
-        float lod=.15+1.5*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); vec3 r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
-        if(soft<1.){ r=vec3(0.); float wsum=0.; for(int i=-3;i<=3;i++){float w=exp(-float(i*i)*.16);r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;wsum+=w;} r=mix(r,far4.rgb*wsum,soft)/wsum; }
-        reflectedLight.indirectSpecular=r*F*uReflOn*mix(.40,1.,occ*tight); }
+        vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w;
+        vec3 r;
+        if(lowWood){
+          // Mipmaps of the sharp mirror replace both spread passes. Keep the shoes in focus.
+          float depth=texture2D(uReflD,uv).r;
+          float away=1.-vViewPosition.z*(uReach.x+(1.-depth)*(uReach.y-uReach.x))/(uReach.x*uReach.y);
+          float lod=.12+.8*scuff+1.8*smoothstep(.12,.72,away);
+          r=min(textureLod(uRefl,uv,lod).rgb,vec3(2.3));
+        }else{
+          if(fullWood) uv+=(vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5)*.0032;
+          else uv.x+=board*.002;
+          // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
+          // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
+          vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
+          float lod=.08+1.95*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
+          if(soft<1.){
+            int radius=uHardwood/2;
+            r=vec3(0.); float wsum=0.;
+            for(int i=-radius;i<=radius;i++){
+              float w=exp(-float(i*i)*.16);
+              r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;
+              wsum+=w;
+            }
+            r=mix(r,far4.rgb*wsum,soft)/wsum;
+          }
+        }
+        reflectedLight.indirectSpecular=r*F*(1.29-.62*scuff)*uReflOn*mix(.14,1.,occ*tight); }
       #endif`);
   };
   return m;
