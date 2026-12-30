@@ -57,6 +57,7 @@ import { Hoops } from './hoops.js';
 import { Posing } from './posing.js';
 import { tr } from '../i18n.js';
 const SHOWN = [1.7, 3.2]; // seconds a message stays up: any other, and what the whistle was for, which has to outlast the cut to the throw-in
+const LOST = 2.5; // seconds after a basket until the referee has another ball for the throw-in, if this one has gone where nobody can fetch it
 export class Game {
   // lib: the motion library. opt: len (seconds), diff, user (somebody is playing team 0), auto (substitute for him too), fat (fatigue),
   // teams, line (line-ups), solo and who (practice), ret (practice: the ball comes back), stand (practice: half the width of what a basket stands on, .95 if left out), seed, dunk (always this style), dq (personal fouls that put a man out; none if left out),
@@ -145,7 +146,7 @@ export class Game {
   step(dt) {
     this.t += dt; this.dt = dt; const live = this.playing; this.defense.noSteal = Math.max(0, this.defense.noSteal - dt); if (this.msg && (this.msg.t += dt) > SHOWN[this.msg.k === 'warn' ? 1 : 0]) this.msg = null; this.controls.fadeMeter(dt);
     if (this.o.solo) this.practice.step(dt); else if (live && !this.over) this.runClocks(dt);
-    if (this.phase === 'dead' && (this.pt -= dt) <= 0 && this.next) this.resume(); if (this.phase === 'made' && (this.pt += dt) > 5) this.inbounds.setup(this.poss, this.inbounds.spot(2.3, this.hoop(1 - this.poss) * 1.1), 24);
+    if (this.phase === 'dead' && (this.pt -= dt) <= 0 && this.next) this.resume(); if (this.phase === 'made' && (this.pt += dt) > (this.ai.gone ? LOST : 5)) { this.inbounds.setup(this.poss, this.inbounds.spot(2.3, this.hoop(1 - this.poss) * 1.1), 24); this.emit('cut'); } // nobody could get to the ball
     this.bench.rest(dt); if (this.phase === 'ft') this.freeThrows.step(dt); if (this.fouls.pending) this.fouls.settle();
     this.controls.step(); if (this.phase === 'tip') this.jumpBall.step(dt); this.post.step(dt); this.zone.step(); this.plays.step(dt); this.scramble.step(dt); for (const p of this.p) if (!p.off) this.movement.step(p, dt); this.contact.separate(); this.picks.step(dt); this.hoops.step(dt); this.flight.step(dt); this.heat.step(dt); this.log.step(); this.putbacks.step(); if (this.phase === 'inb' && this.ball.st === 'free') this.playOn(); this.halfcourt.step(dt); this.lane.step(dt); this.coaching.step(); this.misconduct.step(); this.poseAll(dt); this.controls.showMeter();
   }

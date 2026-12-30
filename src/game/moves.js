@@ -19,7 +19,7 @@ export class Moves {
   carry(p, w, dt) {
     const G = this.G, b = G.ball; if (b.own !== p || b.st !== 'drib' || G.phase !== 'live') { p.over = null; return; } const first = p.over == null; if (first) p.over = 0;
     if (p.act || p.sp || p.bk || p.hs || p.post || p.used) return; if (p.cr) { p.over = -KEEP; return; } if (p.over < 0) { p.over = Math.min(0, p.over + dt); return; }
-    const to = hyp(w.x, w.z) > .3 ? this.sideFor(p, w.x, w.z) : 0; if (first) { if (to) p.sd = p.side = to; return; }
+    const to = hyp(w.x, w.z) > .3 ? this.sideFor(p, w.x, w.z) : 0; if (first) { if (to) this.into(p, to); return; }
     if (!to || to === p.sd || hyp(p.vx, p.vz) < PACE || this.sideFor(p, p.vx, p.vz) !== to || this.blocked(p, to)) { p.over = 0; return; }
     if ((p.over += dt) < WAIT[0] + WAIT[1] * Math.max(0, 1 - p.a.han / 100)) return; const k = G.acting.nearest(p)[0] < 2.6 ? 'cross' : 'switch'; p.cr = { t: 0, d: MOVES[k].d, a: p.sd, b: to, k }; p.side = to;
   }
@@ -37,7 +37,10 @@ export class Moves {
   free(p) { const G = this.G; return !p.act && !p.sp && !p.bk && !p.hs && !p.used && G.ball.own === p && (G.phase === 'live' || G.phase === 'made'); }
   // does the man guarding him bite?
   bite(p, r, k, lo, hi) { const G = this.G; for (const e of G.p) if (e.team !== p.team && !e.act && !e.off && hyp(e.x - p.x, e.z - p.z) < r && G.rnd() < k * (1 - .4 * G.fatigue.tired(p)) * (1 + .4 * G.fatigue.tired(e)) * this.guile(p) / e.a.def * (1.32 - e.a.iq / 235) * (G.mine(e) ? .6 : 1)) { e.stun = Math.max(e.stun, lo + G.rnd() * (hi - lo)); if (e.stun > .6) G.emit('ankle', { by: p.id }); } }
-  putDown(p) { const G = this.G; if (G.ball.st === 'hold') { G.ball.st = 'drib'; p.drp = 0; } p.cr = null; }
+  // Out of the middle of a change of hands the ball comes back to the hand he still dribbles with, as when he has just put it down, and doesn't jump there
+  putDown(p) { const G = this.G; if (G.ball.st === 'hold') { G.ball.st = 'drib'; p.drp = 0; } if (p.cr) { p.cr = null; this.into(p, p.sd, true); } }
+  // the ball into that hand, and off from there as if he had just put it down
+  into(p, sd, anew) { if (sd !== p.sd || anew) { p.drp = 0; p.A.dt = -9; } p.sd = p.side = sd; }
   stepback(p) { const G = this.G, m = MOVES.stepback; if (!this.free(p)) return; this.putDown(p); G.fatigue.spend(p, m.cost); const h = G.hoop(p.team), d = G.dh(p) || 1; p.bk = { t: 0, d: m.d, x: p.x / d, z: -(h - p.z) / d }; p.vx = p.bk.x * 3.2; p.vz = p.bk.z * 3.2; p.sbT = 1.15; G.contact.jolt(p, -p.bk.x, -p.bk.z, 2.2); G.emit('squeak', { x: p.x, z: p.z }); this.bite(p, ...m.bite); }
   spin(p) { const G = this.G, m = MOVES.spin; if (!this.free(p)) return; this.putDown(p); G.fatigue.spend(p, m.cost); const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [nd, e] = G.acting.nearest(p); let g = p.sd > 0 ? -1 : 1; if (e && nd < 2.4) { const l = c * (e.x - p.x) - s * (e.z - p.z); if (Math.abs(l) > .12) g = l > 0 ? 1 : -1; } p.sp = { t: 0, d: m.d, g, y0: p.yaw, a: p.sd }; p.burst = .75; G.emit('squeak', { x: p.x, z: p.z }); this.bite(p, ...m.bite); }
   hesitate(p, ask) { const G = this.G; if (!this.free(p)) return; const k = ask || chooseMove('pause', { near: G.acting.nearest(p)[0], han: p.a.han }, G.acting.r), m = MOVES[k]; this.putDown(p); G.fatigue.spend(p, m.cost); p.hs = { t: 0, d: m.d, k, a: p.sd, b: p.sd }; G.contact.jolt(p, -p.vx * .3, -p.vz * .3, 1.4); G.emit('squeak', { x: p.x, z: p.z }); this.bite(p, ...m.bite); }
