@@ -66,5 +66,4 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # Left to itself, node keeps one of the machine's two cores free.
-      - run: node --test --test-concurrency=2 --test-shard=${{ matrix.part }}/3 "test/**/*.test.js"
+      - run: node scripts/test-shards.js ${{ matrix.part }} ${{ strategy.job-total }}

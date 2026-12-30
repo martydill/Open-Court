@@ -8,7 +8,7 @@ const lines = G => G.log.list.map(l => l.txt), last = G => G.log.list.at(-1);
 
 describe('a whole game', () => {
   test('simulation - the log agrees with the box score and the scoreboard', () => {
-    const G = game({ seed: 4, len: 240, tip: true, dq: 6 });
+    const G = game({ seed: 4, len: 240, tip: true, dq: 6 }); G.unseen = true;
     until(G, () => G.over, 900, () => { G.ev.length = 0; });
     checkLog(G);
   });

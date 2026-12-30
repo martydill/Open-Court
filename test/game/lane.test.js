@@ -47,5 +47,5 @@ describe('the count', () => {
 });
 
 test('nobody is called in a game played by men who can count', () => {
-  const G = empty({ seed: 6, len: 60 }); G.lane.forgets = () => 0; G.setup(0, 'top'); let n = 0; const { dead } = G; G.dead = (t, ...a) => { if (/^3 seconds/.test(t)) n++; dead.call(G, t, ...a); }; until(G, () => G.over || n, 400, () => { n += events(G, 'technical').filter(e => !e.own).length; G.ev.length = 0; }); assert.equal(n, 0);
+  const G = empty({ seed: 6, len: 60 }); G.unseen = true; G.lane.forgets = () => 0; G.setup(0, 'top'); let n = 0; const { dead } = G; G.dead = (t, ...a) => { if (/^3 seconds/.test(t)) n++; dead.call(G, t, ...a); }; until(G, () => G.over || n, 400, () => { n += events(G, 'technical').filter(e => !e.own).length; G.ev.length = 0; }); assert.equal(n, 0);
 });
