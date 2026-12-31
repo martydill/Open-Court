@@ -27,7 +27,8 @@ export class Hands {
   // the first of these that applies
   place(f) {
     const G = this.G, { p, a, ball: b } = f, h = b.own; if (a && (a.name === 'tie' || a.name === 'dive' || a.name === 'fall')) { G.sprawl.hands(f); return; }
-    if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.arm) G.arms.hands(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
+    if (a?.heave && a.k && a.out == null) this.heave(f);
+    else if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.arm) G.arms.hands(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
     else if (a && a.D && a.name === 'layup' && !a.dunk) { const q = G.finishing.ball(p, a), up = p.rig.risen(a.hand); this.finishing(f, { sh: q.sh, b: q.b.map((v, i) => v + up[i]) }); }
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
@@ -110,6 +111,37 @@ export class Hands {
       const [f, n] = hip ? squared(hip.f, hip.n) : squared(dir(-g * .12, up, .9), dir(-g, .02 + A.cup * .75, .06));
       const pole = hip ? hip.pole : line ? [.15, -.8, -.6] : [.55 + .35 * A.gk, -.5, -.45 + .45 * A.gk];
       H[i] = { p: [0, 1, 2].map(k => base[k] - n[k] * .142 - f[k] * .085), f, n, w: 1, c: base, on: GRIP, pole, rate: 14 }; F[i] = 1; // guarded, he leans over it: elbows wide, clear of his chest
+    }
+  }
+  // Keep both palms on the dip. A one-handed throw releases the guide
+  // early enough to counter the wind-up. On a shove both wrists roll together.
+  heave(f) {
+    const { a, H, p, dv, ball, own } = f, { t, heave: D } = a;
+    const bp = own ? [ball.x, ball.y, ball.z] : a.k.ball;
+    const angle = curve(D.ball, a.k.time, 4) * Math.PI / 180, snap = sm(a.rel, a.rel + .15, t);
+    f.F = [0, 0];
+    for (const i of BOTH) {
+      const side = sign(i), guide = D.free && i !== a.hand;
+      const off = guide ? sm(D.off, D.off + .15, t) : 0;
+      const inward = guide ? .96 : mix(.92, D.free ? .12 : .74, sm(.14, .42, t));
+      const r = Math.sqrt(1 - inward * inward), th = guide ? angle * .4 : angle;
+      const n = dv(-side * inward, r * Math.sin(th), r * Math.cos(th));
+      const dir = dv(0, Math.cos(th), -Math.sin(th));
+      const spread = dv(side * (D.free ? 0 : .16 * snap), 0, 0);
+      const wrist = bp.map((v, j) => v - n[j] * GRIP[0] - dir[j] * GRIP[1] + spread[j]);
+      if (off) {
+        const [x, y, z] = [1, 2, 3].map(j => curve(D.free, t, j) * p.s);
+        const reach = dv(side * x, y, z), fingers = dv(side * .28, -.32, .90), palm = dv(-side * .85, -.50, .10);
+        for (let j = 0; j < 3; j++) {
+          wrist[j] = mix(wrist[j], a.k.sh[j] + reach[j], off);
+          dir[j] = mix(dir[j], fingers[j], off);
+          n[j] = mix(n[j], palm[j], off);
+        }
+      }
+      const held = own && !off;
+      H[i] = { p: wrist, f: dir, n, on: held ? GRIP : null, w: 1 - sm(a.land, a.end, t),
+        pole: [.58, -.65, -.18], rate: held ? 40 : 26 };
+      f.F[i] = held ? 1 : !guide && t < a.land ? 2 : 0;
     }
   }
   shooting(f) {

@@ -14,6 +14,7 @@
 // single motion (0 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
 // a forward or a center. change: near metres to a defender, speed, han his rating, sprint,
 // toward how far he is pushing to the side the ball is on already (-1 to 1), still 1 if he isn't pushing anywhere. pause: near, han.
+import { HEAVES } from './heaves.js';
 import { tr } from '../i18n.js';
 const far = d => d > 4.2 ? .08 : d > 2.6 ? .30 : .44;
 // The euro step: [time, metres to the side], out over the first foot and back off the second, and when he pushes off. His feet are drawn to match, see DRAWN in redraw.js
@@ -52,6 +53,10 @@ export const MOVES = {
   drift: { ...SHOT, end: 1.26, when: { cross: 2.1, post: [0, 0] }, ask: c => c.cross > 2.1, odds: 3 },
   over: { ...SHOT, when: { con: .35, post: [0, 0] }, ask: c => c.con > .5, odds: c => (c.con - .2) * 4, guard: .90, block: .75, aim: .96, say: n => tr('{name}, over the defender', { name: n }) },
   quick: { ...SHOT, tempo: 1.15, when: { d: 6.3, con: [0, .35], run: [-.8, .8], cross: [0, .8], spot: 1 }, ask: c => c.one > .5, odds: c => c.one * 2.4 },
+  // Beyond his normal range the approach and distance decide for both the user and computer.
+  heave: { ...SHOT, slot: 'heave', angle: 46, heave: HEAVES.heave, tempo: 1.07, drift: [-.62, .33, .97], odds: c => c.d < 16 ? 4 : 1 },
+  runner: { ...SHOT, slot: 'heave', angle: 49, heave: HEAVES.runner, tempo: 1.10, when: { run: 1.8, d: [0, 17] }, odds: c => c.run > c.cross ? 10 : 1 },
+  overhand: { ...SHOT, slot: 'heave', angle: 43, heave: HEAVES.overhand, drift: [-.94, .31, .96], odds: c => c.d < 14 ? 1 : c.d < 18 ? 4 : 10 },
   // --------------------------------------------------------------- on the way to the basket
   // start is how far into the clip he picks it up from d metres out. guard: how much of the contest counts. block: how easily it is
   // blocked, against others of its kind. knee: how high he drives it
