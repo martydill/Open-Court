@@ -4,6 +4,8 @@ Notes for changes to `src/game/`. How clubs and league files are kept is in [lea
 
 ## Movement
 
+Keep visual weight shifts in `Posing.step` after the game has chosen the move. Use the existing dribble phase, post shove, pass release and catch clocks. `Posing.runLean` feeds `Rig.free`, which sets part of the ball's position in `Shooting.motion`. Changing that lean can change a shot and the rest of a seeded game. Check the replay and overtime tests after changes to the approach.
+
 In `src/game/movement.js`, `wish` marks direct input with `manual`, including releasing the stick. `stride` limits the change in velocity in m/s² according to speed, weight and the angle of the cut. Fatigue reduces that limit. A defender facing the ball uses the direction of the stick relative to the ball handler to choose a backpedal, slide or forward step. `footwork.js` and `posing.js` use `p.strideRate` to predict the turn and stopping point. Computer movement keeps its own rates. See `test/game/movement.test.js`.
 
 ## Dribbling, plays and offense
@@ -13,6 +15,7 @@ In `src/game/movement.js`, `wish` marks direct input with `manual`, including re
 - `SPOTS` in `src/game/court.js` is where the five stand on offense. `Offense.spotFor` moves them around the ball, and the numbers at the top of `src/game/offense.js` set how choosy a man is. After changing any of them, look at where the shots come from (`G.chart.list`), over games of 20 minutes or more: in short ones, the last shots of the quarters drown out the rest.
 - On drives from 2.7 to 4.2 metres, `chooseDunk` splits each eligible finish's weight between the original stride and a running two-foot plant. Post players plant both feet more often. Both versions share the same room and jumping requirements and count as the same finish for avoiding repeats. Keeping them adjacent in the draw preserves the choice of finish on a seeded roll.
 - On a reverse alley-oop, `Dunking.meeting` uses `facing` at the catch time just as `hang` does during the turn. Aiming at the starting angle sends the pass past one of his hands.
+- The plain layup and floater share a captured jump. `layupLegs` in `jumps.js` scales the stride by the move's `knee` setting. `layupGuide` in `hands.js` positions the free hand. These can change without moving the release. For a drawn layup, `Finishing.plan` uses the ball path and the shoulders at release to set where the drive ends. Check the recorded games after changing them.
 - The ball never jumps from one place in a man's hands to another. Out of the middle of a dribble it goes to a hand through `into` in `src/game/moves.js`, which has it eased in from where it is, so don't set `p.sd` yourself. In both hands, `gather` in `src/game/flight.js` brings it to wherever they are, and starts over when that place itself moves too far in a step. The same goes for men: `within` in `movement.js` stops a man who goes out too far, but never pulls back one who was already there. `test/game/leaps.test.js` measures the most either of them moves in a step.
 
 ## Defense, rebounds and contact

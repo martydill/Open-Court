@@ -46,6 +46,21 @@ describe('drawn layups', () => {
       assert.ok(drive && landing);
     }
   });
+  test('the finger roll keeps the knee high and lets the free arm swing back past the chest', () => {
+    for (const left of [false, true]) {
+      let reach = false, follow = false;
+      finish('roll', 3, 0, { left }, (G, p, a) => {
+        const hand = at(p, left ? 'R Hand' : 'L Hand'), chest = at(p, 'Spine2');
+        const ahead = (hand[0] - chest[0]) * Math.sin(p.yaw) + (hand[2] - chest[2]) * Math.cos(p.yaw);
+        if (a.t > .73 && a.t < .82 && ahead > .20 * p.s) reach = true;
+        if (a.t >= a.rel && a.t < a.rel + .08) {
+          const knee = at(p, left ? 'L Calf' : 'R Calf'), other = at(p, left ? 'R Calf' : 'L Calf');
+          if (reach && ahead < 0 && knee[1] > other[1] + .15 * p.s) follow = true;
+        }
+      });
+      assert.ok(follow);
+    }
+  });
   for (const k of Object.keys(LAYUPS)) test(`${k}: no joint is forced, and the ball never leaves his hand until he lets it go`, () => {
     everywhere(k, (G, p, a, tag) => {
       for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 136, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); if (a.t > a.t0 + .15) assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); assert.ok(shin(p, q) < 20, `${tag}: ${q} shin`); assert.ok(knee(p, q) > -12 && knee(p, q) < 135, `${tag}: ${q} knee`); }
