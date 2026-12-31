@@ -2,6 +2,7 @@
 import { clamp, sm, mix, hyp, wrap, TAU } from '../math.js';
 import { CT } from './court.js';
 import { liftAt, legT, shotLegs, layupLegs } from './jumps.js';
+import { fallen } from '../animation/dives.js';
 import { HANGS, curve } from '../animation/dunks.js';
 import { MOVES, moveOf } from '../animation/moves.js';
 import { bendOf, jumperOf, stanceOf, tipOf } from '../animation/jumpers.js';
@@ -122,13 +123,26 @@ export class Posing {
     const forward = (.32 - a.high) * 2;
     // The between-the-legs transfer keeps him square, so he has to reach forward on the short final swing.
     const pitch = a.back ? .18 - forward : a.D.swap ? forward + .22 : forward - (a.two ? .18 : .35);
-    const lean = mix(curve(a.D.lean, a.t, 1), pitch, finish);
+    const miss = a.done && a.miss;
+    const recoil = miss ? sm(a.rel, a.rel + .13, a.t) * (a.down ? 1 : 1 - sm(a.rel + .14, a.land, a.t)) : 0;
+    const tuck = recoil * (1 - sm(a.land - .16, a.land, a.t));
+    const lean = mix(curve(a.D.lean, a.t, 1), pitch, finish) - recoil * (a.down ? .31 : .18);
+    if (a.down?.entry) {
+      // The heels swing out ahead of the hips and the shoulders drop behind
+      // them. Arrive at exactly the pose the fall will continue from.
+      const d = a.down, u = clamp((a.t - a.rel) / (a.land - a.rel), 0, 1);
+      const w = sm(0, .78, u), falling = fallen({ ...d, t: d.entry * u });
+      falling.legs = falling.legs.map(v => v * w);
+      return { falling, actLean: lean * (1 - w),
+        legs: this.dunkLegs(a, 0, 0).map(v => v * (1 - w)),
+        square: a.two ? 1 - w : 0, shrug: 1 - w, turn: this.dunkTurn(a) };
+    }
     // Let the hips lead the turn. The shoulders follow part way while the hands stay fixed on the bar.
     const up = a.hg && !a.dropped, first = a.D.ball[0][0], turn = rim?.turn || 0;
     const square = (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t));
     return {
       square: square * (1 - Math.abs(turn) * (rim?.D.free ? .65 : .38)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * mix(1, .6, sm(.12, .32, a.high)),
-      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), (up ? .25 : 0) + (rim ? rim.D.knees[1] * rim.up : 0), rim?.D.legs), stand: !!a.ft || a.D.base === 'shot' && a.t < .38, turn: this.dunkTurn(a) + turn, actLean: lean * (a.hg ? .3 : 1) };
+      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, tuck * (a.down ? .36 : .12) + (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), tuck * .22 + (up ? .25 : 0) + (rim ? rim.D.knees[1] * rim.up : 0), rim?.D.legs), stand: !!a.ft || a.D.base === 'shot' && a.t < .38, turn: this.dunkTurn(a) + turn, actLean: lean * (a.hg ? .3 : 1) };
   }
   // The captured jump is a layup: he turns his side to the rim on the way up and his back to it coming down. For a dunk he comes round to face it as
   // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.

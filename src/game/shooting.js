@@ -86,12 +86,16 @@ export class Shooting {
     const h = G.hoop(p.team), dr = G.dir(p.team), L = G.L, rel = m.rel, rb = [0, 0, 0], rr = [0, 0, 0]; L.ballAt(clip, rel, rb); L.root(clip, rel, rr); const bx = (rb[0] - rr[0]) * p.s, bz = (rb[2] - rr[2]) * p.s; let sg = p.x >= 0 ? 1 : -1; let ang = Math.atan2(-p.x, h - p.z); if (sp && sp.k === 'euro') sg = Math.sign(-sp.side * Math.cos(ang)) || sg; const fl = sp && sp.k === 'float', go = fl ? clamp(G.dh(p) - 2.0, .5, 1.25) : 0; const aim = fl ? [p.x + Math.sin(ang) * go, p.z + Math.cos(ang) * go] : [sg * .34, h - dr * .42]; ang = Math.atan2((fl ? 0 : aim[0]) - p.x, (fl ? h : aim[1]) - p.z); const c = Math.cos(ang), s = Math.sin(ang), ox = c * bx + s * bz, oz = -s * bx + c * bz; const T0 = m.start(G.dh(p));
     p.act = { name: 'layup', kind: sp && sp.k, eu: sp && sp.k === 'euro' ? sp.side : 0, ea: ang, clip, hand: left ? 0 : 1, two: false, t: T0, t0: T0, rate: m.rate, rel, end: m.end, land: m.land, yaw: ang, x: p.x, z: p.z, ex: aim[0] - (fl ? 0 : ox), ez: aim[1] - (fl ? 0 : oz), dunk: false, done: false, fade: .10, lift: .06 + hop(p) * .7, d: G.dh(p), user: G.mine(p), let: 0 }; if (D) { p.act.D = D; if (m.clip !== 'layup') p.act.arc = [m.air[0], m.air[1]]; G.finishing.plan(p, p.act); } G.ball.st = 'act'; G.emit('squeak', { x: p.x, z: p.z }); if (sp && sp.k === 'euro') { G.contact.jolt(p, Math.cos(ang) * sp.side, -Math.sin(ang) * sp.side, 2.4); const e = sp.fr; if (e && !e.act && G.rnd() < .50 * G.moves.guile(p) / e.a.def * (G.mine(e) ? .6 : 1)) e.stun = Math.max(e.stun, .26 + G.rnd() * .2); }
   }
+  onTarget(probability) { return this.G.rnd() < clamp(probability, .02, .985); }
   // --------------------------------------------------------------- the ball leaves the shooter's hand
   // Once the horn has gone or the shot clock has run out it is too late, even if he was already going up: the ball flies, but nothing that happens to it counts
   // line: where it goes in the box score, even if somebody else has come on in his place before it lands
   launch(p) {
-    const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team); let P = this.chance(p, a, k.c, three) * this.through(p, a); const over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
-    const foul = G.o.solo || late ? null : this.fouledBy(p, a, three); if (foul && !a.dunk) P *= .42; const aim = this.aim(p, G.rnd() < clamp(P, .02, .985)), h = G.hoop(p.team), b = G.ball;
+    const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team);
+    const P = this.chance(p, a, k.c, three) * this.through(p, a), over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
+    const foul = G.o.solo || late ? null : this.fouledBy(p, a, three);
+    const make = a.make ?? this.onTarget(foul && !a.dunk ? P * .42 : P);
+    const aim = a.miss || this.aim(p, make), h = G.hoop(p.team), b = G.ball;
     b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, late, mark: late ? null : G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, name: a.name, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (a.body && a.body.v > 2.4) b.shot.over = a.body.e.name; if (foul) { G.fouls.onShot(foul, p, b.shot); if (a.body && a.body.e === foul && a.body.v > 2.6 && a.body.k < .7) a.down = { x: -a.body.x, z: -a.body.z, kind: 'seat' }; } if (late && over) G.say(tr('Too late, {name}', { name: p.name }), 'warn'); else if (late) { G.log.write(p.team, tr('Shot clock violation')); G.dead(tr('Shot clock violation'), 1 - p.team); } if (a.D && !a.dunk) b.shot.off = p.rig.risen(a.hand); this.throwAt(p, a, aim.x, h + aim.z);
   }
   // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to
@@ -115,11 +119,15 @@ export class Shooting {
   // where it comes down, measured from the middle of the hoop: inside the ring, or long or short of it
   aim(p, make) {
     const G = this.G; if (make) { const r = .055 * Math.sqrt(G.rnd()), an = G.rnd() * TAU; return { make, x: Math.cos(an) * r, z: Math.sin(an) * r }; }
+    if (p.act?.dunk) return G.dunks.short(p.act);
     const long = G.rnd() < .58 ? 1 : -1, r = (long > 0 ? .20 : .23) + G.rnd() * .13, an = Math.atan2(-p.x, G.hoop(p.team) - p.z) + (long < 0 ? Math.PI : 0) + G.gs() * .55; return { make, x: Math.sin(an) * r, z: Math.cos(an) * r };
   }
   // send it on an arc through (tx, rim height, tz), or straight down for a dunk
   throwAt(p, a, tx, tz) {
-    const G = this.G, b = G.ball, dx = tx - b.x, dz = tz - b.z, D = Math.max(.12, hyp(dx, dz)), dy = CT.RIM - b.y; b.ax = [dz / D, 0, -dx / D]; b.w = -14; if (a.dunk) { b.x = 0; b.z = G.hoop(p.team); b.y = clamp(b.y, CT.RIM + .09, CT.RIM + .17); b.vx = b.vz = 0; b.vy = -7.6; b.shot.make = true; G.emit('dunk', { by: p.id }); return; }
+    const G = this.G, b = G.ball, dx = tx - b.x, dz = tz - b.z, D = Math.max(.12, hyp(dx, dz)), dy = CT.RIM - b.y; b.ax = [dz / D, 0, -dx / D]; b.w = -14; if (a.dunk) {
+      if (!b.shot.make) { G.dunks.reject(a, tx, tz); return; }
+      b.x = 0; b.z = G.hoop(p.team); b.y = clamp(b.y, CT.RIM + .09, CT.RIM + .17); b.vx = b.vz = 0; b.vy = -7.6; G.emit('dunk', { by: p.id }); return;
+    }
     let el = (a.name === 'tip' ? 78 : a.name === 'layup' ? 72 : (a.heave ? moveOf(a).angle : clamp(60 - D * 1.25, 49, 58)) + (a.f ? a.f.arc : 0)) * Math.PI / 180, den; do { den = 2 * Math.cos(el) ** 2 * (D * Math.tan(el) - dy); el += .03; } while (den < .02 && el < 1.52); const v = Math.sqrt(GRAVITY * D * D / Math.max(den, .02)); el -= .03; b.vx = dx / D * v * Math.cos(el); b.vz = dz / D * v * Math.cos(el); b.vy = v * Math.sin(el); G.emit('shot', { by: p.id });
   }
 }
