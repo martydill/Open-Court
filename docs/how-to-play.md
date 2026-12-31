@@ -34,7 +34,7 @@ Choose **Graphics quality** in **Options** or on the pause screen. **Low** reduc
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
 
-The first game of a visit, and the first practice, begin with a reminder of the main ones. If your gamepad is unplugged or runs out of battery, the game pauses.
+The first game of a visit, and the first practice, begin with a reminder of the main ones. The game pauses when you go to another window, tab or app, and when your gamepad is unplugged or runs out of battery.
 
 **Change buttons**, on the Controls page, puts any of these on another key or gamepad button. Each can have two. Choose a place in the list, then press what you want there; if it was for something else, the two trade places. Delete or Backspace empties a place, as long as there is something in the other one. Esc always pauses, Ctrl, Alt and the F keys belong to the browser, and the sticks and the buttons in the menus stay as they are. Your browser remembers the changes, the keyboard's and the gamepad's apart, and **Reset buttons** takes them back for the one you are looking at.
 

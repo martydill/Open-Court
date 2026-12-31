@@ -16,6 +16,8 @@ export class Input {
   forget() { this.clear(); this.down = this.pad.shoot = false; }
   // the window is no longer in front, so nobody will say when the keys come up
   leave() { this.down = false; this.clear(); if (this.app.mode !== 'pause') this.controls.ease(); }
+  // the game waits until he is back, and then nothing is held down any more
+  away() { if (this.app.mode === 'play') this.app.match.pause(true); this.leave(); }
   // The gamepad is gone: its battery is empty, or somebody pulled the plug. Nothing on it is down any more, and whoever was playing with it needs time to get it back
   unplugged(i) { if (i !== this.slot) return; this.slot = -1; this.pad = {}; if (this.last !== 'pad') return; this.app.match.pause(); this.leave(); }
   // the first press of anything skips what is showing
@@ -35,7 +37,7 @@ export class Input {
   // gamepad buttons that went down in a menu or a replay: the game hears nothing of them until they come up
   hold(down) { for (const n in PAD) if (PAD[n].some(i => down.has(i))) this.pad[n] = true; }
   // --------------------------------------------------------------- keyboard and buttons
-  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n); }); addEventListener('blur', () => this.leave()); addEventListener('gamepaddisconnected', e => this.unplugged(e.gamepad.index)); }
+  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n); }); addEventListener('blur', () => this.away()); addEventListener('focus', () => this.app.match.returned()); addEventListener('gamepaddisconnected', e => this.unplugged(e.gamepad.index)); }
   // Space held since before the pause: it is no press of the button that a pause puts him on
   waits(e) { return this.app.mode === 'pause' && this.down && playKey(e.code) === 'shoot'; }
   keyDown(e) {
