@@ -2,8 +2,8 @@
 // the waistband it is tucked into, in soft folds of his own, worked out from his name. Plain maths, no three.js.
 import { sm, TAU } from '../math.js';
 import { dice } from './complexion.js';
-const Z0 = .02, LOW = [1.158, 1.205], HIGH = [1.23, 1.44]; // the middle of the trunk; the slack begins just above the waistband, is widest between these and gone at the chest
-const ROOM = .018, FRONT = .45, FOLD = .0042; // how far it stands off, in metres, how much of that in front, where arms are crossed, and how deep the folds are
+const Z0 = .02, LOW = [1.158, 1.199], HIGH = [1.29, 1.465]; // the middle of the trunk; the slack begins just above the waistband, is widest between these and gone at the chest
+const ROOM = .019, FRONT = .76, FOLD = .0056; // how far it stands off, in metres, how much of that in front, where arms are crossed, and how deep the folds are
 // p: a player. How many folds go round, where they begin, how much they slant and how deep they are, for three sets
 export function billow(p) { const r = dice(p, 59); return [5, 8, 11].map((n, i) => ({ n: n + Math.floor(r() * 3), at: r() * TAU, lean: (r() - .5) * 14, deep: (.6 + r() * .8) / (1 + i * .6) })); }
 export class Slack {
@@ -18,15 +18,36 @@ export class Slack {
     for (let o = 0; o < N.length; o += 3) { const l = 1 / Math.max(1e-12, Math.hypot(N[o], N[o + 1], N[o + 2])); N[o] *= l; N[o + 1] *= l; N[o + 2] *= l; } return N;
   }
   // give one man's copy of the mesh his slack: P positions, N normals as signed bytes, folds: from billow()
-  apply(P, N, folds) {
-    const { pos, N0 } = this, Q = pos.slice(); this.where.forEach((p, i) => { if (!p.k) return; let f = 0; for (const { n, at, lean, deep } of folds) f += deep * Math.sin(p.a * n + at + lean * (p.y - 1.2));
-      // The loose cloth doubles back above the tuck. The ridges climb
-      // towards the sides and break up before they encircle the trunk.
-      const rise = p.y - 1.215 - .034 * p.x ** 2 - .012 * Math.sin(3 * p.a + folds[0].at);
-      const pull = Math.sin(5 * p.a + folds[1].at + rise * 16);
-      const bunch = (.003 + .0015 * pull) * Math.exp(-((rise / .076) ** 2)) *
-        Math.cos(94 * rise + pull + folds[2].at);
-      const d = p.k * p.room * Math.min(.029, ROOM + FOLD * f / 1.6 + bunch); Q[i * 3] += p.x * d; Q[i * 3 + 2] += p.z * d; });
+  apply(P, N, folds, ao) {
+    const { pos, N0 } = this, Q = pos.slice(), shade = new Float32Array(this.at.length);
+    this.where.forEach((p, i) => {
+      if (!p.k) return;
+      const { a, y, k, room } = p, h = y - 1.20;
+      const seam = p.x * p.x, bias = Math.sin(3 * a + folds[0].at);
+      // Tension fans from the sides, leaving the centre of the chest
+      // flatter. The darts change direction as they meet the waist.
+      let darts = 0;
+      for (const { n, at, lean, deep } of folds) {
+        const phase = a * n + at + h * (lean + 6 * bias) + .65 * Math.sin(3 * a + h * 17);
+        darts += deep * Math.sin(phase);
+      }
+      // A rolled fold has a broad crest and a narrower hollow below.
+      // Vary their slopes independently so the folds break and cross.
+      const ridge = (d, w) => Math.exp(-((d / w) ** 2)) - .85 * Math.exp(-((d / w + 1.2) ** 2) * 2);
+      const curl = Math.sin(5 * a + folds[1].at);
+      const low = ridge(h - .016 * seam - .012 * bias, .019);
+      const middle = ridge(h - .064 - .045 * seam + .027 * bias - .007 * curl, .023);
+      const high = ridge(h - .136 - .040 * seam - .032 * Math.sin(2 * a + folds[2].at), .022);
+      const rolls = low + (.77 + .31 * curl) * middle + (.33 + .57 * seam) * high;
+      const pleat = FOLD * darts * (.52 + .48 * seam) + .0098 * rolls;
+      // Ease into the clearance limit instead of flattening every peak.
+      const d = k * room * (ROOM + .0108 * Math.tanh(pleat / .0108));
+      Q[i * 3] += p.x * d;
+      Q[i * 3 + 1] -= k * (.016 + .004 * bias + .004 * rolls) * sm(1.38, 1.21, y);
+      Q[i * 3 + 2] += p.z * d;
+      shade[i] = k * (.31 * sm(.001, -.010, pleat) + .22 * sm(1.226, 1.180, y));
+    });
+    if (ao) for (const [v, i] of this.all) ao[v] = Math.round(ao[v] * (1 - shade[i]));
     const M = this.normals(Q); for (const [v, i] of this.all) { if (!this.where[i].k && !(pos[i * 3 + 1] < HIGH[1] + .02)) continue; const n = [0, 1, 2].map(q => N[v * 3 + q] / 127 + M[i * 3 + q] - N0[i * 3 + q]), l = 127 / Math.max(1e-6, Math.hypot(...n)); for (let q = 0; q < 3; q++) { P[v * 3 + q] += Q[i * 3 + q] - pos[i * 3 + q]; N[v * 3 + q] = Math.round(n[q] * l); } }
   }
 }

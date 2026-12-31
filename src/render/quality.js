@@ -35,11 +35,17 @@ export const PRESETS = { low: 4, medium: 2, high: 0, ultra: 0 };
 
 // Lower levels have better detail. The chosen preset is the best level allowed.
 export class Pace {
-  constructor(picture, options) { this.picture = picture; this.reset(options); }
+  constructor(picture, options, menu = false) { this.picture = picture; this.menu = menu; this.reset(options); }
+  setMenu(menu) {
+    if (menu === this.menu) return false;
+    this.menu = menu;
+    this.reset(this);
+    return true;
+  }
   reset({ preset, automatic }) {
     this.preset = preset; this.automatic = automatic;
     const p = this.picture;
-    p.level = PRESETS[preset]; p.ultra = preset === 'ultra';
+    p.level = this.menu ? 0 : PRESETS[preset]; p.ultra = this.menu || preset === 'ultra';
     p.phone = p.smallScreen && p.level >= 2;
     this.avg = 16; this.frames = this.slow = this.good = 0;
   }
@@ -48,7 +54,7 @@ export class Pace {
     this.frames++;
     if (ms > 250) return false;
     this.avg += (ms - this.avg) * .05;
-    if (!this.automatic || this.frames < 40) return false;
+    if (this.menu || !this.automatic || this.frames < 40) return false;
     const p = this.picture;
     if (this.avg > 21.5) { this.slow++; this.good = 0; }
     else { this.slow = 0; this.good++; }

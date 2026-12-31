@@ -37,7 +37,7 @@ export function bones(p) {
   // Move the eye and its lids together, leaving their fit intact.
   if (head === 'O2') {
     face.cheek.full = .64 * face.cheek.full - .0013;
-    face.cheek.bone *= .75;
+    face.cheek.bone *= .56;
     face.brow.out += .0016;
     face.jaw -= .0012;
   } else if (head === 'O3') {
@@ -66,8 +66,13 @@ export function bones(p) {
     angle: .0017 * (square - .35),
     hollow: .0027 * clamp(.85 - .65 * fat - 65 * face.cheek.full, .22, 1.15)
   };
+  // Soft tissue covers more of the orbital rim and cheek on a fuller
+  // face. Keep this separate from the width and length of the skull.
+  face.relief = clamp(.91 - .32 * fat - 46 * face.cheek.full, .48, 1.18);
+  if (WOMEN) face.relief *= .76;
   const portrait = likeness(p);
   if (portrait) {
+    face.relief *= .52;
     face.from.whole[1] = portrait.share;
     Object.assign(face, portrait.bones);
   } else {
@@ -182,7 +187,7 @@ export function mould(d, at_, P, b, shape) {
     const o = i * 3, v = at_[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2]; if (y < 1.72) continue; const g = free(y, z); if (!g) continue; const m = Math.abs(x), s = Math.sign(x), front = sm(-.01, .05, z), eye = PARTS.eyes(m, y, z); let a = 0, h = 0, f = 0; // a: outwards, h: up, f: forward
     const low = sm(1.835, 1.795, y); a += s * sm(.018, .050, m) * low * (b.jaw * sm(-.02, .03, z) + b.angle * at(m, y, z, [.066, 1.795, .035], [.03, .022, .035])); a += (odd.jaw * sm(.02, .05, m) + odd.chin * well(m, .035)) * low * front;
     { const k = at(m, y, z, [0, 1.765, .115], [.026, .022, .040]); h -= chin.down * k; f += projection * k; a += s * sm(0, .009, m) * chin.wide * at(m, y, z, [.022, 1.768, .105], [.014, .018, .035]); f -= chin.cleft * at(m, y, z, [0, 1.770, .125], [.0035, .008, .03]); f -= b.under * -.5 * k; h -= b.under * 1.6 * at(m, y, z, [.022, 1.752, .070], [.035, .016, .035]); }
-    { const k = at(m, y, z, [.060, 1.853, .078], [.018, .013, .030]) * (1 - eye), c = at(m, y, z, [.052, 1.822, .080], [.020, .017, .032]) * (1 - PARTS.mouth(m, y, z)); a += s * (cheek.bone * k * .8 + cheek.full * c * .8); f += cheek.bone * k * .55 + cheek.full * c * .5; h += cheek.up * k; }
+    { const k = at(m, y, z, [.060, 1.853, .078], [.021, .018, .032]) * (1 - eye), c = at(m, y, z, [.052, 1.822, .080], [.020, .017, .032]) * (1 - PARTS.mouth(m, y, z)); a += s * (cheek.bone * k * .8 + cheek.full * c * .8); f += cheek.bone * k * .55 + cheek.full * c * .5; h += cheek.up * k; }
     // The jaw runs down and forward from the ear. Bring in its front
     // corners without narrowing the neck or pulling the lips sideways.
     if (y < 1.88 && z > .01) {
@@ -217,6 +222,35 @@ export function mould(d, at_, P, b, shape) {
     if (brow.arch !== undefined && y > 1.875 && y < 1.93 && z > .05) {
       const k = at(m, y, z, [.034, 1.895, .116], [.029, .013, .034]) * (1 - eye);
       h += k * (brow.arch * (2 * sm(.016, .045, m) - 1) + odd.brow * s);
+    }
+    // Sculpt the planes on the common undeformed head. The socket
+    // translation covers the globe and both lids. The narrower shapes
+    // above and below it taper off before the moving lid margins.
+    if (z > .030 && y > 1.735 && y < 1.94) {
+      const k = b.relief * sm(.030, .074, z) * sm(1.735, 1.757, y) * sm(1.94, 1.916, y);
+      const orbit = y - EYE[1], lateral = m - EYE[0];
+      const shelf = well(lateral, .028) * well(orbit - .018 + lateral * .075, .009);
+      const lower = sm(-.006, -.013, orbit) * well(lateral, .022);
+      const crest = well(m - .047, .024) * well(y - 1.844 - .28 * lateral, .016);
+      const gaunt = well(m - .052, .020) * well(y - 1.814 - .38 * lateral, .019);
+      const trough = well(orbit + .015 - .16 * lateral, .0055);
+      f += k * (.0039 * shelf - .0025 * eye + .0036 * crest - .0029 * gaunt
+        - .00125 * lower * trough + .0014 * well(m, .012) * well(orbit - .011, .015));
+      h -= k * .0016 * shelf;
+      a += k * s * (.00025 * crest - .00115 * gaunt);
+      // Alar crease continues down and out into the smile line. Form
+      // the two columns of the philtrum above the sealed lip edge.
+      const line = .021 + .38 * (1.837 - y), nasal = well(y - 1.824, .021);
+      const front = k * sm(.087, .111, z);
+      f += front * (nasal * (.00135 * well(m - line - .010, .009) - .00165 * well(m - line, .0048))
+        + .0015 * well(m, .008) * well(y - 1.850, .019)
+        + .0011 * well(m - .014, .006) * well(y - 1.834, .008)
+        + .0011 * well(y - 1.815, .007) * (well(m - .005, .0032) - .48 * well(m, .003)));
+      // The chin pad projects below a shallow groove. Leave the mouth
+      // corners in their own expression space.
+      f += front * well(m, .023) * (.0032 * well(y - 1.769, .014)
+        - .0018 * well(y - 1.785, .006) + .0014 * well(y - 1.798, .005));
+      a += k * s * sm(.002, .016, m) * .0016 * well(m - .021, .017) * well(y - 1.770, .013);
     }
     a += s * eyes.apart * eye; f -= eyes.deep * eye; h += (eyes.slant * (m - EYE[0]) + odd.eye * s) * eye;
     { const e = sm(.0725, .0800, m) * sm(1.812, 1.826, y) * sm(1.918, 1.905, y) * sm(-.045, -.030, z) * sm(.034, .022, z); if (e) { const back = sm(.018, -.018, z); a += s * (ears.out + odd.ear * s) * e * (.25 + .75 * back); h += ((y - 1.862) * ears.size + ears.up) * e; f += (z - .012) * ears.size * e; } }

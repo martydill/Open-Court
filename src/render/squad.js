@@ -22,6 +22,7 @@ export class Squad {
   static faceCache(phone) { return new FaceCache(phone ? 16 : 20, !phone); }
   constructor(app, { pack, tx }, phone, faces) {
     const { scene, skin, zc } = app.stage; this.app = app; this.zc = zc; this.faces = faces; this.lend = phone ? null : this.faces.lend; const make = playerMaker(scene, pack, tx, skin, zc, new SkinPress(app.renderer), phone); this.players = Array.from({ length: 10 }, () => make(this.faces.get, false, this.lend)); this.sideline = new Sideline(app, make, phone); this.officials = new Officials(app, phone); this.press = new PressRow(app, phone); this.coaches = []; this.queue = []; this.seen = { G: null, t: 0 }; // seen: the game and time drawn last
+    this.closeUp = phone ? new FaceCache(1, true) : null;
     this.contact = handContact(pack);
     this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.o = [0, 0, 0];
   }
@@ -31,7 +32,24 @@ export class Squad {
   shells(k) { for (const p of this.players) p.shells(k); this.sideline.shells(k); }
   // --------------------------------------------------------------- clothes and faces
   // Players are dressed one at a time so a change of line-up never stalls a frame for long.
-  dress(i) { const { G, teams, kits } = this.app, p = G.p[i], look = p.pl.look; if (!this.faces.ready(look.head)) { this.faces.load(look.head).then(() => this.dressSoon(i)); return; } this.players[i].dress(p.pl, teams[p.team], kits[p.team]); if (p.face) p.face.mood = look.mood; }
+  // Phones only need a full scan for the player in front. Keep his usual
+  // face available while it loads and ignore late arrivals after a switch.
+  feature(star) {
+    if (!this.closeUp) return;
+    const { app, closeUp } = this, head = star.pl.look.head;
+    closeUp.load(head).then(() => {
+      if (app.mode !== 'menu' || app.G.p[star.id] !== star || app.showcase.star !== star) return;
+      closeUp.trim(new Set([head]));
+      this.dressSoon(star.id);
+    }).catch(e => console.warn(e));
+  }
+  dress(i) {
+    const { G, teams, kits, mode, showcase } = this.app, p = G.p[i], look = p.pl.look;
+    if (!this.faces.ready(look.head)) { this.faces.load(look.head).then(() => this.dressSoon(i)); return; }
+    const scan = mode === 'menu' && showcase.star === p && this.closeUp?.ready(look.head) ? this.closeUp : null;
+    this.players[i].dress(p.pl, teams[p.team], kits[p.team], scan);
+    if (p.face) p.face.mood = look.mood;
+  }
   // fetch the features these men have from others, so that nobody's face changes in front of the camera. Doing without them is no reason to stop.
   features(men) { return this.lend ? Promise.all(men.map(p => this.lend(kin(p)))).catch(e => { console.warn(e); }) : null; }
   dressSoon(i) { if (!this.queue.includes(i)) this.queue.push(i); }
@@ -55,8 +73,12 @@ export class Squad {
     G.p.forEach((p, i) => { if (p.off) return; const q = this.players[i]; if (!p.face) p.face = new Face(p, q.mood); if (dt > 0) p.face.update(G, dt); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); effort(p.rig, q.brawn, q.bm, q.x0); q.wet.value = p.wet || 0; q.cloth.step(q.cl, q.bm, dt, q.x0 + 16); q.sk.boneTexture.needsUpdate = true; });
   }
   // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips, and one under each referee
-  shade(ball) {
-    const { uBlob: { value: B }, uBlobFar: { value: far }, uHeel: { value: heels } } = this.app.stage.court, o = this.o; B[0].copy(ball.position); this.app.G.p.forEach((p, i) => {
+  shade(ball, replay) {
+    const { uBlob: { value: B }, uBlobFar: { value: far }, uHeel: { value: heels } } = this.app.stage.court, o = this.o;
+    if (ball.visible) B[0].copy(ball.position); else B[0].set(0, -9, 99);
+    // The recorder moves the ball mesh directly. The rigs still describe live play.
+    if (replay) return;
+    this.app.G.p.forEach((p, i) => {
       const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; }
       feet.forEach((b, k) => {
         const side = k ? 'R ' : 'L ', rig = p.rig;
@@ -84,7 +106,7 @@ export class Squad {
       q.bm[j + 3] = ball.visible ? CT.B : 0;
       this.contact(q.bm, j);
       q.sk.boneTexture.needsUpdate = true;
-      q.place(dt, camera.position, fov);
+      q.place(dt, camera.position, fov, this.app.mode === 'menu' && this.app.showcase.star === P[i]);
     });
     this.sideline.view(camera, fov, dt, this.frustum); this.officials.view(camera, this.frustum); this.press.view(camera, this.frustum);
   }
