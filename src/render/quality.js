@@ -5,7 +5,7 @@ const USUAL = 2.4, PHONE = 1.5;
 export const LEVELS = [[1, 2, 1, 1, 8.3], [.85, 2, 1, 1, 8.3], [.85, 3, .75, 1, 6], [.7, 3, .75, 1, 5], [.6, 4, .6, 0, 4], [.5, 4, .5, 0, 3], [.42, 5, .4, 0, USUAL]].map(([scale, mirror, hair, shade, ultra]) => ({ scale, mirror, hair, shade, ultra }));
 // the size to draw at, for a window of w by h with `ratio` screen pixels to each of its own
 export function drawSize(w, h, ratio, { scale, ultra }, { phone = false, ultra: on = false } = {}) {
-  const most = (phone ? PHONE : on ? ultra : USUAL) * 1e6, k = Math.min(ratio || 1, 2, Math.sqrt(most / (w * h))) * scale; return [w, h].map(n => Math.max(64, Math.round(n * k)));
+  const most = (on ? ultra : phone ? PHONE : USUAL) * 1e6, k = Math.min(ratio || 1, 2, Math.sqrt(most / (w * h))) * scale; return [w, h].map(n => Math.max(64, Math.round(n * k)));
 }
 // Motion blur: how much of the time since the last frame the shutter is open, for frames dt seconds apart. The blur is as long at 30 frames a second as at 144. 0: no blur, because the clock stood still or jumped.
 const OPEN = 1 / 100;
@@ -29,4 +29,33 @@ export function spreadBox([x0, y0, x1, y1], w, h, step = 0) {
   const dx = Math.ceil(.002 * w + 9 * step * h) + 2, dy = Math.ceil(.002 * h) + 2;
   const x = Math.max(0, Math.floor(x0 * w) - dx), y = Math.max(0, Math.floor(y0 * h) - dy);
   return [x, y, Math.min(w, Math.ceil(x1 * w) + dx) - x, Math.min(h, Math.ceil(y1 * h) + dy) - y];
+}
+
+export const PRESETS = { low: 4, medium: 2, high: 0, ultra: 0 };
+
+// Lower levels have better detail. The chosen preset is the best level allowed.
+export class Pace {
+  constructor(picture, options) { this.picture = picture; this.reset(options); }
+  reset({ preset, automatic }) {
+    this.preset = preset; this.automatic = automatic;
+    const p = this.picture;
+    p.level = PRESETS[preset]; p.ultra = preset === 'ultra';
+    p.phone = p.smallScreen && p.level >= 2;
+    this.avg = 16; this.frames = this.slow = this.good = 0;
+  }
+  // Keep measuring frame times for the debug display even at fixed quality.
+  frame(ms) {
+    this.frames++;
+    if (ms > 250) return false;
+    this.avg += (ms - this.avg) * .05;
+    if (!this.automatic || this.frames < 40) return false;
+    const p = this.picture;
+    if (this.avg > 21.5) { this.slow++; this.good = 0; }
+    else { this.slow = 0; this.good++; }
+    if (this.slow > 40 && p.level < LEVELS.length - 1) p.level++;
+    else if (this.good > 900 && p.level > PRESETS[this.preset]) p.level--;
+    else return false;
+    this.slow = this.good = this.frames = 0; this.avg = 16;
+    return true;
+  }
 }

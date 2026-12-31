@@ -2,7 +2,7 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { storage } from '../page.js';
-const { store, loadChoice, loadOptions } = await import('../../src/app/settings.js');
+const { store, loadChoice, loadOptions, loadGraphics } = await import('../../src/app/settings.js');
 beforeEach(() => { storage.kept.clear(); globalThis.localStorage = storage; });
 
 describe('one value', () => {
@@ -26,4 +26,15 @@ describe('how games are played', () => {
   test('is as it was left', () => { const o = { diff: 'Rookie', len: 1440, sound: false, replays: false, announcer: true, rumble: false, fatigue: false, fouls: false, subs: false, court: 'beach' }; store('options', o); assert.deepEqual(loadOptions(), o); assert.deepEqual(loadOptions(true), first, 'except on a fresh start'); });
   test('a length from when it was the whole game’s is as on a first visit', () => { for (const len of [60, 180, 300]) { store('options', { len }); assert.equal(loadOptions().len, 720); } });
   test('what is missing or makes no sense is as on a first visit', () => { store('options', { diff: 'Legend', len: '300', sound: 0, subs: false, court: 'moon' }); assert.deepEqual(loadOptions(), { ...first, subs: false }); });
+});
+
+test('graphics defaults, previous Ultra preference and fixed presets survive loading', () => {
+  assert.deepEqual(loadGraphics(true), { preset: 'medium', automatic: true });
+  assert.equal(loadGraphics(false).preset, 'high');
+  store('ultra', true); assert.equal(loadGraphics(true).preset, 'ultra');
+  store('graphics', { preset: 'low', automatic: false });
+  assert.deepEqual(loadGraphics(false), { preset: 'low', automatic: false });
+  assert.equal(loadGraphics(true, true).preset, 'medium');
+  store('graphics', { preset: 'constructor', automatic: 0 });
+  assert.deepEqual(loadGraphics(false), { preset: 'ultra', automatic: true });
 });
