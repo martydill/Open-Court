@@ -1,6 +1,7 @@
 // How a man stands about when nothing is happening: arms folded, hands behind his back, on his hips, or busy with the ball. These are drawn, not captured:
 // the hands are placed on his own body and the rest of him goes on breathing as the clip has him. Plain maths, no three.js.
 import { clamp, mix, sm, TAU } from '../math.js';
+import { CT } from '../game/court.js';
 import { curve } from './dunks.js';
 const sign = i => i ? -1 : 1; export const EASE = .55; // seconds to get into one of these and out of it again
 /* A stance is made of
@@ -43,7 +44,7 @@ export const STANDS = {
    measured from the ball if at is left out. up: he spins it about an upright axis
    body(t, q, loose, seed): what the rest of him does meanwhile, so that he isn't a statue with one busy arm: [chest turned to the side of the leading hand, leaning forward, leaning to that side, hips lowered in metres, bent from the hips,
      shoulders raised from 0 to 1, hips moved over his feet to that side in metres, then his head: forward, over to that side, turned to it], in radians. q: seconds since he last gave the ball a push, less than nothing if he is about to.
-     loose: how far the spin has run down since, from 0 to 1. seed: from 0 to 1, his own, so that no two men keep time. ball gets all of these too */
+     loose: how far the spin has run down since, from 0 to 1. seed: from 0 to 1, his own, so that no two men keep time. ball gets all of these too, then his size */
 export const TRICKS = {
   // from one hand to the other and back
   juggle: { feet: [.36, .03, .16], len: 6, ball: tossed, body: catching },
@@ -51,8 +52,8 @@ export const TRICKS = {
   finger: { feet: [.34, .04, .17], len: 6.5, up: true, body: balancing, ball: (t, g, q = 9, loose = 0) => { const w = mix(.006, .020, loose), k = shoved(q); return [g * (.25 + w * Math.sin(t * WANDER) + .014 * k), 1.79 + .010 * Math.sin(t * 1.7) - .012 * k, .37 + w * Math.cos(t * 2.9) + .010 * k]; } },
   // in one big hand, turned over and lifted a little to feel the weight of it
   palm: { feet: [.34, .05, .18], len: 6, body: weighing, ball: (t, g) => { const k = raised(t); return [g * mix(.31, .24, k), mix(.90, 1.13, k), mix(.20, .44, k)]; } },
-  // on one hip, with the other hand on the other
-  tuck: { feet: [.35, .04, .19], len: 6, body: easy, ball: (t, g, q, loose, seed = 0) => [g * (.31 + easy(t, q, loose, seed)[6]), 1.10, .03] }
+  // The hip scales with the player, the radius of the ball stays the same.
+  tuck: { feet: [.35, .04, .19], len: 6, body: easy, ball: (t, g, q, loose, seed = 0, size = 1) => [g * (CT.B + .16 * size + easy(t, q, loose, seed)[6]), 1.10, .03] }
 };
 // A ball spinning on his finger. Every so often the other hand slaps it to keep it going: he sinks and turns away first, his hips go before his chest and his chest before his hand, and he comes to rest again last of all.
 // The slower it spins the more it wanders, and he goes after it with his hips and his trunk.

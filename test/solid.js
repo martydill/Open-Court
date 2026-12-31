@@ -18,7 +18,7 @@ export const LIMITS = {
 };
 // Where that is too strict, and what there may be instead. This is what is left to mend, so the list should get shorter and never longer: put a new animation right in the animation, not here. No shoulder is let off
 export const KNOWN = {
-  'dunk-between': { 'arm in leg': .04 }, 'dunk-stand1': { 'forearm in trunk': .028 }, 'stand-held': { 'forearms crossing': .057 }, 'hang-kick': { 'loose ball in leg': .1 }, 'hang-swing': { 'loose ball in leg': .1 }
+  'dunk-between': { 'arm in leg': .04 }, 'dunk-stand1': { 'forearm in trunk': .028 }, 'hang-kick': { 'loose ball in leg': .1 }, 'hang-swing': { 'loose ball in leg': .1 }
 };
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], along = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), size = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const l = size(a) || 1; return a.map(v => v / l); }, part = x => Math.max(0, Math.min(1, x));
