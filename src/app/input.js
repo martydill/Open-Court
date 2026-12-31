@@ -1,8 +1,8 @@
 // Touch stick and buttons, keyboard, mouse and gamepad.
 import { $ } from '../dom.js';
 import { hyp } from '../math.js';
-import { KEYS, PAD, PLAY, gamepad } from './bindings.js';
-const bound = code => Object.values(KEYS).some(l => l.includes(code)), playKey = code => PLAY.find(n => KEYS[n].includes(code)), BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']];
+import { KEYS, PAD, PLAY, allowed, gamepad } from './bindings.js';
+const bound = code => Object.values(KEYS).some(l => l.includes(code)), playKey = code => PLAY.find(n => KEYS[n].includes(code)), STEER = ['up', 'left', 'down', 'right', 'sprint'], BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']];
 const REACH = 46, RUN = 1.12; // pixels from the middle of the stick to its edge, and how far past it counts as running
 const capture = (e, id) => { try { e.setPointerCapture(id); } catch (x) { } };
 export class Input {
@@ -37,12 +37,16 @@ export class Input {
   // gamepad buttons that went down in a menu or a replay: the game hears nothing of them until they come up
   hold(down) { for (const n in PAD) if (PAD[n].some(i => down.has(i))) this.pad[n] = true; }
   // --------------------------------------------------------------- keyboard and buttons
-  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n); }); addEventListener('blur', () => this.away()); addEventListener('focus', () => this.app.match.returned()); addEventListener('gamepaddisconnected', e => this.unplugged(e.gamepad.index)); }
+  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (/^Meta/.test(e.code)) this.clear(); /* a Mac says nothing of a key that came up while Cmd was down */ if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n); }); addEventListener('blur', () => this.away()); addEventListener('focus', () => this.app.match.returned()); addEventListener('gamepaddisconnected', e => this.unplugged(e.gamepad.index)); }
+  // The keys that skip what is showing, as any button on a gamepad does: all but those he runs with, which are often still going when a replay begins, and those that belong to the browser or the system
+  skips(e) { return !e.repeat && (allowed('keys', e.code) || e.code === 'Escape') && !STEER.some(n => KEYS[n].includes(e.code)); }
   // Space held since before the pause: it is no press of the button that a pause puts him on
   waits(e) { return this.app.mode === 'pause' && this.down && playKey(e.code) === 'shoot'; }
   keyDown(e) {
-    const { app } = this, { mode, match } = app, combined = e.ctrlKey || e.metaKey || e.altKey; if (app.capture) { e.preventDefault(); if (!e.repeat) { this.eaten = e.code; app.capture.key(e.code); } return; } if (mode === 'intro') { if (!e.repeat) app.intro.end(); e.preventDefault(); return; } if (mode === 'viewer') { app.viewer.key(e); return; } if (mode !== 'play') { if (e.repeat && this.waits(e)) e.preventDefault(); if (e.code === 'Escape' && !e.repeat && !app.office.dialogs.length) match.back(); return; } const n = playKey(e.code), is = k => KEYS[k].includes(e.code); this.last = 'keys';
+    const { app } = this, { mode, match } = app, combined = e.ctrlKey || e.metaKey || e.altKey; if (app.capture) { e.preventDefault(); if (!e.repeat) { this.eaten = e.code; app.capture.key(e.code); } return; } if (mode === 'intro') { if (combined) return; if (!e.repeat) app.intro.end(); e.preventDefault(); return; } if (mode === 'viewer') { app.viewer.key(e); return; } if (mode !== 'play') { if (e.repeat && this.waits(e)) e.preventDefault(); if (e.code === 'Escape' && !e.repeat && !app.office.dialogs.length) match.back(); return; } const n = playKey(e.code), is = k => KEYS[k].includes(e.code); this.last = 'keys';
     if (!combined && !/^(Key|Digit|Escape)/.test(e.code) && bound(e.code) || /^Arrow|^Space$/.test(e.code)) e.preventDefault(); // or the browser scrolls, searches or goes to the next button
+    if (combined) return; // a shortcut of the browser's or the system's. On a Mac nobody would say when the key comes up, and he would run on for ever
+    if (this.skips(e) && app.skip()) { e.preventDefault(); return; }
     if (is('pause')) { if (!e.repeat) match.pause(); return; } if (is('camera') && !e.repeat) { app.director.angles.next(); return; } if (is('timeout') && !e.repeat) { this.timeout(); return; } this.keys.add(e.code); if (!e.repeat && n) this.act(n);
   }
   listenButtons() { for (const [id, n] of BUTTONS) { const b = $(id), up = () => { b.classList.remove('dn'); this.letGo(n); }; b.addEventListener('pointerdown', e => { e.preventDefault(); capture(b, e.pointerId); b.classList.add('dn'); this.last = 'touch'; this.act(n); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); } }
@@ -59,8 +63,8 @@ export class Input {
     if (e.pointerId !== s.id) return; s.x = (e.clientX - s.ox) / REACH; s.y = -(e.clientY - s.oy) / REACH; const l = hyp(s.x, s.y); s.mv = Math.max(s.mv, l); if (l > 1.5) { const k = (l - 1.5) / l * REACH; s.ox += s.x * k; s.oy -= s.y * k; s.x *= 1.5 / l; s.y *= 1.5 / l; } this.drawStick(); // the stick follows a finger that goes too far
   }
   fingerUp(e) {
-    const { stick, look, app } = this; if (e.pointerId === look.id) { look.id = null; if (look.mv) app.director.angles.save(); else if (e.type === 'pointerup' && app.mode === 'play' && !app.replay.now) this.tap(e.clientX, e.clientY); return; }
-    if (e.pointerId !== stick.id) return; stick.id = null; $('stick').classList.remove('on'); if (stick.mv < .22 && performance.now() - stick.t < 260) this.tap(e.clientX, e.clientY); stick.x = stick.y = 0;
+    const { stick, look, app } = this, taps = e.type === 'pointerup' && app.mode === 'play' && !app.replay.now; if (e.pointerId === look.id) { look.id = null; if (look.mv) app.director.angles.save(); else if (taps) this.tap(e.clientX, e.clientY); return; }
+    if (e.pointerId !== stick.id) return; stick.id = null; $('stick').classList.remove('on'); if (taps && stick.mv < .22 && performance.now() - stick.t < 260) this.tap(e.clientX, e.clientY); stick.x = stick.y = 0;
   }
   drawStick() { const { x, y, ox, oy } = this.stick, l = hyp(x, y), k = Math.min(1, 1.25 / Math.max(l, 1e-6)) * REACH; $('stick').style.transform = `translate(${ox}px,${oy}px)`; $('knob').style.transform = `translate(${x * k}px,${-y * k}px)`; $('stick').classList.toggle('run', l > RUN); }
   // pass to the teammate nearest the finger

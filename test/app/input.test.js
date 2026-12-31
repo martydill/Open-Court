@@ -41,6 +41,10 @@ describe('the rest of the picture', () => {
   const mates = [[500, 300, true], [560, 300, true], [505, 300, false], [500, 420, true]];
   test('a tap passes to the nearest teammate who can be seen', () => { const at = (x, y, o) => { const p = start({ mates }); p.finger('down', x, y, o); p.finger('up', x, y, o); return p.log; }; assert.deepEqual(at(505, 305, { pointerType: 'mouse' }), ['to 1']); assert.deepEqual(at(550, 300), ['to 2']); assert.deepEqual(at(700, 600), [], 'nobody near'); assert.deepEqual(at(650, 300), [], 'just too far'); });
   test('a tap that the system took away is no pass, nor is one in a replay', () => { const p = start({ mates }); p.finger('down', 700, 300); p.finger('cancel', 500, 300); assert.deepEqual(p.log, []); p.finger('down', 700, 300); p.app.replay.now = {}; p.finger('up', 500, 300); assert.deepEqual(p.log, []); });
+  test('a tap on the stick is a pass too, but not one that the system took away or that lifts in a pause or a replay', () => {
+    const tap = (end, before = () => { }) => { const p = start({ mates: [[300, 300, true]] }); p.finger('down', 300, 300); before(p.app); p.finger(end, 300, 300); assert.equal(p.input.stick.id, null); return p.log; };
+    assert.deepEqual(tap('up'), ['to 1']); assert.deepEqual(tap('cancel'), []); assert.deepEqual(tap('up', app => { app.mode = 'pause'; }), []); assert.deepEqual(tap('up', app => { app.replay.now = {}; }), []);
+  });
   test('the wheel zooms, only while he plays', () => { const p = start(); const e = p.canvas.fire('wheel', { deltaY: 100 }); assert.ok(e.prevented); assert.ok(p.log[0][1] > 1); p.canvas.fire('wheel', { deltaY: -100 }); assert.ok(p.log[1][1] < 1); p.app.mode = 'pause'; assert.ok(!p.canvas.fire('wheel', { deltaY: 100 }).prevented); assert.equal(p.log.length, 2); });
   test('the first touch of anything skips what is showing, and does nothing else', () => { const p = start({ mates }); p.app.skips = true; p.finger('down', 500, 300); p.app.skips = false; p.finger('up', 500, 300); assert.deepEqual(p.log, ['skip']); p.app.skips = true; el('bS').fire('pointerdown'); p.key('KeyE'); assert.deepEqual(p.log, ['skip', 'skip', 'skip']); });
 });
@@ -49,6 +53,14 @@ describe('buttons and keys', () => {
   test('the buttons on the screen are held as long as the finger is on them', () => { for (const [id, n] of [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']]) for (const end of ['pointerup', 'pointercancel']) { const p = start(); el(id).fire('pointerdown', { pointerId: 3 }); assert.ok(el(id).classes.has('dn')); assert.equal(p.input.last, 'touch'); el(id).fire(end); assert.ok(!el(id).classes.has('dn')); assert.deepEqual(p.log, [n, '-' + n]); } });
   test('a key held down counts once', () => { const p = start(); for (const c of ['Space', 'KeyC', 'KeyT']) { p.key(c); p.key(c, { repeat: true }); } assert.deepEqual(p.log, ['shoot', 'angle', 'timeout']); });
   test('space and the arrows don’t scroll the page while he plays', () => { const p = start(); for (const c of ['Space', 'ArrowUp', 'ArrowLeft']) assert.ok(p.key(c).prevented, c); assert.ok(!p.key('KeyW').prevented); });
+  test('any key skips what is showing, but for those he runs with, and one that is still down', () => {
+    for (const c of ['Enter', 'KeyX', 'KeyC', 'KeyT', 'Escape', 'KeyP', 'Space']) { const p = start(); p.app.skips = true; assert.ok(p.key(c).prevented, c); assert.deepEqual(p.log, ['skip'], c); }
+    for (const c of ['KeyW', 'ArrowLeft', 'ShiftLeft', 'F5', 'ControlLeft', 'MetaLeft']) { const p = start(); p.app.skips = true; p.key(c); assert.deepEqual(p.log, [], c); } const p = start(); p.app.skips = true; p.key('Enter', { repeat: true }); p.key('Space', { repeat: true }); assert.deepEqual(p.log, []);
+  });
+  test('a shortcut of the browser’s does nothing in the game, and nothing stays down after it', () => {
+    for (const how of ['ctrlKey', 'metaKey', 'altKey']) { const p = start(); for (const c of ['KeyD', 'KeyP', 'KeyC', 'KeyT', 'KeyE', 'KeyR']) assert.ok(!p.key(c, { [how]: true }).prevented); const s = p.stick(); near(Math.hypot(s.x, s.z), 0); assert.deepEqual(p.log, [], how); p.app.mode = 'intro'; assert.ok(!p.key('KeyR', { [how]: true }).prevented); assert.deepEqual(p.log, []); p.key('KeyR'); assert.deepEqual(p.log, ['intro over']); }
+    const p = start(); p.key('KeyW'); p.up('MetaLeft'); near(p.stick().z, 0, 'a Mac never says that W came up');
+  });
   test('a gamepad button counts once until it comes up', () => { const p = start(); gamepad(undefined, PAD.shoot[0]); p.input.read(); p.input.read(); assert.deepEqual(p.log, ['shoot']); gamepad(); p.input.read(); assert.deepEqual(p.log, ['shoot', '-shoot']); gamepad(undefined, PAD.camera[0], PAD.timeout[0], PAD.pause[0]); p.input.read(); assert.deepEqual(p.log.slice(2).sort(), ['angle', 'pause', 'timeout']); gamepad(); p.input.read(); assert.equal(p.log.length, 5); });
   test('the right stick turns the camera', () => { const p = start(); gamepad([0, 0, .1, .1]); p.input.read(); assert.deepEqual(p.log, []); gamepad([0, 0, 1, -.5]); p.input.read(); assert.deepEqual(p.log, [['orbit', 7, -3.5]]); });
 });

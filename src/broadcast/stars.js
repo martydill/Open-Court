@@ -1,7 +1,7 @@
 // Who is having the best game, and how the graphics put it. Works on box-score lines.
 import { tr } from '../i18n.js';
 export const worth = q => q.pts + q.reb * .8 + q.ast + q.stl * 1.4 + q.blk * 1.4;
-export const statLine = q => [tr('{n} points', { n: q.pts }), q.reb && tr({ one: '{n} rebound', other: '{n} rebounds' }, { n: q.reb }), q.ast && tr({ one: '{n} assist', other: '{n} assists' }, { n: q.ast })].filter(Boolean).slice(0, 3).join(', ');
+export const statLine = q => [tr({ one: '{n} point', other: '{n} points' }, { n: q.pts }), q.reb && tr({ one: '{n} rebound', other: '{n} rebounds' }, { n: q.reb }), q.ast && tr({ one: '{n} assist', other: '{n} assists' }, { n: q.ast })].filter(Boolean).slice(0, 3).join(', ');
 // what the bar says in a replay: how many he has of whatever he just did, or else his line
 const FEATS = { block: q => tr({ one: '{n} block', other: '{n} blocks' }, { n: q.blk }), steal: q => tr({ one: '{n} steal', other: '{n} steals' }, { n: q.stl }) };
 export function feat(kind, q) { const f = FEATS[kind]; if (!f) return kind === 'ankle' ? tr('Leaves his man behind') : statLine(q); return f(q); }

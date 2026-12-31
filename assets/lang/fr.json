@@ -1980,7 +1980,7 @@
  "Retired": "Retraité",
  "{team}, starter": "{team}, titulaire",
  "{team}, replacement": "{team}, remplaçant",
- "MVP with {n} points, {reb} rebounds and {ast} assists": "MVP avec {n} points, {reb} rebonds et {ast} passes décisives",
+ "MVP with {line}": "MVP avec {line}",
  "{from} to {to} at {arena}, {city}.": "Du {from} au {to}, {arena}, {city}.",
  "The All-Star game": "Le match All-Star",
  "Rising Stars": "Rising Stars",
