@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { unpack } from '../animation/anim.js';
 import { PALETTE } from '../shaders.js';
+import { LANES } from './aisles.js';
 const W = 2048;
 export function fanData(J, map) { // once, when the game loads
   let total = 0; for (const p of J.people) { p.at = total; total += p.n * J.frames; } const H = Math.ceil(total / W), px = new Uint8Array(W * H * 4);
@@ -13,15 +14,121 @@ export function fanData(J, map) { // once, when the game loads
 export const CREW = 4, STAFF = [5, 6]; // for people at work, who don't cheer: black shirts, or the polos of the hosts' bench and the visitors'
 const STANDS = [7, 9, 10]; // the men who look right on their feet all evening: one hand down, the other up by the ear
 // seats: [x, y, z, yaw, light, side, team, stands] with side = which stretch of the building, so stretches out of view are skipped, and team: 2 the hosts' colours, 3 the visitors', CREW or one of STAFF. stands: he is on his feet; everybody on that side is, then
+// Aisle seats also have [8] the route number and [9] its highest point.
+// iA.z is a cheering threshold (9 for staff), -1 for a standing figure,
+// or -2 minus the route number. Use a separate culling box for each route.
 // low: they are close enough to the floor to be reflected in it, and are kept a second time for that. Returns the group, how many there are, look(frustum) to leave out whoever isn't in the picture, and the same for the reflection
 export function buildFans(scene, D, seats, U, rnd, low) {
-  const { J, geo } = D, mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: D.map }, tP: { value: D.pos }, uLo: { value: new THREE.Vector3(...J.lo) }, uSz: { value: new THREE.Vector3(...J.hi.map((h, i) => h - J.lo[i])) }, uT: U.uT, uHype: U.uHype, uClay: U.uClay, uDim: U.uDim, uTm: U.uTm, uTa: U.uTa },
-    vertexShader: `precision highp int; attribute vec3 n0,n1; attribute float tee; attribute vec4 iP,iA; attribute vec4 iT; attribute vec2 iB; uniform sampler2D tP; uniform vec3 uLo,uSz; uniform float uT,uHype; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH; flat varying vec3 vK;
-    vec3 fp(float f){ int i=int(iB.x)+int(f)*int(iB.y)+gl_VertexID; return uLo+uSz*texelFetch(tP,ivec2(i%${W},i/${W}),0).rgb; }
-    void main(){ vec3 e=cameraPosition-iP.xyz; float away=length(e.xz); bool low=e.y>0.&&e.y<2.5; float up=iA.z<0.?1.:smoothstep(-.05,.07,uHype*1.15-.08-iA.z)*(low?smoothstep(1.6,3.2,away):1.),s=.5+.5*sin(uT*(.35+iA.w*.3)+iA.y*7.); float tt=mod(uT*(3.4+iA.w*1.4)+iA.y*3.,10.); tt=tt>5.?10.-tt:tt; float f=min(floor(tt),4.);
-     vec3 a=mix(fp(0.),fp(1.),smoothstep(0.,1.,s)); vec3 p=a; if(up>.001){ vec3 b=mix(fp(2.+f),fp(3.+f),tt-f); b.z+=.12; p=mix(a,b,up); p.y+=up*abs(sin(uT*6.5+iA.y*2.))*.07*step(.45,iA.w); }
-     vec3 n=mix(n0,n1,up); float c=cos(iP.w),q=sin(iP.w); mat2 R=mat2(c,-q,q,c); p*=iA.x; p.xz=R*p.xz; n.xz=R*n.xz; vH=p.y; vN=n; vU=uv; vTee=tee; vL=iT.x; vK=iT.yzw; gl_Position=low&&away<.9?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(iP.xyz+p,1.); }`,
-    fragmentShader: `uniform sampler2D map; uniform float uClay,uDim; uniform vec3 uTm,uTa; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH; flat varying vec3 vK; ${PALETTE}
+  const { J, geo } = D, mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: U.uBall ? { ARENA: 1 } : {}, uniforms: {
+    ...U, map: { value: D.map }, tP: { value: D.pos }, uLo: { value: new THREE.Vector3(...J.lo) }, uSz: { value: new THREE.Vector3(...J.hi.map((h, i) => h - J.lo[i])) } },
+    vertexShader: `
+    precision highp int;
+    attribute vec3 n0,n1;
+    attribute float tee;
+    attribute vec4 iP,iA,iT;
+    attribute vec2 iB;
+    uniform sampler2D tP;
+    uniform vec3 uLo,uSz;
+    uniform float uT,uHype;
+    varying vec2 vU;
+    varying vec3 vN;
+    varying float vTee,vL,vH,vF,vBody;
+    flat varying vec3 vK;
+    #ifdef ARENA
+      uniform vec3 uBall;
+      uniform vec4 uPlay;
+      uniform float uShow;
+      uniform vec4 uAt[${LANES}],uGait[${LANES}],uFeet[${LANES}];
+    #endif
+    vec3 fp(int f){
+      int i=int(iB.x)+f*int(iB.y)+gl_VertexID;
+      return uLo+uSz*texelFetch(tP,ivec2(i%${W},i/${W}),0).rgb;
+    }
+    mat2 yaw(float a){float c=cos(a),s=sin(a); return mat2(c,-s,s,c);}
+    void main(){
+      vec4 base=iP, gait=vec4(0.), feet=vec4(0.);
+      float light=iT.x, seed=iA.w, phase=iA.y;
+      float up=iA.z<0.?1.:smoothstep(-.05,.07,uHype*1.15-.08-iA.z);
+      float turn=0., lean=0., burst=0., slump=0.;
+      #ifdef ARENA
+        bool passenger=iA.z < -1.;
+        if(passenger){
+          int id=int(-iA.z)-2;
+          base=uAt[id]; gait=uGait[id]; feet=uFeet[id];
+          light*=gait.y;
+        }
+        vec2 target=uBall.xz-base.xz;
+        float range=length(target);
+        vec2 local=yaw(-base.w)*target;
+        turn=clamp(local.x/max(1.,range),-.86,.86)*(.48+.34*seed);
+        float nearBall=1.-smoothstep(2.,10.+3.*seed,range);
+        lean=nearBall*(.06+.10*seed)-.24*(1.-smoothstep(.5,2.6,range));
+        // Propagate a play out from the point of contact. Visitors, even in
+        // the same row, celebrate on the opposite play. Staff keep working.
+        if(iA.z<=1. && iA.z!=-1.){
+          float dist=distance(iP.xz,uPlay.xy);
+          float age=uPlay.z-.08-.43*seed-.018*dist;
+          float localHeat=1.-smoothstep(3.,19.,dist);
+          float pulse=smoothstep(0.,.38+.23*seed,age)*(1.-smoothstep(1.1+seed,2.4+seed,age));
+          float response=pulse*abs(uPlay.w)*(.28+.95*localHeat)*uShow;
+          bool awayFan=iT.y==3.;
+          bool glad=awayFan==(uPlay.w<0.);
+          float threshold=passenger?fract(phase):iA.z;
+          burst=glad?response:0.;
+          slump=glad?0.:response;
+          float house=(awayFan?.085:uHype)*(.64+.25*seed);
+          up=smoothstep(-.12,.10,house+burst*.88-.12-threshold);
+          lean+=burst*.14+slump*(seed>.45?.26:-.22);
+          turn+=.13*slump*sin(9.*age+phase);
+          if(passenger) up=max(up,gait.x);
+        }
+        turn*=1.-gait.x;
+        lean*=1.-gait.x;
+      #endif
+      vec3 eye=cameraPosition-base.xyz;
+      bool low=eye.y>0.&&eye.y<2.5;
+      if(low && iA.z!=-1.) up*=smoothstep(1.6,3.2,length(eye.xz));
+      float s=.5+.5*sin(uT*(.46+seed*.46)+phase*7.);
+      vec3 p=mix(fp(0),fp(1),smoothstep(0.,1.,s));
+      vec3 n=mix(n0,n1,up);
+      if(up>.001){
+        float tt=mod(uT*(3.4+seed*1.4)+phase*3.,10.);
+        tt=min(tt,10.-tt)*(1.-gait.x);
+        int f=min(int(tt),4);
+        vec3 b=mix(fp(2+f),fp(3+f),tt-float(f));
+        b.z+=mix(.12,-.035,gait.x);
+        p=mix(p,b,up);
+        p.y+=up*up*(1.-gait.x)*abs(sin(uT*(5.6+seed*2.)+phase*2.))*(.046+.055*burst)*step(.45,seed);
+      }
+      #ifdef ARENA
+        if(gait.x>0.){
+          // Follow opposite treads with the two shoes. Flex the swinging
+          // knee and counter-swing the shoulders as weight changes sides.
+          float side=smoothstep(-.045,.045,p.x);
+          vec2 foot=mix(feet.xy,feet.zw,side);
+          float leg=1.-smoothstep(.12,.93,p.y);
+          float knee=1.-smoothstep(0.,.38,abs(p.y-.49));
+          p.z+=leg*foot.x+knee*max(0.,foot.y)*.76;
+          p.y+=leg*foot.y;
+          p.z-=gait.z*p.x*.39*smoothstep(.85,1.3,p.y);
+          lean+=(.06+.06*gait.w)*gait.x;
+        }
+        float hip=.58+.37*up, chest=smoothstep(hip,hip+.46,p.y);
+        float head=smoothstep(hip+.51,hip+.74,p.y);
+        mat2 twist=yaw(turn*(.29*chest+.71*head));
+        p.xz=twist*p.xz; n.xz=twist*n.xz;
+        mat2 pitch=yaw(-lean*chest);
+        p.yz=pitch*(p.yz-vec2(hip,0.))+vec2(hip,0.);
+        n.yz=pitch*n.yz;
+        p.x+=chest*(.016*sin(uT*(1.6+seed)+phase)+burst*.045*sin(uT*5.+phase));
+      #endif
+      vF=dot(normalize(n+vec3(0.,.001,0.)),normalize(vec3(0.,.45,.8)));
+      mat2 R=yaw(base.w);
+      p*=iA.x; p.xz=R*p.xz; n.xz=R*n.xz;
+      vH=p.y; vN=n; vU=uv; vTee=tee; vBody=step(fract(uv.x*4.),.6667); vL=light; vK=iT.yzw;
+      gl_Position=low&&length(eye.xz)<.9?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(base.xyz+p,1.);
+    }`,
+    fragmentShader: `uniform sampler2D map; uniform float uClay,uDim; uniform vec3 uTm,uTa; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH,vF,vBody; flat varying vec3 vK; ${PALETTE}
     void main(){ vec4 t=texture2D(map,vU); if(t.a<.42) discard; vec3 k=t.rgb; float gr=dot(k,vec3(.33));
      float skin=smoothstep(.28,.50,(k.r-k.b)/max(k.r,.02))*smoothstep(.10,.22,k.r)*step(k.g,k.r)*step(k.b,k.g+.02);
      // The last third of each atlas cell contains the head. Preserve
@@ -31,15 +138,11 @@ export function buildFans(scene, D, seats, U, rnd, low) {
      k+=face*.32*clamp(k-low,-.30*k,.30*k);
      k*=mix(vec3(1.),vK.y<.40?vec3(1.):vK.y<.72?vec3(.57,.49,.43):vec3(.29,.225,.185),skin);
      float tm=smoothstep(.86,.76,t.a)*step(.02,vTee+vBody); vec3 tc=vK.x>5.5?uTa:vK.x>4.5?uTm:vK.x>3.5?vec3(.045,.048,.056):vK.x>2.5?uTa:vK.x>1.5?uTm:cloth(vK.z); tc*=min(1.,.34/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.010)*(.45+min(gr,.5)*1.6),vK.x>.5?tm*.94:0.);
-     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.20+.50*max(0.,n.y)+.62*max(0.,dot(n,normalize(vec3(-sign(vK.x)*0.,.72,0.))))*.3; k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*uDim*vL*(lit+face*vec3(.095,.074,.063))*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
-  // nobody gets up right in front of the camera, and it doesn't look through anybody's head
-  // light reaches the stands from the floor in front of them and the rig above
-  mat.vertexShader = mat.vertexShader.replace('varying float vTee,vL,vH;', 'varying float vTee,vL,vH,vF,vBody;').replace('vTee=tee;', 'vTee=tee; vBody=step(fract(uv.x*4.),.6667); vF=dot(normalize(n+vec3(0.,1e-3,0.)),normalize(vec3(sin(iP.w)*.8,.45,cos(iP.w)*.8)));');
-  mat.fragmentShader = mat.fragmentShader.replace('varying float vTee,vL,vH;', 'varying float vTee,vL,vH,vF,vBody;').replace(/float lit=.*?\.3;/, 'float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF);');
-  const crowds = geo.map(() => []), sec = new Map(); seats.forEach(q => { const s = q[5]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
-  for (const L of sec.values()) { const cast = L[0][7] ? STANDS : geo.map((g, i) => i).sort(() => rnd() - .5).slice(0, 6), by = cast.map(() => []); let last = -1; L.forEach(q => { let c = Math.floor(rnd() * cast.length); if (c === last) c = (c + 1) % cast.length; last = c; by[c].push(q); });
+     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF); k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*uDim*vL*(lit+face*vec3(.095,.074,.063))*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
+  const crowds = geo.map(() => []), sec = new Map(); seats.forEach(q => { const s = q[8] == null ? q[5] : 64 + q[8]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
+  for (const L of sec.values()) { const cast = L[0][8] != null ? [0, 4, ...STANDS] : L[0][7] ? STANDS : geo.map((g, i) => i).sort(() => rnd() - .5).slice(0, 6), by = cast.map(() => []); let last = -1; L.forEach(q => { let c = Math.floor(rnd() * cast.length); if (c === last) c = (c + 1) % cast.length; last = c; by[c].push(q); });
     by.forEach((Q, c) => { if (!Q.length) return; const m = geo[cast[c]], P = [], A = [], T = [], B = [], box = new THREE.Box3();
-      for (const [x, y, z, yaw, light, , team, stands] of Q) { const w = rnd(); P.push(x, y, z, yaw); A.push(.95 + rnd() * .1, rnd() * 9, stands ? -1 : team >= CREW ? 9 : rnd(), stands ? 0 : rnd()); T.push(light * (.85 + rnd() * .3), team || (w < .46 ? 2 : w < .50 ? 3 : w < .86 ? 1 : 0), rnd(), rnd()); B.push(m.at, m.n); box.expandByPoint(new THREE.Vector3(x, y + 1, z)); n++; }
+      for (const [x, y, z, yaw, light, , team, stands, trip, landing] of Q) { const w = rnd(); P.push(x, y, z, yaw); A.push(.95 + rnd() * .1, rnd() * 9, trip != null ? -2 - trip : stands ? -1 : team >= CREW ? 9 : rnd(), stands ? 0 : rnd()); T.push(light * (.85 + rnd() * .3), team || (w < .46 ? 2 : w < .50 ? 3 : w < .86 ? 1 : 0), rnd(), rnd()); B.push(m.at, m.n); box.expandByPoint(new THREE.Vector3(x, y + 1, z)); if (landing) box.expandByPoint(new THREE.Vector3(landing[0], landing[1] + 1, landing[2])); n++; }
       const room = box.getBoundingSphere(new THREE.Sphere()); room.radius += 1.6; crowds[cast[c]].push({ n: Q.length, room, iP: P, iA: A, iT: T, iB: B }); }); }
   const made = () => new Figures(geo, crowds, mat), all = made(), out = { group: all.group, n, look: f => all.look(f) }; scene.add(all.group); if (low) { const under = made(); under.group.visible = false; scene.add(under.group); Object.assign(out, { under: under.group, lookUnder: f => under.look(f) }); } return out;
 }

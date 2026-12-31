@@ -17,6 +17,8 @@ export const aside = (l, x, z) => (x - l.x) * l.nx + (z - l.z) * l.nz < -2 ? Inf
 export const seatAt = (x, z, under) => LINES.every(l => aside(l, x, z) > (l.tunnel && under ? TUNNEL.w : STAIR) / 2 + ELBOW);
 // How many of the lowest rows a tunnel cuts through. rows: [{ d, y, u }], where u is 1 in the upper deck
 export const cutRows = rows => rows.findIndex(r => r.y > TUNNEL.h + .1);
+// Front edges of the two treads per row, shared by the stairs and the walking feet.
+export const treadStart = row => row.d - .1, treadHalf = row => row.d + .38;
 // Points round the ring at distance d, as [x, z, how far round, what is between it and the next: 0 seats, 1 a tunnel, 2 the back of a basket]. Point i is always on the same line out from the floor, whatever d is
 export function edge(d) {
   const r = ROUND + d, out = []; let s = 0; const put = (x, z, open) => { const q = out[out.length - 1]; if (q) s += Math.hypot(x - q[0], z - q[1]); out.push([x, z, s, open]); };

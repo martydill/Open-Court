@@ -59,7 +59,18 @@ export class Stage {
   house(k) { this.court.uSpot.value.w = k; this.arena.crowdU.uDim.value = 1 - .72 * k; if (this.inGym) return; this.scene.environmentIntensity = .84 * (1 - .62 * k); this.skin.uRim.value.set(...this.lights.rim(2.3 + 2.2 * k)); this.lights.fill.intensity = 1.3 * (1 - .7 * k); }
   spotlight(x, z, r, k) { this.court.uSpot.value.set(x, z + this.zc, r, k); }
   // --------------------------------------------------------------- every frame
-  stir(hype, time) { this.time = time; const U = this.arena.crowdU; U.uHype.value = hype; U.uT.value = time; U.uFl.value = .2 + hype * .6; } // the crowd; uFl: how bright its camera flashes are
+  stir(hype, time, ball, play, calm) {
+    this.time = time;
+    if (this.inGym) return;
+    const U = this.arena.crowdU;
+    U.uHype.value = hype; U.uT.value = time; U.uFl.value = calm ? 0 : .2 + hype * .6;
+    U.uBall.value.copy(ball);
+    if (play) U.uPlay.value.set(play.x, play.z + this.zc, play.age, play.strength);
+    else U.uPlay.value.set(0, 0, 5, 0);
+    U.uGoal.value = play?.score && play.strength > 0 ? play.age : -1;
+    U.uShow.value = calm ? 0 : 1;
+    this.arena.walk(time, calm);
+  }
   // hide what is in the camera's way and light what it looks at
   view(cam, ahead, intro = false) {
     // In a close-up there is a soft lamp by the camera, and the shadows are drawn finer over a smaller area. near: 1 when a head fills the picture, 0 when he is some way off.

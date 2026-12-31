@@ -1066,7 +1066,10 @@ export function patchCourt(m, u) {
 }
 
 export const FS_VERT = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
-export const BACK = `uniform mat4 uIV; uniform float uBg,uZc,uSteady; float beyond(vec2 u,float d){ vec4 p=uIV*vec4(u*2.-1.,d*2.-1.,1.); vec3 w=p.xyz/p.w; float o=max(max(abs(w.x)-10.,abs(w.z-uZc)-17.2),w.y-7.5); return d>=.99999?1.:clamp(o/7.5,0.,1.); }`;
+export const BACK = `uniform mat4 uIV; uniform float uBg,uZc,uSteady; float beyond(vec2 u,float d){ vec4 p=uIV*vec4(u*2.-1.,d*2.-1.,1.); vec3 w=p.xyz/p.w; // Soften the flat upper crowd while keeping the first rows and lighting rig in focus.
+ float o=max(abs(w.x)-12.5,abs(w.z-uZc)-19.6);
+ float stands=smoothstep(0.,9.,o);
+ return d>=.99999?1.:max(stands,.065*smoothstep(9.,16.,w.y)); }`;
 export const COC = `
 uniform float uNear,uFar,uFocus,uAper,uMaxC; 
 float lin(float d){return uNear*uFar/(uFar-d*(uFar-uNear));}

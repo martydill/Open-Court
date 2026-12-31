@@ -41,6 +41,20 @@ export const POSES = {
 const ONE = {
   drink: (c, i, t) => ({ p: c.face(sign(i) * .070, -.085, .175), f: c.turnHead(-sign(i) * .92, .16, .10), n: c.turnHead(-sign(i) * .30, -.10, -.94), e: c.out(i, .26, -.10, .20), fold: .55, w: sm(.04, .24, t) * (1 - sm(.80, .97, t)), tip: sm(.26, .40, t) * (1 - sm(.68, .80, t)) }),
   wipe: (c, i, t) => ({ p: c.face(sign(i) * (.075 + .025 * Math.sin(t * 26)), -.115 + .045 * Math.cos(t * 13), .140), f: c.turnHead(-sign(i) * .50, .80, .12), n: c.turnHead(-sign(i) * .20, .05, -.97), e: c.out(i, .20, -.20, .18), fold: .30, w: sm(.05, .25, t) * (1 - sm(.78, .96, t)), tip: 0 }),
+  // Mirror the shooter's release, wrist breaking forward after the elbow straightens.
+  release: (c, i, t) => {
+    const reach = sm(.09, .38, t), snap = sm(.27, .44, t);
+    return { p: c.out(i, -.045, .26 + .29 * reach, .25 + .08 * reach), f: c.dir(0, .95 - 1.58 * snap, .32 + .43 * snap),
+      n: c.dir(0, -.32 - .43 * snap, .95 - 1.58 * snap), e: c.out(i, .05, -.12, .35),
+      fold: .09, w: sm(0, .23, t) * sm(1, .78, t), tip: 0 };
+  },
+  // Both palms scooping upwards, urging a second effort under the basket.
+  lift: (c, i, t) => {
+    const beat = .5 - .5 * Math.cos(t * Math.PI * 6);
+    return { p: c.out(i, -.035, -.23 + .41 * beat, .49 - .09 * beat), f: c.dir(0, .16, .99),
+      n: c.dir(-sign(i) * .18, .97, -.16), e: c.out(i, .12, -.33, .09),
+      fold: .2, w: sm(0, .14, t) * sm(1, .82, t), tip: 0 };
+  },
   // a towel swung round overhead
   wave: (c, i, t) => { const a = t * Math.PI * 2 * 5.5 * -sign(i), x = Math.cos(a), z = Math.sin(a); return { p: c.out(i, .08 + .18 * x, .43, .06 + .18 * z), f: c.dir(sign(i) * (.12 + .42 * x), .86, .10 + .42 * z), n: c.dir(-sign(i) * .25, -.15, .95), e: c.out(i, .26, .16, .10), fold: .92, w: sm(.0, .12, t) * (1 - sm(.88, 1, t)), tip: 0 }; },
   head: (c, i, t) => ({ p: c.face(sign(i) * .125, .085, -.015), f: c.turnHead(-sign(i) * .80, .52, -.10), n: c.turnHead(-sign(i) * .60, -.75, 0), e: c.out(i, .30, .10, .10), fold: .12, w: sm(.03, .16, t) * (1 - sm(.84, .98, t)), tip: 0 })

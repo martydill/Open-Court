@@ -11,17 +11,24 @@ const SOUND = {
 }, AT_HOOP = new Set(['rim', 'glass', 'hang', 'drop', 'dunk', 'score', 'goaltend']), NOWHERE = new Set(['whistle', 'tick', 'buzzer', 'horn']);
 // where on the court it happened
 const place = (e, { ball, p }) => NOWHERE.has(e.n) ? null : AT_HOOP.has(e.n) ? { x: 0, y: CT.RIM, z: ball.z < 0 ? -CT.HZ : CT.HZ } : e.z != null ? e : p[e.by] || ball;
+// Signed by the side of the house. Use the same location as the sound, even with the mixer off.
+const IMPACT = { block: .91, charge: .69, steal: .74, dive: .6, ankle: .78 };
 export class Reactions {
   constructor(app) { this.app = app; this.hype = this.cheer = .1; this.clear(); } // hype: how loud the crowd is, 0 to 1, and cheer: where it is heading
-  clear() { this.timers = []; this.runs = [0, 0]; } // runs: points in a row
+  clear() { this.play = null; this.timers = []; this.runs = [0, 0]; } // runs: points in a row
   later(sec, fn) { this.timers.push([sec, fn]); }
   get waiting() { return this.timers.length > 0; }
   // one frame of the crowd calming down
-  settle(dt) { this.cheer += ((this.app.demo ? .12 : .16) - this.cheer) * (1 - Math.exp(-dt * .42)); this.hype += (this.cheer - this.hype) * (1 - Math.exp(-dt * 3)); }
+  settle(dt) { if (this.play && (this.play.age += dt) > 4) this.play = null; this.cheer += ((this.app.demo ? .12 : .16) - this.cheer) * (1 - Math.exp(-dt * .42)); this.hype += (this.cheer - this.hype) * (1 - Math.exp(-dt * 3)); }
   due(dt) { const T = this.timers; for (let i = T.length - 1; i >= 0; i--) if ((T[i][0] -= dt) <= 0) T.splice(i, 1)[0][1](); }
   // go through what the game has reported since last time
   events() {
     const { G, demo, squad, host, rumble, replay } = this.app; for (const e of G.ev) {
+      const score = e.n === 'score', strength = score ? e.ft ? .38 : e.dunk || e.pts === 3 || e.beat ? 1 : .78 : IMPACT[e.n];
+      if (strength && !G.o.solo) {
+        const { x, z } = place(e, G), home = (e.team ?? G.p[e.by].team) === host;
+        this.play = { x, z, age: 0, strength: home ? strength : -strength, score };
+      }
       for (const c of squad.coaches) c.event(e.n, e); squad.sideline.event(e.n, e); squad.officials.event(e.n, e); squad.press.event(e.n, e); if (!demo) rumble.event(e); if (e.n === 'sub') { squad.dressSoon(e.i); continue; } if (e.n === 'eject' && !demo) this.later(.1, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, tr('ejected'), 3)); if ((e.n === 'dq' || e.n === 'trouble') && !demo) this.later(1.4, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, e.n === 'dq' ? tr('fouled out') : tr('one foul left'), 3)); if (e.n === 'hot' && !demo) this.later(2.4, () => this.app.graphics.strip(e.i < 5 ? 0 : 1, e.name, tr('heating up'))); if (isOn()) { this.app.atmosphere.event(e); const s = SOUND[e.n] && SOUND[e.n](e); if (s) hit(s[0], s[1] ?? 1, place(e, G)); }
       if (e.n === 'dive') { if (G.p[e.by].team === host) this.cheer = Math.max(this.cheer, .6); } else if (e.n === 'block' || e.n === 'steal' || e.n === 'charge') { const home = G.p[e.by].team === host; this.cheer = e.n === 'block' ? home ? .9 : .2 : home ? .7 : .15; } else if (e.n === 'technical' || e.n === 'flagrant' || e.n === 'dq') this.cheer = G.p[e.i].team === host ? .2 : .8; else if (e.n === 'dunk') this.app.director.shake = 1; else if (e.n === 'mark') this.app.marks.add(e.x, e.z, e.ok); else if (e.n === 'end') this.ending(e.win); else if (e.n === 'score') this.basket(e); if (e.n !== 'score') replay.consider(e);
     } G.ev.length = 0; for (const by of G.antics.hits.splice(0)) if (isOn()) hit('glass', .7, place({ n: 'glass', by }, G)); // a palm on the backboard

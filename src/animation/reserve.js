@@ -25,9 +25,32 @@ export class Reserve {
   // e: an event from the game, by: the team it belongs to
   event(n, e) {
     if (this.final) return; const { r, coach } = this, mine = e.team === this.team || e.by != null && (e.by < 5 ? 0 : 1) === this.team, late = .12 + r() * .5;
-    if (n === 'score') { const big = e.dunk || e.pts === 3;
+    if (n === 'score') { const big = e.dunk || e.pts === 3 || e.beat;
+      if (mine && !coach && e.pts === 3 && !this.towel && r() < .44) {
+        this.soon(late, () => {
+          this.rise(3.2 + r(), 'clap2', .04);
+          this.trick = { n: 'release', hand: r() < .8 ? 1 : 0, t: 0, len: 2.1 };
+        });
+        return;
+      }
       if (mine) { if (big && this.towel && r() < .8) this.soon(late, () => { this.rise(4 + r() * 1.5, null, .09); this.flag = 1 + (r() < .75 ? 1 : 0); }); else if (big && r() < (coach ? .25 : .74 - .35 * this.tired)) this.soon(late, () => this.rise(2.6 + r() * 2.4, pick(r, e.dunk ? ['cheer1', 'pump', 'arms', 'cheer2'] : ['arms', 'clap2', 'pump', 'cheer2']), e.dunk ? .13 : .06)); else if (!e.ft && r() < (big ? .9 : .55) || e.ft && r() < .2) this.soon(late, () => this.play(pick(r, ['clap', 'clap', 'clap2', 'pump']))); }
       else if (!e.ft && r() < (big ? .6 : .22)) this.soon(late + .3, () => { if (r() < .35 && big && !coach) this.trick = { n: 'head', hand: 2, t: 0, len: 2.4 }; else this.play(pick(r, ['deny', 'face', 'deny'])); }); }
+    else if (n === 'rebound' && e.off && mine && !coach && r() < .52) {
+      this.soon(late * .6, () => {
+        if (!this.trick && !this.gest && !this.want) this.trick = { n: 'lift', hand: 2, t: 0, len: 1.55 };
+      });
+    }
+    else if (n === 'ankle' && !coach) {
+      if (mine && r() < .76) this.soon(late * .65, () => {
+        if (r() < .5) this.rise(1.9, 'cheer2', .08);
+        else this.trick = { n: 'head', hand: 2, t: 0, len: 1.7 };
+      });
+      else if (!mine && r() < .4) this.soon(late, () => this.play('face'));
+    }
+    else if (n === 'charge') {
+      if (mine && !coach && r() < .62) this.soon(late, () => this.rise(2.2 + r(), 'pump', .06));
+      else if (!mine && r() < .48) this.soon(late, () => this.play(coach ? 'angry' : 'deny'));
+    }
     else if (n === 'block' || n === 'steal') { if (mine) this.soon(late, () => n === 'block' && r() < .5 && !coach ? this.rise(1.8 + r() * 1.4, pick(r, ['pump', 'arms', 'cheer2']), .05) : r() < .7 && this.play(pick(r, ['clap', 'pump']))); }
     else if (n === 'dive') { if (mine && r() < .6) this.soon(late + .4, () => r() < .3 && !coach ? this.rise(1.6 + r(), 'clap2', .04) : this.play(pick(r, ['clap', 'clap2']))); } // nothing pleases a bench more than a man on the floor
     else if (n === 'whistle') { if (r() < .16) this.soon(late, () => this.play(pick(r, ['arms', 'deny', 'angry']))); }
@@ -58,6 +81,6 @@ export class Reserve {
   }
   // for Sitter.pose
   get doing() { const { stand, hop, gest, trick, look, jig, talk } = this; return { stand, hop, gest, trick, look, jig, talk, puff: this.tired, eyes: this.final < 0 ? 0 : talk && Math.abs(talk) > .4 ? 1 : undefined }; }
-  get glad() { return this.final > 0 || !!(this.trick && this.trick.n === 'wave') || !!(this.gest && ['clap', 'clap2', 'pump', 'arms', 'cheer1', 'cheer2'].includes(this.gest.clip)); }
+  get glad() { return this.final > 0 || !!(this.trick && ['wave', 'release', 'lift'].includes(this.trick.n)) || !!(this.gest && ['clap', 'clap2', 'pump', 'arms', 'cheer1', 'cheer2'].includes(this.gest.clip)); }
   get low() { return this.final < 0 || !!(this.gest && ['deny', 'face', 'angry'].includes(this.gest.clip) || this.trick && this.trick.n === 'head'); }
 }
