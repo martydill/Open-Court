@@ -14,7 +14,16 @@ export class Falls {
     p.act = { name: 'fall', kind, t: 0, rate: 1, end: STANDS, seen: true, yaw: wrap(way + Math.PI), ux: Math.sin(way), uz: Math.cos(way), go: FALLS[kind].slide }; p.stun = 0; G.emit('fall', { by: p.id, x: p.x, z: p.z }); return true;
   }
   // his feet have come down after a jump: did somebody hit him up there?
-  land(p, a) { const d = a.down; if (!d) return; p.act = null; this.start(p, d.x, d.z, d.kind); }
+  land(p, a) {
+    const d = a.down; if (!d) return;
+    p.act = null;
+    if (this.start(p, d.x, d.z, d.kind) && d.entry) {
+      // The first part of the fall already played during the jump.
+      // Skip the regular landing sound and play the floor impact at SEAT.
+      p.act.t = d.entry;
+      p.act.side = d.side;
+    }
+  }
   gone(a, t = a.t) { return a.go * (1 - Math.exp(-t / .28)); }
   move(p, a, dt) {
     const was = this.gone(a), x = p.x, z = p.z; a.t += dt; const d = this.gone(a) - was; p.x = clamp(p.x + a.ux * d, -CT.X - 1, CT.X + 1); p.z = clamp(p.z + a.uz * d, -CT.Z - 1, CT.Z + 1); p.vx = (p.x - x) / dt; p.vz = (p.z - z) / dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -9 * dt, 9 * dt));

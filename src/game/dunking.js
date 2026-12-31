@@ -1,5 +1,5 @@
 // Dunks: the take-off and the ball on its drawn path to the rim.
-import { clamp, sm, mix, hyp } from '../math.js';
+import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { liftAt } from './jumps.js';
 import { DUNKS, HANGS, curve, chooseDunk } from '../animation/dunks.js';
@@ -102,13 +102,24 @@ export class Dunking {
     Object.assign(b, { x, y: CT.RIM + ABOVE + CLEAR, z, vx: a.ux * .9, vy: -6.4 - G.rnd() * 1.8, vz: a.uz * .9 });
     b.ax = [a.uz, 0, -a.ux];
     G.emit('shot', { by: b.shot.by.id });
-    // A hard foul may have already decided the landing.
-    if (a.down) return;
-    const risk = a.body ? .55 : a.D.base === 'shot' ? .12 : .30, roll = G.rnd();
-    if (roll < risk) {
-      const flat = roll < risk * .35, side = (a.hand ? -1 : 1) * (flat ? .16 : -.52), back = a.back ? 1 : -1;
-      a.down = { x: back * a.ux + side * a.uz, z: back * a.uz - side * a.ux, kind: flat ? 'flat' : 'seat' };
-    }
+    if (!a.down) a.balance = G.rnd();
+  }
+  // Only the first live rim strike can knock him off balance. Project the ball's
+  // rebound along and across the approach. A sideways kick turns one hip out,
+  // a hard kick straight back carries him past his heels and onto his back.
+  rebound(a, vx, vz) {
+    if (!a?.miss || !a.done || a.down?.entry) return;
+    const back = -(vx * a.ux + vz * a.uz), side = vx * a.uz - vz * a.ux;
+    const kick = Math.max(0, back) + .35 * Math.abs(side); // m/s
+    const risk = a.body ? .55 : a.D.base === 'shot' ? .12 : .30;
+    if (!a.down && a.balance >= risk * sm(1.8, 4.6, kick) * 1.5) return;
+    // Preserve the direction and type of a fall already forced by a foul.
+    const facing = this.facing(a, a.land);
+    const kind = a.down?.kind || (!a.back && back > 3.65 ? 'flat' : 'seat');
+    const angle = a.down ? wrap(Math.atan2(-a.down.x, -a.down.z) - facing) : -Math.atan2(side, Math.max(1, back));
+    const turn = clamp(angle, -.62, .62), yaw = facing + turn;
+    a.down = { x: -Math.sin(yaw), z: -Math.cos(yaw), kind, turn,
+      side: turn > 0 ? -1 : 1, entry: kind === 'flat' ? .24 : .21 };
   }
   // From where he has it cocked, over the front of the ring with a long arm, then hard down through the middle. u: how much of that is done, from 0 to 1
   throwDown(a, b, u, h) {

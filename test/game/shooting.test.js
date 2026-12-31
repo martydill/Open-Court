@@ -209,6 +209,34 @@ describe('dunks', () => {
       assert.ok(square.vy > glance.vy && Math.abs(square.vz) < Math.abs(glance.vz));
     }
   });
+  test('a hard rejection carries him backward before touchdown with just one floor impact', () => {
+    const G = shooter(3.4, { user: true, dunk: 'tomahawk' }), p = G.p[0];
+    G.shooting.onTarget = () => false;
+    G.rnd = rolls([.35, .9, .65, .02], .02);
+    G.dunks.start(p);
+    const a = p.act;
+    until(G, () => a.done, 2);
+    assert.ok(G.ball.shot.hit && a.down.kind === 'flat');
+    until(G, () => a.t > a.land - .04, 1);
+    assert.ok(p.act === a && p.vz < 0);
+    until(G, () => G.falls.falling(p), 1);
+    assert.equal(events(G, 'land').length, 0);
+    until(G, () => p.act.hit, 1);
+    assert.deepEqual(events(G, 'land').map(e => e.floor), [true]);
+  });
+  test('the same footing survives a soft rebound, twists to either side or goes over backwards', () => {
+    const G = empty();
+    const strike = (vx, vz) => {
+      const a = { D: {}, y0: 0, ux: 0, uz: 1, balance: .2, done: true, miss: {} };
+      G.dunks.rebound(a, vx, vz);
+      return a.down;
+    };
+    assert.equal(strike(0, -1), undefined);
+    const left = strike(2, -3), right = strike(-2, -3);
+    assert.equal(left.kind, 'seat');
+    assert.ok(left.x > 0 && left.x === -right.x && left.side === -right.side);
+    assert.equal(strike(0, -4.2).kind, 'flat');
+  });
   test('the same roll can finish a plain dunk and miss a harder one', () => {
     for (const style of ['two', 'glass']) {
       const G = shooter(3.9, { dunk: style }), p = G.p[0];

@@ -76,6 +76,29 @@ describe('what is on the label is what he does', () => {
       assert.equal(p.act, null);
     }
   });
+  test('the dunker is already off balance before the first foot comes down', () => {
+    for (const id of ['miss-seat', 'miss-flat']) for (const mirror of [false, true]) {
+      const t = new Take(L, GUARD, get(id), mirror), { p } = t;
+      let airborne = 0, falling = 0, height = Infinity;
+      record(t, () => {
+        const a = p.act;
+        if (!(a?.dunk && a.done || a?.name === 'fall' && a.t < .36)) return;
+        const at = name => p.rig.bone(name, [0, 0, 0]);
+        const hip = at('Pelvis'), left = at('L Foot'), right = at('R Foot');
+        const ahead = q => (q[0] - hip[0]) * Math.sin(p.yaw) + (q[2] - hip[2]) * Math.cos(p.yaw);
+        if (a.dunk && a.land - a.t > .06) return;
+        assert.ok(hip[1] < height, id + ' stops dropping');
+        height = hip[1];
+        assert.ok(ahead(at('Head')) < -.14, id + ' straightens up');
+        assert.ok(Math.max(ahead(left), ahead(right)) > .35, id + ' puts the feet back under him');
+        if (a.dunk) {
+          assert.ok(Math.min(left[1], right[1]) > .25 && Math.abs(left[1] - right[1]) > .08);
+          airborne++;
+        } else falling++;
+      });
+      assert.ok(airborne >= 2 && falling >= 5);
+    }
+  });
   test('hanging on the rim takes longer than letting go', () => assert.ok(play('hang-two').frames.length > play('dunk-two').frames.length + 40));
 });
 

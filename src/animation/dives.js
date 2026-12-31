@@ -66,6 +66,24 @@ export const FALLS = {
     legs: [[0, .10, .40, 0, .30], [.12, .50, .90, .30, .80], [.28, 1.05, 1.40, .85, 1.35], [SEAT, 1.34, 1.12, 1.09, .63], [.64, 1.22, 1.12, .97, .63], [.90, 1.34, 1.12, 1.09, .63], [1.25, 1.42, 1.14, 1.16, .63], [SITS, 1.42, 1.14, 1.16, .63], [2.05, 1.55, 1.80, 1.20, 1.90], [2.32, 1.55, 1.75, .85, 1.55], [STANDS, 0, 0, 0, 0]]
   }
 };
-export function fallen({ kind, t }, side = 1) { const { body: B, legs: K } = FALLS[kind], R = Math.PI / 180, L = [1, 2, 3, 4].map(i => curve(K, t, i)); return { tip: curve(B, t, 1) * R, arch: curve(B, t, 2) * R, air: Math.max(0, curve(B, t, 3)), nod: curve(B, t, 4) + .14 * sm(.18, SEAT, t) * (1 - sm(.55, .86, t)), legs: side > 0 ? L : [L[2], L[3], L[0], L[1]] }; }
+export function fallen({ kind, t, side }, lead = 1) {
+  const { body: B, legs: K } = FALLS[kind], R = Math.PI / 180, L = [1, 2, 3, 4].map(i => curve(K, t, i));
+  // On a rim rejection he loses his footing in midair. Reach out with one
+  // heel, fold the other leg and tuck the chin as he rolls onto his back.
+  const slip = side ? sm(0, .19, t) * (1 - sm(.24, SEAT, t)) : 0;
+  if (slip) {
+    L[0] += .05 * slip; L[1] -= .22 * slip;
+    L[2] -= .26 * slip; L[3] += .08 * slip;
+  }
+  return { tip: curve(B, t, 1) * R - .23 * slip, arch: curve(B, t, 2) * R,
+    air: Math.max(0, curve(B, t, 3)), nod: curve(B, t, 4) + .14 * sm(.18, SEAT, t) * (1 - sm(.55, .86, t)),
+    legs: (side || lead) > 0 ? L : [L[2], L[3], L[0], L[1]] };
+}
 // The hand on side g on the way down: out for balance, then on the floor beside and behind him, and off it again. As palm() above
-export function brace({ kind, t }, g) { const down = sm(.10, SEAT, t), flat = kind === 'flat' ? sm(.44, .62, t) * (1 - sm(.80, 1.20, t)) : 0; return { at: [g * (.48 - .16 * down + .22 * flat), 1.15 + (.045 + .010 * sm(.80, 1.10, t) - 1.15) * down, .28 - .60 * down + .30 * flat], w: sm(0, .12, t) * (1 - sm(1.80, 2.05, t)) }; }
+export function brace({ kind, t, side }, g) {
+  // The low hand is already reaching back as the first heel comes down.
+  const reach = side ? (g === side ? .48 : .29) * (1 - sm(.22, SEAT, t)) : 0;
+  const down = sm(.10, SEAT, t), flat = kind === 'flat' ? sm(.44, .62, t) * (1 - sm(.80, 1.20, t)) : 0;
+  return { at: [g * (.48 - .16 * down + .22 * flat), 1.15 + (.045 + .010 * sm(.80, 1.10, t) - 1.15) * down,
+    .28 - .60 * down + .30 * flat - reach], w: sm(0, .12, t) * (1 - sm(1.80, 2.05, t)) };
+}

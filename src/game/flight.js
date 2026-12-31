@@ -49,8 +49,11 @@ export class Flight {
             if (!ghost && G.t - s.rimT > .07) {
               s.rimT = G.t; s.rc = G.t - (s.rl || -9) < .5 ? (s.rc || 0) + 1 : 0; s.rl = G.t;
               if (s.rc > 5) { s.vx += (G.rnd() - .5) * 2.4; s.vz -= Math.sign(s.z) * (1 + G.rnd()); s.vy += .8; s.rc = 0; }
+              if (s.shot?.dunk && !s.shot.make) {
+                G.hoops.rim[G.hoops.at(hz)].v += -vn * .22;
+                if (!s.shot.hit) G.dunks.rebound(s.shot.by.act, s.vx, s.vz);
+              }
               if (s.shot) s.shot.hit = true;
-              if (s.shot?.dunk && !s.shot.make) G.hoops.rim[G.hoops.at(hz)].v += -vn * .22;
               if (-vn > .35) G.emit('rim', { v: -vn });
               if (s.shot && G.phase === 'live') G.sc = 14;
             }

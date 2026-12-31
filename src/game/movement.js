@@ -127,11 +127,15 @@ export class Movement {
         a.t += a.advance;
       } else a.t += dt * a.rate;
     }
+    if (a.down?.entry) {
+      // Turn while airborne so the slide continues along the same line.
+      a.yaw = G.dunks.facing(a, a.t) + a.down.turn * sm(a.rel, a.land, a.t);
+    }
     if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return; if (own && !a.done && !a.ft && (a.name === 'shot' || a.name === 'layup')) G.defense.watch(p, a);
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * BLOCK_DRAG); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
-    if (G.o.solo) this.within(p, x, z, ...GYM); else if (a.name !== 'layup') this.within(p, x, z, .3, 0); if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
+    if (G.o.solo) this.within(p, x, z, ...GYM); else if (a.name !== 'layup') this.within(p, x, z, .3, 0); if (a.land && !a.ft && !a.down?.entry && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {
@@ -146,7 +150,14 @@ export class Movement {
       const prev = a.t - a.advance;
       if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
       const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);
-      p.x += a.ux * travel; p.z += a.uz * travel;
+      if (a.down?.entry) {
+        // His feet run on ahead of his hips. Bleed off forward speed before
+        // the first heel catches instead of reversing direction at the plant.
+        const brake = sm(a.rel, a.land, a.t);
+        const skid = (a.down.kind === 'flat' ? 1.1 : .55) * brake * dt;
+        p.x += a.ux * travel * (1 - brake) + a.down.x * skid;
+        p.z += a.uz * travel * (1 - brake) + a.down.z * skid;
+      } else { p.x += a.ux * travel; p.z += a.uz * travel; }
     } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
     p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
   }

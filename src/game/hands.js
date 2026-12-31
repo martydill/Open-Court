@@ -202,7 +202,13 @@ export class Hands {
       const q = sh.map((v, j) => v + reach[j]);
       const [f, n] = squared(dv(g * .65, -.18 - .65 * drop, .56), dv(-g * .3, -.9, .18));
       const from = (key, to) => start ? to.map((v, j) => mix(start[key][j], v, open)) : to;
-      H[i] = { p: from('p', q), f: from('f', f), n: from('n', n), w: (start ? 1 : open) * (1 - sm(a.down ? .38 : .24, .53, t)), pole: [.68, -.35, -.25], rate: 30 };
+      H[i] = { p: from('p', q), f: from('f', f), n: from('n', n), w: (start ? 1 : open) * (a.down?.entry ? 1 : 1 - sm(a.down ? .38 : .24, .53, t)), pole: [.68, -.35, -.25], rate: 30 };
+      if (a.down?.entry) {
+        const brace = sm(a.rel + .10, a.land, a.t);
+        const behind = dv(g * .45, -.48, -.15);
+        H[i].p = H[i].p.map((v, j) => mix(v, sh[j] + behind[j], brace));
+        if (brace > 0) H[i].soft = 36;
+      }
       F[i] = .7;
     }
   }
