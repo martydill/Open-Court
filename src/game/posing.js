@@ -13,6 +13,7 @@ import { balance } from './balance.js';
 import { react } from './reactions.js';
 import { Hands } from './hands.js';
 import { Footwork } from './footwork.js';
+import { guardTarget } from '../animation/guard.js';
 import { PUSH } from '../animation/push.js';
 const leftward = (p, k) => [Math.cos(p.yaw) * k, -Math.sin(p.yaw) * k]; // k radians to his left, as a lean in world directions
 const HANGING = .615; // from the shoulder to the wrist of a man who hangs from his hands: his weight all but straightens his arms
@@ -172,6 +173,8 @@ export class Posing {
       return [mix(b.x, p.x + s * 4 + c * side, out), mix(b.y, 1.6 * p.s, out), mix(b.z, p.z + c * 4 - s * side, out)];
     }
     if (p.A.ctx === 'inbound') { const q = G.team(p.team).filter(q => q !== p)[Math.floor(G.t * .8 + p.id) % 4]; return [q.x, 1.6, q.z]; } // looks for somebody to throw it to
+    const guard = def && guardTarget(G, p);
+    if (guard) return guard;
     if (h && h.act && h.act.toss && !(h.act.t >= h.act.D.meet) && own) return [b.x, b.y, b.z]; if (own) return b.st === 'act' || sp < 1 ? [0, CT.RIM, G.hoop(p.team)] : [p.x + s * 5, 1.7, p.z + c * 5]; return def && h && G.guard(h) !== p ? [b.x, 1.4, b.z] : [b.x, b.y, b.z];
   }
   gazeWeight({ p, a, ag, act }) { return p.rig.gw > .3 && ag && ag.clip && !ag.react ? .25 : act && a && a.name !== 'shot' ? .5 : .9; }

@@ -1,5 +1,6 @@
 // What the face is doing: blinks, eyes that lead the head, and expressions that follow the play.
 import { clamp, len2, len3, sm } from '../math.js';
+import { guardTarget } from './guard.js';
 import { WOMEN } from '../mode.js';
 import { CELEBRATIONS } from './celebrations.js';
 import { YELLS, bearing } from '../characters/bearing.js';
@@ -21,7 +22,11 @@ export class Face {
   know() { this.who = this.p.pl; this.b = bearing(this.who); this.yell = this.b.yell; }
   // where he is looking: the ball, his man, the rim, or somewhere else while play is stopped
   target(G, dt) { if (this.p.cel) return null; const p = this.p, b = G.ball, own = b.own === p, a = p.act, A = p.A || {}; if ((this.glance -= dt) < 0) { this.glance = .7 + Math.random() * 2.2; const r = Math.random(); if (p.emo) this.gp = null; else if (own && !a) this.gp = r < .35 ? 'rim' : r < .72 ? 'mate' : A.who ? 'man' : 'rim'; else if (G.phase === 'live' && !G.o.solo) this.gp = r < .72 ? 'ball' : r < .9 ? 'man' : 'ahead'; else this.gp = r < .4 ? 'ahead' : r < .7 ? 'mate' : 'ball'; if (this.gp === 'mate') { const l = G.p.filter(q => q !== p && q.team === p.team && !q.off); this.m = l[Math.floor(Math.random() * l.length)]; if (!this.m) this.gp = 'ball'; } }
-    if (a && a.name === 'shot' || a && a.name === 'layup') return [0, 3.05, G.hoop(p.team)]; if (b.st === 'shot') return [b.x, b.y, b.z]; const k = this.gp, q = k === 'mate' ? this.m : k === 'man' ? A.who : null; if (q) return [q.x, 1.7 * q.s, q.z]; if (k === 'rim') return [0, 3.05, G.hoop(p.team)]; if (k === 'ball') return [b.x, b.y, b.z]; return null; }
+    if (a && a.name === 'shot' || a && a.name === 'layup') return [0, 3.05, G.hoop(p.team)];
+    if (b.st === 'shot' || b.st === 'free' && b.shot && !b.shot.done) return [b.x, b.y, b.z];
+    const guard = guardTarget(G, p, true);
+    if (guard) return guard;
+    const k = this.gp, q = k === 'mate' ? this.m : k === 'man' ? A.who : null; if (q) return [q.x, 1.7 * q.s, q.z]; if (k === 'rim') return [0, 3.05, G.hoop(p.team)]; if (k === 'ball') return [b.x, b.y, b.z]; return null; }
   // Target in head coordinates, measured from between the eyes.
   aim(T) {
     const p = this.p, R = p.rig, C = R.L.C.Head, M = R.G, c = C * 9;

@@ -1,6 +1,6 @@
 // How much room a man's trunk takes up, so that his arms and the ball go round it and not through it. Measured on the finished mesh with its shirt on, for every build in the league.
 // Plain maths, no three.js.
-import { clamp, len, len2, mix, sm } from '../math.js';
+import { clamp, len, len2, len3, mix, sm } from '../math.js';
 import { strain, turned } from './joints.js';
 /* His outline from the hips to the shoulders. Each row: how high it is on the model, in metres; half his width there and what being broader adds to it; how far out his front is, and what
    being thicker and fatter add; and his back in the same way. Broader is by his hips or his chest, thicker by his belly, his waist or his chest, whichever the row is about */
@@ -35,8 +35,12 @@ function depthInHead(rig, qx, qy, qz, room) {
 }
 // The same for his legs, from a third of the way down the thigh: how deep in the nearer one, and the way out into way
 const THICK = [['Thigh', 'Calf', .3, .07], ['Calf', 'Foot', 0, .045]];
+function limbs(rig) {
+  const { C } = rig.L;
+  return rig.limbs ||= ['L ', 'R '].flatMap(q => THICK.map(([n, m, from, thick]) => [C[q + n] * 3, C[q + m] * 3, from, thick]));
+}
 function depthInLegs(rig, qx, qy, qz, room) {
-  const { P, s, L } = rig, T = rig.limbs || (rig.limbs = ['L ', 'R '].flatMap(q => THICK.map(([n, m, from, thick]) => [L.C[q + n] * 3, L.C[q + m] * 3, from, thick]))); let most = 0;
+  const { P, s } = rig, T = limbs(rig); let most = 0;
   for (let i = 0; i < 4; i++) { const [a, b, from, thick] = T[i], dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2], ex = qx - P[a], ey = qy - P[a + 1], ez = qz - P[a + 2], t = clamp((ex * dx + ey * dy + ez * dz) / (dx * dx + dy * dy + dz * dz || 1), from, 1), x = ex - dx * t, y = ey - dy * t, z = ez - dz * t, l = Math.sqrt(x * x + y * y + z * z), d = room + thick - l / s; if (d > most && l > 1e-4) { most = d; way[0] = x / l; way[1] = y / l; way[2] = z / l; } } return most;
 }
 // All three as { depth, out, y }, or nothing for a place outside him
@@ -66,11 +70,47 @@ export function around(rig, U, F, W, h, l1, l2, near, firm, side) {
     if (most < .001) break; moved = true; joint(U, f, w, l1, l2, near);
   } return loosen(rig, U, f, w, side, moved) || moved ? [f, w] : null;
 }
+// A raised hip can sweep past a forearm in a few frames. Cover the whole
+// thigh including the shorts, tapering to the knee. Deep inside, favour
+// the elbow side so the wrist slides round the leg as the arm folds.
+function thigh(rig, qx, qy, qz, room, elbow) {
+  const { P, s } = rig, T = limbs(rig);
+  let most = 0;
+  for (let i = 0; i < T.length; i += THICK.length) {
+    const [a, b] = T[i];
+    const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
+    const x = qx - P[a], y = qy - P[a + 1], z = qz - P[a + 2];
+    const inv = 1 / (dx * dx + dy * dy + dz * dz || 1);
+    const t = clamp((x * dx + y * dy + z * dz) * inv, 0, 1);
+    let nx = x - t * dx, ny = y - t * dy, nz = z - t * dz;
+    const radius = mix(.157 * rig.broad.hips, .095, sm(.10, 1, t)) + room;
+    const d = radius - len3(nx, ny, nz) / s;
+    if (d <= most) continue;
+    const h = elbow[0] - qx, k = elbow[1] - qy, l = elbow[2] - qz;
+    const along = (h * dx + k * dy + l * dz) * inv;
+    const bias = .58 * sm(.01, .085, d);
+    nx += (h - dx * along) * bias;
+    ny += (k - dy * along) * bias;
+    nz += (l - dz * along) * bias;
+    const size = len3(nx, ny, nz);
+    if (size < 1e-6) continue;
+    most = d;
+    way[0] = nx / size; way[1] = ny / size; way[2] = nz / size;
+  }
+  return most;
+}
+
+const HIGH = [depthIn, depthInHead], LOW = [...HIGH, thigh];
 /* The same for another man, whom he leans on: his arm lies on that man and not in him. rig: the other man's, dx and dz: how far that man has moved since his rig last did, share: how much of the way out he goes.
    Returns [elbow, wrist], or nothing if the arm is clear of him already */
 export function offHim(rig, dx, dz, share, U, F, W, h, l1, l2, near) {
   const S = rig.s, u = [U[0] - dx, U[1], U[2] - dz], f = [F[0] - dx, F[1], F[2] - dz], w = [W[0] - dx, W[1], W[2] - dz]; let moved = false;
-  const push = (x, y, z, room, a, b) => { let most = 0; for (const depth of [depthIn, depthInHead]) { const d = depth(rig, x, y, z, room); if (d <= 0) continue; const k = d * S * share / (a * a + b * b); most = Math.max(most, d); for (let j = 0; j < 3; j++) { f[j] += way[j] * k * a; w[j] += way[j] * k * b; } } return most; };
+  const { P, L: { C } } = rig;
+  const top = Math.max(P[C.Pelvis * 3 + 1], P[C['L Calf'] * 3 + 1], P[C['R Calf'] * 3 + 1]);
+  const low = Math.min(U[1], F[1], W[1], W[1] + h[1]) <= top + .25 * S;
+  const elbow = low ? f.slice() : null;
+  const surfaces = low ? LOW : HIGH;
+  const push = (x, y, z, room, a, b) => { let most = 0; for (const depth of surfaces) { const d = depth(rig, x, y, z, room, elbow); if (d <= 0) continue; const k = d * S * share / (a * a + b * b); most = Math.max(most, d); for (let j = 0; j < 3; j++) { f[j] += way[j] * k * a; w[j] += way[j] * k * b; } } return most; };
   for (let n = 0; n < 8; n++) {
     let most = 0; for (const k of UPPER) most = Math.max(most, push(mix(u[0], f[0], k), mix(u[1], f[1], k), mix(u[2], f[2], k), ROOM[0], k, 0)); for (const k of FORE) most = Math.max(most, push(mix(f[0], w[0], k), mix(f[1], w[1], k), mix(f[2], w[2], k), ROOM[1], 1 - k, k)); most = Math.max(most, push(w[0] + h[0], w[1] + h[1], w[2] + h[2], 0, 0, 1));
     if (most < .002) break; moved = true; joint(u, f, w, l1, l2, near); if (share < 1) break;

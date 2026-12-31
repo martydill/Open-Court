@@ -296,7 +296,21 @@ export class Hands {
   // one hand low by the ball and the other out in the lane, in front of his shoulders, which are well ahead of his hips when he is low
   guarding(f) {
     const G = this.G, { p, c, s, W, dv, H, F, ball: b } = f, z = Math.max(.34, G.throws.mid(p)[2] + .28 * p.s);
-    for (const i of BOTH) { const g = sign(i), o = Math.sin(G.t * (2.1 + p.A.seed) + p.id + i * 2) * .035 + Math.sin(G.t * 4.7 + i * 3 + p.id) * .015, lx = c * (b.x - p.x) - s * (b.z - p.z), bs = lx * g > 0 ? 1 : 0; H[i] = { p: W(g * .56 + o + .055 * clamp(f.vl / 3, -1, 1), (bs ? clamp(b.y + .12, .72, 1.12) : 1.38) * p.s + o, z + (bs ? .085 : -.04)), f: dv(g * .5, .55, .7), n: dv(-g * .1, -.1, 1), w: .85, pole: [.7, -.5, -.1], rate: 7, soft: 6, calm: true }; F[i] = .5; }
+    const h = b.own, side = c * (b.x - h.x) - s * (b.z - h.z);
+    const lift = sm(1.08, 1.70, b.y / h.s), slide = clamp(f.vl / 3, -1, 1);
+    // Give the arms back to the running stride during a chase.
+    const ready = 1 - sm(2.7, 5, f.vf);
+    for (const i of BOTH) {
+      const g = sign(i), o = Math.sin(G.t * (2.1 + p.A.seed) + p.id + i * 2) * .035 + Math.sin(G.t * 4.7 + i * 3 + p.id) * .015;
+      // Trade roles gradually as the ball crosses the handler's body.
+      // The low hand guards the lane, then rises with a gather.
+      const near = sm(-.28, .28, side * g), reach = near * (1 - lift);
+      const high = mix(1.40, .86, reach) + lift * (.12 + .28 * near);
+      H[i] = { p: W(g * (.57 - .13 * near) + o + .055 * slide, high * p.s + o, z + .16 * near - .045),
+        f: dv(g * (.48 - .28 * near), .66 - .9 * reach, .72), n: dv(-g * .18, -.12, 1),
+        w: .85 * ready, pole: [.7, -.5, -.1], rate: 7, soft: 6, calm: true };
+      F[i] = .5;
+    }
   }
   folded({ p, W }, i) { return W(-sign(i) * .07, (i ? 1.13 : 1.21) * p.s, .27 + i * .035); }
   screening(f) { const { dv, H, F } = f; for (const i of BOTH) { const g = sign(i); H[i] = { p: this.folded(f, i), f: dv(-g * .92, .18, .12), n: dv(0, -.12, -1), w: 1, pole: [.72, -.45, .05], rate: 10 }; F[i] = 1; } }

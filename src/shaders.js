@@ -89,10 +89,15 @@ const SWING = (bones, n = '') => `
   vec4 upper=mix(clT${n}(b+i),clT${n}(b+k),f);
   vec3 d=upper.xyz*v*(2.-v)+mix(clT${n}(b+N+i),clT${n}(b+N+k),f).xyz*.5*v*(v-1.);
   if(upper.w>0.){
-    // Excess length buckles out in short diagonal ridges above the tuck.
+    // Excess length buckles above the tuck or across a bent thigh.
     float angle=th*6.283185, squeeze=upper.w;
     float phase=v*13.6+2.9*sin(2.*angle+.6*v)+1.4*sin(4.*angle-v)+1.65*squeeze;
     float gather=smoothstep(.40,1.13,v)*(1.-smoothstep(1.74,2.,v));
+    if(aCl.x<2.5){
+      // Mirror the bias of the folds and leave the piping free to swing.
+      phase=12.*v+3.6*cos(angle)*(aCl.x<1.5?1.:-1.)+1.8*squeeze+sin(3.*angle+v);
+      gather=smoothstep(.10,.66,v)*(1.-smoothstep(1.18,1.78,v));
+    }
     float ridge=sin(phase)+.24*sin(2.*phase-.7);
     d+=outward*squeeze*gather*(.006+.008*ridge);
   }

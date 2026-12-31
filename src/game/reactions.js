@@ -31,6 +31,7 @@ export function react(G, f, pose) {
   }
   if (h && f.def && !take && !f.work && !f.recoil && h.team !== p.team) {
     if (h.act?.fake) return stay(f, pose, h);
+    if (p.A.ctx === 'onBall' && !h.act && (ball.st === 'drib' || ball.st === 'hold')) contain(f, pose, h);
     if (ball.st === 'drib') recover(f, pose, h);
   }
   // Run the break only while the ball is moving towards the attacking end.
@@ -49,6 +50,23 @@ export function react(G, f, pose) {
     pose.twist += .16 * stride * k;
     pose.nod = [-.13 * k, .04 * stride * k, 0];
   }
+}
+
+// Load the outside leg before a slide. As the handler gets level, let
+// the recovery turn or the sprint take over the shoulders and hips.
+function contain({ p, s, c, sp, ball }, pose, h) {
+  const x = h.x - p.x, z = h.z - p.z;
+  const ready = sm(.24, .93, s * x + c * z) * (1 - sm(1.75, 3.05, hyp(x, z))) * (1 - sm(2, 4.5, sp));
+  if (!ready) return;
+  const cut = clamp(c * (x + .14 * h.vx) - s * (z + .14 * h.vz), -1, 1);
+  const hand = clamp((c * (ball.x - h.x) - s * (ball.z - h.z)) * 2, -1, 1);
+  const low = ready * (1 - sm(1.05, 1.65, ball.y / h.s));
+  pose.shift += .064 * cut * ready;
+  pose.twist += (.15 * hand + .12 * cut) * ready;
+  pose.bow += .10 * low;
+  pose.seat += .05 * low;
+  pose.sink += .044 * low;
+  pose.shrug += .19 * (ready - low);
 }
 
 // Keep a passing lane open on offense. On help defense, keep both the
