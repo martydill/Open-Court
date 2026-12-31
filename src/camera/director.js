@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, sm, mix, hyp } from '../math.js';
 import { calm } from '../dom.js';
 import { Angles, VIEWS } from './angles.js';
+import { Broadcast } from './broadcast.js';
 import { Film } from './film.js';
 import { HX, HZ } from '../venue/bowl.js';
 import { CT } from '../game/court.js';
@@ -11,24 +12,48 @@ const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), X = 14.6, Z = 20
 const near = (a, b) => Math.round((b - a) / TURN) * TURN; // whole turns that bring angle a within half a turn of b
 export class Director {
   constructor(app) {
-    this.app = app; this.camera = app.stage.camera; this.angles = new Angles(app); this.film = new Film(calm); this.cam = { p: v3(0, 6, -10), t: v3(0, 1, 0), fov: 42, f: 9, ap: 0, dof: 0, above: false, thin: 0 }; this.goal = { p: v3(), t: v3() }; // place, aim, lens, focus distance, aperture, dof 1 for a shallow focus, above: it looks down from high up, and thin: how far what holds up the basket in front of it has faded, up to 1
+    this.app = app; this.camera = app.stage.camera; this.angles = new Angles(app); this.film = new Film(calm); this.broadcast = new Broadcast(); this.cam = { p: v3(0, 6, -10), t: v3(0, 1, 0), fov: 42, f: 9, ap: 0, dof: 0, broadcast: false, above: false, thin: 0 }; this.goal = { p: v3(), t: v3() }; // place, aim, lens, focus distance, aperture, dof 1 for a shallow focus, above: it looks down from high up, and thin: how far what holds up the basket in front of it has faded, up to 1
     this.snap = true; this.shake = 0; this.push = 0; this.pushTo = 0; // snap: jump there instead of easing. push: a short push-in after a big basket.
     this.at = { yaw: 0, el: .4, d: 12, fov: 45, lead: 2, ty: 1, x: 0, z: 0 }; this.zoom = this.angles.play.zoom; this.line = { k: 0, spot: null, yaw: 0, el: 0, zoom: 1, tilt: 0 }; this.round = { side: 1, x: 0 }; // eased towards the chosen angle; line: the free-throw view, k 0 to 1 how much of it shows. round: on which side it goes past the post of a basket, and how far it has moved over for that
   }
   get tall() { return this.camera.aspect < .85; }
   ease(dt, rate) { return this.snap ? 1 : 1 - Math.exp(-dt * rate); }
-  reset() { this.cam.roll = 0; this.push = this.pushTo = 0; this.snap = true; }
+  reset() { this.cam.broadcast = false; this.cam.roll = 0; this.push = this.pushTo = 0; this.snap = true; }
   // dragging: turn and tilt the chosen angle
   orbit(dx, dy) { const v = this.angles.now, y = v.yaw - dx * .0065; v.yaw = Math.atan2(Math.sin(y), Math.cos(y)); if (v === this.angles.ft) this.line.yaw += near(this.line.yaw, v.yaw); v.el = clamp(v.el + dy * .0045, -.6, 1); }
   // move the real camera
   apply(time, dt) {
-    const { cam, camera } = this, zc = this.app.stage.zc, s = this.shake *= Math.exp(-dt * 7); camera.position.set(cam.p.x, cam.p.y + Math.sin(time * 61) * s * .05, cam.p.z + zc); camera.fov = cam.fov; camera.up.set(0, 1, 0); camera.lookAt(cam.t.x + Math.sin(time * 47) * s * .06, cam.t.y, cam.t.z + zc); if (cam.roll) camera.rotateZ(cam.roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    this.shake *= Math.exp(-dt * 7);
+    const { cam, camera } = this, zc = this.app.stage.zc, s = cam.broadcast ? 0 : this.shake; camera.position.set(cam.p.x, cam.p.y + Math.sin(time * 61) * s * .05, cam.p.z + zc); camera.fov = cam.fov; camera.up.set(0, 1, 0); camera.lookAt(cam.t.x + Math.sin(time * 47) * s * .06, cam.t.y, cam.t.z + zc); if (cam.roll) camera.rotateZ(cam.roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
-  shallow(ap, f = this.cam.p.distanceTo(this.cam.t)) { this.cam.above = false; this.cam.thin = 0; this.cam.dof = 1; this.cam.ap = ap; this.cam.f = f; }
+  shallow(ap, f = this.cam.p.distanceTo(this.cam.t)) { this.cam.broadcast = false; this.cam.above = false; this.cam.thin = 0; this.cam.dof = 1; this.cam.ap = ap; this.cam.f = f; }
   // --------------------------------------------------------------- during play
   play(dt) {
-    const { G, demo } = this.app, F = G.phase === 'ft' && G.freeThrows.cur, was = this.cam.thin, own = F && !demo && this.angles.ft.n !== 'line', v = own ? this.angles.ft : this.angles.play, cut = this.snap; if (cut) this.zoom = v.zoom; // own: he chose another angle for free throws
-    this.follow(v, dt, own ? F : null); this.keepInBowl(); this.cam.fov = this.at.fov + this.film.now.wide; this.focus(v, own ? F : null); this.behindShooter(F, F && !own, cut, dt); this.cam.above = (this.line.k > .5 ? this.line.tilt : this.at.el) > ABOVE; this.passPost(cut, dt); this.seeThrough(was, cut, dt); this.push += (this.pushTo - this.push) * (1 - Math.exp(-dt * 7)); this.pushTo *= Math.exp(-dt * 1.5); this.cam.fov *= 1 - .13 * this.push;
+    const { G, demo } = this.app, { cam, at, angles } = this, was = cam.thin;
+    const F = G.phase === 'ft' && G.freeThrows.cur, own = F && !demo && angles.ft.n !== 'line', v = own ? angles.ft : angles.play;
+    // Cut between the fixed mount and the travelling angles. Resume tracking
+    // from the live play after a replay, with no residual roll or focus blur.
+    const tv = v.n === 'broadcast', cut = this.snap || tv !== cam.broadcast;
+    cam.broadcast = tv;
+    if (tv) {
+      if (cut) this.film.rest(dt, true);
+      this.broadcast.follow(G, cam, v, { aspect: this.camera.aspect, F: own ? F : null, demo, cut }, dt);
+      this.snap = false;
+      cam.dof = cam.ap = cam.roll = 0;
+      at.el = this.broadcast.tilt;
+    } else {
+      this.snap = cut;
+      this.follow(v, dt, own ? F : null);
+      cam.fov = at.fov + this.film.now.wide;
+    }
+    this.keepInBowl();
+    if (!tv) this.focus(v, own ? F : null);
+    this.behindShooter(F, F && !own, cut, dt);
+    cam.above = (this.line.k > .5 ? this.line.tilt : at.el) > ABOVE;
+    this.passPost(cut, dt); this.seeThrough(was, cut, dt);
+    this.push += (this.pushTo - this.push) * (1 - Math.exp(-dt * 7)); this.pushTo *= Math.exp(-dt * 1.5);
+    if (tv) at.yaw = Math.atan2(cam.t.x - cam.p.x, cam.t.z - cam.p.z); // input follows the pan
+    else cam.fov *= 1 - .13 * this.push;
   }
   // the cinematic angle keeps him sharp and lets the rest go soft; the others leave that to the picture
   focus(view, F) {
