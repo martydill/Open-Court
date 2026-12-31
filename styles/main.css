@@ -78,3 +78,15 @@ dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;font
 @media(max-width:799px) and (min-height:481px){#ib{padding:0 calc(var(--r) + 56px)}#toast{left:calc(var(--l) + 112px);right:calc(var(--r) + 52px);padding:0}#toast.big{font-size:28px}#toast.warn{max-width:100%;padding:6px 12px 5px}}
 /* a box score too wide for the screen: each name above his numbers */
 @media(max-width:759px){#bxL .tbl table{display:block;min-width:0;width:100%;font-size:13px}#bxL thead,#bxL tbody{display:block}#bxL tr{display:grid;grid-template-columns:1.3fr .95fr 1.7fr 1.7fr 1.7fr 1fr 1fr .75fr .75fr .75fr .7fr}#bxL tr>*{padding:4px 1px;border:0;min-width:0}#bxL thead tr>*{position:static;font-size:12px}#bxL thead th{display:none}#bxL tbody th{grid-column:1/-1;position:static;padding:7px 1px 0;font-size:15px}#bxL tbody th small{display:inline;margin-left:8px}#bxL tbody tr{border-top:1px solid var(--rule)}}
+/* Keep long labels inside the pause menu on narrow phones. */
+@media(max-width:460px){
+  #pausep .hd{flex-wrap:wrap;gap:6px}
+  #pausep .hb{margin-left:auto}
+  #pausep .seg.gm button,#pausep .seg button{white-space:normal;font-size:15px;padding:4px}
+  #pausep .seg.gm button{min-width:min-content}
+  #pausep #who,#pausep #cams{grid-auto-flow:row;grid-template-columns:repeat(3,1fr)}
+  #pausep #who button{overflow-wrap:anywhere}
+  #quality,#quality2{grid-auto-flow:row;grid-template-columns:repeat(2,1fr)}
+  #ib{padding:0 62px}
+  #hud:has(#bP:not([hidden])) #hint{width:min(150px,calc(100vw - var(--l) - var(--r) - 192px));font-size:14px}
+}

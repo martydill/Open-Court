@@ -36,7 +36,7 @@ Choose **Graphics quality** in **Options** or on the pause screen. **Low** reduc
 | Call a play | R or U | LT |
 | Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
 | Timeout | T | View or Back |
-| Pause | Esc or P | Menu or Start |
+| Pause or resume | Esc or P | Menu or Start |
 
 The first game of a visit, and the first practice, begin with a reminder of the main ones. The game pauses when you go to another window, tab or app, and when your gamepad is unplugged or runs out of battery.
 
@@ -184,6 +184,8 @@ They work for the player you control too. **Leanings** are what a player likes t
 **Hot and cold hands**: a player who keeps hitting shoots jump shots a little better, up to 8%, and one who keeps missing a little worse, up to 5%. A miss cools a hot player, a basket ends a cold spell, and both fade with time. The game says when somebody is heating up, and the name over your energy bar shows when your player is hot or cold.
 
 **Practice**, on the main menu, is one player with a ball and no clock. Choose where first: the practice gym, the team's training facility, a school gym, a park court, a rooftop at night or a court on the beach. The game remembers your choice. The gym and the facility have your club's colors on the floor. Every court has the same lines, rims and backboards, so the ball plays the same everywhere. **Change court**, on the pause screen, moves you to another court and keeps your count of makes and misses.
+
+Press Pass to move to the next shooting spot when you have the ball, or to call it back after a shot. On touch screens the button reads **Spot** or **Ball**. Use the pause menu to change shooters. Only completed shots count, so switching shooters while the ball is in flight preserves your streak.
 
 ## Editing teams and players
 

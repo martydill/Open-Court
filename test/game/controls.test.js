@@ -54,6 +54,23 @@ describe('practice', () => {
   test('keeps makes, threes, streak and best', () => {
     const G = solo({ ret: false }); G.practice.man.x = -6; shot(G, true); shot(G, true, 3); assert.deepEqual([G.practice.stats.a, G.practice.stats.m, G.practice.stats.ta, G.practice.stats.tm, G.practice.stats.streak, G.practice.stats.best], [2, 2, 1, 1, 2, 2]); shot(G, false, 3); assert.deepEqual([G.practice.stats.a, G.practice.stats.m, G.practice.stats.ta, G.practice.stats.tm, G.practice.stats.streak, G.practice.stats.best], [3, 2, 2, 1, 0, 2]); assert.deepEqual(events(G, 'mark').map(e => e.ok), [true, true, false]); assert.deepEqual(G.score, [0, 0]);
   });
+  test('changing shooters cancels an unfinished three without spoiling a streak', () => {
+    const G = solo(), R = G.practice.stats;
+    shot(G, true); G.practice.start(0); G.controls.press('shoot');
+    until(G, () => R.cur, 2); assert.equal(R.cur.pts, 3); assert.ok(!R.cur.done);
+    G.practice.start(1); run(G, .5);
+    assert.deepEqual([R.a, R.m, R.ta, R.streak], [1, 1, 0, 1]); assert.equal(G.ball.own, G.p[1]);
+  });
+  test('changing spots cancels the shot queued during a behind-the-back dribble', () => {
+    const G = solo(), p = G.ctrl;
+    G.moves.cross(p, 'behind'); run(G, .2); G.controls.press('shoot'); assert.ok(G.controls.later);
+    G.controls.press('pass'); G.controls.release('shoot'); run(G, .2);
+    assert.equal(p.act, null); assert.equal(G.controls.later, null); assert.equal(G.ball.own, p);
+  });
+  test('moving to a new spot starts a fresh dribble sequence', () => {
+    const G = solo(); G.controls.press('move'); G.controls.press('pass'); G.controls.press('move');
+    assert.ok(G.ctrl.cr); assert.ok(!G.ctrl.sp);
+  });
   test('the ball comes back to your hands', () => { const G = solo(); Object.assign(G.ball, { st: 'free', own: null, x: 3, y: .2, z: 11, vx: 0, vy: 0, vz: 0, shot: null }); until(G, () => G.ball.st === 'pass', 3); until(G, () => G.ball.own === G.practice.man, 3); });
   test('unless ball return is off, until you ask for it', () => { const G = solo({ ret: false }); Object.assign(G.ball, { st: 'free', own: null, x: 3, y: .2, z: 11, vx: 0, vy: 0, vz: 0, shot: null }); run(G, 4); assert.equal(G.ball.st, 'free'); G.controls.press('pass'); assert.equal(G.ball.st, 'pass'); });
   test('pass with the ball moves to the next spot and round again', () => { const G = solo(), seen = []; for (let i = 0; i < 7; i++) { G.controls.press('pass'); seen.push(`${G.practice.man.x},${G.practice.man.z.toFixed(2)}`); assert.equal(G.ball.own, G.practice.man); } assert.equal(new Set(seen).size, 6); assert.equal(seen[0], seen[6]); });

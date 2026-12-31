@@ -56,7 +56,15 @@ describe('hints', () => {
     app.shift = { out: true, gone: false }; assert.equal(said('touch'), 'You are on the bench. Press Skip to go to your next turn'); assert.equal(words()[0], 'Skip'); assert.ok(el('hud').classes.has('bench')); assert.equal(said('pad'), 'You are on the bench. Press X to go to your next turn');
     app.shift = { out: false }; G.coaching.now = null; G.inbounds.setup(0, G.inbounds.spot(7, 0)); assert.equal(said('keys'), 'Press E to call for the ball'); assert.ok(!el('hud').classes.has('bench'));
   });
-  test('none at the jump ball', () => { const G = game({ user: true, tip: true }); assert.equal(G.phase, 'tip'); assert.equal(says(G), ''); });
+  test('only Jump is offered at tip-off, with a hint until he jumps', () => {
+    const G = game({ user: true, tip: true }), { app, again } = show(G);
+    assert.equal(text('ib'), 'Press Space as the ball comes down');
+    app.input = { last: 'touch' }; again(); assert.equal(text('ib'), 'Press Jump as the ball comes down');
+    assert.ok(el('bP').hidden && el('bM').hidden && !el('bS').hidden);
+    run(G, 1.3); G.controls.press('shoot'); again(); assert.equal(text('ib'), '');
+    until(G, () => G.phase === 'live', 3); again(); assert.ok(!el('bP').hidden && !el('bM').hidden);
+    assert.equal(says(game({ user: false, tip: true })), '');
+  });
   test('a timeout can be cut short', () => { const G = mine(); assert.ok(G.coaching.timeout(0)); assert.match(says(G), /play on/); });
   test('his own throw-in, once the man is in his place', () => { const G = mine(); G.inbounds.setup(0, G.inbounds.spot(7, 0)); assert.match(says(G), /call for the ball/); G.inbounds.cur.ready = false; assert.equal(says(G), ''); G.inbounds.setup(1, G.inbounds.spot(7, 0)); assert.equal(says(G), ''); });
 });

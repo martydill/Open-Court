@@ -76,6 +76,8 @@ On a standing contest, `Arms.handUp` takes the stagger out of the stance while `
 
 ## Box score, charts and play-by-play
 
+- In practice, `Practice.tally` records an attempt with its result. A change of shooter cancels a ball still in flight and keeps any completed result from the last frame. A change of spot cancels any shot queued during a dribble move.
+
 - `Chart` in `src/game/chart.js` counts every shot and where it was taken from, and `src/game/areas.js` says which area that is. Simulated games only know whether a shot was at the rim, from mid-range or a three, so `src/league/charts.js` gives each a place that suits it and the player. It rolls its own dice, so that charts change nothing else in a league. `src/app/shotview.js` draws them.
 - `Log` in `src/game/log.js` is the play-by-play. Whatever decides something, such as a foul or a steal, tells it so with a call of its own, next to the one that counts it in the box score; it doesn't use the events in `G.ev`, because the recorded replays count those. A shot is written down when it is known whether it went in. `test/game/log.test.js` checks that the lines add up to the box score, so anything new that is counted there needs a line too. `src/app/logview.js` draws it.
 
