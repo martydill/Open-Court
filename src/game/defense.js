@@ -126,10 +126,31 @@ export class Defense {
   }
   // told to protect the paint: one man leaves a poor shooter and waits in front of the basket, on the side the ball is
   stayHome(p, { h, hz }) { const G = this.G; if (G.tactics.guardArc(p.team) || G.dh(h) > 11 || G.coaching.keeper(h) !== p) return null; const l = G.dh(h) || 1, k = Math.min(1.7, l * .45) / l; return G.ai.go(p, h.x * k, hz - (hz - h.z) * k, { sprint: hyp(p.x - h.x * k, p.z - hz) > 3, slow: .6, stop: .1, face: [h.x, h.z] }); }
-  // is the ball handler loose near the paint? nearest free defender helps
+  // On a fast, straight drive, meet him in the paint before he gets past his man.
   help(p, { h, on, hd, hz }) {
-    const G = this.G; if (on || !(hd < 6.4 && G.ball.st !== 'hold')) return null; const g = G.guard(h); if (!(hyp(0 - g.x, hz - g.z) > hd + .15 || g.stun > .2)) return null;
-    let best = null, bd = 9; for (const q of G.team(p.team)) { if (q === g) continue; const d = hyp(q.x - h.x * .5, q.z - mix(h.z, hz, .5)) + G.matchups.on(G.man(q)) * 1.2; if (d < bd) { bd = d; best = q; } } return best === p ? G.ai.go(p, h.x * .55, mix(h.z, hz, .45), { sprint: true, slow: .6, face: [h.x, h.z] }) : null;
+    const G = this.G, b = G.ball;
+    if (on || hd >= 7.6 || b.st === 'hold') return null;
+    const g = G.guard(h), speed = hyp(h.vx, h.vz);
+    // A sprinter can still be pushing straight through his defender after contact slows him.
+    const fast = speed > 4.2 || (h.want?.sprint && speed > 2.8);
+    // The velocity must point within about 15 degrees of the rim.
+    const drive = fast && G.phase === 'live' && b.own === h && b.st === 'drib' && !h.post &&
+      -h.x * h.vx + (hz - h.z) * h.vz > .965 * hd * speed;
+    const beaten = hd < 6.4 && (hyp(g.x, hz - g.z) > hd + .15 || g.stun > .2);
+    if (!drive && !beaten) return null;
+
+    // Give the helper time to plant and respect tight and loose assignments.
+    const k = drive ? Math.min(.8, 1.7 / hd) : .5;
+    const x = h.x * k, z = mix(h.z, hz, 1 - k);
+    let best = null, bd = 9;
+    for (const q of G.team(p.team)) {
+      if (q === g) continue;
+      if (drive && (q.off || q.stun > 0 || q.act || G.mine(q))) continue;
+      const d = hyp(q.x - x, q.z - z) + G.matchups.on(G.man(q)) * 1.2;
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (best !== p) return null;
+    return G.ai.go(p, drive ? x : h.x * .55, drive ? z : mix(h.z, hz, .45), { sprint: true, slow: .6, face: [h.x, h.z] });
   }
   // Stay between his man and the basket: close on the ball, sagging off it. Told to guard him tight he is on him everywhere, and told to give him room he waits for the drive
   stayWith(p, { h, man, on, md, hz, sk }) {

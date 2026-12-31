@@ -11,6 +11,8 @@ import { MOVES, askedMove, chooseMove, moveOf, suits } from '../animation/moves.
 import { tr } from '../i18n.js';
 import { distance } from '../units.js';
 const arm = sweep(curve);
+// Standing dunks, alley-oops and putbacks have their own approach.
+const drivingDunk = a => !a.D.lob && a.D.base !== 'shot';
 export class Shooting {
   constructor(G) { this.G = G; this.legs = []; this.arms = []; } // scratch space for two rows of the captured shot
   // how much of a contest he feels, by his badges
@@ -113,12 +115,20 @@ export class Shooting {
   // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to
   from(p, a) { return a.name === 'shot' ? [a.x, a.z] : [p.x, p.z]; }
   // What somebody in his way did to a shot at the rim: a strong man finishes over him, a slight one is thrown off
-  through(p, a) { const { body: q } = a; if (!q) return 1; return a.dunk ? 1 - .22 * clamp(.35 - q.k, 0, .35) : 1 + (q.k - .5) * .36 * clamp(q.v / 3, .5, 1.3); }
+  through(p, a) {
+    const { body: q } = a;
+    if (!q) return 1;
+    // Even a dunker who holds his line loses some control on a hard collision.
+    if (a.dunk && !drivingDunk(a)) return 1 - .22 * clamp(.35 - q.k, 0, .35);
+    if (a.dunk) return 1 - (.55 - .4 * q.k) * clamp(q.v / 3, .5, 1);
+    return 1 + (q.k - .5) * .36 * clamp(q.v / 3, .5, 1.3);
+  }
   // how likely it is to go in; c is how well it is contested. The user's timing counts for a jump shot, and so does the computer's.
   chance(p, a, c, three) {
     const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.dunk) {
       const risk = 1 - dunkSkill(p), difficulty = .985 - (a.D.sure ?? .985);
-      return .995 - difficulty - risk * (.09 + .12 * c);
+      // Even the best dunker has to finish over an outstretched hand.
+      return .995 - difficulty - risk * (.09 + .12 * c) - (drivingDunk(a) ? .38 * c : 0);
     }
     if (a.name === 'layup') return a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c * this.nerve(p, false, true)), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true, true) * (moveOf(a).aim ?? 1) * (1 - .15 * tf);
     const m = moveOf(a), aim = m.aim ?? 1; c *= m.guard ?? 1; let P = aim * (m.touch ? this.touch(p, a.d, c) : this.odds(p, a.x, a.z, !a.user && three ? c * .35 : c, false, true)) * (1 - .16 * tf); P *= 1 - clamp((a.sp - 1.5) * .07, 0, .28); let { e, good, tag } = G.controls.grade(a, G.D.win * (1 - .35 * c) * (1 - .35 * tf)); if (!a.user) return P * ((1.14 - e * 2) * (p.team ? G.D.sh : 1));

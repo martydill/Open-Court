@@ -16,6 +16,15 @@ describe('contact at the rim', () => {
   test('and not with nobody there', () => { const { G, a } = drive({ away: true }); run(G, 1.2, () => a.done); assert.equal(a.body, undefined); });
   test('the heavier and better man comes off better', () => { const k = o => { const { G, a } = drive(o); run(G, 1.2, () => a.body); return a.body.k; }; assert.ok(Math.abs(k() - .5) < .1); assert.ok(k({ weigh: [270, 190] }) > .7); assert.ok(k({ weigh: [180, 270] }) < .3); assert.ok(k({ rate: [95, 60] }) > k({ rate: [60, 95] }) + .3); });
   test('he finishes through a small man, and a big one throws him off', () => { const { G, p, a } = drive(), t = (k, v = 3) => { a.body = { k, v }; return G.shooting.through(p, a); }; assert.ok(t(.9) > 1.1); assert.ok(t(.1) < .9); assert.equal(t(.5), 1); assert.ok(t(.9, 5) > t(.9, 2)); a.body = null; assert.equal(G.shooting.through(p, a), 1); });
+  test('a hard hit disrupts a dunk even when the two are evenly matched', () => {
+    const { G, p, a } = drive({ dunk: true });
+    assert.equal(G.shooting.through(p, a), 1);
+    const hit = (k, v = 3) => { a.body = { k, v }; return G.shooting.through(p, a); };
+    const even = hit(.5);
+    assert.ok(hit(0) < even && even < hit(1) && hit(1) < 1);
+    assert.ok(even < hit(.5, 2));
+    assert.equal(hit(.5, 6), even);
+  });
   test('a brush is not contact', () => { const { G, p, e, a } = drive(); a.lx = 0; a.lz = .8; G.contact.meet(p, e, 0, 1); assert.equal(a.body, undefined); });
   test('the man in the way flings his arms out', () => { const { G, e, a } = drive(); run(G, 1.2, () => a.body); assert.ok(e.reel); run(G, 1); assert.equal(e.reel ?? null, null); });
 });

@@ -45,6 +45,54 @@ describe('defence', () => {
   });
   test('off the ball he sags toward the lane', () => { const [G] = guard(8), m = put(G.p[2], 6.5, HOOP - 4), e = put(G.p[7], 6, HOOP - 4), t = aim(G, e); assert.ok(Math.abs(t.x) < 6.5 && G.dh(t, 0) < G.dh(m)); });
   test('helps when the ball handler gets past his man', () => { const [G, p, e] = guard(4); e.z = p.z - 1; e.x = 0; put(G.p[4], 3, HOOP - 1); const h = put(G.p[9], 2, HOOP - 1.5); const t = aim(G, h); assert.ok(Math.abs(t.x) < .5 && t.sprint, `went to ${t.x}`); });
+  test('one helper cuts off a straight drive before the primary defender is beaten', () => {
+    const [G, h, g] = guard(7);
+    G.phase = 'live';
+    h.vz = 5;
+    put(g, 0, h.z + 1);
+    const near = put(G.p[9], 2, HOOP - 1.7), far = put(G.p[8], -3, HOOP - 1.7);
+    const helpers = () => G.team(1).filter(q => G.defense.help(q, { h, on: q === g, hd: G.dh(h), hz: HOOP }));
+    assert.deepEqual(helpers().map(q => q.id), [near.id]);
+    const target = aim(G, near);
+    assert.ok(target.sprint && Math.abs(target.x) < .01 && Math.abs(target.z - (HOOP - 1.7)) < .01);
+    G.matchups.play(1, G.man(near), 'tight');
+    assert.deepEqual(helpers().map(q => q.id), [far.id]);
+    far.stun = .3;
+    assert.deepEqual(helpers().map(q => q.id), [near.id]);
+  });
+  test('the helper holds his ground as contact slows a sprint', () => {
+    const [G, h, g] = guard(3.2);
+    G.phase = 'live';
+    put(g, 0, h.z + .64);
+    h.vz = 3.3;
+    h.want = { sprint: true };
+    const helper = put(G.p[9], 0, HOOP - 1.7);
+    const help = () => G.defense.help(helper, { h, on: false, hd: G.dh(h), hz: HOOP });
+    const w = help();
+    assert.deepEqual([w.x, w.z], [0, 0]);
+    h.want.sprint = false;
+    assert.equal(help(), null);
+  });
+  test('early help reads the path to either hoop and stops when the threat ends', () => {
+    for (const team of [0, 1]) {
+      const G = empty(), h = G.team(team)[0], hz = G.hoop(team), dir = G.dir(team);
+      G.phase = 'live'; G.poss = team; G.give(h, 'drib');
+      put(h, 4.2, hz - 5.6 * dir, { vx: -3, vz: 4 * dir });
+      put(G.guard(h), 3.6, hz - 4.8 * dir);
+      const helper = put(G.team(1 - team)[4], -2, hz - 2 * dir);
+      const help = () => G.defense.help(helper, { h, on: false, hd: G.dh(h), hz });
+      assert.ok(help()?.sprint);
+      h.vx = 3;
+      assert.equal(help(), null, 'cut across the lane');
+      h.vx = -1.8; h.vz = 2.4 * dir;
+      assert.equal(help(), null, 'slow approach');
+      h.vx = -3; h.vz = 4 * dir;
+      G.ball.st = 'hold';
+      assert.equal(help(), null, 'picked up the dribble');
+      Object.assign(G.ball, { own: null, st: 'pass' });
+      assert.equal(help(), null, 'passed the ball');
+    }
+  });
   test('jumps at a shot near the release', () => { const [G, p, e] = guard(5); e.z = p.z + 1; G.shooting.shoot(p); G.rnd = () => 0; e.rx = -1; p.act.t = p.act.rel - .15; G.dt = DT; G.defense.think(e, p); assert.equal(e.act && e.act.name, 'block'); });
   test('boxes out when the shot goes up', () => { const [G] = guard(7), m = put(G.p[2], 2, HOOP - 2), e = put(G.p[7], 3, HOOP - 6); Object.assign(G.ball, { own: null, st: 'free', shot: { team: 0, by: G.p[0] } }); G.dt = DT; let t; const go = G.ai.go; G.ai.go = (p, x, z, o) => { t = { x, z }; return go.call(G, p, x, z, o); }; G.defense.think(e, null); assert.ok(Math.abs(dist(t, m) - .66) < .01); assert.ok(G.dh(t, 0) < G.dh(m)); });
   const missed = set => { const G = empty(), s = { team: 0, by: G.p[0], pts: 3 }; Object.assign(G.ball, { x: 1.2, y: 3.4, z: HOOP - 2, vx: 0, vy: -1, vz: 0, t: 1, own: null, st: 'free', shot: s }); G.poss = 0; G.dt = DT; G.rnd = () => .99; set(G); return G; };

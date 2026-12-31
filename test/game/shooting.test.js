@@ -176,6 +176,21 @@ describe('dunks', () => {
     };
     assert.ok(blocked(35, .7)); assert.ok(!blocked(99, .7)); assert.ok(blocked(99, .1));
   });
+  test('a contest matters even to an elite dunker', () => {
+    const G = shooter(3), p = G.p[0], a = { dunk: true, D: DUNKS.two };
+    const chance = (dunk, c) => G.shooting.chance(rate(p, { dunk }), a, c, false);
+    const open = chance(99, 0), crowded = chance(99, 1);
+    assert.ok(open > .95 && crowded < chance(99, .5) && chance(99, .5) < open);
+    assert.ok(crowded > chance(45, 1));
+  });
+  test('standing dunks, lobs and putbacks keep their usual odds', () => {
+    const G = shooter(2), p = rate(G.p[0], { dunk: 99 });
+    for (const D of [DUNKS.stand, DUNKS.alley, DUNKS.putback]) {
+      const a = { dunk: true, D, body: { k: .5, v: 3 } };
+      assert.equal(G.shooting.chance(p, a, 1, false), G.shooting.chance(p, a, 0, false));
+      assert.equal(G.shooting.through(p, a), 1);
+    }
+  });
   test('Dunking turns a rim miss into a make on the same roll', () => {
     const attempt = dunk => {
       const G = shooter(3, { dunk: 'two' }), p = rate(G.p[0], { dunk });
