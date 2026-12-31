@@ -12,9 +12,16 @@ export const VIEWS = {
   broadcast: [english('Broadcast')], // its own mount and lens in broadcast.js
   high: [english('High##camera'), { yaw: 0, el: 1.02, d: 15.5, fov: 52, lead: 3.4, ty: .4, fx: .85, fz: 1 }, { yaw: 0, el: 1.0, d: 14.2, fov: 48, lead: 3.0, ty: .4, fx: .7, fz: 1 }]
 };
+const DEFAULT_VIEW = 'broadcast';
 export class Angles {
   // Free throws keep their own choice, so looking around there doesn't disturb the angle you play with. 'line' is the view from behind the shooter.
-  constructor(app) { this.app = app; this.play = { n: 'behind', yaw: 0, el: 0, zoom: 1, ...(store('view') || {}) }; this.ft = { n: 'line', yaw: 0, el: 0, zoom: 1, ...(store('ftview') || {}) }; if (!VIEWS[this.play.n]) this.play.n = 'behind'; if (this.ft.n !== 'line' && !VIEWS[this.ft.n]) this.ft.n = 'line'; }
+  constructor(app) {
+    this.app = app;
+    this.play = { n: DEFAULT_VIEW, yaw: 0, el: 0, zoom: 1, ...(store('view') || {}) };
+    this.ft = { n: 'line', yaw: 0, el: 0, zoom: 1, ...(store('ftview') || {}) };
+    if (!Object.hasOwn(VIEWS, this.play.n)) this.play.n = DEFAULT_VIEW;
+    if (this.ft.n !== 'line' && !Object.hasOwn(VIEWS, this.ft.n)) this.ft.n = 'line';
+  }
   get atLine() { const { G, demo } = this.app; return !demo && !G.o.solo && (G.phase === 'ft' || G.phase === 'dead' && !!(G.next && G.next.ft)); }
   get now() { return this.atLine ? this.ft : this.play; }
   save() { if (this.now === this.ft) store('ftview', this.ft); else store('view', this.play); }
