@@ -169,6 +169,10 @@ For shots off a moving dribble and running finishes, `Posing.clip` marks the gat
 
 During a running finish, the takeoff foot may still be behind him when the gather begins. Between 0.30 and 0.47 seconds of the layup clip, `Rig.plant` uses the previous toe position and sole height to ease the swing forward, with up to 10 cm of clearance. It leaves a planted shoe alone. Both layups and running dunks use this step.
 
+Watch the feet on a fadeaway, a running dunk and a drop from the rim. The first shoe takes the weight as the hips sink. The other reaches back on the fade, forward on the run and only a little way off the floor after a hang. On a block the shoulders finish the reach before the weight shifts.
+
+`Rig.touchdown` samples court velocity from 210 to 90 ms before contact, while the player is still travelling. It keeps that direction through the step, even if he turns or brakes. The second shoe takes 62 to 167 ms to come down, depending on speed. Its toe then passes to the same plant as a walking foot. Check the timing, hip drop and planted toe across builds and shooting hands in `test/landings.test.js`.
+
 In `Dribble.handle`, the receiving hand starts reaching 140 ms before release. Giving it a target earlier, even at zero weight, redirects the arm while it is still leaving the old pose. The releasing hand follows the ball down and keeps that reach through the bounce. When the same hand makes the catch, its wrist and palm turn toward the next grip during the flight. In the push and pull, the palm meets the top of the ball before rolling over its side. See the `legs` and `push` takes in `test/body.test.js` and the grip checks in `test/handles.test.js`.
 
 At the start of a jumper, if the shooting hand already has the ball, `Rig.handover` rolls the palm from the previous grip into the shooting grip over 90 ms. It places the wrist relative to the ball at each step so the hand follows the surface as the ball comes in.
