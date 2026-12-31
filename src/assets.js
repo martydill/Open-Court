@@ -5,9 +5,23 @@ import { clamp } from './math.js';
 import { fanData } from './venue/fans.js';
 const TOTAL = Math.min(screen.width, screen.height) < 600 ? 7.4e6 : 9.6e6; let got = 0; // phones do without the close-up faces
 function progress(n) { got += n; const b = $('bar'); if (b) b.style.transform = `scaleX(${clamp(got / TOTAL, 0, 1)})`; }
-// the built page carries its assets as data: URLs, in elements named by path
-const source = u => document.getElementById(u)?.textContent ?? u;
-async function bytes(u) { const r = await fetch(source(u)); if (!r.ok) throw new Error(u + ' ' + r.status); const b = await r.arrayBuffer(); progress(b.byteLength); return b; }
+// The website bundles the code and serves gzipped JSON files. The single page embeds data: URLs.
+async function download(u) {
+  const url = import.meta.gzipJSON && u.endsWith('.json') ? u + '.gz' : document.getElementById(u)?.textContent ?? u;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(u + ' ' + r.status);
+  // Count the unpacked bytes for the loading bar, just as when serving the source files.
+  const packed = url.endsWith('.json.gz') || url.startsWith('data:application/gzip;');
+  const data = packed ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : r;
+  const b = await data.arrayBuffer(); progress(b.byteLength); return b;
+}
+// Coaches and courtside staff reuse a small set of files. Share their downloads while each figure owns its textures.
+const staff = new Map();
+function bytes(u) {
+  if (!u.startsWith('assets/coaches/')) return download(u);
+  if (!staff.has(u)) staff.set(u, download(u).catch(e => { staff.delete(u); throw e; }));
+  return staff.get(u);
+}
 export const json = async u => JSON.parse(new TextDecoder().decode(await bytes(u)));
 export async function tex(u, srgb) {
   const b = new Blob([await bytes(u)], { type: u.endsWith('webp') ? 'image/webp' : 'image/jpeg' }), im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); }), t = new THREE.Texture(im);
