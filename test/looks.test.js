@@ -201,6 +201,49 @@ describe('weight transfer and recovery', () => {
     }
   }
   const reach = p => (fore(p, at(p, 'L Hand')) + fore(p, at(p, 'R Hand'))) / 2;
+  test('a cutter shows both hands before relaxing after the stop', () => {
+    for (const id of ['cut-v', 'cut-backdoor', 'cut-curl', 'relocate']) change(id, p => ({
+      hands: Math.min(...['L', 'R'].map(q => fore(p, at(p, q + ' Hand'))))
+    }), frames => {
+      const ready = frames.find(f => f.time > 1.20 && f.hands > .32);
+      assert.ok(ready && ready.height < frames.at(-1).height - .06, id);
+      assert.ok(frames.at(-1).hands < ready.hands - .12, id);
+    });
+  });
+  test('a drop step carries the head past the pivot before straightening', () => {
+    change('drop-in', p => ({ across: Math.abs(side(p, at(p, 'Head'))), spin: p.sp?.t }), frames => {
+      const pivot = frames.find(f => f.spin > .12 && f.across > .14);
+      assert.ok(pivot && pivot.height < frames.at(-1).height - .04);
+    });
+  });
+  test('a leaner separates the feet in flight and bends again at touchdown', () => {
+    change('leaner', p => ({
+      shot: p.act?.t, landed: p.act && p.act.t - p.act.land,
+      split: Math.abs(fore(p, at(p, 'L Foot')) - fore(p, at(p, 'R Foot')))
+    }), frames => {
+      assert.ok(frames.some(f => f.shot > .62 && f.shot < .8 && f.split > .20));
+      assert.ok(frames.some(f => f.landed > .06 && f.landed < .2 && f.height < frames.at(-1).height - .05));
+    });
+  });
+  test('after a dive one knee comes through and one hand leaves first', () => {
+    change('dive-stretch', p => ({
+      dive: p.act?.t, split: Math.abs(fore(p, at(p, 'L Foot')) - fore(p, at(p, 'R Foot'))),
+      hands: Math.abs(at(p, 'L Hand')[1] - at(p, 'R Hand')[1])
+    }), frames => {
+      const knee = frames.find(f => f.dive > 1.1 && f.dive < 1.25 && f.split > .25);
+      const push = frames.find(f => f.dive > 1.3 && f.dive < 1.48 && f.hands > .10);
+      assert.ok(knee && push && push.height > knee.height);
+    });
+  });
+  test('a shooter briefly drops his head on a miss, a protest leans back', () => {
+    for (const id of ['react-miss', 'react-deny']) change(id, p => ({
+      head: fore(p, at(p, 'Head'))
+    }), frames => {
+      const direction = id === 'react-miss' ? 1 : -1;
+      assert.ok(frames.some(f => f.time < .8 && (f.head - frames[0].head) * direction > .06));
+      assert.ok(Math.abs(frames.at(-1).head - frames[0].head) < .03);
+    });
+  });
   test('he brakes under his raised hand before extending to contest', () => {
     change('closeout', p => ({
       up: p.up?.t, above: Math.max(at(p, 'L Hand')[1], at(p, 'R Hand')[1]) - at(p, 'Head')[1]

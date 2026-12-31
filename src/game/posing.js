@@ -32,7 +32,7 @@ export class Posing {
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
   frame(p) {
     const G = this.G, b = G.ball, a = p.act, c = Math.cos(p.yaw), s = Math.sin(p.yaw), own = b.own === p; return {
-      p, a, own, ball: b, c, s, ag: p.A.g, idle: p.A.g && !p.act ? STANDS[p.A.g.n] || own && TRICKS[p.A.g.n] || null : null, tf: G.fatigue.tired(p), sp: hyp(p.vx, p.vz), near: hyp(p.x - b.x, p.z - b.z), vl: c * p.vx - s * p.vz, vf: s * p.vx + c * p.vz, def: (G.phase === 'live' || G.phase === 'inb') && G.poss !== p.team, screen: !a && !own && G.picks.stands(p),
+      p, a, own, ball: b, c, s, offer: null, sinceMiss: G.t - p.A.missAt, ag: p.A.g, idle: p.A.g && !p.act ? STANDS[p.A.g.n] || own && TRICKS[p.A.g.n] || null : null, tf: G.fatigue.tired(p), sp: hyp(p.vx, p.vz), near: hyp(p.x - b.x, p.z - b.z), vl: c * p.vx - s * p.vz, vf: s * p.vx + c * p.vz, def: (G.phase === 'live' || G.phase === 'inb') && G.poss !== p.team, screen: !a && !own && G.picks.stands(p),
       W: (l, y, f) => [p.x + c * l + s * f, y, p.z - s * l + c * f], dv: (l, y, f) => [c * l + s * f, y, -s * l + c * f], // a place and a direction: l to his left, f in front of him
       act: null, lift: 0, lent: null, work: null, cel: null, poise: null, rim: null, take: null, arm: null, upright: 0, stop: 0, halt: null, cut: null, push: 0, tip: 0, way: null, back: 0, H: [null, null], F: [0, 0], GR: [0, 0] };
   }
@@ -134,6 +134,7 @@ export class Posing {
   gaze(f) {
     if (f.cel) return this.G.antics.eyes(f); const { p, a, own, ball: b, ag, sp, def, s, c, idle } = f;
     const G = this.G, h = b.own, D = G.throws.of(p); if (D && D.away) return [p.x + s * 6 - c * a.side * 3, 1.7, p.z + c * 6 + s * a.side * 3]; if (D && own) return [a.to.x, 1.5 * a.to.s, a.to.z]; if (idle && own) return this.G.acting.watching(p) ? [b.x, b.y, b.z] : [p.x + s * 5, 1.72 * p.s, p.z + c * 5]; if (idle && ag.set) return [p.x + s * 5, 1.72 * p.s, p.z + c * 5]; if (p.rig.L.clips[p.emo]) return [p.x + s * 4, 1.8, p.z + c * 4]; if (ag && ag.n === 'point' && ag.at && ag.t < ag.len * .7) return [ag.at.x, 1.4, ag.at.z]; if (own && p.A.ctx === 'openHold' && ag && (ag.n === 'twirl' || ag.n === 'toss')) return [b.x, b.y, b.z];
+    if (ag?.react && ag.at && ag.t < ag.len * .8) return [ag.at.x, 1.65 * ag.at.s, ag.at.z];
     // Follow the rebound down, then look out over the ball for a pass.
     if (f.arm?.hands === 'chin') {
       const { q, s: show } = f.arm, out = sm(.04, .25, q.t);

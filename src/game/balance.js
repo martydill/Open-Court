@@ -8,7 +8,18 @@ import { drawn } from './dribble.js';
 export function balance(f, pose) {
   const { p, a, take, arm, cel, sp, own, ball, vl, vf } = f;
   if (f.impact && !f.lie) pose.nod = f.impact;
-  if (a?.dunk || a?.name === 'layup' || f.lie || p.emo) return;
+  if (a?.dunk || f.lie || p.emo) return;
+  if (a?.name === 'layup') {
+    if (a.kind === 'under') {
+      // Sell the first shoulder, then duck under the defender's arm.
+      const fake = sm(0, .18, a.t) * (1 - sm(.20, .43, a.t));
+      const duck = sm(.23, .47, a.t) * (1 - sm(.48, .71, a.t));
+      const g = a.hand ? -1 : 1;
+      pose.actLean += .15 * duck - .065 * fake;
+      pose.nod = [.19 * duck - .09 * fake, -.13 * g * duck, .25 * g * fake];
+    }
+    return;
+  }
   if (cel) {
     // Gather on the back foot, then put the weight behind the gesture.
     const { t, len, lead } = cel.q, g = lead ? -1 : 1;
@@ -16,6 +27,15 @@ export function balance(f, pose) {
     const show = sm(.14, .42, t) * (1 - sm(len - .32, len, t));
     const still = 1 - sm(.4, 1.8, sp);
     pose.sink += .036 * load * still;
+    // Settle after the shout. Leave gestures with a hand against the
+    // face and the timed lift of both arms to their own body keys.
+    if (cel.D.shout) {
+      const start = cel.D.shout[0];
+      const settle = sm(start, start + .23, t) * (1 - sm(start + .23, start + .48, t));
+      pose.sink += .043 * settle * still;
+      pose.seat += .042 * settle * still;
+      pose.twist += g * (.12 * load - .10 * show) * still;
+    }
     pose.shift += g * (.048 * show - .033 * load) * still;
     pose.nod = [pose.nod[0] + .10 * load - .045 * show, pose.nod[1], pose.nod[2]];
     return;
@@ -33,6 +53,7 @@ export function balance(f, pose) {
     pose.sink += .07 * f.exit.k;
     pose.seat += .055 * f.exit.k;
   }
+  if (a?.name === 'shot' && !a.ft && !a.fake) jumper(a, pose);
   if (a) return;
   if (arm) {
     const { hands, k, body } = arm;
@@ -45,15 +66,7 @@ export function balance(f, pose) {
     }
     return;
   }
-  if (own && (p.post || p.sp?.half != null)) {
-    // Keep the low dribble in time with each shove, then unweight the pivot.
-    const load = p.post ? 1 : 1 - sm(.08, .8, p.sp.t / p.sp.d);
-    const push = p.post ? Math.sin(Math.PI * p.post.shove) : 0;
-    pose.seat += .045 * load + .037 * push;
-    pose.shift += .039 * p.sd * load;
-    pose.sink += .025 * (load - push);
-    return;
-  }
+  if (own && (p.post || p.sp)) return pivot(p, pose);
   if (f.hold || f.screen) {
     const pressure = f.hold?.q?.k ?? f.hold?.reel ?? 1;
     pose.seat += f.screen ? .045 : .035 * pressure;
@@ -62,6 +75,24 @@ export function balance(f, pose) {
     return;
   }
   if (!f.work && !f.ag) plant(f, pose);
+  if (f.offer) {
+    const { k, side, set } = f.offer;
+    pose.twist += .32 * side * k;
+    pose.shift += .065 * side * k;
+    pose.sink += .045 * set;
+    pose.nod = [-.10 * k, -.06 * side * k, .21 * side * k];
+    return;
+  }
+  if (!own && !f.work && f.ag?.react) return respond(f, pose);
+  if (!own && !f.work && !f.ag && f.sinceMiss < .68 && sp < 3) {
+    // The opponent secured the rebound. Drop the shoulders for a beat,
+    // yielding immediately to a sprint, contest or other play on the ball.
+    const t = f.sinceMiss, k = sm(0, .19, t) * (1 - sm(.22, .65, t)) * (1 - sm(1, 3, sp));
+    pose.nod = [.39 * k, 0, 0];
+    pose.round += .52 * k;
+    pose.bow += .14 * k;
+    pose.sink += .052 * k;
+  }
   if (own && ball.st === 'drib') {
     handle(f, pose);
     const q = drawn(p), guard = p.A.gk, beat = Math.cos(TAU * (p.drp - .25));
@@ -112,6 +143,69 @@ export function balance(f, pose) {
   pose.shift += .021 * breath * still;
   pose.shrug = (pose.shrug || 0) + .05 * (1 + breath) * still;
   pose.twist += (.053 * stride - .072 * clamp(vl / 3, -1, 1)) * (1 - still);
+}
+
+function pivot({ post, sp, sd }, pose) {
+  if (post) {
+    const push = Math.sin(Math.PI * post.shove);
+    const fake = sm(.05, .26, post.t) * (1 - sm(.27, .55, post.t));
+    pose.seat += .045 + .037 * push;
+    pose.shift += sd * (.039 - .087 * fake);
+    pose.sink += .025 * (1 - push) + .04 * fake;
+    pose.twist -= sd * (.23 * fake + .11 * push);
+    pose.nod = [-.08 * fake, .09 * sd * fake, -.36 * sd * fake];
+    return;
+  }
+  // Look through the turn first. Stay over the pivot foot until the
+  // other foot has cleared, then transfer the weight into the new lane.
+  const u = sp.t / sp.d, drop = sp.half != null;
+  const load = 1 - sm(.08, .77, u), turn = sm(0, .27, u) * (1 - sm(.36, .84, u));
+  pose.seat += (drop ? .064 : .035) * load;
+  pose.shift += .039 * sp.a * load + .074 * sp.g * turn;
+  pose.sink += .04 * load;
+  pose.twist += .22 * sp.g * turn;
+  pose.nod = [-.09 * turn, -.10 * sp.g * turn, .45 * sp.g * turn];
+}
+
+function jumper(a, pose) {
+  const g = a.hand ? -1 : 1;
+  if (a.post) {
+    const turn = sm(0, .12, a.t) * (1 - sm(.14, .36, a.t));
+    // Keep the hips behind the eyes as the shot clip turns to the rim.
+    pose.turn -= .18 * g * turn;
+    pose.nod = [-.10 * turn, 0, .35 * g * turn];
+  }
+  const { kind, t, land } = a;
+  if (t < land - .05 || !['fade', 'onefoot', 'leaner', 'drift', 'quick', 'over'].includes(kind)) return;
+  const absorb = sm(land - .05, land + .065, t) * (1 - sm(land + .07, a.end, t));
+  const side = kind === 'drift' ? g * a.sway : g;
+  // Lateral momentum carries a drifting shooter through the landing.
+  // Let the stride absorb it without forcing a squat on planted feet.
+  if (kind !== 'drift') pose.landing = (kind === 'quick' ? .052 : .095) * absorb;
+  pose.nod = [.12 * absorb, -.09 * side * absorb, 0];
+  pose.twist -= .14 * side * absorb;
+}
+
+function respond({ ag, sp }, pose) {
+  const { n, t, len, side } = ag, g = side ? -1 : 1;
+  const show = sm(0, .27, t) * (1 - sm(len - .4, len, t));
+  const still = 1 - sm(.4, 2.6, sp);
+  const beat = Math.sin(t * 13) * show;
+  if (n === 'deny' || n === 'angry') {
+    const shake = Math.sin(t * 16) * show * (1 - sm(.65, 1.15, t));
+    pose.nod = [(n === 'angry' ? .19 : -.18) * show, -.09 * g * show, .29 * shake];
+    pose.shift += .084 * g * show * still;
+    pose.seat += .076 * show * still;
+    pose.shrug += .34 * show;
+  } else if (n === 'clap' || n === 'clap2') {
+    pose.bow += .14 * show;
+    pose.nod = [.09 * beat, 0, 0];
+    pose.sink += (.046 * show + .024 * beat) * still;
+    pose.shift += .058 * g * show * still;
+  } else if (n === 'pump' || n === 'arms') {
+    pose.sink += .086 * sm(0, .15, t) * (1 - sm(.18, .42, t)) * still;
+    pose.nod = [-.17 * show, 0, 0];
+  }
 }
 
 // Over the outside shoe on the way into the turn, then past it. Use the

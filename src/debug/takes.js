@@ -3,6 +3,7 @@
 // Plain maths, no page and no three.js.
 import { TEAMS } from '../game/league.js';
 import { sm } from '../math.js';
+import { tr } from '../i18n.js';
 import { Game } from '../game/game.js';
 import { CT, GRAVITY } from '../game/court.js';
 import { clearBall } from '../animation/trunk.js';
@@ -33,9 +34,24 @@ const all = (table, names) => Object.keys(table).map(k => [k, names[k] || title(
 const gait = (id, name, speed, way = [0, 1], more = {}) => take('Moving', id, name, { loop: [1, more.most || 3.2], lead: 1 }, S => { S.sty(more.sty || {}); S.context(more.context || 'wait'); S.run(way, typeof speed === 'function' ? speed(S.p) : speed, [way[0] * -4.5, more.from ?? -3.5], more.face); });
 // running at so many metres a second, and then another way
 const turning = (id, name, speed, to, { way = [0, 1], from = [0, -3], face = null } = {}) => take('Moving', id, name, { lead: 1 }, S => { const g = S.left ? -1 : 1; S.context('wait'); S.run([way[0] * g, way[1]], speed, [from[0] * g, from[1]], face); if (!speed) S.halt(); S.after(.5, () => { S.want.x = to[0] * g; S.want.z = to[1]; S.speed = Math.max(speed, 4.4); }); S.after(1.5, () => S.over()); });
+// A stationary passer on the wing. Let the normal movement code find the
+// plant, turn and stop from the runner's successive changes of direction.
+const route = (id, name, start, changes) => take('Moving', id, name, { lead: .45 }, S => {
+  const g = S.left ? -1 : 1;
+  S.context('offReady');
+  S.run([g * start[0], start[1]], 4.6, [-2 * g, -3]);
+  S.away(5 * g, 1.45, 6);
+  for (const [t, x, z] of changes) S.after(t, () => Object.assign(S.want, { x: g * x, z }));
+  S.after(1.05, () => S.halt());
+  S.after(1.88, () => S.over());
+});
 const MOVING = [
   gait('stroll', 'Stroll', 1.1, [0, 1], { context: 'dead' }), gait('walk', 'Walk', 1.4), gait('walk2', 'Walk, second style', 1.4, [0, 1], { sty: { walk2: 1 } }),
   gait('jog', 'Jog', 3.1), gait('jog2', 'Jog, second style', 3.1, [0, 1], { sty: { jog2: 1 } }), gait('sprint', 'Sprint', p => p.a.spd, [0, 1], { from: -11, most: 1.9 }),
+  route('cut-backdoor', () => tr('Backdoor cut'), [.8, -.6], [[.33, -.28, .96]]),
+  route('cut-v', () => tr('V-cut to the wing'), [0, 1], [[.38, .8, -.6]]),
+  route('cut-curl', () => tr('Curl around a screen'), [1, 0], [[.22, .6, .8], [.45, 0, 1], [.67, -.8, .6]]),
+  route('relocate', () => tr('Relocate for the return pass'), [0, 1], [[.22, 1, 0], [.82, .8, .6]]),
   gait('back', 'Backpedal', 2.8, [0, -1], { from: 6, face: [0, FAR] }), gait('left', 'Shuffle to his left', 2.8, [1, 0], { face: [0, FAR] }), gait('right', 'Shuffle to his right', 2.8, [-1, 0], { face: [0, FAR] }),
   take('Moving', 'turn', 'Turn round on the spot', {}, S => { S.context('wait'); S.after(.2, () => { S.want.face = [S.p.x, S.p.z - 5]; }); S.after(1.6, () => S.over()); }),
   take('Moving', 'stop', 'Sprint and stop', { lead: 1 }, S => { S.context('wait'); S.run([0, 1], S.p.a.spd, [0, -9]); S.after(.5, () => S.halt()); S.after(1.7, () => S.over()); }),
@@ -65,8 +81,8 @@ const crossDrive = (id, name, pause) => take('Dribbling', id, name, { ball: true
 });
 const DRIBBLING = [
   dribble('drib', 'Dribble', 0), dribble('drib-guarded', 'Dribble, guarded', 0, { guarded: true }), dribble('drib-walk', 'Dribble at a walk', 1.5), dribble('drib-jog', 'Dribble at a jog', 3.4), dribble('drib-sprint', 'Dribble at a sprint', p => p.a.spd * .9, { from: -11, most: 2 }),
-  crossDrive('cross-drive', 'Crossover into a drive', false),
-  crossDrive('hesitate-cross', 'Hesitation into a crossover and drive', true),
+  crossDrive('cross-drive', () => tr('Crossover into a drive'), false),
+  crossDrive('hesitate-cross', () => tr('Hesitation into a crossover and drive'), true),
   beat('cross', 'Crossover', 0, S => change(S, 'cross'), { guarded: true }), beat('cross-run', 'Crossover on the run', 3.4, S => change(S, 'cross')), beat('behind', 'Behind the back', 3, S => change(S, 'behind')),
   beat('switch', 'Change of hands', 0, S => { const { p } = S; p.cr = { t: 0, d: MOVES.switch.d, a: p.sd, b: -p.sd, k: 'switch' }; }), beat('spin', 'Spin move', 3.6, S => S.G.moves.spin(S.p)),
   beat('legs', 'Between the legs', 0, S => change(S, 'legs'), { guarded: true }), beat('inout', 'In and out', 3.4, S => change(S, 'inout')), beat('double', 'Double crossover', 0, S => change(S, 'double'), { guarded: true }), beat('double-run', 'Double crossover on the run', 3, S => change(S, 'double')),
@@ -83,7 +99,7 @@ const SHOTS = [
   shot('drift', 'Drifting to the side', 5.6, S => { S.drib(); S.run([1, 0], 2.8, [-1.6, CT.HZ - 5.6], [0, CT.HZ]); S.after(.5, () => { shoots(S, 'drift'); S.halt(); }); S.lands(.8); }, { lead: .8 }), shot('leaner', 'Leaning in on his man', 4.4, S => { contested(S); S.after(.4, () => shoots(S, 'leaner')); S.lands(.8); }),
   shot('onefoot', 'Fadeaway off one foot', 4.8, S => { S.after(.4, () => shoots(S, 'onefoot')); S.lands(.8); }), shot('over', 'Over a hand in his face', 5.6, S => { contested(S); S.after(.4, () => shoots(S, 'over')); S.lands(.8); }), shot('quick', 'Quick shot, hardly off the floor', 7.6, S => { S.after(.4, () => shoots(S, 'quick')); S.lands(1); }),
   shot('hook', 'Hook shot', 3, S => { S.drib(); S.G.post.start(S.p); S.want.z = .4; contested(S); S.after(.9, () => shoots(S, 'hook')); S.lands(.8); }, { lead: .8 }),
-  shot('hesitate-pullup', 'Hesitation into a pull-up', 6, S => {
+  shot('hesitate-pullup', () => tr('Hesitation into a pull-up'), 6, S => {
     S.drib(); S.run([0, 1], 3.6, [0, CT.HZ - 11]);
     S.after(.35, () => S.G.moves.hesitate(S.p, 'hesitate'));
     S.after(.35 + MOVES.hesitate.d + .08, () => { shoots(S, 'pullup'); S.halt(); });
@@ -122,6 +138,11 @@ const DUNKING = [...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), 
   ...Object.keys(ON_RIM).map(k => { const t = dunk('rim-' + k, ON_RIM[k].name, ON_RIM[k].two ? 'two' : 'one', 'still'); return { ...t, play: S => { S.G.antics.rim = k; t.play(S); } }; })];
 // --------------------------------------------------------------- with his back to the basket
 const POSTING = [
+  { ...shot('post-fade', () => tr('Turnaround fadeaway'), 4.6, S => {
+    S.drib(); S.G.post.start(S.p); S.want.z = .35;
+    S.after(.55, () => { shoots(S, 'fade'); S.halt(); });
+    S.lands(.8);
+  }, { lead: 1 }), group: 'Post' },
   take('Post', 'post', 'Backing him down', { ball: true, loop: [1.2, 3], lead: 1 }, S => { const { G, p } = S; S.at(0, CT.HZ - 6.2); S.drib(); S.foe(0, 1); G.post.start(p); S.want.z = 1; }),
   ...[['drop-in', 'Drop step across', 1], ['drop-out', 'Drop step the other way', -1]].map(([id, name, g]) => take('Post', id, name, { ball: true, lead: 1 }, S => { const { G, p } = S; S.at(0, CT.HZ - 4.6); S.drib(); G.post.start(p); S.want.z = .35; S.after(.5, () => G.post.drop(p, S.left ? -g : g)); S.after(1.9, () => S.over()); }))
 ];
@@ -159,7 +180,7 @@ const taking = k => take('Passes and catches', 'catch-' + k, CATCHES[k].name, { 
 });
 const PASSING = [
   ...Object.keys(PASSES).map(throwing), ...Object.keys(CATCHES).map(taking),
-  take('Passes and catches', 'catch-shoot', 'Catch and shoot', { ball: true, lead: 1 }, S => {
+  take('Passes and catches', 'catch-shoot', () => tr('Catch and shoot'), { ball: true, lead: 1 }, S => {
     S.at(0, CT.HZ - 7.6); S.scores();
     receive(S, 'ready', () => S.after(.10, () => shoots(S, 'jumper')));
     S.lands(.6);
@@ -188,7 +209,7 @@ const COMES = { two: [0, .12], back: [0, -.14], side: [.30, .12], one: [.14, .14
 const boarding = k => take('Defense and rebounds', 'rebound-' + k, `Rebound: ${BOARDS[k].name.toLowerCase()}`, { ball: true }, S => { const [l, f] = COMES[k] || COMES.two; showing(S, k); S.at(0, CT.HZ - 1.6); S.context('loose'); S.drop(S.left ? l : -l, f, .82); S.after(.4, () => S.G.defense.jump(S.p)); S.lands(1); });
 const waiting = k => take('Defense and rebounds', 'wait-' + k, WAITING[k].name, { loop: [1, 2], lead: 1 }, S => { const { G } = S; S.at(0, CT.HZ - 2.6); S.context('loose'); if (k === 'box') { const e = S.foe(0, -.62); e.yaw = 0; G.o.solo = false; } S.want.face = [0, CT.HZ]; S.loose({ x: 0, y: 4, z: CT.HZ - .3, t: 1, shot: { by: G.p[1], pts: 2, team: 0 } }); });
 const DEFENDING = [
-  take('Defense and rebounds', 'closeout', 'Close out and contest', { lead: .45 }, S => {
+  take('Defense and rebounds', 'closeout', () => tr('Close out and contest'), { lead: .45 }, S => {
     showing(S, 'late'); S.context('onBall'); S.pose('stance');
     S.run([0, 1], 5.8, [0, -8]);
     const e = S.holder(S.left ? .24 : -.24, 1.9);
@@ -202,7 +223,7 @@ const DEFENDING = [
   guards('guard', 'Guarding the ball', [0, 0], 0), guards('guard-left', 'Slide to his left', [1, 0], 2.6), guards('guard-right', 'Slide to his right', [-1, 0], 2.6), guards('guard-back', 'Give ground', [0, -1], 2.4),
   ...Object.keys(CONTESTS).map(jumping), swatting(), ...Object.keys(HANDS_UP).map(raising), ...Object.keys(REACHES).map(grabbing), lane(),
   ...Object.keys(BOARDS).map(boarding), ...Object.keys(WAITING).map(waiting),
-  take('Defense and rebounds', 'outlet', 'Rebound and outlet pass', { ball: true }, S => {
+  take('Defense and rebounds', 'outlet', () => tr('Rebound and outlet pass'), { ball: true }, S => {
     const { G, p } = S;
     showing(S, 'two'); S.at(0, CT.HZ - 1.6); S.context('loose'); S.drop(0, .12, .82);
     S.after(.4, () => G.defense.jump(p));
@@ -317,13 +338,26 @@ const PLAYING = all(TRICKS, { juggle: 'Hand to hand', finger: 'Spin the ball on 
 // --------------------------------------------------------------- after a big play
 // on the spot, with the man he did it to in front of him, or on the way back up the floor
 const cheer = (id, name, k, speed) => take('Celebrations and taunts', id, name, { lead: 1 }, S => { const { G, p } = S, { len } = CELEBRATIONS[k]; S.free(); S.context('offIdle'); S.pose('idle'); if (speed) S.run([0, 1], speed, [0, -2 * speed]); S.after(.3, () => G.antics.strike(p, k, S.left ? 0 : 1, speed ? null : S.foe(S.left ? .8 : -.8, 3.4))); S.after(.3 + len + .5, () => S.over()); });
-const CHEERING = [...Object.keys(CELEBRATIONS).map(k => cheer('cheer-' + k, CELEBRATIONS[k].name, k, 0)), cheer('cheer-walk', 'Wag a finger at a walk', 'wag', 1.4), cheer('cheer-jog', 'Shimmy at a jog', 'shimmy', 3.2), cheer('cheer-run', 'Three fingers up at a run', 'three', 6), cheer('cheer-flex-run', 'Flex both arms at a run', 'flex', 5), cheer('cheer-arm-run', 'Flex one arm at a run', 'arm', 5)];
+const reaction = (id, name, gesture) => take('Celebrations and taunts', id, name, { lead: 1 }, S => {
+  S.free(); S.context('offIdle'); S.pose('idle');
+  S.after(.25, () => {
+    if (!gesture) S.p.A.missAt = S.G.t;
+    else S.G.acting.react(S.p, gesture, 0, 1.55, gesture === 'clap' ? S.mate(S.left ? -3 : 3, 2) : null);
+  });
+  S.after(2.25, () => S.over());
+});
+const CHEERING = [
+  reaction('react-miss', () => tr('Miss and get back')), reaction('react-deny', () => tr('Dispute a call'), 'deny'),
+  reaction('react-angry', () => tr('Frustration'), 'angry'), reaction('react-clap', () => tr('Applaud a teammate'), 'clap'),
+  ...Object.keys(CELEBRATIONS).map(k => cheer('cheer-' + k, CELEBRATIONS[k].name, k, 0)), cheer('cheer-walk', 'Wag a finger at a walk', 'wag', 1.4), cheer('cheer-jog', 'Shimmy at a jog', 'shimmy', 3.2), cheer('cheer-run', 'Three fingers up at a run', 'three', 6), cheer('cheer-flex-run', 'Flex both arms at a run', 'flex', 5), cheer('cheer-arm-run', 'Flex one arm at a run', 'arm', 5)];
 // --------------------------------------------------------------- the captured clips, just as they are
 const CLIPS = { twoFoot: 'Two-foot gather', left: 'Shuffle left', right: 'Shuffle right', back: 'Backpedal', run: 'Run', walk2: 'Walk 2', jog2: 'Jog 2', idle: 'Stand', idle2: 'Stand, weight on one leg', stance: 'Defensive stance', ready: 'Ready with the ball', holdB: 'Hold the ball', dribA: 'Dribble A', dribB: 'Dribble B', dbA: 'Open dribble A', dbB: 'Open dribble B', dlA: 'Low dribble A', dlB: 'Low dribble B', dbM: 'Dribble on the move', behind: 'Behind the back', cheer1: 'Cheer 1', cheer2: 'Cheer 2', sad: 'Hang his head', fake: 'Fake 1', fake2: 'Fake 2', stretch: 'Stretch', shakearms: 'Shake out his arms', shakeleg: 'Shake out a leg', face: 'Wipe his face', scratch: 'Scratch', dust: 'Dust off his hands', look1: 'Look round 1', look2: 'Look round 2', clap: 'Clap 1', clap2: 'Clap 2', pump: 'Fist pump', arms: 'Raise his arms', wave: 'Wave', deny: 'Shake his head', angry: 'Angry' };
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
-export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...CONTACT, ...STANDING, ...PLAYING, ...CHEERING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]; }
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...CONTACT, ...STANDING, ...PLAYING, ...CHEERING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]
+    .map(item => typeof item.name === 'function' ? { ...item, name: item.name() } : item);
+}
 export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
 
 // One performance: the stage, the man on it and his script.

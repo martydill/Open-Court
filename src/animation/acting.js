@@ -22,11 +22,11 @@ const HOLD = { chest: [-.02, 1.27, .32], low: [0, 1.13, .29], tall: [0, 1.17, .2
 const upright = m => (m.idle || 0) + (m.idle2 || 0) + (m['idle2~'] || 0); // how much of him stands as in those clips
 export class Acting {
   constructor(G) { this.G = G; this.r = dice(4711 + G.p.length * 13); // its own dice, so what players look like never changes how the game goes
-    G.p.forEach(p => { p.A = { ctx: '', next: 1 + this.r() * 3, g: null, last: '', base: 'idle', baseT: 0, pose: 'low', bp: [0, 1.0, .32], side: '', gk: 0, twT: 0, q: null, stroll: 0, seed: this.r(), tw: 0, ox: 0, oz: 0, dv: 0, dvT: this.r(), hip: .95, air: 0, cup: 0, grip: '', nd: 9, who: null, log: null, play: 0, playT: 0, slap: 0, guard: undefined, since: undefined, hy: undefined, dl: undefined, d0: undefined, ds: undefined, dt: undefined, dn: undefined, sw: undefined, still: 0, stillT: 0, exit: null }; p.sty = { walk2: this.r() < .5 ? 1 : 0, jog2: this.r() < .5 ? 1 : 0 }; }); }
+    G.p.forEach(p => { p.A = { ctx: '', next: 1 + this.r() * 3, g: null, last: '', base: 'idle', baseT: 0, pose: 'low', bp: [0, 1.0, .32], side: '', gk: 0, twT: 0, q: null, stroll: 0, seed: this.r(), tw: 0, ox: 0, oz: 0, dv: 0, dvT: this.r(), hip: .95, air: 0, cup: 0, grip: '', nd: 9, who: null, log: null, play: 0, playT: 0, slap: 0, guard: undefined, since: undefined, hy: undefined, dl: undefined, d0: undefined, ds: undefined, dt: undefined, dn: undefined, sw: undefined, still: 0, stillT: 0, exit: null, missAt: -9 }; p.sty = { walk2: this.r() < .5 ? 1 : 0, jog2: this.r() < .5 ? 1 : 0 }; }); }
   pick(l, last) { const f = l.length > 2 ? .02 : .4; let t = 0; for (const [n, w] of l) t += n === last ? w * f : w; let x = this.r() * t; for (const [n, w] of l) { x -= n === last ? w * f : w; if (x <= 0) return n; } return l[0][0]; }
   rng(a) { return a[0] + (a[1] - a[0]) * this.r(); }
   // a reaction to something that just happened; plays over whatever the legs are doing
-  react(p, name, delay = .15, len = 1.8) { if (!p.off && !this.G.mine(p)) p.A.q = { name, delay, len }; }
+  react(p, name, delay = .15, len = 1.8, at = null) { if (!p.off && !this.G.mine(p)) p.A.q = { name, delay, len, at }; }
   // the final whistle: the winners celebrate
   celebrate(w) { for (const p of this.G.p) { p.act = null; p.vx = p.vz = 0; p.A.g = p.A.q = null; p.emo = this.pick5(p, p.team === w ? ['cheer1', 'cheer2', 'arms', 'pump', 'clap2'] : ['sad', 'angry', 'deny', 'sad', 'idle2']); p.emoT = this.G.rnd(); } }
   pick5(p, l) { return l[(p.role + Math.floor(this.r() * 5)) % 5]; }
@@ -55,7 +55,13 @@ export class Acting {
     const line = G.freeThrows.shooter(p); if (line && own) p.mode = { idle: 1 }; // upright: his feet are set in posing.js, the way he shoots
     // start and stop small movements
     if (A.g) { A.g.t += dt; const g = A.g; if (g.t > g.len || busy && !g.react || g.react && (own || p.act) || TRICKS[g.n] && !own) A.g = null; else if (!g.up && !g.react && sp > .55) this.stop(p, own); }
-    if (A.q && (A.q.delay -= dt) <= 0) { if (!own && !p.act && !p.emo) this.begin(p, A.q.name, A.q.len, true); A.q = null; }
+    if (A.q && (A.q.delay -= dt) <= 0) {
+      if (!own && !p.act && !p.emo) {
+        this.begin(p, A.q.name, A.q.len, true);
+        if (A.g && A.q.at) A.g.at = A.q.at;
+      }
+      A.q = null;
+    }
     const me = G.mine(p); if (me) { if (A.g) A.g = null; A.q = null; } // no unprompted gestures on the player you control
     if (!me && !A.g && !busy && sp < .45 && PLAY[c] && !(own && c === 'dead' && G.pt < 2.6) && (A.next -= dt) <= 0) { const P = this.habits(c, own); A.next = this.rng(P.gap); let l = P.g; if (c === 'guardHold' && G.dh(p) > 9) l = l.filter(x => !x[0].startsWith('fake')); if (c === 'openHold' && nd < 3.6) l = l.filter(x => x[0] !== 'toss' && x[0] !== 'twirl'); if (nd < 1.75 || !b.own || b.own.act || G.phase !== 'live') l = l.filter(x => x[0] !== 'call'); if (l.length) { const n = this.pick(l, A.last); A.last = n; this.begin(p, n); } }
     if (c === 'guardDrib' && !me && !p.cr && !busy && who) { const lx = Math.cos(p.yaw) * (who.x - p.x) - Math.sin(p.yaw) * (who.z - p.z); A.sw = (A.sw || 0) - dt; if (A.sw < 0 && lx * p.sd > .30) { A.sw = 1.3 + this.r(); this.swap(p); } } // keep the ball on the side away from the defender

@@ -12,6 +12,16 @@ The Left and Right keys, or , and ., go one frame back or forward. Double-click 
 
 `src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one or two players, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 
+### Cuts, turns and recoveries
+
+In **Moving**, compare **Backdoor cut**, **V-cut to the wing**, **Curl around a screen** and **Relocate for the return pass**. The viewer stages the routes with a fixed passer position. In play, `Hands.offer` uses the direction of the ball, the push off the floor and the stop. The runner opens one hand toward the ball and brings both hands up when braking. A catch, screen or contact takes priority.
+
+In **Post**, step through the drop steps and **Turnaround fadeaway**. The head leads the shoulders through the pivot. In **Shots**, compare the feet on a leaner with the shorter jump of a quick shot. `balance.js` times the bend on landing from the landing time in the shot clip. A sideways drift continues into a stride.
+
+In **Loose balls**, watch which hand braces a one-handed dive and which knee comes through on the way up. `palm` follows through on a tip. Once the player has the ball, `Sprawl` puts his hands on it and the recovery waits until he lets it go.
+
+**Celebrations and taunts** includes a miss, a disputed call, frustration and applause. Use the mirror control to check the turn toward a teammate on either side.
+
 ### Moving between dribbles and shots
 
 In **Dribbling**, compare **Crossover into a drive** with **Hesitation into a crossover and drive**. Watch the free arm come forward as the player stays low through the first stride. In **Shots**, compare **Hesitation into a pull-up** with **Stepback jump shot**. Scrub from the last bounce into the gather. The hips should stay low until the legs extend for the shot. Use Mirror to check the other hand.
