@@ -114,7 +114,7 @@ test('each short hair sits on its own patch of skin and clears the lips', () => 
       const x = at(uv, 2, 0) * 2 - 1, y = at(uv, 2, 1) * 2 - 928 / 1024;
       if (y > .55) {
         assert.ok(y > .561 && y < .62 && Math.abs(x) < .22);
-        assert.ok(length > .0016 && length < .004);
+        assert.ok(length > .0020 && length < .004);
         if (x < 0) left++;
         else right++;
       } else {
@@ -125,6 +125,6 @@ test('each short hair sits on its own patch of skin and clears the lips', () => 
     }
     if (!groom.hair.density) assert.equal(beard, 0);
     else assert.ok(beard > (likeness(player) ? 1500 : 0) && beard < 6000, player.name);
-    if (groom.hair.arch) assert.ok(left > 150 && right > 150, player.name);
+    if (groom.hair.arch) assert.ok(left > 240 && right > 240, player.name);
   }
 });
