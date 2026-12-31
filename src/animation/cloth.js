@@ -17,6 +17,12 @@ export class ClothRig {
     for (let i = gJ[0]; i < gJ[1]; i++) { const v = idx[i]; if (seen[v]) continue; seen[v] = 1; const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], th = (Math.atan2(z - .02, x) / TAU + 1) % 1; at.set([3, th, y > 1.17 ? clamp((1.53 - y) / .18, 0, 2) : 2, sm(1.14, 1.21, y)], v * 4); sets[2].push(v); }
     this.an = []; RING.forEach(([n, base], r) => { for (let l = 0; l < 2; l++) for (let a = 0; a < n; a++) { const y0 = LEVEL[r][l], th = a / n; let W = 0; const p = [0, 0, 0], bw = new Map(); for (const v of sets[r]) { let d = Math.abs(at[v * 4 + 1] - th); d = Math.min(d, 1 - d) * n; const w = Math.exp(-(d * d) * 3 - ((pos[v * 3 + 1] - y0) / .03) ** 2); if (w < 1e-3) continue; W += w; for (let k = 0; k < 3; k++) p[k] += pos[v * 3 + k] * w; for (let k = 0; k < 4; k++) { const q = sw[v * 4 + k] / 255 * w; if (q) bw.set(si[v * 4 + k], (bw.get(si[v * 4 + k]) || 0) + q); } }
       const L = [...bw].sort((a, b) => b[1] - a[1]).slice(0, 5), t = L.reduce((s, q) => s + q[1], 0); this.an[base + l * n + a] = { p: p.map(q => q / W), n: [Math.cos(th * TAU), 0, Math.sin(th * TAU)], b: L.map(q => q[0] * 16), w: L.map(q => q[1] / t), nb: [base + l * n + (a + 1) % n, base + l * n + (a + n - 1) % n, base + (1 - l) * n + a] }; } });
+    // Compare the two rings in the same sector. Their resting distances
+    // differ slightly round the body, especially across the small of the back.
+    for (let i = 32; i < 42; i++) {
+      const a = this.an[i].p, b = this.an[i + 10].p;
+      this.an[i].span = len3(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    }
   }
   state() { return { x: new Float32Array(NCL * 3), v: new Float32Array(NCL * 3), a: new Float32Array(NCL * 3), b: new Float32Array(NCL * 3), n: new Float32Array(NCL * 3), u: new Float32Array(NCL * 3), on: false }; }
   // bm: bone matrices of one player; writes the offsets behind them at float offset o
@@ -36,5 +42,22 @@ export class ClothRig {
       x[q] = ax + dx; x[q + 1] = ay + dy; x[q + 2] = az + dz; } }
     this.put(s, bm, o);
   }
-  put(s, bm, o) { for (let i = 0; i < NCL; i++) { const q = i * 3, e = o + i * 4; bm[e] = s.x[q] - s.a[q]; bm[e + 1] = s.x[q + 1] - s.a[q + 1]; bm[e + 2] = s.x[q + 2] - s.a[q + 2]; bm[e + 3] = 0; } }
+  put(s, bm, o) {
+    const { x, a } = s;
+    for (let i = 0; i < NCL; i++) {
+      const q = i * 3, e = o + i * 4;
+      bm[e] = x[q] - a[q];
+      bm[e + 1] = x[q + 1] - a[q + 1];
+      bm[e + 2] = x[q + 2] - a[q + 2];
+      bm[e + 3] = 0;
+    }
+    // A bend shortens the shirt on one side only. Store the compression
+    // beside the upper spring, so replays get the same travelling folds.
+    const scale = len3(bm[4], bm[5], bm[6]);
+    for (let i = 32; i < 42; i++) {
+      const q = 3 * i, j = q + 30;
+      const span = len3(x[q] - x[j], x[q + 1] - x[j + 1], x[q + 2] - x[j + 2]);
+      bm[o + 4 * i + 3] = sm(.005, .050, this.an[i].span * scale - span);
+    }
+  }
 }

@@ -83,12 +83,30 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
   const fine = [], mid = new Map(), half = (a, b) => {
     const k = Math.min(a, b) * 1e6 + Math.max(a, b); if (mid.has(k)) return mid.get(k); const A = pts[a], B = pts[b], av = (x, y) => x.map((q, i) => (q + y[i]) / 2), tip = q => q.p.map((x, i) => x + q.t[i]), ta = tip(A), tb = tip(B), t = av(ta, tb), lift = [0, 0, 0];
     for (const [T, n] of [[ta, A.n], [tb, B.n]]) { const d = n[0] * (t[0] - T[0]) + n[1] * (t[1] - T[1]) + n[2] * (t[2] - T[2]); for (let i = 0; i < 3; i++) lift[i] -= n[i] * d * .4; }
-    const p = av(A.p, B.p), q = { p, t: t.map((x, i) => x + lift[i] - p[i]), m: (A.m + B.m) / 2, u: av(A.u, B.u), n: [0, 0, 0] }; mid.set(k, pts.length); pts.push(q); return pts.length - 1;
+    const p = av(A.p, B.p), q = { p, t: t.map((x, i) => x + lift[i] - p[i]), m: (A.m + B.m) / 2, k: (A.k + B.k) / 2, e: (A.e + B.e) / 2, u: av(A.u, B.u), n: [0, 0, 0] }; mid.set(k, pts.length); pts.push(q); return pts.length - 1;
   };
   for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = idx.slice(i, i + 3), d = half(a, b), e = half(b, c), f = half(c, a); fine.push(a, d, f, d, b, e, f, e, c, d, e, f); }
+  // Break up the outline in locks. Swept hair follows the comb, while
+  // coils bunch in shorter clumps. Work in scalp space across UV seams.
+  if (style === 'swept' || style === 'fro' || style === 'twist' || style === 'top') {
+    for (const q of pts) {
+      const [x, y, z] = q.p, swept = style === 'swept';
+      const along = swept ? (y - .15 * z) * 84 : (y - .38 * z) * 235;
+      const lock = Math.sin(x * 328 + along + Math.sin(z * 94)) *
+        Math.cos(x * 106 - along * .43 + z * (swept ? 36 : 205));
+      // Open the crown without widening the temple fade. The coarse
+      // shells, fine shells and roots all sample the same clumps.
+      const crown = sm(1.887, 1.958, y) * sm(.003, .022, q.e);
+      const tuft = Math.sin(x * 184 + z * 126) * Math.cos(132 * y - 208 * z);
+      const lift = style === 'twist' ? .78 : swept ? .14 : .27;
+      const scale = 1 + crown * Math.min(1, .032 / hgt) *
+        (lift + (swept ? .12 : .28) * lock + (swept ? .06 : .19) * tuft);
+      for (let i = 0; i < 3; i++) q.t[i] *= scale;
+    }
+  }
   shade(fine);
   const G = new THREE.InstancedBufferGeometry(), put = (n, f, k) => { const a = new Float32Array(pts.length * k); pts.forEach((q, i) => { const v = f(q); if (k > 1) a.set(v, i * k); else a[i] = v; }); G.setAttribute(n, new THREE.BufferAttribute(a, k)); }; for (const q of pts) { q.at = bend(q.p); const tip = bend(q.p.map((x, k) => x + q.t[k])); q.t = tip.map((x, k) => x - q.at[k]); } put('position', q => q.at, 3); put('aHome', q => q.p, 3); put('normal', q => q.n, 3); put('aT', q => q.t, 3); put('aM', q => q.m, 1); put('uv', q => q.u, 2); G.setIndex(reuse(fine).concat(reuse(idx)));
-  G.root = { pts, tris: idx }; G.look = look; // for the single hairs (strands.js)
+  G.root = { pts, tris: fine }; G.look = look; // for the single hairs (strands.js)
   G.fine = fine.length; G.skin = skin; G.brow = brow; G.gold = gold; G.sides = sides; G.off = off + band; G.fair = fair; G.paint = crown; G.crown = hue; G.coarse = idx.length;
   return G;
 }
@@ -99,10 +117,33 @@ const FIELD = {
   // tight curls: a cloud of small tufts
   coil: `vec3 q=vQ*360.; q+=(vec3(vn3(q*.45+3.),vn3(q*.45+17.),vn3(q*.45+31.))-.5)*2.6; float a=lod(vn3(q),fw*360.),b=lod(vn3(q*2.3+5.),fw*830.),c=lod(vn3(vQ*150.),fw*150.); mid=a*.55+c*.45; dens=a*.46+b*.26+c*.28; th=.17+s*.44; strand=.45*a+.55*b; tone=.85+.60*strand+.20*c;`,
   // two-strand twists: tapering ropes that lean this way and that
-  twist: `vec3 lean=(vec3(vn3(P*38.),vn3(P*38.+9.),vn3(P*38.+21.))-.5)*.017*vS*vS; vec4 c=cell((P+lean)*92.); float r=length(c.xyz),tw=lod(sin(atan(c.x+c.z*.4,c.y+c.z*.6)*2.+vS*vL*1500.+c.w*40.)*.5+.5,fw*400.); float fuzz=lod(vn3(vQ*740.+c.w*13.),fw*740.);
-    strand=.58*tw+.42*fuzz;
-    mid=1.-r*1.15; dens=mid+(tw-.5)*.18+(fuzz-.5)*.23; th=.12+s*s*(.40+.34*c.w); tone=.59+.44*tw+.27*c.w+.25*fuzz;
-    mid=mix(.55,mid+.105*(tw-.5)+.065*(fuzz-.5),1.-far*.75);`,
+  twist: `
+    // A twist winds around the scalp normal. Evaluate the same helix
+    // at each shell height, with a separate pitch and lean per lock.
+    vec3 axis=normalize(P-vec3(0.,1.886,.002));
+    vec3 lean=vec3(vn3(P*38.),vn3(P*38.+9.),vn3(P*38.+21.))-.5;
+    vec4 c=cell((P+.014*lean*vS*vS)*116.);
+    vec3 arm=c.xyz-axis*dot(axis,c.xyz), turn=cross(axis,arm);
+    float pitch=mix(510.,870.,c.w);
+    float phase=vS*vL*pitch+c.w*24.;
+    vec3 rope=arm*cos(phase)+turn*sin(phase);
+    float radius=length(c.xyz);
+    float twist=dot(rope,normalize(vec3(.71,.43,.5)));
+    float ridge=1.-smoothstep(.011,.30,abs(twist));
+    float clump=lod(vn3(rope*5.+c.w*17.),fw*530.);
+    // Fine fibres wind together into the ridge. Filter by the
+    // footprint across the lock, rather than its whole projected area.
+    float fibre=lod(vn3(rope*13.+c.w*31.),fw*1040.);
+    float filament=lod(vn(vec2(twist*23.+c.w*31.,radius*4.+phase*.12)),fw*1420.);
+    float fuzz=lod(vn3(vQ*970.+c.w*13.),fw*970.);
+    strand=.16*clump+.32*fibre+.22*fuzz+.30*filament;
+    mid=1.-radius*1.13;
+    dens=mid-.12*ridge+.27*(clump-.5)+.31*(fuzz-.5)+.18*(fibre-.5);
+    th=.05+s*s*(.34+.34*c.w);
+    tone=(.52+.57*c.w+1.21*(strand-.37)+.39*clump)*(1.-.31*ridge);
+    tone*=mix(1.,.6+.86*filament,1.-far);
+    mid=mix(.55,mid-.067*ridge+.105*(clump-.5)+.078*(strand-.5),1.-far*.75);
+    hairT=normalize(normalMatrix*(axis+turn*pitch/116.+lean*.32));`,
   // cornrows: plaits running from the hairline to the neck, with bare partings between
   braids: `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; strand=.65*ln+.35*sd; tone=.66+.38*ln+.30*sd;`,
   // combed back: strands lie along the head, gathered into locks
@@ -151,7 +192,7 @@ const inPhoto = type => type === 'short' || type === 'crop';
 export function layer(hair, inner, u, n, type) { u.uShells.value = n; hair.instanceCount = inPhoto(type) ? n - 1 : n; inner.instanceCount = (1 - Math.max(u.uCore.value, .12)) / Math.max(1, n - 2) < .02 ? 2 : 1; }
 // under: the inside. It is drawn by itself, so that the rest can do without their backs.
 export function patchHair(m, u, type, under) {
-  const combed = !['coil', 'twist', 'short'].includes(type), photo = inPhoto(type); m.side = under ? THREE.BackSide : THREE.FrontSide;
+  const twisted = type === 'twist', combed = !['coil', 'twist', 'short'].includes(type), photo = inPhoto(type); m.side = under ? THREE.BackSide : THREE.FrontSide;
   const pulled = WOMEN && type === 'swept', centre = pulled ? '1.89' : '1.80';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -184,13 +225,22 @@ ${photo ? PHOTO(type, under) : LONG_HAIR(type, under)}`)
         float lockTone=(vn3(vRest*vec3(195.,105.,195.))-.5)*(1.-far);
         strand=clamp(strand+lockTone*.56,0.,1.);
         diffuseColor.rgb*=1.+lockTone*.68;
-        vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0011' : type === 'crop' ? '.0060' : type === 'short' ? '.0022' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
+        vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0011' : type === 'crop' ? '.0060' : type === 'short' ? '.0022' : twisted ? '.0028' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
         ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : `cross(COMB,vec3(P.x,P.y-${centre},P.z))`}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.68'});` : ''} }`)
       // light glances off strands in bands across them, and gets through curls rather than stopping at their edge
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
       void RE_Direct_Hair(const in IncidentLight l,const in vec3 gp,const in vec3 n,const in vec3 v,const in vec3 cn,const in PhysicalMaterial m,inout ReflectedLight r){
         float nl=dot(n,l.direction),wrap=saturate((nl+.35)/1.35); vec3 h=normalize(l.direction+v);
-        ${combed ? `float tl=dot(hairT,l.direction),lit=smoothstep(-.25,.35,nl); vec3 t1=normalize(hairT+n*.10),t2=normalize(hairT-n*.16); float a=dot(t1,h),b=dot(t2,h);
+        ${twisted ? `
+        // The narrow, neutral reflection and broader tinted one are
+        // separated along the fibre. Stray hairs carry the rim light.
+        float tl=dot(hairT,l.direction), lit=smoothstep(-.20,.44,nl);
+        float a=dot(normalize(hairT+n*.12),h), b=dot(normalize(hairT-n*.23),h);
+        float shine=pow(max(0.,1.-a*a),58.);
+        float scatter=pow(max(0.,1.-b*b),13.);
+        r.directDiffuse+=l.color*wrap*mix(wrap,sqrt(max(0.,1.-tl*tl)),.44)*BRDF_Lambert(m.diffuseContribution);
+        r.directSpecular+=l.color*lit*(.08+2.3*strand*strand)*(.014*shine+(.002+.21*m.diffuseContribution)*scatter);`
+        : combed ? `float tl=dot(hairT,l.direction),lit=smoothstep(-.25,.35,nl); vec3 t1=normalize(hairT+n*.10),t2=normalize(hairT-n*.16); float a=dot(t1,h),b=dot(t2,h);
         r.directDiffuse+=l.color*mix(wrap*wrap,sqrt(max(0.,1.-tl*tl))*wrap,.6)*BRDF_Lambert(m.diffuseContribution);
         r.directSpecular+=l.color*lit*${type === 'crop' ? '(pow(max(0.,1.-b*b),16.)*(m.diffuseContribution*.16+.0045))' : '(pow(max(0.,1.-a*a),58.)*.009+pow(max(0.,1.-b*b),12.)*(m.diffuseContribution*.12+.002))'}*(.13+2.25*strand*strand);`
         : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10)+pow(d,46.)*.036*strand*strand);`} }

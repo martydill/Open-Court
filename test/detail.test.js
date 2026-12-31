@@ -6,9 +6,10 @@ import { Shorts, drape, hem } from '../src/characters/drape.js';
 import { TEAMS } from '../src/game/league.js';
 import { unpack } from '../src/animation/anim.js';
 import { refinePlayer, fitHead } from '../src/characters/detail.js';
+import { scanDepth, contour } from '../src/characters/scan.js';
 import { motionJson } from './helpers.js';
 
-const { H, geo: { data, shape, meta } } = motionJson();
+const { H, bones: boneNames, geo: { data, shape, meta } } = motionJson();
 const read = k => unpack(data[k], shape[k]);
 const decode = k => Float32Array.from(read(k), x => meta[k][0] + meta[k][1] * x / 65535);
 const original = { pos: decode('pos'), nor: read('nor'), uv: decode('uv'), si: read('si'),
@@ -18,7 +19,13 @@ const sum = a => a.reduce((x, y) => x + y, 0);
 
 test('close shots add curved edges without changing the original vertices or material order', () => {
   const n = mesh.pos.length / 3;
-  assert.ok(n - first < 7000);
+  // Reserve room for the separately refined limbs and fingers.
+  assert.ok(n + 12000 < 65536);
+  assert.ok(n - first < 32000);
+  assert.ok(parents.length > 16000);
+  assert.ok(parents.some(([a,b]) => a >= first || b >= first));
+  parents.forEach(([a,b],i) => assert.ok(Math.max(a,b) < first+i));
+  assert.ok(groups[5] > 3 * meta.groups[5]);
   assert.equal(sum(groups), mesh.ix.length);
   for (const k of ['pos', 'nor', 'uv', 'si', 'sw']) {
     assert.deepEqual(mesh[k].subarray(0, original[k].length), original[k]);
@@ -110,4 +117,89 @@ test('shorts clear the knees and every cloth spring has an anchor at either deta
       assert.ok(Math.abs(sum(anchor.w) - 1) < 1e-6);
     }
   }
+});
+
+test('the raised laces follow the foot and toe on each side', () => {
+  const start = groups[0] + groups[1], shoe = new Set(mesh.ix.subarray(start, start + groups[2]));
+  const laces = [...shoe].filter(v => mesh.uv[2 * v] < 0);
+  assert.equal(laces.length, 450);
+  for (const side of [1, -1]) {
+    const foot = laces.filter(v => side * mesh.pos[3 * v] > 0);
+    assert.equal(foot.length, laces.length / 2);
+    const bones = new Set();
+    for (const v of foot) {
+      for (let k = 4 * v; k < 4 * v + 4; k++) if (mesh.sw[k]) bones.add(mesh.si[k]);
+      assert.ok(mesh.nor[3 * v + 1] + mesh.nor[3 * v + 2] > 0, 'lace faces the tongue');
+    }
+    const names = [...bones].map(i => boneNames[i]);
+    const prefix = side > 0 ? 'L ' : 'R ';
+    assert.ok(names.every(n => n.startsWith(prefix)));
+    assert.ok(names.includes(prefix + 'Foot') && names.includes(prefix + 'Toe0'));
+  }
+});
+
+test('jersey compression follows a local bend and ignores player scale', () => {
+  const end = mesh.ix.length - groups[6];
+  const rig = new ClothRig(mesh.pos, mesh.si, mesh.sw, mesh.ix, [end - groups[5], end], [end, mesh.ix.length], H);
+  const s = rig.state(), bm = new Float32Array(16 + 4 * NCL);
+  for (const scale of [.85, 1.15]) {
+    bm[5] = scale;
+    rig.an.forEach(({ p }, i) => s.x.set(p.map(x => x * scale), 3 * i));
+    s.a.set(s.x);
+    rig.put(s, bm, 16);
+    assert.ok(bm.slice(16).every(x => x === 0));
+    for (const [i, drop] of [[32, .025], [33, .055]]) s.x[3 * i + 1] -= drop;
+    rig.put(s, bm, 16);
+    const compression = i => bm[16 + 4 * i + 3];
+    assert.ok(compression(32) > .15 && compression(32) < .75);
+    assert.equal(compression(33), 1);
+    for (let i = 0; i < NCL; i++) if (i !== 32 && i !== 33) assert.equal(compression(i), 0);
+  }
+});
+
+test('integrating the scan recovers a ridge, ignores tilt and respects the texture v direction', () => {
+  const data = new Uint8Array(304 * 256 * 4).fill(132);
+  assert.ok(scanDepth(data).every(h => h === 0));
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 304; x++) {
+    const i = (y*304 + x)*4;
+    data[i] = x < 152 ? 120 : 136;
+    data[i+1] = y < 128 ? 136 : 120;
+  }
+  const h = scanDepth(data);
+  const peak = h[128*304 + 152];
+  assert.ok(peak > .4 && peak < .8);
+  assert.ok(Math.abs(h[128*304+120] - .5*peak) < 1e-5);
+  assert.ok(Math.abs(h[96*304+152] - .5*peak) < 1e-5);
+});
+
+test('the scan displaces both generations of skin while leaving eye and mouth closures alone', () => {
+  const pos = mesh.pos.slice(), nor = mesh.nor.slice();
+  const field = Float32Array.from({ length: 304*256 }, (_,i) => Math.sin((i%304)*.12));
+  contour(detail, pos, nor, field);
+  let original = 0, added = 0, tilted = 0;
+  for (const v of detail.surface) {
+    const i = 3*v, x = Math.abs(mesh.pos[i]), y = mesh.pos[i+1];
+    const d = Math.hypot(...[0,1,2].map(k => pos[i+k] - mesh.pos[i+k]));
+    if (Math.hypot((x-.032)/.023,(y-1.872)/.010)<.94 ||
+        Math.hypot(x/.036,(y-1.803)/.017)<.95) assert.equal(d, 0);
+    assert.ok(d < .00148);
+    if (d > .00005) v < first ? original++ : added++;
+    if (nor[i] !== mesh.nor[i]) tilted++;
+    assert.ok(Math.abs(Math.hypot(...nor.subarray(i,i+3)) - 127)<2);
+  }
+  assert.ok(original > 300 && added > 5000 && tilted > 4000);
+});
+
+test('a chart boundary stays closed when the two sides measure different relief', () => {
+  const mesh = {
+    pos: new Float32Array([.010,1.910,.120, .010,1.910,.120]),
+    uv: new Float32Array([.50,.75, .53,.75]),
+    nor: new Int8Array([0,0,127, 0,0,127])
+  };
+  const pos = mesh.pos.slice(), nor = mesh.nor.slice();
+  const field = Float32Array.from({ length: 304*256 }, (_,i) => i%304 < 156 ? .4 : -.4);
+  contour({ mesh, surface: [0,1], groups: [0], seams: [[0,1]] }, pos, nor, field);
+  assert.ok(pos[2] > mesh.pos[2] + .0005);
+  assert.deepEqual(pos.slice(0,3), pos.slice(3));
+  assert.deepEqual(nor.slice(0,3), nor.slice(3));
 });

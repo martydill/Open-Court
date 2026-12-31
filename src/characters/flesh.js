@@ -84,6 +84,9 @@ export class Flesh {
           // muscle on the thumb side of the forearm also lifts under load.
           const angle = Math.atan2(dot(m, w), dot(m, q));
           relief = (k === 1 ? upper(t, angle) : forearm(t, angle)) * sm(.155, .215, ax);
+          // The tip of the ulna sits between two softer hollows.
+          const elbow = bump(k === 1 ? t - 1 : t, 0, .093);
+          relief += .0042 * elbow * ridge(angle, Math.PI, .65);
           if (k === 1) {
             p1 = .018 * lop(t, .47, .20, .155) * round(angle, 0, .98)
               + .004 * bump(t, .62, .17) * round(angle, 1.32, .55)
@@ -93,6 +96,13 @@ export class Flesh {
         else if (k === 4) {
           relief = lower(t, Math.atan2(sg * c[0], -c[2]));
           p1 = .008 * bump(t, .22, .13) * sm(.2, -.7, c[2]) * (.75 + .25 * Math.abs(c[0]));
+        }
+        if (k >= 3) {
+          // Carry the kneecap across both thigh and calf weights. Narrow
+          // the ridge below it into the tendon above the shin.
+          const dy = y - arm[4].A[1], angle = Math.atan2(c[0], c[2]);
+          relief += .0055 * bump(dy, .006, .037) * ridge(angle, 0, .56)
+            + .0024 * bump(dy, -.042, .032) * ridge(angle, 0, .32);
         }
         for (let i = 0; i < 3; i++) { cut[o + i] += m[i] * relief * W[k]; flex[o + i] += m[i] * p2 * W[k]; pump[o + i] += m[i] * p1 * W[k]; mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
       const up = 1 - sm(1.66, 1.745, y); // the neck stretches evenly to the head, which stays put, or it tears

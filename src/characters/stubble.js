@@ -54,7 +54,7 @@ export function stubble(p, P, N, uv, tris, { hair, paint }) {
     const x = P[3 * b] - P[j], y = P[3 * b + 1] - P[j + 1], z = P[3 * b + 2] - P[j + 2];
     const u = P[3 * c] - P[j], v = P[3 * c + 1] - P[j + 1], w = P[3 * c + 2] - P[j + 2];
     const area = .5 * Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u);
-    const n = Math.floor(area * (brow ? 1450000 : 320000 * hair.density) + rand());
+    const n = Math.floor(area * (brow ? 4210000 : 370000 * hair.density) + rand());
     for (let k = 0; k < n; k++) {
       const t = Math.sqrt(rand()), A = 1 - t, B = t * rand(), C = t - B;
       const at = (m, q, stride = 3) => A * m[a * stride + q] + B * m[b * stride + q] + C * m[c * stride + q];
@@ -69,7 +69,7 @@ export function stubble(p, P, N, uv, tris, { hair, paint }) {
         // Project along the brow ridge and lift just clear of the skin.
         const rise = (.23 - (dx * nx + dy * ny) / norm) / norm;
         dx += rise * nx; dy += rise * ny; dz = rise * nz;
-        size = .00165 + rand() * .0023;
+        size = .0021 + rand() * .00189;
       } else {
         const out = (.44 + .47 * rand()) / norm, lip = l > .28 && Math.abs(h) < .14;
         dx = nx * out + (lip ? Math.sign(h) * .85 : -h) + (rand() - .5) * .84;
@@ -90,7 +90,12 @@ export function stubble(p, P, N, uv, tris, { hair, paint }) {
 // narrows, then leave just the painted beard on the face at court distance.
 export function buildStubble(hairs, expr, weights, tint) {
   const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+  // Two sections before the tapered end let the brows follow the
+  // rounded orbital rim. The same control points soften the beard.
+  g.setAttribute('position', new THREE.Float32BufferAttribute([
+    -1, 0, 0, 1, 0, 0, -1, .40, 0, 1, .40, 0, -1, .75, 0, 1, .75, 0, 0, 1, 0
+  ], 3));
+  g.setIndex([0,1,2,2,1,3,2,3,4,4,3,5,4,5,6]);
   for (const [name, data] of Object.entries(hairs)) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(data), 3));
   g.instanceCount = hairs.root.length / 3;
   const mat = new THREE.ShaderMaterial({
@@ -110,14 +115,23 @@ export function buildStubble(hairs, expr, weights, tint) {
         vec3 eye=(modelViewMatrix*vec4(p,1.)).xyz, hair=mat3(modelViewMatrix)*dir;
         float px=max(.00010,-eye.z/(450.*projectionMatrix[1][1]));
         vec2 side=normalize(vec2(-hair.y,hair.x)+1e-8);
-        eye+=position.y*hair;
-        eye.xy+=position.x*side*max(.000095,.62*px);
-        vAlpha=uNear*min(.73,.000115/px)*mix(.72,1.,smoothstep(.0008,.0022,length(dir)));
+        float t=position.y, k=t*(1.-t);
+        float seed=fract(dot(bary,vec3(37.3,81.9,23.4)));
+        float width=(.000068+.000039*seed)*(1.-.8*t*t);
+        float coverage=max(width,.64*px);
+        eye+=t*hair;
+        eye+=mat3(modelViewMatrix)*vec3(0.,k*length(dir)*(.30+.32*seed),k*.0008);
+        eye.xy+=position.x*side*coverage;
+        vAlpha=uNear*width/coverage*(.48+.32*seed)*(1.-.68*t*t);
         gl_Position=projectionMatrix*vec4(eye,1.);
       }`,
     fragmentShader: `
       varying float vAlpha; uniform vec3 uTint;
-      void main(){ gl_FragColor=vec4(uTint,vAlpha); }`
+      void main(){
+        gl_FragColor=vec4(uTint,vAlpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
   });
   return new THREE.Mesh(g, mat);
 }

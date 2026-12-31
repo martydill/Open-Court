@@ -133,3 +133,19 @@ test('a headband goes round every shape of head', () => {
 test('a second head is only mixed in if it is about as light', () => {
   const l = HEADS.light[0], e = HEADS.east[0], d = HEADS.deep[0], b = HEADS.brown[0]; for (const [x, y, same] of [[l, HEADS.light[1], true], [d, b, true], [l, d, false], [l, 'D3', false], [e, l, false], [e, d, false]]) assert.equal(alike(x, y), same, `${x} ${y}`);
 });
+
+test('the orbital rim, cheek and chin have depth without separating either eye from its lids', () => {
+  const p = men[1], b = bones(p);
+  const landmarks = [
+    [.0326, 1.891, .112], [.0326, 1.872, .110], [.0326, 1.878, .110],
+    [.047, 1.848, .100], [.052, 1.821, .085], [.001, 1.769, .114]
+  ];
+  const P = landmarks.flat(), ids = landmarks.map((_, i) => i);
+  const fit = relief => mould(new Float32Array(P.length), ids, P, { ...b, relief }, () => null);
+  const neutral = fit(0), face = fit(b.relief);
+  const depth = i => face[3*i + 2] - neutral[3*i + 2];
+  assert.ok(depth(0) - depth(1) > .003);
+  assert.ok(Math.abs(depth(1) - depth(2)) < .0007);
+  assert.ok(depth(3) - depth(4) > .003);
+  assert.ok(depth(5) > .0015);
+});
