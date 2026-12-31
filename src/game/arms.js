@@ -7,7 +7,7 @@ import { curve } from '../animation/dunks.js';
 import { CONTESTS, SLAP, HANDS_UP, palmAt, chooseContest, chooseHandsUp } from '../animation/contests.js';
 import { BOARDS, DOWN, WAITING, chooseBoard } from '../animation/boards.js';
 import { REACHES, LANE, chooseReach } from '../animation/steals.js';
-const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, HIGH = .605, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, HIGHER = .09, LOWER = .14, NEARER = .12, QUICK = 17, PAST = .6, sign = i => i ? -1 : 1; // HIGHER and LOWER: how much higher or lower than the game has him a man is drawn who goes up for a shot, so that his arm is straight as he meets it, and NEARER how far from where it is a ball he slaps is drawn, at most, in metres; QUICK: how fast his arm can turn at the shoulder, in radians a second. PAST: how far his hand goes on to the side after a slap, out from between the shooter's arms. REACH: from the shoulder to the wrist, with the elbow a little bent; HIGH: for a hand held straight up, where a bent elbow would only bow out to the side; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
+const GRIP = [.142, .085], BOTH = [0, 1], REACH = .56, HIGH = .605, FULL = .625, CHEST = 1.50, TOP = .47, BACK = .46, MEET = .62, RISE = 13, LET = 7, HIGHER = .09, LOWER = .14, NEARER = .12, QUICK = 17, PAST = .6, sign = i => i ? -1 : 1; // HIGHER and LOWER: how much higher or lower than the game has him a man is drawn who goes up for a shot, so that his arm is straight as he meets it, and NEARER the maximum adjustment from the point of impact to the palm, in metres; QUICK: how fast his arm can turn at the shoulder, in radians a second. PAST: how far his hand goes on to the side after a slap, out from between the shooter's arms. REACH: from the shoulder to the wrist, with the elbow a little bent; HIGH: for a hand held straight up, where a bent elbow would only bow out to the side; FULL: with a straight arm (he aims a little past that at a ball in the air, because he is still going up); TOP: when he is highest; BACK: seconds for a reach and the way back; MEET: how far off he meets a pass that goes by; RISE and LET: how quickly his hands go up to a rebound, and let go of one he does not get, as a share of the way in a second
 const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], unit = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }, flat = (v, n) => { const d = dot(v, n); return unit(v.map((q, k) => q - n[k] * d)); }, blend = (a, b, k) => a.map((v, j) => mix(v, b[j], k)), swept = (o, a, b, k, l = k) => { const u = a.map((v, j) => v - o[j]), w = b.map((v, j) => v - o[j]), m = Math.hypot(...u) || 1, n = Math.hypot(...w) || 1, c = clamp(dot(u, w) / m / n, -1, 1), an = Math.acos(c), s = Math.sin(an); if (s < .02) return blend(a, b, k); const p = Math.sin(an * (1 - k)) / s / m, q = Math.sin(an * k) / s / n, R = mix(m, n, l); return o.map((v, j) => v + (u[j] * p + w[j] * q) * R); } /* from a to b round o, and not straight past it */, key = (K, t) => [1, 2, 3].map(i => curve(K, t, i));
 const stretch = u => mix(REACH, HIGH, sm(.15, .50, u)); // how far from the shoulder a hand may be, u above it
 const raise = u => { const k = sm(-.15, .25, u); return [mix(.55, .45, k), mix(-.65, -.15, k), mix(-.40, .40, k)]; }; // where the elbow points with the hand u above the shoulders: down and back, and out in front once it is up
@@ -110,10 +110,21 @@ export class Arms {
     const airborne = sm(.21, .34, a.t) * (1 - sm(.58, .72, a.t));
     f.lift = Math.max(Math.min(f.lift, 0), f.lift + (a.over || 0) * k * airborne);
   }
-  // The ball is seen to come off his palm, wherever that is, and is where the game has it a moment later
+  // Flight has already advanced the loose ball one step when the contact pose is ready.
+  // Limit the reach correction at impact, then ease out both it and that first step.
   leaves(b) {
-    const h = b.hand; if (!h) return; const { p, a } = h; if (b.st !== 'free' || b.own || b.t > .2 || p.act !== a) { b.hand = null; return; } if (!h.off) { const s = a.show, i = s && s.side > 0 ? 0 : 1, r = p.rig; if (r.sx == null || this.G.unseen) { b.hand = null; return; } const w = this.palm(p, i), d = w.map((v, j) => v - [b.x, b.y, b.z][j]), l = Math.hypot(...d), k = Math.min(1, NEARER / (l || 1)); h.off = d.map(v => v * k); }
-    const k = 1 - sm(0, .2, b.t); b.drawn = [b.x + h.off[0] * k, b.y + h.off[1] * k, b.z + h.off[2] * k];
+    const h = b.hand;
+    if (!h) return;
+    const { p, a } = h;
+    if (b.st !== 'free' || b.own || b.t > .2 || p.act !== a) { b.hand = null; return; }
+    if (!h.off) {
+      if (p.rig.sx == null || this.G.unseen) { b.hand = null; return; }
+      const at = a.hit.at, palm = this.palm(p, a.show?.side > 0 ? 0 : 1);
+      const d = palm.map((v, j) => v - at[j]), k = Math.min(1, NEARER / (Math.hypot(...d) || 1));
+      h.off = [b.x, b.y, b.z].map((v, j) => at[j] + d[j] * k - v);
+    }
+    const k = 1 - sm(0, .2, b.t);
+    b.drawn = [b.x + h.off[0] * k, b.y + h.off[1] * k, b.z + h.off[2] * k];
   }
   // the middle of a ball that lies in his palm, as he is drawn
   palm(p, i) { const r = p.rig, A = r.L.arm[i], o = A.Ha * 9, w = r.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]), turn = v => { const q = [0, 1, 2].map(k => r.G[o + k * 3] * v[0] + r.G[o + k * 3 + 1] * v[1] + r.G[o + k * 3 + 2] * v[2]), l = Math.hypot(...q) || 1; return q.map(x => x / l); }, n = turn(A.pn), d = turn(A.hd); return w.map((v, j) => v + n[j] * GRIP[0] + d[j] * GRIP[1]); }

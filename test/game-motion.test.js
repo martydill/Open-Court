@@ -26,7 +26,7 @@ function watchMotion(G, seen) {
   }
 }
 
-// Seed 6 has a player shaking a leg.
+// Sample all six games because the stoppages that give a player time to shake a leg vary.
 const standing = { feet: 0, off: 0, sunk: 0, shake: 0 };
 const shaking = r => r.gw > .01 && /^shakeleg/.test(r.gn);
 function watchStanding(G) {
@@ -92,7 +92,7 @@ before(() => {
       if (holds) watchHolds(G);
       if (i >= 60 / DT) continue;
       watchMotion(G, previous);
-      if (seed === 6) watchStanding(G);
+      watchStanding(G);
       if (seed === 3) watchWalking(G);
       if (withHolds.has(seed) && i % 30 === 0) sample(G, withHolds.get(seed));
     }
