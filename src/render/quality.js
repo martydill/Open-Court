@@ -23,6 +23,9 @@ export function effects(level, phone, twoSamples) {
     taps: high ? 42 : low ? 12 : 24
   };
 }
+// Low hardwood uses the venue lighting alone. Outdoor paint still reads uSoft.
+export const liveReflection = (hardwood, open, shine) => shine > 0 && (open || hardwood > 1);
+
 // The first (vertical) pass must also cover the horizontal pass's nine steps on each side.
 // Both need room for the floor's ripple and for linear filtering at either edge.
 export function spreadBox([x0, y0, x1, y1], w, h, step = 0) {

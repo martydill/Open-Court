@@ -1085,7 +1085,7 @@ export function patchCourt(m, u) {
       float polish=.5;
       if(!lowWood) polish=.65*vn(vW.xz*vec2(1.4,.6))+.35*(fullWood?vn(vW.xz*9.):.5);
       float scuff=clamp(polish-.54*board+.13*ink+.85*wear.r+1.25*wear.g,0.,1.);
-      float roughnessFactor=.15+.25*scuff;
+      float roughnessFactor=lowWood?.5:.15+.25*scuff;
       #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef STONE
@@ -1121,32 +1121,28 @@ export function patchCourt(m, u) {
       // painted ground only shines a little, and only seen from low down
       { vec3 V=normalize(cameraPosition-vW); vec4 rp=uReflM*vec4(vW,1.); reflectedLight.indirectSpecular=texture2D(uSoft,rp.xy/rp.w).rgb*pow(1.-clamp(V.y,0.,1.),3.)*uReflOn*occ*tight; }
       #else
-      { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
+      if(lowWood){
+        // Keep the rough, prefiltered venue lighting. Small bright lamps alias in the low-resolution mirror.
+        reflectedLight.indirectSpecular*=uReflOn*mix(.14,1.,occ*tight);
+      }else{
+        vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
         vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w;
         vec3 r;
-        if(lowWood){
-          // Mipmaps of the sharp mirror replace both spread passes. Keep the shoes in focus.
-          float depth=texture2D(uReflD,uv).r;
-          float away=1.-vViewPosition.z*(uReach.x+(1.-depth)*(uReach.y-uReach.x))/(uReach.x*uReach.y);
-          float lod=.12+.8*scuff+1.8*smoothstep(.12,.72,away);
-          r=min(textureLod(uRefl,uv,lod).rgb,vec3(2.3));
-        }else{
-          if(fullWood) uv+=(vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5)*.0032;
-          else uv.x+=board*.002;
-          // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
-          // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
-          vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
-          float lod=.08+1.95*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
-          if(soft<1.){
-            int radius=uHardwood/2;
-            r=vec3(0.); float wsum=0.;
-            for(int i=-radius;i<=radius;i++){
-              float w=exp(-float(i*i)*.16);
-              r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;
-              wsum+=w;
-            }
-            r=mix(r,far4.rgb*wsum,soft)/wsum;
+        if(fullWood) uv+=(vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5)*.0032;
+        else uv.x+=board*.002;
+        // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
+        // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
+        vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
+        float lod=.08+1.95*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
+        if(soft<1.){
+          int radius=uHardwood/2;
+          r=vec3(0.); float wsum=0.;
+          for(int i=-radius;i<=radius;i++){
+            float w=exp(-float(i*i)*.16);
+            r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;
+            wsum+=w;
           }
+          r=mix(r,far4.rgb*wsum,soft)/wsum;
         }
         reflectedLight.indirectSpecular=r*F*(1.29-.62*scuff)*uReflOn*mix(.14,1.,occ*tight); }
       #endif`);
