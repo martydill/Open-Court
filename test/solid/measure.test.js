@@ -33,6 +33,16 @@ describe('the measuring', () => {
     const arm = standing(MEN.guard, [null, null]), h = at(arm, 'L Hand'); shift(arm, ['L Hand', 'L Forearm'], [x - h[0], y - h[1], z - h[2]]); assert.ok(measure(arm).out['hand in trunk'] > .05); const legs = standing(MEN.guard, [null, null]), a = at(legs, 'L Foot'), b = at(legs, 'R Foot'); shift(legs, ['L Foot', 'L Calf', 'L Toe0'], b.map((v, k) => v - a[k])); assert.ok(measure(legs).out['shin in shin'] > .05);
     const sunk = standing(MEN.guard, [null, null]); shift(sunk, ['L Foot'], [0, -.3, 0]); assert.ok(measure(sunk).out['under the floor'] > .1); const { now } = measure(r); shift(r, ['R Hand'], [.4, 0, 0]); assert.ok(measure(r, { was: now }).out['speed of a hand'] > LIMITS['speed of a hand']);
   });
+  test('sees a forearm crossing an opponent even when both endpoints are clear', () => {
+    const player = standing(MEN.guard, [null, null]), opponent = standing(MEN.thickest, [null, null]);
+    const [x, y, z] = at(opponent, 'Spine1');
+    for (const [bone, offset] of [['L Forearm', -.4], ['L Hand', .4]]) {
+      const [u, v, w] = at(player, bone);
+      shift(player, [bone], [x + offset - u, y - v, z - w]);
+      assert.ok(!inside(opponent, at(player, bone)));
+    }
+    assert.ok(measure(player, { opponent }).out['arm in opponent'] > .1);
+  });
   test('knows how far apart two lines are', () => { assert.equal(apart([0, 0, 0], [1, 0, 0], [.5, 1, -1], [.5, 1, 1]), 1); assert.equal(apart([0, 0, 0], [1, 0, 0], [3, 0, 0], [4, 0, 0]), 2); assert.equal(apart([0, 0, 0], [0, 0, 0], [0, 3, 0], [0, 5, 0]), 3); });
   test('lets nothing off that isn\'t in the list or isn\'t measured', () => { const ids = new Set(catalogue(L).map(i => i.id)); for (const id in KNOWN) { assert.ok(ids.has(id), id); for (const k in KNOWN[id]) assert.ok(KNOWN[id][k] > LIMITS[k], `${id}: ${k}`); } });
 });

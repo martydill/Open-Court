@@ -1,5 +1,5 @@
 // The whole program: owns the game being shown and the parts that show it, and runs one frame.
-import { $, calm, query, TEST, touch, wait } from '../dom.js';
+import { $, calm, query, TEST, wait } from '../dom.js';
 import { TEAMS } from '../game/league.js';
 import { Game } from '../game/game.js';
 import { MoveLib } from '../animation/anim.js';
@@ -11,7 +11,8 @@ import { Squad } from '../render/squad.js';
 import { BallMesh } from '../render/ball.js';
 import { Markers } from '../render/markers.js';
 import { ShotMarks } from '../render/shotmarks.js';
-import { Picture, Pace } from '../render/picture.js';
+import { Pace } from '../render/quality.js';
+import { Picture } from '../render/picture.js';
 import { Director } from '../camera/director.js';
 import { Graphics } from '../broadcast/graphics.js';
 import { Announcer } from '../broadcast/announcer.js';
@@ -37,7 +38,7 @@ import { rosters } from '../game/rosters.js';
 import { Portraits } from '../render/portraits.js';
 import { Viewer } from '../debug/viewer.js';
 import { logos } from './logostore.js';
-import { loadChoice, store } from './settings.js';
+import { loadChoice, loadGraphics, store } from './settings.js';
 import { pickKits } from './uniforms.js';
 import { tr } from '../i18n.js';
 const STEP = .0185; // the longest step the game takes at once, in seconds
@@ -48,7 +49,7 @@ export class App {
     this.onresume = () => { };
     this.teams = [TEAMS[choice.me], TEAMS[choice.op]]; this.kits = ['home', 'away']; this.host = choice.home ? 0 : 1; const stage = this.stage = new Stage(renderer, assets, this.teams, this.host, phone), { scene, skin, zc } = stage;
     this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone, faces); this.ball = new BallMesh(scene, assets.tx.wood, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()]; castTogether(renderer, () => this.squad.bodies());
-    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.desktop = !phone && !touch; this.picture.ultra = this.desktop && !TEST && !!store('ultra'); this.picture.trails = !calm; this.pace = new Pace(this.picture); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.shift = new Shift(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this); this.fullScreen = new FullScreen(this);
+    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.picture.trails = !calm; this.pace = new Pace(this.picture, loadGraphics(phone, TEST)); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.shift = new Shift(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this); this.fullScreen = new FullScreen(this);
     addEventListener('resize', () => this.resize()); this.resize(); this.match.listen();
   }
   static async loadTeams() {
@@ -63,7 +64,7 @@ export class App {
   }
   static async create(renderer, assets, setup) { const app = new App(renderer, assets, setup); await app.openArena(null, setup.suits); app.squad.dressAll(); app.squad.faces.trim(new Set()); return app; }
   resize() { this.picture.resize(); this.squad.shells(this.picture.quality.hair); }
-  setUltra(on) { store('ultra', on); this.picture.ultra = on; this.pace.reset(); this.resize(); }
+  setGraphics(preset, automatic) { const options = { preset, automatic }; store('graphics', options); this.pace.reset(options); this.resize(); }
   // --------------------------------------------------------------- what is being shown
   get playing() { return this.mode === 'play' && !this.replay.now && !this.G.over; }
   get broadcast() { return $('rp').checked && !calm; } // replays, cutaways and introductions

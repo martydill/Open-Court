@@ -78,7 +78,7 @@ export class Acting {
   // Playing with the ball: his hands need to know exactly where it is, so it goes straight there once he has eased into it. play: how far into it he is. False if he isn't.
   trick(p, dt) {
     const A = p.A, g = A.g, b = this.G.ball, T = g && !p.act && TRICKS[g.n]; b.upright = !!(T && T.up); if (!T) { A.play = 0; return false; }
-    A.play = into(g); A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE); if (!g.from) g.from = [...A.bp]; if (T.up) this.slapping(p, dt); const s = g.side ? -1 : 1, at = T.ball(A.playT, s, this.since(p), g.loose || 0, A.seed); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
+    A.play = into(g); A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE); if (!g.from) g.from = [...A.bp]; if (T.up) this.slapping(p, dt); const s = g.side ? -1 : 1, at = T.ball(A.playT, s, this.since(p), g.loose || 0, A.seed, p.s); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
     if (T.up) b.spin += s * A.whirl * A.play * dt; return true;
   }
   // seconds since he last slapped the ball on his finger, less than nothing if he is about to

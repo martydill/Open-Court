@@ -459,6 +459,9 @@ export class Rig {
     const off = this.offs || (this.offs = [null, null]), was = off[i]; if (!(on && on.rig.G && on.rig.x != null) && !was) return; const A = this.L.arm[i], P = this.P, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = gap(F, U), l2 = gap(W, F), h = Array.from(nz(mv(this.G, A.Ha * 9, A.hd, V())), v => v * .09 * this.s), near = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD));
     const to = on && on.rig.G && on.rig.x != null ? offHim(on.rig, on.x - on.rig.x, on.z - on.rig.z, sm(.2, .8, on.k), U, F, W, h, l1, l2, near) : null, k = 1 - Math.exp(-this.dt * (on?.rate || 22)), now = [F, W].map((q, n) => q.map((v, j) => { const o = was ? was[n][j] : 0; return o + ((to ? to[n][j] - v : 0) - o) * k; })); off[i] = len(now[0]) + len(now[1]) < .002 ? null : now; if (!off[i]) return;
     const f = F.map((v, j) => v + now[0][j]), w = W.map((v, j) => v + now[1][j]); joint(U, f, w, l1, l2, near); this.move(i, U, F, W, f, w, true);
+    // Clearing the shooter can turn a high elbow behind the defender’s
+    // head. Respect the shoulder limit again after that displacement.
+    if (on?.raised) this.stop(i, false);
   }
   // The way round he finds can change from one frame to the next, but his elbow can't: it turns about the line from shoulder to hand no faster than SWING away from where the pose has it, and back again in the same way. to: [elbow, wrist] as they should be, or nothing if the pose will do
   swivel(i, U, F, W, to, l1, l2, loose) {
@@ -563,6 +566,62 @@ export class Rig {
       const f = C[q + ' Foot'], e = C[q + ' Toe0'], l = M[0] + g * wide / 2 * S, z = M[1] + (fore + g * stag / 2) * S, yaw = s.yaw + g * out, by = wrap(yaw - g * SPLAY - Math.atan2(G[f * 9 + 2], G[f * 9 + 8])) * w; axm([0, 1, 0], by, m); mm(m, 0, G, f * 9, G, f * 9); mm(m, 0, G, e * 9, G, e * 9); for (let k = 0; k < 3; k++) d[k] = this.off[e * 3 + k]; mv(G, f * 9, d, o); for (let k = 0; k < 3; k++) P[e * 3 + k] = P[f * 3 + k] + o[k] * S;
       this.leg2(q, (s.x + c * l + n * z - P[f * 3]) * w, 0, (s.z - n * l + c * z - P[f * 3 + 2]) * w, [Math.sin(yaw), 0, Math.cos(yaw)], w); }
   }
+  // Sample actual court travel before braking. A reverse can be moving
+  // backwards relative to the chest, and a rim hang can lose all its speed.
+  touchdown(s, vx, vz, dt) {
+    const a = this.act, mark = s.touchdown;
+    if (!a || !mark && !a.landing) return null;
+    if (!mark && (!a.over || a.landing.t == null || a.landing.t < 0)) {
+      a.landing = null;
+      return null;
+    }
+    if (mark && mark.t < -.09) {
+      const d = a.landing ||= { vx, vz };
+      const w = 1 - Math.exp(-dt * 22);
+      d.vx += (vx - d.vx) * w;
+      d.vz += (vz - d.vz) * w;
+      return null;
+    }
+    const d = a.landing;
+    if (!d) return null;
+    const t = d.t = mark ? mark.t : d.t + dt;
+    if (t > .62) a.landing = null;
+    if (t > .27) return null;
+    const c = Math.cos(s.yaw), n = Math.sin(s.yaw);
+    if (d.side == null) {
+      const speed = len2(d.vx, d.vz), across = c * d.vx - n * d.vz;
+      // Step to the outside on a drift, back on the opposite foot on a fade.
+      const backwards = n * d.vx + c * d.vz < -.35;
+      d.side = Math.abs(across) > .35 ? Math.sign(across) : backwards ? -mark.side : mark.side;
+      d.run = sm(.18, 1.5, speed);
+      const reach = .165 * d.run / (speed || 1);
+      d.x = d.vx * reach;
+      d.z = d.vz * reach;
+    }
+    const end = .062 + .105 * d.run;
+    const step = sm(-.025, end, t);
+    // A blocker is still reaching on the way down. Let him finish
+    // that reach before transferring his weight.
+    const load = sm(-.07, .012, t) * (1 - sm(end, .27, t)) * (a.name === 'block' ? sm(0, .11, t) : 1);
+    d.shift = d.side * (.075 * step - .046) * load;
+    d.seat = (.035 - .22 * (n * d.x + c * d.z) * step) * load;
+    // Keep the second shoe clear, even for a nearly vertical jump.
+    d.up = (.039 + .05 * d.run) * sm(-.09, 0, t) * (1 - sm(.015, end, t));
+    if (d.run && step && !d.planted) {
+      const f = this.ft[d.side > 0 ? 0 : 1];
+      f.ox = d.x * step * this.s;
+      f.oz = d.z * step * this.s;
+      f.on = d.planted = step === 1;
+      f.rt = f.amp = 0;
+      f.from = null;
+      // Hand the new toe position to the ordinary plant. If interrupted
+      // mid-step, use the same release as a foot leaving the floor.
+      f.x = f.px + f.ox;
+      f.z = f.pz + f.oz;
+      f.go0 = f.on ? null : [f.ox, f.oz, 0, 0];
+    }
+    return d;
+  }
   // Feet stay where they land. While a foot carries weight it is pinned to the floor and the leg bends to suit; when it lifts, the
   // difference melts away during the swing. Without this, any mismatch between stride and speed shows up as skating.
   plant(s, dt, lift) {
@@ -613,11 +672,16 @@ export class Rig {
       const up = f.from ? .29 : .22; f.h = h; f.up = !f.on && f.amp > .004 && f.rt < up ? f.amp * Math.sin(Math.PI * f.rt / up) : 0; f.up = Math.max(f.up, -h); }
     // walking or jogging he always has one foot down: if neither is, the lower one takes his weight where it is, unless it is still on its way
     const slow = !cut && !this.act?.low && !s.halt && !s.stand && lift <= .02 ? 1 - sm(2.6, 3.4, bv) : 0; if (slow > .5 && !F[0].on && !F[1].on) { const by = F.map(f => f.h + (f.rt < .16 || f.tv > 2.5 ? .2 : 0)), k = by[0] < by[1] ? 0 : 1, f = F[k], t = C[k ? 'R Toe0' : 'L Toe0'] * 3; if (by[k] < .048 * S) { f.on = true; f.x = P[t] + f.ox; f.z = P[t + 2] + f.oz; f.up = Math.max(0, -f.h); } }
+    const interrupted = cut || s.halt || s.cut || s.stand;
+    if (interrupted && this.act) this.act.landing = null;
+    const landing = interrupted ? null : this.touchdown(s, mx, mz, dt);
     // step rate follows the ground actually covered: if the planted foot falls behind or runs ahead, the rhythm adjusts
     this.pr = this.pr || 1; if (gn) this.pr = clamp(this.pr * (1 + (1 / (gs / gn) - 1) * (1 - Math.exp(-dt * 5))), bv > 4 ? .86 : .70, bv > 4 ? 1.16 : 1.45); else if (v < .3) this.pr += (1 - this.pr) * .05;
     // his weight goes from one leg to the other: all of him moves, and his feet are left where they were
-    this.seated = (this.seated || 0) + ((s.seat || 0) * S * (1 - this.aw) - (this.seated || 0)) * (1 - Math.exp(-dt * 14));
-    this.shf = (this.shf || 0) + ((s.shift || 0) * S * (1 - this.aw) - (this.shf || 0)) * (1 - Math.exp(-dt * 10)); const mvX = Math.cos(s.yaw) * this.shf - Math.sin(s.yaw) * this.seated, mvZ = -Math.sin(s.yaw) * this.shf - Math.cos(s.yaw) * this.seated, moved = Math.abs(this.shf) + Math.abs(this.seated) > .0004; if (moved) for (let i = 0; i < L.n; i++) { P[i * 3] += mvX; P[i * 3 + 2] += mvZ; }
+    const seat = (s.seat || 0) * (1 - this.aw) + (landing?.seat || 0);
+    const shift = (s.shift || 0) * (1 - this.aw) + (landing?.shift || 0);
+    this.seated = (this.seated || 0) + (seat * S - (this.seated || 0)) * (1 - Math.exp(-dt * 14));
+    this.shf = (this.shf || 0) + (shift * S - (this.shf || 0)) * (1 - Math.exp(-dt * 10)); const mvX = Math.cos(s.yaw) * this.shf - Math.sin(s.yaw) * this.seated, mvZ = -Math.sin(s.yaw) * this.shf - Math.cos(s.yaw) * this.seated, moved = Math.abs(this.shf) + Math.abs(this.seated) > .0004; if (moved) for (let i = 0; i < L.n; i++) { P[i * 3] += mvX; P[i * 3 + 2] += mvZ; }
     const ox = f => moved ? f.ox - mvX : f.ox, oz = f => moved ? f.oz - mvZ : f.oz; // from where a foot is now to where it belongs
     // sit the hips a little when a planted leg would have to stretch
     for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k]; if (!f.on) continue; const a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, l = (len3(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) + len3(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2])) * .996, hx = P[c] + ox(f) - P[a], hz = P[c + 2] + oz(f) - P[a + 2], H = P[a + 1] - P[c + 1] - Math.min(0, f.up), m2 = l * l - hx * hx - hz * hz; need = Math.max(need, m2 > 0 ? H - Math.sqrt(m2) : .07); }
@@ -634,6 +698,13 @@ export class Rig {
     this.sk ||= 0; follow(this, 'sk', ((s.sink || 0) * (1 - this.aw) + land) * S, land ? 15 : 10, dt, !!s.drib); this.pd = (this.pd || 0) + (clamp(need, 0, .07 * S) - (this.pd || 0)) * (1 - Math.exp(-dt * 16)); const drop = Math.max(this.pd, this.sk, S * load * this.aw, S * brake); if (Math.abs(drop) > .0008) for (let i = 0; i < L.n; i++) P[i * 3 + 1] -= drop;
     // a foot on its way somewhere clears the floor, by more the faster it goes, or its toes would scrape along
     for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k], t = C[q + ' Toe0'] * 3, go = f.on || cut || dt <= 0 || f.ex == null ? 0 : len2(P[t] + ox(f) - f.ex, P[t + 2] + oz(f) - f.ez) / dt, want = lift > .02 ? 0 : SCUFF * S * sm(.25, 1.4, go), up = Math.max(0, want - this.sole(q) - drop - f.up); f.cl = cut ? 0 : (f.cl || 0) + (up - (f.cl || 0)) * (1 - Math.exp(-dt * (up > (f.cl || 0) ? 60 : 28))); f.up += f.cl; const off = clamp(this.sole(q) + drop + f.up, 0, .08 * S), dn = f.on ? slow * off : 0; f.dn = cut ? 0 : (f.dn || 0) + (dn - (f.dn || 0)) * (1 - Math.exp(-dt * 26)); f.dn = Math.min(f.dn, off); f.up -= f.dn; }
+    if (landing) {
+      const k = landing.side > 0 ? 0 : 1;
+      F[k].up = Math.max(F[k].up, landing.up * S);
+      const h = this.sole(k ? 'L' : 'R') + drop + F[1 - k].up;
+      const support = sm(-.02, .025, landing.t) * (1 - sm(.10, .18, landing.t));
+      F[1 - k].up -= clamp(h, 0, .032 * S) * support;
+    }
     // Remove the hop from a backdown and bring the lower shoe to
     // the court as he brakes or gathers the ball for a pull-up.
     const ground = s.halt ? sm(0, .09, s.halt.t) : shot ? sm(0, .10, t) * (1 - sm(.24, .32, t)) : s.base?.moving ? 1 : 0;
@@ -817,6 +888,8 @@ export class Rig {
   rest(q, f, still, dt) {
     const L = this.L, C = L.C, H = L.H, P = this.P, G = this.G, S = this.s, a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, e = C[q + ' Toe0'] * 3, g = C[q + ' Foot'] * 9, h = C[q + ' Toe0'] * 9, up = this.ru0 || (this.ru0 = V()), to = this.ru1 || (this.ru1 = V()), Z = this.rz || (this.rz = M3()), d = this.rd0 || (this.rd0 = V()), o = this.rd1 || (this.rd1 = V());
     const sole = () => this.sole(q);
+    // Leave clearance for the short step back to his stance after landing.
+    if (!f.on && f.amp && this.act?.landing?.t < .62) still *= 1 - sm(0, .025 * S, f.up);
     const low = sole(); const goal = still * (1 - sm(.06, .11, low / S)), was = f.fl ?? goal; f.fl = dt > 0 ? was + (goal - was) * (1 - Math.exp(-dt * (goal < was ? 18 : 11))) : goal; const w = f.fl * (1 - this.aw) * (1 - sm(.8, 2.4, this.bv)) * (1 - Math.min(1, f.cl / (SCUFF * S))); if (w < .01) return; const x = P[e], z = P[e + 2];
     for (const i of [g, h]) { up[0] = G[i + 1]; up[1] = G[i + 4]; up[2] = G[i + 7]; to[0] = up[0] * (1 - w); to[1] = up[1] * (1 - w) + w; to[2] = up[2] * (1 - w); nz(up); nz(to); between(up, to, Z); mm(Z, 0, G, i, G, i); }
     const toe = () => { for (let k = 0; k < 3; k++) d[k] = this.off[e + k]; mv(G, g, d, o); for (let k = 0; k < 3; k++) P[e + k] = P[c + k] + o[k] * S; }; toe();

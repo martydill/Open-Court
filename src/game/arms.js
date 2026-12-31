@@ -39,7 +39,18 @@ export class Arms {
     return s.side > 0 ? [a, b, c, d, toe] : [c, d, a, b, toe];
   }
   // up for a rebound if nobody has the ball, or else at the man who does
-  show(p, a) { const { r } = this, c = a.both ? this.bounce(p, a) : this.shot(p); return { board: !!a.both, kind: a.both ? chooseBoard(c, r) : chooseContest(c, r), side: c.side, ...this.pick }; }
+  show(p, a) {
+    const { r } = this, c = a.both ? this.bounce(p, a) : this.shot(p);
+    const show = { board: !!a.both, kind: a.both ? chooseBoard(c, r) : chooseContest(c, r), side: c.side, ...this.pick };
+    if (a.both && p.down?.s.board && p.down.t < .30) show.again = true;
+    if (a.both && c.near < 1.4) {
+      // Remember the opponent's side through the catch and landing.
+      const e = c.rival;
+      show.crowd = 1 - sm(.76, 1.4, c.near);
+      show.rival = Math.sign(Math.cos(a.yaw) * (e.x - p.x) - Math.sin(a.yaw) * (e.z - p.z)) || c.side;
+    }
+    return show;
+  }
   // what there is to go by when he jumps at a shot. front: 1 between him and the hoop, -1 straight behind him; wide: how far to one side the ball is
   shot(p) {
     const { G } = this, b = G.ball, h = b.own, c = Math.cos(p.yaw), s = Math.sin(p.yaw), l = c * (b.x - p.x) - s * (b.z - p.z), hand = p.pl.left ? 1 : -1, side = Math.abs(l) > .14 ? Math.sign(l) : hand; if (!h) return { d: 1, front: 1, wide: Math.abs(l), side, lay: 0, chasing: 0 };
@@ -48,7 +59,8 @@ export class Arms {
   // and when he goes for a rebound: where the ball will be when he is highest. near: how far off the next man on the other side is; tip: his own side missed, and he is close enough to put it back up
   bounce(p, a) {
     const { G } = this, b = G.ball, T = Math.max(0, TOP - a.t) / a.rate, x = b.x + b.vx * T - p.x - a.mv[0] * T * .7, z = b.z + b.vz * T - p.z - a.mv[1] * T * .7, c = Math.cos(a.yaw), s = Math.sin(a.yaw), l = c * x - s * z, hand = p.pl.left ? 1 : -1;
-    return { wide: Math.min(.6, Math.abs(l)), behind: -(s * x + c * z), near: G.acting.nearest(p)[0], tip: b.shot && b.shot.team === p.team && G.dh(p) < 2 ? 1 : 0, side: Math.abs(l) > .08 ? Math.sign(l) : hand };
+    const [near, rival] = G.acting.nearest(p);
+    return { wide: Math.min(.6, Math.abs(l)), behind: -(s * x + c * z), near, rival, tip: b.shot && b.shot.team === p.team && G.dh(p) < 2 ? 1 : 0, side: Math.abs(l) > .08 ? Math.sign(l) : hand };
   }
   // --------------------------------------------------------------- a hand on somebody's shot
   // the ball has just left it, or him. at: where it was; by: whose shot it was
@@ -106,7 +118,7 @@ export class Arms {
   // the middle of a ball that lies in his palm, as he is drawn
   palm(p, i) { const r = p.rig, A = r.L.arm[i], o = A.Ha * 9, w = r.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]), turn = v => { const q = [0, 1, 2].map(k => r.G[o + k * 3] * v[0] + r.G[o + k * 3 + 1] * v[1] + r.G[o + k * 3 + 2] * v[2]), l = Math.hypot(...q) || 1; return q.map(x => x / l); }, n = turn(A.pn), d = turn(A.hd); return w.map((v, j) => v + n[j] * GRIP[0] + d[j] * GRIP[1]); }
   inTheAir(f, { D, s, t, slap }) {
-    const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, o = W(m[0], 0, m[2]), past = (1 - sm(.15, .35, Math.hypot(b.x - o[0], b.z - o[2]) / S)) * (1 - sm(.30, .50, (b.y - m[1]) / S)), goal = s.board && free && !(a && a.hit) ? (1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2]))) * (1 - past) : 0, was = a && a.near, by = was ? Math.max(0, t - was.t) : 1, to = was ? clamp(goal, was.k - by * LET, was.k + by * RISE) : goal, exact = goal > 0 && Math.abs(goal - (was ? was.k : 0)) < .4; if (a) a.near = { k: to, t }; // past: it is down by his head or neck, where no hand can follow it. exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose. to: once somebody else has it, or it has gone by, they come away from it, but not at once
+    const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, o = W(m[0], 0, m[2]), past = (1 - sm(.15, .35, Math.hypot(b.x - o[0], b.z - o[2]) / S)) * (1 - sm(.30, .50, (b.y - m[1]) / S)), goal = s.board && free && !a?.tipped && !(a && a.hit) ? (1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2]))) * (1 - past) : 0, was = a && a.near, by = was ? Math.max(0, t - was.t) : 1, to = was ? clamp(goal, was.k - by * LET, was.k + by * RISE) : goal, exact = goal > 0 && Math.abs(goal - (was ? was.k : 0)) < .4; if (a) a.near = { k: to, t }; // past: it is down by his head or neck, where no hand can follow it. exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose. to: once somebody else has it, or it has gone by, they come away from it, but not at once
     for (const i of BOTH) {
       const g = sign(i), on = i === near;
       if (!on && !D.two) {
@@ -117,10 +129,21 @@ export class Arms {
           K[0] += .16 * open;
           K[1] += .23 * open;
         }
+        if (a?.bit) {
+          const brake = sm(.35, .59, t) * (1 - sm(.65, .90, t));
+          K[0] += .21 * brake;
+          K[1] += .25 * brake;
+        }
         this.arm(f, i, K, [.55, -.60, -.30], k, 34, palmAt(D.palm, K[1]));
         continue;
       }
       const K = key(!on && D.far || D.arm, a && a.hit ? Math.max(t, .82) : t) /* once he has slapped it his arms come down, and don't go up again */, sw = slap && on ? slap : null, N = blend(palmAt(D.palm, K[1]), D.palm, to); let n0 = unit(dv(g * N[0], N[1], N[2])), fast = 0; let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k, up = 1 - to; // up: his hand rises with his shoulder, but the ball doesn't
+      // After a tip the free ball keeps climbing. Finish with one hand
+      // extended toward the rim and let the guide hand fall away.
+      if (a?.tipped && on) {
+        const follow = sm(.40, .53, t) * (1 - sm(.55, .76, t));
+        q = blend(q, W(g * .18 * S, m[1] + .64 * S, m[2] + .31 * S), follow);
+      }
       if (to) { const v = this.along(p, i, [b.x, b.y, b.z], n0); q = blend(q, [b.x, b.y, b.z].map((x, j) => x - n0[j] * GRIP[0] - v[j] * GRIP[1]), to); w = 1; }
       else if (sw && (!sw.v || sw.u < .42)) { const c = this.slap(f, i, sw), o = this.socket(p, i), k = c.w; if (!sw.v) { const z = a.from ||= { T: Math.max(sw.T, .06), at: p.rig.sx == null ? q.map((v, j) => v - o[j]) : p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]).map((v, j) => v - o[j]) }; q = swept(o, z.at.map((v, j) => v + o[j]), c.q, sm(z.T, Math.min(SLAP.draw[1], z.T * .4), sw.T), sm(z.T, z.T * .5, sw.T)); } else q = swept(o, q, c.q, k); n0 = unit(blend(n0, c.n, k)); up = 1 - k; fast = sw.v ? 1 - sm(.16, .34, sw.u) : sm(SLAP.draw[0], SLAP.draw[1], sw.T); }
       if (on && a && (a.goes || a.hit)) q = this.round(p, a, this.socket(p, i), q);
@@ -240,8 +263,10 @@ export class Arms {
   }
   wait(f, { D, k, side, seal }) {
     for (const i of BOTH) {
-      const hand = side && sign(i) === side ? [.60, -.32, .30 - .43 * seal] : D.hand;
-      this.arm(f, i, hand, D.pole, k, 10, D.palm);
+      // Keep the elbow forward as the hand reaches back to feel the seal.
+      const near = sign(i) === side;
+      const hand = near ? [.60, -.32, .30 - .43 * seal] : D.hand;
+      this.arm(f, i, hand, near ? [.62, -.45, .36] : D.pole, k, 10, D.palm);
     }
   }
   // --------------------------------------------------------------- shared

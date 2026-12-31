@@ -74,7 +74,7 @@ export function openings(P, ix, [from, to]) {
 export function evenArmholes(P, N, si, sw, ix, shirt, size = .012) {
   const at = v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), V = all(ix, shirt);
   for (const l of openings(P, ix, shirt)) {
-    const L = l.map(at), n = L.length; if (Math.abs(L.reduce((s, p) => s + p[0], 0) / n) < .1) continue; // the neck or the hem
+    const L = l.map(at), n = L.length; if (L[0][1] < 1.2) continue; // leave the tucked hem alone, smooth the collar as well
     const go = L.map((p, i) => { const m = [0, 0, 0]; let s = 0; for (const way of [1, -1]) { let far = 0; for (let j = 0; j < n >> 1; j++) { const a = L[(i + way * j + n * 2) % n]; if (j) far += gap(a, L[(i + way * (j - 1) + n * 2) % n]); if (far > size * 3) break; const w = Math.exp(-((far / size) ** 2) / 2) * (j ? 1 : .5); s += w; for (let k = 0; k < 3; k++) m[k] += a[k] * w; } } return m.map((x, k) => x / s - p[k]); });
     const near = new Map(); for (const v of V) { const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2]; if (Math.abs(x - L[0][0]) > .25) continue; let best = 1, on = 0; for (let i = 0; i < n; i++) { const q = L[i], d = (x - q[0]) ** 2 + (y - q[1]) ** 2 + (z - q[2]) ** 2; if (d < best) { best = d; on = i; } } best = Math.sqrt(best); if (best < .11) near.set(v, [best, on]); }
     for (const [v, [d, on]] of near) { const k = 1 - sm(0, .030, d); if (k > 0) for (let i = 0; i < 3; i++) P[v * 3 + i] += go[on][i] * k; }

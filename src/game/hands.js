@@ -8,10 +8,20 @@ import { endOf } from '../animation/jumpers.js';
 import { RIM_GRIP } from '../animation/anim.js';
 import { STANDS, WIND, into, juggling, places } from '../animation/idles.js';
 import { CT } from './court.js';
+const TUCK = [.4, -1, -.5];
 const OVER = [.70, .55, .10]; // where the elbow points as he throws a dunk down: out and up, so that his forearm comes over the ring and not through it
 const GRIP = [.142, .085], BOTH = [0, 1], sign = i => i ? -1 : 1;
 // f and n as unit vectors, and n square to f, as the rig will have it: only then is the ball where GRIP says it is
 const squared = (f, n) => { const l = Math.hypot(...f) || 1, u = f.map(v => v / l), d = n[0] * u[0] + n[1] * u[1] + n[2] * u[2], q = n.map((v, k) => v - u[k] * d), m = Math.hypot(...q) || 1; return [u, q.map(v => v / m)]; };
+// Turn the palm under the ball as it reaches the hip. In an upright stance
+// the hand can cup it further underneath, letting the elbow drop.
+function hipGrip(dir, g, k, upright) {
+  return {
+    f: dir(-g * mix(.15, .72, k), mix(-.70, upright ? -.50 : -.68, k), mix(.70, .10, k)),
+    n: dir(-g * mix(.9, .68, k), mix(.30, .72, k), mix(.05, -.40, k)),
+    pole: [mix(.6, .90, k), mix(-.2, -.30, k), mix(-.75, -.32, k)]
+  };
+}
 export class Hands {
   constructor(G) { this.G = G; }
   // the first of these that applies
@@ -26,6 +36,14 @@ export class Hands {
       if (!f.def && !f.work && p.A.ctx === 'offReady') this.offer(f);
     }
     if (f.hold) G.holds.hands(f); if (f.screen) this.screening(f); if (f.cel) G.antics.hands(f); if (f.ag && !a && !f.own && !f.arm && !f.hold && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
+    // Tuck the near elbow under the ball through a contested catch and
+    // the transition from the landing pose to the ordinary hold.
+    const board = a ? a.show : f.own && b.st === 'hold' && p.board?.a?.show;
+    if (board?.rival) {
+      const h = f.H[board.rival > 0 ? 0 : 1];
+      const tuck = a ? sm(.58, .84, a.t) : 1 - sm(1, 1.30, p.board.t);
+      if (tuck && h?.pole) h.pole = h.pole.map((v, j) => mix(v, TUCK[j], tuck));
+    }
     if (a && a.name !== 'block' || f.own && (p.cr || f.arm)) for (const h of f.H) if (h) h.exact = h.join = true;
   }
   // Show the passer one hand on the way out of a cut. Bring the other
@@ -69,6 +87,9 @@ export class Hands {
       const out = sm(.03, .20, A.ds);
       this.G.arms.arm(f, j, [.20 + .22 * out, -.20 - .065 * out, .35 + .12 * out],
         [.58, -.70, -.29], .94 * f.firstBounce, 18, [-.5, -.68, .53]);
+      // Carry the wrist's catch velocity into the shield even if this
+      // is its first smoothed target and there is no earlier sample.
+      H[j].begin = A.ds <= this.G.dt;
       return;
     }
     if (f.exit && !f.exit.back && !p.hs) {
@@ -81,15 +102,13 @@ export class Hands {
   }
   // both hands on it, or one while he plays with it
   holding(f) {
-    const { p, H, F, ball: b } = f, A = p.A, y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), dir = (l, u, f) => [c * l + s * f, u, -s * l + c * f], base = [b.x, b.y - A.air * p.s, b.z], one = A.grip ? (A.grip === 'hip' ? 1 : 0) : -1, line = this.G.freeThrows.shooter(p);
+    const { p, H, F, ball: b, practiceHold } = f, A = p.A, y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), dir = (l, u, f) => [c * l + s * f, u, -s * l + c * f], base = [b.x, b.y - A.air * p.s, b.z], one = A.grip ? (A.grip === 'hip' ? 1 : 0) : -1, line = this.G.freeThrows.shooter(p);
     for (const i of BOTH) {
       const g = sign(i); if (one >= 0 && i !== one) continue; const sh = p.rig.shoulder(i), up = mix(mix(.42, -.60, sm(.12, .42, (sh[1] - base[1]) / p.s)), -.05, A.cup); // the fingers follow the forearm: down when the ball is low, up when it is high
-      // Turn the palm under the ball as it reaches the hip. Doing it while the ball is still in front snaps the wrist across it.
-      const hip = one >= 0 ? sm(.16, .30, g * A.bp[0]) : 0;
-      const [f, n] = one >= 0
-        ? squared(dir(-g * mix(.15, .72, hip), mix(-.70, -.68, hip), mix(.70, .10, hip)), dir(-g * mix(.9, .68, hip), mix(.30, .72, hip), mix(.05, -.40, hip)))
-        : squared(dir(-g * .12, up, .9), dir(-g, .02 + A.cup * .75, .06));
-      const pole = one >= 0 ? [mix(.6, .90, hip), mix(-.2, -.30, hip), mix(-.75, -.32, hip)] : line ? [.15, -.8, -.6] : [.55 + .35 * A.gk, -.5, -.45 + .45 * A.gk];
+      // Turning while the ball is still in front snaps the wrist across it.
+      const hip = one >= 0 && hipGrip(dir, g, sm(.16, .30, g * A.bp[0]), practiceHold);
+      const [f, n] = hip ? squared(hip.f, hip.n) : squared(dir(-g * .12, up, .9), dir(-g, .02 + A.cup * .75, .06));
+      const pole = hip ? hip.pole : line ? [.15, -.8, -.6] : [.55 + .35 * A.gk, -.5, -.45 + .45 * A.gk];
       H[i] = { p: [0, 1, 2].map(k => base[k] - n[k] * .142 - f[k] * .085), f, n, w: 1, c: base, on: GRIP, pole, rate: 14 }; F[i] = 1; // guarded, he leans over it: elbows wide, clear of his chest
     }
   }
@@ -194,6 +213,11 @@ export class Hands {
       } const phi = g * (a.two ? .47 : main ? .34 : .50), cp = Math.cos(phi), sp = Math.sin(phi); G.hoops.rimAt(h, a.ux, a.uz, lv[0], lv[2], phi, bar); const ix = cp * a.ux - sp * lv[0], iz = cp * a.uz - sp * lv[2], sh = p.rig.shoulder(i), hz = (bar[0] - sh[0]) * ix + (bar[2] - sh[2]) * iz, el = clamp(Math.atan2(bar[1] - sh[1], hz), .5, 1.75), [out, gb] = RIM_GRIP.map(v => v * p.s);
       const e = main ? mix(mix(-.95, .10, sm(.045, .15, T)), el, sm(.13, .30, T)) : el, cc = main ? mix(.035, gb, sm(.04, .16, T)) : gb, f = [ix * Math.cos(e), Math.sin(e), iz * Math.cos(e)], n = [ix * Math.sin(e), -Math.cos(e), iz * Math.sin(e)]; let P = [0, 1, 2].map(k => bar[k] - f[k] * cc - n[k] * out), w = main ? 1 : sm(0, .34, T), grip = main ? sm(.13, .24, T) * (keep || a.hg ? 1 : .4) : sm(.26, .36, T);
       const deep = main ? 1 - sm(.06, .15, T) : 0; if (deep > 0) { const at = [bar[0] + ix * .09, bar[1] + .105 * p.s, bar[2] + iz * .09], ff = [ix * .42, -.91, iz * .42], nn = [-ix * .91, -.42, -iz * .91]; P = P.map((v, m) => mix(v, at[m], deep)); for (let m = 0; m < 3; m++) { f[m] = mix(f[m], ff[m], deep); n[m] = mix(n[m], nn[m], deep); } }
+      // As the shoulders travel forward, drive the wrist deeper through the hoop.
+      if (deep && !keep && !a.hg) {
+        const reach = Math.min(.14, Math.max(0, (p.x - a.ex) * a.ux + (p.z - a.ez) * a.uz));
+        P[0] += a.ux * reach * deep; P[1] -= .03 * deep; P[2] += a.uz * reach * deep;
+      }
       if (!a.lastH) a.lastH = []; if (main && a.lastH[i] && !a.lastH[i].left) { a.lastH[i].left = true; a.lastH[i].p = p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]); } /* where it really was, which may be short of the place it was sent to */ if (main && T < .06 && a.lastH[i]) { const k = 1 - Math.pow(1 - T / .06, 1.6), q = a.lastH[i]; P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } // on from where the dunk left it
       if (!main && a.D.free) { const k = sm(0, .34, T); this.balance(H, a, p, dv); const q = H[i]; if (k < 1) { P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } w = 1; } // from where it was held out
       const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - .12); if (a.dropped) {
@@ -219,7 +243,8 @@ export class Hands {
     const G = this.G, { p, c, s, W, dv, H, F, ball: b } = f, z = Math.max(.34, G.throws.mid(p)[2] + .28 * p.s);
     for (const i of BOTH) { const g = sign(i), o = Math.sin(G.t * (2.1 + p.A.seed) + p.id + i * 2) * .035 + Math.sin(G.t * 4.7 + i * 3 + p.id) * .015, lx = c * (b.x - p.x) - s * (b.z - p.z), bs = lx * g > 0 ? 1 : 0; H[i] = { p: W(g * .56 + o + .055 * clamp(f.vl / 3, -1, 1), (bs ? clamp(b.y + .12, .72, 1.12) : 1.38) * p.s + o, z + (bs ? .085 : -.04)), f: dv(g * .5, .55, .7), n: dv(-g * .1, -.1, 1), w: .85, pole: [.7, -.5, -.1], rate: 7, soft: 6, calm: true }; F[i] = .5; }
   }
-  screening({ p, W, dv, H, F }) { for (const i of BOTH) { const g = sign(i); H[i] = { p: W(-g * .07, (i ? 1.13 : 1.21) * p.s, .27 + i * .035), f: dv(-g * .92, .18, .12), n: dv(0, -.12, -1), w: 1, pole: [.72, -.45, .05], rate: 10 }; F[i] = 1; } }
+  folded({ p, W }, i) { return W(-sign(i) * .07, (i ? 1.13 : 1.21) * p.s, .27 + i * .035); }
+  screening(f) { const { dv, H, F } = f; for (const i of BOTH) { const g = sign(i); H[i] = { p: this.folded(f, i), f: dv(-g * .92, .18, .12), n: dv(0, -.12, -1), w: 1, pole: [.72, -.45, .05], rate: 10 }; F[i] = 1; } }
   // the small movements that are not in the captured clips
   gesture(f) {
     const { p, ag, c, s, W, dv } = f; if (ag.clip) f.H = [null, null]; const H = f.H, k = sm(0, .18, ag.t / ag.len) * (1 - sm(.86, 1, ag.t / ag.len));
@@ -244,7 +269,7 @@ export class Hands {
     };
     if (ag.n === 'juggle') for (const i of BOTH) { const s = sign(i), q = juggling(i, t, g); put(i, { c: q.held ? B : W(q.at[0], q.at[1] * S, q.at[2]), on: q.held, f: dv(-s * q.in, q.up, 1 - .4 * q.in), n: dv(-s * Math.sin(q.roll), Math.cos(q.roll), .02), pole: [.45, -.75, -.45] }, q.open); GR[i] = .30 * (1 - q.open) * k; }
     else if (ag.n === 'palm') { const o = 1 - a, up = clamp((b.y / S - .90) / .23, 0, 1); put(a, { on: 1, f: dv(-g * .10, mix(-.62, .02, up), mix(.75, .98, up)), n: dv(-g * mix(.25, .12, up), -.90, mix(-.30, .10, up)), pole: [.55, -.35, -.75] }); put(o, { p: W(-g * .29, .92 * S, .06), f: dv(0, -.95, .25), n: dv(g * .95, 0, -.2), w: .02, pole: [.4, -.3, -.8] }, 0); GR[o] = .16 * k; }
-    else if (ag.n === 'tuck') { const o = 1 - a, h = STANDS.hips.hand(places(p.rig, p), o); put(a, { on: 1, f: dv(-g * .15, -.70, .70), n: dv(-g * .9, .30, .05), pole: [.6, -.2, -.75] }); put(o, h, 0); GR[o] = h.fold * k; }
+    else if (ag.n === 'tuck') { const o = 1 - a, h = STANDS.hips.hand(places(p.rig, p), o); put(a, { on: 1, ...hipGrip(dv, g, 1, true) }); put(o, h, 0); GR[o] = h.fold * k; }
     else if (ag.n === 'finger') {
       // the ball sits on his fingertip; now and then the other hand brushes its side to keep it going. In between it hangs in the air in front of him, going with his chest, and draws back before it goes up
       const o = 1 - a, T = p.rig.L.tip[a], fd = dv(g * .02, .87, .49), n0 = dv(-g * .72, 0, -.69), d = n0.reduce((s, v, j) => s + v * fd[j], 0), l = Math.hypot(...fd), fu = fd.map(v => v / l), nn = n0.map((v, j) => v - fu[j] * d / l), m = Math.hypot(...nn), n = nn.map(v => v / m), x = [fu[1] * n[2] - fu[2] * n[1], fu[2] * n[0] - fu[0] * n[2], fu[0] * n[1] - fu[1] * n[0]];

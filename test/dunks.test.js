@@ -74,6 +74,23 @@ function play(style, { left = false, x = 0, man = 0, jump, user = false, hung = 
 }
 const sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), unit = a => a.map(v => v / (len(a) || 1)), at = (p, n) => p.rig.bone(n, [0, 0, 0]), bend = (p, q) => { const u = unit(sub(at(p, q + ' Forearm'), at(p, q + ' UpperArm'))), f = unit(sub(at(p, q + ' Hand'), at(p, q + ' Forearm'))); return [Math.acos(Math.max(-1, Math.min(1, u[0] * f[0] + u[1] * f[1] + u[2] * f[2]))) * 180 / Math.PI, u, f]; };
 const axis = (p, j) => { const i = p.rig.L.C.Spine2 * 9; return [p.rig.G[i + j], p.rig.G[i + 3 + j], p.rig.G[i + 6 + j]]; }, inFront = (p, v) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), d = sub(v, at(p, 'Spine2')); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; };
+describe('momentum after a dunk', () => {
+  for (const style of ['one', 'plant-two', 'reverse', 'stand']) test(style + ' carries the approach through release and slows on landing', () => {
+    let last, approach, release, landing, finish;
+    play(style, { x: .7, user: true }, (G, p, a) => {
+      const along = (p.x - a.ex) * a.ux + (p.z - a.ez) * a.uz;
+      if (a.t < a.rel) approach = along - last;
+      else if (release == null) release = along - last;
+      else assert.ok(along - last <= 1.1 * approach, 'the faster drop must not speed up horizontal travel');
+      if (a.t >= a.land) landing ??= along;
+      finish = along; last = along;
+    });
+    assert.ok(approach > 0 && release > .9 * approach && release < 1.1 * approach);
+    assert.ok(style === 'stand' ? landing > .2 && landing < .6 : landing > .85 && landing < 1.35);
+    assert.ok(finish >= landing && finish - landing < .05);
+  });
+});
+
 describe('a running takeoff', () => {
   for (const [style, D] of Object.entries(DUNKS)) if (!D.base) test(style + ': plants opposite the finishing hand and drives that knee up', () => {
     for (const left of [false, true]) {

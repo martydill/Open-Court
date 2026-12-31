@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import { TEAMS } from '../src/game/league.js';
 import { Take, catalogue, record } from '../src/debug/takes.js';
 import { unpack } from '../src/animation/anim.js';
+import { carve, shoulders } from '../src/characters/neck.js';
 import { Flesh } from '../src/characters/flesh.js';
 import { lib, motionJson } from './helpers.js';
 
@@ -39,7 +40,7 @@ describe('raised arms', () => {
   });
   test('and with both hands up in front of a shot', () => { let n = 0; play(items(/^hand-tall$/)[0], (t, arms) => { if (t.t < .8 || t.t > 1.2) return; n++; for (const i of [0, 1]) { assert.ok(bend(t.p.rig, i) < 45, `${bend(t.p.rig, i).toFixed(0)}° at ${t.t.toFixed(2)}`); assert.ok(arms[i].hand > 60); } }); assert.ok(n > 10); });
   test('are thick at the shoulder from every side, where the skin would cave in', () => {
-    const g = motionJson(), M = g.geo.meta, u = n => unpack(g.geo.data[n], g.geo.shape[n]).slice(), ix = u('idx'), N = u('nor'), si = u('si'), sw = u('sw'), S = []; M.groups.reduce((o, n) => { S.push([o, o + n]); return o + n; }, 0); const P = Float32Array.from(u('pos'), v => M.pos[0] + v / 65535 * M.pos[1]), flesh = new Flesh(P, si, sw, ix, S, g.bones, g.H);
+    const g = motionJson(), M = g.geo.meta, u = n => unpack(g.geo.data[n], g.geo.shape[n]).slice(), ix = u('idx'), N = u('nor'), si = u('si'), sw = u('sw'), S = []; M.groups.reduce((o, n) => { S.push([o, o + n]); return o + n; }, 0); const P = Float32Array.from(u('pos'), v => M.pos[0] + v / 65535 * M.pos[1]); carve(P, N); shoulders(P, N); const flesh = new Flesh(P, si, sw, ix, S, g.bones, g.H);
     // the area of a cut across his upper arm, that far from the shoulder to the elbow, in square centimetres
     const areas = ({ rig, pl }, i, shares, flat = []) => {
       const q = P.slice(), bm = new Float32Array(g.bones.length * 16), put = new Map(); flesh.apply(q, new Int8Array(N), pl.look.b); rig.write(bm); const skin = v => { if (!put.has(v)) { const o = [0, 0, 0]; for (let k = 0; k < 4; k++) { const w = sw[v * 4 + k] / 255, e = si[v * 4 + k] * 16; for (let j = 0; j < 3; j++) o[j] += w * (bm[e + j] * q[v * 3] + bm[e + 4 + j] * q[v * 3 + 1] + bm[e + 8 + j] * q[v * 3 + 2] + bm[e + 12 + j]); } put.set(v, o); } return put.get(v); };

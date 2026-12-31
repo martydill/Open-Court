@@ -50,6 +50,16 @@ export class Throws {
     const q = p.got; if (own && q && !a && b.st === 'hold') { const k = 1 - sm(.02, TAKE + .10, q.t); return k > 0 ? { kind: q.kind, at: q.at, to: q.at, k, had: true } : null; }
     if (own || a || p.emo || b.st !== 'pass' || !b.pass || b.pass.to !== p || b.pass.lob) return null;
     const met = this.meeting(p, b, c, s), left = met.t, kind = this.kind(p, met, b.pass), at = this.before(p, met.at, kind, b.pass.take), k = 1 - sm(CATCHES[kind].early ? .34 : .20, CATCHES[kind].early ? .60 : .42, left);
+    // On a lead pass the runner can outrun the projected catch point.
+    // Show a target on the side the pass came from, then bring it forward
+    // with the stride. Keep the original forecast for possession and timing.
+    const from = b.pass.from, speed = s * p.vx + c * p.vz;
+    if (speed > 3.5 && from?.x != null) {
+      const side = clamp((c * (from.x - p.x) - s * (from.z - p.z)) / 2, -1, 1);
+      const run = sm(3.5, 5, speed) * (1 - sm(-.1, .32, met.at[2]));
+      at[0] = mix(at[0], .45 * side * p.s, run);
+      at[2] = mix(at[2], (.53 + .07 * (1 - Math.abs(side))) * p.s, run);
+    }
     // The bounce replaces a predicted height with a measured one. Ease
     // the correction while the ball is still out of reach.
     const was = b.pass.take;

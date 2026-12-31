@@ -68,7 +68,7 @@ export class Holds {
     const pair = this.pairs.get(p);
     if (pair?.p === q.of && q.kind === 'over') {
       // Turn the near shoulder through first, then bring the hips around.
-      const turn = k * (.44 + .45 * pair.pressure);
+      const turn = k * (.31 + .34 * pair.pressure);
       const clear = k * sm(.06, .22, pair.t) * (1 - sm(.30, .55, pair.t));
       return { q, D, pair, body: {
         shift: -.073 * q.side * clear, seat: .043 * pair.hit, lean: .06 + .11 * turn, twist: -q.side * turn, bend: -q.side * (.14 * pair.pressure + .10 * pair.hit),
@@ -78,7 +78,8 @@ export class Holds {
       const drive = pair.pressure * k;
       return { q, D, pair, body: {
         lean: .17 * drive, twist: -.27 * q.side * drive, bend: -.16 * q.side * drive,
-        seat: .06 * pair.hit,
+        // Keep the trailing shoulder behind the seal as the hips turn.
+        seat: .06 * pair.hit + .11 * drive,
         sink: .09 * drive + .04 * pair.hit, bow: .08 * drive + .08 * pair.hit, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
     }
     return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, lean: A * w / n * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
@@ -116,17 +117,24 @@ export class Holds {
       // Swim the near forearm up past the screener's shoulder and tuck
       // the trailing elbow behind the ribs.
       const up = sm(0, .65, f.hold.pair.pressure) * (1 - sm(.32, .58, f.hold.pair.t));
-      G.arms.arm(f, i, [.20, .08 + .37 * up, .13], [.38, -.55, -.78], k, 26);
-      G.arms.arm(f, 1 - i, [.30, -.32, -.16], [.6, -.55, -.5], k, 16);
+      G.arms.arm(f, i, [.23, -.25 + .55 * up, .38], [.51, -.68, -.35], k, 16);
+      G.arms.arm(f, 1 - i, [.31, -.41, -.06], [.6, -.55, -.5], k, 16);
+      return;
+    }
+    // As the two shoulders draw level there is no space between their
+    // chests for a bent elbow. Brace along the outside of the near hip.
+    const duel = this.duels.current;
+    if (f.hold.pair || duel?.e === p && duel.p === q.of && (duel.kind === 'drive' || duel.kind === 'post')) {
+      const box = !!f.hold.pair;
+      G.arms.arm(f, i, box ? [.42, -.22, .29 - .38 * sm(.22, .54, f.hold.pair.t)] : [.42, -.26, .26], [.9, -.45, -.55], k, 22);
+      if (box) G.arms.arm(f, 1 - i, [.41, .14 + .19 * k, .31], [.6, -.7, -.25], k, 14);
       return;
     }
     if (D.free) { this.own(f, i, D.free, [.55, -.35, .10], k, m); } else {
-      const A = f.hold.pair ? { ...D.arm, y: 1.39, round: .16, pole: [.62, -.68, -.36] } : D.arm, g = sign(i), t = this.surface(p, q.of, A.y, A.round * -g), n = t.out.map(v => -v), across = [t.out[2] * g, 0, -t.out[0] * g], d = unit([0, 1, 2].map(j => across[j] * A.across + (j === 1 ? A.up : 0) - t.out[j] * .15)), a = d.reduce((s, v, j) => s + v * n[j], 0), v = unit(d.map((x, j) => x - n[j] * a)), to = t.at.map((x, j) => x + t.out[j] * PALM - v[j] * KNUCKLES), w = G.arms.within(p, i, to);
-      H[i] = { p: w, f: v, n, w: own ? Math.max(k, H[i] ? H[i].w * (1 - k) : 0) : k, pole: A.tuck ? this.elbow(f, q, A) : A.pole, rate: f.hold.pair ? 25 : 16, soft: f.hold.pair ? 48 : 26, arc: true, calm: !f.hold.pair }; F[i] = .8;
+      const A = D.arm, g = sign(i), t = this.surface(p, q.of, A.y, A.round * -g), n = t.out.map(v => -v), across = [t.out[2] * g, 0, -t.out[0] * g], d = unit([0, 1, 2].map(j => across[j] * A.across + (j === 1 ? A.up : 0) - t.out[j] * .15)), a = d.reduce((s, v, j) => s + v * n[j], 0), v = unit(d.map((x, j) => x - n[j] * a)), to = t.at.map((x, j) => x + t.out[j] * PALM - v[j] * KNUCKLES), w = G.arms.within(p, i, to);
+      H[i] = { p: w, f: v, n, w: own ? Math.max(k, H[i] ? H[i].w * (1 - k) : 0) : k, pole: A.tuck ? this.elbow(f, q, A) : A.pole, rate: 16, soft: 26, arc: true, calm: true }; F[i] = .8;
     }
-    if (f.hold.pair && q.kind === 'crash') {
-      G.arms.arm(f, 1 - i, [.41, .14 + .19 * k, .31], [.6, -.7, -.25], k, 14);
-    } else if (D.off && !own) { const j = 1 - i; this.own(f, j, D.off, [.60, -.60, -.25], k * .9, m); }
+    if (D.off && !own) { const j = 1 - i; this.own(f, j, D.off, [.60, -.60, -.25], k * .9, m); }
   }
   // With the other man beside him and not in front, an elbow that went out to the side would be in him: it goes back instead
   elbow(f, { of: e, side }, A) { const [l, w] = this.from(f, e.x, e.z), k = sm(.55, 1.05, Math.atan2(l * side, w)); return A.pole.map((v, j) => mix(v, A.tuck[j], k)); }

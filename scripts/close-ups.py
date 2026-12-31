@@ -3,7 +3,7 @@
     python3 scripts/close-ups.py <checkout of microsoft/Microsoft-Rocketbox> [head id ...]
 
 Needs Pillow and NumPy, and is only run when a head is added or changed. For each head it writes the face at full resolution:
-<id>.webp is its colour, graded like assets/heads/<id>.jpg, and <id>_n.jpg holds, at three quarters of that size, the normal's x and y in red and green and the shine in blue.
+<id>.webp is its colour, graded like assets/heads/<id>.jpg, and <id>_n.jpg holds the normal's x and y in red and green and the shine in blue. Both maps keep every sample across the face.
 """
 import sys
 from multiprocessing import Pool
@@ -13,6 +13,9 @@ import numpy as np
 from PIL import Image
 
 HEADS = Path(__file__).resolve().parent.parent / 'assets' / 'heads'
+PORTRAITS = {'hero', 'O3', 'a10'}  # keep the original three showcase encodings
+COLOR = dict(quality=86, method=6)
+RELIEF = dict(quality=80, subsampling=0, optimize=True)
 BOX = (432, 96, 1648, 1120)  # the face and ears, in pixels of the 2048 x 2048 original; CLOSE in src/shaders.js is the same box
 A, P = 'Adults/Male_Adult_', 'Professions/'
 SOURCE = {
@@ -43,21 +46,23 @@ def picture(path):
     return np.asarray(Image.open(path).convert('RGB').resize((2048, 2048), Image.BICUBIC).crop(BOX), np.float32)
 
 
-def make(job):
+def make(job, heads=HEADS):
     root, head = job
     folder, stem = SOURCE[head].rsplit('/', 1)
     src = lambda kind: next((root / 'Assets/Avatars' / folder / 'Textures').glob(f'{stem}_head_{kind}*.tga'))
     # the original's detail with the game's grading; where the game's picture was repainted, the game's picture
-    old, new = picture(HEADS / f'{head}.jpg'), picture(src('color'))
+    old, new = picture(heads / f'{head}.jpg'), picture(src('color'))
     out = new * (blur(old, 7) + 1) / (blur(new, 7) + 1)
     off = np.abs(blur(out, 3) - blur(old, 3)).max(2, keepdims=True)
     k = blur(np.clip((off - 14) / 14, 0, 1), 5)
     out = out * (1 - k) + old * k
-    Image.fromarray(np.clip(out + .5, 0, 255).astype(np.uint8)).save(HEADS / 'close' / f'{head}.webp', quality=78, method=6)
+    showcase = head in PORTRAITS
+    Image.fromarray(np.clip(out + .5, 0, 255).astype(np.uint8)).save(heads / 'close' / f'{head}.webp', **(dict(quality=94, method=6) if showcase else COLOR))
     # shine is scaled so that every face has the same typical value, since the originals differ a lot in exposure
     n, s = picture(src('normal')), picture(src('specular')).mean(2)
     s = np.clip(s * 80 / max(8, np.median(s[380:760, 350:866])), 0, 255)
-    Image.fromarray(np.dstack([n[..., 0], n[..., 1], s]).astype(np.uint8)).resize((912, 768), Image.LANCZOS).save(HEADS / 'close' / f'{head}_n.jpg', quality=68, subsampling=0, optimize=True)
+    relief = Image.fromarray(np.dstack([n[..., 0], n[..., 1], s]).astype(np.uint8))
+    relief.save(heads / 'close' / f'{head}_n.jpg', **(dict(RELIEF, quality=94) if showcase else RELIEF))
     return head
 
 

@@ -1,11 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, drawSize, shutter, effects, spreadBox } from '../../src/render/quality.js';
+import { Pace, LEVELS, drawSize, shutter, effects, spreadBox } from '../../src/render/quality.js';
 const million = ([w, h]) => w * h / 1e6, near = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} is not ${b}`), ultra = { ultra: true };
 describe('picture size', () => {
   test('usually no more than 2.4 million pixels, however big the window', () => { assert.deepEqual(drawSize(1920, 1080, 1, LEVELS[0]), [1920, 1080]); near(million(drawSize(2560, 1440, 1, LEVELS[0])), 2.4); near(million(drawSize(3840, 2160, 1, LEVELS[0])), 2.4); });
   test('Ultra draws every pixel of a 1440p or 4K screen, and stops there', () => { assert.deepEqual(drawSize(2560, 1440, 1, LEVELS[0], ultra), [2560, 1440]); near(drawSize(3840, 2160, 1, LEVELS[0], ultra)[1] / 2160, 1); near(drawSize(1920, 1080, 2, LEVELS[0], ultra)[1] / 2160, 1); near(million(drawSize(5120, 2880, 1, LEVELS[0], ultra)), 8.3); });
-  test('phones draw less, and Ultra makes no difference to them', () => { near(million(drawSize(844, 390, 3, LEVELS[0], { phone: true })), 844 * 390 * 4 / 1e6); near(million(drawSize(1200, 900, 2, LEVELS[0], { phone: true })), 1.5); assert.deepEqual(drawSize(1200, 900, 2, LEVELS[0], { phone: true, ultra: true }), drawSize(1200, 900, 2, LEVELS[0], { phone: true })); });
+  test('phones use a lower pixel limit until Ultra is enabled', () => { near(million(drawSize(844, 390, 3, LEVELS[0], { phone: true })), 844 * 390 * 4 / 1e6); near(million(drawSize(1200, 900, 2, LEVELS[0], { phone: true })), 1.5); assert.deepEqual(drawSize(1200, 900, 2, LEVELS[0], { phone: true, ultra: true }), [2400, 1800]); });
   test('every step down draws no more than the one before, and both settings end at the same size', () => {
     for (const [w, h, r] of [[1280, 720, 1], [1920, 1080, 1], [2560, 1440, 1], [3840, 2160, 1], [1512, 982, 2]]) { for (const o of [{}, ultra]) LEVELS.reduce((was, l) => { const n = million(drawSize(w, h, r, l, o)); assert.ok(n <= was); return n; }, Infinity); assert.deepEqual(drawSize(w, h, r, LEVELS.at(-1), ultra), drawSize(w, h, r, LEVELS.at(-1))); }
   });
@@ -49,5 +49,30 @@ describe('rendering costs', () => {
     assert.deepEqual(spreadBox(area, 480, 270), [117, 64, 246, 142]);
     assert.deepEqual(spreadBox(area, 480, 270, .0018), [112, 64, 256, 142]);
     assert.deepEqual(spreadBox([0, 0, 1, 1], 64, 32, .0018), [0, 0, 64, 32]);
+  });
+});
+
+describe('graphics presets', () => {
+  test('fixed presets hold their resolution and effects at slow and fast frame rates', () => {
+    for (const smallScreen of [true, false]) {
+      const picture = { smallScreen };
+      let pixels = 0;
+      for (const [preset, level] of [['low', 4], ['medium', 2], ['high', 0], ['ultra', 0]]) {
+        const pace = new Pace(picture, { preset, automatic: false });
+        for (let i = 0; i < 3000; i++) assert.equal(pace.frame(i < 1000 ? 90 : 8), false);
+        assert.equal(picture.level, level); assert.equal(picture.ultra, preset === 'ultra');
+        const size = million(drawSize(3840, 2160, 1, LEVELS[picture.level], picture));
+        assert.ok(size > pixels); pixels = size;
+      }
+    }
+  });
+  test('automatic scaling recovers only to the preset and disabling it restores Ultra immediately', () => {
+    const picture = { smallScreen: true }, pace = new Pace(picture, { preset: 'medium', automatic: true });
+    const frames = (n, ms) => { for (let i = 0; i < n; i++) pace.frame(ms); };
+    frames(300, 60); assert.ok(picture.level > 2);
+    frames(6000, 10); assert.equal(picture.level, 2);
+    pace.reset({ preset: 'ultra', automatic: true }); frames(300, 60); assert.ok(picture.level > 0);
+    pace.reset({ preset: 'ultra', automatic: false }); frames(300, 60);
+    assert.equal(picture.level, 0); assert.equal(picture.phone, false); assert.equal(picture.ultra, true);
   });
 });

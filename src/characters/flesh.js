@@ -25,8 +25,10 @@ const ridge = (angle, centre, width) => round(angle, centre, width) - width / (2
 function upper(t, a) {
   // The deltoid wraps over the top of the humerus and tapers to a point
   // on the outside. The biceps and triceps run down opposite sides.
-  const cap = .009 * lop(t, .12, .18, .19) * ridge(a, 1.30, 1.14);
-  const edge = .0026 * bump(t, .345, .085) * ridge(a, 1.18, .74);
+  // Bring the lateral head over the shoulder joint. Fade before the
+  // biceps so the cap still has a distinct lower edge with the arm bent.
+  const cap = .0092 * lop(t, .095, .16, .185) * ridge(a, 1.49, 1.10);
+  const edge = .0016 * bump(t, .345, .085) * ridge(a, 1.18, .74);
   const front = .006 * lop(t, .51, .20, .18) * ridge(a, 0, .84);
   const back = .0065 * lop(t, .42, .23, .26) * ridge(a, 2.87, .93);
   const outer = .004 * bump(t, .68, .16) * ridge(a, 1.50, .58);
@@ -92,8 +94,8 @@ export class Flesh {
         }
         for (let i = 0; i < 3; i++) { cut[o + i] += m[i] * relief * W[k]; flex[o + i] += m[i] * p2 * W[k]; pump[o + i] += m[i] * p1 * W[k]; mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
       const up = 1 - sm(1.66, 1.745, y); // the neck stretches evenly to the head, which stays put, or it tears
-      // the shoulder line: the muscle beside the neck goes one way and the point of the shoulder the other
-      slope[o + 1] = (.026 * bump(ax, .095, .045) - .020 * bump(ax, .23, .065)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .009 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
+      // The fade into the neck leaves about half the lift at the strap.
+      slope[o + 1] = (.020 * bump(ax, .095, .055) - .012 * bump(ax, .23, .080)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .009 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
       const w = W[5], front = sm(-.01, .08, z), back = sm(0, -.07, z), side = sm(.05, .16, ax), hip = Math.min(1, w + W[3]); // the outside of the hips goes with the thighs
       seat[o] += hip * sg * .018 * bump(y, 1.00, .09) * side; seat[o + 2] -= hip * .020 * bump(y, 1.00, .09) * bump(ax, .08, .09) * back; if (w < .01 || y < .85) continue;
       // Carry the same contours through skin and shirt. Broad pectoral

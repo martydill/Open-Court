@@ -1,7 +1,8 @@
 // Short, tightly curled hair as a barber leaves it: a hairline of his own with its corners, sides that fade into the skin, waves, and sometimes a line shaved into it.
 // Everything goes by a place on the head at rest, in metres, so it is the same on the skin (BARBER in shaders.js) and in the hair that stands on it (hair.js). Always the same for the same man.
 import { sm } from '../math.js';
-import { dice, fullBeard, whiskers } from './complexion.js';
+import { age, dice, fullBeard, whiskers } from './complexion.js';
+import { likeness } from './likeness.js';
 const CURLY = new Set(['fade', 'twist', 'fro', 'top', 'braids']);
 // How usual, where the hair is shaved to the skin, how far above that it has its full length, how much lower both are at the back, and how crisp the hairline is at least
 const FADES = { low: [.846, .062, .050, .5], mid: [.862, .062, .034, .6], high: [.880, .052, .016, .7], taper: [.832, .042, .060, .3], even: [.70, .01, 0, 0] };
@@ -10,7 +11,7 @@ export const FACE = { corner: 46.5, bottom: 1.852, nape: 1.788 }; // where the c
 // null when his hair is as photographed: straight hair and shaved heads
 export function barber(p) {
   const { hair } = p.look; if (!hair || !CURLY.has(hair[0])) return null; const r = dice(p, 97), kinds = USUAL[hair[0]]; let n = r() * kinds.reduce((t, k) => t + k[1], 0); const [kind] = kinds.find(k => (n -= k[1]) < 0) || kinds[0], [low, span, drop, crisp] = FADES[kind], short = hair[0] === 'fade';
-  return {
+  const cut = {
     kind, low: 1 + low + (kind === 'even' ? 0 : (r() - .5) * .012), span, drop,
     crisp: crisp + (1 - crisp) * r(), // 0 as it grows, 1 straight from the clippers
     line: 1.9475 + (r() + r() - 1) * .0065, // how high his forehead is
@@ -21,6 +22,11 @@ export function barber(p) {
     bare: !whiskers(p), // no beard for his sideburns to run into, so they end by the ear
     full: fullBeard(p.look.head) // the photograph has a whole beard, which goes on up into his hair
   };
+  const young = 1 - age(p);
+  cut.back *= 1 - .52 * young;
+  cut.line -= .0025 * young;
+  if (short) Object.assign(cut, likeness(p)?.fade);
+  return cut;
 }
 // How far inside the hairline a place is, in metres; less than nothing outside it. hairEdge in shaders.js says the same
 export function edgeAt([x, y, z], b) {

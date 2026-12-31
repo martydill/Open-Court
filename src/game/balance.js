@@ -7,6 +7,9 @@ import { drawn } from './dribble.js';
 
 export function balance(f, pose) {
   const { p, a, take, arm, cel, sp, own, ball, vl, vf } = f;
+  // The rebound clip keeps running on its own clock after the catch.
+  const jump = a || (arm?.hands === 'chin' && arm.q.a);
+  if (jump && pose.act && !f.lie && !p.emo) landing(jump, pose);
   if (f.impact && !f.lie) pose.nod = f.impact;
   if (f.bump && !f.lie) absorb(f, pose);
   if (a?.dunk || f.lie || p.emo) return;
@@ -54,13 +57,21 @@ export function balance(f, pose) {
     pose.sink += .07 * f.exit.k;
     pose.seat += .055 * f.exit.k;
   }
-  if (a?.name === 'shot' && a.drib && !a.ft && !a.fake) {
-    // Keep forward momentum through the gather, then lift from the dip.
-    const gather = sm(.8, 4, a.sp) * (1 - sm(.10, .30, a.t));
-    pose.gatherLean = .17 * gather;
-    pose.nod = [-.13 * gather, 0, 0];
+  if (a?.name === 'shot' && !a.ft && !a.fake && a.t < .36) {
+    if (a.drib) {
+      // Keep forward momentum through the gather, then lift from the dip.
+      const gather = sm(.8, 4, a.sp) * (1 - sm(.10, .30, a.t));
+      pose.gatherLean = .17 * gather;
+      pose.nod = [-.13 * gather, 0, 0];
+    }
+    if (a.post) {
+      // Keep the hips behind the eyes as the shot clip turns to the rim.
+      const g = a.hand ? -1 : 1;
+      const turn = sm(0, .12, a.t) * (1 - sm(.14, .36, a.t));
+      pose.turn -= .18 * g * turn;
+      pose.nod = [-.10 * turn, 0, .35 * g * turn];
+    }
   }
-  if (a?.name === 'shot' && !a.ft && !a.fake) jumper(a, pose);
   if (a) return;
   if (p.reel?.step && (!arm || arm.hands === 'raised') && !own && sp < 4) {
     const { step: side, k, t } = p.reel;
@@ -152,7 +163,8 @@ export function balance(f, pose) {
     if (g?.n === 'sweep') pose.shift += .20 * p.A.bp[0] * through;
     if (triple || g) return;
     pose.seat += .045 * still;
-    pose.shift += .036 * p.sd * still;
+    // In practice settle over the hip carrying the ball, even on the off hand.
+    pose.shift += (f.practiceHold ? .14 * p.A.bp[0] : .036 * p.sd) * still;
   }
   // A small weight change over a breath, then shoulder counter-rotation in stride.
   const breath = Math.sin(p.rig.idleT * (2.2 + p.A.seed) + p.id);
@@ -206,23 +218,30 @@ function pivot({ post, sp, sd }, pose) {
   pose.nod = [-.09 * turn, -.10 * sp.g * turn, .45 * sp.g * turn];
 }
 
-function jumper(a, pose) {
-  const g = a.hand ? -1 : 1;
-  if (a.post) {
-    const turn = sm(0, .12, a.t) * (1 - sm(.14, .36, a.t));
-    // Keep the hips behind the eyes as the shot clip turns to the rim.
-    pose.turn -= .18 * g * turn;
-    pose.nod = [-.10 * turn, 0, .35 * g * turn];
-  }
-  const { kind, t, land } = a;
-  if (t < land - .05 || !['fade', 'onefoot', 'leaner', 'drift', 'quick', 'over'].includes(kind)) return;
-  const absorb = sm(land - .05, land + .065, t) * (1 - sm(land + .07, a.end, t));
-  const side = kind === 'drift' ? g * a.sway : g;
-  // Lateral momentum carries a drifting shooter through the landing.
-  // Let the stride absorb it without forcing a squat on planted feet.
-  if (kind !== 'drift') pose.landing = (kind === 'quick' ? .052 : .095) * absorb;
-  pose.nod = [.12 * absorb, -.09 * side * absorb, 0];
-  pose.twist -= .14 * side * absorb;
+// Time in seconds relative to first sole contact. The action clock marks
+// the end of flight, but the captured feet still have a little way to go.
+function landing(a, pose) {
+  const block = a.name === 'block', finish = a.name === 'layup';
+  if (!block && !finish && a.name !== 'shot') return;
+  if (!a.land || a.fake || a.ft || a.down || a.hg && !a.dropped) return;
+  const offset = block ? .055 : finish ? .018 : -.018;
+  const t = (a.t - a.land) / (a.dunk ? a.air : a.rate) - offset;
+  if (t < -.21) return;
+  const side = block ? a.show?.rival || a.show?.side || 1 : a.hand ? -1 : 1;
+  pose.touchdown = { t, side };
+  // The block clip already has its own deep crouch. Keep the shoulder
+  // and ball work of a rebound independent of the foot taking the load.
+  if (block) return;
+  // A running finish rolls through the first foot. A two-foot takeoff
+  // or a vertical drop from the rim loads both knees more deliberately.
+  const plant = a.dunk && (a.hg || a.D.base === 'shot' || a.D.base === 'twoFoot');
+  const load = plant ? .095 : a.dunk ? .048 : .065;
+  const absorb = sm(-.03, load, t) * (1 - sm(load + .02, load + .185, t));
+  const deep = ['fade', 'onefoot', 'leaner', 'over'].includes(a.kind);
+  const shot = deep ? .095 : a.kind === 'quick' ? .052 : .012;
+  const depth = finish ? (plant ? .142 : a.dunk ? .106 : .084) : shot;
+  pose.landing = depth * absorb;
+  pose.nod = [.12 * absorb, -.09 * side * (a.kind === 'drift' ? a.sway : 1) * absorb, 0];
 }
 
 function respond({ ag, sp }, pose) {
