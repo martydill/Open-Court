@@ -7,7 +7,10 @@ export class Duels {
   constructor(G) { this.G = G; this.current = null; }
 
   impact(kind, p, e, x, z, speed) {
-    this.current = { kind, p, e, x, z, speed, t: 0 };
+    // Fix the contact side at impact. Neither man's recovery foot should
+    // switch sides as they rotate past one another.
+    const side = q => Math.sign(x * Math.cos(q.yaw) - z * Math.sin(q.yaw)) || 1;
+    this.current = { kind, p, e, x, z, speed, t: 0, driver: side(p), defender: -side(e) };
   }
 
   prepare(dt) {
@@ -71,7 +74,7 @@ export class Duels {
     const a = this.current;
     if (!a || f.p !== a.p && f.p !== a.e) return;
     const { p, c, s } = f, { kind, x, z, t } = a, attack = p === a.p;
-    const side = Math.sign((x * c - z * s) * (attack ? 1 : -1)) || 1;
+    const side = (attack ? a.driver : a.defender) ?? (Math.sign((x * c - z * s) * (attack ? 1 : -1)) || 1);
     if (kind === 'contest' || kind === 'brace') {
       if (attack && kind === 'brace' && p.dw) {
         this.G.arms.arm(f, 1 - p.dw.i, [.27, -.32, .15], [.5, -.72, -.35], a.k, 22);
@@ -85,7 +88,10 @@ export class Duels {
     if (kind === 'finish' || kind === 'charge') {
       // The shoulders take the hit first. The head follows and the trunk
       // comes back through upright as the players separate.
-      const strength = clamp(a.speed / 3, .5, 1);
+      // How much each player yields follows the same matchup that
+      // decided the collision. Keep the ball and the shot clock untouched.
+      const win = a.p.act?.body?.k ?? .5;
+      const strength = clamp(a.speed / 3, .5, 1) * (1 + (attack ? .5 - win : win - .5) * .6);
       const k = sm(0, .085, t) * (1 - sm(.14, .39, t)) * strength;
       const recover = sm(.17, .32, t) * (1 - sm(.32, .46, t)) * strength;
       f.impact = [(.15 * k - .10 * recover) * (attack ? 1 : -1), -.12 * side * k, 0];
@@ -93,8 +99,18 @@ export class Duels {
         // Keep the shooting hand on its target while the ribs give way.
         const force = (kind === 'charge' ? -.34 : -.18) * k + .067 * recover;
         f.recoil = [x * force, z * force];
-        if (kind === 'charge' && !p.act) f.work = { lean: -.12 * k, bend: 0, twist: -.28 * side * k, sink: .14 * k, bow: .09 * k, shrug: .4 * k };
+        if (kind === 'charge' && !p.act) {
+          const brake = sm(.05, .19, t) * (1 - sm(.22, .44, t)) * strength;
+          f.work = {
+            lean: -.12 * k, bend: -.13 * side * brake, twist: side * (.18 * recover - .28 * k),
+            sink: .12 * k + .085 * brake, seat: .14 * brake, shift: -.09 * side * brake,
+            bow: .09 * k + .15 * recover, shrug: .4 * k
+          };
+        } else if (kind === 'finish') {
+          f.bump = { side, strength, t };
+        }
       } else if (kind === 'finish' && !p.act && !f.own && (!f.arm || f.arm.hands === 'raised') && !p.rq) {
+        if (p.reel) p.reel.step = -side;
         // Hands stay high as the driver goes by. No swipe through the ball.
         for (const i of [0, 1]) this.G.arms.arm(f, i, [.34, (i === 0 ? side > 0 : side < 0) ? .59 : .41, .03], [.55, .16, -.42], 1 - sm(.18, .43, t), 23);
         f.recoil = [(.15 * k - .06 * recover) * x, (.15 * k - .06 * recover) * z];
@@ -123,6 +139,12 @@ export class Duels {
       w.twist -= side * (attack ? .35 : .20) * k;
       w.bend += side * (attack ? .14 * k : -.21 * push);
       w.shrug = .38 * push;
+      // As the shoulder clears, the defender pushes back into the lane
+      // a beat after the driver starts to straighten.
+      const release = sm(.23, .45, t) * (1 - sm(.45, .70, t)) * k;
+      w.shift += side * (attack ? .035 : .075) * release;
+      w.twist += side * (attack ? .18 : .21) * release;
+      w.bow += (attack ? .06 : .08) * release;
     }
     if (attack && kind === 'drive') {
       const arm = side > 0 ? 0 : 1;

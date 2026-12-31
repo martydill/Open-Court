@@ -26,6 +26,10 @@ In **Loose balls**, watch which hand braces a one-handed dive and which knee com
 
 In **Dribbling**, compare **Crossover into a drive** with **Hesitation into a crossover and drive**. Watch the free arm come forward as the player stays low through the first stride. In **Shots**, compare **Hesitation into a pull-up** with **Stepback jump shot**. Scrub from the last bounce into the gather. The hips should stay low until the legs extend for the shot. Use Mirror to check the other hand.
 
+Under **Passes and catches**, compare **Catch in stride and drive** with **Catch, one bounce and pull up**. Watch the free hand shield the first bounce. On the pull-up, scrub back from takeoff to see the trailing foot catch up and the forefeet settle before the knees extend.
+
+Under **Handling the ball**, mirror **Pivot**. The heel should turn around the ball of the planted foot while the other shoe lifts clear. `Rig.pivotStep` holds that point in court space. When braking out of a run, `Rig.stepping` carries the incoming shoe velocity into the stop so the foot can finish its stride. The checks in `test/body.test.js` follow the shoes through both turns and gathers.
+
 ### Defense, rebounds and passing
 
 - In **Defense and rebounds**, use **Close out and contest** to check both sides of the stop. The hips move back under the rising hand. During the plant, `Rig.plant` guides each knee over its shoe so the stagger of the contest stance cannot pull it sideways.
@@ -56,6 +60,8 @@ Under **Contact**, the four on-ball scenes use the same movement, dribble, shot 
 - **Take a charge** prepares a stationary defender for a head-on drive. On the whistle the driver's torso recoils while the existing fall carries the defender backwards.
 
 `Duels.prepare` in `src/game/duels.js` samples the two players once per frame. An impact lasts up to 0.46 seconds and ends early if the shot or fall ends. `Duels.pose` adds each reaction after the hand targets have been assigned. Check the mirrored scenes too. A tucked elbow can clear the defender and still intersect the driver's own ribs, which the Contact checks in `test/solid/others.test.js` measure across different builds.
+
+`Duels.impact` records which side of each player took the hit. As the players turn past each other, the defender keeps the same recovery foot in `p.reel.step`. In **Finish through contact**, watch the shooter's trailing leg swing after the shoulders recoil, then watch the defender step back and out while keeping the other foot down. The mirrored checks in `test/paired.test.js` cover the recovery step and the driver's weight shift on a charge.
 
 ## The rig
 
