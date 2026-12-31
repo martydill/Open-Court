@@ -93,7 +93,7 @@ export function paint(p, pale) {
   marks.lips *= .62;
   if (WOMEN) {
     marks.beard = [0, 0, 0, 0]; marks.thick = 0;
-    marks.brows *= .84; marks.rings *= .65;
+    marks.brows = .90 + .32 * marks.brows; marks.rings *= .52;
   }
   return Object.assign(marks, likeness(p)?.paint, refinement(p)?.paint);
 }

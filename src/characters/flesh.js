@@ -107,7 +107,9 @@ export class Flesh {
       if (jersey) {
         // A supported, rounded contour under the jersey. Fade to the
         // unaltered collar and armholes and taper into the lower ribs.
-        jersey[o + 2] = trunk * front * (.021 * bump(ax, .064, .087) + .008 * bump(x, 0, .115)) * bump(y, 1.443, .084);
+        const ribs = bump(y, 1.315, .177), hips = bump(y, 1.015, .095);
+        jersey[o] = sg * w * side * (.012 * hips - .009 * ribs);
+        jersey[o + 2] = trunk * front * (.024 * bump(ax, .065, .090) + .011 * bump(x, 0, .125)) * bump(y, 1.435, .090);
       }
       const chest = bump(ax, .082, .075) * bump(y, 1.463 + .18 * ax, .063);
       const sternum = bump(ax, 0, .021) * bump(y, 1.492, .083);

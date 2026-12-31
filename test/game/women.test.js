@@ -8,6 +8,8 @@ const { TEAMS, FIRST } = await import('../../src/game/league.js');
 const { inches, weigh, canRise } = await import('../../src/game/physique.js');
 const { read, write } = await import('../../src/game/leaguefile.js');
 const { paint } = await import('../../src/characters/complexion.js');
+const { bones, mould } = await import('../../src/characters/bones.js');
+const { bend, skull } = await import('../../src/characters/skull.js');
 const { likeness, refinement } = await import('../../src/characters/likeness.js');
 const { dunkSkill } = await import('../../src/game/ratings.js');
 const { shape, setRating } = await import('../../src/game/rosters.js');
@@ -50,6 +52,22 @@ test('matching an original name and head from the men’s league keeps women’s
     assert.equal(refinement(player), null);
     assert.deepEqual(paint(player).beard, [0, 0, 0, 0]);
   }
+});
+
+test('the lower face tapers from the cheeks and keeps each player’s profile', () => {
+  // Measure the jaw, cheek, chin and lip on the same neutral head so the
+  // original scan cannot hide a change to the sculpt or the skull bend.
+  const points = Float32Array.of(.054, 1.790, .083, .064, 1.850, .083, 0, 1.765, .125, 0, 1.803, .131);
+  const sites = [0, 1, 2, 3], widths = [];
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const d = mould(new Float32Array(points.length), sites, points, bones(p), () => null);
+    const shape = bend(skull(p)), face = points.map((x, i) => x + d[i]);
+    const [jaw, cheek, chin, lip] = sites.map(i => shape(face.subarray(3 * i, 3 * i + 3)));
+    assert.ok(cheek[0] - jaw[0] > .009, p.name);
+    assert.ok(lip[2] - chin[2] > .005 && lip[2] - chin[2] < .015, p.name);
+    widths.push(jaw[0]);
+  }
+  assert.ok(Math.max(...widths) - Math.min(...widths) > .006);
 });
 
 test('only a rare eligible player with a running start dunks on an open drive', () => {

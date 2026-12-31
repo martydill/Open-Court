@@ -44,9 +44,9 @@ export function barber(p) {
   cut.back *= 1 - .52 * young;
   cut.line -= .0025 * young;
   if (WOMEN) {
-    cut.line -= .009;
+    cut.line -= .012;
     cut.back = 0;
-    cut.round = -.005;
+    cut.round = .006;
     cut.crisp *= .52;
   }
   if (short) Object.assign(cut, likeness(p)?.fade, refinement(p)?.fade);

@@ -8,21 +8,26 @@ import { kind } from '../render/order.js';
 const TAU = 2 * Math.PI;
 function bundle(r, braid, bun, small) {
   const pos = [], nor = [], colors = [], index = [];
-  const length = .215 + .115 * r(), count = bun ? 12 : braid ? 8 : 18;
-  const steps = small ? 12 : braid ? 38 : 24, sides = small ? 5 : 8;
+  const length = .25 + .105 * r(), count = bun ? 12 : braid ? 10 : 26;
+  const sweep = (r() - .5) * .105, waveSize = .008 + .018 * r();
+  const steps = small ? 12 : braid ? 38 : 22, sides = small ? 5 : 7;
   for (let j = 0; j < count; j++) {
     const phase = j * 2.4, spread = Math.sqrt(j / count), wave = TAU * r();
-    const size = .8 + .2 * r(), shade = .52 + .75 * r(), path = [];
+    const size = .76 + .24 * r(), shade = .68 + .92 * r(), path = [];
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, a = phase + t * (braid ? 2.1 : .8), curl = Math.sin(wave + 9 * t);
       if (bun) {
-        const b = TAU * t + phase, rad = .012 + .029 * spread + .005 * Math.cos(phase * 3 + t * TAU);
-        path.push(new THREE.Vector3(rad * Math.cos(b), rad * Math.sin(b) + .038, -.025 + .024 * Math.sin(phase * 3 + t * TAU)));
+        const b = TAU * t + phase, rad = .010 + .035 * spread + .005 * Math.cos(phase * 3 + t * TAU);
+        path.push(new THREE.Vector3(rad * Math.cos(b), rad * Math.sin(b) + .032, -.031 + .032 * Math.sin(phase * 3 + t * TAU)));
       } else {
-        const w = spread * (.018 + .016 * Math.sin(Math.PI * t) + .013 * t);
-        const plait = braid ? .0028 * Math.sin(13 * TAU * t + phase) : .009 * curl * t;
-        path.push(new THREE.Vector3(w * Math.cos(a) + plait, .046 * Math.sin(t * Math.PI * 1.45) - length * size * t ** 1.45,
-          -.018 - .112 * (1 - Math.exp(-5 * t)) + .034 * t + w * Math.sin(a) + .007 * t * curl));
+        // One narrow tie, then a fan of locks falling in a common arc.
+        // Outer locks separate at the tips. Braids interleave more tightly.
+        const w = spread * (.013 + .027 * Math.sin(Math.PI * t) + .016 * t);
+        const plait = braid ? .0034 * Math.sin(12 * TAU * t + phase) : .012 * curl * t;
+        const across = sweep * t + waveSize * Math.sin(7 * t) * t;
+        path.push(new THREE.Vector3(across + w * Math.cos(a) + plait,
+          .070 * Math.sin(Math.PI * t) * Math.exp(-2 * t) - length * size * t ** 1.55 + w * Math.sin(a) * (1 - t),
+          -.005 - .135 * (1 - Math.exp(-6 * t)) + .032 * t + w * Math.sin(a) * t + .014 * t * curl));
       }
     }
     const base = pos.length / 3;
@@ -30,7 +35,8 @@ function bundle(r, braid, bun, small) {
       const t = i / steps, p = path[i], dir = new THREE.Vector3().subVectors(path[Math.min(steps, i + 1)], path[Math.max(0, i - 1)]).normalize();
       const u = new THREE.Vector3().crossVectors(dir, bun ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0)).normalize();
       const v = new THREE.Vector3().crossVectors(dir, u);
-      const radius = bun ? .016 : (braid ? .010 : .012) * (1 - .4 * t) * Math.min(1, (1 - t) * (braid ? 30 : 8));
+      const radius = bun ? .017 : braid ? .010 * (1 - .35 * t) * Math.min(1, (1 - t) * 30)
+        : (.015 - .005 * spread) * (1 - t ** 2) * (.64 + .36 * Math.sin(Math.PI * t));
       for (let k = 0; k < sides; k++) {
         const a = TAU * k / sides + (braid ? i * .6 : 0);
         const n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
@@ -55,8 +61,8 @@ export function tied(p, scalp, bend, small) {
   const [style, , color] = p.look.hair || [];
   if (!['braids', 'swept', 'twist'].includes(style)) return null;
   const r = dice(p, 313), bun = style === 'twist' || Math.abs(r() - .5) < .13;
-  const root = new THREE.Vector3(...bend(bun ? [0, 1.973, -.039] : [0, 1.939, -.064]));
-  const material = kind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .74, color: new THREE.Color(...color) }), 'hair');
+  const root = new THREE.Vector3(...bend(bun ? [0, 1.974, -.040] : [0, 1.963, -.055]));
+  const material = kind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .58, color: new THREE.Color(...color) }), 'hair');
   const mesh = new THREE.Mesh(bundle(r, style === 'braids', bun, small), material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;

@@ -36,9 +36,17 @@ export async function blendFace(k, map, near) {
       const dy = ((j + y) / scale - .332) / .155;
       for (let i = start; i < end; i++) {
         const dx = ((i + x) / scale - .5) / .17;
-        const a = .82 * Math.min(1, Math.max(0, (1 - dx * dx - dy * dy) * 2.5));
+        const a = .88 * Math.min(1, Math.max(0, (1 - dx * dx - dy * dy) * 2.5));
         const o = (j * w + i) * 4;
         for (let c = 0; c < 3; c++) skin[o + c] += (donor[o + c] * gain[c] - skin[o + c]) * a;
+        // Preserve the colour of the lips when matching cheek tones.
+        // The contact line curves down slightly towards both corners.
+        const u = ((i + x) / scale - .5) / .054;
+        const v = ((j + y) / scale - .405 - .004 * u * u) / .019;
+        const lip = Math.min(1, Math.max(0, (1 - u * u - v * v) * 2));
+        skin[o] *= 1 + .07 * lip;
+        skin[o + 1] *= 1 - .19 * lip;
+        skin[o + 2] *= 1 - .035 * lip;
       }
     }
     g.putImageData(dest, 0, 0);

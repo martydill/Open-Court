@@ -17,7 +17,12 @@ export function skull(p) {
   let k = r() * ALL; const [face, [, ...way]] = Object.entries(SHAPES).find(([, l]) => (k -= l[0]) < 0) || Object.entries(SHAPES)[0], fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1), size = n() * .35, out = { face };
   Object.keys(UNIT).forEach((m, i) => { out[m] = UNIT[m] * clamp(way[i] + n() * .72 + size + (m === 'cheek' || m === 'jaw' ? fat * .4 : 0), -2.3, 2.3); });
   for (const m in LESS) out[m] -= LESS[m];
-  if (WOMEN) { out.low -= .105; out.jaw -= .036; out.cran += .018; }
+  if (WOMEN) {
+    out.low = .62 * out.low - .104;
+    out.jaw = .80 * out.jaw - .064;
+    out.cheek = .70 * out.cheek - .018;
+    out.cran += .018;
+  }
   out.cheek = Math.min(out.cheek, out.cran + .040); // nor do cheekbones stand out far from a narrow skull
   // in metres: a crown that is domed or flat, one that is higher at the back, and a back of the head that sticks out or is flat
   return { ...out, dome: n() * .0026, rise: n() * .0026, back: n() * .0036 };
@@ -35,6 +40,14 @@ function push(k, x, y, z, o) {
   o[0] = (x * blend(k) - Math.sign(x) * past(Math.abs(x)) * blend(SLIM) - x * ALL_IN) * g;
   o[1] = (k.up * soft(y - EYE[1]) - k.low * soft(EYE[1] - y) * front + sm(1.935, 1.995, y) * (k.dome * bell(Math.hypot(x, z + .01), .050) + k.rise * clamp(-(z + .005) / .06, -1, 1))) * g;
   o[2] = (-k.deep * soft(.035 - z) - k.back * bell(x, .055) * bell(y - 1.885, .040) * sm(-.02, -.08, z)) * g * sm(1.775, 1.835, y);
+  if (WOMEN) {
+    // Set the lower face back from the eye plane, most at the chin.
+    // Move the lips, teeth and jaw together. The eye guard in bend()
+    // keeps the socket and both lids on the same sphere.
+    const lower = sm(1.857, 1.807, y), chin = sm(1.807, 1.765, y);
+    o[2] -= g * sm(.018, .095, z) * (.005 * lower + .004 * chin);
+    o[1] += g * sm(.015, .060, z) * sm(.012, .057, Math.abs(x)) * .006 * lower;
+  }
 }
 // Bends one place. An eye moves as one piece with its lids, because it has to stay round to turn. Returns a function that adds to a point, a list of three numbers.
 export function bend(k) {

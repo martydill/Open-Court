@@ -37,7 +37,7 @@ export function bearing(p) {
     yell: YELLS[Math.floor(r() * 3)], keen: (.5 + r()) * (1 - .35 * young), restless: .5 + r() * 1.2 // how he celebrates, how hard he frowns while he plays, and how often his face moves
   };
   // Use the usual blink track for any change in the height of the resting lid.
-  if (WOMEN) { expression.lid -= .05; expression.mouth.upper += .09; expression.mouth.lower += .055; }
+  if (WOMEN) expression.lid = Math.max(0, expression.lid - .08);
   const portrait = likeness(p);
   if (portrait) return Object.assign(expression, portrait.bearing);
 
@@ -50,6 +50,13 @@ export function bearing(p) {
   m.bow = .0015 * signed();
   m.tilt = .0011 * signed();
   m.shift = .0012 * n();
+  if (WOMEN) {
+    m.wide *= .70;
+    m.upper = .65 * m.upper + .28;
+    m.lower = .65 * m.lower + .19;
+    m.bow = .65 * m.bow + .0007;
+    m.corner += .0005;
+  }
   const edit = refinement(p);
   if (edit?.lid !== undefined) expression.lid = edit.lid;
   if (edit?.mouth) Object.assign(m, edit.mouth);

@@ -126,19 +126,29 @@ export function bones(p) {
     if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   }
   if (WOMEN) {
-    face.jaw = face.jaw * .75 - .0038;
-    face.angle -= .0025;
-    face.chin.wide -= .003;
-    face.chin.down -= .0025;
-    face.chin.out -= .0015;
-    face.cheek.bone += .0014;
-    face.cheek.up += .0015;
-    face.cheek.full += .0019;
-    face.brow.out -= .0025;
-    face.brow.up += .0018;
-    face.nose.out -= .0018;
-    face.nose.slim += .045;
-    face.eyes.deep -= .0012;
+    // Keep the individual proportions of each scan, with a gentler
+    // transition from the cheekbone to the narrower lower face.
+    face.jaw = face.jaw * .66 - .005;
+    face.angle = .55 * face.angle - .003;
+    face.chin.wide = .65 * face.chin.wide - .003;
+    face.chin.down = .68 * face.chin.down - .002;
+    face.chin.out = .60 * face.chin.out - .003;
+    face.contour.hollow *= .36;
+    face.contour.depth *= .58;
+    face.cheek.up *= .50;
+    face.cheek.bone *= .55;
+    face.cheek.full = .60 * face.cheek.full + .002;
+    face.cheek.out *= .35;
+    face.brow.out = .50 * face.brow.out - .003;
+    face.brow.up += .003;
+    face.brow.arch += .001;
+    face.brow.slope += .002;
+    face.nose.out -= .0034;
+    face.nose.hump -= .002;
+    face.nose.down -= .002;
+    face.nose.slim += .075;
+    face.eyes.deep -= .0016;
+    face.eyes.slant += .024;
   }
   return face;
 }
