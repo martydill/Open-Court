@@ -116,7 +116,18 @@ export class Movement {
   action(p, dt) {
     if (p.act.name === 'fall') { this.G.falls.move(p, p.act, dt); return; } if (p.act.name === 'dive' || p.act.name === 'tie') { this.G.scramble.move(p, p.act, dt); return; }
     const G = this.G, a = p.act, own = G.ball.own === p, x = p.x, z = p.z, hang = a.dunk && G.dunks.hang(p, a, dt); if (a.dunk && a.done && !a.lost) G.dunks.bendRim(p, a, dt);
-    if (a.out != null) a.out += dt; if (!hang && !a.fake) a.t += dt * (a.dunk && a.t > a.off0 ? a.air : a.rate); if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
+    if (a.out != null) a.out += dt;
+    if (!hang && !a.fake) {
+      // Keep the approach and rim catch on their original clock. Once clear
+      // of the rim, run through the drop faster, easing out at the plant.
+      if (a.dunk && a.t > a.off0) {
+        const free = a.done && !a.hg && !(a.hang > 0 || a.user && G.controls.held);
+        const fall = free ? sm(a.rel, a.rel + .09, a.t) * (1 - sm(a.land - .06, a.land + .03, a.t)) : 0;
+        a.advance = dt * mix(a.air, clamp((a.land - a.rel) / .33, a.air, 1.22), fall);
+        a.t += a.advance;
+      } else a.t += dt * a.rate;
+    }
+    if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return; if (own && !a.done && !a.ft && (a.name === 'shot' || a.name === 'layup')) G.defense.watch(p, a);
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * BLOCK_DRAG); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
@@ -132,21 +143,29 @@ export class Movement {
     const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
     else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); }
     else if (a.dunk && !a.hg && (a.lost || a.late || !(a.hang > 0 || a.user && G.controls.held))) {
-      const prev = a.t - dt * a.air;
+      const prev = a.t - a.advance;
       if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
-      const travel = this.dunkTravel(a, a.t) - this.dunkTravel(a, Math.max(prev, a.rel));
+      const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);
       p.x += a.ux * travel; p.z += a.uz * travel;
     } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
     p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
   }
   // Continue the approach along its original line, even on a reverse. The slope of
   // along at release is .88. Limit the run-out under the glass and brake as the feet plant.
-  dunkTravel(a, t) {
+  dunkTravel(a, prev, dt) {
+    if (!a.advance) return 0;
     const speed = .88 * ((a.ex - a.x) * a.ux + (a.ez - a.z) * a.uz) / (a.rel - a.t0);
-    const brake = .16, end = Math.min(t, a.land + brake / 2);
-    const planting = Math.max(0, end - (a.land - brake / 2));
-    const elapsed = end - a.rel - planting ** 2 / (2 * brake);
-    return 1.35 * Math.tanh(speed * elapsed / 1.35);
+    // Keep horizontal speed in real seconds even as the descent speeds up.
+    // Integrate the brake across the step, including a partial release frame.
+    const brake = .16, coast = t => {
+      const end = Math.min(t, a.land + brake / 2);
+      const planting = Math.max(0, end - (a.land - brake / 2));
+      return end - a.rel - planting ** 2 / (2 * brake);
+    };
+    const before = a.coast || 0;
+    a.coast = before + (coast(a.t) - coast(prev)) * dt * a.air / a.advance;
+    const distance = t => 1.35 * Math.tanh(speed * t / 1.35);
+    return distance(a.coast) - distance(before);
   }
   along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = a.D && !a.dunk ? this.G.finishing.gone(a, t) : q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
   approach(p, a) {

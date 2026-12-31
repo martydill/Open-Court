@@ -232,10 +232,14 @@ function landing(a, pose) {
   // The block clip already has its own deep crouch. Keep the shoulder
   // and ball work of a rebound independent of the foot taking the load.
   if (block) return;
-  const absorb = sm(-.03, .065, t) * (1 - sm(.085, .25, t));
+  // A running finish rolls through the first foot. A two-foot takeoff
+  // or a vertical drop from the rim loads both knees more deliberately.
+  const plant = a.dunk && (a.hg || a.D.base === 'shot' || a.D.base === 'twoFoot');
+  const load = plant ? .095 : a.dunk ? .048 : .065;
+  const absorb = sm(-.03, load, t) * (1 - sm(load + .02, load + .185, t));
   const deep = ['fade', 'onefoot', 'leaner', 'over'].includes(a.kind);
   const shot = deep ? .095 : a.kind === 'quick' ? .052 : .012;
-  const depth = finish ? (a.dunk ? .115 : .084) : shot;
+  const depth = finish ? (plant ? .142 : a.dunk ? .106 : .084) : shot;
   pose.landing = depth * absorb;
   pose.nod = [.12 * absorb, -.09 * side * (a.kind === 'drift' ? a.sway : 1) * absorb, 0];
 }
