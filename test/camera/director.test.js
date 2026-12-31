@@ -19,6 +19,19 @@ describe('following play', () => {
   test('and from the two angles that stay with him, when he doesn’t', () => assert.deepEqual(lost(['close', 'film'], WIDE, FAR), []));
   test('and from the others too', () => assert.deepEqual(lost(ALL, WIDE, FAR), []));
   test('and with the camera turned, tilted or zoomed', () => { for (const view of ALL.filter(v => v !== 'film')) for (const yaw of [0, .8, 2, -2.5]) for (const tilt of [-.2, 0, .3]) for (const zoom of [.7, 1.4]) for (const [x, z] of [[-7, 13], [7, -13], [0, 6]]) { store('view', { n: view, yaw, el: tilt, zoom }); const s = start(), [me, mate] = s.G.p; holds(s.G, mate, -x, -z * .8); s.G.ctrl = me; put(me, x, z); s.cut(); s.play(1.5); const at = sees(s.cam, me, 1.78); assert.ok(!at.behind && at.h <= 1 && at.v <= 1, `${view} turned ${yaw} tilted ${tilt} zoom ${zoom}, he at ${x} ${z}: ${JSON.stringify(at)}`); } });
+  test('at full zoom Close keeps up with a sprint across the court or back towards the camera', () => {
+    for (const aspect of [.46, 1.78]) for (const across of [false, true]) for (const dribbling of [true, false]) {
+      const s = start({ view: 'close', aspect }), [me, mate] = s.G.p;
+      holds(s.G, dribbling ? me : mate, -6, 6); s.G.ctrl = me; put(me, -6, 6);
+      s.D.angles.play.zoom = .7; s.cut();
+      for (let frame = 1; frame <= 90; frame++) {
+        const distance = frame * DT * 8;
+        put(me, across ? -6 + distance : -6, across ? 6 : 6 - distance); s.play(DT);
+        const at = sees(s.cam, me, aspect);
+        assert.ok(!at.behind && at.h <= 1 && at.v <= 1, JSON.stringify({ aspect, across, dribbling, frame, at }));
+      }
+    }
+  });
   test('a cut goes there at once; otherwise it eases, and gets to the same place', () => { const s = start(); holds(s.G, s.G.p[0], 0, -10); s.cut(); const from = s.cam.p.z; put(s.G.p[0], 0, 8); s.play(DT); const one = s.cam.p.z; assert.ok(one > from && one < from + 2); s.play(4); const eased = s.cam.p.z; s.cut(); assert.ok(eased - from > 10); assert.ok(Math.abs(s.cam.p.z - eased) < .05); });
   test('it never leaves the building, or sinks into the rows by the floor', () => { for (const view of Object.keys(VIEWS)) for (const yaw of [0, 1, 2, 3, -1.5]) for (const [x, z] of [[7, 14], [-7, -14]]) { store('view', { n: view, yaw, el: -.6, zoom: 1.4 }); const s = start(); holds(s.G, s.G.p[0], x, z); s.cut(); s.play(1); const { p } = s.cam; assert.ok(Math.abs(p.x) <= 14.6 && Math.abs(p.z) <= 20.4 && p.y >= .5, JSON.stringify(p)); if (Math.abs(p.x) > 10.7 || Math.abs(p.z) > 17.8) assert.ok(p.y > 1.95); } });
   test('only the high angle looks from above, or one that is tilted as far', () => { for (const view of ALL) for (const aspect of [.46, 1.78]) for (const z of [-13.9, 0, 13.9]) { store('view', { n: view, yaw: 0, el: 0, zoom: 1 }); const s = start({ aspect }); holds(s.G, s.G.p[0], 0, z); s.cut(); assert.equal(s.cam.above, view === 'high', `${view} ${aspect} at ${z}`); } store('view', { n: 'behind', yaw: 0, el: .7, zoom: 1 }); const s = start(); holds(s.G, s.G.p[0], 0, -9); s.cut(); assert.equal(s.cam.above, true); s.D.shallow(5); assert.equal(s.cam.above, false, 'not in a replay or a portrait'); });
