@@ -8,6 +8,7 @@ import { endOf } from '../animation/jumpers.js';
 import { RIM_GRIP } from '../animation/anim.js';
 import { STANDS, WIND, into, juggling, places } from '../animation/idles.js';
 import { CT } from './court.js';
+import { DRIBBLE_GRIP } from './dribble.js';
 const TUCK = [.4, -1, -.5];
 const OVER = [.70, .55, .10]; // where the elbow points as he throws a dunk down: out and up, so that his forearm comes over the ring and not through it
 const GRIP = [.142, .085], BOTH = [0, 1], sign = i => i ? -1 : 1;
@@ -82,7 +83,7 @@ export class Hands {
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
   dribbling(f) {
-    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
+    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? DRIBBLE_GRIP : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
     if (f.firstBounce) {
       // Peel the guide hand off the catch and take it across the first
       // stride as a shield, without following the dribble to the floor.

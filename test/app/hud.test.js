@@ -21,6 +21,7 @@ describe('score and clock', () => {
   test('the building shows the hosts first, whoever the user is', () => { for (const host of [0, 1]) { const G = mine(); G.score = [12, 9]; const { board } = show(G, { host }); assert.deepEqual([text('sa'), text('sb')], ['12', '9']); assert.deepEqual(board.big.slice(0, 2), host ? ['9', '12'] : ['12', '9']); } });
   test('the big screen is painted once a second, or when somebody scores', () => { const G = mine(); G.clock = G.after + 30.9; const { board, again } = show(G); assert.equal(board.painted, 1); for (const t of [30.7, 30.4, 30.1]) { G.clock = G.after + t; again(); } assert.equal(board.painted, 1); G.score[0] = 2; again(); assert.equal(board.painted, 2); G.clock = G.after + 29.9; again(); assert.equal(board.painted, 3); });
   test('the arrow on the table is for the team that starts the next quarter', () => { for (const [per, first, next] of [[1, 0, 1], [1, 1, 0], [2, 0, 1], [3, 0, 0], [3, 1, 1]]) { const G = mine(); G.per = per; G.first = first; const { board } = show(G); assert.equal(board.arrow, G.dir(next), `quarter ${per}`); } });
+  test('the pause screen has the score and the clock too, as it stands in front of them', () => { const G = mine(); G.score = [12, 9]; G.per = 2; G.clock = G.after + 83; show(G); assert.deepEqual(['pzA', 'pzB', 'pzC'].map(text), [`${G.T[0].abbr} 12`, `${G.T[1].abbr} 9`, 'Q2  1:23']); });
   test('one mark for each timeout left, and none when they are gone', () => { const G = mine(); G.coaching.left = [2, 0]; show(G); assert.equal(el('tA').style['--n'], 2); assert.ok(!el('tA').hidden); assert.ok(el('tB').hidden); });
   test('a changed score is noticed; the first one shown is not news', () => { const G = mine(), { again } = show(G); assert.equal(el('sa').played.length, 0); again(); assert.equal(el('sa').played.length, 0); G.score[0] = 3; again(); assert.equal(el('sa').played.length, 1); assert.equal(el('sb').played.length, 0); });
   test('the game behind the menu only shows in the building', () => { const { board } = show(game(), { demo: true }); assert.ok(board.clock); assert.equal(text('clk'), ''); });
@@ -37,9 +38,26 @@ describe('the touch buttons', () => {
     const G = mine(), { again } = show(G); assert.deepEqual(words(), ['Shoot', 'Pass', 'Move']); assert.ok(!el('bR').hidden); G.give(G.p[1], 'drib'); G.ctrl = G.p[0]; again(); assert.deepEqual(words(), ['Shoot', 'Pass', 'Move'], 'a teammate has it'); assert.ok(el('bR').hidden);
     G.give(G.p[5], 'drib'); again(); assert.deepEqual(words(), ['Jump', 'Switch', 'Steal']); G.poss = 0; G.ball.own = null; G.ball.st = 'free'; G.phase = 'tip'; again(); assert.deepEqual(words(), ['Jump', 'Switch', 'Steal']);
   });
+  test('a catch, a shot and a rebound each offer the actions available then', () => {
+    const G = mine(), { again } = show(G), q = put(G.p[1], 4, 5);
+    G.passing.pass(G.ctrl, q); until(G, () => G.ball.st === 'pass', 1); again();
+    assert.equal(words()[0], 'Shoot'); assert.ok(el('bP').hidden && el('bM').hidden);
+    until(G, () => G.ball.own === q, 2); again(); assert.ok(!el('bP').hidden && !el('bM').hidden);
+    G.controls.press('shoot'); until(G, () => G.ball.shot, 2); again();
+    assert.deepEqual(words().slice(0, 2), ['Jump', 'Switch']); assert.ok(!el('bP').hidden && el('bM').hidden && el('bL').hidden);
+  });
+  test('in a career, ask for the ball when a teammate has it and shoot when the pass comes back', () => {
+    const G = mine(), p = G.ctrl, q = put(G.p[1], 4, 5);
+    G.o.lock = p.key; G.find(); const { again } = show(G);
+    G.give(q); again(); assert.ok(el('bS').hidden && el('bM').hidden && !el('bP').hidden);
+    assert.equal(words()[1], 'Ball'); assert.ok(!el('bR').hidden);
+    G.passing.pass(q, p); until(G, () => G.ball.st === 'pass', 1); again();
+    assert.ok(!el('bS').hidden && el('bP').hidden && el('bR').hidden);
+    G.give(G.p[5]); again(); assert.ok(el('bP').hidden && !el('bM').hidden && !el('bS').hidden);
+  });
   test('at the line there is only Shoot', () => { const G = mine(), { again } = show(G); assert.ok(!el('bP').hidden); G.freeThrows.setup({ p: G.p[0], n: 1 }); again(); assert.ok(el('bP').hidden && el('bM').hidden && !el('bS').hidden); G.phase = 'live'; again(); assert.ok(!el('bP').hidden && !el('bM').hidden); });
   test('are others in practice', () => { const G = game({ user: true, solo: true }), { again } = show(G); assert.deepEqual(words(), ['Shoot', 'Spot', 'Move']); assert.ok(el('bR').hidden); Object.assign(G.ball, { own: null, st: 'free' }); again(); assert.deepEqual(words(), ['Jump', 'Ball', 'Move']); });
-  test('the screen button stays lit while somebody is coming to screen', () => { const G = mine(), { again } = show(G); assert.ok(!el('bR').classes.has('dn')); G.controls.press('screen'); assert.ok(G.picks.cur); again(); assert.ok(el('bR').classes.has('dn')); G.picks.clear(); again(); assert.ok(!el('bR').classes.has('dn')); });
+  test('the screen button stays lit while somebody is coming to screen', () => { const G = mine(), { again } = show(G); assert.ok(!el('bR').classes.has('called')); G.controls.press('screen'); assert.ok(G.picks.cur); again(); assert.ok(el('bR').classes.has('called')); G.picks.clear(); again(); assert.ok(!el('bR').classes.has('called')); });
   test('on defense the same button is for screens, and your own man has the ring', () => { const G = mine(), { again, marks } = show(G); assert.equal(text('bR'), 'Screen'); G.give(put(G.p[6], 0, -5), 'drib'); G.ctrl = G.p[1]; again(); assert.equal(text('bR'), 'Screens'); assert.ok(!el('bR').hidden); assert.equal(marks.mate, G.p[6]); G.matchups.assign(0, G.p[8], G.p[1]); again(); assert.equal(marks.mate, G.p[8]); G.phase = 'dead'; again(); assert.equal(marks.mate, null); assert.ok(el('bR').hidden); });
   test('close to the hoop with a man on him it posts up', () => { const G = mine(); put(G.p[0], 0, 9); put(G.p[5], 0, 9.8); show(G); assert.equal(G.post.can(G.p[0]), true); assert.equal(text('bR'), 'Post up'); });
 });
@@ -56,7 +74,15 @@ describe('hints', () => {
     app.shift = { out: true, gone: false }; assert.equal(said('touch'), 'You are on the bench. Press Skip to go to your next turn'); assert.equal(words()[0], 'Skip'); assert.ok(el('hud').classes.has('bench')); assert.equal(said('pad'), 'You are on the bench. Press X to go to your next turn');
     app.shift = { out: false }; G.coaching.now = null; G.inbounds.setup(0, G.inbounds.spot(7, 0)); assert.equal(said('keys'), 'Press E to call for the ball'); assert.ok(!el('hud').classes.has('bench'));
   });
-  test('none at the jump ball', () => { const G = game({ user: true, tip: true }); assert.equal(G.phase, 'tip'); assert.equal(says(G), ''); });
+  test('only Jump is offered at tip-off, with a hint until he jumps', () => {
+    const G = game({ user: true, tip: true }), { app, again } = show(G);
+    assert.equal(text('ib'), 'Press Space as the ball comes down');
+    app.input = { last: 'touch' }; again(); assert.equal(text('ib'), 'Press Jump as the ball comes down');
+    assert.ok(el('bP').hidden && el('bM').hidden && !el('bS').hidden);
+    run(G, 1.3); G.controls.press('shoot'); again(); assert.equal(text('ib'), '');
+    until(G, () => G.phase === 'live', 3); again(); assert.ok(!el('bP').hidden && !el('bM').hidden);
+    assert.equal(says(game({ user: false, tip: true })), '');
+  });
   test('a timeout can be cut short', () => { const G = mine(); assert.ok(G.coaching.timeout(0)); assert.match(says(G), /play on/); });
   test('his own throw-in, once the man is in his place', () => { const G = mine(); G.inbounds.setup(0, G.inbounds.spot(7, 0)); assert.match(says(G), /call for the ball/); G.inbounds.cur.ready = false; assert.equal(says(G), ''); G.inbounds.setup(1, G.inbounds.spot(7, 0)); assert.equal(says(G), ''); });
 });

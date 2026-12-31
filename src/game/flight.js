@@ -97,13 +97,23 @@ export class Flight {
   inAction(b, p, dt, at) {
     const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); else if (a.D) { G.finishing.carry(p, a, b); b.lead = p.rig.risen(a.hand); } /* it goes up with his shoulder, and his arm stays as long as it was drawn */ if (b.py == null) return;
     if (a.name === 'layup') { const k = 1 - sm(a.t0, a.t0 + .16, a.t); if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt * 2, k * .8); b.y = mix(b.y, b.py, k * .8); b.z = mix(b.z, b.pz + p.vz * dt * 2, k * .8); } }
-    else { const k = 1 - sm(0, a.post ? .26 : .13, a.t); if (k > 0) { b.x = mix(b.x, b.px, k * .85); b.y = mix(b.y, b.py, k * .85); b.z = mix(b.z, b.pz, k * .85); } }
+    else {
+      const k = (1 - sm(0, a.post ? .26 : .13, a.t)) * .85;
+      if (k > 0) {
+        // Apply the same gather to the visible post dribble as to the ball in play.
+        if (a.post && b.drawn) b.lead = [(b.drawn[0] - b.px) * k, (b.drawn[1] - b.py) * k, (b.drawn[2] - b.pz) * k];
+        b.x = mix(b.x, b.px, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz, k);
+      }
+    }
   }
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {
     const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
     b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
-    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { if (r.ref) { G.freeThrows.feeder.take(G.freeThrows.cur); G.emit('catch', { x: r.x, z: r.z }); return; } G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
+    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { if (r.ref) { G.freeThrows.feeder.take(G.freeThrows.cur); G.emit('catch', { x: r.x, z: r.z }); return; } G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z });
+      if (q.shoot && G.controls.held && G.mine(r)) G.controls.press('shoot');
+      return;
+    }
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
   // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves, and for a layup inAction() above. The difference is gone after a moment

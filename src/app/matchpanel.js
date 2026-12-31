@@ -11,7 +11,7 @@ export class MatchPanel {
   open(back) { this.back = back; this.draw(); this.app.match.show('matchp'); $('matchp').scrollTop = 0; $('muX').focus({ preventScroll: true }); }
   draw() { const { G } = this.app; $('muR').disabled = G.matchups.plain; $('muN').textContent = G.zone.on(0) ? tr('You are in a zone, where nobody has a man of his own. What you choose here counts when you leave it.') : ''; $('muL').replaceChildren(...G.team(1).map(q => this.row(q))); }
   // what is worth knowing about a man before you choose who guards him
-  about(q) { return [tr('{position}, {n} points, three-point {three}, finishing {fin}', { position: tr(POS[q.pl.pos]), n: q.st.pts, three: q.a.three, fin: q.a.fin }), ...described(q.pl).map(([name]) => name)].join(', '); }
+  about(q) { return [tr({ one: '{position}, {n} point, three-point {three}, finishing {fin}', other: '{position}, {n} points, three-point {three}, finishing {fin}' }, { position: tr(POS[q.pl.pos]), n: q.st.pts, three: q.a.three, fin: q.a.fin }), ...described(q.pl).map(([name]) => name)].join(', '); }
   row(q) {
     const { G } = this.app, M = G.matchups, us = G.team(0), who = el('select'), near = el('div', 'seg'); who.setAttribute('aria-label', tr('Who guards {name}', { name: q.name })); near.setAttribute('role', 'group'); near.setAttribute('aria-label', tr('How closely to guard {name}', { name: q.name }));
     for (const p of us) { const o = el('option', '', tr('{name}, {position}, defense {n}', { name: p.name, position: tr(POS[p.pl.pos]), n: p.a.def })); o.value = p.key; who.append(o); } who.value = us[M.order(0).indexOf(q.role)].key; who.onchange = () => { M.assign(0, q, us.find(p => p.key === who.value)); this.draw(); this.again(q, 0); };

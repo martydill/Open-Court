@@ -78,7 +78,7 @@ export class Guide {
   open(from) { const { app } = this; this.from = from; this.draw(using(app.input)); app.match.show('ctlp'); $('ctlp').scrollTop = 0; $('ctX').focus({ preventScroll: true }); }
   // The first help beside the court, once a visit. It fades by itself, and only then is it gone: a replay in between hides it for a while. #hint is for a touch screen, #keys for anything else, and the page shows one of them
   brief(solo) {
-    const i = +solo, both = [$('hint'), $('keys')]; if (this.told[i]) return; this.told[i] = true; const d = using(this.app.input); $('keys').replaceChildren(list(BRIEF[i], d === 'touch' ? 'keys' : d, (gamepad() || {}).id)); for (const e of both) { e.classList.add('on'); e.onanimationend = () => both.forEach(b => b.classList.remove('on')); }
+    const i = +solo, both = [$('hint'), $('keys')]; if (this.told[i]) { for (const e of both) e.classList.remove('on'); return; } this.told[i] = true; const d = using(this.app.input); $('keys').replaceChildren(list(BRIEF[i], d === 'touch' ? 'keys' : d, (gamepad() || {}).id)); for (const e of both) { e.classList.add('on'); e.onanimationend = () => both.forEach(b => b.classList.remove('on')); }
   }
   // back from changing the buttons
   again(device) { this.draw(device); this.app.match.show('ctlp'); $('ctC').focus({ preventScroll: true }); }

@@ -3,6 +3,24 @@
 // the hairline, ears, neck seam, teeth, eyes and relief map alone.
 import { tex } from '../assets.js';
 import { faces } from '../game/women.js';
+import { sm } from '../math.js';
+
+// Coordinates on the full head, down from the top. Keep individual
+// detail around the eyes and nose. Some scans have photographed stubble
+// under the chin and up the sides of the jaw, beyond the face oval.
+export function faceWeight(x, y) {
+  const side = Math.abs(x - .5), dx = side / .17, dy = (y - .332) / .155;
+  // The smaller donor photograph loses the fine contours of the lids
+  // and nostrils. Keep more of the player's scan at these landmarks.
+  const eye = sm(.045, .012, Math.abs(y - .28)) * sm(.065, .024, Math.abs(side - .066));
+  const nose = sm(.045, .012, Math.abs(y - .356)) * sm(.061, .025, side);
+  const face = (.68 - .34 * Math.max(eye, nose)) * sm(1, .55, dx * dx + dy * dy);
+  if (y < .33) return face;
+  const edge = sm(.07, .19, side);
+  const jaw = sm(.416 - .086 * edge, .453 - .052 * edge, y) *
+    sm(.585 - .063 * edge, .538 - .064 * edge, y) * sm(.23, .178, side);
+  return face + (1 - face) * jaw;
+}
 
 const sources = new Map();
 export async function blendFace(k, map, near) {
@@ -22,7 +40,7 @@ export async function blendFace(k, map, near) {
     const donor = g.getImageData(0, 0, w, h).data;
     g.drawImage(t.image, 0, 0);
     const dest = g.getImageData(0, 0, w, h), skin = dest.data;
-    const start = Math.round(.32 * scale) - x, end = Math.round(.68 * scale) - x;
+    const start = Math.round(.27 * scale) - x, end = Math.round(.73 * scale) - x;
     // Match the two cheeks over small patches to avoid individual freckles.
     const gain = [0, 1, 2].map(c => {
       let a = 0, b = 0;
@@ -32,13 +50,21 @@ export async function blendFace(k, map, near) {
       }
       return a / Math.max(1, b);
     });
-    for (let j = Math.round(.175 * scale) - y; j < .49 * scale - y; j++) {
-      const dy = ((j + y) / scale - .332) / .155;
+    for (let j = Math.round(.175 * scale) - y; j < Math.min(h, .585 * scale - y); j++) {
+      const v = (j + y) / scale;
       for (let i = start; i < end; i++) {
-        const dx = ((i + x) / scale - .5) / .17;
-        const a = .82 * Math.min(1, Math.max(0, (1 - dx * dx - dy * dy) * 2.5));
+        const u = (i + x) / scale, a = faceWeight(u, v);
+        if (!a) continue;
         const o = (j * w + i) * 4;
         for (let c = 0; c < 3; c++) skin[o + c] += (donor[o + c] * gain[c] - skin[o + c]) * a;
+        // Preserve the colour of the lips when matching cheek tones.
+        // The contact line curves down slightly towards both corners.
+        if (v < .386 || v > .428 || Math.abs(u - .5) > .054) continue;
+        const dx = (u - .5) / .054, dy = (v - .405 - .004 * dx * dx) / .019;
+        const lip = sm(1, .5, dx * dx + dy * dy);
+        skin[o] *= 1 + .035 * lip;
+        skin[o + 1] *= 1 - .115 * lip;
+        skin[o + 2] *= 1 - .020 * lip;
       }
     }
     g.putImageData(dest, 0, 0);

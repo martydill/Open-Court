@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { TEAMS } from '../src/game/league.js';
-import { likeness } from '../src/characters/likeness.js';
+import { likeness, refinement } from '../src/characters/likeness.js';
 import { bones } from '../src/characters/bones.js';
 import { bearing } from '../src/characters/bearing.js';
 import { barber } from '../src/characters/barber.js';
@@ -13,18 +13,77 @@ const { Portraits } = await import('../src/render/portraits.js');
 const men = TEAMS.flatMap(t => t.roster), portraits = men.filter(likeness);
 
 test('a sculpt follows its player through a rename and trade and stays off other heads', () => {
-  assert.deepEqual(portraits.map(p => p.name).sort(), ['Calder', 'Marchand', 'Voss']);
+  assert.deepEqual(portraits.map(p => p.name).sort(), ['Ashby', 'Calder', 'Lucero', 'Marchand', 'Voss']);
   const face = p => [bones(p), bearing(p), barber(p), complexion(p), iris(p, false), paint(p, false)];
   for (const player of portraits) {
     const edited = { ...player, key: '23-1', first: 'Leon', name: 'Young', look: { ...player.look, who: [player.first, player.name] } };
     assert.equal(likeness(edited), likeness(player));
     assert.deepEqual(face(edited), face(player));
-    const other = men.find(p => p !== player && p.look.head === player.look.head);
+    const other = men.find(p => !likeness(p) && p.look.head === player.look.head);
     assert.ok(other && !likeness(other));
     assert.notDeepEqual(bones(other).contour, bones(player).contour);
     edited.look.head = 'O2';
     assert.ok(!likeness(edited));
     assert.notDeepEqual(bones(edited).chin, bones(player).chin);
+  }
+});
+
+test('a small refinement follows the original player and applies only to the intended head', () => {
+  const adjusted = men.filter(refinement);
+  assert.equal(adjusted.length, 58);
+  for (const p of adjusted) {
+    assert.equal(likeness(p), null);
+    const look = { ...p.look, who: [p.first, p.name] };
+    const traded = { ...p, key: '12-3', first: 'Leo', name: 'Young', look };
+    const edit = refinement(p);
+    assert.equal(refinement(traded), edit);
+    assert.equal(refinement({ ...traded, look: { ...look, head: 'hero' } }), null);
+    const check = (actual, expected) => {
+      for (const [key, value] of Object.entries(expected || {})) assert.deepEqual(actual[key], value, p.name + ' ' + key);
+    };
+    const shape = bones(traded), expression = bearing(traded);
+    for (const part in edit.bones) check(shape[part], edit.bones[part]);
+    check(expression.mouth, edit.mouth);
+    if (edit.lid !== undefined) assert.equal(expression.lid, edit.lid);
+    check(paint(traded, false), edit.paint);
+    if (edit.fade) check(barber(traded), edit.fade);
+    if (edit.comb) assert.equal(look.hair[0], 'crop');
+  }
+});
+
+test('an alert expression leaves some upper lid over the iris at rest', () => {
+  const alert = men.map(bearing).filter(b => b.look === 'keen');
+  assert.ok(alert.length > 0);
+  for (const { lid, rest } of alert) {
+    assert.ok(lid >= .07 && lid <= .21);
+    assert.ok(rest.every(side => side.brow > 0 && side.brow < .8));
+  }
+});
+
+test('the two portraits on k19 keep separate sculpts and grooming', () => {
+  const [simon, tobin] = ['Lucero', 'Ashby'].map(name => portraits.find(p => p.name === name));
+  for (const p of [simon, tobin]) {
+    assert.equal(p.look.head, 'k19');
+    assert.deepEqual(grooming(p).paint.beard, paint(p, true).beard);
+  }
+  assert.ok(bones(simon).chin.down < bones(tobin).chin.down);
+  assert.notDeepEqual(iris(simon, true).color, iris(tobin, true).color);
+  assert.notDeepEqual(simon.look.hair[2], tobin.look.hair[2]);
+  assert.ok(grooming(simon).hair.density > 0);
+  assert.equal(grooming(tobin).hair.density, 0);
+});
+
+test('a trade, rename and birthdays preserve individual features', () => {
+  const features = p => {
+    const { nose, contour, ears, brow, odd } = bones(p), { mouth } = bearing(p);
+    return [nose.round, nose.flare, nose.turn, contour.depth, ears.tilt, ears.lobe,
+      brow.arch, odd.brow, odd.cheek, mouth.bow, mouth.tilt, mouth.shift];
+  };
+  for (const p of men.filter(p => !likeness(p))) {
+    const original = features({ ...p, age: 21 });
+    assert.ok(original.every(Number.isFinite), p.name);
+    const look = { ...p.look, who: [p.first, p.name] };
+    assert.deepEqual(features({ ...p, look, key: 'L-37', first: 'Leo', name: 'Young', num: '44', age: 35 }), original, p.name);
   }
 });
 

@@ -45,3 +45,15 @@ test('the way hair lies is read from a picture', () => {
   for (const [f, u, v] of [[x => x, 0, 1], [(x, y) => y, 1, 0], [(x, y) => (x + y) * .7, Math.SQRT1_2, Math.SQRT1_2], [(x, y) => (x - y) * .7, Math.SQRT1_2, -Math.SQRT1_2]]) { const [a, b, clear] = draw(f)(.5, .5); assert.ok(Math.abs(a * u + b * v) > .98, `${a}, ${b}`); assert.ok(clear > .8); }
   assert.ok(draw(() => 0)(.5, .5)[2] < .1);
 });
+
+test('combing a crop to the other side turns the tips while keeping the same roots', () => {
+  const left = grown('crop', men[0], { comb: -1 }), right = grown('crop', men[0], { comb: 1 });
+  assert.deepEqual(left.a, right.a);
+  let count = 0, shift = 0;
+  for (let i = 0; i < left.a.length; i += 3) {
+    if (left.a[i + 1] < 1.958 || left.a[i + 2] < .024) continue;
+    shift += right.c[i] - left.c[i];
+    count++;
+  }
+  assert.ok(count > 50 && shift / count > .003);
+});

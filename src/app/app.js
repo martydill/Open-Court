@@ -76,7 +76,7 @@ export class App {
   demoGame() { return this.makeGame({ user: false, len: 1e9 }); }
   makeGame(o) { return new Game(this.lib, { line: [this.match.roster(0), this.match.roster(1)], teams: this.teams, host: this.host, ...o }); }
   // Switch to another game, with nothing left over from the last. Without options it plays itself.
-  newGame(o) { this.G = o ? this.makeGame(o) : this.demoGame(); this.squad.dressAll(); this.reactions.clear(); this.atmosphere.clear(); this.announcer.reset(); this.replay.clear(); this.cutaway.clear(); this.finale = false; this.director.reset(); this.graphics.cancelWipe(); this.graphics.hideLower(); this.graphics.hideStrip(); $('hud').classList.remove('rep', 'cine', 'fin'); this.hud.reset(); }
+  newGame(o) { this.input.forget(); this.G = o ? this.makeGame(o) : this.demoGame(); this.squad.dressAll(); this.reactions.clear(); this.atmosphere.clear(); this.announcer.reset(); this.replay.clear(); this.cutaway.clear(); this.finale = false; this.director.reset(); this.graphics.cancelWipe(); this.graphics.hideLower(); this.graphics.hideStrip(); $('hud').classList.remove('rep', 'cine', 'fin'); this.hud.reset(); }
   // --------------------------------------------------------------- the place
   // everything that belongs to a match-up: building, floor, uniforms, faces, coaches. say(text) reports progress when it will take a while.
   async openArena(say, suits) {
@@ -109,7 +109,11 @@ export class App {
       return;
     }
     this.nextPausedDraw = 0; this.graphics.step(dt, !!replay.now); this.announcer.step(dt); if (this.mode === 'intro') { this.intro.step(dt); return; } if (this.mode === 'menu') { this.showcase.step(dt); return; }
-    if (this.shift.running) { this.shift.step(); return; } if (replay.now) { replay.step(dt); this.draw(dt); return; } if (this.mode === 'play') this.input.read(); if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
+    if (this.shift.running) { this.shift.step(); return; } if (replay.now) { replay.step(dt); this.draw(dt); return; } if (this.mode === 'play') {
+      this.input.read();
+      if (this.mode === 'pause' || this.shift.running) return; // a gamepad press can stop play in this frame
+    }
+    if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
   }
   // a slow frame is played as several short steps
   eachStep(dt, fn) { if (!(dt > 0)) return; const n = Math.ceil(dt / STEP); for (let i = 0; i < n; i++) fn(dt / n); }

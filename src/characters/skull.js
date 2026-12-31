@@ -12,15 +12,25 @@ const UNIT = { up: .048, low: .048, cran: .024, cheek: .028, jaw: .030, deep: .0
 const CORE = .028, SLIM = { cran: .10, cheek: .12, jaw: .17 }, LESS = { up: .045, deep: .035 }, ALL_IN = .03, // ALL_IN: the same share off the whole width, features and all, so that the sides stay round
   past = m => m > CORE ? (m - CORE) ** 2 / (m - CORE + .012) : 0;
 // Worked out from his name, like bones.js. look.who: the name he had before the user gave him another.
-export function skull(p) {
+export function proportions(p) {
   let s = 89; for (const c of (p.look?.who || [p.first, p.name]).join(' ')) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (s = s * 48271 % 2147483647) / 2147483647, n = () => clamp((r() + r() + r() + r() - 2) * 1.73, -2, 2); r(); r();
   let k = r() * ALL; const [face, [, ...way]] = Object.entries(SHAPES).find(([, l]) => (k -= l[0]) < 0) || Object.entries(SHAPES)[0], fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1), size = n() * .35, out = { face };
   Object.keys(UNIT).forEach((m, i) => { out[m] = UNIT[m] * clamp(way[i] + n() * .72 + size + (m === 'cheek' || m === 'jaw' ? fat * .4 : 0), -2.3, 2.3); });
   for (const m in LESS) out[m] -= LESS[m];
-  if (WOMEN) { out.low -= .105; out.jaw -= .036; out.cran += .018; }
-  out.cheek = Math.min(out.cheek, out.cran + .040); // nor do cheekbones stand out far from a narrow skull
-  // in metres: a crown that is domed or flat, one that is higher at the back, and a back of the head that sticks out or is flat
+  out.cheek = Math.min(out.cheek, out.cran + .040); // hold back the cheekbones on a narrow skull
   return { ...out, dome: n() * .0026, rise: n() * .0026, back: n() * .0036 };
+}
+// Fit the proportions to the shared scan only after bones.js has used
+// the relative measurements to choose the individual features.
+export function skull(p) {
+  const out = proportions(p);
+  if (WOMEN) {
+    out.low = .62 * out.low - .104;
+    out.jaw = .80 * out.jaw - .052;
+    out.cheek = .70 * out.cheek - .012;
+    out.cran += .018;
+  }
+  return out;
 }
 // Where a face is measured (the lowest and highest y, and the furthest back), the width in metres from which it is held back, and the most it can come to
 const WIDEST = { cheek: [1.840, 1.860, .03, .147, .157], jaw: [1.785, 1.810, -.02, .126, .139] };
@@ -31,10 +41,21 @@ export function eased(k, P, rest, at) {
 const soft = t => t > 0 ? t * t / (t + .010) : 0, bell = (d, r) => Math.exp(-(d / r) * (d / r)); // soft: grows from 0 without a corner
 function push(k, x, y, z, o) {
   const g = free(y, z); if (!g) { o[0] = o[1] = o[2] = 0; return; }
-  const a = sm(1.795, 1.852, y), b = sm(1.872, 1.922, y), front = sm(-.045, .030, z), blend = l => (1 - a) * l.jaw * front + a * ((1 - b) * l.cheek + b * l.cran);
+  const a = sm(WOMEN ? 1.779 : 1.795, 1.852, y), b = sm(1.872, 1.922, y), front = sm(-.045, .030, z), blend = l => (1 - a) * l.jaw * front + a * ((1 - b) * l.cheek + b * l.cran);
   o[0] = (x * blend(k) - Math.sign(x) * past(Math.abs(x)) * blend(SLIM) - x * ALL_IN) * g;
-  o[1] = (k.up * soft(y - EYE[1]) - k.low * soft(EYE[1] - y) * front + sm(1.935, 1.995, y) * (k.dome * bell(Math.hypot(x, z + .01), .050) + k.rise * clamp(-(z + .005) / .06, -1, 1))) * g;
+  // Start shortening the lower face below the socket. Otherwise the
+  // fixed eyelid crowds the cheek into a thin ridge. Match at the chin.
+  const below = EYE[1] - y, drop = WOMEN ? 1.22 * soft(below - .018) : soft(below);
+  o[1] = (k.up * soft(y - EYE[1]) - k.low * drop * front + sm(1.935, 1.995, y) * (k.dome * bell(Math.hypot(x, z + .01), .050) + k.rise * clamp(-(z + .005) / .06, -1, 1))) * g;
   o[2] = (-k.deep * soft(.035 - z) - k.back * bell(x, .055) * bell(y - 1.885, .040) * sm(-.02, -.08, z)) * g * sm(1.775, 1.835, y);
+  if (WOMEN) {
+    // Set the lower face back from the eye plane, most at the chin.
+    // Move the lips, teeth and jaw together. The eye guard in bend()
+    // keeps the socket and both lids on the same sphere.
+    const lower = sm(1.857, 1.807, y), chin = sm(1.807, 1.765, y);
+    o[2] -= g * sm(.018, .095, z) * (.005 * lower + .004 * chin);
+    o[1] += g * sm(.015, .060, z) * sm(.012, .057, Math.abs(x)) * .003 * lower;
+  }
 }
 // Bends one place. An eye moves as one piece with its lids, because it has to stay round to turn. Returns a function that adds to a point, a list of three numbers.
 export function bend(k) {

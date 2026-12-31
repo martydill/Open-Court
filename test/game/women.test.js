@@ -8,6 +8,11 @@ const { TEAMS, FIRST } = await import('../../src/game/league.js');
 const { inches, weigh, canRise } = await import('../../src/game/physique.js');
 const { read, write } = await import('../../src/game/leaguefile.js');
 const { paint } = await import('../../src/characters/complexion.js');
+const { bones, mould } = await import('../../src/characters/bones.js');
+const { bearing } = await import('../../src/characters/bearing.js');
+const { Face, EX } = await import('../../src/animation/face.js');
+const { bend, skull } = await import('../../src/characters/skull.js');
+const { likeness, refinement } = await import('../../src/characters/likeness.js');
 const { dunkSkill } = await import('../../src/game/ratings.js');
 const { shape, setRating } = await import('../../src/game/rosters.js');
 const { tr } = await import('../../src/i18n.js');
@@ -39,6 +44,60 @@ test('the 15 markets have distinct clubs and complete, editable rosters', () => 
   const n = TEAMS.flatMap(t => t.roster).filter(p => dunkSkill(p) > 0).length;
   assert.ok(n > 0 && n < 8);
   assert.deepEqual(read(write()).notes, []);
+});
+
+test('matching an original name and head from the men’s league keeps women’s grooming', () => {
+  const p = TEAMS[0].roster[0];
+  for (const [who, head] of [[['Dorian', 'Calder'], 'hero'], [['Cyrus', 'Duarte'], 'D4']]) {
+    const player = { ...p, look: { ...p.look, who, head } };
+    assert.equal(likeness(player), null);
+    assert.equal(refinement(player), null);
+    assert.deepEqual(paint(player).beard, [0, 0, 0, 0]);
+  }
+});
+
+test('the lower face tapers from the cheeks and keeps each player’s profile', () => {
+  // Measure the jaw, cheek, chin and lip on the same neutral head so the
+  // original scan cannot hide a change to the sculpt or the skull bend.
+  const points = Float32Array.of(.054, 1.790, .083, .064, 1.850, .083, 0, 1.765, .125, 0, 1.803, .131);
+  const sites = [0, 1, 2, 3], widths = [];
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const d = mould(new Float32Array(points.length), sites, points, bones(p), () => null);
+    const shape = bend(skull(p)), face = points.map((x, i) => x + d[i]);
+    const [jaw, cheek, chin, lip] = sites.map(i => shape(face.subarray(3 * i, 3 * i + 3)));
+    assert.ok(cheek[0] - jaw[0] > .009, p.name);
+    assert.ok(lip[2] - chin[2] > .005 && lip[2] - chin[2] < .015, p.name);
+    widths.push(jaw[0]);
+  }
+  assert.ok(Math.max(...widths) - Math.min(...widths) > .006);
+});
+
+test('individual jaw shapes and resting lids survive fitting to the women’s roster', () => {
+  const square = [], tapered = [];
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const { face } = skull(p), { angle } = bones(p).contour, { lid } = bearing(p);
+    assert.ok(lid > 0 && lid < .35, p.name);
+    if (face === 'square') square.push(angle);
+    if (face === 'heart' || face === 'diamond') tapered.push(angle);
+  }
+  // The angle opens the corner of a square jaw and brings it in on
+  // tapered faces. Measuring after narrowing the scan flattens both.
+  assert.ok(square.filter(x => x > 0).length > square.length / 2);
+  assert.ok(tapered.filter(x => x < 0).length > tapered.length / 2);
+});
+
+test('the lips relax between breaths during a run and settle after it', () => {
+  const G = empty(), p = G.p[0], face = new Face(p), part = EX.indexOf('part');
+  G.phase = 'live';
+  face.idle = face.sigh = face.glance = 30;
+  face.br = 0;
+  p.vx = 6.5;
+  const tick = () => { face.update(G, DT); return face.w[part]; };
+  const running = Array.from({ length: 240 }, tick).slice(120);
+  assert.ok(Math.max(...running) - Math.min(...running) > .08);
+  p.vx = 0;
+  for (let i = 0; i < 300; i++) tick();
+  assert.ok(tick() < Math.min(...running));
 });
 
 test('only a rare eligible player with a running start dunks on an open drive', () => {
