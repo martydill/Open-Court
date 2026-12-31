@@ -26,6 +26,10 @@ export class Posing {
         p.got && !p.got.cut && p.got.t < .54 && p.A.ds < .38) {
       f.firstBounce = (1 - sm(.18, .38, p.A.ds)) * (1 - sm(.30, .54, p.got.t));
     }
+    // The ready clips shift from one foot to the other and keep both arms
+    // raised. In practice he can let the free arm hang as the ball rests on a hip.
+    f.practiceHold = G.o.solo && own && f.ball.st === 'hold' && f.sp < .4 && !a && !p.post && !f.work && !f.ag && !f.cel;
+    if (f.practiceHold) p.mode = p.A.grip ? { idle: 1 } : { idle: .8, ready: .2 };
     const gather = own && a?.dunk && a.D.base === 'shot' && f.ball.lead;
     const origin = gather ? { x: p.x + gather[0], z: p.z + gather[2], yaw: p.yaw } : p;
     G.flight.as(p, () => this.hands.place(f), origin); G.holds.duels.pose(f); if (f.screen) p.mode = { stance: .8, idle: .2 };
@@ -81,6 +85,7 @@ export class Posing {
   // where his feet go if his legs are not in a clip of their own
   footing(f) {
     const { p, a, own, rest } = f; if (rest) return { wide: .44, stag: .05, out: .16, fore: .10 }; if (!a && this.G.freeThrows.shooter(p) && !f.cel && (own || !f.idle)) return { ...LINE, stag: p.pl.left ? LINE.stag : -LINE.stag }; if (f.work && f.work.feet) return { out: .16, rate: 14, ...f.work.feet }; if (f.cel) return f.cel.feet;
+    if (f.practiceHold) return { wide: .44, stag: p.pl.left ? .06 : -.06, out: .12, rate: 14 };
     // Set a staggered base for a live ball. A pivot needs the captured
     // footwork as the hips turn away from the original facing.
     if (own && !a && f.ball.st === 'hold' && p.A.pose.startsWith('triple') && !f.ag?.n.startsWith('pivot')) {

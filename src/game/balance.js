@@ -152,7 +152,8 @@ export function balance(f, pose) {
     if (g?.n === 'sweep') pose.shift += .20 * p.A.bp[0] * through;
     if (triple || g) return;
     pose.seat += .045 * still;
-    pose.shift += .036 * p.sd * still;
+    // In practice settle over the hip carrying the ball, even on the off hand.
+    pose.shift += (f.practiceHold ? .14 * p.A.bp[0] : .036 * p.sd) * still;
   }
   // A small weight change over a breath, then shoulder counter-rotation in stride.
   const breath = Math.sin(p.rig.idleT * (2.2 + p.A.seed) + p.id);
