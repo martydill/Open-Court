@@ -4,7 +4,9 @@ Download the zip from the [latest release](https://github.com/martydill/loose-ba
 
 **Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, the ways to the controls and the volumes, and the language. The line under Play says how the next game would be played. Most of it is on the pause screen too.
 
-**Ultra graphics**, in the options and on the pause screen, is for a computer with a strong graphics card. The game normally draws up to 2.4 million pixels and stretches them to fit; Ultra draws up to 8.3 million, which is every pixel of a 1440p or 4K screen, and blends each frame with the ones before it so that fine edges and glints don't shimmer. It also blurs what moves fast, as a television camera does, unless your system asks for reduced motion. If the frame rate can't hold, the picture is made simpler until it does, as it always is. Turn the setting off and on to try again from the top. Phones and tablets don't have it.
+Choose **Graphics quality** in **Options** or on the pause screen. **Low** reduces resolution, simplifies reflections and turns off antialiasing. **Medium** adds detail and smoother edges. **High** uses full effects and draws up to 2.4 million pixels. **Ultra** raises the limit to 8.3 million pixels, steadies fine edges across frames and adds motion blur unless your system requests reduced motion.
+
+**Automatic performance scaling** starts on. The game lowers detail when frames are slow and works back up to your preset when performance improves. To force Ultra even if the frame rate drops, select **Ultra** and uncheck **Automatic performance scaling**. Your browser remembers both settings.
 
 **Full screen** is the button with four corners: at the top right of the main menu, by the pause and camera buttons during a game, and on the pause screen. Press it again to leave. In Chrome and Edge, Esc still pauses and goes back, and holding it down leaves full screen; in other browsers Esc leaves full screen and pauses the game. An iPhone may not have the button, as not every browser there can do it.
 

@@ -85,7 +85,15 @@ export class Match {
     choose('diff', 'diff', b => b.dataset.v); choose('len', 'len', b => +b.dataset.v); buttons('cams').forEach(b => { b.onclick = () => angles.set(b.dataset.v, true); }); $('zm').oninput = e => angles.zoomTo(2 - e.target.value); $('cv').onclick = () => { angles.next(); $('cv').blur(); }; angles.show();
     buttons('who').forEach((b, i) => { b.onclick = () => this.shooter(i); }); $('br').onchange = e => { app.G.o.ret = e.target.checked; }; $('mk').onchange = e => app.marks.show(e.target.checked); $('rs').onclick = () => this.restart(); $('subs').onclick = () => this.subs('pausep'); this.menus.cards();
     $('rost').onclick = () => app.editor.enter(app.choice.me); $('go').onclick = $('again').onclick = () => this.play(); $('home').onclick = () => this.menu(); $('quit').onclick = () => this.quit(); $('resume').onclick = () => this.resume(); $('pz').onclick = () => this.pause(); both('sd', 'sd2', 'sd3', on => { keep('sound', on); try { sound(on); } catch (e) { } }); both('rp', 'rp2', on => keep('replays', on)); both('an1', 'an2', on => keep('announcer', on)); both('vb', 'vb2', on => keep('rumble', on)); $('opts').onclick = () => { this.show('optp'); $('optp').scrollTop = 0; $('opX').focus({ preventScroll: true }); }; $('opX').onclick = () => { this.show('menu'); $('opts').focus({ preventScroll: true }); }; this.summary();
-    both('ug', 'ug2', on => app.setUltra(on)); for (const id of ['ug', 'ug2']) { $(id).checked = app.picture.ultra; $(id).parentNode.hidden = !app.desktop; }
+    const groups = ['quality', 'quality2'], showQuality = () => {
+      for (const id of groups) press(id, b => b.dataset.v === app.pace.preset);
+    };
+    for (const id of groups) for (const b of buttons(id)) b.onclick = () => {
+      app.setGraphics(b.dataset.v, app.pace.automatic); showQuality();
+    };
+    showQuality();
+    both('scaling', 'scaling2', on => app.setGraphics(app.pace.preset, on));
+    $('scaling').checked = $('scaling2').checked = app.pace.automatic;
     let heard = false; if (touch) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); heard = isOn(); if (heard) sound(false); } else if (heard) sound(true); });
     for (const n of ['click', 'keydown']) addEventListener(n, () => { if (app.mode === 'menu') this.soundOn(); }); // most browsers allow no sound before the first of these, so the menu's music begins with it
   }

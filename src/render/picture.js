@@ -12,7 +12,7 @@ const target = o => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatTyp
 export class Picture {
   // squad, ball: what moves by itself
   constructor(renderer, stage, squad, ball, phone) {
-    this.renderer = renderer; this.stage = stage; this.phone = phone; this.level = phone ? 2 : 0; this.w = this.h = 0; this.ultra = false; // ultra: more pixels, steadied from frame to frame. Call resize() after changing it.
+    this.renderer = renderer; this.stage = stage; this.smallScreen = phone; this.w = this.h = 0; // ultra: more pixels, steadied from frame to frame. Call resize() after changing it.
     this.trails = true; // trails: whether Ultra blurs what moves fast
     this.look = new THREE.Vector3(); this.upVector = new THREE.Vector3();
     const gl = renderer.getContext();
@@ -44,8 +44,6 @@ export class Picture {
   }
   get quality() { return LEVELS[this.level]; }
   set exposure(v) { this.mat.final.uniforms.uExp.value = v; }
-  // one step better (-1) or worse (1). False when there is none.
-  change(d) { if (!LEVELS[this.level + d]) return false; this.level += d; return true; }
   resize() {
     const w = innerWidth, h = innerHeight, { mirror } = this.quality, [W, H] = [this.w, this.h] = drawSize(w, h, devicePixelRatio, this.quality, this); this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
     const { samples, shadow, bloom, taps, hardwood } = effects(this.level, this.phone, this.twoSamples);
@@ -93,15 +91,4 @@ export class Picture {
     this.pass(mat.final, null, w, h);
   }
   pass(m, to, w, h) { m.uniforms.px.value.set(1 / w, 1 / h); this.quad.material = m; this.renderer.setRenderTarget(to); this.renderer.render(this.flat, this.flatCam); }
-}
-// Watches the frame rate, and lowers the picture quality until it holds or raises it again when there is room.
-export class Pace {
-  constructor(picture) { this.picture = picture; this.avg = 16; this.frames = this.slow = this.good = 0; this.failed = -1; } // failed: the best level that was too slow
-  // start again from the best
-  reset() { this.picture.level = this.picture.phone ? 2 : 0; this.avg = 16; this.frames = this.slow = this.good = 0; this.failed = -1; }
-  // ms: how long the last frame took. True when the quality has changed.
-  frame(ms) {
-    const P = this.picture; this.frames++; if (ms > 250) return false; this.avg += (ms - this.avg) * .05; if (this.frames < 40) return false; if (this.avg > 21.5) { this.slow++; this.good = 0; } else { this.slow = 0; this.good++; }
-    if (this.slow > 40 && P.change(1)) { this.failed = P.level - 1; this.slow = this.frames = 0; this.avg = 16; return true; } if (this.good > 900 && P.level - 1 > this.failed && P.change(-1)) { this.good = this.frames = 0; return true; } return false;
-  }
 }
