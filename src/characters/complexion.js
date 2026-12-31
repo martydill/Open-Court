@@ -1,6 +1,6 @@
 // What a man's own skin is like, on top of the bumps of the head he shares with others: pores, lines, pits and scars. Always the same for the same man, whichever club he plays for. look.who: the name he had before the user gave him another.
 import { clamp } from '../math.js';
-import { likeness } from './likeness.js';
+import { likeness, refinement } from './likeness.js';
 import { HEADS } from '../game/league.js';
 const SCARS = [[.15, .60, 1.2, .034], [.21, .40, .5, .050], [.05, .165, .2, .036], [.09, .71, -.5, .044], [.15, .36, -.9, .036]]; // through an eyebrow, on a cheekbone, the chin, the forehead and the cheek: x, y, slant, length
 // Every amount is about 0 to 1 unless it says otherwise. The shader that presses them into the skin is SKIN_FRAG in shaders.js.
@@ -89,7 +89,7 @@ export function paint(p, pale) {
   marks.brows = .40 + .69 * marks.brows;
   marks.rings *= .70;
   marks.lips *= .62;
-  return Object.assign(marks, likeness(p)?.paint);
+  return Object.assign(marks, likeness(p)?.paint, refinement(p)?.paint);
 }
 // Skin can be as dark on two men and still look more golden, redder or cooler. What to multiply his tint by, so that it stays as bright.
 export function undertone(p, pale) {

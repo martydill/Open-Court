@@ -119,8 +119,110 @@ const portraits = {
   }
 };
 
-export function likeness(p) {
+function matched(p, table) {
   const [first, last] = p.look?.who || [p.first, p.name];
-  const face = portraits[first + ' ' + last];
+  const face = table[first + ' ' + last];
   return face && face.head === p.look?.head ? face : null;
 }
+
+// Smaller adjustments sit on top of the player's generated features. These
+// leave the other dimensions, age response and individual asymmetry intact.
+// Comb runs from -1 (toward his right) to 1 (toward his left).
+const refinements = {
+  // On k19 keep the lip ahead of the chin and shorten the nose in profile.
+  'Noah Carraway': {
+    head: 'k19', comb: -.82, lid: .125,
+    bones: { nose: { out: .0006, down: -.0007, turn: .0009 }, chin: { out: .0023, wide: .0021 }, brow: { arch: -.0011 } },
+    mouth: { out: .0026, upper: .15, lower: .13 }, paint: { brows: 1.27, lips: -.18, beard: [1, 1, 1, 1], thick: .19, low: .53 }
+  },
+  'Griffin Nkemelu': {
+    head: 'k19', comb: .68,
+    bones: { nose: { out: .001, down: .0002, round: .09 }, chin: { wide: -.0022, down: .0026 }, brow: { arch: .0021 } },
+    mouth: { out: .00235, wide: .088, lower: .22 }, paint: { brows: 1.15, flush: .34, freckles: .28 }
+  },
+  // k31 has the jaw and mouth of p07, but a different, more projecting nose.
+  'Armand Ndiaye': {
+    head: 'k31', lid: .11, bones: { nose: { out: -.0019, turn: .0012 }, cheek: { out: .0006 } },
+    mouth: { out: .0026, wide: .095, upper: .13 }, paint: { beard: [1, 1, 1, 1], thick: .25, low: .46 }
+  },
+  'Cyrus Valcourt': {
+    head: 'k31', comb: -.55, bones: { nose: { out: -.002, down: -.0008, turn: .0015 }, chin: { wide: .002 } },
+    mouth: { out: .0031, wide: .06, lower: .16 }, paint: { beard: [.6, .65, 0, .38], thick: .16, low: .75 }
+  },
+  'Bishop Easterly': {
+    head: 'k31', lid: .145, bones: { nose: { out: -.0006, turn: .001 }, chin: { out: .0044 }, cheek: { out: .0008 } },
+    mouth: { out: .0019, lower: .18 }, paint: { beard: [.85, .94, .62, .9], thick: .32, low: .62 }
+  },
+  'Blaine Bancroft': { head: 'p07', paint: { beard: [.68, .78, .45, .58], thick: .17, low: .68 } },
+
+  // Relax the raised cheeks below the orbit without changing the eye socket.
+  'Emeka Havlik': {
+    head: 'D2', lid: .17, bones: { cheek: { up: .0003, out: -.0013, bone: .0004, full: .0028 }, contour: { hollow: .0006 }, chin: { out: .0024 } },
+    paint: { brows: 1.12 }
+  },
+  'Alonzo Renfro': { head: 'D2', bones: { cheek: { out: -.0009, full: .002, bone: .0008 }, contour: { hollow: .0009 } } },
+  'Zeke Dalgaard': { head: 'D2', bones: { cheek: { out: -.0013, full: .0014, bone: .0006 } } },
+  'Otis Uzoma': {
+    head: 'k23', lid: .16, bones: { cheek: { out: -.0007, up: -.0003, bone: .0005, full: .002 }, chin: { out: .003, down: .0004 } },
+    paint: { flush: .12, brows: 1.14, rings: .12, lips: -.12 }
+  },
+  'Milo Aubrey': { head: 'k05', lid: .20, bones: { brow: { out: .0032, up: -.0011 }, eyes: { deep: .0014 } } },
+  'Brock Okafor': { head: 'a15', lid: .175, bones: { brow: { up: -.0014, arch: -.0008 }, eyes: { deep: .0011 } }, paint: { brows: .89 } },
+  'Micah Fontaine': { head: 'b01', lid: .155, bones: { chin: { down: .0007, out: .0017 } } },
+  'Demarco Asante': { head: 'k27', lid: .135, paint: { flush: .22, rings: .12 } },
+  'Pablo Underhill': { head: 'd01', lid: .14, paint: { brows: 1.22 } },
+
+  // Keep a different silhouette, expression or haircut on similar faces.
+  'Titus Toure': {
+    head: 'D3', lid: .17, bones: { brow: { slope: -.003, arch: -.002, out: .003 }, chin: { down: .0028, wide: .0032, out: .0038 }, contour: { taper: .0016 }, nose: { wide: .095, out: .0004 } },
+    fade: { line: 1.948, waves: .84, crisp: .46 }, mouth: { wide: .12, lower: .24, corner: .0002, tilt: -.0004 },
+    paint: { beard: [.85, 1, 0, .35], thick: .35, low: .74, brows: 1.22 }
+  },
+  'Gabe Darrow': { taper: 'mid', head: 'p05', comb: -.80, bones: { chin: { wide: -.0021, down: .0026 }, contour: { taper: .0056 } } },
+  'Kian Faulk': { head: 'D1', fade: { waves: .90, back: 3.8 }, paint: { beard: [1, 1, .8, .92], thick: .53, low: .42 } },
+  'Teo Farrow': { head: 'b02', comb: .82, bones: { brow: { temple: -.0024, arch: .0016 } }, paint: { brows: 1.29 } },
+  'Dante Corbray': { head: 'a08', comb: -.70, bones: { brow: { arch: -.002 }, chin: { down: .0023, wide: -.0018 } }, paint: { beard: [1, 1, .6, .82], thick: .29, low: .59 } },
+  'Griffin Bassey': { head: 'a10', comb: -.62, bones: { chin: { wide: .0025, down: .0002, out: .0021 }, cheek: { out: .0016 } } },
+  'Augie Sumner': { head: 'k21', comb: .77, mouth: { lower: .17, bow: .0013 }, paint: { beard: [.8, .9, 0, .38], thick: .24 } },
+  'Griffin Gentry': { taper: 'mid', head: 'a10', comb: .90, bones: { brow: { slope: .0032 }, cheek: { full: .0023 } } },
+  'Ahmad Achterberg': { head: 'a16', comb: -.93, bones: { brow: { slope: -.0038, arch: .0017 }, chin: { wide: -.0019, down: .0024 } }, paint: { brows: 1.27, thick: .32 } },
+  'Soren Coyle': { head: 'a09', comb: -.90, bones: { brow: { arch: .002, slope: .0032 }, chin: { wide: .002 } } },
+  'Marcel Hyacinth': { head: 'D3', fade: { part: -1 }, bones: { brow: { arch: .0021, up: .0012 } }, mouth: { corner: .00036, tilt: .00058, lower: .18 } },
+  'Armand Rainey': { head: 'k15', fade: { part: 1, waves: .68 }, bones: { chin: { wide: -.0018, down: .0022 } } },
+  'Lamar Iroha': { head: 'k27', comb: -.86, lid: .105, bones: { brow: { arch: .0021, slope: .0036 } }, paint: { flush: .25, brows: 1.21 } },
+  'Blaine Koroma': { taper: 'high', head: 'a10', comb: -.96, bones: { brow: { arch: -.0021 }, chin: { down: .0031 } }, paint: { beard: [1, 1, 0, .6], thick: .28 } },
+  'Xavier Ramsay': { head: 'a16', comb: .45, bones: { brow: { temple: .0028 }, chin: { wide: .0028 } }, paint: { beard: [0, 0, 0, 0], brows: 1.16 } },
+  'Rhett Ravenel': { head: 'a21', fade: { part: 1, waves: .85, back: 2.6 }, paint: { beard: [1, 1, 1, 1], thick: .46, low: .30 } },
+  'Finn Barnaby': { head: 'a21', fade: { waves: .78, line: 1.95 }, paint: { beard: [0, 0, 0, 0], thick: 0 } },
+  'Javon Buckley': { head: 'b02', comb: -.95, paint: { beard: [.8, 1, 0, 0], thick: .48, brows: 1.2 } },
+  'Vaughn Hargrove': { head: 'w01', fade: { part: -1, waves: .72 }, paint: { beard: [.8, 1, 1, .8], thick: .38 } },
+
+  'Cyrus Duarte': { head: 'D4', paint: { beard: [1, 1, .5, .78], thick: .32, low: .49 } },
+  'Marco Obasi': { head: 'b02', paint: { beard: [.76, .92, .54, .72], thick: .23, low: .63 } },
+  'Eli Gainsborough': { head: 'k10', paint: { beard: [.86, 1, .65, .79], thick: .35, low: .56 } },
+  'Nico Merritt': { head: 'b02', paint: { beard: [.9, 1, .6, .82], thick: .34, low: .59 } },
+  'Lucian Boateng': { head: 'k10', paint: { beard: [1, 1, .55, .86], thick: .38, low: .46 } },
+  'Zeke Warfield': { head: 'm04', paint: { beard: [.38, .42, .61, .52], thick: .30, low: .70 } },
+  'Hayes Coldwell': { head: 'p05', comb: .68, paint: { beard: [.75, .82, .4, .56], thick: .13 } },
+  'Vaughn Broussard': { head: 'd01', comb: .63 },
+  'Obi Pendergrass': { taper: 'low', head: 'a10', comb: .72, bones: { chin: { down: .0006 } } },
+  'Ezra Veracruz': { head: 'a10', comb: -.51 },
+  'Darnell Gaspard': { head: 'w01', fade: { crisp: .38, waves: .44, back: 1.5 } },
+
+  'Kwame Keane': { head: 'k24', mouth: { out: .0016, upper: .15, lower: .22 }, paint: { lips: -.62 } },
+  'Jamal Deering': { head: 'D3', mouth: { corner: .00025, tilt: -.00024, lower: .18 }, paint: { lips: -.52 } },
+  'Ezra Egbuna': { head: 'D3', mouth: { lower: .17, out: .0014 }, paint: { lips: -.53 } },
+  'Anders Kovac': { head: 'D5', paint: { lips: -.54, flush: .23 } },
+  'Keenan Rourke': { head: 'k32', paint: { lips: -.5 } },
+  'Travis Larkspur': { head: 'k14', mouth: { lower: .24, upper: .12 }, paint: { lips: -.65, thick: .23 } },
+  'Titus Glover': { head: 'a17', mouth: { lower: .19, bow: .0012 }, paint: { lips: -.56 } },
+  'Malik Moody': { head: 'k14', paint: { lips: -.58 } },
+  'Javon Ekpo': { head: 'k12', paint: { lips: -.54 } },
+  'Marquise Briar': { head: 'D3', mouth: { lower: .15 }, paint: { lips: -.48 } },
+  'Quincy Echevarria': { head: 'k17', mouth: { lower: .14, upper: .09 }, paint: { lips: -.33 } },
+  'Zeke Amadi': { head: 'D3', mouth: { lower: .16 }, paint: { lips: -.55 } },
+  'Vince Sissoko': { head: 'k14', paint: { lips: -.68 } }
+};
+
+export const likeness = p => matched(p, portraits);
+export const refinement = p => matched(p, refinements);

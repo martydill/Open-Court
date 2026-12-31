@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HEADS, TEAMS } from '../src/game/league.js';
 import { age, complexion, paint, shaves, visualYears } from '../src/characters/complexion.js';
+import { refinement } from '../src/characters/likeness.js';
 const men = TEAMS.flatMap(t => t.roster), key = p => JSON.stringify(complexion(p));
 
 test('no two players in the league have the same skin', () => { assert.equal(new Set(men.map(key)).size, men.length); });
@@ -64,8 +65,17 @@ test('eyebrows go with the hair of a man with light skin, and stay as they are o
 });
 
 test('some are shaved, some have a beard, and a head that comes with one never gets a second', () => {
-  const kinds = {}, all = men.map(p => [p.look.head, paint(p, false), shaves(p)]); for (const [head, d, off] of all) { const k = d.beard.join(); kinds[k] = (kinds[k] || 0) + 1; if (['O5', 'a15', 'k15', 'k18'].includes(head)) assert.equal(k, '0,0,0,0', head); if (head === 'D1' && !off) assert.notEqual(k, '1,1,0,0'); }
-  assert.ok(Object.keys(kinds).length === 6, JSON.stringify(kinds)); assert.ok(kinds['0,0,0,0'] > men.length * .25 && kinds['0,0,0,0'] < men.length * .65, JSON.stringify(kinds)); assert.ok(new Set(all.map(([h, d]) => h + d.beard.join() + d.seed)).size === men.length);
+  const kinds = {}, generated = new Set(), all = men.map(p => [p.look.head, paint(p, false), shaves(p)]);
+  for (const [i, [head, d, off]] of all.entries()) {
+    const k = d.beard.join(), custom = refinement(men[i])?.paint?.beard;
+    kinds[k] = (kinds[k] || 0) + 1;
+    if (custom) assert.deepEqual(d.beard, custom);
+    else generated.add(k);
+    if (['O5', 'a15', 'k15', 'k18'].includes(head)) assert.equal(k, '0,0,0,0', head);
+    if (head === 'D1' && !off) assert.notEqual(k, '1,1,0,0');
+  }
+  assert.deepEqual(generated, new Set(['0,0,0,0', '0,1,0,0', '0.35,0.25,1,0', '1,0,0,0', '1,1,0,0', '1,1,1,1']));
+  assert.ok(kinds['0,0,0,0'] > men.length * .25 && kinds['0,0,0,0'] < men.length * .65, JSON.stringify(kinds)); assert.ok(new Set(all.map(([h, d]) => h + d.beard.join() + d.seed)).size === men.length);
 });
 
 test('all selectable heads keep the same player’s age and markings across detail levels', () => {

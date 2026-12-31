@@ -3,7 +3,7 @@
 import { clamp, sm } from '../math.js';
 import { age } from './complexion.js';
 import { MOUTH } from './expressions.js';
-import { likeness } from './likeness.js';
+import { likeness, refinement } from './likeness.js';
 const LIFT = .0026; // how far a full closed smile raises the corners
 const TIP = .0017; // how far the very ends of the mouth are raised, in metres
 // Ways to look at rest: how usual, then how strongly the expressions in animation/face.js show, at least and at most. A minus turns one round. lift: the corners of the mouth and the cheeks over them, 1 for a smile with the lips closed. lid: how far the eyes are closed; open: how far the mouth is.
@@ -16,7 +16,8 @@ export const LOOKS = {
   doubtful: [1.1, { focus: [.30, .50], lift: [-.15, .15] }, .15, .8],
   sleepy: [1.2, { focus: [0, .30], sad: [0, .12], lift: [0, .3] }, 0, 0, [.24, .38], [0, .45]],
   open: [1.6, { brow: [.05, .45], lift: [0, .45] }, 0, 0, [.04, .14], [.65, 1.2]],
-  keen: [1.1, { brow: [.65, 1.05], lift: [.2, .6] }, 0, 0, [-.05, .03]],
+  // The raised brow already opens the eye. Keep some lid over the iris.
+  keen: [1.1, { brow: [.34, .55], lift: [.2, .6] }, 0, 0, [.12, .17]],
   tight: [1.3, { blow: [-.45, -.20], focus: [.20, .60], lift: [-.05, .3] }]
 };
 const AT_REST = Object.entries(LOOKS), ALL = AT_REST.reduce((t, [, l]) => t + l[0], 0);
@@ -46,6 +47,9 @@ export function bearing(p) {
   m.bow = .0015 * signed();
   m.tilt = .0011 * signed();
   m.shift = .0012 * n();
+  const edit = refinement(p);
+  if (edit?.lid !== undefined) expression.lid = edit.lid;
+  if (edit?.mouth) Object.assign(m, edit.mouth);
   return expression;
 }
 // Add it to d, the difference between his head and the usual one at the points `at` of the mesh P. E: the shapes of the expressions, names: which is which

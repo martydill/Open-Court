@@ -24,7 +24,7 @@ export function grooming(p) {
 // of the close-up, measured from the middle of the face and the lower edge.
 function density(x, y, { low, beard }) {
   const a = Math.abs(x), top = .330 - .068 * low + .20 * sm(.20, .37, a);
-  const jaw = sm(.125, .162, a) * sm(top + .019, top - .035, y) * sm(.410, .355, a);
+  const jaw = sm(.125, .162, a) * sm(Math.min(.545, top + .037), top - .052, y) * sm(.410, .343, a);
   const chin = sm(1.05, .64, Math.hypot(x / .156, (y - .123) / .116));
   const lip = sm(.377, .351, y + a * a) * sm(.138, .108, a) * sm(.273, .312, y);
   const bare = sm(1.06, 1.32, Math.hypot(x / .112, (y - .285) / (y > .285 ? .031 : .040)));

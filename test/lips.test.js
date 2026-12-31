@@ -13,7 +13,8 @@ const read = f => JSON.parse(readFileSync(new URL(`../assets/data/${f}`, import.
 const { geo } = read('game.json'), f = read('faces.json'), P = spread(geo.data.pos, geo.meta.pos), uv = spread(geo.data.uv, geo.meta.uv), ix = new Uint16Array(bytes(geo.data.idx)), at = new Uint16Array(bytes(f.vid)), end = geo.meta.groups[0];
 const unpack = (t, k) => { const a = new Int8Array(bytes(t)); return k.map((q, i) => Float32Array.from(a.subarray(i * f.n * 3, (i + 1) * f.n * 3), v => v * q)); }, heads = Object.fromEntries(unpack(f.I, f.si).map((d, i) => [f.who[i], d]));
 const bite = teeth(ix, end, uv, at, P), E = firm(soften(unpack(f.E, f.se), f.names, at, P), f.names, bite), shut = E[f.names.indexOf('shut')], rows = lips(ix, end, uv, at, P);
-const men = TEAMS.flatMap(t => t.roster).filter((p, i) => i % 9 === 0 || likeness(p)).map(p => {
+const profile = p => ['k19', 'k31', 'p07'].includes(p.look.head);
+const men = TEAMS.flatMap(t => t.roster).filter((p, i) => i % 9 === 0 || likeness(p) || profile(p)).map(p => {
   const { head, h2, mix } = p.look, was = (heads[head] || new Float32Array(f.n * 3)).slice();
   if (heads[h2] && alike(head, h2) && mix) {
     for (let i = 0; i < was.length; i++) was[i] = was[i] * (1 - mix) + heads[h2][i] * mix;
@@ -22,9 +23,9 @@ const men = TEAMS.flatMap(t => t.roster).filter((p, i) => i % 9 === 0 || likenes
   return { p, before, d: seal(before.slice(), rows, at, P, shut) };
 });
 
-test('the k19 portraits have a distinct upper lip in profile between chin and nose', () => {
-  const players = men.filter(({ p }) => p.look.head === 'k19' && likeness(p));
-  assert.equal(players.length, 2);
+test('the k19, k31 and p07 heads have a distinct upper lip in profile between chin and nose', () => {
+  const players = men.filter(({ p }) => profile(p));
+  assert.equal(players.length, 8);
   for (const { p, d } of players) {
     // Locate the surface on the finished head using heights on the rest mesh.
     const front = (lo, hi) => at.reduce((z, v, i) => {

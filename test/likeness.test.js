@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { TEAMS } from '../src/game/league.js';
-import { likeness } from '../src/characters/likeness.js';
+import { likeness, refinement } from '../src/characters/likeness.js';
 import { bones } from '../src/characters/bones.js';
 import { bearing } from '../src/characters/bearing.js';
 import { barber } from '../src/characters/barber.js';
@@ -25,6 +25,38 @@ test('a sculpt follows its player through a rename and trade and stays off other
     edited.look.head = 'O2';
     assert.ok(!likeness(edited));
     assert.notDeepEqual(bones(edited).chin, bones(player).chin);
+  }
+});
+
+test('a small refinement follows the original player and applies only to the intended head', () => {
+  const adjusted = men.filter(refinement);
+  assert.equal(adjusted.length, 58);
+  for (const p of adjusted) {
+    assert.equal(likeness(p), null);
+    const look = { ...p.look, who: [p.first, p.name] };
+    const traded = { ...p, key: '12-3', first: 'Leo', name: 'Young', look };
+    const edit = refinement(p);
+    assert.equal(refinement(traded), edit);
+    assert.equal(refinement({ ...traded, look: { ...look, head: 'hero' } }), null);
+    const check = (actual, expected) => {
+      for (const [key, value] of Object.entries(expected || {})) assert.deepEqual(actual[key], value, p.name + ' ' + key);
+    };
+    const shape = bones(traded), expression = bearing(traded);
+    for (const part in edit.bones) check(shape[part], edit.bones[part]);
+    check(expression.mouth, edit.mouth);
+    if (edit.lid !== undefined) assert.equal(expression.lid, edit.lid);
+    check(paint(traded, false), edit.paint);
+    if (edit.fade) check(barber(traded), edit.fade);
+    if (edit.comb) assert.equal(look.hair[0], 'crop');
+  }
+});
+
+test('an alert expression leaves some upper lid over the iris at rest', () => {
+  const alert = men.map(bearing).filter(b => b.look === 'keen');
+  assert.ok(alert.length > 0);
+  for (const { lid, rest } of alert) {
+    assert.ok(lid >= .07 && lid <= .21);
+    assert.ok(rest.every(side => side.brow > 0 && side.brow < .8));
   }
 });
 

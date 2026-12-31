@@ -24,7 +24,7 @@ export function grain(d, S, cell = 4) {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, along = (d, n) => { const k = dot(d, n); return unit([d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]); };
 const COMB = [0, -.148, -.989]; // the way combed hair runs, as in hair.js
 // Every hair as a curve through three points, with the way out of the head and a colour. root: what growHair says about each point: p at rest, at and t on his own head (where it is, and how far the hair stands out), n the way out of the hair, k surely hair, e metres from its edge, u place in the picture; and tris. r: dice. grain: from above, for straight hair. tone(u, p): the colour of the hair at that place in the picture and on the head. grows(u, p): whether any grows there; the mesh alone is too coarse to say. band: he wears a headband
-export function strands(type, { pts, tris }, r, { grain, tone, grows, band, count = LOCKS[type].n } = {}) {
+export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb = 0, count = LOCKS[type].n } = {}) {
   const K = LOCKS[type], n = tris.length / 3, sum = new Float64Array(n), out = { a: [], b: [], c: [], up: [], tint: [], bend: [] }; let all = 0;
   for (let i = 0; i < n; i++) {
     const [a, b, c] = [0, 1, 2].map(q => pts[tris[i * 3 + q]]), x = [0, 1, 2].map(q => b.at[q] - a.at[q]), y = [0, 1, 2].map(q => c.at[q] - a.at[q]), area = Math.hypot(x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]), e = Math.min(a.e, b.e, c.e);
@@ -45,7 +45,11 @@ export function strands(type, { pts, tris }, r, { grain, tone, grows, band, coun
         const [A, B, C] = q, a1 = B.u[0] - A.u[0], b1 = B.u[1] - A.u[1], a2 = C.u[0] - A.u[0], b2 = C.u[1] - A.u[1], D = a1 * b2 - a2 * b1, [gu, gv, clear] = grain(pu, pv);
         if (Math.abs(D) > 1e-10) { const s = (gu * b2 - gv * a2) / D, z = (gv * a1 - gu * b1) / D; let g = along([0, 1, 2].map(j => (B.at[j] - A.at[j]) * s + (C.at[j] - A.at[j]) * z), up); if (dot(g, d) < 0) g = g.map(x => -x); const c = sm(.12, .5, clear) * sm(.008, .020, e); /* by the edge the clearest line in the picture is the edge itself */ d = along(d.map((x, j) => x * (1 - c) + g[j] * c), up); }
       }
-      const g = (w3 - .5) * (type === 'swept' ? .22 : .55), x = [up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]], s = Math.min(long, e + OVER * (.3 + w4)) * (type === 'crop' ? Math.min(1, .45 + h / .008) : 1), drop = s * s / .19; // the head curves away under it
+      if (comb && type === 'crop') {
+        const sweep = sm(1.905, 1.958, p[1]) * sm(-.048, .024, p[2]);
+        d = along([d[0] + 1.6 * comb * sweep, d[1], d[2] - .46 * sweep], up);
+      }
+      const g = (w3 - .5) * (type === 'swept' ? .36 : .55), x = [up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]], s = Math.min(long, e + OVER * (.3 + w4)) * (type === 'crop' ? Math.min(1, .45 + h / .008) : 1), drop = s * s / .19; // the head curves away under it
       // A few loose hairs rise above the combed locks, away from the hairline.
       const loose = sm(.91, 1, w4) * sm(.005, .018, e);
       const rise = (type === 'swept' ? .0012 * sm(.002, .010, e) : 0) + h * (type === 'swept' ? .07 + .15 * w4 + .17 * loose : Math.max(0, 1.12 - from) * (.5 + .6 * w4)); mid = root.map((o, j) => o + (d[j] + x[j] * (g * .4 + (w1 - .5) * .20)) * s * .5 + up[j] * (rise * .85 - drop * .25)); tip = root.map((o, j) => o + (d[j] + x[j] * g) * s + up[j] * (rise - drop));

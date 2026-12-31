@@ -239,7 +239,7 @@ export const TATTOO = `
   k*=smoothstep(0.,.01,uv.y)*(1.-smoothstep(.99,1.,uv.y)); if(k<=0.) return 0.;
   uv.x=.5+(left?-1.:1.)*uv.x/6.28318; vec2 dx=dFdx(uv),dy=dFdy(uv); dx.x-=floor(dx.x+.5); dy.x-=floor(dy.x+.5); /* or there would be a line down the seam */
   uv.x=clamp(uv.x,.004,.996); const vec2 A=vec2(.5,${(SHEET.arm / SHEET.h).toFixed(5)}),L=vec2(.5,${(1 - SHEET.arm / SHEET.h).toFixed(5)}); vec2 z=up?A:L; return k*textureGrad(tTat,vec2(left?0.:.5,up?0.:A.y)+uv*z,dx*z,dy*z).r; }`;
-// A barber's cut, worked out from the place on the head (see characters/barber.js). uTrim: whether he has one, where the skin ends, how far on the hair is at full length, how much lower that is at the back. uEdge: height of the hairline, how far back its corners are, how it curves, how crisp it is. uWave: how strong his waves are, the side of a shaved line, and how much of the photograph's sideburns goes (over 1: they are a thick band, and its soft edge has to go too)
+// A barber's cut, worked out from the place on the head (see characters/barber.js). uTrim: 0 for none, 1 for a cut, 2 if the photo also needs hair cleared off the ear, where the skin ends, how far on the hair is at full length, how much lower that is at the back. uEdge: height of the hairline, how far back its corners are, how it curves, how crisp it is. uWave: how strong his waves are, the side of a shaved line, and how much of the photograph's sideburns goes (over 1: they are a thick band, and its soft edge has to go too)
 // uBare, uBare2: his skin at the forehead, and in front of the ears, by the temples, at the nape and on the cheek below the ears, to put where the photograph has hair and he has none
 export const BARBER = `
  uniform vec4 uTrim,uEdge; uniform vec3 uWave; uniform vec3 uBare,uBare2[5];
@@ -256,10 +256,15 @@ export const BARBER = `
   // Small groups of shorter hairs let the scalp show through near the line.
   float fringe=(1.-smoothstep(.0,.009,e))*(1.-smoothstep(.0006,.0019,fw));
   k*=1.-fringe*(.12+.35*(1.-n))*(1.-.55*uEdge.w);
-  if(uWave.y!=0.){ float d=abs(p.x-uWave.y*(.047-.10*max(0.,.05-p.z)*step(p.z,.05))); k*=1.-smoothstep(.0014+fw,.0007,d)*smoothstep(-.045,-.030,p.z)*step(1.93,p.y); }
+  if(uWave.y!=0.){ float d=abs(p.x-uWave.y*(.047-.10*max(0.,.05-p.z)*step(p.z,.05))); float width=mix(.00022,.00105,smoothstep(-.043,.074,p.z)); k*=1.-(.92+.08*n)*smoothstep(width+fw+.00025,width*.4,d)*smoothstep(-.045,-.030,p.z)*smoothstep(1.93,1.94,p.y); }
   return k; }
  // his colour; bleached hair is dark at the sides
- vec3 hairTone(vec3 p){ return mix(uDye.rgb,vec3(.020,.013,.009),uInk.w*(1.-smoothstep(1.915,1.955,p.y-.10*p.z+.006*sin(p.z*90.)))); }
+ vec3 hairTone(vec3 p){
+  if(uInk.w<.5) return uDye.rgb;
+  float edge=p.y-.10*p.z+.004*sin(p.z*90.)+.003*sin(p.x*270.+p.z*215.);
+  float lock=vn3(p*vec3(560.,245.,410.))-.5;
+  return mix(vec3(.020,.013,.009),uDye.rgb*(.80+.65*lock),smoothstep(1.907,1.962,edge+.012*lock));
+ }
  // the height of the waves: ripples round the crown, each a little out of line
  float waves(vec3 p){ vec3 c=p-vec3(0.,1.985,-.045); float d=length(c)+(vn3(p*42.)-.5)*.011+(vn3(p*115.)-.5)*.004; return sin(d*560.)*uWave.x*(1.-.55*uInk.w)*smoothstep(.35,.95,fadeAt(p)); }
 `;
@@ -273,7 +278,7 @@ const BEARD = `
   o=max(o,uBeard.x*smoothstep(.386,.360,y+.9*a*a)*smoothstep(.262,.300,y)*smoothstep(.146,.118,a)*mix(1.,.85,smoothstep(.016,.004,x)*smoothstep(.33,.35,y)));
   o=max(o,uBeard.y*max(smoothstep(1.02,.90,round_)*step(y,.33)*smoothstep(.100,.118,a)*max(uBeard.x,1.-smoothstep(.17,.25,y)),max(smoothstep(1.05,.75,length((w-vec2(0.,.122))/vec2(.142,.118)))*(1.-bare),patch_)));
   { vec2 q=vec2(a,y),u=vec2(.375,.47),v=vec2(.352,.25),t=vec2(.215,.108),z=vec2(0.,.062); vec2 e=v-u,f=t-v,g=z-t; float d=min(length(q-u-e*clamp(dot(q-u,e)/dot(e,e),0.,1.)),min(length(q-v-f*clamp(dot(q-v,f)/dot(f,f),0.,1.)),length(q-t-g*clamp(dot(q-t,g)/dot(g,g),0.,1.)))); o=max(o,uBeard.z*smoothstep(.046,.012,d-.010*smoothstep(.22,.10,y))*mix(1.,.62,smoothstep(.22,.40,y))); }
-  { float top=mix(.330,.262,uGrow.z)+smoothstep(.20,.37,a)*.20; o=max(o,uBeard.w*smoothstep(.030,-.022,y-top)*smoothstep(.435,.395,a)*smoothstep(.100,.150,a+smoothstep(.25,.17,y)*.2)*(1.-bare)); }
+  { float top=mix(.330,.262,uGrow.z)+smoothstep(.20,.37,a)*.20; o=max(o,uBeard.w*smoothstep(min(.55,top+.057),top-.047,y)*smoothstep(.435,.374,a)*smoothstep(.100,.150,a+smoothstep(.25,.17,y)*.2)*(1.-bare)); }
   return o*smoothstep(.98,1.16,lips)*under*(1.-smoothstep(.41,.45,x)); }`;
 const CREASED = `
  // where age shows: everywhere but on the eyes, the brows, the lips, the nostrils and in the hair. p: as in beard()
@@ -289,7 +294,7 @@ ${CREASED}
 `;
 // One man's face: the picture of his head with his own beard, eyebrows, freckles and moles on it. src/characters/complexion.js says which.
 export const PAINT_FRAG = `
- varying vec2 vUv; uniform sampler2D tBase; uniform vec3 uHair,uMarks,uMole[3],uMore; uniform vec4 uArch; uniform float uClean,uDetail; // uClean: 0 if there is a beard in his picture
+ varying vec2 vUv; uniform sampler2D tBase; uniform vec3 uHair,uMarks,uMole[3],uMore; uniform vec4 uArch; uniform float uClean,uDetail; uniform vec2 uStubble; // uClean: 0 if there is a beard in his picture
  ${NOISE}
  ${BEARD}
  ${KIN}
@@ -308,6 +313,20 @@ export const PAINT_FRAG = `
  void main(){
   vec3 c=texture2D(tBase,vUv).rgb; float his=chin(vUv); c=shaven(c,vUv,his); vec2 p=vec2((vUv.x-.4848)*1.1875,vUv.y),m=vec2(abs(p.x),p.y),s=vec2(uGrow.x);
   float eye=length((m-vec2(.135,.5265))/vec2(.078,.046)),nose=length((m-vec2(.030,.392))/vec2(.034,.018)),lips=length((p-vec2(0.,.285))/vec2(.112,.042)),open=smoothstep(.95,1.15,eye)*smoothstep(.95,1.2,nose);
+  // Fill gaps in scanned stubble with the tone of the adjacent jaw.
+  // Retain the lip seam, the nostrils and fine pore detail.
+  if(uStubble.x>0. && m.x<.20 && p.y<.39){
+   float area=smoothstep(.20,.115,m.x)*smoothstep(.39,.345,p.y)*smoothstep(.02,.10,p.y)*smoothstep(.93,1.19,lips);
+   vec3 jaw=textureLod(tBase,vec2(.4848+sign(p.x)*.155,.27),4.).rgb;
+   vec3 grain=c-textureLod(tBase,vUv,1.65).rgb;
+   c=mix(c,max(vec3(.0),.88*jaw+.30*grain),uStubble.x*area);
+  }
+  // Fade the square ends of the photographed chin strap into the cheek.
+  if(uStubble.y>0. && m.x>.18 && m.x<.43 && p.y<.37){
+   float edge=smoothstep(.18,.32,m.x)*(1.-smoothstep(.385,.43,m.x))*smoothstep(.135,.32,p.y);
+   vec3 cheek=textureLod(tBase,vec2(.4848+sign(p.x)*.255,.31),3.).rgb;
+   c=mix(c,cheek*.78,uStubble.y*edge*(1.-smoothstep(.08,.62,c.g/max(.001,cheek.g))));
+  }
   // Light diffuses farther through skin in red than in blue. Soften
   // pigment at pore scale, keeping the sharp relief for reflected light.
   {
@@ -376,7 +395,9 @@ export const PAINT_FRAG = `
   float oil=max(exp(-dot(browZone,browZone)),exp(-dot(bridge,bridge)));
   float rough=.53-.092*oil+.058*exp(-dot(underEye,underEye))+.035*cheek;
   rough+=.045*(vn(p*56.+s)-.5)+.065*(vn(p*280.+s)-.5);
-  rough=mix(rough,.42,lipMask);
+  // Keep the wettest part of the lip in the centre. A single value all
+  // the way to both corners draws a white line across thin mouths.
+  rough=mix(rough,.43+.09*smoothstep(.023,.093,m.x)+.04*max(0.,-uMore.x),lipMask);
   rough=mix(rough,.72,max(brow,b*mix(.45,1.,uGrow.y)));
   gl_FragColor=vec4(c,rough); }`;
 // One man's skin: the bumps (red, green) and shine (blue) of his head with his own marks pressed in. Lengths are in heights of the picture, measured from the middle of the face. src/characters/complexion.js says how much of each he has.
@@ -610,11 +631,30 @@ export function patchSurface(m, kind, u) {
         }
         float inkAt=scalpAt(vRest),inkK=massed(inked(sampledDiffuseColor.rgb,vRest,inkAt),texture2D(map,vMapUv,4.).rgb,vRest,inkAt);
         if(uTrim.x>.5&&vRest.y>1.715){ // hair as it is cut, over the skin there would be without any
-         gFw=length(fwidth(vRest)); vec3 bald=bareAt(vRest); const vec3 L=vec3(.3,.5,.2); float own=dot(sampledDiffuseColor.rgb,L),wide=thick(vRest),back=behind(vRest),dark=1.-smoothstep(.45,.88+.14*max(wide,back),(min(own,mix(own,dot(texture2D(map,vMapUv,3.5).rgb,L),.8))-uInk.y)/max(dot(bald,L)-uInk.y,.004)); /* next to his skin just there, or the shade on a dark man's temple counts as hair. Softened, so that it takes in the thin edge of the hair */ gCut=barbered(vRest,gFw); float ra=roundAt(vRest); dark=max(dark,smoothstep(84.,108.,ra)); /* there the skin between the hairs is blotchy too */ float un=(vn3(vRest*55.)-.5)*.7+(vn3(vRest*170.)-.5)*.5,past=smoothstep(79.,85.,ra),low=mix(1.838-.045*min(uWave.z,1.),1.722,past)+un*mix(.016,.006,back); /* by the temples it reaches as far as there is hair in the picture, and thins out over the skin in front of it. No straight edges */ gBare=clamp(max(min(1.,dark*2.2*max(max(smoothstep(1.908,1.922,vRest.y),smoothstep(1.897,1.906,vRest.y)*smoothstep(27.,34.,ra)),max(smoothstep(47.,67.,ra+un*13.)*(1.-smoothstep(84.,100.,ra+un*13.)),min(1.,dark*2.2)*smoothstep(40.-11.*wide,48.-10.*wide,ra+un*8.))*smoothstep(low-.004,low+mix(.026,.020,back),vRest.y))*(1.-onEar(vRest)))*mix(1.,smoothstep(80.,112.,ra+un*8.),smoothstep(75.,79.,ra)*(1.-smoothstep(1.790,1.825,vRest.y))),gCut*2.),0.,1.); sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,bald,gBare); inkK=0.; }
+         gFw=length(fwidth(vRest)); vec3 bald=bareAt(vRest); const vec3 L=vec3(.3,.5,.2); float own=dot(sampledDiffuseColor.rgb,L),wide=thick(vRest),back=behind(vRest),dark=1.-smoothstep(.45,.88+.14*max(wide,back),(min(own,mix(own,dot(texture2D(map,vMapUv,3.5).rgb,L),.8))-uInk.y)/max(dot(bald,L)-uInk.y,.004)); /* next to his skin just there, or the shade on a dark man's temple counts as hair. Softened, so that it takes in the thin edge of the hair */ gCut=barbered(vRest,gFw); float ra=roundAt(vRest); dark=max(dark,smoothstep(84.,108.,ra)); /* there the skin between the hairs is blotchy too */ float un=(vn3(vRest*55.)-.5)*.7+(vn3(vRest*170.)-.5)*.5,past=smoothstep(79.,85.,ra),low=mix(1.838-.045*min(uWave.z,1.),1.722,past)+un*mix(.016,.006,back); /* by the temples it reaches as far as there is hair in the picture, and thins out over the skin in front of it. No straight edges */
+         // In the photo a second, dark outline runs around the back of the ear.
+         // Follow the rim in texture space inside the wider ear guard of the cut.
+         float ear=onEar(vRest);
+         if(ear>0.){
+          float rim=smoothstep(.509,.55,abs(vMapUv.x-.5)*2.+.16*max(0.,.35-gQ.y));
+          rim=max(rim,smoothstep(.473,.517,gQ.y));
+          ear*=1.-rim;
+          // Some cuts expose the upper ear for the first time. Shade that
+          // part with the temple colour and let the mesh supply the folds.
+          if(uTrim.x>1.5){
+           float cover=smoothstep(.369,.442,gQ.y);
+           sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,bald*.78,ear*cover*dark);
+          }
+         }
+         gBare=clamp(max(min(1.,dark*2.2*max(max(smoothstep(1.908,1.922,vRest.y),smoothstep(1.897,1.906,vRest.y)*smoothstep(27.,34.,ra)),max(smoothstep(47.,67.,ra+un*13.)*(1.-smoothstep(84.,100.,ra+un*13.)),min(1.,dark*2.2)*smoothstep(40.-11.*wide,48.-10.*wide,ra+un*8.))*smoothstep(low-.004,low+mix(.026,.020,back),vRest.y))*(1.-ear))*mix(1.,smoothstep(80.,112.,ra+un*8.),smoothstep(75.,79.,ra)*(1.-smoothstep(1.790,1.825,vRest.y))),gCut*2.),0.,1.);
+         // A full sideburn also leaves a hard edge in front of the ear.
+         // Blend across that entire strip where the clippers exposed it.
+         if(uTrim.x>1.5) gBare=max(gBare,(1.-ear)*smoothstep(32.,49.,ra)*smoothstep(1.827,1.865,vRest.y));
+         sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,bald,gBare); inkK=0.; }
         { vec3 c=sampledDiffuseColor.rgb; float g=max(c.g,1e-4),q=c.r/g; if(q>2.35){ float l=dot(c,vec3(.3,.5,.2)); vec3 n=vec3(g*(2.35+.42*(1.-exp((2.35-q)/.42))),c.g,c.b); n*=l/max(1e-5,dot(n,vec3(.3,.5,.2))); sampledDiffuseColor.rgb=mix(c,n,.9*(1.-smoothstep(.14,.32,uInk.x))); } } // some dark faces were photographed redder than any skin is
         if(uTrim.x<.5&&uInk.x>0.){ const vec3 L=vec3(.3,.5,.2); float l=dot(sampledDiffuseColor.rgb,L)/max(dot(uBare,L),.002),k=smoothstep(.0,.30,inkAt)*(1.-uInk.z)*smoothstep(1.02,.80,l); if(k>0.) sampledDiffuseColor.rgb=mix(sampledDiffuseColor.rgb,uBare*l,.85*k); } // skin seen between dark hairs is darker, not orange
         diffuseColor.rgb*=sampledDiffuseColor.rgb;` : '#include <map_fragment>'}
-        diffuseColor.rgb=min(pow(diffuseColor.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*mix(uTone,min(uTone,vec3(1.)),smoothstep(.10,.30,sampledDiffuseColor.g)),vec3(.78,.62,.54)); ${head ? '{ float y=vRest.y,f=smoothstep(1.75,1.15,abs(atan(vRest.x,vRest.z+.020))),d=(y-1.752)/.027; diffuseColor.rgb*=1.+f*(.40*exp(-d*d)+.10*smoothstep(1.64,1.70,y)*(1.-smoothstep(1.765,1.785,y))); } // the photographs have a shadow under the chin, and the game throws one of its own' : 'diffuseColor.rgb*=mix(vec3(1.),joinAt(vRest),vJoin);'}
+        diffuseColor.rgb=min(pow(diffuseColor.rgb,vec3(.93))*vec3(1.08,1.07,1.07)*mix(uTone,min(uTone,vec3(1.)),smoothstep(.10,.30,sampledDiffuseColor.g)),vec3(.78,.62,.54)); ${head ? '{ float y=vRest.y,f=smoothstep(1.75,1.15,abs(atan(vRest.x,vRest.z+.020))),d=(y-1.752)/.027; diffuseColor.rgb*=1.+f*((.40-.65*smoothstep(.07,.25,diffuseColor.g))*exp(-d*d)+.10*smoothstep(1.64,1.70,y)*(1.-smoothstep(1.765,1.785,y))); } // the photographs have a shadow under the chin, and the game throws one of its own' : 'diffuseColor.rgb*=mix(vec3(1.),joinAt(vRest),vJoin);'}
         ${head ? `inkK=max(inkK,(1.-uInk.z)*(1.-smoothstep(.04,.14,dot(sampledDiffuseColor.rgb,vec3(.3,.5,.2))/uInk.x))*smoothstep(1.805,1.825,vRest.y)*(1.-smoothstep(.052+.022*smoothstep(1.885,1.868,vRest.y),.066+.022*smoothstep(1.885,1.868,vRest.y),vRest.z))*smoothstep(.050,.060,abs(vRest.x))); /* and hair that hangs over the ears, and sideburns */ if(uTrim.x>.5) inkK*=.5*(1.-gBare); diffuseColor.rgb=dye(diffuseColor.rgb,sampledDiffuseColor.rgb,inkK,vRest);
         if(gBare>0.){ // shaved close, each hair is a dot in the skin; where it is longer they close up
          float back=behind(vRest),near=1.-smoothstep(.0003,.0012,gFw),dots=vn3(vRest*1500.)*.6+vn3(vRest*3100.)*.4,k=mix(gCut,smoothstep(dots*.75-.10,dots*.75+.22,gCut),near),curl=mix(.5,vn3(vRest*430.)*.55+vn3(vRest*980.)*.45,near); inkK=clamp(k*1.15,0.,1.); float stub=smoothstep(uTrim.y-.035,uTrim.y+.004,vRest.y+uTrim.w*smoothstep(82.,150.,roundAt(vRest)))*smoothstep(-.002-.020*back,.003+.020*back,hairEdge(vRest))*(1.-onEar(vRest)); diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(.66,.69,.72),max(stub*(.8+.4*dots),sqrt(gCut))),hairTone(vRest)*(.45+1.1*curl)*(1.+.45*waves(vRest)),inkK); }` : ''} float hairy=1.-smoothstep(.005,.017,dot(diffuseColor.rgb,vec3(.33))); ${head ? 'hairy=max(hairy,inkK);' : ''}
@@ -735,7 +775,7 @@ export function patchSurface(m, kind, u) {
          vec3 floorLight=diffuseColor.rgb*vec3(.49,.51,.54);
          outgoingLight+=bounce*max(vec3(0.),floorLight-outgoingLight);
          outgoingLight*=mix(vec3(1.),vec3(.72,.61,.58),side)
-                        *(1.-.43*smoothstep(-.11,.32,high));
+                        *(1.-.49*smoothstep(-.11,.32,high));
          // A soft reflection of the camera light, with a dimmer skylight
          // opposite. Filter both as the eye shrinks to a handful of pixels.
          float spread=min(1.,length(fwidth(r)));
@@ -757,7 +797,9 @@ export function patchSurface(m, kind, u) {
          // A reflection from the softbox is brightest over the cornea.
          // Let it taper on the sclera as the eye turns away.
          float cornea=1.-smoothstep(.70,1.24,length(gE));
-         outgoingLight+=glint*(1.-.80*side)*mix(1.,.32+.68*cornea,uFine);
+         // The upper lid also screens the reflection from above.
+         float lid=smoothstep(-.19,.30,high);
+         outgoingLight+=glint*(1.-.80*side)*mix(1.,(.32+.68*cornea)*(1.-.38*lid),uFine);
         }
         #include <opaque_fragment>`); }
     // The eye has its own reflections. A second rim light brightens the corners and pupil.

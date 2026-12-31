@@ -4,7 +4,7 @@ import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
 import { age, bearded, shaves } from './complexion.js';
 import { EYE, free, skull } from './skull.js';
-import { likeness } from './likeness.js';
+import { likeness, refinement } from './likeness.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
 // Whom he can take after: the scans themselves, not the faces scripts/heads.py made out of them, and only of about the same colouring. A man who has shaved off the goatee in his picture also needs a mouth, from somebody without a beard.
 const SCANS = l => l.filter(h => !/^k\d/.test(h)), DARK = SCANS([...new Set([...HEADS.deep, ...HEADS.brown])]);
@@ -121,6 +121,8 @@ export function bones(p) {
     nose.bent *= 1.55;
     face.ears.tilt = .0045 * signed();
     face.ears.lobe = .0036 * signed();
+    const edits = refinement(p)?.bones;
+    if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   }
   return face;
 }
