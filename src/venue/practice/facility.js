@@ -6,6 +6,47 @@ import { logo } from '../../art/logos.js';
 import { sideBasket } from './baskets.js';
 import { bar, block, corners, doors, glow, lamps, lit, pads, picture, rack } from './site.js';
 const W = -11.6, NET = 11.1, E = 28, Z = 18.8, H = 9.4, S = 56, MID = (W + E) / 2, WIDE = E - W; // the glass, the net and the far wall, half the length, the height, pixels to a metre
+// A two-storey glass gallery on either side of the video board.
+// Paint in metres from the top left of each bay, on the end wall's texture.
+function gallery(c, x, top, k, office) {
+  c.save(); c.translate(x, top); c.scale(k, k);
+  const rect = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+  const black = '#101b26', steel = '#8195a4';
+  rect(0, 0, 6, 2.85, black);
+  rect(.07, .08, 5.86, 2.67, office ? '#caab87' : '#567280');
+  rect(.07, .08, 5.86, .44, '#374653'); rect(.07, 2.3, 5.86, .45, '#354854');
+  for (const u of [1.5, 4.5]) {
+    rect(u - 1.07, .31, 2.14, .09, '#efffff');
+    if (office) {
+      for (let i = 0; i < 14; i++) rect(u - 1.4 + i * .06, .52, .025, 1.78, '#936b4c');
+      rect(u - .4, 1.02, .92, .54, black); rect(u, 1.55, .08, .23, steel);
+      rect(u - 1, 1.76, 2.1, .1, '#eee4d7');
+      for (const dx of [-.9, .93]) rect(u + dx, 1.86, .08, .6, black);
+      rect(u - .53, 1.33, .54, .74, '#253545'); rect(u - .3, 2, .08, .47, black);
+      rect(u - .58, 2.43, .65, .06, black);
+    } else {
+      // Squat rack, loaded bar and bench
+      for (const dx of [-.76, .68]) {
+        rect(u + dx, .58, .09, 1.93, black);
+        for (let i = 0; i < 10; i++) rect(u + dx + .025, .75 + i * .14, .035, .04, steel);
+        rect(u + dx - .12, 2.48, .33, .06, black);
+      }
+      rect(u - .76, .58, 1.53, .09, black); rect(u - 1.28, 1.15, 2.56, .065, '#e8faff');
+      for (const d of [-1, 1]) {
+        rect(u + d * .96 - .09, .83, .18, .72, black);
+        rect(u + d * 1.11 - .05, .89, .1, .6, '#20313d');
+        rect(u + d * .38, 2.09, .08, .4, steel);
+      }
+      rect(u - .51, 1.98, 1.12, .15, black);
+    }
+  }
+  const glass = c.createLinearGradient(0, 0, 6, 2.85);
+  for (const t of [0, .36, .72]) { glass.addColorStop(t, '#88dbff12'); glass.addColorStop(t + .12, '#c6f2ff55'); glass.addColorStop(t + .13, '#9cdfff19'); }
+  rect(.07, .08, 5.86, 2.67, glass);
+  for (let i = 1; i < 6; i++) rect(i - .03, 0, .06, 2.8, black);
+  rect(0, 2.75, 6, .035, '#bcfaff'); c.restore();
+}
+
 export function buildFacility(site) {
   const { team } = site, main = team.court.paint, trim = lum(team.col[1]) < .7 ? team.col[1] : team.col[2], FONT = `"${team.kit.font}", Anton, Impact, sans-serif`, R = dice(53); site.lay();
   // ---- the ends: smooth panels, pads behind the baskets, and the club's name over our court
@@ -13,8 +54,27 @@ export function buildFacility(site) {
     const k = S / 1.25, Y = m => h - m * k, X = x => (side > 0 ? E - x : x - W) * k; c.fillStyle = '#d9dcdd'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(40,50,60,.20)'; for (let x = 0; x < WIDE; x += 2.2) c.fillRect(x * k, 0, 1.5, h); for (const y of [2.6, 5, 7.4]) c.fillRect(0, Y(y), w, 1.5);
     c.fillStyle = main; c.fillRect(0, Y(2.35), w, 2.35 * k); c.fillStyle = trim; c.fillRect(0, Y(2.45), w, .10 * k); for (const x of [0, 19.5]) pads(c, X(x) / k - 6.4, X(x) / k + 6.4, h, k, main); doors(c, X(10.4) - (side > 0 ? 0 : 1.9 * k), h, k, '#3d474d');
     c.textAlign = 'center'; c.textBaseline = 'middle'; const say = (t, x, y, s, color, max) => { c.fillStyle = color; c.font = `${s * k}px ${FONT}`; c.fillText(t, X(x), Y(y), max * k); };
-    if (side > 0) { logo(c, team, X(-7.6), Y(6), 3.6 * k); logo(c, team, X(7.6), Y(6), 3.6 * k); say(team.city.toUpperCase(), 0, 6.9, 1.5, main, 10.5); say(team.nick.toUpperCase(), 0, 5.35, 1.15, trim, 10.5); } else { say(team.words[0], 0, 6.7, 1.35, main, 15); say(team.words[1], 0, 5.3, .7, trim, 15); }
-    c.fillStyle = main; for (let i = 0; i < 4; i++) { c.globalAlpha = .16 + i * .08; c.beginPath(); c.moveTo(X(14 + i * 2.6), Y(2.45)); c.lineTo(X(17 + i * 2.6), Y(9.4)); c.lineTo(X(18.6 + i * 2.6), Y(9.4)); c.lineTo(X(15.6 + i * 2.6), Y(2.45)); c.fill(); } c.globalAlpha = 1; corners(c, w, h, .6);
+    c.fillStyle = '#202c39'; c.fillRect(X(0) - 11.6 * k, 0, 23.2 * k, Y(2.6));
+    for (const d of [-1, 1]) {
+      const left = X(d * 8.35) - 3 * k;
+      gallery(c, left, Y(8.7), k, true); gallery(c, left, Y(5.6), k, false);
+    }
+    // Full-width LED strips and a recessed club display above the hoop.
+    c.fillStyle = '#acfaff'; for (const y of [2.62, 8.96]) c.fillRect(X(0) - 11.6 * k, Y(y), 23.2 * k, .055 * k);
+    c.fillStyle = '#07131f'; c.fillRect(X(0) - 5 * k, Y(8.5), 10 * k, 4.5 * k);
+    for (let i = 0; i < 16; i++) {
+      c.fillStyle = i % 3 ? '#20506b' : '#58d9ed';
+      for (const d of [-1, 1]) c.fillRect(X(d * (.45 + .2 * i)), Y(4.62), .13 * k, .28 * k);
+    }
+    logo(c, team, X(side * 3.38), Y(6.85), 2.68 * k);
+    say(team.city.toUpperCase(), -side * 1.29, 7.48, .72, '#89ebff', 6);
+    say(team.nick.toUpperCase(), -side * 1.29, 6.35, 1.22, '#ffffff', 6);
+    for (const d of [-1, 1]) say('01', d * 4.2, 4.5, .82, '#89ebff', 1.4);
+    c.fillStyle = '#86ccff18'; for (let y = Y(8.5); y < Y(4); y += 3) c.fillRect(X(0) - 5 * k, y, 10 * k, 1);
+    c.fillStyle = main; for (let i = 0; i < 4; i++) { c.globalAlpha = .16 + i * .08; c.beginPath(); c.moveTo(X(14 + i * 2.6), Y(2.45)); c.lineTo(X(17 + i * 2.6), Y(9.4)); c.lineTo(X(18.6 + i * 2.6), Y(9.4)); c.lineTo(X(15.6 + i * 2.6), Y(2.45)); c.fill(); } c.globalAlpha = 1;
+    c.fillStyle = '#07131f'; c.fillRect(X(20.3) - 2 * k, Y(6.8), 4 * k, 2.4 * k);
+    say('02', 20.3, 5.6, 1.65, '#89ebff', 3);
+    corners(c, w, h, .6);
   });
   site.wall(WIDE, H, glow(end(1), .92), MID, H / 2, Z, Math.PI); site.wall(WIDE, H, glow(end(-1), .92), MID, H / 2, -Z, 0);
   // ---- glass from the pads to the roof, with trees and sky behind it
@@ -33,10 +93,11 @@ export function buildFacility(site) {
     c.strokeStyle = '#f4f4f0'; c.lineWidth = 3; box(-6.4, -14.3, 12.8, 28.6); box(-6.4, 0, 12.8, 0); c.beginPath(); c.arc(w / 2, h / 2, 1.83 * K, 0, 7); c.stroke(); for (const e of [-1, 1]) { c.fillStyle = main; c.fillRect(w / 2 - 2.44 * K, h / 2 + (e < 0 ? -14.3 : 8.5) * K, 4.88 * K, 5.8 * K); box(-2.44, e < 0 ? -14.3 : 8.5, 4.88, 5.8); c.beginPath(); c.arc(w / 2, h / 2 + e * 12.7 * K, 6 * K, e > 0 ? Math.PI : 0, e > 0 ? 0 : Math.PI); c.stroke(); }
   }) }), (13 + E) / 2, .002, 0); far.rotation.x = -Math.PI / 2;
   site.solid([...[-9, 0, 9].flatMap(z => sideBasket(E, z, main)), ...[-1, 1].flatMap(e => { const l = sideBasket(E, 0, main); for (const g of l) { g.rotateY(e * -Math.PI / 2 + (e < 0 ? 0 : 0)); g.translate(20.3, 0, e * (Z - E) + 0); } return l; })], { shadow: false });
-  // ---- the curtain: vinyl below, net above, a cable and a rail
-  const net = picture(64, 64, (c, w) => { c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeRect(0, 0, w, w); }, true), mesh = new THREE.PlaneGeometry(2 * Z, H - 2.4), U = mesh.attributes.uv; for (let i = 0; i < 4; i++) U.setXY(i, U.getX(i) * 2 * Z / .10, U.getY(i) * (H - 2.4) / .10);
-  const veil = site.mesh(mesh, new THREE.MeshBasicMaterial({ map: net, transparent: true, opacity: .42, depthWrite: false, color: new THREE.Color(.75, .77, .8) }), false); veil.position.set(NET, 2.4 + (H - 2.4) / 2, 0); veil.rotation.y = -Math.PI / 2; veil.renderOrder = 2;
-  site.wall(2 * Z, 2.4, glow(picture(2048, 132, (c, w, h) => { for (let x = 0; x < w; x++) { const v = .80 + .13 * Math.sin(x * .11) + .07 * Math.sin(x * .29 + 1); c.fillStyle = `rgba(0,0,0,${1 - v})`; c.clearRect(x, 0, 1, h); c.fillStyle = main; c.globalAlpha = 1; c.fillRect(x, 0, 1, h); c.fillStyle = `rgba(0,0,0,${1 - v})`; c.fillRect(x, 0, 1, h); } c.fillStyle = trim; c.fillRect(0, 0, w, 7); c.fillStyle = '#f4f4f1'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `64px ${FONT}`; for (let i = 0; i < 4; i++) c.fillText((i % 2 ? team.nick : team.city).toUpperCase(), w * (i + .5) / 4, h * .54, 420); }), .82), NET, 1.2, 0, -Math.PI / 2);
+  // Keep the second court visible above the vinyl skirt.
+  const skirt = 1.05;
+  const net = picture(64, 64, (c, w) => { c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeRect(0, 0, w, w); }, true), mesh = new THREE.PlaneGeometry(2 * Z, H - skirt), U = mesh.attributes.uv; for (let i = 0; i < 4; i++) U.setXY(i, U.getX(i) * 2 * Z / .10, U.getY(i) * (H - skirt) / .10);
+  const veil = site.mesh(mesh, new THREE.MeshBasicMaterial({ map: net, transparent: true, opacity: .24, depthWrite: false, color: new THREE.Color(.75, .77, .8) }), false); veil.position.set(NET, (H + skirt) / 2, 0); veil.rotation.y = -Math.PI / 2; veil.renderOrder = 2;
+  site.wall(2 * Z, skirt, glow(picture(2048, 58, (c, w, h) => { for (let x = 0; x < w; x++) { const v = .80 + .13 * Math.sin(x * .11) + .07 * Math.sin(x * .29 + 1); c.fillStyle = `rgba(0,0,0,${1 - v})`; c.clearRect(x, 0, 1, h); c.fillStyle = main; c.globalAlpha = 1; c.fillRect(x, 0, 1, h); c.fillStyle = `rgba(0,0,0,${1 - v})`; c.fillRect(x, 0, 1, h); } c.fillStyle = trim; c.fillRect(0, 0, w, 7); c.fillStyle = '#f4f4f1'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `34px ${FONT}`; for (let i = 0; i < 4; i++) c.fillText((i % 2 ? team.nick : team.city).toUpperCase(), w * (i + .5) / 4, h * .54, 420); }), .82), NET, skirt / 2, 0, -Math.PI / 2);
   // ---- roof: dark, with ducts and three long rows of lamps
   const roof = site.wall(WIDE, 2 * Z, lit('#3a3f44'), MID, H, 0); roof.rotation.x = Math.PI / 2; const up = []; for (let i = 0; i < 11; i++) up.push(block(WIDE, .42, .14, MID, H - .3, (i - 5) * 3.5, '#2a2f33')); for (const x of [-9.6, 9.6, 18]) up.push(bar([x, H - .85, -Z], [x, H - .85, Z], .36, '#8d9499', 16)); site.hide(site.flat(up, .8), 'y', 1, H - 1.2);
   const at = []; for (const x of [-6, 0, 6, 15, 23]) for (let i = 0; i < 6; i++) at.push([x, H - .8, (i - 2.5) * 6.1]); for (const o of lamps(site, at, new THREE.BoxGeometry(.30, .10, 5.2), new THREE.PlaneGeometry(.24, 5.1).rotateX(Math.PI / 2).translate(0, -.052, 0), 11, [1, .985, .95])) site.hide(o, 'y', 1, H - 1.2);
