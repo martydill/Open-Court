@@ -55,8 +55,12 @@ export class Squad {
     G.p.forEach((p, i) => { if (p.off) return; const q = this.players[i]; if (!p.face) p.face = new Face(p, q.mood); if (dt > 0) p.face.update(G, dt); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); effort(p.rig, q.brawn, q.bm, q.x0); q.wet.value = p.wet || 0; q.cloth.step(q.cl, q.bm, dt, q.x0 + 16); q.sk.boneTexture.needsUpdate = true; });
   }
   // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips, and one under each referee
-  shade(ball) {
-    const { uBlob: { value: B }, uBlobFar: { value: far }, uHeel: { value: heels } } = this.app.stage.court, o = this.o; B[0].copy(ball.position); this.app.G.p.forEach((p, i) => {
+  shade(ball, replay) {
+    const { uBlob: { value: B }, uBlobFar: { value: far }, uHeel: { value: heels } } = this.app.stage.court, o = this.o;
+    if (ball.visible) B[0].copy(ball.position); else B[0].set(0, -9, 99);
+    // The recorder moves the ball mesh directly. The rigs still describe live play.
+    if (replay) return;
+    this.app.G.p.forEach((p, i) => {
       const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; }
       feet.forEach((b, k) => {
         const side = k ? 'R ' : 'L ', rig = p.rig;
