@@ -81,6 +81,7 @@ describe('momentum after a dunk', () => {
       const along = (p.x - a.ex) * a.ux + (p.z - a.ez) * a.uz;
       if (a.t < a.rel) approach = along - last;
       else if (release == null) release = along - last;
+      else assert.ok(along - last <= 1.1 * approach, 'the faster drop must not speed up horizontal travel');
       if (a.t >= a.land) landing ??= along;
       finish = along; last = along;
     });

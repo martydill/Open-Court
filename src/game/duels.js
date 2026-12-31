@@ -1,7 +1,7 @@
 // On-ball contact. One sample per pair per frame, before either player poses.
 // The clocks for a shove, a finish and a charge belong to the play itself.
-import { APART } from '../animation/holds.js';
-import { clamp, hyp, sm } from '../math.js';
+import { APART, REEL } from '../animation/holds.js';
+import { clamp, hyp, mix, sm } from '../math.js';
 
 export class Duels {
   constructor(G) { this.G = G; this.current = null; }
@@ -67,7 +67,7 @@ export class Duels {
     const a = this.current;
     if (!a || p !== a.e && p !== a.p || p.act || p === a.p && a.kind !== 'drive') return null;
     const other = p === a.p ? a.e : a.p;
-    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, rate: 52, skip: p === a.p ? p.dw?.i : null };
+    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, raised: a.kind === 'finish' || a.kind === 'contest', rate: 52, skip: p === a.p ? p.dw?.i : null };
   }
 
   pose(f) {
@@ -82,7 +82,7 @@ export class Duels {
       if (attack || f.arm && f.arm.hands !== 'raised' || p.act) return;
       const k = a.k, high = kind === 'contest';
       f.work = { lean: -.14 * k, twist: 0, bend: 0, shrug: .25 * k, sink: (high ? .035 : .10) * k, bow: 0, feet: { wide: .52, stag: .06 } };
-      for (const i of [0, 1]) this.G.arms.arm(f, i, high ? [.38, .53, .02] : [.11, -.31, .20], [.65, -.42, -.32], k, 24);
+      for (const i of [0, 1]) this.G.arms.arm(f, i, high ? [.38, .55, .16] : [.11, -.31, .20], [.65, -.42, -.32], k, 24);
       return;
     }
     if (kind === 'finish' || kind === 'charge') {
@@ -112,7 +112,11 @@ export class Duels {
       } else if (kind === 'finish' && !p.act && !f.own && (!f.arm || f.arm.hands === 'raised') && !p.rq) {
         if (p.reel) p.reel.step = -side;
         // Hands stay high as the driver goes by. No swipe through the ball.
-        for (const i of [0, 1]) this.G.arms.arm(f, i, [.34, (i === 0 ? side > 0 : side < 0) ? .59 : .41, .03], [.55, .16, -.42], 1 - sm(.18, .43, t), 23);
+        const lower = sm(.15, .43, t);
+        for (const i of [0, 1]) {
+          const up = [.38, (i === 0 ? side > 0 : side < 0) ? .59 : .47, .16];
+          this.G.arms.arm(f, i, up.map((v, j) => mix(v, REEL.arms[j], lower)), [.55, -.45, -.42], mix(1, f.hold?.reel || 0, lower), 18);
+        }
         f.recoil = [(.15 * k - .06 * recover) * x, (.15 * k - .06 * recover) * z];
       }
       return;
