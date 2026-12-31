@@ -24,14 +24,14 @@ export function grain(d, S, cell = 4) {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, along = (d, n) => { const k = dot(d, n); return unit([d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]); };
 const COMB = [0, -.148, -.989]; // the way combed hair runs, as in hair.js
 // Every hair as a curve through three points, with the way out of the head and a colour. root: what growHair says about each point: p at rest, at and t on his own head (where it is, and how far the hair stands out), n the way out of the hair, k surely hair, e metres from its edge, u place in the picture; and tris. r: dice. grain: from above, for straight hair. tone(u, p): the colour of the hair at that place in the picture and on the head. grows(u, p): whether any grows there; the mesh alone is too coarse to say. band: he wears a headband
-export function strands(type, { pts, tris }, r, { grain, tone, grows, band } = {}) {
+export function strands(type, { pts, tris }, r, { grain, tone, grows, band, count = LOCKS[type].n } = {}) {
   const K = LOCKS[type], n = tris.length / 3, sum = new Float64Array(n), out = { a: [], b: [], c: [], up: [], tint: [], bend: [] }; let all = 0;
   for (let i = 0; i < n; i++) {
     const [a, b, c] = [0, 1, 2].map(q => pts[tris[i * 3 + q]]), x = [0, 1, 2].map(q => b.at[q] - a.at[q]), y = [0, 1, 2].map(q => c.at[q] - a.at[q]), area = Math.hypot(x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]), e = Math.min(a.e, b.e, c.e);
     all += area * Math.max(a.k, b.k, c.k) * (1 + 1.6 * Math.exp(-((e / .009) ** 2))); sum[i] = all; // more of them by the edge, where they show most
   }
   const pick = () => { const s = r() * all; let lo = 0, hi = n - 1; while (lo < hi) { const m = lo + hi >> 1; if (sum[m] < s) lo = m + 1; else hi = m; } return lo; };
-  for (let i = 0; i < K.n && all > 0; i++) {
+  for (let i = 0; i < count && all > 0; i++) {
     const T = pick(), q = [0, 1, 2].map(j => pts[tris[T * 3 + j]]); let u = r(), v = r(); const w1 = r(), w2 = r(), w3 = r(), w4 = r(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const w = [1 - u - v, u, v], mix = f => w[0] * f(q[0]) + w[1] * f(q[1]) + w[2] * f(q[2]), mix3 = f => [0, 1, 2].map(j => mix(o => f(o)[j]));
     const p = mix3(o => o.p), at = mix3(o => o.at), t = mix3(o => o.t), h = Math.hypot(...t), e = mix(o => o.e), k = mix(o => o.k); if (k < .45 || w4 > k * 1.15 || h < 3e-4) continue;
     const pu = mix(o => o.u[0]), pv = mix(o => o.u[1]); if (grows && !grows([pu, pv], p)) continue;

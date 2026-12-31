@@ -3,6 +3,7 @@
 import { clamp, sm } from '../math.js';
 import { age } from './complexion.js';
 import { MOUTH } from './expressions.js';
+import { likeness } from './likeness.js';
 const LIFT = .0026; // how far a full closed smile raises the corners
 const TIP = .0017; // how far the very ends of the mouth are raised, in metres
 // Ways to look at rest: how usual, then how strongly the expressions in animation/face.js show, at least and at most. A minus turns one round. lift: the corners of the mouth and the cheeks over them, 1 for a smile with the lips closed. lid: how far the eyes are closed; open: how far the mouth is.
@@ -27,12 +28,14 @@ export function bearing(p) {
   for (const e in ways) { const v = in_(ways[e]), u = v * .22 * n(); rest[0][e] = v + u; rest[1][e] = v - u; } const more = (e, v) => { const s = rest[side > 0 ? 1 : 0]; s[e] = (s[e] || 0) + v; }; more('lift', lop * (.8 + .5 * r()) + .05 * r()); more('brow', cock * (.7 + .5 * r()) + .10 * r());
   // most men are young: they frown less, and their eyes are wider open and their mouths fuller
   const young = 1 - age(p); for (const s of rest) { for (const e in s) if (e === 'focus' || e === 'sad' || s[e] < 0) s[e] *= 1 - .6 * young; s.lift = (s.lift || 0) + .06 * young; }
-  return {
-    look, rest, lid: in_(lid) * (1 - .3 * young), open: in_(open),
+  const expression = {
+    look, rest, lid: in_(lid) * (1 - .4 * young), open: in_(open),
     // his own mouth: how much wider than on the scan, how much fuller each lip, how far forward and up, and how far its corners turn up (the scans all pout a little, so most are lifted), in metres where it is a distance
-    mouth: { wide: .07 * n(), upper: .30 * n() + .10 * young, lower: .28 * n() + .10 * young, out: .0015 * n(), up: .0015 * n(), corner: .0009 + .0007 * n() },
+    mouth: { wide: .065 * n() + .040, upper: .22 * n() + .09 * young, lower: .20 * n() + .13 * young, out: .0012 * n() + .00035, up: .0013 * n(), corner: .0010 + .0006 * n() },
     yell: YELLS[Math.floor(r() * 3)], keen: (.5 + r()) * (1 - .35 * young), restless: .5 + r() * 1.2 // how he celebrates, how hard he frowns while he plays, and how often his face moves
   };
+  // Use the usual blink track for any change in the height of the resting lid.
+  return Object.assign(expression, likeness(p)?.bearing);
 }
 // Add it to d, the difference between his head and the usual one at the points `at` of the mesh P. E: the shapes of the expressions, names: which is which
 export function rest(d, at, P, E, names, { rest: face, mouth: m }) {

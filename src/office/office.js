@@ -155,7 +155,10 @@ export class Office {
   deal(p) { negotiate(this, this.L, p); }
   club(t) { if (t === this.L.s.user) this.go('roster'); else club(this, this.L, t); }
   // --------------------------------------------------------------- small things many pages use
-  face(p, px = 40) { return portrait(this.app, p, TEAMS[p.tid >= 0 ? p.tid : p.lastTid ?? this.L.s.user], px); }
+  face(p, px = 40) {
+    const player = Number.isFinite(p.born) ? { ...p, age: this.L.people.age(p) } : p;
+    return portrait(this.app, player, TEAMS[p.tid >= 0 ? p.tid : p.lastTid ?? this.L.s.user], px);
+  }
   name(p, more) { return h('button', { type: 'button', class: 'nm1', onclick: () => this.player(p) }, this.face(p, 38), h('span', null, full(p), more != null ? h('small', null, more) : null)); }
   team(t, px = 26, text) { const T = TEAMS[t]; return h('button', { type: 'button', class: 'tm1', onclick: () => this.club(t) }, logo(T, px), h('span', null, text ?? T.nick)); }
 }
