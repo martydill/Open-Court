@@ -17,7 +17,16 @@ export class Controls {
   // --------------------------------------------------------------- buttons
   press(b) {
     const G = this.G, c = G.ctrl, own = G.ball.own === c; if (G.coaching.now != null) { G.coaching.skip(); return; } if (G.o.lock && (!G.me || b === 'play')) return; if (b === 'play') { if (G.phase !== 'end') G.plays.press(); return; } if (b === 'shoot') this.held = true; if (G.phase === 'tip') { if (b === 'shoot') G.jumpBall.jump(c); return; } if (G.phase === 'ft') { if (b === 'shoot') this.freeThrow(); return; } if (G.o.solo && b === 'pass') { if (!own) G.practice.ballBack(); else if (!c.act) G.practice.nextSpot(); return; }
-    if (!G.playing || !c || c.stun > 0 || b === 'pass' && G.inbounds.callFor(null)) return; if (own) this.attack(b, c); else if (G.o.lock && G.ball.own && G.ball.own.team === c.team) this.help(b, c, G.ball.own); else this.defend(b, c);
+    if (!G.playing || !c || c.stun > 0) return;
+    // The receiver is already under control. Keep him ready to catch instead of blocking,
+    // reaching for a steal or switching back to the passer.
+    const pass = G.ball.pass;
+    if (G.ball.st === 'pass' && pass?.to?.team === c.team) {
+      if (b === 'shoot' && pass.to === c && !pass.lob) pass.shoot = true;
+      return;
+    }
+    if (b === 'pass' && G.inbounds.callFor(null)) return;
+    if (own) this.attack(b, c); else if (G.o.lock && G.ball.own && G.ball.own.team === c.team) this.help(b, c, G.ball.own); else this.defend(b, c);
   }
   // Pressed while the ball is still on its way to him, it counts from the moment he can shoot, if it is still held then
   freeThrow() { const G = this.G, { p, t, due } = G.freeThrows.cur; if (!G.mine(p)) return; const can = G.ball.own === p && !p.act && !due && t > .3; if (can) { G.freeThrows.shoot(p); this.hold = p.act; } this.early = !can && !this.hold; }

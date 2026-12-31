@@ -52,7 +52,7 @@ describe('the first help', () => {
   test('names the keys or buttons he has, once in a game and once in practice', () => {
     const { app } = program(), { guide } = app.match, shown = {}; for (const id of ['hint', 'keys']) { const e = document.getElementById(id); e.classList = { add: n => { shown[id] = n; }, remove: () => { shown[id] = null; } }; } const clear = () => { page.keys.kids = []; shown.keys = null; };
     guide.brief(false); assert.deepEqual(shown, { hint: 'on', keys: 'on' }); assert.match(page.keys.text, /Hold Space, let go/); assert.match(page.keys.text, /Pass, switch playerE/); assert.match(page.keys.text, /Esc, then Controls/); page.keys.onanimationend(); assert.deepEqual(shown, { hint: null, keys: null });
-    clear(); guide.brief(false); assert.equal(shown.keys, null, 'the next game'); app.input.last = 'pad'; guide.brief(true); assert.match(page.keys.text, /Left stick/); assert.match(page.keys.text, /Next spotA/); clear(); guide.brief(true); assert.equal(shown.keys, null);
+    clear(); guide.brief(false); assert.equal(shown.keys, null, 'the next game'); app.input.last = 'pad'; guide.brief(true); assert.match(page.keys.text, /Left stick/); assert.match(page.keys.text, /Next spotA/); guide.brief(true); assert.equal(shown.keys, null, 'even if the last practice ended before the reminder faded');
   });
 });
 

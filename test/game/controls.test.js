@@ -28,6 +28,38 @@ describe('with the ball', () => {
   test('nothing works while stunned or at a stoppage', () => { for (const f of [(G, p) => { p.stun = 1; }, G => { G.phase = 'dead'; }]) for (const b of ['shoot', 'pass', 'move', 'screen']) { const [G, p] = mine(); f(G, p); G.controls.press(b); assert.ok(!p.act && !p.cr && !G.picks.cur, b); } });
 });
 
+describe('receiving a pass', () => {
+  const incoming = () => {
+    const [G, p] = mine(), q = put(G.p[1], 4, 6);
+    G.passing.pass(p, q); until(G, () => G.ball.st === 'pass', 1);
+    assert.equal(G.ctrl, q); return [G, q];
+  };
+  test('hold Shoot to rise on the catch, then time the release', () => {
+    const [G, q] = incoming(); G.controls.press('shoot'); assert.equal(q.act, null);
+    until(G, () => G.ball.own === q, 2);
+    assert.equal(q.act.name, 'shot'); assert.equal(G.controls.hold, q.act);
+    run(G, .3); G.controls.release('shoot'); assert.ok(q.act.let > .2 && q.act.let < .4);
+    until(G, () => G.ball.shot, 1); assert.equal(events(G, 'shot').length, 1);
+  });
+  test('letting go before the catch or pausing cancels the shot', () => {
+    for (const cancel of [C => C.release('shoot'), C => C.ease()]) {
+      const [G, q] = incoming(); G.controls.press('shoot'); cancel(G.controls);
+      until(G, () => G.ball.own === q, 2); assert.equal(q.act, null); assert.equal(G.controls.hold, null);
+    }
+  });
+  test('pass and move cannot switch away or reach for a steal', () => {
+    const [G, q] = incoming(); G.controls.press('move'); assert.ok(!q.rt);
+    G.controls.press('pass'); assert.equal(G.ctrl, q); assert.equal(events(G, 'switch').length, 0);
+  });
+  test('an interception clears the request even if Shoot stays down until the next catch', () => {
+    const [G, q] = incoming(), b = G.ball, d = put(G.p[5], b.x, b.z);
+    G.controls.press('shoot'); b.pass.t = .1; G.rnd = () => 0;
+    assert.ok(G.flight.intercepted(b, b.pass)); assert.equal(b.own, d);
+    put(d, 6, -8); const p = put(G.p[2], 1, 5); G.give(p); G.passing.pass(p, q);
+    until(G, () => b.own === q, 2); assert.equal(q.act, null); assert.equal(G.controls.hold, null);
+  });
+});
+
 describe('without the ball', () => {
   test('shoot jumps, move reaches', () => { let G = theirs(); G.controls.press('shoot'); assert.equal(G.p[0].act.name, 'block'); G = theirs(); G.controls.press('move'); assert.ok(G.p[0].rt > 0); });
   test('pass switches to the man nearest the ball', () => { const G = theirs(); put(G.p[0], 0, 8); put(G.p[3], 1, -3); G.controls.press('pass'); assert.equal(G.ctrl, G.p[3]); assert.deepEqual(names(G), ['switch']); G.controls.press('pass'); assert.notEqual(G.ctrl, G.p[3], 'and on to someone else'); });
@@ -53,6 +85,23 @@ describe('practice', () => {
   const shot = (G, ok, pts = 2) => { Object.assign(G.ball, { st: 'free', own: null, x: ok ? 0 : 1.5, y: 3.4, z: HOOP, vx: 0, vy: -1, vz: 0, t: 1, shot: { by: G.practice.man, pts, team: 0, d: 5, x: 0, z: 7 } }); const n = events(G, 'mark').length; until(G, () => events(G, 'mark').length > n, 3); };
   test('keeps makes, threes, streak and best', () => {
     const G = solo({ ret: false }); G.practice.man.x = -6; shot(G, true); shot(G, true, 3); assert.deepEqual([G.practice.stats.a, G.practice.stats.m, G.practice.stats.ta, G.practice.stats.tm, G.practice.stats.streak, G.practice.stats.best], [2, 2, 1, 1, 2, 2]); shot(G, false, 3); assert.deepEqual([G.practice.stats.a, G.practice.stats.m, G.practice.stats.ta, G.practice.stats.tm, G.practice.stats.streak, G.practice.stats.best], [3, 2, 2, 1, 0, 2]); assert.deepEqual(events(G, 'mark').map(e => e.ok), [true, true, false]); assert.deepEqual(G.score, [0, 0]);
+  });
+  test('changing shooters cancels an unfinished three without spoiling a streak', () => {
+    const G = solo(), R = G.practice.stats;
+    shot(G, true); G.practice.start(0); G.controls.press('shoot');
+    until(G, () => R.cur, 2); assert.equal(R.cur.pts, 3); assert.ok(!R.cur.done);
+    G.practice.start(1); run(G, .5);
+    assert.deepEqual([R.a, R.m, R.ta, R.streak], [1, 1, 0, 1]); assert.equal(G.ball.own, G.p[1]);
+  });
+  test('changing spots cancels the shot queued during a behind-the-back dribble', () => {
+    const G = solo(), p = G.ctrl;
+    G.moves.cross(p, 'behind'); run(G, .2); G.controls.press('shoot'); assert.ok(G.controls.later);
+    G.controls.press('pass'); G.controls.release('shoot'); run(G, .2);
+    assert.equal(p.act, null); assert.equal(G.controls.later, null); assert.equal(G.ball.own, p);
+  });
+  test('moving to a new spot starts a fresh dribble sequence', () => {
+    const G = solo(); G.controls.press('move'); G.controls.press('pass'); G.controls.press('move');
+    assert.ok(G.ctrl.cr); assert.ok(!G.ctrl.sp);
   });
   test('the ball comes back to your hands', () => { const G = solo(); Object.assign(G.ball, { st: 'free', own: null, x: 3, y: .2, z: 11, vx: 0, vy: 0, vz: 0, shot: null }); until(G, () => G.ball.st === 'pass', 3); until(G, () => G.ball.own === G.practice.man, 3); });
   test('unless ball return is off, until you ask for it', () => { const G = solo({ ret: false }); Object.assign(G.ball, { st: 'free', own: null, x: 3, y: .2, z: 11, vx: 0, vy: 0, vz: 0, shot: null }); run(G, 4); assert.equal(G.ball.st, 'free'); G.controls.press('pass'); assert.equal(G.ball.st, 'pass'); });
