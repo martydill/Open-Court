@@ -1,10 +1,20 @@
-// Behind the menu: the best man of the club you play as, alone in a spotlight with the ball, and his teammates in the dark behind him.
+// Behind the menu the best starter holds the ball, with teammates in the shadows.
+import { WOMEN } from '../mode.js';
 import { $, calm } from '../dom.js';
 import { POSN, TEAMS } from '../game/league.js';
 import { tr } from '../i18n.js';
 import { loadFont } from '../ui.js';
 import { pickKits } from '../app/uniforms.js';
-const HOW = ['palm', 'tuck', 'juggle', 'finger'], MATES = [['folded', -1.25, -2.3], ['hips', 1.3, -2.5], ['behind', -2.5, -3.5], ['front', 2.55, -3.7]]; // what he does with the ball, one after the other from visit to visit, and how and where the others stand, from him
+const HOW = ['palm', 'tuck', 'juggle', 'finger'];
+// Turn the formation towards the women's camera and bring the nearest
+// teammates inside the edges of a phone screen.
+const ANGLE = WOMEN ? .66 : 0;
+const MATES = [
+  ['folded', WOMEN ? -.56 : -1.25, -2.3],
+  ['hips', WOMEN ? .58 : 1.3, -2.5],
+  ['behind', -2.5, -3.5],
+  ['front', 2.55, -3.7]
+].map(([pose, x, z]) => [pose, x * Math.cos(ANGLE) + z * Math.sin(ANGLE), z * Math.cos(ANGLE) - x * Math.sin(ANGLE)]);
 const AT = { x: 0, z: -4.6 }, DARK = .78, WAIT = .35, AWAY = 40; // where he stands, how far the house lights are down, how long a new choice has to stand before he changes, and out of everybody's sight
 export class Showcase {
   constructor(app) { this.app = app; this.G = null; this.star = null; this.turn = 0; this.t = 0; this.was = ''; this.due = 0; this.job = 0; }
@@ -24,9 +34,18 @@ export class Showcase {
   step(dt) {
     const { app } = this; if (app.G !== this.G) this.pose(); else if (this.choice !== this.was) { if ((this.due += dt) > WAIT) { this.was = this.choice; this.due = 0; this.change(); } } this.t += dt; app.eachStep(dt, h => app.G.idle(h)); app.sync(); this.aim(); app.hud.update(); app.markers.hide(); app.draw(dt);
   }
-  // He fills the side of a wide screen that the menu leaves free, and the top of a tall one
+  // The player fills the space beside the menu, or above it on a tall screen.
   aim() {
-    const { director } = this.app, { cam, tall, camera } = director, s = this.star.s, h = this.star.rig.bone('Head', [0, 0, 0]), a = (calm ? 0 : .16 * Math.sin(this.t * .21)) + (tall ? .30 : .26), r = tall ? 4.3 : 3.15, wide = !tall && innerWidth >= 800, half = Math.tan((tall ? 40 : 34) * Math.PI / 360) * r, off = wide ? half * camera.aspect * .40 : 0, y = h[1] - (tall ? .98 : .56) * s, sin = Math.sin(a), cos = Math.cos(a);
-    cam.roll = 0; cam.fov = tall ? 40 : 34; cam.p.set(AT.x + sin * r - off * cos, y - .12, AT.z + cos * r + off * sin); cam.t.set(AT.x - off * cos, y, AT.z + off * sin); director.shallow(5, r);
+    const { director } = this.app, { cam, tall, camera } = director, s = this.star.s, h = this.star.rig.bone('Head', [0, 0, 0]);
+    // Frame the women's lineup at eye level in three-quarter view so the
+    // face and tied hair are visible even on a small screen.
+    const wide = !tall && innerWidth >= 800, swing = calm ? 0 : (WOMEN ? .09 : .16) * Math.sin(this.t * .21);
+    const r = WOMEN ? (tall ? 3.1 : 2.75) * s : (tall ? 4.3 : 3.15);
+    const down = WOMEN ? (tall ? .70 : .46) : (tall ? .98 : .56), y = h[1] - down * s;
+    cam.roll = 0; cam.fov = tall ? 40 : 34;
+    const off = wide ? Math.tan(cam.fov * Math.PI / 360) * r * camera.aspect * .40 : 0;
+    const a = swing + (WOMEN ? ANGLE + Math.atan(off / r) : (tall ? .30 : .26)), sin = Math.sin(a), cos = Math.cos(a);
+    cam.p.set(AT.x + sin * r - off * cos, WOMEN ? h[1] + .08 * s : y - .12, AT.z + cos * r + off * sin);
+    cam.t.set(AT.x - off * cos, y, AT.z + off * sin); director.shallow(5, r);
   }
 }
