@@ -130,8 +130,23 @@ export class Movement {
   // a set path to the spot under the rim, then on with what speed is left
   layup(p, a, own, dt) {
     const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
-    else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
+    else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); }
+    else if (a.dunk && !a.hg && (a.lost || a.late || !(a.hang > 0 || a.user && G.controls.held))) {
+      const prev = a.t - dt * a.air;
+      if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
+      const travel = this.dunkTravel(a, a.t) - this.dunkTravel(a, Math.max(prev, a.rel));
+      p.x += a.ux * travel; p.z += a.uz * travel;
+    } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
     p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
+  }
+  // Continue the approach along its original line, even on a reverse. The slope of
+  // along at release is .88. Limit the run-out under the glass and brake as the feet plant.
+  dunkTravel(a, t) {
+    const speed = .88 * ((a.ex - a.x) * a.ux + (a.ez - a.z) * a.uz) / (a.rel - a.t0);
+    const brake = .16, end = Math.min(t, a.land + brake / 2);
+    const planting = Math.max(0, end - (a.land - brake / 2));
+    const elapsed = end - a.rel - planting ** 2 / (2 * brake);
+    return 1.35 * Math.tanh(speed * elapsed / 1.35);
   }
   along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = a.D && !a.dunk ? this.G.finishing.gone(a, t) : q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
   approach(p, a) {

@@ -187,7 +187,10 @@ describe('dunks', () => {
     }
   });
   test('nobody puts a hand, foot or head through the glass, and the hand never flips round the ball', () => {
-    for (const style of OWN) if (!still(style)) { let was = null, of = null; watch(style, (G, p, a) => { for (const n of ['L Hand', 'R Hand', 'L Toe0', 'R Toe0', 'Head']) assert.ok(p.rig.bone(n, [0, 0, 0])[2] < HOOP + .30, `${style}: ${n} at ${a.t.toFixed(2)}`); const h = p.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]), at = [h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z]; if (a.done || a.t < (DUNKS[style].swap || DUNKS[style].ball[0][0]) + .06) { was = null; return; } if (was && of === a) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .11, `${style} at ${a.t.toFixed(2)}`); was = at; of = a; }); }
+    for (const style of OWN) if (!still(style)) { let was = null, of = null; watch(style, (G, p, a) => {
+      // The glass starts 2.9 m up. A player can land underneath it.
+      for (const n of ['L Hand', 'R Hand', 'L Toe0', 'R Toe0', 'Head']) { const [, y, z] = p.rig.bone(n, [0, 0, 0]); assert.ok(y < 2.8 || z < HOOP + .30, `${style}: ${n} at ${a.t.toFixed(2)}`); }
+      const h = p.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]), at = [h[0] - G.ball.x, h[1] - G.ball.y, h[2] - G.ball.z]; if (a.done || a.t < (DUNKS[style].swap || DUNKS[style].ball[0][0]) + .06) { was = null; return; } if (was && of === a) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .11, `${style} at ${a.t.toFixed(2)}`); was = at; of = a; }); }
   });
   test('neither elbow snaps when he grabs the rim, lets go or lands', () => {
     const V = 18 * DT; for (const style of OWN) if (!still(style)) for (const left of [false, true]) for (const held of [0, .3, 9]) {
