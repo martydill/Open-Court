@@ -14,6 +14,8 @@ The blend keeps more of the original scan around the eyelids and nostrils than o
 
 ## Close shots
 
+Compare the [original](screenshots/player-close-before.jpg) and [updated](screenshots/player-close-after.jpg) desktop portraits of Kelan Imani under the same lights. Look at the hairline, the outline of the twists, the brow ridge and the cheek below the far eye. The renders use the same studio camera and neutral expression.
+
 - The central face uses a 4.8 mm edge threshold on the first pass and 2.4 mm on the second, which extends across the cheeks, jaw and forehead. `fitHead` adjusts the curvature of each edge to the dressed face. Transfer changes relative to the neutral midpoint normal so another split preserves the original curvature.
 - `src/characters/scan.js` reconstructs depth from each existing close-up normal map. Keep the crop in sync with `CLOSE` in the shader. The solver averages slopes at a spacing of about 1 mm, reverses the vertical texture axis and integrates the divergence over a limited radius. Uniform tilt cancels. The fine band remains in the normal map. Depth is cached by source image, sampled at original and added points, and limited to 1.45 mm. The lid and mouth closures stay fixed. Check the forehead in grazing light as neighbouring UV charts can disagree there.
 - `laces.js` follows the five exposed rows in `shoe_color.jpg` on both shoes. Each sample takes the skin weights of the triangle below it. Negative U marks the raised braid for `shoePaint`. The ribbons share the shoe material and appear only with the close index buffer. Distant views keep the photographed laces. Check the rows from above with a contrasting lace colour, then watch the toe bend from the side.
