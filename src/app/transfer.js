@@ -15,7 +15,7 @@ export class Transfer {
   // --------------------------------------------------------------- out
   export() {
     const { t } = this.editor, club = TEAMS[t], line = (name, note, only, file) => h('button', { type: 'button', class: 'line', onclick: () => { d.close(); this.save(only, file); } }, h('b', null, name), h('span', null, note));
-    const d = this.dialogs.dialog(tr('Export'), h('p', { class: 'note' }, tr('You get a file that anybody can import into the game. It has the teams, their players and any logo pictures you added.')), h('div', { class: 'lines' }, line(tr('The whole league'), tr('All 30 teams and the free agents'), null, slug(LEAGUE.name) || 'open-court-league'), club ? line(tr('Only the {team}', clubWords(club)), tr('The team and its players'), t, slug(`${club.city} ${club.nick}`) || 'team') : null));
+    const d = this.dialogs.dialog(tr('Export'), h('p', { class: 'note' }, tr('You get a file that anybody can import into the game. It has the teams, their players and any logo pictures you added.')), h('div', { class: 'lines' }, line(tr('The whole league'), tr('All {n} teams and the free agents', { n: TEAMS.length }), null, slug(LEAGUE.name) || 'open-court-league'), club ? line(tr('Only the {team}', clubWords(club)), tr('The team and its players'), t, slug(`${club.city} ${club.nick}`) || 'team') : null));
   }
   save(only, name) {
     const { line } = this.app.choice; this.editor.settle(...Object.keys(line).map(Number)); this.editor.keep(); // the file has the line-ups as the user set them
@@ -24,7 +24,7 @@ export class Transfer {
   // --------------------------------------------------------------- in
   choose() {
     const file = h('input', { type: 'file', multiple: true, accept: '.json,application/json,image/*,.svg', hidden: true, onchange: e => { const l = [...e.target.files]; if (l.length) { d.close(); this.bring(l); } } });
-    const d = this.dialogs.dialog(tr('Import'), h('p', null, tr('Choose a league file. It can have one team or all thirty, with players and logos.')), h('p', { class: 'note' }, tr('If the logos are separate pictures, choose them together with the file. You can also choose only pictures: each goes to the team it is named after, by nickname or short name.')), h('p', { class: 'note' }, tr('You will see what changes before anything does.')), h('div', { class: 'row' }, btn(tr('Choose files'), () => file.click(), 'go'), file));
+    const d = this.dialogs.dialog(tr('Import'), h('p', null, tr('Choose a league file with up to {n} teams, their players and logos.', { n: TEAMS.length })), h('p', { class: 'note' }, tr('If the logos are separate pictures, choose them together with the file. You can also choose only pictures: each goes to the team it is named after, by nickname or short name.')), h('p', { class: 'note' }, tr('You will see what changes before anything does.')), h('div', { class: 'row' }, btn(tr('Choose files'), () => file.click(), 'go'), file));
   }
   async bring(files) {
     const sheets = files.filter(f => !picture(f)), pics = files.filter(picture), say = h('p', { role: 'status' }, tr('Reading the file')); if (sheets.length > 1) { this.dialogs.say(tr('Choose one league file at a time.')); return; } const d = this.dialogs.dialog(tr('Import'), say), box = d.querySelector('.in2');

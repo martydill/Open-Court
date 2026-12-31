@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // The trade desk: put a deal together between two clubs or three, see at once whether the rules allow it and what the others think, or let the clubs come to you.
 import { TEAMS, POSN } from '../game/league.js';
 import { money, dayText, DEADLINE } from '../league/rules.js';
@@ -49,7 +50,7 @@ export function trade(O, L) {
 const extra = (...kids) => kids.some(Boolean) ? h('div', { class: 'terms1' }, ...kids) : null;
 const TERM = x => x === null ? tr('No strings') : x === 'swap' ? tr('Right to swap only') : capital(told(guardName(x)));
 // where a first-round pick will probably fall, as things stand
-function forecast(L, k) { if (L.picks.drawn(k)) return tr('Number {n}', { n: L.market.lands(k) }); const n = 31 - L.powerRank(k.from); return k.y - L.s.season > 2 ? tr('Too far off to tell') : n < 8 ? tr('Likely in the top eight') : n < 15 ? tr('Likely in the lottery') : n < 23 ? tr('Likely mid-round') : tr('Likely late'); }
+function forecast(L, k) { if (L.picks.drawn(k)) return tr('Number {n}', { n: L.market.lands(k) }); const n = L.s.teams.length + 1 - L.powerRank(k.from); return k.y - L.s.season > 2 ? tr('Too far off to tell') : WOMEN ? n <= 7 ? tr('Likely in the lottery') : n <= 11 ? tr('Likely mid-round') : tr('Likely late') : n < 8 ? tr('Likely in the top eight') : n < 15 ? tr('Likely in the lottery') : n < 23 ? tr('Likely mid-round') : tr('Likely late'); }
 function offerCard(O, L, o, v) {
   const { deal } = o, { s } = L, T = L.trades, t = deal.t[1], ok = T.check(deal), many = deal.t.length > 2, drop = () => { s.offers = s.offers.filter(x => x !== o); };
   const pile = i => { const g = gets(deal, i); return h('ul', null, g.men.map(id => L.people.get(id)).map(p => h('li', null, O.name(p, tr('{pos}, {age}, {pay} for {n} yr', { pos: place(p), age: L.people.age(p), pay: money(L.contracts.salary(p)), n: L.contracts.left(p) })), ovr(p.ovr))), g.picks.map(id => { const k = T.pick(id); return h('li', null, h('span', null, L.pickName(k, deal.terms?.[id]), L.picks.drawn(k) ? h('small', { class: 'dim' }, ` ${tr('Number {n}', { n: L.market.lands(k) })}`) : null)); }), g.cash ? h('li', null, tr('{sum} in cash', { sum: money(g.cash) })) : null); };

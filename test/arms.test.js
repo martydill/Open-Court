@@ -23,6 +23,25 @@ const often = (choose, c) => { const n = {}; for (let i = 0; i < 1000; i++) { co
 describe('the tables', () => {
   test('times run forward, and one hand never leaves the other without a place', () => { for (const [k, D] of Object.entries({ ...CONTESTS, ...BOARDS })) { for (const f of ['arm', 'far', 'off', 'legs', 'twist', 'lean', 'bend']) if (D[f]) D[f].forEach((r, i) => assert.ok(!i || r[0] > D[f][i - 1][0], `${k}: ${f}`)); assert.ok(D.two || D.off, k); } for (const [k, D] of Object.entries({ ...HANDS_UP, ...REACHES })) assert.ok(D.two || D.off, k); });
 });
+test('a fast block is drawn at the palm before the ball travels away', () => {
+  const G = empty(), p = G.p[5], b = G.ball;
+  G.poseAll(DT);
+  p.act = { name: 'block', show: { side: 1 } };
+  const [x, y, z] = G.arms.palm(p, 0);
+  Object.assign(b, { x: x + .07, y, z, vx: 9, t: 0 });
+  G.arms.hit(p, b);
+  b.x += b.vx * DT;
+  b.t = DT;
+  const flight = [b.x, b.y, b.z];
+  G.arms.leaves(b);
+  assert.ok(Math.hypot(...sub(b.drawn, [x, y, z])) < .01);
+  assert.deepEqual([b.x, b.y, b.z], flight);
+  b.t = .2;
+  b.x += b.vx * (.2 - DT);
+  G.arms.leaves(b);
+  assert.deepEqual(b.drawn, [b.x, b.y, b.z]);
+});
+
 describe('defensive footwork', () => {
   for (const id of ['guard-left', 'guard-right']) test(id + ' keeps a low, open stance throughout the slide', () => {
     everybody(id, (t, p, tag) => {

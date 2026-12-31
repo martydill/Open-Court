@@ -62,7 +62,9 @@ export class Match {
   restart() { const { app } = this, P = app.G.practice; P.reset(); P.start(app.G.p.indexOf(P.man)); app.marks.clear(); this.refresh(); }
   refresh() { const { app } = this; app.hud.reset(); app.sync(); app.hud.update(); }
   // --------------------------------------------------------------- pausing and finishing
-  pause() { const { app } = this; if (app.mode !== 'play' || app.G.over || app.shift.running) return; app.office.remind(); app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); $('resume').focus({ preventScroll: true }); }
+  // away: he is in another window, or on the page around the game. Taking the focus then would pull him back out of what he is typing in, so Resume gets it when he returns
+  pause(away = false) { const { app } = this; if (app.mode !== 'play' || app.G.over || app.shift.running) return; app.office.remind(); app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); if (!away) $('resume').focus({ preventScroll: true }); }
+  returned() { if (this.app.mode === 'pause' && !$('pausep').hidden && document.activeElement === document.body) $('resume').focus({ preventScroll: true }); }
   resume() { const { app } = this; app.mode = 'play'; app.input.resume(); app.onresume(); this.show(null); }
   // from: the panel to go back to
   subs(from) { this.menus.clear(); this.menus.subs(this.app.G); $('sbX').onclick = () => { if (from === 'coachp') this.coach.draw(); this.show(from); }; this.show('subp'); }

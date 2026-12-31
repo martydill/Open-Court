@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // How a man's shorts hang. Everybody wears the one pair on the player model, so without this the same folds were in the same places on all of them.
 // Here the folds that came with the model are taken out of it, once. Each man gets them back in another arrangement, with some of his own on top, all worked out from his name. Plain maths, no three.js.
 import { clamp, sm, TAU } from '../math.js';
@@ -8,7 +9,7 @@ const PASSES = 60, IN = .6, OUT = -.64; // a step that smooths, then one that sw
 const AROUND = 48, DOWN = 40, Y = [.58, 1.06]; // the model's folds are kept as a map of each leg: how many places round it and down it, between these heights
 const MOST = .010; // no point is smoothed further than this
 const HOLLOW = [.0004, .0030]; // how much lower than the cloth round it a place has to lie to be in shadow, at first and altogether, in metres
-const WIDE = .007, FLARE = [.99, .66], INNER = .2; // how much wider the legs are cut than on the model, in metres at the hem, between which heights they widen, and how much of that on the inside, where the two would meet
+const WIDE = WOMEN ? -.004 : .007, FLARE = [.99, .66], INNER = .2; // how much wider the legs are cut than on the model, in metres at the hem, between which heights they widen, and how much of that on the inside, where the two would meet
 // The ways cloth folds on a standing man, all in metres: how many on each leg, or round the hips; height of the middle, half its length, half its width, how high it stands, and how far it leans to the side for each metre down
 const KINDS = [
   { hips: false, n: [3, 5], y: [.69, .80], long: [.12, .21], wide: [.020, .034], high: [.0060, .0115], lean: [-.35, .35] }, // falls: down the leg to the hem

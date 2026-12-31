@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // The record books: results, standings, season totals, leaders and awards.
 import { blank, STATS } from './quick.js';
 import { called } from './staff.js';
@@ -53,7 +54,7 @@ export class Books {
   fives(score, n, pool) { const l = pool.slice().sort((a, b) => score(b) - score(a)), out = []; for (let i = 0; i < n; i++) { const need = { g: 2, f: 2, c: 1 }, five = []; for (const p of l) { const k = p.pos < 2 ? 'g' : p.pos < 4 ? 'f' : 'c'; if (need[k] && !out.flat().includes(p.id)) { need[k]--; five.push(p.id); } if (five.length === 5) break; } out.push(five); } return out; }
   allStars() { const { L } = this, { s } = L, out = []; for (const c of [0, 1]) { const pool = L.people.all.filter(p => p.tid >= 0 && L.clubs[p.tid].conf === c && p.st && p.st.gp > 15), good = p => this.value(p, .55), [first] = this.fives(good, 1, pool), rest = pool.filter(p => !first.includes(p.id)).sort((a, b) => good(b) - good(a)).slice(0, 7).map(p => p.id); out.push([...first, ...rest]); } s.stars = out; for (const id of out.flat()) L.people.get(id).acc.push(`${english('All-Star')} ${s.season + 1}`); L.news('award', phrase('The All-Star teams are named.'), [], out.flat(), 90); const mine = out.flat().filter(id => L.people.get(id).tid === s.user); if (mine.length) L.news('mine', phrase('{names} will play in the All-Star game.', { names: mine.map(id => L.people.get(id).name), n: mine.length }), [s.user], mine); }
   awards() {
-    const { L } = this, { s } = L, pool = L.people.all.filter(p => p.tid >= 0 && p.st && p.st.gp > 41), by = f => pool.slice().sort((a, b) => f(b) - f(a)), y = s.season + 1, give = (p, what) => { if (p) p.acc.push(`${what} ${y}`); return p ? p.id : null; }, last = p => p.hist.find(h => h.y === s.season - 1 && !h.po);
+    const { L } = this, { s } = L, pool = L.people.all.filter(p => p.tid >= 0 && p.st && p.st.gp > (WOMEN ? 22 : 41)), by = f => pool.slice().sort((a, b) => f(b) - f(a)), y = s.season + 1, give = (p, what) => { if (p) p.acc.push(`${what} ${y}`); return p ? p.id : null; }, last = p => p.hist.find(h => h.y === s.season - 1 && !h.po);
     // the best man of a good team, though voters tire of giving it to the same one
     const prize = p => { const t = s.teams[p.tid], had = p.acc.filter(a => /^MVP /.test(a) && +a.slice(4) > y - 4).length; return this.value(p) + t.w / (t.w + t.l || 1) * 16 - had * 2.5; };
     const better = p => { const h = last(p); return h && h.gp > 30 && p.exp > 1 ? worth(p.st) / p.st.gp - worth(h) / h.gp : -99; }, team = [...s.teams].sort((a, b) => (b.w - b.hope) - (a.w - a.hope))[0], sixth = pool.filter(p => p.st.gs < p.st.gp * .5), rook = pool.filter(p => p.exp === 0), A = {

@@ -1,4 +1,5 @@
-// What a season has besides its 82 games: preseason, the League Cup, All-Star weekend, and the men of the week and the month.
+import { WOMEN } from '../mode.js';
+// What a season has besides the regular schedule: preseason, the League Cup, All-Star weekend, and the men of the week and the month.
 import { TEAMS, CONF } from '../game/league.js';
 import { CUP, STARS, dayText, seasonName, opening } from '../league/rules.js';
 import { CUPROUNDS, FINAL } from '../league/cup.js';
@@ -26,8 +27,8 @@ export function cup(O, L) {
   const round = r => { const l = C.ties.filter(x => x.r === r); return h('div', { class: 'rd' }, h('h4', null, `${tr(CUPROUNDS[r])}, ${when(L, [, , CUP.quarters, CUP.semis, CUP.final][r])}`), h('div', { class: 'ties' }, l.length ? l.map(tie) : h('div', { class: 'tie wait1' }, tr('To be decided')))); };
   const group = g => { const rows = K.table(g); return section(g.name, h('table', { class: 'mini' }, h('thead', null, h('tr', null, h('th', null, tr('Club')), [tr('W'), tr('L'), '+/-'].map(t => h('td', { role: 'columnheader' }, t)))), h('tbody', null, rows.map(x => h('tr', { class: x.t === s.user ? 'me' : '' }, h('th', null, O.team(x.t, 24), through.has(x.t) ? h('b', { class: 'good', title: tr('Through to the quarterfinals'), role: 'img', 'aria-label': tr('Through to the quarterfinals') }, ' ✓') : null), [x.w, x.l, signed(x.pf - x.pa)].map(v => h('td', null, String(v)))))))); };
   return [champ ? h('section', { class: 'hero champ', ...tint(champ) }, h('div', { class: 'crown' }, logo(champ, 110), h('div', null, h('small', null, seasonName(s.season)), h('h2', null, tr('The {team} win the Cup', { team: champ.nick })), mvp ? h('div', { class: 'star1' }, O.face(mvp, 44), h('span', null, full(mvp), h('small', null, tr('Cup MVP')))) : null))) : null,
-    C.ties.length ? h('div', { class: 'half' }, h('div', { class: 'rds' }, [2, 3, FINAL].map(round))) : null, h('p', { class: 'note' }, tr('Six groups of five play on Fridays from {from} to {to}. The winners and the best second club in each conference go through (✓). Every game but the final also counts in the standings.', { from: when(L, CUP.nights[0]), to: when(L, CUP.nights[4]) })),
-    [0, 1].map(c => [h('h3', null, tr('{conf} Conference', { conf: CONF[c] })), h('div', { class: 'cards' }, C.groups.filter(g => g.conf === c).map(group))]), begun ? null : h('p', { class: 'note' }, tr('The clubs were drawn from pots by strength, so the best ones are kept apart.'))];
+    C.ties.length ? h('div', { class: 'half' }, h('div', { class: 'rds' }, [2, 3, FINAL].map(round))) : null, h('p', { class: 'note' }, WOMEN ? tr('The top two teams in each group and the two best third-place teams advance.') : tr('Six groups of five play on Fridays from {from} to {to}. The winners and the best second club in each conference go through (✓). Every game but the final also counts in the standings.', { from: when(L, CUP.nights[0]), to: when(L, CUP.nights[4]) })),
+    WOMEN ? h('div', { class: 'cards' }, C.groups.map(group)) : [0, 1].map(c => [h('h3', null, tr('{conf} Conference', { conf: CONF[c] })), h('div', { class: 'cards' }, C.groups.filter(g => g.conf === c).map(group))]), begun ? null : h('p', { class: 'note' }, tr('The clubs were drawn from pots by strength, so the best ones are kept apart.'))];
 }
 // --------------------------------------------------------------- All-Star weekend
 export function weekend(O, L) {

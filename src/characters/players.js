@@ -1,7 +1,9 @@
+import { WOMEN } from '../mode.js';
 // Everybody in uniform shares one skinned mesh; each man gets his own skeleton, face, skin tone and uniform.
 import * as THREE from 'three';
 import { patchSurface, patchDepth, patchBand } from '../shaders.js';
 import { shoes } from '../game/shoes.js';
+import { tied } from './tied.js';
 import { CUTS, growHair, layer, patchHair } from './hair.js';
 import { buildStrands, grain, lots, patchStrands, strands } from './strands.js';
 import { unpack } from '../animation/anim.js';
@@ -173,7 +175,7 @@ export function playerMaker(scene, pack, tx, U0, zc, press, phone) {
     const band = new THREE.Mesh(new THREE.BufferGeometry(), kind(patchBand(new THREE.MeshStandardMaterial({ normalMap: terry, normalScale: new THREE.Vector2(.55, .55), roughness: .95, envMapIntensity: .9 }), { uClay: U0.uClay, uRim: U0.uRim, uFace: U0.uFace }), 'band')); band.boundingSphere = HEAD; band.matrixAutoUpdate = band.matrixWorldAutoUpdate = band.visible = false; band.receiveShadow = true; scene.add(band);
     const bm = sk.boneMatrices, hb = pack.bones.indexOf('Head') * 16, hv = V(0, 0, 0), ho = V(0, 0, 0), bend = V(0, 0, 0), bv = V(0, 0, 0), m3 = new THREE.Matrix3(), own = [], sheet = phone || bench ? null : press.sheet(); let full = 0, uh = null, give = 0;
     let beard = null, growBeard = null;
-    const set = (v, c) => v.set(c[0], c[1], c[2]), S = { mesh, hair: hm, lash, band, mats, sk, bm, cl: cloth.state(), cloth, x0: nb * 16, mood: 1, brawn: 1, key: '',
+    const set = (v, c) => v.set(c[0], c[1], c[2]), S = { mesh, hair: hm, tail: null, lash, band, mats, sk, bm, cl: cloth.state(), cloth, x0: nb * 16, mood: 1, brawn: 1, key: '',
       // put a man and a uniform on this model; his face texture must already be loaded
       dress(pl, team, kit) {
         const id = [pl.key, pl.rev, pl.age, team.id, team.rev, kit].join(); if (S.key === id) return; S.key = id; const L = pl.look, T = pack.faces.tones[L.head], pale = !!T[0], pics = face(L.head), map = pics.map, [P, M, off, way] = HD.shape(L, pl), K = team.kits[kit], light = glow(map.image), t = undertone(pl, pale).map(x => x * L.tint * deepest(light * L.tint)); S.mood = L.mood; S.pl = pl;
@@ -202,6 +204,11 @@ export function playerMaker(scene, pack, tx, U0, zc, press, phone) {
           growBeard = null;
         };
         // hair
+        if (WOMEN) {
+          S.tail?.dispose();
+          S.tail = tied(pl, hm, way, phone || bench);
+          bend.set(0, 0, 0); bv.set(0, 0, 0);
+        }
         for (const h of [hm, hu, hs]) { h.geometry.dispose(); h.material.dispose(); } hs.visible = false; grow = null; hm.none = !L.hair; q.dye.value.set(0, 0, 0, 0); const trim = barber(pl), comb = L.hair?.[0] === 'crop' ? refinement(pl)?.comb || 0 : 0; q.cut.value.set(...(trim ? [trim.covered ? 2 : 1, trim.low, trim.span, trim.drop] : [0, 0, 1, 0])); if (trim) { q.edge.value.set(trim.line, trim.back, trim.round, trim.crisp); q.wave.value.set(trim.waves, trim.part, 0); } if (L.hair) { const [st, h, col] = L.hair, cut = CUTS[st], long = !trim && cut.core > 0, /* a mass of its own over the photograph: what shows beside it has to match */ hg = growHair(st, L.band && st === 'swept' ? h * .45 : h, home, aN.array, geo.attributes.uv.array, HD.tris, map.image, q.fine.value, way, trim, comb); full = cut.shells; uh = { uNear: near, uClay: U0.uClay, uRim: U0.uRim, uFace: U0.uFace, uCol: { value: V(...col) }, uScalp: { value: V(...hg.brow).multiply(q.hT.value) }, uShells: { value: full }, uCore: { value: cut.core }, uBend: { value: V(0, 0, 0) }, tHead: { value: map }, uSkin: { value: hg.skin }, uFair: { value: hg.fair }, uBleach: { value: lum3(col) > .15 && hg.fair < .5 ? 1 : 0 }, uDark: { value: (long ? 0 : 1 - hg.fair) * sm(2, 5, lum3(col) / hg.paint) }, uBand: q.band, uTone: q.hT, uDye: q.dye, uInk: q.ink, uGold: q.gold, uTrim: q.cut, uEdge: q.edge, uWave: q.wave, uBare: q.bare, uBare2: q.bare2, uClose: q.close, tNear: q.near, tRelief: q.relief }; q.dye.value.set(...col, long ? 1 : sm(.55, 1.5, Math.abs(Math.log(lum3(col) / hg.paint))) * (1 - .5 * hg.fair)); /* only when it isn't much like the photograph */ set(q.bare.value, hg.brow); hg.sides.forEach((c, i) => set(q.bare2.value[i], c)); q.wave.value.z = hg.off; if (!trim && !cut.core && st !== 'braids' && hg.paint > .8 * hg.skin) { hm.none = true; q.dye.value.w = 0; } /* a scalp with no hair in its photograph stays bare under a short cut */ q.gold.value = hg.gold; q.ink.value.set(hg.skin, hg.paint, hg.fair, trim ? +(lum3(col) > .15) : uh.uBleach.value); hm.geometry = hg; hm.cut = cut.type; hu.geometry = new THREE.InstancedBufferGeometry(); for (const n in hg.attributes) hu.geometry.setAttribute(n, hg.attributes[n]); hu.geometry.setIndex(hg.index); for (const h of [hm, hu]) h.material = kind(patchHair(new THREE.MeshStandardMaterial({ roughness: swept?.rough ?? cut.rough, envMapIntensity: .9, alphaToCoverage: true }), uh, cut.type, h === hu), h === hu ? 'inside' : 'hair'); layer(hg, hu.geometry, uh, full, cut.type);
           if (!phone && !bench && q.fine.value) { // the colour of each hair is that of the photograph where it grows, dyed like the rest
             const grows = trim ? (u, p) => edgeAt(p, trim) > 0 && lengthAt(p, trim) > .12 : (u, p) => p[1] > 1.96 || p[2] < -.02 || lum3(hg.look(...u)) < (.62 + .5 * hg.fair) * hg.skin;
@@ -218,7 +225,7 @@ export function playerMaker(scene, pack, tx, U0, zc, press, phone) {
           const target = range < (G1.index === close.attr ? 5.5 : 5) ? close : drawn;
           if (G1.index !== target.attr) { G1.clearGroups(); fill(G1, target); }
         }
-        hm.visible = mesh.visible && !hm.none; lash.visible = false; band.visible = mesh.visible && q.band.value > 0; if (!mesh.visible) return; const e = hm.matrixWorld.elements; for (let i = 0; i < 16; i++) e[i] = bm[hb + i]; e[14] += zc; const far = Math.hypot(e[12] - cam.x, e[13] + 1.8 - cam.y, e[14] - cam.z) * fov / 45; lash.visible = far < 4;
+        hm.visible = mesh.visible && !hm.none; lash.visible = false; band.visible = mesh.visible && q.band.value > 0; if (!mesh.visible) return; const e = hm.matrixWorld.elements; for (let i = 0; i < 16; i++) e[i] = bm[hb + i]; e[14] += zc; S.tail?.place(dt); const far = Math.hypot(e[12] - cam.x, e[13] + 1.8 - cam.y, e[14] - cam.z) * fov / 45; lash.visible = far < 4;
         if (growBeard && far < 2.3) growBeard();
         if (beard) {
           beard.visible = far < 2.3;

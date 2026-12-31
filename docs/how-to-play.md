@@ -2,6 +2,10 @@
 
 Download the zip from the [latest release](https://github.com/martydill/loose-ball/releases/latest), unpack it and open `index.html`. You need a browser with WebGL 2, and to be online, because three.js and the fonts load from CDNs.
 
+Select **Women’s** or **Men’s** below the title to switch leagues. Switching reloads the game and keeps separate saves, roster edits, logos and matchups. You can also open the women’s game directly with `?mode=women`.
+
+The women’s league has 15 fictional clubs in the 2026 WNBA markets. Each club plays 44 regular-season games. The eight best records qualify for the playoffs, with series of up to three, five and seven games. A player needs both height and exceptional jumping ability to dunk. Look for an open run at the basket. Most players finish with a layup.
+
 **Options**, on the main menu, has the difficulty, the length of a game, the rules, the picture and the sound, the ways to the controls and the volumes, and the language. The line under Play says how the next game would be played. Most of it is on the pause screen too.
 
 Choose **Graphics quality** in **Options** or on the pause screen. **Low** reduces resolution, simplifies reflections and turns off antialiasing. **Medium** adds detail and smoother edges. **High** uses full effects and draws up to 2.4 million pixels. **Ultra** raises the limit to 8.3 million pixels, steadies fine edges across frames and adds motion blur unless your system requests reduced motion.
@@ -34,7 +38,7 @@ Choose **Graphics quality** in **Options** or on the pause screen. **Low** reduc
 | Timeout | T | View or Back |
 | Pause | Esc or P | Menu or Start |
 
-The first game of a visit, and the first practice, begin with a reminder of the main ones. If your gamepad is unplugged or runs out of battery, the game pauses.
+The first game of a visit, and the first practice, begin with a reminder of the main ones. The game pauses when you go to another window, tab or app, and when your gamepad is unplugged or runs out of battery.
 
 **Change buttons**, on the Controls page, puts any of these on another key or gamepad button. Each can have two. Choose a place in the list, then press what you want there; if it was for something else, the two trade places. Delete or Backspace empties a place, as long as there is something in the other one. Esc always pauses, Ctrl, Alt and the F keys belong to the browser, and the sticks and the buttons in the menus stay as they are. Your browser remembers the changes, the keyboard's and the gamepad's apart, and **Reset buttons** takes them back for the one you are looking at.
 
@@ -222,9 +226,9 @@ Careers are saved in the browser and can be exported to a file, like leagues.
 
 ## League mode
 
-Press **League** on the main menu to take over one of the thirty clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
+Press **League** on the main menu to take over one of the clubs and run it from year to year. You can play your own games on the floor or simulate them. Everybody else's are simulated.
 
-- **A year** has a training camp with preseason games, an 82-game season with a trade deadline, a cup and an All-Star weekend, a play-in and playoffs, awards, a draft with a lottery, contract options and three weeks of free agency.
+- **A year** has a training camp with preseason games, a regular season with a trade deadline, a cup and an All-Star weekend, and playoffs. Awards, a draft with a lottery, contract options and three weeks of free agency follow. The men’s league has an 82-game schedule and a play-in.
 - **The League Cup** is played inside the season: six groups of five on Friday nights in the autumn, then quarterfinals, semifinals and a final in December. Every game but the final also counts in the standings.
 - **All-Star weekend** has the Rising Stars, a three-point contest, a dunk contest and the All-Star game, which are simulated. Injured All-Stars are replaced. Through the season there are players of the week and players, rookies and coaches of the month.
 - **Money** follows a simplified version of the NBA's rules: a soft cap, luxury tax, two aprons, Bird rights, the mid-level and other exceptions, maximum and minimum salaries, restricted free agents, waivers and salary matching in trades.

@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // What a man's own skin is like, on top of the bumps of the head he shares with others: pores, lines, pits and scars. Always the same for the same man, whichever club he plays for. look.who: the name he had before the user gave him another.
 import { clamp } from '../math.js';
 import { likeness, refinement } from './likeness.js';
@@ -56,6 +57,7 @@ export function complexion(p) {
   skin.pits *= 1 - .57 * skin.young;
   skin.bumps *= 1 - .46 * skin.young;
   skin.oil = .17 + skin.oil * .48;
+  if (WOMEN) { skin.bumps = 0; skin.pores *= .78; skin.relief *= .8; }
   return Object.assign(skin, likeness(p)?.skin);
 }
 // What is painted on the head's picture for one man: his beard, eyebrows, freckles and moles. PAINT_FRAG in shaders.js does it.
@@ -89,6 +91,10 @@ export function paint(p, pale) {
   marks.brows = .40 + .69 * marks.brows;
   marks.rings *= .70;
   marks.lips *= .62;
+  if (WOMEN) {
+    marks.beard = [0, 0, 0, 0]; marks.thick = 0;
+    marks.brows *= .84; marks.rings *= .65;
+  }
   return Object.assign(marks, likeness(p)?.paint, refinement(p)?.paint);
 }
 // Skin can be as dark on two men and still look more golden, redder or cooler. What to multiply his tint by, so that it stays as bright.

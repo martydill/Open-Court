@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // The players of the week and of the month in each conference, the rookies and the coaches of the month.
 import { TEAMS } from '../game/league.js';
 import { worth } from './books.js';
@@ -25,7 +26,7 @@ export class Form {
     this.kept.months.push({ d, name, p, r, c: boss }); for (const x of p) if (x) this.count(x.id, 'month'); for (const x of r) if (x) this.count(x.id, 'rookie'); this.tell(p, { one: '{names} is the player of the month for {month}.', other: english('{names} are the players of the month for {month}.') }, 74, name); this.tell(r, { one: '{names} is the rookie of the month for {month}.', other: english('{names} are the rookies of the month for {month}.') }, 60, name);
   }
   // whoever's club did best, measured against what was expected of it
-  coach(z, c) { const { L } = this, t = L.clubs.filter(x => x.conf === c).map(x => x.id).sort((a, b) => { const v = i => { const { w, l } = z.clubs[i]; return w / (w + l || 1) - L.s.teams[i].hope / 82 * .55; }; return v(b) - v(a); })[0], p = L.staff.at(t, 'coach'), { w, l } = z.clubs[t]; return p ? { id: p.id, name: called(p), t, w, l } : null; }
+  coach(z, c) { const { L } = this, t = L.clubs.filter(x => x.conf === c).map(x => x.id).sort((a, b) => { const v = i => { const { w, l } = z.clubs[i]; return w / (w + l || 1) - L.s.teams[i].hope / (WOMEN ? 44 : 82) * .55; }; return v(b) - v(a); })[0], p = L.staff.at(t, 'coach'), { w, l } = z.clubs[t]; return p ? { id: p.id, name: called(p), t, w, l } : null; }
   // how often he has had each, over his career. These are too many to list among his honours one by one
   count(id, what) { const p = this.L.people.get(id), n = p.named ||= { week: 0, month: 0, rookie: 0 }; n[what]++; }
 }

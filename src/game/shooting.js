@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // Jump shots, layups and floaters: choosing one, the shooting motion, and whether it goes in.
 import { clamp, sm, mix, hyp, TAU } from '../math.js';
 import { CT, GRAVITY } from './court.js';
@@ -11,6 +12,8 @@ import { MOVES, askedMove, chooseMove, moveOf, suits } from '../animation/moves.
 import { tr } from '../i18n.js';
 import { distance } from '../units.js';
 const arm = sweep(curve);
+// Standing dunks, alley-oops and putbacks have their own approach.
+const drivingDunk = a => !a.D.lob && a.D.base !== 'shot';
 export class Shooting {
   constructor(G) { this.G = G; this.legs = []; this.arms = []; } // scratch space for two rows of the captured shot
   // how much of a contest he feels, by his badges
@@ -71,8 +74,8 @@ export class Shooting {
       // Jumping sets the takeoff range. Dunking sets how much pressure he will take on.
       const skill = dunkSkill(p), ready = skill > 0 && p.en > .1;
       const chance = big && near > 1.3 ? .75 : .12 + (big ? .45 : .3) * skill;
-      const up = ready && d < 2.15 && d > .35 && app <= 2.3 && o > .15 && con < .2 + .6 * skill && (G.o.solo || G.acting.r() < chance);
-      const drive = ready && app > 2.3 && d > 1.7 && d < 4.0 + (p.a.jmp - 50) * .024 && con < .2 + .65 * skill && Math.abs(Math.atan2(p.x, o)) < 1.25;
+      const up = !WOMEN && ready && d < 2.15 && d > .35 && app <= 2.3 && o > .15 && con < .2 + .6 * skill && (G.o.solo || G.acting.r() < chance);
+      const drive = ready && (!WOMEN || app > 3.5 && con < .18 && d < 3.35) && app > 2.3 && d > 1.7 && d < 4.0 + (p.a.jmp - 50) * .024 && con < .2 + .65 * skill && Math.abs(Math.atan2(p.x, o)) < 1.25;
       G.fatigue.spend(p, up || drive ? .08 : .05);
       if (up || drive) G.dunks.start(p, up);
       else this.layup(p, this.finish(p, G.finishing.situation(p, d, app, con, near)));
@@ -88,7 +91,7 @@ export class Shooting {
   }
   // Someone in the way? Go around him with a euro step, or over him with a floater. The stick decides for you; the computer goes by skill.
   evade(p, d, app, v, tx, tz) { const G = this.G; if (G.o.solo ? app < 1.4 : app < .9 || v < 1.6) return null; const u = G.mine(p), i = G.controls.stick, m = hyp(i.x, i.z), lx = tz, lz = -tx, X = G.acting; let fr = null, fd = 9; for (const e of G.p) { if (e.team === p.team || e.off) continue; const ex = e.x - p.x, ez = e.z - p.z, l = hyp(ex, ez) || 1; if ((ex * tx + ez * tz) / l > .45 && l < fd && l < d + .4) { fd = l; fr = e; } } const lat = u ? m > .45 ? (i.x * lx + i.z * lz) / m : 0 : 0, side = u ? Math.abs(lat) > .60 ? Math.sign(lat) : 0 : fr && fd < 1.9 && X.r() < .52 * p.a.han / 72 ? ((fr.x - p.x) * lx + (fr.z - p.z) * lz > 0 ? -1 : 1) : 0;
-    if (side && suits(MOVES.euro, { d })) return { k: 'euro', side, fr: fd < 2.4 ? fr : null }; const clear = p.a.dunk > 25 && p.en > .1 && G.defense.contest(p).c < .3 && d < 4; if (fr && fd < 2.5 && suits(MOVES.float, { d }) && !clear && (u || X.r() < .25 + p.a.mid / 190)) return { k: 'float' }; return null; }
+    if (side && suits(MOVES.euro, { d })) return { k: 'euro', side, fr: fd < 2.4 ? fr : null }; const clear = dunkSkill(p) > 0 && p.en > .1 && G.defense.contest(p).c < .3 && d < 4; if (fr && fd < 2.5 && suits(MOVES.float, { d }) && !clear && (u || X.r() < .25 + p.a.mid / 190)) return { k: 'float' }; return null; }
   // how he finishes, from what is in his way. The user gets one that fits too
   finish(p, at) { const k = chooseMove('finish', at, this.G.acting.r); return k === 'layup' ? null : { k }; }
   // running layup, euro step or floater: the captured approach is warped so the ball arrives at the rim. Past the hoop, it's the hand on its side, which
@@ -113,12 +116,20 @@ export class Shooting {
   // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to
   from(p, a) { return a.name === 'shot' ? [a.x, a.z] : [p.x, p.z]; }
   // What somebody in his way did to a shot at the rim: a strong man finishes over him, a slight one is thrown off
-  through(p, a) { const { body: q } = a; if (!q) return 1; return a.dunk ? 1 - .22 * clamp(.35 - q.k, 0, .35) : 1 + (q.k - .5) * .36 * clamp(q.v / 3, .5, 1.3); }
+  through(p, a) {
+    const { body: q } = a;
+    if (!q) return 1;
+    // Even a dunker who holds his line loses some control on a hard collision.
+    if (a.dunk && !drivingDunk(a)) return 1 - .22 * clamp(.35 - q.k, 0, .35);
+    if (a.dunk) return 1 - (.55 - .4 * q.k) * clamp(q.v / 3, .5, 1);
+    return 1 + (q.k - .5) * .36 * clamp(q.v / 3, .5, 1.3);
+  }
   // how likely it is to go in; c is how well it is contested. The user's timing counts for a jump shot, and so does the computer's.
   chance(p, a, c, three) {
     const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.dunk) {
       const risk = 1 - dunkSkill(p), difficulty = .985 - (a.D.sure ?? .985);
-      return .995 - difficulty - risk * (.09 + .12 * c);
+      // Even the best dunker has to finish over an outstretched hand.
+      return .995 - difficulty - risk * (.09 + .12 * c) - (drivingDunk(a) ? .38 * c : 0);
     }
     if (a.name === 'layup') return a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c * this.nerve(p, false, true)), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true, true) * (moveOf(a).aim ?? 1) * (1 - .15 * tf);
     const m = moveOf(a), aim = m.aim ?? 1; c *= m.guard ?? 1; let P = aim * (m.touch ? this.touch(p, a.d, c) : this.odds(p, a.x, a.z, !a.user && three ? c * .35 : c, false, true)) * (1 - .16 * tf); P *= 1 - clamp((a.sp - 1.5) * .07, 0, .28); let { e, good, tag } = G.controls.grade(a, G.D.win * (1 - .35 * c) * (1 - .35 * tf)); if (!a.user) return P * ((1.14 - e * 2) * (p.team ? G.D.sh : 1));

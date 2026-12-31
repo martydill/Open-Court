@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // The face a man has when nothing is happening, and how he shows what he feels. Without it everybody at rest wears the one blank look the heads were scanned with.
 // Worked out from his name, so it is always the same for the same man. look.who: the name he had before the user gave him another.
 import { clamp, sm } from '../math.js';
@@ -35,6 +36,8 @@ export function bearing(p) {
     mouth: { wide: .065 * n() + .040, upper: .22 * n() + .09 * young, lower: .20 * n() + .13 * young, out: .0012 * n() + .00035, up: .0013 * n(), corner: .0010 + .0006 * n() },
     yell: YELLS[Math.floor(r() * 3)], keen: (.5 + r()) * (1 - .35 * young), restless: .5 + r() * 1.2 // how he celebrates, how hard he frowns while he plays, and how often his face moves
   };
+  // Use the usual blink track for any change in the height of the resting lid.
+  if (WOMEN) { expression.lid -= .05; expression.mouth.upper += .09; expression.mouth.lower += .055; }
   const portrait = likeness(p);
   if (portrait) return Object.assign(expression, portrait.bearing);
 

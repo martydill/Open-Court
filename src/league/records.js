@@ -1,4 +1,6 @@
+import { WOMEN } from '../mode.js';
 // The best there has been: single games, seasons and careers, for the whole league and for each club.
+import { TEAMS } from '../game/league.js';
 import { pct, per } from './books.js';
 import { shooting } from './stats.js';
 import { seasonName } from './rules.js';
@@ -10,7 +12,7 @@ export const CAREER = { pts: english('Points'), reb: english('Rebounds'), ast: e
 // and a club. low: the smallest number is the record
 export const TEAM = { pts: { name: english('Most points') }, few: { name: english('Fewest points'), low: true }, by: { name: english('Biggest win') }, tpm: { name: english('Most threes made') } };
 export const TEAMYEAR = { w: { name: english('Most wins') }, run: { name: english('Longest winning run') }, off: { name: english('Best offense') }, def: { name: english('Best defense'), low: true } };
-export const SHARES = ['fg', 'tp', 'ft', 'ts'], ENOUGH = 58; // ENOUGH: games in a season for its averages to count
+export const SHARES = ['fg', 'tp', 'ft', 'ts'], ENOUGH = WOMEN ? 31 : 58; // ENOUGH: games in a season for its averages to count
 const RATE = { fg: ['fgm', 'fga', 5], tp: ['tpm', 'tpa', 2.4], ft: ['ftm', 'fta', 1.8] }, KEEP = 10, book = () => ({ night: {}, post: {}, year: {}, team: {}, teamPost: {}, teamYear: {} });
 // how the news puts them: one man's night, his season, and a club's night
 const HAS = { pts: english('{name} has {n} points'), reb: english('{name} has {n} rebounds'), ast: english('{name} has {n} assists'), stl: english('{name} has {n} steals'), blk: english('{name} has {n} blocks'), tpm: english('{name} makes {n} threes'), fgm: english('{name} makes {n} field goals'), ftm: english('{name} makes {n} free throws') };
@@ -21,7 +23,7 @@ const ENDS = {
 const against = (what, post, team) => post ? phrase('{what} in a playoff game against the {team}', { what, team }) : phrase('{what} against the {team}', { what, team });
 // How the lists look in the saved league. since: the first season in which every game was looked at. all: ten deep for the league; clubs: the record alone for each club.
 // An entry is { v, t, o, y, d } and for a man { id, name }: how much, for whom, against whom, in which season and on which day of it
-export const empty = since => ({ since, all: book(), clubs: Array.from({ length: 30 }, book) });
+export const empty = since => ({ since, all: book(), clubs: Array.from({ length: TEAMS.length }, book) });
 export class Records {
   constructor(L) { this.L = L; }
   // A league saved before records were kept: the seasons of the men still playing are known, and their best nights, though not when those were.
@@ -44,7 +46,7 @@ export class Records {
       const c = post ? 'teamPost' : 'team', say = what => e => against(phrase(what, { team: L.clubs[t].nick, n: e.v }), post, vs), pts = r.score[i], by = pts - r.score[1 - i], e = v => ({ v, t, o, ...where }); this.enter(c, 'pts', e(pts), false, say(english('The {team} score {n}'))); this.enter(c, 'few', e(pts), true, null); if (by > 0) this.enter(c, 'by', e(by), false, say(english('The {team} win by {n}'))); this.enter(c, 'tpm', e(l.reduce((a, q) => a + q.tpm, 0)), false, say(english('The {team} make {n} threes'))); });
   }
   name(id) { const p = this.L.people.get(id); return `${p.first} ${p.name}`; }
-  // --------------------------------------------------------------- after 82 games
+  // --------------------------------------------------------------- after the regular season
   year() {
     const { L } = this, { s } = L; const men = L.people.all.filter(p => p.tid >= 0 && p.st && p.st.gp >= ENOUGH); for (const k in YEAR) for (const [, p] of men.map(p => [this.figure(p.st, k) || 0, p]).sort((a, b) => b[0] - a[0])) this.season(p, p.st, s.season, p.tid, false, [k]); // the best first, so that only he makes the news
     for (const t of s.teams) { const e = v => ({ v, t: t.id, o: null, y: s.season, d: null }), nick = L.clubs[t.id].nick; this.enter('teamYear', 'w', e(t.w), false, x => phrase('The {team} finish with {n} wins', { team: nick, n: x.v })); if (t.long > 1) this.enter('teamYear', 'run', e(t.long), false, x => phrase('The {team} won {n} in a row this season', { team: nick, n: x.v })); if (t.tot && t.tot.gp === t.w + t.l) for (const k of ['off', 'def']) this.enter('teamYear', k, e(L.stats.club(t.id, k)), TEAMYEAR[k].low, x => k === 'off' ? phrase('The {team} score {n} points per 100 possessions', { team: nick, n: { v: x.v, d: 1 } }) : phrase('The {team} allow {n} points per 100 possessions', { team: nick, n: { v: x.v, d: 1 } })); }

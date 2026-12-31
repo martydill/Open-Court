@@ -66,7 +66,7 @@ export class Game {
   // host (whose building it is, 0 or 1; the hosts' bench is at the end with z above 0)
   constructor(lib, opt = {}) {
     this.L = lib; this.o = { len: 180, diff: 'Pro', user: true, fat: true, ...opt }; this.rnd = dice((opt.seed || Math.floor(Math.random() * 1e9)) % 2147483647 || 1);
-    this.T = this.o.teams || [TEAMS[0], TEAMS[15]]; this.C = this.T.map(t => STYLE[t.coach.style]); this.D = DIFF[this.o.diff];
+    this.T = this.o.teams || [TEAMS[0], TEAMS[Math.floor(TEAMS.length / 2)]]; this.C = this.T.map(t => STYLE[t.coach.style]); this.D = DIFF[this.o.diff];
     this.phase = 'live'; this.pt = 0; this.poss = 0; this.score = [0, 0]; this.clock = this.o.len; this.sc = 24; this.per = 1; this.first = 0; this.brk = false; this.next = null; this.over = false; this.t = 0; this.dt = 0; this.ev = []; this.msg = null;
     this.ball = { x: 0, y: 1.2, z: 0, vx: 0, vy: 0, vz: 0, st: 'free', own: null, t: 0, shot: null, spin: 0, ax: [1, 0, 0], rimT: -9 };
     this.bench = new Bench(this); this.fatigue = new Fatigue(this); this.controls = new Controls(this); this.practice = new Practice(this);

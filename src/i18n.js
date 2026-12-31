@@ -1,6 +1,19 @@
 // The words on the screen in the user's language. The English is in the code and is its own key; a table in assets/lang/ has the same line in another language, and a line it lacks stays English.
 // Nothing here needs a page, so the game itself can use it. What is saved or compared stays English: only words on their way to the screen go through tr().
 // A line can have places to fill in, as {name}. ## and what follows it tells apart two lines that are the same in English, and is never shown: 'Play##log'.
+import { WOMEN } from './mode.js';
+
+// Apply only to the game's own English copy, before inserting values.
+// Names, editor input, saved phrases and simulation keys stay untouched.
+const terms = { he: 'she', him: 'her', his: 'her', himself: 'herself', man: 'player', men: 'players' };
+function womenCopy(s) {
+  if (s === 'Men’s') return s;
+  return s.replace(/Sixth Man/g, 'Sixth Player').replace(/big men/g, 'post players').replace(/big man/g, 'post player')
+    .replace(/(?<!\{)\b(he|him|his|himself|man|men)\b/gi, w => {
+      const k = w.toLowerCase(), word = terms[k];
+      return k === w ? word : word[0].toUpperCase() + word.slice(1);
+    });
+}
 export const LANGUAGES = { en: 'English', fr: 'Français' };
 const TIDY = { // what a language's typography asks for that nobody should have to type
   fr: s => s.replace(/ (?=[:;!?»%])/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/'/g, '’')
@@ -18,7 +31,7 @@ export const english = text => text;
 // text: the English, or { one, other } where it depends on v.n. v: what goes in the places, and more than the English uses if another language could do with it
 export function tr(text, v) {
   const key = typeof text === 'string' ? text : text.other; if (!key) return ''; let s = words.get(key); if (s === undefined) { if (code !== 'en') missing.add(key); s = text; }
-  if (typeof s !== 'string') s = s[s === text ? v?.n === 1 ? 'one' : 'other' : rules.select(Number(v?.n))] ?? s.other; s = s.replace(/##.*$/, ''); if (!v) return s;
+  if (typeof s !== 'string') s = s[s === text ? v?.n === 1 ? 'one' : 'other' : rules.select(Number(v?.n))] ?? s.other; s = s.replace(/##.*$/, ''); if (WOMEN && code === 'en') s = womenCopy(s); if (!v) return s;
   return s.replace(/((?<![\p{L}])(?:de|que) )?\{(\w+)\}/giu, (all, small = '', k) => k in v ? (small && SHORT[code]?.test(v[k]) ? small.slice(0, -2) + '’' : small) + v[k] : all);
 }
 // a number as it is written there. digits: how many after the point

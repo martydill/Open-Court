@@ -1,3 +1,5 @@
+import { WOMEN } from '../mode.js';
+
 // Hand-shaped faces, keyed by the name that survives edits, trades and saves.
 // A different head in the editor also removes the sculpt and its grooming.
 // Only the listed features replace the usual choices made from the name.
@@ -120,6 +122,7 @@ const portraits = {
 };
 
 function matched(p, table) {
+  if (WOMEN) return null;
   const [first, last] = p.look?.who || [p.first, p.name];
   const face = table[first + ' ' + last];
   return face && face.head === p.look?.head ? face : null;

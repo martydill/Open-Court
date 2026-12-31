@@ -1,5 +1,6 @@
-// The League Cup, played inside the season: six groups of five on five Fridays, then quarterfinals, semifinals and a final in December.
-// Every game but the final is also one of a club's 82, so for the knockout rounds a game the two clubs still have to play is brought forward.
+import { WOMEN } from '../mode.js';
+// The League Cup, played inside the season: groups of five on five Fridays, then quarterfinals, semifinals and a final in December.
+// Every game but the final is also a regular season game, so for the knockout rounds a game the two clubs still have to play is brought forward.
 import { CONF } from '../game/league.js';
 import { CUP } from './rules.js';
 import { worth } from './books.js';
@@ -10,6 +11,13 @@ export class Cup {
   constructor(L) { this.L = L; }
   // three groups in each conference. The clubs are drawn from pots of three, so that the strong ones are kept apart
   draw() {
+    if (WOMEN) {
+      const { L } = this, groups = ['A', 'B', 'C'].map(name => ({ name, conf: null, clubs: [] }));
+      const ids = L.clubs.map(t => t.id).sort((a, b) => L.powerRank(a) - L.powerRank(b));
+      while (ids.length) L.dice.shuffle(ids.splice(0, 3)).forEach((t, i) => groups[i].clubs.push(t));
+      L.s.cup = { groups, ties: [], champ: null, second: null, mvp: null };
+      return groups;
+    }
     const { L } = this, { s } = L, groups = [0, 1].flatMap(c => { const l = L.clubs.filter(t => t.conf === c).map(t => t.id).sort((a, b) => L.powerRank(a) - L.powerRank(b)), g = ['A', 'B', 'C'].map(n => ({ name: `${CONF[c]} ${n}`, conf: c, clubs: [] })); for (let i = 0; i < 15; i += 3) L.dice.shuffle(l.slice(i, i + 3)).forEach((t, k) => g[k].clubs.push(t)); return g; });
     s.cup = { groups, ties: [], champ: null, second: null, mvp: null }; return groups;
   }
@@ -25,13 +33,18 @@ export class Cup {
   }
   // the group winners go through, and the best of those who came second. The best winner meets that one, unless they have come from the same group
   knockout() {
-    const { L } = this, { s } = L; for (const c of [0, 1]) {
+    const { L } = this, { s } = L;
+    if (WOMEN) {
+      const tables = s.cup.groups.map(g => this.table(g));
+      const eight = [...tables.flatMap(l => l.slice(0, 2)), ...tables.map(l => l[2]).sort(better).slice(0, 2)].sort(better);
+      for (const i of [0, 1, 2, 3]) this.tie(2, +(i === 1 || i === 2), eight[i].t, eight[7 - i].t);
+    } else for (const c of [0, 1]) {
       const tables = s.cup.groups.filter(g => g.conf === c).map(g => this.table(g)), [a, b, x] = tables.map(l => l[0]).sort(better).map(l => l.t), wild = tables.map(l => l[1]).sort(better)[0].t, met = this.group(wild) === this.group(a); this.tie(2, c, a, met ? x : wild); this.tie(2, c, b, met ? wild : x);
     }
     const mine = this.of(s.user, 2); L.news('mine', mine ? mine.hi === s.user ? phrase('You are through to the Cup quarterfinals, at home to the {team}.', { team: L.clubs[mine.lo].nick }) : phrase('You are through to the Cup quarterfinals, away to the {team}.', { team: L.clubs[mine.hi].nick }) : phrase('You are out of the Cup. The knockout rounds go on without you.'), [s.user]); if (mine) L.flag('cup', phrase('You are through to the Cup quarterfinals.'));
   }
   of(t, r) { return this.L.s.cup.ties.find(x => x.r === r && (x.hi === t || x.lo === t)); }
-  // hi is at home. For the final, and if two clubs should have nothing left to play each other, it is a game on top of the 82
+  // hi is at home. For the final, and if two clubs should have nothing left to play each other, it is a game outside the standings
   tie(r, conf, hi, lo) {
     const { L } = this, { s } = L, d = [, , CUP.quarters, CUP.semis, CUP.final][r], left = r === FINAL ? [] : s.games.filter(g => g.hs == null && !g.cup && g.d > s.day && (g.h === hi && g.a === lo || g.h === lo && g.a === hi)), old = left.find(g => g.h === hi) || left[0], g = old || { i: `c${s.extra.length}`, h: hi, a: lo, off: 1 };
     g.d = d; g.cup = r; if (!old) s.extra.push(g); L.reindex(); s.cup.ties.push({ r, conf, hi: g.h, lo: g.a, g: g.i, won: null });

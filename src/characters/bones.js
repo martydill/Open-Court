@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // The bones and flesh of one man's face. The heads in the game were scanned from a few dozen people, so without this men who share a head would share a face.
 // First his whole head goes some of the way towards somebody else's. Not feature by feature: eyes, a nose and a mouth of three different men never make a face anybody would believe, and don't suit the picture of a fourth. Then his proportions are moved a little; skull.js does the rest, once this is done. Worked out from his name, so it is always the same for the same man. look.who: the name he had before the user gave him another.
 import { clamp, sm } from '../math.js';
@@ -123,6 +124,21 @@ export function bones(p) {
     face.ears.lobe = .0036 * signed();
     const edits = refinement(p)?.bones;
     if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
+  }
+  if (WOMEN) {
+    face.jaw = face.jaw * .75 - .0038;
+    face.angle -= .0025;
+    face.chin.wide -= .003;
+    face.chin.down -= .0025;
+    face.chin.out -= .0015;
+    face.cheek.bone += .0014;
+    face.cheek.up += .0015;
+    face.cheek.full += .0019;
+    face.brow.out -= .0025;
+    face.brow.up += .0018;
+    face.nose.out -= .0018;
+    face.nose.slim += .045;
+    face.eyes.deep -= .0012;
   }
   return face;
 }

@@ -1,0 +1,125 @@
+// Each mode runs on its own page. Select the women's page before importing
+// the roster or anything (including test helpers) that reads it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.location = { search: '?mode=women' };
+const { TEAMS, FIRST } = await import('../../src/game/league.js');
+const { inches, weigh, canRise } = await import('../../src/game/physique.js');
+const { read, write } = await import('../../src/game/leaguefile.js');
+const { paint } = await import('../../src/characters/complexion.js');
+const { likeness, refinement } = await import('../../src/characters/likeness.js');
+const { dunkSkill } = await import('../../src/game/ratings.js');
+const { shape, setRating } = await import('../../src/game/rosters.js');
+const { tr } = await import('../../src/i18n.js');
+const { empty, HOOP, put, DT } = await import('../helpers.js');
+const { league, season, playoffs, summer } = await import('../league/helpers.js');
+const { Franchise } = await import('../../src/league/franchise.js');
+const { store, loadChoice } = await import('../../src/app/settings.js');
+
+test('the 15 markets have distinct clubs and complete, editable rosters', () => {
+  assert.deepEqual(TEAMS.map(t => t.city).sort(), [
+    'Atlanta', 'Chicago', 'Dallas', 'Indianapolis', 'Las Vegas', 'Los Angeles',
+    'Minneapolis', 'New York', 'Phoenix', 'Portland', 'San Francisco', 'Seattle',
+    'Toronto', 'Uncasville', 'Washington'
+  ]);
+  for (const k of ['abbr', 'nick']) assert.equal(new Set(TEAMS.map(t => t[k])).size, 15);
+  for (const t of TEAMS) {
+    assert.equal(t.roster.length, 10);
+    assert.equal(new Set(t.roster.map(p => p.num)).size, 10);
+    for (const p of t.roster) {
+      assert.ok(FIRST.includes(p.first));
+      assert.ok(inches(p.s) > 64 && inches(p.s) < 82);
+      assert.ok(p.lb >= 115 && p.lb <= 240);
+      assert.ok(Math.abs(p.lb - weigh(p.s, p.look.b)) < .1);
+      assert.ok(paint(p).beard.every(x => !x));
+      assert.ok(p.a.dunk >= 25 && p.a.dunk <= 99);
+      assert.equal(dunkSkill(p) > 0, canRise(p));
+    }
+  }
+  const n = TEAMS.flatMap(t => t.roster).filter(p => dunkSkill(p) > 0).length;
+  assert.ok(n > 0 && n < 8);
+  assert.deepEqual(read(write()).notes, []);
+});
+
+test('matching an original name and head from the men’s league keeps women’s grooming', () => {
+  const p = TEAMS[0].roster[0];
+  for (const [who, head] of [[['Dorian', 'Calder'], 'hero'], [['Cyrus', 'Duarte'], 'D4']]) {
+    const player = { ...p, look: { ...p.look, who, head } };
+    assert.equal(likeness(player), null);
+    assert.equal(refinement(player), null);
+    assert.deepEqual(paint(player).beard, [0, 0, 0, 0]);
+  }
+});
+
+test('only a rare eligible player with a running start dunks on an open drive', () => {
+  for (const [eligible, distance, speed, dunk] of [[false, 2.5, 4.8, false], [true, 1.4, 0, false], [true, 2.5, 4.8, true]]) {
+    const G = empty(), p = G.team(0).find(p => (dunkSkill(p) > 0) === eligible);
+    put(p, 0, HOOP - distance, { vz: speed });
+    G.phase = 'live'; G.poss = 0; G.give(p, 'hold'); G.poseAll(DT);
+    G.shooting.shoot(p);
+    assert.equal(p.act.name, 'layup');
+    assert.equal(!!p.act.dunk, dunk);
+  }
+});
+
+test('the editor checks reach again after height or jumping changes', () => {
+  const from = TEAMS[0].roster.find(p => dunkSkill(p) > 0), d = structuredClone(from);
+  assert.ok(dunkSkill(d) > 0);
+  setRating(d, 'jmp', 79);
+  assert.equal(dunkSkill(d), 0);
+  setRating(d, 'jmp', 99);
+  setRating(d, 'dunk', 99);
+  assert.equal(dunkSkill(d), 1);
+  shape(d, from, { tall: 68 });
+  assert.equal(dunkSkill(d), 0);
+});
+
+test('player wording leaves names and the mode selector alone', () => {
+  assert.equal(tr('Men’s'), 'Men’s');
+  assert.equal(tr('{name} makes both his shots.', { name: 'He' }), 'He makes both her shots.');
+});
+
+test('league schedule, Cup, playoffs, draft and following season', () => {
+  const L = league(511, 14), { s } = L;
+  assert.equal(s.games.length, 330);
+  assert.equal(s.extra.filter(g => g.pre).length, 30);
+  for (const t of TEAMS) {
+    const pre = s.extra.filter(g => g.pre && (g.h === t.id || g.a === t.id));
+    assert.equal(new Set(pre.map(g => g.d)).size, 4);
+    const games = s.games.filter(g => g.h === t.id || g.a === t.id);
+    assert.equal(games.length, 44);
+    assert.equal(games.filter(g => g.h === t.id).length, 22);
+    assert.equal(new Set(games.map(g => g.d)).size, 44);
+  }
+  season(L);
+  assert.ok(TEAMS[s.cup.champ]);
+  assert.ok(s.teams.every(t => t.w + t.l === 44));
+  assert.equal(s.playoffs.seeds.flat().length, 8);
+  playoffs(L);
+  assert.ok(TEAMS[s.playoffs.champion]);
+  assert.deepEqual(s.playoffs.series.map(x => x.need), [2, 2, 2, 2, 3, 3, 4]);
+  summer(L, phase => { if (phase === 'opts') assert.equal(s.draft.at, 30); });
+  assert.equal(s.phase, 'pre');
+  assert.equal(s.games.length, 330);
+  assert.ok(L.people.all.every(p => FIRST.includes(p.first) && p.a.dunk >= 25 && (dunkSkill(p) === 0 || canRise(p))));
+});
+
+test('a new player can begin a career with the last club', () => {
+  const man = structuredClone(TEAMS[0].roster[0]);
+  const L = Franchise.create({ seed: 112, career: { man, start: 'second', club: 14 } });
+  assert.equal(L.s.user, 14);
+});
+
+test('matchups and edits stay independent of the original league', () => {
+  const data = new Map([['opencourt.league', '{"me":25}']]);
+  globalThis.localStorage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  try {
+    assert.equal(loadChoice(false).me, 0);
+    store('league', { me: 14 });
+    assert.equal(loadChoice(false).me, 14);
+    assert.equal(data.get('opencourt.league'), '{"me":25}');
+    store('rosters', { changed: true });
+    assert.ok(!data.has('opencourt.rosters'));
+  } finally { delete globalThis.localStorage; }
+});

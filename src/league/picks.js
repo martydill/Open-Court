@@ -1,9 +1,10 @@
+import { WOMEN } from '../mode.js';
 // What can hang on a first-round pick besides who owns it: protection, and the right to swap.
 // On a pick: prot, how many of the first places are protected (a club may only protect its own pick). If it lands there the club keeps it, and gives next year's instead, whatever that turns out to be.
 // swap, the club that may take this pick for its own of the same year. While either is open, the other pick it may cost can't be traded.
 import { phrase, tr } from '../i18n.js';
-export const TOPS = [4, 8, 14]; // a protection on 14 covers the whole lottery
-export const guardName = n => n === 14 ? phrase('lottery protected') : phrase('top {n} protected', { n });
+export const TOPS = WOMEN ? [2, 4, 7] : [4, 8, 14]; // a protection on 14 covers the whole lottery
+export const guardName = n => n === TOPS.at(-1) ? phrase('lottery protected') : phrase('top {n} protected', { n });
 export class Picks {
   constructor(L) { this.L = L; }
   first(t, y) { return this.L.s.picks.find(k => k.r === 1 && k.y === y && k.from === t && !k.used) || null; }

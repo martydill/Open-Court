@@ -1,3 +1,4 @@
+import { dunkSkill } from './ratings.js';
 // Alley-oops: a pass thrown up near the rim for a man on the run, who meets it in the air and dunks it.
 import { hyp } from '../math.js';
 import { GRAVITY } from './court.js';
@@ -6,7 +7,7 @@ export class Lobs {
   constructor(G) { this.G = G; }
   // is q running at the rim, with room to go up, and p where he can put it there?
   open(p, q) {
-    const G = this.G; if (G.phase !== 'live' && !(G.phase === 'inb' && G.plays.running(p.team)) || G.o.solo || q.act || q.off || q.stun > 0 || q.a.dunk <= 25 || q.en <= .1 || q.team !== p.team) return false;
+    const G = this.G; if (G.phase !== 'live' && !(G.phase === 'inb' && G.plays.running(p.team)) || G.o.solo || q.act || q.off || q.stun > 0 || dunkSkill(q) <= 0 || q.en <= .1 || q.team !== p.team) return false;
     const h = G.hoop(q.team), d = G.dh(q), o = G.out(q), app = (q.vx * -q.x + q.vz * (h - q.z)) / (d || 1), far = hyp(q.x - p.x, q.z - p.z);
     return d > 2.3 && d < 4.2 + (q.a.jmp - 60) * .02 && app > 2.6 && Math.abs(Math.atan2(q.x, o)) < 1.2 && far > 2.8 && far < 8.5 && G.spacing.lane(q) > .45 && G.defense.contest(q).c < .25;
   }

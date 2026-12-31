@@ -1,4 +1,5 @@
 // Entry point: loads everything, builds the program and keeps it running.
+import { WOMEN } from './mode.js';
 import * as THREE from 'three';
 import { setChunks } from './shaders.js';
 import { $, TEST, wait } from './dom.js';
@@ -15,6 +16,17 @@ function createRenderer(canvas) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: TEST }); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap; r.info.autoReset = false; r.setOpaqueSort(byCost); return r;
 }
 async function start() {
+  for (const b of $('mode').children) {
+    const active = (b.dataset.mode === 'women') === WOMEN;
+    b.setAttribute('aria-pressed', active);
+    b.onclick = () => {
+      if (active) return;
+      const url = new URL(location.href);
+      if (WOMEN) url.searchParams.delete('mode');
+      else url.searchParams.set('mode', 'women');
+      location.assign(url);
+    };
+  }
   await openLanguage(json); setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c'));
   const [assets, setup] = await Promise.all([loadAssets(), App.loadTeams(), loadFonts()]);
   $('msg').textContent = tr('Building the arena'); await wait(30); const app = await App.create(renderer, assets, setup); languageMenu();

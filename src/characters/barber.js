@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // Short, tightly curled hair as a barber leaves it: a hairline of his own with its corners, sides that fade into the skin, waves, and sometimes a line shaved into it.
 // Everything goes by a place on the head at rest, in metres, so it is the same on the skin (BARBER in shaders.js) and in the hair that stands on it (hair.js). Always the same for the same man.
 import { sm } from '../math.js';
@@ -42,6 +43,12 @@ export function barber(p) {
   const young = 1 - age(p);
   cut.back *= 1 - .52 * young;
   cut.line -= .0025 * young;
+  if (WOMEN) {
+    cut.line -= .009;
+    cut.back = 0;
+    cut.round = -.005;
+    cut.crisp *= .52;
+  }
   if (short) Object.assign(cut, likeness(p)?.fade, refinement(p)?.fade);
   return cut;
 }

@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // What a man is worth: the salary he can command, and what a club would give for him in a trade. Also free agency and the waiver wire.
 import { clamp } from '../math.js';
 import { trait } from './locker.js';
@@ -47,14 +48,14 @@ export class Market {
     else if (prot && !on) { const next = picks.first(k.from, k.y + 1), out = 1 / (1 + Math.exp((prot + .5 - n) / (1.8 + 1.2 * years))); v = Math.min(full * .98, out * this.slot(k, Math.max(n, prot + 1)) + (1 - out) * (next ? this.slot(next, this.lands(next)) * .93 : 0)); }
     return Math.max(.1, v) * (on ? 1 : .96 ** years) * (mode < 0 ? 1.18 : mode > 0 ? .85 : 1);
   }
-  slot(k, n) { return k.r === 2 && !this.L.picks.drawn(k) ? .24 : n <= 30 ? .75 + 6.4 * Math.exp(-(n - 1) / 6.5) : .34 - (n - 30) * .006; }
+  slot(k, n) { return k.r === 2 && !this.L.picks.drawn(k) ? .24 : n <= this.L.s.teams.length ? .75 + 6.4 * Math.exp(-(n - 1) / 6.5) : .34 - (n - this.L.s.teams.length) * .006; }
   // the number it will probably be, or is
   lands(k) {
-    const { s } = this.L, on = this.L.picks.drawn(k) && s.draft.order.find(o => o.id === k.id), years = k.y - s.season; if (on) return on.n; let n; const rank = this.L.powerRank(k.from); n = 30.5 - rank; n = 15.5 + (n - 15.5) * [.95, .6, .35, .2][Math.min(3, years)] * (this.known(k) ? 1.05 : 1); return clamp(n, 1, 30) + (k.r - 1) * 30;
+    const { s } = this.L, on = this.L.picks.drawn(k) && s.draft.order.find(o => o.id === k.id), years = k.y - s.season; if (on) return on.n; let n; const rank = this.L.powerRank(k.from), size = s.teams.length, mid = (size + 1) / 2; n = size + .5 - rank; n = mid + (n - mid) * [.95, .6, .35, .2][Math.min(3, years)] * (this.known(k) ? 1.05 : 1); return clamp(n, 1, size) + (k.r - 1) * size;
   }
-  known(k) { const t = this.L.s.teams[k.from]; return k.y === this.L.s.season && t.w + t.l > 30; }
+  known(k) { const t = this.L.s.teams[k.from]; return k.y === this.L.s.season && t.w + t.l > (WOMEN ? 16 : 30); }
   // is the club going for it, or rebuilding?
-  mode(t) { const memo = this.modes ||= {}, { s } = this.L, key = `${s.season}|${s.phase}|${Math.floor(s.day / 14)}`, had = memo[t]; if (had && had.key === key) return had.v; const rank = this.L.powerRank(t), team = s.teams[t], n = team.w + team.l, w = n > 20 ? team.w / n : null; let v = rank <= 11 ? 1 : rank >= 22 ? -1 : 0; if (w != null) { if (w > .6) v = 1; else if (w < .34) v = -1; else if (w > .45 && v < 0) v = 0; else if (w < .42 && v > 0) v = 0; } memo[t] = { key, v }; return v; }
+  mode(t) { const memo = this.modes ||= {}, { s } = this.L, key = `${s.season}|${s.phase}|${Math.floor(s.day / 14)}`, had = memo[t]; if (had && had.key === key) return had.v; const rank = this.L.powerRank(t), team = s.teams[t], n = team.w + team.l, w = n > (WOMEN ? 11 : 20) ? team.w / n : null; let v = rank <= (WOMEN ? 6 : 11) ? 1 : rank >= (WOMEN ? 11 : 22) ? -1 : 0; if (w != null) { if (w > .6) v = 1; else if (w < .34) v = -1; else if (w > .45 && v < 0) v = 0; else if (w < .42 && v > 0) v = 0; } memo[t] = { key, v }; return v; }
   // --------------------------------------------------------------- extensions: a new contract before the old one runs out
   // why he can't have one, or ''
   extendable(p) { const { s, contracts } = this.L, c = p.con; if (!c || contracts.left(p) !== 1 || c.from > s.season) return tr('Only in the last year of a contract'); if (s.phase === 'fa') return tr('Not until the season starts'); if (c.opt) return tr('His option comes first'); if (!p.bird) return tr('He has to finish a season with the club first'); return ''; }
