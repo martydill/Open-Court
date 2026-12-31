@@ -66,6 +66,39 @@ describe('what is on the label is what he does', () => {
     const one = (id, k, look) => { const t = new Take(L, GUARD, get(id)), saw = new Set(); record(t, () => { const x = look(t.p); if (x) saw.add(x); }); assert.deepEqual([...saw], [k], id); };
     for (const k in CONTESTS) one('contest-' + k, k, p => p.act && p.act.show && p.act.show.kind); for (const k in BOARDS) one('rebound-' + k, k, p => p.act && p.act.show && p.act.show.kind); for (const k in HANDS_UP) one('hand-' + k, k, p => p.up && p.up.kind); for (const k in REACHES) one('steal-' + k, k, p => p.rq && p.rq.kind);
   });
+  test('missed dunks bounce clear and the player gets back up after either fall', () => {
+    for (const end of ['feet', 'seat', 'flat']) for (const mirror of [false, true]) {
+      const { t, kinds, p } = play('miss-' + end, GUARD, mirror);
+      assert.equal(t.G.practice.stats.m, 0);
+      assert.ok(t.G.ball.rimT > 0 && t.G.hoops.through[0] < 0);
+      assert.equal(kinds.has('seat'), end === 'seat');
+      assert.equal(kinds.has('flat'), end === 'flat');
+      assert.equal(p.act, null);
+    }
+  });
+  test('the dunker is already off balance before the first foot comes down', () => {
+    for (const id of ['miss-seat', 'miss-flat']) for (const mirror of [false, true]) {
+      const t = new Take(L, GUARD, get(id), mirror), { p } = t;
+      let airborne = 0, falling = 0, height = Infinity;
+      record(t, () => {
+        const a = p.act;
+        if (!(a?.dunk && a.done || a?.name === 'fall' && a.t < .36)) return;
+        const at = name => p.rig.bone(name, [0, 0, 0]);
+        const hip = at('Pelvis'), left = at('L Foot'), right = at('R Foot');
+        const ahead = q => (q[0] - hip[0]) * Math.sin(p.yaw) + (q[2] - hip[2]) * Math.cos(p.yaw);
+        if (a.dunk && a.land - a.t > .06) return;
+        assert.ok(hip[1] < height, id + ' stops dropping');
+        height = hip[1];
+        assert.ok(ahead(at('Head')) < -.14, id + ' straightens up');
+        assert.ok(Math.max(ahead(left), ahead(right)) > .35, id + ' puts the feet back under him');
+        if (a.dunk) {
+          assert.ok(Math.min(left[1], right[1]) > .25 && Math.abs(left[1] - right[1]) > .08);
+          airborne++;
+        } else falling++;
+      });
+      assert.ok(airborne >= 2 && falling >= 5);
+    }
+  });
   test('hanging on the rim takes longer than letting go', () => assert.ok(play('hang-two').frames.length > play('dunk-two').frames.length + 40));
 });
 

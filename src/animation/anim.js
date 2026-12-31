@@ -233,7 +233,9 @@ export class Rig {
     const legs = s.legs || (block?.over && block.legs);
     if (legs && this.aw > .01) this.bendLegs(legs, this.aw);
     if (s.tilt) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, s.tilt, tm); for (let i = 0; i < L.n; i++) mm(tm, 0, G, i * 9, G, i * 9); }
-    if (s.lie) this.tip(s.lie, s.yaw); this.gaze(s, dt); this.bowHead(s, dt);
+    // An airborne fall shares the floor pose but keeps the jump's height.
+    if (s.lie || s.falling) this.tip(s.lie || s.falling, s.yaw);
+    this.gaze(s, dt); this.bowHead(s, dt);
     this.fk(acc.r, s); this.straight(); if (s.lie) { this.settle(s.lie); if (s.lie.tip < 0) this.part(); } else { if (this.lay) this.lay.on = false; this.brace(s, dt); this.plant(s, dt, lift); this.forward(); this.part(); } this.hinge();
     let still = 0; if (!s.act) { for (const k in this.stW) if (REST.has(k)) still += this.stW[k] / is; still *= 1 - this.wm; } else if (REST.has(s.act.name)) still = 1; // how much he just stands there, for the fingers of a hand with nothing to do
     // Close a fist on the way up, before the arm reaches the first beat.

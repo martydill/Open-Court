@@ -50,6 +50,8 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 
 **How a jump shot looks** depends on the moment, and the release is always the same. Shoot on the run and he sits back to stop himself and pulls up; shoot while moving across the floor and he drifts that way. Pull the stick away from the hoop for a fadeaway, or push it at a man in your way to lean into him. With a hand right in his face he takes the ball back over his head, and a man whose shot is one quick motion hardly leaves the floor when he catches the ball far out. Leaning in and fading are a little harder to make, but a defender bothers them less. Players also differ from each other: how high and how far back they take the ball, how far the body is turned, what the legs do in the air, and how the hands follow through.
 
+**From near half court or farther**, use the usual Shoot button and release meter. Most players need a heave from that far out. Run toward the basket for a better chance of a one-legged shot. From a standstill, expect a two-handed push or an overhand throw. The farther back you go, the more often you’ll see the overhand throw. A few great shooters can still take their usual jumper at half court. Even a perfect release is a long shot from there.
+
 **Off the dribble**, the Move button does what the moment allows. On its own it is a crossover. Pull the stick away from the hoop for a stepback, run straight at the hoop for a hesitation, and press twice for a spin. A player who handles the ball well has more. Standing still with a man on him, he puts it between his legs and goes the way you push by the time it is through. Pushing to the side the ball is already on, he fakes the crossover and keeps it (in and out), or at a walk crosses over and straight back. Sprinting to the other side, he goes behind his back, and the best, with a man on them, push the ball out ahead and snatch it across with the other hand. The double crossover and the push and pull fool a defender more often than a plain crossover but take twice as long; the ball is harder to steal between the legs or on an in and out. The computer picks from the same moves.
 
 In the front court your player takes the ball in the hand on the side he is going to by himself: go left and he dribbles with his left, even if he is right-handed. He doesn't change over while a defender is standing right there.
@@ -182,6 +184,12 @@ They work for the player you control too. **Leanings** are what a player likes t
 ## Editing teams and players
 
 Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
+
+Open **All players** to compare players across clubs, including free agents. Type part of a first or last name and choose a team or position to narrow the list. Enter a minimum or maximum age or overall rating, or both. Both limits count. The editor offers age filters once you set at least one player's age. Players with no age set drop out when you use an age limit. **Clear filters** restores the full list.
+
+Press any column heading to sort, then press it again to reverse the order. Scroll sideways for the individual ratings. Select a name to jump to that player on the roster.
+
+In **League** and **Career**, **All players** shows everyone in that save. Select a name to open the player's page. Draft prospects show a scouting estimate for their overall rating until they enter the league. Sorting and filtering use the top of that range.
 
 - **A team**: its city, nickname, short name, colors, logo, uniforms, court, arena, coach, crowd signs, and what it still owes players it has waived, for league mode. A logo can be your own picture, one of the emblems in the game, or the team's letters.
 - **The league**: its name, its conferences and divisions, and which teams play in them.

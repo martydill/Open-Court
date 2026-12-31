@@ -8,6 +8,7 @@ import { AGES, ARMS, BEEN, FACES, HAIR, LEGS, LONGEST, PAY, RANGE, SIZE, TALL, n
 import { TENDENCIES, leanings, percent } from '../game/traits.js';
 import { clubs as C } from '../game/clubs.js';
 import { btn, fill, full, h, logo, ovr, portrait, section, seg, select, tint } from '../office/parts.js';
+import { directory } from '../office/players.js';
 import { amount } from '../characters/tattoos.js';
 import { clamp } from '../math.js';
 import { ClubEditor } from './clubeditor.js';
@@ -26,7 +27,7 @@ export class Editor {
   constructor(app) { this.app = app; this.root = $('edit'); this.body = $('edB'); $('edX').onclick = () => this.leave(); this.t = 0; this.man = null; this.swap = false; this.back = null; this.shots = 0; this.club = new ClubEditor(this); this.files = new Transfer(this); }
   get dialogs() { return this.app.office; }
   // --------------------------------------------------------------- in and out
-  enter(t, man = null, back = null) { const { app } = this; app.office.hush(); Object.assign(this, { t, man, back, swap: false }); app.mode = 'office'; app.demo = true; app.match.show('edit'); app.markers.hide(); this.draw(); this.root.scrollTop = 0; if (man) this.edit(man); }
+  enter(t, man = null, back = null) { const { app } = this; app.office.hush(); Object.assign(this, { t, man, back, swap: false, search: {} }); app.mode = 'office'; app.demo = true; app.match.show('edit'); app.markers.hide(); this.draw(); this.root.scrollTop = 0; if (man) this.edit(man); }
   leave() { const { app, back } = this; this.dialogs.shut(); app.portraits.forget(); app.portraits.close(); this.body.replaceChildren(); document.querySelector('.note1')?.remove(); app.match.menu(); if (back) back(); }
   // --------------------------------------------------------------- changing things
   men(t = this.t) { return t === FREE ? R.free : this.app.match.menus.roster(TEAMS[t]); }
@@ -44,7 +45,14 @@ export class Editor {
     const { t, root } = this, club = TEAMS[t], men = this.men(), top = root.scrollTop; this.app.portraits.forget(); if (!men.includes(this.man)) { this.man = null; this.swap = false; }
     const cover = club ? h('div', { class: 'cover', ...tint(club) }, logo(club, 76), h('div', null, h('small', null, club.city), h('h2', null, club.nick), h('p', null, tr('{players}. A club has {least} to {most}.', { players: count(men.length), ...SIZE }))), h('div', { class: 'score1' }, h('small', null, tr('Overall')), h('b', { class: 'huge' }, String(club.ovr)))) : h('div', { class: 'cover', '--k': '#22363c', '--i': '#fff' }, h('div', null, h('h2', null, tr('Free agents')), h('p', null, men.length ? tr('{players} without a club.', { players: count(men.length) }) : tr('Nobody is without a club. Players you release come here.'))));
     const list = men.flatMap((p, i) => [club && i % 5 === 0 && i < 10 ? h('h3', null, i ? tr('Bench') : tr('Starters')) : null, this.row(p, { 'aria-pressed': String(p === this.man), onclick: () => this.tap(p) }), p === this.man ? this.choices(p) : null]);
-    fill(this.body, h('div', { class: 'row lgs' }, h('b', null, LEAGUE.name || tr('League')), btn(tr('Edit league'), () => this.club.league()), btn(tr('Import'), () => this.files.choose()), btn(tr('Export'), () => this.files.export())), this.clubs(t, v => { this.t = v; this.draw(); root.scrollTop = 0; }, tr('Club')), cover, h('div', { class: 'row' }, club ? btn(tr('Edit team'), () => this.club.edit(t), 'go') : null, btn(tr('Create a player'), () => this.create(), club ? '' : 'go'), club ? btn(tr('Add a player'), () => this.recruit()) : null), h('div', { class: 'lst' }, list), h('p', { class: 'note' }, tr('These teams and players are used in single games and practice, and by every league you start from now on. A league already under way shows the new names, colors and logos, but keeps its players. New divisions begin with its next season.')), R.changed || C.changed ? btn(tr('Reset'), () => this.reset(), 'quiet') : null); root.scrollTop = top;
+    fill(this.body, h('div', { class: 'row lgs' }, h('b', null, LEAGUE.name || tr('League')), btn(tr('All players'), () => this.players()), btn(tr('Edit league'), () => this.club.league()), btn(tr('Import'), () => this.files.choose()), btn(tr('Export'), () => this.files.export())), this.clubs(t, v => { this.t = v; this.draw(); root.scrollTop = 0; }, tr('Club')), cover, h('div', { class: 'row' }, club ? btn(tr('Edit team'), () => this.club.edit(t), 'go') : null, btn(tr('Create a player'), () => this.create(), club ? '' : 'go'), club ? btn(tr('Add a player'), () => this.recruit()) : null), h('div', { class: 'lst' }, list), h('p', { class: 'note' }, tr('These teams and players are used in single games and practice, and by every league you start from now on. A league already under way shows the new names, colors and logos, but keeps its players. New divisions begin with its next season.')), R.changed || C.changed ? btn(tr('Reset'), () => this.reset(), 'quiet') : null); root.scrollTop = top;
+  }
+  players() {
+    const men = [...TEAMS.flatMap(t => t.roster), ...R.free], pick = p => {
+      d.close(); this.t = R.club(p); this.man = p; this.swap = false; this.draw();
+      const chosen = this.body.querySelector('.ed[aria-pressed="true"]'); chosen.focus(); chosen.scrollIntoView({ block: 'center' });
+    };
+    const d = this.dialogs.dialog(tr('All players'), directory(men, p => R.club(p), pick, this.search)); d.classList.add('broad');
   }
   // back to the way the game came
   reset() {

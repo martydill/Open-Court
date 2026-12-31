@@ -14,6 +14,7 @@ Dunking ranges from 25 to 99. A 25 means the player cannot dunk. Older rosters a
 - `src/league/founders.js` levels the clubs' rosters for a new league so that each position has as many good men as the next, then puts the user's edits on top. Exhibition games use the rosters in `src/game/league.js` with those edits.
 - A league keeps its own list of who plays in which division in `L.s.map`, so use `L.clubs`, not `TEAMS`, for a club's `conf` and `div` in `src/league/` and `src/office/`.
 - `Office` in `src/office/office.js` draws the screens for a league and takes the user to the floor and back. `league/live.js` makes the two sides for a game and turns the result into a box score; `app/night.js` follows the game while it is played.
+- **All players** in `src/office/players.js` uses `L.people.all` for a league or career, and the current rosters and free agents for Edit. Draft prospects have only a scouting range. Sorting and filtering use the upper end of that range, as on the draft board. Individual ratings stay hidden so the order cannot give them away. `test/app/players.test.js` checks the list and its sorting.
 
 ## Editing clubs and rosters
 

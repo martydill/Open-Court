@@ -42,7 +42,12 @@ export class Defense {
   // seconds until a blocker can meet the ball
   left(a) { if (!a.dunk) return (a.rel - a.t) / a.rate; const o = clamp(a.off0, a.t, a.rel); return (o - a.t) / a.rate + (a.rel - o) / a.air - EARLY; } // a dunk goes at another pace once he is off the floor
   // where the ball will be then, T seconds from now
-  due(p, a, T) { if (a.dunk) { const o = Math.max(0, a.off0 - a.t) / a.rate; return this.G.dunks.ahead(p, a, Math.min(a.rel, a.t + Math.min(T, o) * a.rate + Math.max(0, T - o) * a.air)); } const b = this.G.ball, K = DUE[a.kind] || DUE[a.name], [l, u, w] = !K ? [0, 0, 0] : [1, 2, 3].map(i => curve(K, T, i) * p.s), g = p.pl.left ? -l : l, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [b.x + p.vx * T + c * g + s * w, b.y + u, b.z + p.vz * T - s * g + c * w]; }
+  due(p, a, T) {
+    if (a.heave) {
+      const [x, y, z] = this.G.shooting.heave(p, a, a.rel).ball;
+      return [x + p.vx * T, y, z + p.vz * T];
+    }
+    if (a.dunk) { const o = Math.max(0, a.off0 - a.t) / a.rate; return this.G.dunks.ahead(p, a, Math.min(a.rel, a.t + Math.min(T, o) * a.rate + Math.max(0, T - o) * a.air)); } const b = this.G.ball, K = DUE[a.kind] || DUE[a.name], [l, u, w] = !K ? [0, 0, 0] : [1, 2, 3].map(i => curve(K, T, i) * p.s), g = p.pl.left ? -l : l, c = Math.cos(p.yaw), s = Math.sin(p.yaw); return [b.x + p.vx * T + c * g + s * w, b.y + u, b.z + p.vz * T - s * g + c * w]; }
   // which way he sends it: on past the shooter, and rather toward the middle of the floor than over a line
   away(e, x, y, z) { const out = Math.atan2(x - e.x, z - e.z) + this.G.gs() * .4; return out + clamp(wrap(Math.atan2(-x, -z) - out), -KEEP, KEEP); }
   // who in the air gets a hand on this shot, if anybody does, T seconds from now

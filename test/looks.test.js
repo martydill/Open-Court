@@ -176,7 +176,10 @@ describe('dunk transitions at 60 fps', () => {
       (p, q) => relative(rotation(p, q + ' Forearm'), rotation(p, q + ' Hand')), 26, turn);
   });
   test('the elbows fold gradually on the way down from a hang', () => {
-    for (const item of LIST) if (item.group === 'Dunks' && !item.id.startsWith('dunk-')) changes(item.id, a => a.dropped, elbow, 32);
+    for (const item of LIST) if (item.group === 'Dunks' && /^(hang|rim)-/.test(item.id)) changes(item.id, a => a.dropped, elbow, 32);
+  });
+  test('the elbows fold gradually as the ball kicks back on a miss', () => {
+    for (const item of LIST) if (item.group === 'Dunks' && item.id.startsWith('miss-')) changes(item.id, a => a.miss && a.done, elbow, 32);
   });
 });
 

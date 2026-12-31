@@ -121,17 +121,21 @@ export class Movement {
       // Keep the approach and rim catch on their original clock. Once clear
       // of the rim, run through the drop faster, easing out at the plant.
       if (a.dunk && a.t > a.off0) {
-        const free = a.done && !a.hg && !(a.hang > 0 || a.user && G.controls.held);
+        const free = a.done && !a.hg && (a.miss || !(a.hang > 0 || a.user && G.controls.held));
         const fall = free ? sm(a.rel, a.rel + .09, a.t) * (1 - sm(a.land - .06, a.land + .03, a.t)) : 0;
         a.advance = dt * mix(a.air, clamp((a.land - a.rel) / .33, a.air, 1.22), fall);
         a.t += a.advance;
       } else a.t += dt * a.rate;
     }
+    if (a.down?.entry) {
+      // Turn while airborne so the slide continues along the same line.
+      a.yaw = G.dunks.facing(a, a.t) + a.down.turn * sm(a.rel, a.land, a.t);
+    }
     if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return; if (own && !a.done && !a.ft && (a.name === 'shot' || a.name === 'layup')) G.defense.watch(p, a);
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * BLOCK_DRAG); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
-    if (G.o.solo) this.within(p, x, z, ...GYM); else if (a.name !== 'layup') this.within(p, x, z, .3, 0); if (a.land && !a.ft && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
+    if (G.o.solo) this.within(p, x, z, ...GYM); else if (a.name !== 'layup') this.within(p, x, z, .3, 0); if (a.land && !a.ft && !a.down?.entry && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {
@@ -148,13 +152,20 @@ export class Movement {
       const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);
       p.x += a.ux * travel; p.z += a.uz * travel;
     } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
-    p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && !a.missed && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
+    p.z = clamp(p.z, -14.6, 14.6);
+    const carry = a.down?.entry ? 1 : .5;
+    p.vx = (p.x - px) / dt * carry; p.vz = (p.z - pz) / dt * carry;
+    if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
   }
   // Continue the approach along its original line, even on a reverse. The slope of
   // along at release is .88. Limit the run-out under the glass and brake as the feet plant.
   dunkTravel(a, prev, dt) {
     if (!a.advance) return 0;
     const speed = .88 * ((a.ex - a.x) * a.ux + (a.ez - a.z) * a.uz) / (a.rel - a.t0);
+    // A missed dunk tips the shoulders back while the hips keep moving
+    // along the approach. Limit the speed into the slide to 3.2 m/s so
+    // even a long takeoff leaves room to stop before the basket support.
+    if (a.down?.entry) return clamp(speed * a.air, 0, 3.2) * dt * (a.t - prev) / a.advance;
     // Keep horizontal speed in real seconds even as the descent speeds up.
     // Integrate the brake across the step, including a partial release frame.
     const brake = .16, coast = t => {

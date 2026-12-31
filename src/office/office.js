@@ -13,6 +13,7 @@ import { saves } from '../app/saves.js';
 import { h, btn, tint, logo, full, portrait } from './parts.js';
 import { home } from './home.js';
 import { roster, rotation } from './squad.js';
+import { players } from './players.js';
 import { sheet } from './player.js';
 import { schedule, standings, boxScore } from './season.js';
 import { sheetOf } from '../app/logview.js';
@@ -25,8 +26,8 @@ import { finance, settings } from './finance.js';
 import { contract, create, progress, quit, report, self, squad, start } from './career.js';
 import { nth } from '../game/log.js';
 import { english, language, phrase, small, told, tr } from '../i18n.js';
-const PAGES = [['home', english('Home##page'), home], ['roster', english('Roster'), roster], ['rotation', english('Rotation'), rotation], ['staff', english('Staff'), staff], ['schedule', english('Schedule'), schedule], ['standings', english('Standings'), standings], ['trade', english('Trades'), trade], ['market', english('Free agents'), market], ['draft', english('Draft'), draft], ['world', english('League'), world], ['finance', english('Finances'), finance], ['settings', english('Settings'), settings]];
-const CAREER = [['home', english('Home##page'), start], ['me', english('My player'), self], ['contract', english('Contract'), contract], ['roster', english('Team'), squad], ['schedule', english('Schedule'), schedule], ['standings', english('Standings'), standings], ['world', english('League'), world], ['settings', english('Settings'), settings]]; // for one of the players, see career.js
+const PAGES = [['home', english('Home##page'), home], ['roster', english('Roster'), roster], ['rotation', english('Rotation'), rotation], ['staff', english('Staff'), staff], ['players', english('All players'), players], ['schedule', english('Schedule'), schedule], ['standings', english('Standings'), standings], ['trade', english('Trades'), trade], ['market', english('Free agents'), market], ['draft', english('Draft'), draft], ['world', english('League'), world], ['finance', english('Finances'), finance], ['settings', english('Settings'), settings]];
+const CAREER = [['home', english('Home##page'), start], ['me', english('My player'), self], ['contract', english('Contract'), contract], ['roster', english('Team'), squad], ['players', english('All players'), players], ['schedule', english('Schedule'), schedule], ['standings', english('Standings'), standings], ['world', english('League'), world], ['settings', english('Settings'), settings]]; // for one of the players, see career.js
 const STAGE = { pre: english('Training camp'), reg: english('Regular season'), post: english('Playoffs'), end: english('Season review'), draft: english('Draft'), opts: english('Contract options'), fa: english('Free agency') };
 const LOOK_FOR = { injury: 'stopInjury', offer: 'stopOffer', cup: 'stopEvent', stars: 'stopEvent' }; // what the user may choose not to be stopped for
 // what is said of a club before the user takes it over, one for each of the owner's goals, best first
