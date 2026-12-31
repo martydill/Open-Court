@@ -49,3 +49,58 @@ test('the hanging scoreboard stays visible as the opening camera descends', () =
   stage.place = {};
   assert.equal(visible(3.6, true), false);
 });
+
+const { Lights } = await import('../../src/render/lights.js');
+const { placeOf } = await import('../../src/venue/practice/places.js');
+
+// The Node stand-in has vectors but no WebGL light or shadow camera.
+function rig() {
+  const make = () => ({
+    color: { set(hex) { this.hex = hex; } },
+    userData: { o: { set(...v) { this.xyz = v; } } },
+    shadow: { camera: { near: 1, far: 34, updateProjectionMatrix() {} } }
+  });
+  return Object.assign(Object.create(Lights.prototype), {
+    key: make(), back: make(), fill: make(), fine: false, colour() {}
+  });
+}
+
+test('the shadow spread in metres survives a zoom, a gym visit and a return to the arena', () => {
+  const lights = rig(), shadow = lights.key.shadow;
+  const spread = () => shadow.radius * (shadow.camera.right - shadow.camera.left) / 33;
+  lights.setUp(null);
+  const wide = spread(), full = lights.fill.intensity;
+  const sideline = lights.fill.userData.o.xyz;
+  assert.ok(shadow.intensity < 1 && shadow.intensity > lights.back.shadow.intensity);
+  lights.focus(1);
+  assert.ok(Math.abs(spread() - wide) < 1e-8);
+  lights.setUp(placeOf('gym'));
+  assert.ok(spread() < wide);
+  assert.equal(shadow.intensity, 1);
+  assert.deepEqual(lights.fill.userData.o.xyz, [-5, 9, -10]);
+  lights.setUp(null);
+  lights.focus(6);
+  assert.equal(spread(), wide);
+  assert.deepEqual(lights.fill.userData.o.xyz, sideline);
+  assert.equal(lights.fill.intensity, full);
+});
+
+test('after the introduction the house lights return to match levels', () => {
+  const lights = rig();
+  lights.setUp(null);
+  lights.rim = () => [1, 1, 1];
+  const stage = makeStage();
+  stage.lights = lights;
+  stage.scene = {};
+  stage.skin.uRim = { value: { set() {} } };
+  stage.arena.crowdU = { uDim: {} };
+  const fill = lights.fill.intensity;
+  stage.house(0);
+  const crowd = stage.arena.crowdU.uDim.value;
+  assert.ok(crowd > 0 && crowd < 1);
+  stage.house(1);
+  assert.ok(lights.fill.intensity < fill && stage.arena.crowdU.uDim.value < crowd);
+  stage.house(0);
+  assert.equal(lights.fill.intensity, fill);
+  assert.equal(stage.arena.crowdU.uDim.value, crowd);
+});

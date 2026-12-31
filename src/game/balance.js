@@ -99,6 +99,17 @@ export function balance(f, pose) {
     pose.seat += f.screen ? .045 : .035 * pressure;
     pose.sink += f.screen ? .03 : .02 * pressure;
     pose.shift += .12 * (f.work?.bend || 0);
+    // When a cutter and defender meet, give at the hip on contact,
+    // then move the weight to the other leg to hold position.
+    const q = f.hold?.q;
+    if (q?.kind === 'feel' || q?.kind === 'fend') {
+      const load = q.k * sm(0, .10, q.t) * (1 - sm(.13, .38, q.t));
+      const brace = q.k * sm(.08, .34, q.t);
+      pose.sink += .047 * load + .024 * brace;
+      pose.seat += .042 * load;
+      pose.shift += q.side * (.033 * brace - .046 * load);
+      pose.twist -= q.side * .12 * load;
+    }
     return;
   }
   if (!f.work && !f.ag) plant(f, pose);
@@ -268,7 +279,7 @@ function respond({ ag, sp }, pose) {
 
 // Over the outside shoe on the way into the turn, then past it. Use the
 // direction of the impulse in the player's frame, including a reversal.
-function plant({ p, c, s, way, stop, push, own }, pose) {
+function plant({ p, c, s, way, stop, push, own, sp }, pose) {
   if (stop) {
     const h = p.hl, load = stop * (1 - sm(.25, .53, h.t));
     const side = c * h.dx - s * h.dz;
@@ -276,9 +287,23 @@ function plant({ p, c, s, way, stop, push, own }, pose) {
     pose.shift -= .092 * load * side;
     pose.sink += .052 * load;
     pose.bow += .13 * load;
+    // The rib cage keeps travelling over the braking leg for a beat
+    // after the hips sit back. Ease the shoulders back on the recovery.
+    const carry = load * sm(0, .17, h.t);
+    pose.twist += .18 * side * carry;
+    pose.round += .22 * h.ahead * carry;
     return;
   }
-  if (!push) return;
+  if (!push) {
+    // Smaller changes of pace don't trigger a planted cut. Follow the
+    // requested change of speed without affecting the shot lean.
+    if (own || p.tox == null || p.toz == null) return;
+    const start = clamp((p.tox - p.vx) * s + (p.toz - p.vz) * c, -3, 3) / 3;
+    const k = sm(.4, 2.4, sp);
+    pose.bow += .105 * k * Math.max(0, start);
+    pose.seat += .053 * k * Math.max(0, -start);
+    return;
+  }
   const side = c * way.ax - s * way.az, forward = s * way.ax + c * way.az;
   const leave = way.stay ? sm(0, .14, way.t) : sm(way.on - .035, way.off, way.t);
   const load = push * (1 - leave) * way.room, drive = push * leave * way.room;

@@ -4,6 +4,8 @@ Notes for changes to `src/game/`. How clubs and league files are kept is in [lea
 
 ## Movement
 
+For a small change of speed, `plant` in `balance.js` compares the requested and actual velocities along the player's facing. On a hard stop the rib cage follows the hips a little later. During a `feel` or `fend` hold, the hips absorb the initial contact before the weight moves across. These offsets go through the pose after movement and contact have been decided. Run the motion and replay tests when adjusting them.
+
 `Footwork.plan` uses the speed across the planted foot to limit sideways hip travel on a reversal. `balance.js` and `hands.js` use the same plant and stop clocks for the torso and arms. `Footwork.exit` tracks the last 120 ms of a dribble move and fades its effect over the next 300 ms. This lets the first stride or shot gather inherit the bend in the knees. Losing possession clears the pose. The move and shot clocks still determine when the player can act.
 
 Keep visual weight shifts in `Posing.step` after the game has chosen the move. Use the existing dribble phase, post shove, pass release and catch clocks. `Posing.runLean` feeds `Rig.free`, which sets part of the ball's position in `Shooting.motion`. Changing that lean can change a shot and the rest of a seeded game. On a moving pull-up, `gatherLean` carries the forward lean from the last bounce into the visible pose. Keep this extra lean out of `Rig.free` so it cannot move the shot release. Check the replay and overtime tests after changes to the approach.
