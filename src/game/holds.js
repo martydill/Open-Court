@@ -65,6 +65,9 @@ export class Holds {
     const { p } = f; if (p.reel && (p.reel.t += dt) > REEL.end) p.reel = null; if (p.reel && !f.a && !f.work && !p.hd && !f.own) return this.reeling(f, p.reel); const was = p.hd, now = this.find(f), stays = was && now && now.of === was.of && now.kind === was.kind && (now.side === was.side || !f.own && Math.abs(now.l) < .22); if (!was && !now) return null;
     const q = p.hd = was || { ...now, k: 0, t: 0 }, D = HOLDS[q.kind], to = stays || !was ? this.near(p, q.of) : 0, tau = to > q.k ? this.pairs.has(p) ? .052 : D.in : D.out; q.t += dt; q.k += (to - q.k) * (1 - Math.exp(-dt / tau)); if (!to && q.k < .04 || f.work && !f.arm) { p.hd = null; return null; } if (f.work) return null; // something else has his arms
     const { x, z } = q.of, [l, w] = this.from(f, x, z), n = hyp(l, w) || 1, k = q.k; const face = Math.max(0, w / n), A = D.lean * (1 - .25 * face); // face to face, each keeps his head on his own left of the other's
+    // When a cutter and his defender meet face to face, both already lean into
+    // the run. Let their forearms take the pressure as the gap closes.
+    const brace = q.kind === 'feel' || q.kind === 'fend' ? face * face * (1 - sm(TOUCHING, APART, n)) : 0;
     const pair = this.pairs.get(p);
     if (pair?.p === q.of && q.kind === 'over') {
       // Turn the near shoulder through first, then bring the hips around.
@@ -82,7 +85,7 @@ export class Holds {
         seat: .06 * pair.hit + .11 * drive,
         sink: .09 * drive + .04 * pair.hit, bow: .08 * drive + .08 * pair.hit, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
     }
-    return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, lean: A * w / n * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
+    return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, seat: .09 * brace * k, lean: (A * w / n - .14 * brace) * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
   }
   reeling({ p }, { t, k }) { const w = sm(0, .10, t) * (1 - sm(.32, REEL.end, t)) * k; return { reel: w, body: { twist: 0, lean: REEL.lean * w, bend: 0, sink: REEL.sink * w, bow: 0, shrug: .2 * w, feet: { wide: REEL.feet[0], stag: REEL.feet[1] * (p.pl.left ? 1 : -1) } } }; }
   // how much of it he does at this distance

@@ -16,6 +16,19 @@ describe('the table', () => {
 });
 
 describe('who holds whom', () => {
+  test('off the ball he braces when face to face and eases forward with room', () => {
+    for (const kind of ['feel', 'fend']) {
+      const { G, p, e, f } = stand(kind);
+      const lean = distance => {
+        put(e, p.x, p.z + distance);
+        let pose;
+        for (let i = 0; i < 60; i++) pose = G.holds.on(f, DT);
+        return pose.body.lean;
+      };
+      assert.ok(lean(.64) < 0, kind);
+      assert.ok(lean(.88) > 0, kind);
+    }
+  });
   test('a man lets go of somebody who has gone', () => { const { G, p, e, f } = stand('feel'); for (let i = 0; i < 60; i++) G.holds.on(f, DT); assert.equal(p.hd.kind, 'feel'); assert.ok(p.hd.k > .9); e.z += 2; let was = p.hd.k; for (let i = 0; i < 90 && p.hd; i++) { G.holds.on(f, DT); if (p.hd) { assert.ok(p.hd.k < was, 'bit by bit'); was = p.hd.k; } } assert.equal(p.hd, null); });
   test('nobody holds a team-mate, or a man who is far away', () => { const { G, p, e, f } = stand('feel', 1); G.holds.on(f, DT); assert.equal(p.hd ?? null, null); put(e, 9, -9); put(G.p[8], .3, 4.5); G.holds.on(f, DT); assert.equal(p.hd ?? null, null); });
   test('nor while he has something else to do', () => { for (const busy of [{ stun: .5 }, { rq: { t: 0 } }, { got: { t: .1 } }, { act: { name: 'block', t: 0 } }]) { const { G, p, f } = stand('feel'); Object.assign(p, busy); f.a = p.act; G.holds.on(f, DT); assert.equal(p.hd ?? null, null, Object.keys(busy)[0]); } });
