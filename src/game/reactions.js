@@ -19,6 +19,16 @@ export function react(G, f, pose) {
   }
   if (f.screen || p.post || p.sp || p.hs || p.bk || p.cr || f.ag && f.ag.n !== 'call') return;
   const h = ball.own;
+  if (!own && !take && !f.ag && !f.work && !f.recoil && !G.o.solo) {
+    if (ball.st === 'pass') {
+      // The head takes time to turn. Look a little ahead of a fast pass.
+      const lead = clamp(ball.pass.T - ball.pass.t, 0, .065);
+      pose.look = [ball.x + ball.vx * lead, ball.y, ball.z + ball.vz * lead];
+    }
+    if (ball.st === 'drib' || ball.st === 'hold' || ball.st === 'pass') {
+      offBall(G, f, pose);
+    }
+  }
   if (h && f.def && !take && !f.work && !f.recoil && h.team !== p.team) {
     if (h.act?.fake) return stay(f, pose, h);
     if (ball.st === 'drib') recover(f, pose, h);
@@ -38,6 +48,62 @@ export function react(G, f, pose) {
     pose.seat -= .067 * k;
     pose.twist += .16 * stride * k;
     pose.nod = [-.13 * k, .04 * stride * k, 0];
+  }
+}
+
+// Keep a passing lane open on offense. On help defense, keep both the
+// ball and the assignment in view, even two passes away from the play.
+function offBall(G, f, pose) {
+  const { p, s, c, ball, def, sp, near, stop, push, H } = f;
+  const { ctx, seed } = p.A;
+  if (def ? ctx !== 'help' && ctx !== 'deny' : ctx !== 'offReady' && ctx !== 'offIdle') return;
+  const ready = (1 - sm(1.2, 3.4, sp)) * (1 - Math.max(stop, push));
+  const mark = def ? G.man(p) : p.A.who;
+  const side = mark ? clamp((c * (mark.x - p.x) - s * (mark.z - p.z)) / 1.4, -1, 1) : 0;
+  const toward = (c * (ball.x - p.x) - s * (ball.z - p.z)) / Math.max(.3, near);
+  const time = G.t * (1.85 + seed * .7) + TAU * seed;
+  const breath = Math.sin(time), sway = Math.sin(time * .63 + p.id);
+  const alert = def ? .80 + .20 * (1 - sm(3, 8, near)) : .48 + .52 * (1 - sm(5, 12, near));
+
+  if (def && mark && ball.st !== 'pass') {
+    // Glance across to the cutter without looking down on every bounce.
+    // Blend directions so a distant ball doesn't swamp a nearby opponent.
+    const dx = mark.x - p.x, dz = mark.z - p.z, d = Math.max(.4, hyp(dx, dz));
+    const glance = (.14 + .52 * sm(.36, .92, sway)) * (1 - sm(4, 6, sp));
+    const k = (1 - glance) / Math.max(.4, near);
+    pose.look = [p.x + 4 * (k * (ball.x - p.x) + glance * dx / d), 1.43 * p.s,
+      p.z + 4 * (k * (ball.z - p.z) + glance * dz / d)];
+  }
+  if (!ready) return;
+  const load = ready * alert;
+  // Hips stay between the shoes. Let the rig release the stagger into
+  // its walking blend and leave the push-off and stopping steps alone.
+  if (!pose.base && !f.cut && !f.halt) {
+    pose.base = { wide: (def ? .63 : .50) + .05 * seed, stag: .10 * (def ? side : toward), out: .14 };
+  }
+  pose.seat += (def ? .082 : .052) * load;
+  pose.sink += ((def ? .097 : .065) + .012 * breath) * load;
+  pose.bow += ((def ? .21 : .14) - .018 * breath) * load;
+  pose.shift += (.047 * sway + .04 * (def ? side : toward)) * load;
+  pose.twist += (def ? .22 * side : .18 * toward) * load;
+  pose.shrug += .075 * (1 + breath) * load;
+
+  // One hand in the passing lane, the other feeling for the cutter.
+  // A waiting receiver shows the hand furthest from the defender.
+  // The arm solver measures reach from the last shoulder position. Wait
+  // one frame for it to be valid after a player is placed on the floor.
+  if (f.offer || p.rig.sx == null || hyp(p.x - p.rig.sx, p.z - p.rig.sz) > .6) return;
+  const room = sm(.80, 1.45, p.A.nd);
+  for (let i = 0; i < 2; i++) {
+    if (H[i]) continue;
+    const sign = i ? -1 : 1;
+    const high = .5 + .5 * sign * (def ? -side : clamp(toward - side, -1, 1));
+    const lift = high * (.82 + .18 * breath);
+    const wrist = def ? [.43 + .20 * room, -.42 + .40 * lift, .13 + .22 * lift]
+      : [.28 + .09 * high, -.43 + .30 * lift, .17 + .23 * lift];
+    G.arms.arm(f, i, wrist, [.62, -.66, -.37], load * (.50 + .39 * room), 9, [-.31, -.26, .88]);
+    H[i].calm = true;
+    pose.grip[i] = 0;
   }
 }
 

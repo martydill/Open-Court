@@ -40,6 +40,10 @@ Use Mirror on all three. `test/looks.test.js` checks the timing on the finished 
 
 ### Reading the other player
 
+In live play, `offBall` in `src/game/reactions.js` sets the stance after the existing cut, catch and contact poses. A help defender glances between the ball and the opponent. An open teammate raises the hand away from pressure. The same phase drives breathing and weight transfer at different rates. The foot plant keeps the shoes down while the hips move. `test/game/offball.test.js` measures both sides, pass tracking and the first contact with a cutter.
+
+Compare the [original](screenshots/arena-courtside-before.jpg) and [updated](screenshots/arena-courtside-after.jpg) courtside views of the same play. Watch how defenders 5 and 31 widen their stance and reach into the passing lane while Brooklyn's number 7 shows a hand for the pass.
+
 In the viewer use Mirror to check each of these on both sides. The two players run on the same clock.
 
 - Under **Defense and rebounds**, compare **Stay down on a pump fake** with **Bite on a pump fake and recover**. The near hand follows the ball while the defender stays grounded. When he jumps, watch the free arm open and the legs split before landing.

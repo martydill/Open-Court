@@ -29,6 +29,11 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 
 ## The arena
 
+- `Stage.arenaLight` sets the home tint, house lights and court before taking the environment picture. `Lights.updateShadows` converts the spread of each bank of fixtures from metres to shadow coordinates. Recalculate it after changing venues as well as when switching to close shots. The arena keeps the short contact shadows under the soles even when the longer shadows soften. Check a match, a visit to the gym and a return to play with `test/render/lighting.test.js`.
+- `uArena` controls the falloff across the apron and the broadcast grade in `FINAL_FRAG`. Live play gets the least sharpening, grain, vignette and bloom. The shallow-focus cameras keep some of the stronger treatment. Practice uses the original grade. Compare at a fixed quality level with the same side view, then look at the white lines against the apron and at the shadows on dark jerseys.
+
+The [original](screenshots/arena-broadcast-before.jpg) and [updated](screenshots/arena-broadcast-after.jpg) broadcast views show the same possession at 1440 × 810 on High. Compare the shadows under the ball handler and the brightness of the stands along the far sideline. Both captures use seed 1234 at step 340, with the HUD hidden.
+
 - The opening camera descends from 8.4 to 3.6 metres. Keep the hanging scoreboard visible throughout the introduction, or it appears mid-shot when the camera crosses the 7.6-metre cutoff used during play.
 
 - `Stage.capture` looks six ways from one point to collect the light in the building. Nothing moves between views, so the first view updates the shadows when needed and the next five reuse them. Restore the renderer's update flags afterwards so play and practice keep their usual shadow schedule.
