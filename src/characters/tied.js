@@ -1,50 +1,103 @@
 // Long hair, attached to the same head transform as the scalp. Each lock
 // follows its own centre line but the whole bundle costs one draw.
 import * as THREE from 'three';
-import { clamp } from '../math.js';
+import { clamp, dice as seeded, sm, TAU } from '../math.js';
 import { dice } from './complexion.js';
 import { kind } from '../render/order.js';
 
-const TAU = 2 * Math.PI;
+// The same strip wraps around each lock at a different offset. Mipmaps
+// average the fine strands back into the hair colour at game distance.
+let grain;
+function fibres() {
+  if (grain) return grain;
+  const w = 128, h = 32, data = new Uint8Array(w * h * 4), rand = seeded(71421);
+  for (let x = 0; x < w; x++) {
+    // A broader streak survives when several fibres share a pixel.
+    const a = TAU * x / w, streak = 26 * Math.sin(7 * a + Math.sin(3 * a)) + 19 * Math.sin(11 * a);
+    const base = 117 + 88 * rand() + streak, phase = TAU * rand();
+    for (let y = 0; y < h; y++) {
+      const l = Math.min(255, base + 27 * Math.sin(phase + TAU * y / h) + 12 * rand());
+      data.set([l, l, l, 255], 4 * (y * w + x));
+    }
+  }
+  grain = new THREE.DataTexture(data, w, h);
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+  grain.magFilter = THREE.LinearFilter;
+  grain.minFilter = THREE.LinearMipmapLinearFilter;
+  grain.generateMipmaps = true; grain.needsUpdate = true;
+  return grain;
+}
+
 function bundle(r, braid, bun, small) {
-  const pos = [], nor = [], colors = [], index = [];
-  const length = .215 + .115 * r(), count = bun ? 12 : braid ? 8 : 18;
-  const steps = small ? 12 : braid ? 38 : 24, sides = small ? 5 : 8;
-  for (let j = 0; j < count; j++) {
+  const pos = [], nor = [], colors = [], index = [], uv = [], across = [], back = [];
+  const length = .25 + .105 * r(), count = bun ? 12 : braid ? 10 : 26;
+  const sweep = (r() - .5) * .105, waveSize = .008 + .018 * r();
+  const steps = small ? 12 : braid && !bun ? 38 : 22, sides = small ? 5 : 7, ring = sides + 1;
+  // On larger screens, break up the outline with fine strands. Keep
+  // the same main locks and random sequence at both levels of detail.
+  const loose = small || braid || bun ? 0 : 10;
+  for (let j = 0; j < count + loose; j++) {
     const phase = j * 2.4, spread = Math.sqrt(j / count), wave = TAU * r();
-    const size = .8 + .2 * r(), shade = .52 + .75 * r(), path = [];
+    const size = .76 + .24 * r(), shade = .68 + .92 * r(), path = [];
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, a = phase + t * (braid ? 2.1 : .8), curl = Math.sin(wave + 9 * t);
       if (bun) {
-        const b = TAU * t + phase, rad = .012 + .029 * spread + .005 * Math.cos(phase * 3 + t * TAU);
-        path.push(new THREE.Vector3(rad * Math.cos(b), rad * Math.sin(b) + .038, -.025 + .024 * Math.sin(phase * 3 + t * TAU)));
+        // Wind each lock through the centre and back over the outside.
+        // Tilt the roll towards the crown so its base meets the scalp.
+        const b = TAU * t, turn = 2 * b + phase, rad = .027 + .018 * spread * Math.cos(turn);
+        const up = rad * Math.sin(b), depth = .023 * spread * Math.sin(turn);
+        path.push(new THREE.Vector3(rad * Math.cos(b), .026 + .8 * up + .6 * depth, -.031 + .6 * up - .8 * depth));
       } else {
-        const w = spread * (.018 + .016 * Math.sin(Math.PI * t) + .013 * t);
-        const plait = braid ? .0028 * Math.sin(13 * TAU * t + phase) : .009 * curl * t;
-        path.push(new THREE.Vector3(w * Math.cos(a) + plait, .046 * Math.sin(t * Math.PI * 1.45) - length * size * t ** 1.45,
-          -.018 - .112 * (1 - Math.exp(-5 * t)) + .034 * t + w * Math.sin(a) + .007 * t * curl));
+        // One narrow tie, then a fan of locks falling in a common arc.
+        // Outer locks separate at the tips. Braids interleave more tightly.
+        const w = spread * (.013 + .027 * Math.sin(Math.PI * t) + .016 * t);
+        const plait = braid ? .0034 * Math.sin((small ? 4 : 12) * TAU * t + phase) : .012 * curl * t;
+        const drift = sweep * t + waveSize * Math.sin(7 * t) * t;
+        const fall = length * size * t ** 1.55;
+        path.push(new THREE.Vector3(drift + w * Math.cos(a) + plait,
+          .070 * Math.sin(Math.PI * t) * Math.exp(-2 * t) - fall + w * Math.sin(a) * (1 - t),
+          -.005 - .135 * (1 - Math.exp(-6 * t)) + .032 * t + w * Math.sin(a) * t + .014 * t * curl
+          + waveSize * Math.sin(fall * 40) * t));
       }
     }
     const base = pos.length / 3;
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps, p = path[i], dir = new THREE.Vector3().subVectors(path[Math.min(steps, i + 1)], path[Math.max(0, i - 1)]).normalize();
+      const t = i / steps, p = path[i];
+      const prev = i ? i - 1 : bun ? steps - 1 : 0, next = i < steps ? i + 1 : bun ? 1 : steps;
+      const dir = new THREE.Vector3().subVectors(path[next], path[prev]).normalize();
       const u = new THREE.Vector3().crossVectors(dir, bun ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0)).normalize();
       const v = new THREE.Vector3().crossVectors(dir, u);
-      const radius = bun ? .016 : (braid ? .010 : .012) * (1 - .4 * t) * Math.min(1, (1 - t) * (braid ? 30 : 8));
-      for (let k = 0; k < sides; k++) {
-        const a = TAU * k / sides + (braid ? i * .6 : 0);
+      const radius = bun ? .014 : braid ? .010 * (1 - .35 * t) * Math.min(1, (1 - t) * 30)
+        : (.015 - .005 * spread) * (1 - t ** 2) * (.64 + .36 * Math.sin(Math.PI * t));
+      // A second vertex at the seam keeps the texture running along
+      // the lock. The outer hairs come loose sooner than the centre.
+      const width = j >= count ? radius * .12 : bun || braid ? radius : radius * (1 - .65 * sm(.68, 1, spread) * sm(.1, .85, t));
+      for (let k = 0; k <= sides; k++) {
+        const a = TAU * (k % sides) / sides + (braid && !bun ? t * 19 : 0);
         const n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
-        const tone = shade * (k % 2 ? 1.12 : .8);
-        pos.push(p.x + n.x * radius, p.y + n.y * radius, p.z + n.z * radius);
+        const tone = shade * (1.40 + .22 * Math.cos(3 * a + phase)) * (.70 + .44 * spread);
+        pos.push(p.x + n.x * width, p.y + n.y * width, p.z + n.z * width);
+        uv.push(k / sides + .013 * Math.sin(TAU * t + wave) + spread, t);
         nor.push(n.x, n.y, n.z); colors.push(tone, tone, tone);
-        if (!i) continue;
-        const a0 = base + (i - 1) * sides, l = a0 + k, h = a0 + (k + 1) % sides;
-        index.push(l, h, l + sides, h, h + sides, l + sides);
+        if (!bun) {
+          // A small second bend towards the ends. Leave the tie fixed.
+          const flex = .28 * length * size * t * t;
+          across.push(flex, 0, 0);
+          back.push(0, 0, -flex);
+        }
+        if (!i || k === sides) continue;
+        const l = base + (i - 1) * ring + k;
+        index.push(l, l + 1, l + ring, l + 1, l + 1 + ring, l + ring);
       }
     }
   }
   const g = new THREE.BufferGeometry();
   for (const [key, values] of [['position', pos], ['normal', nor], ['color', colors]]) g.setAttribute(key, new THREE.Float32BufferAttribute(values, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (!bun) {
+    g.morphTargetsRelative = true;
+    g.morphAttributes.position = [across, back].map(a => new THREE.Float32BufferAttribute(a, 3));
+  }
   g.setIndex(index); g.computeBoundingSphere();
   return g;
 }
@@ -55,14 +108,15 @@ export function tied(p, scalp, bend, small) {
   const [style, , color] = p.look.hair || [];
   if (!['braids', 'swept', 'twist'].includes(style)) return null;
   const r = dice(p, 313), bun = style === 'twist' || Math.abs(r() - .5) < .13;
-  const root = new THREE.Vector3(...bend(bun ? [0, 1.973, -.039] : [0, 1.939, -.064]));
-  const material = kind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .74, color: new THREE.Color(...color) }), 'hair');
+  const root = new THREE.Vector3(...bend(bun ? [0, 1.974, -.040] : [0, 1.963, -.055]));
+  const material = kind(new THREE.MeshStandardMaterial({ map: fibres(), vertexColors: true, roughness: .72, color: new THREE.Color(...color) }), 'hair');
   const mesh = new THREE.Mesh(bundle(r, style === 'braids', bun, small), material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
   scalp.add(mesh);
   const last = new THREE.Vector3(), point = last.clone(), velocity = last.clone(), delta = last.clone(), force = last.clone();
   const inverse = new THREE.Matrix3(), angle = new THREE.Euler(), speed = new THREE.Vector2();
+  const tips = new THREE.Vector2();
   let ready = false;
   return {
     mesh,
@@ -71,7 +125,7 @@ export function tied(p, scalp, bend, small) {
       const head = scalp.matrixWorld;
       point.copy(root).applyMatrix4(head);
       if (!ready || point.distanceToSquared(last) > .36 || dt > .1) {
-        angle.set(0, 0, 0); speed.set(0, 0); velocity.set(0, 0, 0); ready = true;
+        angle.set(0, 0, 0); speed.set(0, 0); tips.set(0, 0); velocity.set(0, 0, 0); ready = true;
       } else if (dt > 0) {
         delta.subVectors(point, last).divideScalar(dt);
         force.subVectors(delta, velocity).negate().applyMatrix3(inverse.setFromMatrix4(head).invert()).clampLength(0, 3);
@@ -80,14 +134,22 @@ export function tied(p, scalp, bend, small) {
         speed.x -= impulse * (force.z - .44 * force.y);
         speed.y += impulse * force.x;
         const steps = Math.ceil(dt * 120), h = dt / steps;
+        const follow = bun ? 0 : 1 - Math.exp(-h * (style === 'braids' ? 14 : 10));
         for (let i = 0; i < steps; i++) {
           speed.x -= (angle.x * 78 + speed.x * 7) * h;
           speed.y -= (angle.z * 64 + speed.y * 6) * h;
           angle.x = clamp(angle.x + h * speed.x, -.12, .78);
           angle.z = clamp(angle.z + h * speed.y, -.78, .78);
+          // The ends trail a turn and catch up once the head settles.
+          tips.x += (angle.z - tips.x) * follow;
+          tips.y += (angle.x - tips.y) * follow;
         }
       }
       last.copy(point);
+      if (!bun) {
+        mesh.morphTargetInfluences[0] = tips.x - angle.z;
+        mesh.morphTargetInfluences[1] = tips.y - angle.x;
+      }
       mesh.matrix.makeRotationFromEuler(angle).setPosition(root);
       mesh.matrixWorld.multiplyMatrices(head, mesh.matrix);
     }

@@ -1,5 +1,6 @@
 // What the face is doing: blinks, eyes that lead the head, and expressions that follow the play.
 import { clamp, len2, len3, sm } from '../math.js';
+import { WOMEN } from '../mode.js';
 import { CELEBRATIONS } from './celebrations.js';
 import { YELLS, bearing } from '../characters/bearing.js';
 export const EX = ['blink', 'jaw', 'smile', 'effort', 'sad', 'brow', 'focus', 'blow', 'part', 'down', 'shut'], NE = EX.length, I = Object.fromEntries(EX.map((n, i) => [n, i]));
@@ -88,7 +89,10 @@ export class Face {
     { const W = G.wet || (G.wet = {}), id = p.pl.key, n = G.o.len > 1e6 ? 200 : G.o.len; let v = W[id] ?? .10; v += dt * (live || G.o.solo ? .30 + 1.0 * hard + .9 * tired : -.10) / (n * .85); W[id] = p.wet = clamp(v, .08, 1); }
     this.br += dt * (2 + 5.5 * this.heat); const br = Math.sin(this.br) * .5 + .5, H = this.heat, J = Math.min(1, this.joy * clamp(this.mood, .6, 1.4)), L = this.low;
     const B = this.b, sour = (B.rest[0].sad || 0) + (B.rest[1].sad || 0), hardly = 1 - .7 * clamp(((B.rest[0].focus || 0) + (B.rest[1].focus || 0)) / 2, 0, 1), sweet = clamp(((B.rest[0].lift || 0) + (B.rest[1].lift || 0)) / 2, 0, 1); // what his face at rest shows already
-    g[I.focus] = live ? (A.ctx === 'onBall' || own ? .50 : .26) * B.keen * hardly : 0; g[I.jaw] = Math.max(H * (.10 + .20 * br), B.open * .07); g[I.part] = Math.max(H * .45, B.open * .55); g[I.brow] = tired * .25; g[I.sad] = tired * .12;
+    g[I.focus] = live ? (A.ctx === 'onBall' || own ? .50 : .26) * B.keen * hardly : 0; g[I.jaw] = Math.max(H * (.10 + .20 * br), B.open * .07); g[I.brow] = tired * .25; g[I.sad] = tired * .12;
+    // Let the lips settle between breaths. The jaw already follows
+    // this cycle, and calls, sighs and shots can still take over below.
+    g[I.part] = Math.max(H * (WOMEN ? .11 + .31 * br : .45), B.open * .55);
     if ((this.sigh -= dt) < 0) { if (this.sigh < -.9) this.sigh = 7 + Math.random() * 12; else if (!live || H > .35) { const s = Math.sin(Math.PI * -this.sigh / .9); g[I.blow] = .6 * s; g[I.jaw] *= 1 - s; g[I.part] *= 1 - s; } }
     if ((this.idle -= dt * (live ? .5 : 1)) < 0) { this.idle = (2 + Math.random() * 7) / B.restless; let k = Math.random() * USUAL; this.tic = [TICS.find(l => (k -= l[0]) < 0) || TICS[0], 0]; }
     if (this.tic) { const [[, long, make]] = this.tic, t = this.tic[1] += dt; if (t > long) this.tic = null; else make(g, sm(0, .22, t) * sm(long, long - .3, t) * (1 - H * .6), t); }

@@ -87,7 +87,11 @@ function heads(F, pos, nor, uv, idx, nh, end, torn, detail) {
     const x = Math.abs(pos[v * 3]), y = pos[v * 3 + 1], z = pos[v * 3 + 2];
     const jaw = sm(.030, .045, x) * sm(1.738, 1.756, y) * sm(1.822, 1.804, y) * sm(-.045, -.025, z) * sm(.085, .060, z);
     const chin = sm(1.774, 1.754, y) * sm(.035, .063, z) * sm(.114, .093, z);
-    const k = Math.max(jaw, chin);
+    // Blend the light across the cheek below the socket, stopping short
+    // of the lower lid, nostril and mouth, which need sharp contours.
+    const cheek = WOMEN ? .52 * sm(.018, .035, x) * sm(.075, .058, x) *
+      sm(1.801, 1.831, y) * sm(1.862, 1.850, y) * sm(.050, .080, z) : 0;
+    const k = Math.max(jaw, chin, cheek);
     if (k > 0) fold.set(v, { k, by: new Set() });
   }
   for (let i = 0; i < T.length; i += 3) for (let q = 0; q < 3; q++) { const f = fold.get(weld[T[i + q]]); if (f) for (let o = 1; o < 3; o++) f.by.add(weld[T[i + (q + o) % 3]]); }

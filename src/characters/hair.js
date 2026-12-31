@@ -1,9 +1,10 @@
 // Hair. Short cuts are the hair in the photograph of the head, with a few thin shells over it that make it stand up a little. The others are a solid mass shaped to the cut, wrapped in shells that are each a slice through curls, twists, cornrows or combed strands.
+import { WOMEN } from '../mode.js';
 import * as THREE from 'three';
 import { clamp, sm } from '../math.js';
 import { reuse } from '../render/reuse.js';
 import { BARBER, CLOSE, INKED, NOISE, RIM } from '../shaders.js';
-import { edgeAt, lengthAt, shaven } from './barber.js';
+import { COMB, edgeAt, lengthAt, shaven } from './barber.js';
 
 // shells: how many up close. core: how much of the height is solid, so nothing shows through from any distance. rough: how dull the surface is.
 export const CUTS = {
@@ -41,6 +42,13 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
     const round = r => Math.sqrt(1 - (1 - Math.min(1, dist / r)) ** 2);
     if (style === 'fro') { h = round(.060) * (.55 + .45 * sm(1.83, 1.96, y)); const l = Math.hypot(...o); d = n.map((q, k) => q * .5 + o[k] / l * .5); }
     else if (style === 'top') { const k = sm(1.920, 1.950, y); d = [n[0] * (1 - k) + k * x * 1.3, n[1] * (1 - k) + k, n[2] * (1 - k) + k * (z + .005) * .5]; h = .16 * round(.03) * (1 - k) + k * Math.max(.2, (1.992 + hgt * (.70 + z * .6) - y) / hgt) * round(.022); }
+    else if (WOMEN && (style === 'swept' || style === 'twist')) {
+      // Pulled back into the tie. Lay the front flat and gather the
+      // volume behind the crown instead of lifting the fringe.
+      const back = sm(.060, -.080, z), nape = back * sm(1.937, 1.808, y);
+      h = round(.026) * ((style === 'twist' ? .46 : .32) + .40 * back) * (1 - .76 * nape);
+      d = [n[0], n[1] + .58 * (1 - top), n[2] - .55 * top];
+    }
     else if (style === 'twist') { h = round(.035) * (.28 + .72 * sm(1.87, 1.95, y)); d = [n[0], n[1] + .15 * top, n[2]]; }
     else if (style === 'swept') { h = round(.034) * (.26 + .74 * top) * (1 + .22 * sm(.03, .08, z) * top); d = [n[0], n[1] + .30 * top, n[2] - .42 * top]; }
     else if (style === 'braids') h = .25 + .75 * round(.02);
@@ -144,6 +152,7 @@ export function layer(hair, inner, u, n, type) { u.uShells.value = n; hair.insta
 // under: the inside. It is drawn by itself, so that the rest can do without their backs.
 export function patchHair(m, u, type, under) {
   const combed = !['coil', 'twist', 'short'].includes(type), photo = inPhoto(type); m.side = under ? THREE.BackSide : THREE.FrontSide;
+  const pulled = WOMEN && type === 'swept', centre = pulled ? '1.89' : '1.80';
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -161,8 +170,10 @@ export function patchHair(m, u, type, under) {
       float lod(float v,float w){ return mix(v,.5,smoothstep(.35,1.1,w)); }
       // nearest twist: the way to its middle, and a number of its own
       vec4 cell(vec3 p){ vec3 i=floor(p),f=fract(p); float d=9.; vec4 r=vec4(0.); for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(x,y,z),o=vec3(h31(i+g),h31(i+g+7.3),h31(i+g+13.1)),e=g+o*.7+.15-f; float k=dot(e,e); if(k<d){ d=k; r=vec4(e,o.x); } } return r; }
-      // combed hair runs back from the forehead to the neck: x tells strands apart, y goes along them
-      const vec3 COMB=vec3(0.,-.148,-.989); vec2 comb(vec3 p){ p.y-=1.80; float k=dot(p,COMB); return vec2(atan(p.x,p.y+.148*k),k+.537); }
+      // Longitude around the comb direction separates locks. The strands
+      // from the nape and forehead converge at the same point on the crown.
+      const vec3 COMB=vec3(${pulled ? COMB.join(',') : '0.,-.148,-.989'});
+      vec2 comb(vec3 p){ p.y-=${centre}; float k=dot(p,COMB); return vec2(atan(p.x,p.y-COMB.y*k),k+.537); }
       vec2 crown(vec3 p){ p-=vec3(0.,1.90,-.03); return vec2(atan(p.x,p.z),.095*acos(clamp(p.y/length(p),-1.,1.))+.537); }`)
       .replace('#include <map_fragment>', `
       vec3 P=vRest; float fw=length(fwidth(vRest)),far=smoothstep(.0009,.0030,fw),dens=0.,th=0.,tone=1.,row=1.,s=max(0.,(vS-uCore)/(1.-uCore));
@@ -174,7 +185,7 @@ ${photo ? PHOTO(type, under) : LONG_HAIR(type, under)}`)
         strand=clamp(strand+lockTone*.56,0.,1.);
         diffuseColor.rgb*=1.+lockTone*.68;
         vec3 gx=dFdx(vRest),gy=dFdy(vRest); float dx=dFdx(mid),dy=dFdy(mid); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); float k=${type === 'swept' ? '.0011' : type === 'crop' ? '.0060' : type === 'short' ? '.0022' : '.0045'},gl=length(g)*k; normal=normalize(normal-g*k*min(1.,.9/max(gl,1e-4))*(1.-.6*far));
-        ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : 'cross(COMB,vec3(P.x,P.y-1.80,P.z))'}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.68'});` : ''} }`)
+        ${combed ? `vec3 pl=normalMatrix*${type === 'crop' ? 'cross(vec3(0.,-1.,0.),vec3(P.x,0.,P.z+.03))' : `cross(COMB,vec3(P.x,P.y-${centre},P.z))`}; hairT=normalize(cross(normal,normalize(pl))+normal*(strand-.5)*${type === 'crop' ? '.30' : '.68'});` : ''} }`)
       // light glances off strands in bands across them, and gets through curls rather than stopping at their edge
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
       void RE_Direct_Hair(const in IncidentLight l,const in vec3 gp,const in vec3 n,const in vec3 v,const in vec3 cn,const in PhysicalMaterial m,inout ReflectedLight r){

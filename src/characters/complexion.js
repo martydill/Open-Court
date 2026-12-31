@@ -93,7 +93,11 @@ export function paint(p, pale) {
   marks.lips *= .62;
   if (WOMEN) {
     marks.beard = [0, 0, 0, 0]; marks.thick = 0;
-    marks.brows *= .84; marks.rings *= .65;
+    // The blended brows are already dark. Keep the natural differences
+    // in density and let some of the skin show through lighter hair.
+    marks.brows = .36 + .66 * marks.brows;
+    if (marks.arch[3]) marks.arch[3] = .72;
+    marks.rings *= .52;
   }
   return Object.assign(marks, likeness(p)?.paint, refinement(p)?.paint);
 }
