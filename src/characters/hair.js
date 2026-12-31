@@ -42,14 +42,14 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
     const round = r => Math.sqrt(1 - (1 - Math.min(1, dist / r)) ** 2);
     if (style === 'fro') { h = round(.060) * (.55 + .45 * sm(1.83, 1.96, y)); const l = Math.hypot(...o); d = n.map((q, k) => q * .5 + o[k] / l * .5); }
     else if (style === 'top') { const k = sm(1.920, 1.950, y); d = [n[0] * (1 - k) + k * x * 1.3, n[1] * (1 - k) + k, n[2] * (1 - k) + k * (z + .005) * .5]; h = .16 * round(.03) * (1 - k) + k * Math.max(.2, (1.992 + hgt * (.70 + z * .6) - y) / hgt) * round(.022); }
-    else if (style === 'twist') { h = round(.035) * (.28 + .72 * sm(1.87, 1.95, y)); d = [n[0], n[1] + .15 * top, n[2]]; }
-    else if (WOMEN && style === 'swept') {
+    else if (WOMEN && (style === 'swept' || style === 'twist')) {
       // Pulled back into the tie. Lay the front flat and gather the
       // volume behind the crown instead of lifting the fringe.
       const back = sm(.060, -.080, z);
-      h = round(.026) * (.32 + .40 * back);
+      h = round(.026) * ((style === 'twist' ? .46 : .32) + .40 * back);
       d = [n[0], n[1] + .45 * (1 - top), n[2] - .55 * top];
     }
+    else if (style === 'twist') { h = round(.035) * (.28 + .72 * sm(1.87, 1.95, y)); d = [n[0], n[1] + .15 * top, n[2]]; }
     else if (style === 'swept') { h = round(.034) * (.26 + .74 * top) * (1 + .22 * sm(.03, .08, z) * top); d = [n[0], n[1] + .30 * top, n[2] - .42 * top]; }
     else if (style === 'braids') h = .25 + .75 * round(.02);
     else if (cut) h = round(.016) * (.05 + .95 * trim(v)) * (.42 + .58 * top); // as close at the sides as the clippers go

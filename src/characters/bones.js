@@ -4,7 +4,7 @@ import { WOMEN } from '../mode.js';
 import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
 import { age, bearded, shaves } from './complexion.js';
-import { EYE, free, skull } from './skull.js';
+import { EYE, free, proportions } from './skull.js';
 import { likeness, refinement } from './likeness.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
 // Whom he can take after: the scans themselves, not the faces scripts/heads.py made out of them, and only of about the same colouring. A man who has shaved off the goatee in his picture also needs a mouth, from somebody without a beard.
@@ -58,7 +58,7 @@ export function bones(p) {
   }
   // Link the chin and the corner of the jaw to the width of the lower
   // face relative to the cheekbones. Retain variation within each shape.
-  const frame = skull(p);
+  const frame = proportions(p);
   const square = sm(-.055, .055, frame.jaw - frame.cheek);
   face.chin.wide = .70 * face.chin.wide + .0034 * (square - .5);
   face.contour = {
@@ -128,26 +128,29 @@ export function bones(p) {
   if (WOMEN) {
     // Keep the individual proportions of each scan, with a gentler
     // transition from the cheekbone to the narrower lower face.
-    face.jaw = face.jaw * .66 - .005;
-    face.angle = .55 * face.angle - .003;
-    face.chin.wide = .65 * face.chin.wide - .003;
-    face.chin.down = .68 * face.chin.down - .002;
+    face.jaw = face.jaw * .64 - .0029;
+    face.angle = .55 * face.angle - .0016;
+    face.chin.wide = .65 * face.chin.wide - .0018;
+    face.chin.down = .68 * face.chin.down - .0035;
     face.chin.out = .60 * face.chin.out - .003;
-    face.contour.hollow *= .36;
+    face.contour.taper *= .45;
+    // Round the transition below the cheekbone. Spare the lip corners
+    // and let the fullness fall off towards the ear.
+    face.contour.hollow = .35 * face.contour.hollow - .0024;
     face.contour.depth *= .58;
     face.cheek.up *= .50;
     face.cheek.bone *= .55;
-    face.cheek.full = .60 * face.cheek.full + .002;
-    face.cheek.out *= .35;
+    face.cheek.full = .85 * face.cheek.full + .0026;
+    face.cheek.out = .50 * face.cheek.out - .0012;
     face.brow.out = .50 * face.brow.out - .003;
     face.brow.up += .003;
     face.brow.arch += .001;
     face.brow.slope += .002;
-    face.nose.out -= .0034;
-    face.nose.hump -= .002;
+    face.nose.out -= .0021;
+    face.nose.hump -= .0012;
     face.nose.down -= .002;
     face.nose.slim += .075;
-    face.eyes.deep -= .0016;
+    face.eyes.deep -= .0004;
     face.eyes.slant += .024;
   }
   return face;

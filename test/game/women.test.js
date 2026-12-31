@@ -9,6 +9,7 @@ const { inches, weigh, canRise } = await import('../../src/game/physique.js');
 const { read, write } = await import('../../src/game/leaguefile.js');
 const { paint } = await import('../../src/characters/complexion.js');
 const { bones, mould } = await import('../../src/characters/bones.js');
+const { bearing } = await import('../../src/characters/bearing.js');
 const { bend, skull } = await import('../../src/characters/skull.js');
 const { likeness, refinement } = await import('../../src/characters/likeness.js');
 const { dunkSkill } = await import('../../src/game/ratings.js');
@@ -68,6 +69,20 @@ test('the lower face tapers from the cheeks and keeps each player’s profile', 
     widths.push(jaw[0]);
   }
   assert.ok(Math.max(...widths) - Math.min(...widths) > .006);
+});
+
+test('individual jaw shapes and resting lids survive fitting to the women’s roster', () => {
+  const square = [], tapered = [];
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const { face } = skull(p), { angle } = bones(p).contour, { lid } = bearing(p);
+    assert.ok(lid > 0 && lid < .35, p.name);
+    if (face === 'square') square.push(angle);
+    if (face === 'heart' || face === 'diamond') tapered.push(angle);
+  }
+  // The angle opens the corner of a square jaw and brings it in on
+  // tapered faces. Measuring after narrowing the scan flattens both.
+  assert.ok(square.filter(x => x > 0).length > square.length / 2);
+  assert.ok(tapered.filter(x => x < 0).length > tapered.length / 2);
 });
 
 test('only a rare eligible player with a running start dunks on an open drive', () => {

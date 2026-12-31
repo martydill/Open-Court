@@ -17,30 +17,37 @@ function bundle(r, braid, bun, small) {
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, a = phase + t * (braid ? 2.1 : .8), curl = Math.sin(wave + 9 * t);
       if (bun) {
-        const b = TAU * t + phase, rad = .010 + .035 * spread + .005 * Math.cos(phase * 3 + t * TAU);
-        path.push(new THREE.Vector3(rad * Math.cos(b), rad * Math.sin(b) + .032, -.031 + .032 * Math.sin(phase * 3 + t * TAU)));
+        // Wind each lock through the centre and back over the outside.
+        // Tilt the roll towards the crown so its base meets the scalp.
+        const b = TAU * t, turn = 2 * b + phase, rad = .027 + .018 * spread * Math.cos(turn);
+        const up = rad * Math.sin(b), depth = .023 * spread * Math.sin(turn);
+        path.push(new THREE.Vector3(rad * Math.cos(b), .026 + .8 * up + .6 * depth, -.031 + .6 * up - .8 * depth));
       } else {
         // One narrow tie, then a fan of locks falling in a common arc.
         // Outer locks separate at the tips. Braids interleave more tightly.
         const w = spread * (.013 + .027 * Math.sin(Math.PI * t) + .016 * t);
         const plait = braid ? .0034 * Math.sin(12 * TAU * t + phase) : .012 * curl * t;
         const across = sweep * t + waveSize * Math.sin(7 * t) * t;
+        const fall = length * size * t ** 1.55;
         path.push(new THREE.Vector3(across + w * Math.cos(a) + plait,
-          .070 * Math.sin(Math.PI * t) * Math.exp(-2 * t) - length * size * t ** 1.55 + w * Math.sin(a) * (1 - t),
-          -.005 - .135 * (1 - Math.exp(-6 * t)) + .032 * t + w * Math.sin(a) * t + .014 * t * curl));
+          .070 * Math.sin(Math.PI * t) * Math.exp(-2 * t) - fall + w * Math.sin(a) * (1 - t),
+          -.005 - .135 * (1 - Math.exp(-6 * t)) + .032 * t + w * Math.sin(a) * t + .014 * t * curl
+          + waveSize * Math.sin(fall * 40) * t));
       }
     }
     const base = pos.length / 3;
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps, p = path[i], dir = new THREE.Vector3().subVectors(path[Math.min(steps, i + 1)], path[Math.max(0, i - 1)]).normalize();
+      const t = i / steps, p = path[i];
+      const prev = i ? i - 1 : bun ? steps - 1 : 0, next = i < steps ? i + 1 : bun ? 1 : steps;
+      const dir = new THREE.Vector3().subVectors(path[next], path[prev]).normalize();
       const u = new THREE.Vector3().crossVectors(dir, bun ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0)).normalize();
       const v = new THREE.Vector3().crossVectors(dir, u);
-      const radius = bun ? .017 : braid ? .010 * (1 - .35 * t) * Math.min(1, (1 - t) * 30)
+      const radius = bun ? .014 : braid ? .010 * (1 - .35 * t) * Math.min(1, (1 - t) * 30)
         : (.015 - .005 * spread) * (1 - t ** 2) * (.64 + .36 * Math.sin(Math.PI * t));
       for (let k = 0; k < sides; k++) {
-        const a = TAU * k / sides + (braid ? i * .6 : 0);
+        const a = TAU * k / sides + (braid && !bun ? i * .6 : 0);
         const n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
-        const tone = shade * (k % 2 ? 1.12 : .8);
+        const tone = shade * (.94 + .20 * Math.cos(3 * a + phase)) * (.68 + .45 * spread);
         pos.push(p.x + n.x * radius, p.y + n.y * radius, p.z + n.z * radius);
         nor.push(n.x, n.y, n.z); colors.push(tone, tone, tone);
         if (!i) continue;

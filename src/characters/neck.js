@@ -2,7 +2,7 @@ import { WOMEN } from '../mode.js';
 // The neck of the shared player mesh. It came as a plain pipe, as wide as the jaw above it. Here it gets a waist, the two muscles that run from behind the ears to the notch of the breastbone with a hollow on either side of each, and an Adam's apple.
 // It is a bend of the space the neck is in, done once when the mesh is loaded, so the head, the body and the collar go through the same one and still meet. Plain maths, no three.js.
 import { sm } from '../math.js';
-export const SLIM = { wide: .13, deep: .05 }; // how much narrower and shallower it is at the thinnest
+export const SLIM = { wide: WOMEN ? .15 : .13, deep: WOMEN ? .08 : .05 }; // how much narrower and shallower it is at the thinnest
 const bell = (x, c, w) => Math.exp(-(((x - c) / w) ** 2)), MID = -.020; // MID: where the middle of the neck is, from front to back
 const LOW = 1.585, HIGH = 1.800, ROOM = .122; // what lies outside of this stays as it was
 // How much of the bend there is: none at the shoulders, on the jaw or on the skull. Under the chin it ends lower than below the ears
