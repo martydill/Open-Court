@@ -185,6 +185,12 @@ They work for the player you control too. **Leanings** are what a player likes t
 
 Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
 
+Open **All players** to compare players across clubs, including free agents. Type part of a first or last name and choose a team or position to narrow the list. Enter a minimum or maximum age or overall rating, or both. Both limits count. The editor offers age filters once you set at least one player's age. Players with no age set drop out when you use an age limit. **Clear filters** restores the full list.
+
+Press any column heading to sort, then press it again to reverse the order. Scroll sideways for the individual ratings. Select a name to jump to that player on the roster.
+
+In **League** and **Career**, **All players** shows everyone in that save. Select a name to open the player's page. Draft prospects show a scouting estimate for their overall rating until they enter the league. Sorting and filtering use the top of that range.
+
 - **A team**: its city, nickname, short name, colors, logo, uniforms, court, arena, coach, crowd signs, and what it still owes players it has waived, for league mode. A logo can be your own picture, one of the emblems in the game, or the team's letters.
 - **The league**: its name, its conferences and divisions, and which teams play in them.
 

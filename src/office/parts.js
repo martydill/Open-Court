@@ -31,12 +31,26 @@ export const fact = (label, value, note) => h('div', { class: 'fact' }, h('small
 // buttons of which one is chosen: [[value, label]]
 export const seg = (items, value, pick, label) => h('div', { class: 'seg', role: 'group', 'aria-label': label }, items.map(([v, t, off]) => h('button', { type: 'button', 'aria-pressed': String(v === value), disabled: !!off, onclick: () => pick(v) }, t)));
 export const select = (items, value, pick, label) => h('select', { 'aria-label': label, onchange: e => pick(items[e.target.selectedIndex][0]) }, items.map(([v, t]) => { const o = h('option', null, t); o.selected = v === value; return o; }));
-// A table. cols: [{ t: heading, v: row => what to sort by, c: row => what to show, n: a number, w: css class, d: 1 when small is first }]. Pressing a heading sorts by it. most: how many rows to show at the most
+// A table. cols: [{ t: heading, v: row => what to sort by, c: row => what to show, n: a number, w: css class }]. most: how many rows to show at the most
 export function table(cols, rows, { by = null, state = {}, row = null, label = '', cls = '', most = Infinity } = {}) {
-  const box = h('div', { class: 'tbl ' + cls }), at = state.by === undefined ? state.by = by : state.by, draw = () => {
-    const c = cols[state.by], list = c && c.v ? rows.slice().sort((a, b) => { const x = c.v(a), y = c.v(b); return (typeof x === 'string' ? x.localeCompare(y) : y - x) * (state.up ? -1 : 1); }).slice(0, most) : rows.slice(0, most);
-    box.replaceChildren(h('table', { 'aria-label': label }, h('thead', null, h('tr', null, cols.map((k, i) => h('th', { class: `${k.n ? 'n ' : ''}${k.w || ''}`, scope: 'col', 'aria-sort': i === state.by ? state.up ? 'ascending' : 'descending' : null }, k.v ? h('button', { type: 'button', title: k.tip || null, onclick: () => { state.up = state.by === i ? !state.up : false; state.by = i; draw(); } }, k.t) : k.t)))), h('tbody', null, list.map((r, i) => { const e = h('tr', row ? row(r, i) : null, cols.map(k => { const v = k.c ? k.c(r, i) : k.v(r); return h('td', { class: `${k.n ? 'n ' : ''}${k.w || ''}` }, typeof v === 'number' ? String(v) : v); })); return e; }))));
-  }; if (at != null) state.by = at; draw(); return box;
+  const box = h('div', { class: 'tbl ' + cls }), style = k => `${k.n ? 'n ' : ''}${k.w || ''}`;
+  if (state.by === undefined) state.by = by;
+  const draw = () => {
+    const c = cols[state.by], up = state.up ?? (c?.v && rows.length && typeof c.v(rows[0]) === 'string');
+    // Text starts at A, numbers at the highest. Unknown values stay at the end either way.
+    const list = c?.v ? rows.slice().sort((a, b) => {
+      const x = c.v(a), y = c.v(b);
+      if (x == null || y == null) return (x == null) - (y == null);
+      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * (up ? 1 : -1);
+    }) : rows;
+    const sort = i => { state.up = state.by === i ? !up : undefined; state.by = i; draw(); box.scrollTop = 0; };
+    const head = cols.map((k, i) => h('th', { class: style(k), scope: 'col', 'aria-sort': i === state.by ? up ? 'ascending' : 'descending' : null }, k.v ? btn(k.t, () => sort(i), '', { title: k.tip }) : k.t));
+    const body = list.slice(0, most).map((r, i) => h('tr', row ? row(r, i) : null, cols.map(k => {
+      const v = k.c ? k.c(r, i) : k.v(r) ?? '-'; return h('td', { class: style(k) }, typeof v === 'number' ? String(v) : v);
+    })));
+    box.replaceChildren(h('table', { 'aria-label': label }, h('thead', null, h('tr', null, head)), h('tbody', null, body)));
+  };
+  draw(); return box;
 }
 // A man's picture in a club's home shirt. His number stands in until it has been taken
 export function portrait(app, p, team, px) {
