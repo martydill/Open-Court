@@ -4,7 +4,7 @@ import { WOMEN } from '../mode.js';
 import { clamp, sm } from '../math.js';
 import { age } from './complexion.js';
 import { MOUTH } from './expressions.js';
-import { likeness } from './likeness.js';
+import { likeness, refinement } from './likeness.js';
 const LIFT = .0026; // how far a full closed smile raises the corners
 const TIP = .0017; // how far the very ends of the mouth are raised, in metres
 // Ways to look at rest: how usual, then how strongly the expressions in animation/face.js show, at least and at most. A minus turns one round. lift: the corners of the mouth and the cheeks over them, 1 for a smile with the lips closed. lid: how far the eyes are closed; open: how far the mouth is.
@@ -17,7 +17,8 @@ export const LOOKS = {
   doubtful: [1.1, { focus: [.30, .50], lift: [-.15, .15] }, .15, .8],
   sleepy: [1.2, { focus: [0, .30], sad: [0, .12], lift: [0, .3] }, 0, 0, [.24, .38], [0, .45]],
   open: [1.6, { brow: [.05, .45], lift: [0, .45] }, 0, 0, [.04, .14], [.65, 1.2]],
-  keen: [1.1, { brow: [.65, 1.05], lift: [.2, .6] }, 0, 0, [-.05, .03]],
+  // The raised brow already opens the eye. Keep some lid over the iris.
+  keen: [1.1, { brow: [.34, .55], lift: [.2, .6] }, 0, 0, [.12, .17]],
   tight: [1.3, { blow: [-.45, -.20], focus: [.20, .60], lift: [-.05, .3] }]
 };
 const AT_REST = Object.entries(LOOKS), ALL = AT_REST.reduce((t, [, l]) => t + l[0], 0);
@@ -37,7 +38,22 @@ export function bearing(p) {
   };
   // Use the usual blink track for any change in the height of the resting lid.
   if (WOMEN) { expression.lid -= .05; expression.mouth.upper += .09; expression.mouth.lower += .055; }
-  return Object.assign(expression, likeness(p)?.bearing);
+  const portrait = likeness(p);
+  if (portrait) return Object.assign(expression, portrait.bearing);
+
+  // The width at the corners, fullness through the middle and the shape
+  // of the upper lip vary independently of a smile or a frown.
+  const m = expression.mouth, signed = () => r() * 2 - 1, fullness = signed();
+  m.wide = .04 + 1.45 * (m.wide - .04) + .075 * signed();
+  m.upper += .16 * fullness;
+  m.lower += .19 * fullness;
+  m.bow = .0015 * signed();
+  m.tilt = .0011 * signed();
+  m.shift = .0012 * n();
+  const edit = refinement(p);
+  if (edit?.lid !== undefined) expression.lid = edit.lid;
+  if (edit?.mouth) Object.assign(m, edit.mouth);
+  return expression;
 }
 // Add it to d, the difference between his head and the usual one at the points `at` of the mesh P. E: the shapes of the expressions, names: which is which
 export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
@@ -50,5 +66,14 @@ export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
     const high = m.corner + LIFT * ((face[0].lift || 0) + ((face[1].lift || 0) - (face[0].lift || 0)) * left), far = Math.hypot((Math.abs(x) - MOUTH.x * 1.12) / .0175, (y - MOUTH.y - .004) / .021), k = high * Math.exp(-far * far) * sm(.05, .085, z), c = .0024 * high / .0078 * Math.exp(-(((Math.abs(x) - .042) / .017) ** 2) - ((y - 1.846) / .013) ** 2) * sm(.05, .085, z); d[o] += Math.sign(x) * k * .30; d[o + 1] += k + c + TIP * tip; d[o + 2] += c - k * .22;
     const u = Math.abs(x) / MOUTH.x, h = y - MOUTH.y, near = sm(2.1, .9, Math.hypot(u, h / .013)) * sm(.085, .110, z); if (!(near > 0)) continue; const lip = h > 0 ? m.upper : m.lower, flat = clamp(1 - u * u, 0, 1), mid = sm(.0004, .003, Math.abs(h));
     d[o] += x * m.wide * near; d[o + 1] += (h * lip * flat * mid * .55 + m.up) * near; d[o + 2] += (m.out + .0028 * lip * flat * mid) * near;
+    if (m.bow !== undefined) {
+      // Tilt both lips together so their contact line still closes. Shape
+      // the two peaks of Cupid's bow above it, clear of the teeth.
+      const bow = Math.exp(-(((Math.abs(x) - .006) / .005) ** 2)) - .65 * Math.exp(-((x / .004) ** 2));
+      const peak = m.bow * bow * sm(.001, .006, h) * sm(.019, .010, h);
+      d[o] += m.shift * near;
+      d[o + 1] += (peak + m.tilt * x / MOUTH.x) * near;
+      d[o + 2] += (.5 * peak + .0025 * lip * flat * mid) * near;
+    }
   } return d;
 }

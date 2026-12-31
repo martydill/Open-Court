@@ -76,6 +76,8 @@ Under **Contact**, the four on-ball scenes use the same movement, dribble, shot 
 
 ## The rig
 
+- `Face.aim` stores the angles to the target and the convergence of the eyes. In `Rig.write` the eye joints turn through a smaller angle because the mesh has a radius of 17.5 mm to fit the lids. Scale both angles by 13/17.5 so the pupils move about as far as they would on a smaller globe. `test/bearing.test.js` checks their travel in the skinning matrices. Check both sides of a portrait, a blink and a near target.
+
 - `balance` in `src/game/balance.js` moves the hips over the feet before the rig plants them. `shift` goes to the player's left, `seat` goes back and `sink` goes down, all in metres at the model's scale. The rig eases these offsets and reduces them as the legs enter a captured action. Keep a fast dribble's extra turn in the chest. A sideways shift that lingers into the layup gather can drive the planted knee too fast.
 - Compare throws at release and receptions when the ball reaches the palms. The passer loads the back foot and drives through the throw. The receiver reaches out first and sits back in the first tenth of a second after the catch. `test/looks.test.js` checks the resulting positions on both sides.
 - For a jumper, check the two wrists separately after release. The guide arm opens out to the side before coming down. The shooting arm holds its finish into the landing unless the player snaps it down. The fifth value in `shotLegs` and `Arms.legs` points the toes in the air and eases out before the feet touch down.

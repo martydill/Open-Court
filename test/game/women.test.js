@@ -8,6 +8,7 @@ const { TEAMS, FIRST } = await import('../../src/game/league.js');
 const { inches, weigh, canRise } = await import('../../src/game/physique.js');
 const { read, write } = await import('../../src/game/leaguefile.js');
 const { paint } = await import('../../src/characters/complexion.js');
+const { likeness, refinement } = await import('../../src/characters/likeness.js');
 const { dunkSkill } = await import('../../src/game/ratings.js');
 const { shape, setRating } = await import('../../src/game/rosters.js');
 const { tr } = await import('../../src/i18n.js');
@@ -39,6 +40,16 @@ test('the 15 markets have distinct clubs and complete, editable rosters', () => 
   const n = TEAMS.flatMap(t => t.roster).filter(p => dunkSkill(p) > 0).length;
   assert.ok(n > 0 && n < 8);
   assert.deepEqual(read(write()).notes, []);
+});
+
+test('matching an original name and head from the men’s league keeps women’s grooming', () => {
+  const p = TEAMS[0].roster[0];
+  for (const [who, head] of [[['Dorian', 'Calder'], 'hero'], [['Cyrus', 'Duarte'], 'D4']]) {
+    const player = { ...p, look: { ...p.look, who, head } };
+    assert.equal(likeness(player), null);
+    assert.equal(refinement(player), null);
+    assert.deepEqual(paint(player).beard, [0, 0, 0, 0]);
+  }
 });
 
 test('only a rare eligible player with a running start dunks on an open drive', () => {

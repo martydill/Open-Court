@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { TEAMS } from '../src/game/league.js';
 import { LOOKS, YELLS, bearing, rest } from '../src/characters/bearing.js';
 import { EX, Face } from '../src/animation/face.js';
+import { Rig } from '../src/animation/anim.js';
+import { DT, lib } from './helpers.js';
 
 const men = TEAMS.flatMap(t => t.roster), all = men.map(bearing), share = (l, f) => l.filter(f).length / l.length;
 
@@ -85,6 +87,29 @@ test('gaze follows small movements between fixations and converges more up close
   assert.equal(rig.eye[2], 1);
   for (let i = 0; i < 9; i++) tick();
   assert.ok(rig.eye[2] < .5);
+});
+
+test('a glance moves both pupils within the lids and keeps near targets converged', () => {
+  const L = lib(), rig = new Rig(L), matrices = new Float32Array(16 * L.bones.length);
+  rig.update({ x: 0, z: 0, yaw: 0, vf: 0, vl: 0, mode: 'idle' }, DT);
+  // Track the front point of both globes in millimetres, using the actual
+  // eye joint matrices with the same head pose for all three measurements.
+  const pupils = (yaw, convergence) => {
+    rig.eye[0] = yaw;
+    rig.eye[3] = convergence;
+    rig.write(matrices);
+    return L.bones.flatMap((bone, i) => bone.eye
+      ? [[0, 1, 2].map(k => 17.5 * matrices[16 * i + 8 + k])] : []);
+  };
+  const centre = pupils(0, 0), distance = (a, b) => Math.hypot(...a.map((x, k) => x - b[k]));
+  assert.equal(centre.length, 2);
+  for (const yaw of [-.28, .28]) {
+    const far = pupils(yaw, 0), near = pupils(yaw, .03);
+    const travel = far.map((v, i) => distance(v, centre[i]));
+    assert.ok(travel.every(mm => mm > 3.3 && mm < 4));
+    const inward = near.map((v, i) => distance(v, centre[i]) - travel[i]);
+    assert.ok(inward[0] * inward[1] < 0);
+  }
 });
 
 test('portraits settle on the lens with the current player’s resting lids, even with the clock stopped', () => {

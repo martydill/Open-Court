@@ -90,7 +90,18 @@ const ALSO = { a16: 'k19', a11: 'k20' }, OWN_HAIR = [...Object.keys(ALSO), ...Ob
 function recast(p, worn = new Set()) {
   const { look } = p, was = look.head, k = Object.keys(HEADS).find(g => HEADS[g].includes(was)), all = HEADS[k].filter(h => BALD.includes(h) === BALD.includes(was) && !OWN_HAIR.includes(h) && h !== 'D3'), later = all.filter(h => LATER[k].includes(h));
   let z = 23; for (const c of p.first + p.name) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647, pick = l => l[Math.floor(r() * l.length)]; r();
-  if (WOMEN) { if (worn.has(was)) look.head = pick(HEADS[k].filter(h => !worn.has(h))) || was; } else if (!OWN_HAIR.includes(was) && was !== 'D3') { if (r() < later.length / all.length) look.head = pick(later); if (worn.has(look.head)) look.head = pick(all.filter(h => !worn.has(h))) || look.head; } else if (ALSO[was] && (r() < .5 || worn.has(was)) && !worn.has(ALSO[was])) look.head = ALSO[was]; worn.add(look.head); return p; }
+  if (WOMEN) {
+    if (worn.has(was)) look.head = pick(HEADS[k].filter(h => !worn.has(h))) || was;
+  } else if (!OWN_HAIR.includes(was) && was !== 'D3') { if (r() < later.length / all.length) look.head = pick(later); if (worn.has(look.head)) look.head = pick(all.filter(h => !worn.has(h))) || look.head; } else if (ALSO[was] && (r() < .5 || worn.has(was)) && !worn.has(ALSO[was])) look.head = ALSO[was];
+  // Start these two portraits with different shades of the scanned crop.
+  // Store them on the roster so later hair and skin edits still take effect.
+  if (!WOMEN && look.head === 'k19') {
+    if (p.first === 'Simon' && p.name === 'Lucero') { look.hair = ['crop', .0067, lin('#705636')]; look.tint = .91; }
+    if (p.first === 'Tobin' && p.name === 'Ashby') { look.hair = ['crop', .003, lin('#7b6446')]; look.tint = .92; }
+  }
+  worn.add(look.head);
+  return p;
+}
 // five more ratings, from their own dice so rosters stay as they were
 const ARC = { 'Floor general': [-5, 0, 0, 11], 'Shot creator': [2, -2, 2, -1], Pest: [4, 2, 8, 2], Sharpshooter: [-6, -4, 0, 2], Slasher: [12, 1, 2, -4], 'Two-way guard': [3, 3, 5, 5], 'Scoring wing': [2, -2, 0, -1], Stopper: [4, 5, 5, 4], 'Two-way wing': [2, 2, 4, 5], 'Stretch big': [-5, -8, 0, 3], Bruiser: [-4, 9, -1, -3], 'High flyer': [14, 4, 2, -7], 'Rim protector': [7, 6, 0, 2], 'Post anchor': [-8, 5, -5, 5], 'Stretch five': [-10, -12, 0, 4] };
 function more(p) { let z = 7; for (const c of p.key + p.name) z = (z * 31 + c.charCodeAt(0)) % 2147483647; z = z * 48271 % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647, n = () => (r() + r() + r() - 1.5) / 1.5, k = p.pos, a = ARC[p.arch], c = (x, l = 25, h = 98) => clamp(Math.round(x), l, h); r();

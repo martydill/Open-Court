@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HEADS, TEAMS } from '../src/game/league.js';
 import { alike, bones, kin, mould } from '../src/characters/bones.js';
+import { bearing, rest } from '../src/characters/bearing.js';
 import { EYE, SHAPES, bend, eased, free, skull } from '../src/characters/skull.js';
 import { BAND, ring } from '../src/characters/headband.js';
 import { bearded, deepest, iris, shaves, undertone } from '../src/characters/complexion.js';
@@ -23,6 +24,41 @@ test('the torn forehead is put together, and nothing else moves', () => {
 
 test('a man keeps his bones, eyes and skin, whatever the user calls him or puts on him', () => {
   for (const p of men.slice(0, 20)) for (const q of [{ ...p, num: '99', key: 'L7', gear: [] }, { ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } }]) for (const make of [bones, skull, kin, shaves, p => iris(p, true), p => undertone(p, true)]) assert.deepEqual(make(q), make(p));
+});
+
+test('the same neutral head acquires distinct profiles, noses, mouths and ears', () => {
+  // Sample the same landmarks for everyone, without any donor shapes, skull
+  // scaling, facial expressions or differences in age and build.
+  const P = points();
+  const nearest = (x, y, z) => {
+    const distance = v => Math.hypot(P[v * 3] - x, P[v * 3 + 1] - y, P[v * 3 + 2] - z);
+    return at.reduce((best, v) => distance(v) < distance(best) ? v : best);
+  };
+  const sites = [
+    nearest(.017, 1.836, .136), nearest(-.017, 1.836, .136),
+    nearest(.025, 1.803, .127), nearest(-.025, 1.803, .127),
+    nearest(.046, 1.774, .077), nearest(.047, 1.847, .110),
+    nearest(-.047, 1.847, .110), nearest(.083, 1.878, 0)
+  ];
+  const samples = men.map(player => {
+    const p = { ...player, age: 25, look: { head: 'O2' } };
+    const d = mould(new Float32Array(sites.length * 3), sites, P, bones(p), () => null);
+    rest(d, sites, P, [], [], { rest: [{}, {}], mouth: bearing(p).mouth });
+    return {
+      nose: d[0] - d[3], mouth: d[6] - d[9], tilt: d[7] - d[10],
+      jaw: d[14], cheek: d[17], uneven: d[17] - d[20], ear: d[23]
+    };
+  });
+  // The middle 80% should vary by several millimetres, with much smaller
+  // differences between the left and right sides of the same face.
+  for (const [key, min, max] of [
+    ['nose', 4, 14], ['mouth', 4, 12], ['tilt', 1, 5], ['jaw', 3, 10],
+    ['cheek', 2, 9], ['uneven', .6, 4], ['ear', 3, 11]
+  ]) {
+    const values = samples.map(s => 1000 * s[key]).sort((a, b) => a - b);
+    const spread = values[Math.floor(values.length * .9)] - values[Math.floor(values.length * .1)];
+    assert.ok(spread > min && spread < max, `${key} varies by ${spread.toFixed(2)} mm`);
+  }
 });
 
 test('men who share a head hardly ever take after the same man, and nobody has the same bones', () => {

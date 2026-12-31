@@ -3,15 +3,23 @@ import './page.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
-import { FACE, barber, edgeAt, lengthAt, shaven } from '../src/characters/barber.js';
+import { FACE, barber, bleached, edgeAt, lengthAt, shaven } from '../src/characters/barber.js';
 import { sm } from '../src/math.js';
+import { refinement } from '../src/characters/likeness.js';
 const { BARBER } = await import('../src/shaders.js');
 const men = TEAMS.flatMap(t => t.roster), cut = men.map(p => [p, barber(p)]).filter(m => m[1]);
 // a place on the head at rest: how far round from the nose, in degrees, and how high
 const at = (a, y, r = .085) => [Math.sin(a / 57.2958) * r, y, Math.cos(a / 57.2958) * r];
 
-test('curly hair is cut, straight hair and shaved heads are left as they were photographed', () => {
-  for (const p of men) assert.equal(!!barber(p), !!p.look.hair && !['crop', 'swept'].includes(p.look.hair[0]), p.name);
+test('only a crop with an explicit taper gets clipped sides on straight hair', () => {
+  for (const p of men) {
+    const style = p.look.hair?.[0], taper = refinement(p)?.taper;
+    if (taper) {
+      assert.equal(style, 'crop');
+      assert.equal(barber(p).kind, taper);
+      assert.equal(barber({ ...p, look: { ...p.look, hair: ['swept'] } }), null);
+    } else assert.equal(!!barber(p), !!style && !['crop', 'swept'].includes(style), p.name);
+  }
   assert.equal(barber({ ...men[0], look: { ...men[0].look, hair: null } }), null);
 });
 test('a man keeps his barber when he changes club, and no two go home with the same cut', () => {
@@ -49,3 +57,12 @@ test('his neck gets the colour of the plain skin below the shade that his hair t
   const { sides } = look((a, y) => a < 90 ? .9 : y > 1.79 ? 0 : y > 1.742 ? .3 : .75); assert.ok(Math.abs(dim(sides[4]) - .75) < .02, `foot of the neck: ${dim(sides[4])}`); assert.ok(dim(sides[2]) > .7, `nape: ${dim(sides[2])}`);
 });
 test('the shader has room for every colour that is found', () => assert.equal(+BARBER.match(/uBare2\[(\d)\]/)[1], look(() => .9).sides.length));
+
+test('bleached locks have dark roots, a graduated transition and light tips', () => {
+  const blond = [.55, .36, .14], at = y => bleached([0, y, 0], blond);
+  assert.deepEqual(at(1.88), [.020, .013, .009]);
+  for (let i = 0; i < 3; i++) {
+    assert.ok(at(1.88)[i] < at(1.93)[i] && at(1.93)[i] < at(1.975)[i]);
+    assert.ok(Math.abs(at(1.975)[i] - blond[i]) < 1e-9);
+  }
+});

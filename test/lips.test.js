@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { TEAMS } from '../src/game/league.js';
-import { bones, mould } from '../src/characters/bones.js';
+import { alike, bones, mould } from '../src/characters/bones.js';
+import { likeness } from '../src/characters/likeness.js';
 import { bearing, rest } from '../src/characters/bearing.js';
 import { firm, level, soften, teeth } from '../src/characters/expressions.js';
 import { lips, seal } from '../src/characters/lips.js';
@@ -12,7 +13,31 @@ const read = f => JSON.parse(readFileSync(new URL(`../assets/data/${f}`, import.
 const { geo } = read('game.json'), f = read('faces.json'), P = spread(geo.data.pos, geo.meta.pos), uv = spread(geo.data.uv, geo.meta.uv), ix = new Uint16Array(bytes(geo.data.idx)), at = new Uint16Array(bytes(f.vid)), end = geo.meta.groups[0];
 const unpack = (t, k) => { const a = new Int8Array(bytes(t)); return k.map((q, i) => Float32Array.from(a.subarray(i * f.n * 3, (i + 1) * f.n * 3), v => v * q)); }, heads = Object.fromEntries(unpack(f.I, f.si).map((d, i) => [f.who[i], d]));
 const bite = teeth(ix, end, uv, at, P), E = firm(soften(unpack(f.E, f.se), f.names, at, P), f.names, bite), shut = E[f.names.indexOf('shut')], rows = lips(ix, end, uv, at, P);
-const men = TEAMS.flatMap(t => t.roster).filter((_, i) => i % 9 === 0).map(p => { const was = (heads[p.look.head] || new Float32Array(f.n * 3)).slice(), before = level(rest(mould(was.slice(), at, P, bones(p), h => heads[h]), at, P, E, f.names, bearing(p)), was, bite); return { p, before, d: seal(before.slice(), rows, at, P, shut) }; });
+const profile = p => ['k19', 'k31', 'p07'].includes(p.look.head);
+const men = TEAMS.flatMap(t => t.roster).filter((p, i) => i % 9 === 0 || likeness(p) || profile(p)).map(p => {
+  const { head, h2, mix } = p.look, was = (heads[head] || new Float32Array(f.n * 3)).slice();
+  if (heads[h2] && alike(head, h2) && mix) {
+    for (let i = 0; i < was.length; i++) was[i] = was[i] * (1 - mix) + heads[h2][i] * mix;
+  }
+  const before = level(rest(mould(was.slice(), at, P, bones(p), h => heads[h]), at, P, E, f.names, bearing(p)), was, bite);
+  return { p, before, d: seal(before.slice(), rows, at, P, shut) };
+});
+
+test('the k19, k31 and p07 heads have a distinct upper lip in profile between chin and nose', () => {
+  const players = men.filter(({ p }) => profile(p));
+  assert.equal(players.length, 8);
+  for (const { p, d } of players) {
+    // Locate the surface on the finished head using heights on the rest mesh.
+    const front = (lo, hi) => at.reduce((z, v, i) => {
+      const y = P[3 * v + 1];
+      if (Math.abs(P[3 * v]) > .012 || y < lo || y > hi) return z;
+      return Math.max(z, P[3 * v + 2] + d[3 * i + 2] + shut[3 * i + 2]);
+    }, 0);
+    const nose = front(1.825, 1.850), lip = front(1.804, 1.816), chin = front(1.752, 1.780);
+    assert.ok(lip > chin + .001 && lip < chin + .008, p.name);
+    assert.ok(nose > lip + .009 && nose < lip + .017, p.name);
+  }
+});
 // the edge of one lip with the mouth closed: [how far out, height, how far forward], in millimetres, from his right to his left
 const edge = (d, half) => half.filter(s => s.edge && Math.abs(s.x) < .023).map(s => [s.x * 1000, ...[1, 2].map(q => s.l.reduce((t, i) => t + P[at[i] * 3 + q] + d[i * 3 + q] + shut[i * 3 + q], 0) / s.l.length * 1000)]).sort((a, b) => a[0] - b[0]);
 const height = (l, x) => { const j = Math.max(1, l.findIndex(q => q[0] >= x)), a = l[j - 1], b = l[j]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1); };
