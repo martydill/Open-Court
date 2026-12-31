@@ -23,6 +23,16 @@ In `src/game/movement.js`, `wish` marks direct input with `manual`, including re
 
 ## Defense, rebounds and contact
 
+`Posing.step` calls `react` in `src/game/reactions.js` after the usual balance and hand targets are ready. A defender still on the ground follows the reversed shot clock during a fake. If `Fakes.sell` sets `act.bit`, the contest uses the defender's own jump clock. On a drive, project the gap along the dribbler's velocity to tell when he draws level. Fade the guarding arms as the defender turns and accelerates.
+
+`Arms.show` remembers the nearest opponent's side at takeoff. Keep it through `p.board` so the landing follows the same contact after the ball changes hands. A new jump while the previous rebound is still settling in `p.down` gets an earlier shoulder lift. A successful tip releases the hands from tracking the loose ball.
+
+The screener unfolds from `Hands.folded` on the roll or pop clock in `Picks.cur`. Start at time zero. Missing even the first frame lets a call for the ball pull a wrist out of the folded pose before the release starts. An incoming pass takes priority.
+
+In transition, the first six seconds of the shot clock and the direction of travel gate the extra sprint lean. On an outlet, `Throws.catching` can forecast a point behind a fast runner. Keep the visual target on the passer's side and ahead of the chest. Leave `met.at` intact for the catch comparison and the original flight path for the ball.
+
+The ball handler already leans forward in `Posing.runLean`. Give him less of the extra sprint motion than the defender so the dribbling elbow can open when the next move begins. On the first bounce after a catch, `Hands.dribbling` marks the guide hand's new target with `begin`. That lets `Rig.handover` carry its incoming velocity as the hand moves out to shield the ball. Check `test/handles.test.js` for the first frame of each move and `test/pops.test.js` for sudden changes of wrist speed.
+
 Rebounders can catch the ball at different heights. `Arms.landing` uses the jump clock (`q.a.t - q.a.land`) for the bend in the knees and the turn after landing. Use time since the catch (`q.t`) for the hands joining the ball and the eyes lifting towards a pass. The outlet in the animation viewer runs through the regular passing code.
 
 On a standing contest, `Arms.handUp` takes the stagger out of the stance while `Posing.pullUp` controls the stopping steps. On a reach, the hips start to recover while the swipe is still following through. Both use the existing defensive action clocks.

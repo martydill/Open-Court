@@ -68,7 +68,7 @@ export class Holds {
     const pair = this.pairs.get(p);
     if (pair?.p === q.of && q.kind === 'over') {
       // Turn the near shoulder through first, then bring the hips around.
-      const turn = k * (.44 + .45 * pair.pressure);
+      const turn = k * (.31 + .34 * pair.pressure);
       const clear = k * sm(.06, .22, pair.t) * (1 - sm(.30, .55, pair.t));
       return { q, D, pair, body: {
         shift: -.073 * q.side * clear, seat: .043 * pair.hit, lean: .06 + .11 * turn, twist: -q.side * turn, bend: -q.side * (.14 * pair.pressure + .10 * pair.hit),
@@ -116,8 +116,8 @@ export class Holds {
       // Swim the near forearm up past the screener's shoulder and tuck
       // the trailing elbow behind the ribs.
       const up = sm(0, .65, f.hold.pair.pressure) * (1 - sm(.32, .58, f.hold.pair.t));
-      G.arms.arm(f, i, [.20, .08 + .37 * up, .13], [.38, -.55, -.78], k, 26);
-      G.arms.arm(f, 1 - i, [.30, -.32, -.16], [.6, -.55, -.5], k, 16);
+      G.arms.arm(f, i, [.23, -.25 + .55 * up, .34], [.51, -.68, -.35], k, 16);
+      G.arms.arm(f, 1 - i, [.31, -.41, -.06], [.6, -.55, -.5], k, 16);
       return;
     }
     if (D.free) { this.own(f, i, D.free, [.55, -.35, .10], k, m); } else {

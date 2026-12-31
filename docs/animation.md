@@ -38,6 +38,17 @@ Under **Handling the ball**, mirror **Pivot**. The heel should turn around the b
 
 Use Mirror on all three. `test/looks.test.js` checks the timing on the finished poses. The joint and collision checks in `test/solid/` also play them with different builds.
 
+### Reading the other player
+
+In the viewer use Mirror to check each of these on both sides. The two players run on the same clock.
+
+- Under **Defense and rebounds**, compare **Stay down on a pump fake** with **Bite on a pump fake and recover**. The near hand follows the ball while the defender stays grounded. When he jumps, watch the free arm open and the legs split before landing.
+- In **Secure a contested rebound**, the two jumps overlap. Look for the inside knee to lift and the rebounder to turn away from the other player with the ball. Compare **Tip it over a defender**, where the tapping hand stays high, and **Jump again for the rebound**, where the shoulders rise early on the second jump.
+- Under **Contact**, compare **Screen and roll to the rim** with **Screen and pop to the wing**. The viewer shows the screener and defender. An off-camera dribbler goes past the screen to trigger the release. Watch the folded arms open into one high target for a roll or two hands in front of the chest for a pop.
+- Under **Moving**, play **Turn and recover on a drive**, **Take a loose ball upcourt** and **Catch an outlet at a sprint**. Watch the defender bring the arms in to sprint and the receiver look back while running through the pass.
+
+`test/reactions.test.js` measures both outcomes of the fake, the second jump, the hands after a screen and the pursuit. The catalogue tests measure the lead player. The extra checks here run the same joint and speed limits on the partner against four different builds.
+
 ## Paired contact
 
 In **Contact**, choose **Screen and fight over** or **Box out and fight for position**. Both players follow scripted paths. The viewer records both rigs on the same frame and tracks the midpoint between their hips. Mirror switches the side of the approach.

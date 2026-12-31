@@ -275,14 +275,113 @@ const leaning = k => { const { at: [l, f], yaw, way, speed, ball, post } = AGAIN
 const falling = k => take('Contact', 'fall-' + k, FALLS[k].name, { lead: 1 }, S => { S.context('onBall'); S.pose('stance'); S.after(.3, () => { S.halt(); S.G.falls.start(S.p, 0, -1, k); }); S.lands(.6); });
 const reeling = () => take('Contact', 'reel', 'Bumped off balance', { lead: 1 }, S => { S.context('wait'); S.after(.3, () => { S.p.reel = { t: 0, k: 1 }; S.G.contact.jolt(S.p, 0, -1, 3); }); S.after(1.4, () => S.over()); });
 // Script the paths, leaving the poses, contact and release to the game.
-const pair = (id, name, screen) => take('Contact', id, name, { paired: true }, S => {
+// Two players under the regular movement and action clocks. Keep practice
+// controls, but let both men see each other during the pose pass.
+function opponent(S, x, z) {
+  const { G, p } = S, e = S.partner = S.foe(x, z);
+  e.A.seed = .5; e.rig.phase = 0; e.rig.idleT = 1;
+  p.A.next = e.A.next = 1e9;
+  const pose = G.poseAll.bind(G);
+  G.poseAll = dt => {
+    const solo = G.o.solo;
+    G.o.solo = false;
+    try { pose(dt); } finally { G.o.solo = solo; }
+  };
+  return e;
+}
+
+const fake = (id, name, bite) => take('Defense and rebounds', id, name, { paired: true, ball: true }, S => {
+  const { G, p } = S;
+  S.at(0, CT.HZ - 5.6);
+  opponent(S, S.left ? -.32 : .32, 1.55);
+  // Only the viewer chooses the result of the IQ check.
+  const sell = G.fakes.sell.bind(G.fakes);
+  G.fakes.sell = q => {
+    const rnd = G.rnd;
+    G.rnd = () => bite ? 0 : .99;
+    try { sell(q); } finally { G.rnd = rnd; }
+  };
+  S.after(.20, () => { shoots(S); G.fakes.start(p); });
+  S.after(1.65, () => S.over());
+});
+
+const rebound = (id, name, tip, again = false) => take('Defense and rebounds', id, name, { paired: true, ball: true }, S => {
   const { G, p } = S, g = S.left ? -1 : 1;
-  S.at(0, CT.HZ - 3);
+  S.at(-g * .24, CT.HZ - 1.36);
+  const e = opponent(S, g * .89, .04);
+  e.yaw = -.65 * g;
+  const delay = again ? .62 : 0;
+  S.open(); S.drop(g * .30, .31, .79 + delay);
+  if (again) S.after(.06, () => G.defense.jump(p));
+  S.after(.33 + delay, () => G.defense.jump(e));
+  S.after(.40 + delay, () => { G.defense.jump(p); G.controls.held = tip; });
+  S.when(() => p.act?.tipped, () => { S.clear = true; });
+  S.after(1.67 + delay, () => S.over());
+});
+
+// A driver gets a step, a runner catches an outlet, or a guard takes
+// possession of a loose ball. Give the trailing defender a lane to run in.
+const race = (id, name, kind) => take('Moving', id, name, { paired: true, ball: true }, S => {
+  const { G, p } = S, g = S.left ? -1 : 1, beat = kind === 'drive', outlet = kind === 'pass';
+  if (outlet) S.run([0, 1], 5.4, [0, -3.8]);
+  else S.at(0, beat ? CT.HZ - 9 : -3);
+  const e = opponent(S, g * 1.08, beat ? 1.65 : -1.35);
+  if (!beat) e.yaw = 0;
+  const wish = G.movement.wish;
+  G.movement.wish = q => q !== e ? wish(q) : {
+    x: 0, z: outlet || S.t > (beat ? .52 : .42) ? 1 : 0, sprint: true,
+    face: beat && S.t < .57 ? [p.x, p.z] : null
+  };
+  const go = () => {
+    G.moves.putDown(p);
+    S.speed = beat ? 5.4 : 6.5; S.want.z = 1;
+  };
+  if (beat) S.after(.16, go);
+  else {
+    S.lose();
+    S.after(.12, () => {
+      delete G.flight.step; S.hidden = false;
+      if (outlet) {
+        const q = S.mate(-g * 4, -1.5);
+        S.loose({ x: q.x, y: 1.46, z: q.z });
+        G.passing.wild = () => [-g * .36, .08];
+        G.passing.toHands(q, p, { d: 5, kind: 'chest' });
+      } else {
+        G.poss = e.team;
+        S.loose({ x: p.x, y: .88, z: p.z + .46, steal: p });
+      }
+    });
+    S.when(() => G.ball.own === p, () => S.after(outlet ? .15 : .09, go));
+  }
+  S.after(1.65, () => S.over());
+});
+const PURSUIT = [
+  fake('fake-stay', () => tr('Stay down on a pump fake'), false),
+  fake('fake-jump', () => tr('Bite on a pump fake and recover'), true),
+  rebound('board-pair', () => tr('Secure a contested rebound'), false),
+  rebound('again-pair', () => tr('Jump again for the rebound'), false, true),
+  rebound('tip-pair', () => tr('Tip it over a defender'), true),
+  race('beat-pair', () => tr('Turn and recover on a drive'), 'drive'),
+  race('break-pair', () => tr('Take a loose ball upcourt'), 'steal'),
+  race('outlet-pair', () => tr('Catch an outlet at a sprint'), 'pass')
+];
+
+const pair = (id, name, screen, exit) => take('Contact', id, name, { paired: true }, S => {
+  const { G, p } = S, g = S.left ? -1 : 1;
+  S.at(0, CT.HZ - (exit ? 6 : 3));
   const e = S.partner = S.foe(0, screen ? 2 : -1.6);
   G.o.solo = false; G.poss = 0; G.phase = 'live';
   e.A.seed = .5; e.rig.phase = 0; e.rig.idleT = 1;
   p.A.next = e.A.next = 1e9;
-  if (screen) G.picks.cur = { by: p, h: G.p[1], st: 'set' };
+  if (screen) {
+    const h = S.mate(-g * 1.65, -1.2);
+    G.picks.cur = { by: p, h, st: 'set', t: 0, all: 0, x: p.x, z: p.z, side: g, roll: exit === 'roll', out: exit === 'pop' ? [4 * g, 7] : null };
+    if (exit) {
+      h.off = false;
+      G.give(h, 'drib');
+      G.movement.wish = q => q === p ? G.picks.screener(q) : S.want;
+    }
+  }
   else Object.assign(G.ball, { x: 0, y: 3.8, z: CT.HZ, shot: { team: 0, by: G.p[1] } });
   S.pairStep = () => {
     const t = S.t, x = e.x, z = e.z;
@@ -290,7 +389,7 @@ const pair = (id, name, screen) => take('Contact', id, name, { paired: true }, S
       const round = sm(.36, 1.04, t);
       e.x = g * (.21 + .46 * round);
       e.z = p.z + 2 - 2.6 * Math.max(0, t) + .47 * sm(.47, .97, t);
-      e.yaw = Math.PI - g * .61 * Math.sin(Math.PI * round);
+      e.yaw = Math.PI - g * .46 * Math.sin(Math.PI * sm(.34, 1.17, t));
       e.hu = t > .53 && t < 1.04 ? .3 : 0;
     } else {
       G.ball.t = Math.max(0, t);
@@ -298,12 +397,22 @@ const pair = (id, name, screen) => take('Contact', id, name, { paired: true }, S
       e.x = g * (.11 + .50 * sm(.72, 1.48, t));
       e.z = p.z - 1.6 + .96 * sm(.04, .68, t) + .35 * sm(.72, 1.45, t);
     }
+    if (exit) {
+      const P = G.picks.cur;
+      P.h.z = P.z - 1.2 + 2.7 * sm(.78, 1.44, t);
+      G.picks.step(STEP);
+      if (P.st !== 'set') {
+        e.z = P.z + 2 - 2.6 * t + .47;
+        G.movement.step(p, STEP);
+      }
+      G.ball.x = P.h.x; G.ball.z = P.h.z; G.ball.y = 1;
+    }
     const d = Math.hypot(e.x, e.z - p.z);
     if (d < .64) { e.x *= .64 / d; e.z = p.z + (e.z - p.z) * .64 / d; }
     e.vx = (e.x - x) / STEP; e.vz = (e.z - z) / STEP;
     G.t += STEP; G.dt = STEP; G.poseAll(STEP);
   };
-  S.after(1.7, () => S.over());
+  S.after(exit ? 1.87 : 1.7, () => S.over());
 });
 // Run the usual dribble, shot and fall clocks while staging the opponent's path.
 const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: true, ball: true, lead: .6 }, S => {
@@ -311,15 +420,10 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
   S.drib();
   if (post) S.at(0, CT.HZ - 5.7, Math.PI);
   else S.drive(finish ? 4.6 : 4, finish ? 3.6 : 6);
-  const e = S.partner = S.foe(0, 2);
-  e.A.seed = .5; e.rig.phase = 0; e.rig.idleT = 1; p.A.next = e.A.next = 1e9;
+  const e = opponent(S, 0, 2);
   if (post) { G.post.start(p); S.want.z = 1; }
   if (finish) { S.scores(); S.near(3.6, () => { G.shooting.layup(p, null); S.halt(); }); }
-  const pose = G.poseAll.bind(G), move = G.movement.step.bind(G.movement);
-  G.poseAll = dt => {
-    G.o.solo = false;
-    try { pose(dt); } finally { G.o.solo = true; }
-  };
+  const move = G.movement.step.bind(G.movement);
   G.movement.step = (q, dt) => {
     if (q !== e || G.falls.falling(e)) return move(q, dt);
     const t = S.t, x = e.x, z = e.z;
@@ -346,7 +450,10 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
   };
   S.after(finish ? 2 : 1.6, () => S.over());
 });
-const CONTACT = [duel('post', 'Back down and resist'), duel('drive', 'Shoulder past the defender'), duel('finish', 'Finish through contact'), duel('charge', 'Take a charge'), pair('screen-pair', 'Screen and fight over', true), pair('box-pair', 'Box out and fight for position', false), ...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
+const CONTACT = [
+  pair('roll-pair', () => tr('Screen and roll to the rim'), true, 'roll'),
+  pair('pop-pair', () => tr('Screen and pop to the wing'), true, 'pop'),
+  duel('post', 'Back down and resist'), duel('drive', 'Shoulder past the defender'), duel('finish', 'Finish through contact'), duel('charge', 'Take a charge'), pair('screen-pair', 'Screen and fight over', true), pair('box-pair', 'Box out and fight for position', false), ...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
 // --------------------------------------------------------------- waiting about
 const strike = (group, id, name, n, ball) => take(group, id, name, { ball, lead: 1 }, S => { const { G, p } = S; S.free(); S.dead(); S.after(.3, () => { G.acting.strike(p, n, 0, S.left ? 0 : 1); p.A.g.len = LONG(n); }); S.after(.3 + LONG(n) + .4, () => S.over()); });
 const STANDING = [
@@ -374,7 +481,7 @@ const CLIPS = { twoFoot: 'Two-foot gather', left: 'Shuffle left', right: 'Shuffl
 const ALONG = { back: [0, -1], left: [1, 0], right: [-1, 0] };
 const clip = (lib, k, name) => { const c = lib.clips[k]; return take('Captured clips', 'clip-' + k, name, { ball: !!lib.ball[k], loop: c.loop ? [Math.min(1, c.dur), c.dur * Math.max(1.1, Math.ceil(1 / c.dur))] : null, lead: .3 }, S => S.raw(k, ALONG[k] || [0, 1])); };
 // everything there is, in the order of the list
-export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...SCRAMBLING, ...CONTACT, ...STANDING, ...PLAYING, ...CHEERING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]
+export function catalogue(lib) { const own = Object.fromEntries(Object.entries(lib.clips).filter(([k]) => !k.endsWith('~'))); return [...MOVING, ...DRIBBLING, ...SHOTS, ...FORM, ...LAYUPS, ...DUNKING, ...POSTING, ...HANDLING, ...PASSING, ...DEFENDING, ...PURSUIT, ...SCRAMBLING, ...CONTACT, ...STANDING, ...PLAYING, ...CHEERING, ...all(own, CLIPS).map(([k, n]) => clip(lib, k, n))]
     .map(item => typeof item.name === 'function' ? { ...item, name: item.name() } : item);
 }
 export const grouped = l => l.reduce((m, i) => m.set(i.group, [...m.get(i.group) || [], i]), new Map());
