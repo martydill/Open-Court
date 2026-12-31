@@ -88,6 +88,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - run: npm ci
       - run: npm run build
         env:
           BUILD: ${{ steps.version.outputs.tag }}

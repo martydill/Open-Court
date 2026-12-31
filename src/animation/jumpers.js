@@ -43,7 +43,7 @@ const ARM = [[.28, -.04, .08, .32, 100], [.36, -.06, .22, .29, 125], [.44, -.07,
 // Once the ball is clear, reach toward the basket so the wrist can fold over a straight forearm.
 export function armOf(t) { const [x, y, z, d] = [1, 2, 3, 4].map(i => curve(ARM, t, i)), a = d * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { k: sm(.38, .505, t), at: [x, y, z + .09 * sm(.636, .75, t)], h: [0, s, c], n: [0, -c, s] }; }
 // how this shot is drawn, if it is one of those above
-export const jumperOf = a => a.name === 'shot' && !a.ft && JUMPERS[a.kind] || null;
+export const jumperOf = a => a.name === 'shot' && !a.ft && (JUMPERS[a.kind] || a.heave) || null;
 export const endOf = a => (jumperOf(a) || a.f).end || a.f.end || 'guide';
 // how far his body is turned, in radians to his left: what he always does, unless this shot has its own
 export function turnOf(a) { const J = jumperOf(a), t = a.t - a.ph, g = a.hand ? 1 : -1; if (J && J.turn) return curve(J.turn, t, 1) * g * (J.sway && a.sway < 0 ? -.45 : 1); return (a.f.turn || 0) * sm(.06, .30, t) * (1 - sm(.74, 1.0, t)) * g; }

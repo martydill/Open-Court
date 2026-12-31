@@ -13,5 +13,8 @@
     "test:quick": "node --test --test-skip-pattern=\"^simulation - \" \"test/{comments,feet,footwork,holds,math,smooth}.test.js\" \"test/game/{ai,carry,log,movement,physics,playbook,zone}.test.js\" \"test/app/{boxpanel,coachpanel,courtpanel,fullscreen,guide,input,keyfocus,logview,newgame,night,padmenu,remap,rumble,settings,shotview,stars,uniforms}.test.js\" \"test/league/{dice,quick,rules}.test.js\" \"test/broadcast/{graphics,highlights,replay}.test.js\" \"test/camera/film.test.js\" \"test/render/*.test.js\"",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/{app,broadcast,camera,game,league,sound}/**\" --test-coverage-include=\"src/{math,render/quality,render/faces}.js\" --test-coverage-include=\"src/animation/{acting,anim,dunks,handles,idles,joints,jumpers,layups,moves,referees,reserve,sitting,trunk,upright}.js\" \"test/**/*.test.js\"",
     "test:update-replays": "node test/update-replays.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }
