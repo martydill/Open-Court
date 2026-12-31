@@ -127,28 +127,25 @@ for (const [key, { finish }] of Object.entries(DUNKS)) {
   const name = finish === 'arch' ? 'Two-handed tomahawk' : NAMES[finish] || title(finish);
   NAMES[key] = 'Off two feet · ' + name;
 }
-const dunk = (id, name, style, hang) => take('Dunks', id, name, { ball: true, lead: 1 }, S => {
-  const { G, p } = S, D = DUNKS[style]; S.scores(); G.o.dunk = style; if (hang) { G.controls.held = true; S.when(() => p.act && p.act.dunk, () => { p.act.hung = hang; if (!G.antics.rim) p.act.rim = null; }); } S.lands(.9);
+const dunk = (id, name, style, hang, miss) => take('Dunks', id, name, { ball: true, lead: 1 }, S => {
+  const { G, p } = S, D = DUNKS[style];
+  S.clear = true;
+  G.shooting.onTarget = () => {
+    if (!miss) return true;
+    // Start the fixed rolls at the downswing, after the dribble and gather.
+    const rolls = [miss.side, miss.depth, .6, miss.landing];
+    G.rnd = () => rolls.shift() ?? .5;
+    return false;
+  };
+  G.o.dunk = style; if (hang) { G.controls.held = true; S.when(() => p.act && p.act.dunk, () => { p.act.hung = hang; if (!G.antics.rim) p.act.rim = null; }); } S.lands(.9);
   if (D.base === 'shot') { S.at(0, CT.HZ - 1.5); S.after(.4, () => G.dunks.start(p, true)); return; }
   if (!D.lob) { S.drive(5.2, 3.5); S.near(3.5, () => { G.dunks.start(p, false); S.halt(); }); return; }
   S.drive(4.6, 3.3, 0, false); S.lose(); S.near(3.3, () => { if (style.startsWith('putback')) S.miss(style); else S.lob(style); S.halt(); });
 });
-// Give the same release and landing rolls to either hand.
-const missedDunk = (id, name, style, side, depth, landing) => {
-  const item = dunk('miss-' + id, 'Missed dunk, ' + name, style);
-  return { ...item, play(S) {
-    item.play(S);
-    const { G } = S, rolls = [side, depth, .6, landing];
-    G.shooting.target = p => {
-      G.rnd = () => rolls.shift() ?? .5;
-      return G.dunks.short(p.act);
-    };
-  } };
-};
 const DUNKING = [
-  missedDunk('feet', 'stays on his feet', 'one', .87, .18, .8),
-  missedDunk('seat', 'slides into a sitting position', 'two', .08, .66, .2),
-  missedDunk('flat', 'falls on his back', 'tomahawk', .54, .86, .05),
+  dunk('miss-feet', 'Missed dunk, stays on his feet', 'one', null, { side: .87, depth: .18, landing: .8 }),
+  dunk('miss-seat', 'Missed dunk, slides into a sitting position', 'two', null, { side: .08, depth: .66, landing: .2 }),
+  dunk('miss-flat', 'Missed dunk, falls on his back', 'tomahawk', null, { side: .54, depth: .86, landing: .05 }),
   ...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), dunk('hang-one', 'One-handed dunk, two-handed hang', 'one', 'still'), dunk('hang-two', 'Two hands, hanging on the rim', 'two', 'still'),
   ...all(HANGS, { tuck: 'Hanging, heels tucked up', swing: 'Hanging, legs swung up in front', kick: 'Hanging, one leg thrown up', bow: 'Hanging, feet out behind him' }).filter(([k]) => k !== 'still').map(([k, n]) => dunk('hang-' + k, n, k === 'kick' ? 'one' : 'two', k)),
   ...Object.keys(ON_RIM).map(k => { const t = dunk('rim-' + k, ON_RIM[k].name, ON_RIM[k].two ? 'two' : 'one', 'still'); return { ...t, play: S => { S.G.antics.rim = k; t.play(S); } }; })];

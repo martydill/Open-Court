@@ -121,7 +121,7 @@ export class Movement {
       // Keep the approach and rim catch on their original clock. Once clear
       // of the rim, run through the drop faster, easing out at the plant.
       if (a.dunk && a.t > a.off0) {
-        const free = a.done && !a.hg && (a.aim?.make === false || !(a.hang > 0 || a.user && G.controls.held));
+        const free = a.done && !a.hg && (a.miss || !(a.hang > 0 || a.user && G.controls.held));
         const fall = free ? sm(a.rel, a.rel + .09, a.t) * (1 - sm(a.land - .06, a.land + .03, a.t)) : 0;
         a.advance = dt * mix(a.air, clamp((a.land - a.rel) / .33, a.air, 1.22), fall);
         a.t += a.advance;
@@ -140,9 +140,7 @@ export class Movement {
   }
   // a set path to the spot under the rim, then on with what speed is left
   layup(p, a, own, dt) {
-    const G = this.G, px = p.x, pz = p.z;
-    if (own && a.dunk && !a.done && !a.aim && a.t >= a.rel - .09) a.aim = G.shooting.target(p, G.shooting.chance(p, a, 0, false) * G.shooting.through(p, a));
-    if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
+    const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
     else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); }
     else if (a.dunk && !a.hg && (a.lost || a.late || !(a.hang > 0 || a.user && G.controls.held))) {
       const prev = a.t - a.advance;

@@ -190,6 +190,25 @@ describe('dunks', () => {
     assert.equal(b.own?.id, q.id);
     assert.equal(q.st.reb, 1);
   });
+  test('a glancing blow goes farther out and a square one higher, at either basket', () => {
+    for (const end of [1, -1]) {
+      const bounce = depth => {
+        const G = empty(), p = G.p[end > 0 ? 0 : 5], b = G.ball;
+        const a = { ux: 0, uz: end, D: {}, hand: 1 };
+        G.rnd = rolls([.35, depth, .5, .9]);
+        const aim = G.dunks.short(a);
+        b.shot = { by: p, dunk: true, make: false };
+        G.dunks.reject(a, aim.x, end * HOOP + aim.z);
+        const start = Math.hypot(b.vy, b.vz);
+        G.flight.integrate(b, DT, false);
+        assert.ok(b.shot.hit && b.vy > 0 && b.vz * end < 0);
+        assert.ok(Math.hypot(b.vy, b.vz) < start);
+        return b;
+      };
+      const square = bounce(0), glance = bounce(.99);
+      assert.ok(square.vy > glance.vy && Math.abs(square.vz) < Math.abs(glance.vz));
+    }
+  });
   test('the same roll can finish a plain dunk and miss a harder one', () => {
     for (const style of ['two', 'glass']) {
       const G = shooter(3.9, { dunk: style }), p = G.p[0];

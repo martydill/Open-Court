@@ -11,6 +11,7 @@ function clearance(jump, standing) {
 // The throw-down that ends every dunk, however he wound up for it: his arm swings over like a hammer, long at the top and shorter as he pulls it down.
 // ARM: how far the ball gets from his shoulders, in metres; LONG: how much of the time his arm stays that long; ABOVE: how high over the ring he lets go
 const ARM = .80, LONG = .50, ABOVE = .11;
+const CLEAR = .05; // let go this much higher on a miss, before the ball touches the iron
 export const SHORT = .50; // how far in front of the middle of the hoop his hips are when he lets go, in metres, unless the dunk says otherwise
 const HANG = .14; // how far below the ring, in metres, his arms leave his hands to hold it: the rim bends and he swings
 export class Dunking {
@@ -69,7 +70,16 @@ export class Dunking {
     const G = this.G, D = a.D, K = D.ball, t = a.t, q = this.drawn(p, a, t, p.x, p.z, p.yaw), h = G.hoop(p.team); a.sh = q.sh;
     if (D.toss && t >= D.toss && t < D.meet) { this.offGlass(p, a, b); return; }
     const w = D.meet ? sm(D.meet - .001, D.meet, t) : sm(Math.max(a.t0, K[0][0] - .14), Math.max(a.t0 + .08, K[0][0]), t); b.x = mix(b.x, q.b[0], w); b.y = mix(b.y, q.b[1], w); b.z = mix(b.z, q.b[2], w);
-    const e = K[K.length - 1][0]; if (t > e) this.throwDown(a, b, clamp((t - e) / (a.rel - e), 0, 1), h);
+    const e = K[K.length - 1][0];
+    if (t > e) {
+      // Only the outcome is needed now. Leave the spin of a make and the
+      // foul check at release. A block or a lost lob never gets this far.
+      if (a.make == null) {
+        a.make = G.shooting.onTarget(G.shooting.chance(p, a, 0, false) * G.shooting.through(p, a));
+        if (!a.make) a.miss = G.shooting.aim(p, false);
+      }
+      this.throwDown(a, b, clamp((t - e) / (a.rel - e), 0, 1), h);
+    }
     // Keep the standing gather at the launch spot. Move the drawn ball
     // and shoulders with the hips without changing the game's approach.
     if (D.base === 'shot' && t < .64) {
@@ -89,15 +99,15 @@ export class Dunking {
   reject(a, x, z) {
     const G = this.G, b = G.ball;
     a.lost = true; // no grip, rim load or swish
-    Object.assign(b, { x, y: CT.RIM + .16, z, vx: a.ux * .9, vy: -6.4 - G.rnd() * 1.8, vz: a.uz * .9 });
+    Object.assign(b, { x, y: CT.RIM + ABOVE + CLEAR, z, vx: a.ux * .9, vy: -6.4 - G.rnd() * 1.8, vz: a.uz * .9 });
     b.ax = [a.uz, 0, -a.ux];
     G.emit('shot', { by: b.shot.by.id });
     // A hard foul may have already decided the landing.
     if (a.down) return;
     const risk = a.body ? .55 : a.D.base === 'shot' ? .12 : .30, roll = G.rnd();
     if (roll < risk) {
-      const side = (a.hand ? -1 : 1) * (roll < risk * .35 ? .16 : -.52), back = a.back ? 1 : -1;
-      a.down = { x: back * a.ux + side * a.uz, z: back * a.uz - side * a.ux, kind: roll < risk * .35 ? 'flat' : 'seat' };
+      const flat = roll < risk * .35, side = (a.hand ? -1 : 1) * (flat ? .16 : -.52), back = a.back ? 1 : -1;
+      a.down = { x: back * a.ux + side * a.uz, z: back * a.uz - side * a.ux, kind: flat ? 'flat' : 'seat' };
     }
   }
   // From where he has it cocked, over the front of the ring with a long arm, then hard down through the middle. u: how much of that is done, from 0 to 1
@@ -110,11 +120,11 @@ export class Dunking {
     const peak = mix(.56, .40, short), down = Math.max(0, (u - peak) / (1 - peak));
     const over = CT.RIM + ABOVE + .18 * (1 - Math.pow(down, mix(2, 1.3, short)));
     b.y = mix(b.y, Math.max(b.y, over), sm(0, peak, u));
-    if (a.aim && !a.aim.make) {
+    if (a.miss) {
       const w = sm(0, .92, u);
-      b.x += a.aim.x * w;
-      b.z += a.aim.z * w;
-      b.y += .05 * w;
+      b.x += a.miss.x * w;
+      b.z += a.miss.z * w;
+      b.y += CLEAR * w;
     }
   }
   // his own pass: up off the backboard, over the rim both ways, and back to his hand
