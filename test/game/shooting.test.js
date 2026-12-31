@@ -39,17 +39,21 @@ describe('shoot chooses the shot', () => {
   test('from range it is a jump shot', () => { const G = shooter(6); G.shooting.shoot(G.p[0]); assert.equal(G.p[0].act.name, 'shot'); assert.equal(G.ball.st, 'act'); });
   test('standing right under the basket it is a layup', () => { const G = shooter(1.5); G.acting.r = () => .99; G.shooting.shoot(G.p[0]); assert.equal(G.p[0].act.name, 'layup'); assert.equal(!!G.p[0].act.dunk, false); });
   test('driving at the rim a dunker dunks, others lay it in', () => {
-    const f = dunk => { const G = shooter(3); rate(G.p[0], { dunk }); G.p[0].vz = 4; G.shooting.shoot(G.p[0]); return G.p[0].act; }; assert.equal(f(1).dunk, true); const l = f(0); assert.equal(l.name, 'layup'); assert.ok(!l.dunk);
+    const f = dunk => { const G = shooter(3); rate(G.p[0], { dunk }); G.p[0].vz = 4; G.shooting.shoot(G.p[0]); return G.p[0].act; }; assert.equal(f(26).dunk, true); const l = f(25); assert.equal(l.name, 'layup'); assert.ok(!l.dunk);
   });
-  test('too tired to dunk', () => { const G = shooter(3); rate(G.p[0], { dunk: 1 }); G.p[0].vz = 4; G.p[0].en = .05; G.shooting.shoot(G.p[0]); assert.ok(!G.p[0].act.dunk); });
+  test('traffic deters a weak dunker more than a strong one', () => {
+    const drive = dunk => { const G = shooter(3), p = rate(G.p[0], { dunk, jmp: 80 }); p.vz = 4; G.defense.contest = () => ({ c: .65 }); G.shooting.shoot(p); return !!p.act.dunk; };
+    assert.equal(drive(45), false); assert.equal(drive(95), true);
+  });
+  test('too tired to dunk', () => { const G = shooter(3); rate(G.p[0], { dunk: 99 }); G.p[0].vz = 4; G.p[0].en = .05; G.shooting.shoot(G.p[0]); assert.ok(!G.p[0].act.dunk); });
   test('running at the basket from distance is still a jumper', () => { const G = shooter(6.5); G.p[0].vz = 5; G.shooting.shoot(G.p[0]); assert.equal(G.p[0].act.name, 'shot'); });
   test('falling away leans back', () => { const G = shooter(5); G.p[0].vz = -2; G.shooting.shoot(G.p[0]); assert.equal(G.p[0].act.lean, -.20); });
   test('it costs energy', () => { const G = shooter(6); G.shooting.shoot(G.p[0]); assert.ok(G.p[0].en < 1); });
   const crowd = stick => { const G = shooter(4, { user: true }), p = G.p[0]; p.vz = 4; put(G.p[5], 0, p.z + 1.2); G.controls.stick = stick; G.shooting.shoot(p); return p.act; };
   test('stick to the side: euro step that way', () => { const a = crowd({ x: 1, z: 0 }); assert.equal(a.kind, 'euro'); const b = crowd({ x: -1, z: 0 }); assert.equal(b.eu, -a.eu); });
   test('straight at a defender: floater', () => assert.equal(crowd({ x: 0, z: 1 }).kind, 'float'));
-  test('the computer steps around the defender, away from him', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 0 }); p.vz = 4; const e = put(G.p[5], .3, p.z + 1.2); G.acting.r = () => 0; const f = G.shooting.evade(p, 3, 4, 4, 0, 1); assert.equal(f.k, 'euro'); assert.equal(f.side, -1); assert.equal(f.fr, e); });
-  test('the euro step can freeze him', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 0 }); p.vz = 4; const e = put(G.p[5], .3, p.z + 1.2); G.acting.r = () => 0; G.rnd = () => 0; G.shooting.shoot(p); assert.equal(p.act.kind, 'euro'); assert.ok(e.stun > .2); });
+  test('the computer steps around the defender, away from him', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 25 }); p.vz = 4; const e = put(G.p[5], .3, p.z + 1.2); G.acting.r = () => 0; const f = G.shooting.evade(p, 3, 4, 4, 0, 1); assert.equal(f.k, 'euro'); assert.equal(f.side, -1); assert.equal(f.fr, e); });
+  test('the euro step can freeze him', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 25 }); p.vz = 4; const e = put(G.p[5], .3, p.z + 1.2); G.acting.r = () => 0; G.rnd = () => 0; G.shooting.shoot(p); assert.equal(p.act.kind, 'euro'); assert.ok(e.stun > .2); });
   test('left-handers finish left', () => { const G = shooter(1.5); G.acting.r = () => .5; G.p[0].pl = { ...G.p[0].pl, left: true }; assert.equal(G.shooting.handed(G.p[0], .12), true); G.p[0].pl.left = false; assert.equal(G.shooting.handed(G.p[0], .12), false); });
   test('right-handers switch to the left on the left side of the basket', () => { // facing +z, the player's left is +x
     const G = shooter(1.5, {}, 1.5); G.acting.r = () => .5; G.p[0].pl = { ...G.p[0].pl, left: false }; assert.equal(G.shooting.handed(G.p[0], .12), true); G.p[0].x = -1.5; assert.equal(G.shooting.handed(G.p[0], .12), false);
@@ -162,8 +166,31 @@ describe('scoring', () => {
 
 const OWN = Object.keys(DUNKS).filter(k => !DUNKS[k].lob), still = k => DUNKS[k].base === 'shot'; // the ones he does by himself, and those of them from a standstill
 describe('dunks', () => {
+  test('Dunking protects the ball against the same well-timed block', () => {
+    const G = shooter(3), p = G.p[0], e = put(G.p[5], 0, HOOP);
+    rate(e, { blk: 99, jmp: 99 }); G.defense.jump(e); e.act.t = .5;
+    G.defense.due = () => [0, CT.RIM, HOOP]; G.defense.short = () => -.1;
+    const blocked = (dunk, roll) => {
+      G.rnd = () => roll;
+      return G.defense.stopper(rate(p, { dunk }), { name: 'layup', dunk: true, D: DUNKS.two }) === e;
+    };
+    assert.ok(blocked(35, .7)); assert.ok(!blocked(99, .7)); assert.ok(blocked(99, .1));
+  });
+  test('Dunking turns a rim miss into a make on the same roll', () => {
+    const attempt = dunk => {
+      const G = shooter(3, { dunk: 'two' }), p = rate(G.p[0], { dunk });
+      p.vz = 4; G.dunks.start(p, false); G.rnd = () => .95;
+      until(G, () => events(G, 'rim').length || events(G, 'score').length, 3);
+      return G;
+    };
+    const miss = attempt(35), made = attempt(99);
+    assert.equal(miss.ball.shot.make, false); assert.equal(events(miss, 'dunk').length, 0);
+    assert.deepEqual(made.score, [2, 0]); assert.equal(events(made, 'dunk').length, 1);
+    assert.ok(miss.ball.shot.hit && miss.ball.vy > 0);
+    assert.deepEqual(miss.score, [0, 0]);
+  });
   for (const style of OWN) test(`${style}: starts at the shooter, ends in the basket`, () => {
-    const G = shooter(still(style) ? 1.6 : 3.4, { dunk: style }), p = G.p[0]; p.vz = still(style) ? 0 : 4; G.dunks.start(p, still(style)); assert.equal(p.act.style, style); until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); assert.equal(events(G, 'dunk').length, 1); assert.ok(events(G, 'score')[0].dunk); until(G, () => !p.act, 4);
+    const G = shooter(still(style) ? 1.6 : 3.4, { dunk: style }), p = G.p[0]; p.vz = still(style) ? 0 : 4; G.dunks.start(p, still(style)); assert.equal(p.act.style, style); G.rnd = () => .5; until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); assert.equal(events(G, 'dunk').length, 1); assert.ok(events(G, 'score')[0].dunk); until(G, () => !p.act, 4);
   });
   // plays a dunk with either hand and calls each(G, p, a) after every step until he lands
   const watch = (style, each) => { for (const left of [false, true]) for (const x of [-1.5, 1.5]) { const G = shooter(3.4, { dunk: style }, x), p = G.p[0]; G.shooting.handed = () => left; G.acting.r = () => .99; p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => p.act !== a, 4, () => p.act === a && each(G, p, a)); } };
@@ -181,7 +208,7 @@ describe('dunks', () => {
   });
   test('off the backboard: over the rim, off the glass once, and back to his hand', () => {
     for (const x of [-1.4, 0, 1.4]) for (const d of [3.3, 4.2]) {
-      const G = shooter(Math.sqrt(d * d - x * x), { dunk: 'glass' }, x), p = G.p[0], b = G.ball; G.poseAll(DT); G.flight.step(DT); p.vz = 4; G.dunks.start(p); const a = p.act; let was = null, hit = null; const hits = () => events(G, 'glass').length;
+      const G = shooter(Math.sqrt(d * d - x * x), { dunk: 'glass' }, x), p = G.p[0], b = G.ball; G.poseAll(DT); G.flight.step(DT); p.vz = 4; G.rnd = () => .5; G.dunks.start(p); const a = p.act; let was = null, hit = null; const hits = () => events(G, 'glass').length;
       until(G, () => a.done, 4, () => { if (a.toss && a.t < a.D.meet) { assert.ok(Math.hypot(Math.hypot(b.x, b.z - HOOP) - CT.R, b.y - CT.RIM) > CT.B, `touches the rim at ${a.t.toFixed(2)}`); assert.ok(b.z < HOOP + .381); } if (hits() && !hit) hit = [b.x, b.y]; if (was && a.toss) assert.ok(Math.hypot(b.x - was[0], b.y - was[1], b.z - was[2]) < 14 * DT, `jumps at ${a.t.toFixed(2)}`); was = [b.x, b.y, b.z]; });
       assert.equal(hits(), 1); assert.ok(hit[1] > 3.2 && hit[1] < 3.9 && Math.abs(hit[0]) < .8); until(G, G => G.phase === 'made', 2); assert.deepEqual(G.score, [2, 0]); assert.equal(p.st.ast, 0);
     }
@@ -220,7 +247,7 @@ describe('dunks', () => {
     }
   });
   test('it is too late to catch the rim once he has fallen past it', () => { const G = shooter(3.4, { user: true, dunk: 'two' }), p = G.p[0]; G.dunks.start(p); const a = p.act; until(G, () => a.t > 1.27, 4); G.controls.held = true; until(G, () => !p.act, 3); assert.equal(a.hg, 0); assert.equal(events(G, 'hang').length, 0); });
-  test('a layup finishes in the basket', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 0 }); p.vz = 4; G.shooting.layup(p); G.rnd = () => .2; until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); });
+  test('a layup finishes in the basket', () => { const G = shooter(3), p = rate(G.p[0], { dunk: 25 }); p.vz = 4; G.shooting.layup(p); G.rnd = () => .2; until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); });
 });
 
 describe('the fadeaway', () => {

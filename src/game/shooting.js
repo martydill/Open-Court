@@ -1,7 +1,7 @@
 // Jump shots, layups and floaters: choosing one, the shooting motion, and whether it goes in.
 import { clamp, sm, mix, hyp, TAU } from '../math.js';
 import { CT, GRAVITY } from './court.js';
-import { hop, rash } from './ratings.js';
+import { dunkSkill, hop, rash } from './ratings.js';
 import { liftAt, legT } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 import { JUMPERS, armOf, bendOf, setOf, tipOf, turnOf } from '../animation/jumpers.js';
@@ -42,13 +42,25 @@ export class Shooting {
   shoot(p) {
     const G = this.G, post = !!p.post, step = p.used && G.t - p.sold < .9 && G.t - (p.posted ?? -9) < 3; if (post) G.post.end(p); const vv = hyp(p.vx, p.vz), sb = p.sbT > 0; p.sp = p.bk = p.hs = null; const h = G.hoop(p.team), d = G.dh(p), o = G.out(p), tz = (h - p.z) / (d || 1), tx = -p.x / (d || 1), app = p.vx * tx + p.vz * tz, sp = hyp(p.vx, p.vz); p.side = p.sd = p.pl.left ? 1 : -1; p.hx = null; { const f = sb || post ? null : this.evade(p, d, app, vv, tx, tz); if (f) { G.fatigue.spend(p, .05); this.layup(p, f); return; } }
     if (step && d < 3.6 && o > .2) { G.fatigue.spend(p, .05); this.layup(p, { k: 'under' }); return; } const over = post && d > 1.3 && G.defense.contest(p).c > .3; // no room to go straight up
-    if (!over && d < 4.7 && (app > 1.7 || d < 1.9) || !over && d < 5.4 && app > 3.6 && o > 1) { const con = G.defense.contest(p).c, clear = con < .5, near = G.acting.nearest(p)[0], big = p.role > 2, up = p.a.dunk && p.en > .1 && d < 2.15 && d > .35 && app <= 2.3 && o > .15 && con < .6 && (G.o.solo || G.acting.r() < (big ? near > 1.3 ? .75 : .38 : .3)), dk = up || p.a.dunk && app > 2.3 && d > 1.7 && d < 4.0 + (p.a.jmp - 50) * .024 && (clear || con < .3 + p.a.jmp / 250) && p.en > .1 && Math.abs(Math.atan2(p.x, o)) < 1.25; G.fatigue.spend(p, dk ? .08 : .05); if (dk) G.dunks.start(p, up); else this.layup(p, this.finish(p, G.finishing.situation(p, d, app, con, near))); return; } G.fatigue.spend(p, .035); const k0 = G.defense.contest(p).c;
+    if (!over && d < 4.7 && (app > 1.7 || d < 1.9) || !over && d < 5.4 && app > 3.6 && o > 1) {
+      const con = G.defense.contest(p).c, near = G.acting.nearest(p)[0], big = p.role > 2;
+      // Jumping sets the takeoff range. Dunking sets how much pressure he will take on.
+      const skill = dunkSkill(p), ready = skill > 0 && p.en > .1;
+      const chance = big && near > 1.3 ? .75 : .12 + (big ? .45 : .3) * skill;
+      const up = ready && d < 2.15 && d > .35 && app <= 2.3 && o > .15 && con < .2 + .6 * skill && (G.o.solo || G.acting.r() < chance);
+      const drive = ready && app > 2.3 && d > 1.7 && d < 4.0 + (p.a.jmp - 50) * .024 && con < .2 + .65 * skill && Math.abs(Math.atan2(p.x, o)) < 1.25;
+      G.fatigue.spend(p, up || drive ? .08 : .05);
+      if (up || drive) G.dunks.start(p, up);
+      else this.layup(p, this.finish(p, G.finishing.situation(p, d, app, con, near)));
+      return;
+    }
+    G.fatigue.spend(p, .035); const k0 = G.defense.contest(p).c;
     const u = G.mine(p), i = G.controls.stick, away = u ? -(i.x * tx + i.z * tz) : clamp(-app / 2.5, -1, 1), at = { d, con: k0, mid: p.a.mid, back: away, post: +post, fond: p.leans.step, run: app, cross: Math.abs(p.vx * tz - p.vz * tx), spot: +(G.ball.st === 'hold' && !post), one: p.pl.form.one }, kind = sb ? 'jumper' : this.pick(at, u), M = MOVES[kind];
     p.act = { name: 'shot', kind: kind === 'jumper' ? null : kind, away: [-tx, -tz], ...this.formOf(p, M), t: 0, rate: (u ? 1.08 : 1.14) * p.pl.form.tempo * (M.tempo || 1), yaw: Math.atan2(-p.x, h - p.z), x: p.x, z: p.z, done: false, fade: .12, mv: [p.vx, p.vz], sp: sb ? Math.min(sp, 1.7) : sp, drib: G.ball.st === 'drib', let: u ? null : .576 + G.gs() * .035, user: u, d, post, lift: hop(p) + (JUMPERS[kind]?.hop || 0), sway: (p.vx * tz - p.vz * tx) * (p.pl.left ? -1 : 1) < 0 ? -1 : 1, lean: app < -.6 ? sb ? -.13 : -.20 : k0 > .35 && G.acting.r() < .35 ? -.13 : G.acting.r() * .05 - .02 }; if (kind === 'hook') p.act.yaw += p.act.hand ? -Math.PI / 2 : Math.PI / 2; G.ball.st = 'act'; G.emit('squeak', { x: p.x, z: p.z });
   }
   // Someone in the way? Go around him with a euro step, or over him with a floater. The stick decides for you; the computer goes by skill.
   evade(p, d, app, v, tx, tz) { const G = this.G; if (G.o.solo ? app < 1.4 : app < .9 || v < 1.6) return null; const u = G.mine(p), i = G.controls.stick, m = hyp(i.x, i.z), lx = tz, lz = -tx, X = G.acting; let fr = null, fd = 9; for (const e of G.p) { if (e.team === p.team || e.off) continue; const ex = e.x - p.x, ez = e.z - p.z, l = hyp(ex, ez) || 1; if ((ex * tx + ez * tz) / l > .45 && l < fd && l < d + .4) { fd = l; fr = e; } } const lat = u ? m > .45 ? (i.x * lx + i.z * lz) / m : 0 : 0, side = u ? Math.abs(lat) > .60 ? Math.sign(lat) : 0 : fr && fd < 1.9 && X.r() < .52 * p.a.han / 72 ? ((fr.x - p.x) * lx + (fr.z - p.z) * lz > 0 ? -1 : 1) : 0;
-    if (side && suits(MOVES.euro, { d })) return { k: 'euro', side, fr: fd < 2.4 ? fr : null }; const clear = p.a.dunk && p.en > .1 && G.defense.contest(p).c < .3 && d < 4; if (fr && fd < 2.5 && suits(MOVES.float, { d }) && !clear && (u || X.r() < .25 + p.a.mid / 190)) return { k: 'float' }; return null; }
+    if (side && suits(MOVES.euro, { d })) return { k: 'euro', side, fr: fd < 2.4 ? fr : null }; const clear = p.a.dunk > 25 && p.en > .1 && G.defense.contest(p).c < .3 && d < 4; if (fr && fd < 2.5 && suits(MOVES.float, { d }) && !clear && (u || X.r() < .25 + p.a.mid / 190)) return { k: 'float' }; return null; }
   // how he finishes, from what is in his way. The user gets one that fits too
   finish(p, at) { const k = chooseMove('finish', at, this.G.acting.r); return k === 'layup' ? null : { k }; }
   // running layup, euro step or floater: the captured approach is warped so the ball arrives at the rim. Past the hoop, it's the hand on its side, which
@@ -63,7 +75,7 @@ export class Shooting {
   // line: where it goes in the box score, even if somebody else has come on in his place before it lands
   launch(p) {
     const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team); let P = this.chance(p, a, k.c, three) * this.through(p, a); const over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
-    const foul = G.o.solo || late ? null : this.fouledBy(p, a, three); if (foul && !a.dunk) P *= .42; const aim = this.aim(p, G.rnd() < clamp(P, .02, .985)), h = G.hoop(p.team), b = G.ball;
+    const foul = G.o.solo || late ? null : this.fouledBy(p, a, three); if (foul && !a.dunk) P *= .42; const aim = this.aim(p, G.rnd() < clamp(P, .02, a.dunk ? .995 : .985)), h = G.hoop(p.team), b = G.ball;
     b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, late, mark: late ? null : G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, name: a.name, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (a.body && a.body.v > 2.4) b.shot.over = a.body.e.name; if (foul) { G.fouls.onShot(foul, p, b.shot); if (a.body && a.body.e === foul && a.body.v > 2.6 && a.body.k < .7) a.down = { x: -a.body.x, z: -a.body.z, kind: 'seat' }; } if (late && over) G.say(tr('Too late, {name}', { name: p.name }), 'warn'); else if (late) { G.log.write(p.team, tr('Shot clock violation')); G.dead(tr('Shot clock violation'), 1 - p.team); } if (a.D && !a.dunk) b.shot.off = p.rig.risen(a.hand); this.throwAt(p, a, aim.x, h + aim.z);
   }
   // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to
@@ -72,7 +84,11 @@ export class Shooting {
   through(p, a) { const { body: q } = a; if (!q) return 1; return a.dunk ? 1 - .22 * clamp(.35 - q.k, 0, .35) : 1 + (q.k - .5) * .36 * clamp(q.v / 3, .5, 1.3); }
   // how likely it is to go in; c is how well it is contested. The user's timing counts for a jump shot, and so does the computer's.
   chance(p, a, c, three) {
-    const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.name === 'layup') return a.dunk ? a.D.sure ?? .985 : a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c * this.nerve(p, false, true)), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true, true) * (moveOf(a).aim ?? 1) * (1 - .15 * tf);
+    const G = this.G, tf = G.fatigue.tired(p), h = G.hoop(p.team); if (a.dunk) {
+      const risk = 1 - dunkSkill(p), difficulty = .985 - (a.D.sure ?? .985);
+      return .995 - difficulty - risk * (.09 + .12 * c);
+    }
+    if (a.name === 'layup') return a.kind === 'float' ? clamp((.38 + (p.a.mid + p.a.fin) / 200 * .38 - .035 * Math.max(0, hyp(p.x, h - p.z) - 2)) * (1 - moveOf(a).guard * c * this.nerve(p, false, true)), .05, .8) * (1 - .15 * tf) : this.odds(p, p.x, p.z, c * moveOf(a).guard, true, true) * (moveOf(a).aim ?? 1) * (1 - .15 * tf);
     const m = moveOf(a), aim = m.aim ?? 1; c *= m.guard ?? 1; let P = aim * (m.touch ? this.touch(p, a.d, c) : this.odds(p, a.x, a.z, !a.user && three ? c * .35 : c, false, true)) * (1 - .16 * tf); P *= 1 - clamp((a.sp - 1.5) * .07, 0, .28); let { e, good, tag } = G.controls.grade(a, G.D.win * (1 - .35 * c) * (1 - .35 * tf)); if (!a.user) return P * ((1.14 - e * 2) * (p.team ? G.D.sh : 1));
     if (good === 2) P = Math.max(P * 1.75, (three ? .80 : .90) * aim) * (1 - .45 * c * this.nerve(p, three)); else P *= good ? 1.18 : clamp(1 - (e - .08) * 3.4, .16, .85); if (c > .45) tag += `, ${tr('contested')}`; else if (G.o.solo) tag += `, ${distance(hyp(a.x, h - a.z))}`; else if (c < .1) tag += `, ${tr('wide open')}`; if (tf > .55) tag += `, ${tr('tired')}`; G.controls.judge(a, good, tag); return P;
   }
@@ -90,7 +106,21 @@ export class Shooting {
   }
   // send it on an arc through (tx, rim height, tz), or straight down for a dunk
   throwAt(p, a, tx, tz) {
-    const G = this.G, b = G.ball, dx = tx - b.x, dz = tz - b.z, D = Math.max(.12, hyp(dx, dz)), dy = CT.RIM - b.y; b.ax = [dz / D, 0, -dx / D]; b.w = -14; if (a.dunk) { b.x = 0; b.z = G.hoop(p.team); b.y = clamp(b.y, CT.RIM + .09, CT.RIM + .17); b.vx = b.vz = 0; b.vy = -7.6; b.shot.make = true; G.emit('dunk', { by: p.id }); return; }
+    const G = this.G, b = G.ball, dx = tx - b.x, dz = tz - b.z, D = Math.max(.12, hyp(dx, dz)), dy = CT.RIM - b.y; b.ax = [dz / D, 0, -dx / D]; b.w = -14;
+    if (a.dunk) {
+      const h = G.hoop(p.team);
+      b.vx = b.vz = 0; b.vy = -7.6;
+      if (b.shot.make) {
+        b.x = 0; b.z = h; b.y = clamp(b.y, CT.RIM + .09, CT.RIM + .17);
+        G.emit('dunk', { by: p.id });
+      } else {
+        // Strike the outside of the ring on the court side and let the rim rebound it.
+        const r = hyp(tx, tz - h), x = tx / r, z = -Math.sign(h) * Math.abs(tz - h) / r;
+        b.x = .09 * x; b.z = h + .09 * z; b.y = CT.RIM + .25;
+        b.vx = 6.5 * x; b.vz = 6.5 * z; b.vy = -5; a.missed = true;
+      }
+      return;
+    }
     let el = (a.name === 'tip' ? 78 : a.name === 'layup' ? 72 : clamp(60 - D * 1.25, 49, 58) + (a.f ? a.f.arc : 0)) * Math.PI / 180, den; do { den = 2 * Math.cos(el) ** 2 * (D * Math.tan(el) - dy); el += .03; } while (den < .02 && el < 1.52); const v = Math.sqrt(GRAVITY * D * D / Math.max(den, .02)); el -= .03; b.vx = dx / D * v * Math.cos(el); b.vz = dz / D * v * Math.cos(el); b.vy = v * Math.sin(el); G.emit('shot', { by: p.id });
   }
 }

@@ -4,6 +4,8 @@ Notes for changes to `src/league/`, `src/office/`, and the clubs, rosters and le
 
 ## League mode
 
+Dunking ranges from 25 to 99. A 25 means the player cannot dunk. Older rosters and franchise saves use a flag. `migrateDunk` converts it once, giving dunkers a weighted average of Jumping (65%) and Finishing (35%).
+
 - `Career` in `src/league/career.js` is a player's career: a league with `L.s.me`, in which the user is one man and runs no club. `L.boss` is the club the user runs, and -1 in a career, so whatever asks whether the user decides something goes by `L.boss`; `L.s.user` is only the club whose games he follows. A free agent's `tid` is -1 too, so check that first. The file has the coach's trust, points for ratings, offers and the end, and `franchise.js` calls it at each turn of the year. It rolls dice only in a career, so that ordinary leagues stay as they were. `fair` there is what a man of a given rating usually does in a game, and was measured; `test/league/career.test.js` checks it. `src/office/career.js` draws its screens.
 - A trade is plain data too: the clubs, what each one sends, and, where needed, where each thing goes, the terms on picks, cash and new contracts. `src/league/trades.js` says whether it is legal and what each club thinks of it. `src/league/picks.js` keeps track of picks that are owed or can be swapped, and settles them after the lottery.
 - `src/league/stats.js` turns box scores into club totals, advanced figures and game logs. Each player’s season line also counts what his side did while he was on, so usage and the like stay right when he is traded. `src/league/records.js` keeps the records.

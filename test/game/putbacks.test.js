@@ -25,7 +25,7 @@ describe('a tip-in', () => {
 });
 
 // a miss that has just come off the front of the rim, with a man out in front of it
-const bounce = (o = {}, { who = 4, d = 2.3, x = 0, v = [.2, 2.6, -1.1] } = {}) => { const G = empty(o), z = HOOP - Math.sqrt(d * d - x * x), p = put(G.p[who], x, z, { yaw: Math.atan2(-x, HOOP - z), jc: 0, en: 1 }); p.a = { ...p.a, dunk: true, jmp: 80, reb: 80 }; G.phase = 'live'; G.poss = 0; if (o.user) G.ctrl = p; Object.assign(G.ball, { x: 0, y: 3.2, z: HOOP - .3, vx: v[0], vy: v[1], vz: v[2], t: 1, st: 'free', rimT: G.t, shot: { by: G.p[0], pts: 2, team: 0, d: 5, hit: true } }); G.rnd = () => .5; return [G, p]; };
+const bounce = (o = {}, { who = 4, d = 2.3, x = 0, v = [.2, 2.6, -1.1] } = {}) => { const G = empty(o), z = HOOP - Math.sqrt(d * d - x * x), p = put(G.p[who], x, z, { yaw: Math.atan2(-x, HOOP - z), jc: 0, en: 1 }); p.a = { ...p.a, dunk: 99, jmp: 80, reb: 80 }; G.phase = 'live'; G.poss = 0; if (o.user) G.ctrl = p; Object.assign(G.ball, { x: 0, y: 3.2, z: HOOP - .3, vx: v[0], vy: v[1], vz: v[2], t: 1, st: 'free', rimT: G.t, shot: { by: G.p[0], pts: 2, team: 0, d: 5, hit: true } }); G.rnd = () => .5; return [G, p]; };
 
 describe('a putback dunk', () => {
   test('he meets the ball in the air, dunks it, and it is his rebound', () => {
@@ -41,7 +41,7 @@ describe('a putback dunk', () => {
   test('the user presses Shoot, and can hang on the rim', () => { const [G, p] = bounce({ user: true }); G.controls.press('shoot'); assert.ok(p.act.put); until(G, () => p.act && p.act.hg > .3, 4); G.controls.release('shoot'); until(G, () => !p.act, 3); assert.equal(events(G, 'dunk').length, 1); assert.deepEqual(G.score, [2, 0]); });
   test('with the ball out of reach he just jumps', () => { const [G, p] = bounce({ user: true }, { v: [5, 1, -4] }); G.controls.press('shoot'); assert.equal(p.act.name, 'block'); assert.equal(G.ball.st, 'free'); });
   test('not for a man who cannot dunk, is too far out or behind the hoop, has somebody in the way, or no time', () => {
-    const no = f => { const [G, p] = bounce(); f(G, p); assert.equal(G.putbacks.dunk(p), false); assert.equal(G.ball.st, 'free'); assert.equal(p.act, null); }; no((G, p) => { p.a.dunk = false; }); no((G, p) => { p.z = HOOP - 4.5; }); no((G, p) => { p.z = HOOP + 1; }); no(G => put(G.p[5], 0, HOOP - 1.2)); no(G => { G.clock = G.after + .3; }); no(G => { G.ball.shot.team = 1; });
+    const no = f => { const [G, p] = bounce(); f(G, p); assert.equal(G.putbacks.dunk(p), false); assert.equal(G.ball.st, 'free'); assert.equal(p.act, null); }; no((G, p) => { p.a.dunk = 25; }); no((G, p) => { p.z = HOOP - 4.5; }); no((G, p) => { p.z = HOOP + 1; }); no(G => put(G.p[5], 0, HOOP - 1.2)); no(G => { G.clock = G.after + .3; }); no(G => { G.ball.shot.team = 1; });
   });
   test('knocked out of his jump, he leaves the ball to anybody', () => { const [G, p] = bounce(); G.putbacks.dunk(p); run(G, .1); p.halt(); G.step(DT); assert.equal(G.ball.st, 'free'); assert.equal(p.st.reb, 0); });
 });

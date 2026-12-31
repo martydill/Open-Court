@@ -1,5 +1,6 @@
 // What a player's ratings are worth on the floor, and how the difficulty level bends them.
 import { clamp } from '../math.js';
+export const dunkSkill = p => (p.a.dunk - 25) / 74; // 0 cannot dunk, 1 is elite
 export const hop = p => clamp((p.a.jmp - 45) / 100 * .42, 0, .23);           // extra metres off the floor
 export const wear = p => 1.45 - p.a.end / 120;                                // how fast energy drains
 export const rash = p => 1.75 - p.a.iq / 108;                                 // fouls and bad gambles

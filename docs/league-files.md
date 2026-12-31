@@ -105,9 +105,9 @@ Words to choose from:
 | `shoots` | `"left"` or `"right"` |
 | `style` | How he plays. Each position has its own styles, as in the player editor |
 | `overall` | 30 to 99. Ratings that aren't given are moved up or down until his overall is right |
-| `ratings` | `threePoint`, `midRange`, `finishing`, `freeThrows`, `ballHandling`, `basketballIQ`, `defense`, `blocking`, `rebounding`, `jumping`, `speed`, `endurance`: 25 to 99 each |
+| `ratings` | `threePoint`, `midRange`, `finishing`, `dunking`, `freeThrows`, `ballHandling`, `basketballIQ`, `defense`, `blocking`, `rebounding`, `jumping`, `speed`, `endurance`: 25 to 99 each |
 | `tendencies` | `threes`, `drives`, `postUps`, `stepBacks`: what he likes to do when the computer plays him, from 0 to 100. 50 is usual. Those that aren't given follow from his ratings and his name |
-| `dunks` | `true` or `false` |
+| `dunks` | Older files only. If `ratings.dunking` is missing, `false` gives 25 and `true` uses jumping and finishing. |
 | `look` | See below |
 | `body`, `shot` | Fine details of his build and shooting form. Export a player to see them |
 

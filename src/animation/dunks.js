@@ -174,14 +174,16 @@ export function curve(K, t, i) { const n = K.length; if (t <= K[0][0]) return K[
 // which dunk fits: free = metres to the nearest defender, d = distance out, big = post player, jmp = how well he jumps, side = radians
 // off straight on. Lobs are chosen by chooseLob.
 const LONG = ['windmill', 'cradle', 'spin360', 'between', 'mill360', 'statue', 'fly', 'mill2'], BACK = ['reverse', 'reverse1', 'pump'], LEAP = { spin360: 75, between: 78, mill360: 84, fly: 72, stand1: 70, standrev: 74 };
+const flair = dunk => ((dunk - 25) / 74) ** 3;
 const draw = (r, w) => { let t = 0; for (const k in w) t += w[k]; let x = r() * t; for (const k in w) if ((x -= w[k]) <= 0) return k; };
-export function chooseDunk(r, { free, d, big, stand, last, jmp = 99, side = 0 }) {
+export function chooseDunk(r, { free, d, big, stand, last, dunk = 99, jmp = 99, side = 0 }) {
   const w = stand ? { stand: free < 1.35 ? 5 : 2.6, stand1: free < 1.35 ? 1 : 2, standrev: free < 1.35 || d < .8 ? 0 : 1.2 }
     : free < 1.35 ? { two: 3.4, one: 2.8, knee: 2.6, double: 2, side: 1.2 } : free < 2.1 ? { one: 2.6, two: 2.4, tomahawk: 2.4, double: 2, knee: 1.8, side: 1.8, arch: 1.8, reverse: .6, reverse1: .6, pump: .5 }
     : { tomahawk: 1.6, scoop: 1, windmill: 2.6, fly: 2.4, cradle: 2, arch: 2, statue: 1.8, mill2: 1.8, reverse: 1.7, reverse1: 1.7, spin360: 1.7, between: 1.6, pump: 1.5, double: .8, clutch1: .6, side: 1.2, two: 1.1, mill360: 1.1, one: .7 };
   const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; for (const n in LEAP) if (jmp < LEAP[n]) delete w[n]; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double', 'clutch1']) delete w[n];
   if (free > 3.5 && d > 3.2 && d < 4.4 && side < .9) w.glass = 1.6; // nobody near him: time to throw it off the backboard
   if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([DUNKS[last]?.finish || last], .08);
+  cut([...LONG, ...BACK, 'glass', 'scoop', 'arch', 'tomahawk', 'double', 'clutch1', 'side', 'stand1', 'standrev'], flair(dunk));
   // Split each eligible finish's weight in place. This keeps the same
   // single roll, difficulty gates and odds for each kind of finish.
   if (!stand && d >= 2.7 && d <= 4.2) {
@@ -198,6 +200,6 @@ export function chooseDunk(r, { free, d, big, stand, last, jmp = 99, side = 0 })
   return draw(r, w) || (stand ? 'stand' : 'two');
 }
 // what he does with a teammate's lob. free: metres to the nearest defender
-export const chooseLob = (r, { big, free, jmp = 99 }) => draw(r, { alley: big ? 1.6 : 3, alley2: big ? 4 : 1.4, alley3: free > 1.2 && jmp > 72 ? 1.6 : 0, alleyrev: free > 1.6 && jmp > 74 ? 1.1 : 0 });
+export const chooseLob = (r, { big, free, dunk = 99, jmp = 99 }) => draw(r, { alley: big ? 1.6 : 3, alley2: big ? 4 : 1.4, alley3: free > 1.2 && jmp > 72 ? 1.6 * flair(dunk) : 0, alleyrev: free > 1.6 && jmp > 74 ? 1.1 * flair(dunk) : 0 });
 // and with a miss he meets over the rim
-export const choosePutback = (r, { big, free, jmp = 99 }) => draw(r, { putback: big ? 1.4 : 3, putback2: big ? 3.4 : 1, putback3: free > .9 && jmp > 70 ? 1.6 : 0, putback4: big ? 2 : 1.2 });
+export const choosePutback = (r, { big, free, dunk = 99, jmp = 99 }) => draw(r, { putback: big ? 1.4 : 3, putback2: big ? 3.4 : 1, putback3: free > .9 && jmp > 70 ? 1.6 * flair(dunk) : 0, putback4: big ? 2 : 1.2 });

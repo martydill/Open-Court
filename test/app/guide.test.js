@@ -70,6 +70,6 @@ describe('what it says is what happens', () => {
   });
   test('passing', () => {
     const [G, p] = dribbler(0, 0, { d: 7 }), q = put(G.p[1], 3, HOOP - 7); G.controls.press('shoot'); run(G, .2); G.controls.press('pass'); run(G, .5); assert.notEqual(G.ball.own, p); assert.ok(q);
-    const [H, h] = dribbler(0, 0, { d: 8 }), r = put(H.p[4], 1, HOOP - 3.6); r.a = { ...r.a, dunk: 1, jmp: 85 }; r.vz = 4; assert.ok(H.lobs.open(h, r)); assert.equal(H.passing.best(h), r);
+    const [H, h] = dribbler(0, 0, { d: 8 }), r = put(H.p[4], 1, HOOP - 3.6); r.a = { ...r.a, dunk: 99, jmp: 85 }; r.vz = 4; assert.ok(H.lobs.open(h, r)); assert.equal(H.passing.best(h), r);
   });
 });

@@ -78,12 +78,12 @@ describe('rosters', () => {
     for (const p of everyone) {
       for (const k of ['three', 'mid', 'fin', 'han', 'def', 'blk', 'jmp', 'reb', 'ft', 'end', 'iq']) assert.ok(Number.isInteger(p.a[k]) && p.a[k] >= 25 && p.a[k] <= 98, `${p.name} ${k}=${p.a[k]}`);
       assert.ok(p.a.spd > 5 && p.a.spd < 7.2, `${p.name} speed ${p.a.spd}`);
-      assert.ok([0, 1].includes(p.a.dunk));
+      assert.ok(p.a.dunk >= 25 && p.a.dunk <= 99);
       assert.ok(p.s > .9 && p.s < 1.15, `${p.name} scale ${p.s}`);
       assert.ok(p.ovr >= 50 && p.ovr <= 99, `${p.name} overall ${p.ovr}`);
     }
   });
-  test('dunkers can jump and the rest are kept below the rim', () => { for (const p of everyone) assert.ok(p.a.dunk ? p.a.jmp >= 62 : p.a.jmp <= 67, p.name); });
+  test('dunkers can jump and the rest are kept below the rim', () => { for (const p of everyone) assert.ok(p.a.dunk > 25 ? p.a.jmp >= 62 : p.a.jmp <= 67, p.name); });
   test('bigs are taller, block and rebound more; guards handle better', () => {
     const avg = (pos, f) => { const l = everyone.filter(p => p.pos === pos); return l.reduce((a, p) => a + f(p), 0) / l.length; };
     assert.ok(avg(4, p => p.s) > avg(0, p => p.s));
@@ -97,7 +97,7 @@ describe('rosters', () => {
   test('the hand-made starters are kept as written', () => {
     assert.deepEqual(TEAMS[0].roster.slice(0, 5).map(p => p.name), ['Calder', 'Imani', 'Voss', 'Okoro', 'Brandt']);
     assert.deepEqual(TEAMS[15].roster.slice(0, 5).map(p => p.name), ['Dray', 'Soto', 'Lind', 'Marsh', 'Kovac']);
-    const c = TEAMS[0].roster[0]; assert.deepEqual([c.num, c.s, c.a.spd, c.a.three, c.a.mid, c.a.fin, c.a.han, c.a.def, c.a.blk, c.a.dunk], ['7', 1, 6.5, 88, 86, 84, 92, 80, 48, 1]);
+    const c = TEAMS[0].roster[0]; assert.deepEqual([c.num, c.s, c.a.spd, c.a.three, c.a.mid, c.a.fin, c.a.han, c.a.def, c.a.blk, c.a.dunk], ['7', 1, 6.5, 88, 86, 84, 92, 80, 48, 74]);
   });
   test('the generated rosters do not drift', () => {
     // A change here means every club has different players and saved line-ups point at strangers.
