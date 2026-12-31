@@ -133,7 +133,23 @@ const dunk = (id, name, style, hang) => take('Dunks', id, name, { ball: true, le
   if (!D.lob) { S.drive(5.2, 3.5); S.near(3.5, () => { G.dunks.start(p, false); S.halt(); }); return; }
   S.drive(4.6, 3.3, 0, false); S.lose(); S.near(3.3, () => { if (style.startsWith('putback')) S.miss(style); else S.lob(style); S.halt(); });
 });
-const DUNKING = [...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), dunk('hang-one', 'One-handed dunk, two-handed hang', 'one', 'still'), dunk('hang-two', 'Two hands, hanging on the rim', 'two', 'still'),
+// Give the same release and landing rolls to either hand.
+const missedDunk = (id, name, style, side, depth, landing) => {
+  const item = dunk('miss-' + id, 'Missed dunk, ' + name, style);
+  return { ...item, play(S) {
+    item.play(S);
+    const { G } = S, rolls = [side, depth, .6, landing];
+    G.shooting.target = p => {
+      G.rnd = () => rolls.shift() ?? .5;
+      return G.dunks.short(p.act);
+    };
+  } };
+};
+const DUNKING = [
+  missedDunk('feet', 'stays on his feet', 'one', .87, .18, .8),
+  missedDunk('seat', 'slides into a sitting position', 'two', .08, .66, .2),
+  missedDunk('flat', 'falls on his back', 'tomahawk', .54, .86, .05),
+  ...all(DUNKS, NAMES).map(([k, n]) => dunk('dunk-' + k, n, k)), dunk('hang-one', 'One-handed dunk, two-handed hang', 'one', 'still'), dunk('hang-two', 'Two hands, hanging on the rim', 'two', 'still'),
   ...all(HANGS, { tuck: 'Hanging, heels tucked up', swing: 'Hanging, legs swung up in front', kick: 'Hanging, one leg thrown up', bow: 'Hanging, feet out behind him' }).filter(([k]) => k !== 'still').map(([k, n]) => dunk('hang-' + k, n, k === 'kick' ? 'one' : 'two', k)),
   ...Object.keys(ON_RIM).map(k => { const t = dunk('rim-' + k, ON_RIM[k].name, ON_RIM[k].two ? 'two' : 'one', 'still'); return { ...t, play: S => { S.G.antics.rim = k; t.play(S); } }; })];
 // --------------------------------------------------------------- with his back to the basket

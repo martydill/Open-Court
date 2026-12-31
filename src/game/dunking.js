@@ -78,6 +78,28 @@ export class Dunking {
       a.sh = q.sh.map((v, i) => v + b.lead[i]);
     }
   }
+  // Strike the outside shoulder of the near iron. Vary both the angle round
+  // the hoop and how squarely he hits it. Flight.integrate supplies the rebound.
+  short(a) {
+    const G = this.G, side = (a.hand ? -1 : 1) * (a.back ? -1 : 1);
+    const angle = side * (G.rnd() - .35) * 1.65, r = CT.R + .04 + .036 * G.rnd();
+    const out = r * Math.cos(angle), across = r * Math.sin(angle);
+    return { make: false, x: -a.ux * out + a.uz * across, z: -a.uz * out - a.ux * across };
+  }
+  reject(a, x, z) {
+    const G = this.G, b = G.ball;
+    a.lost = true; // no grip, rim load or swish
+    Object.assign(b, { x, y: CT.RIM + .16, z, vx: a.ux * .9, vy: -6.4 - G.rnd() * 1.8, vz: a.uz * .9 });
+    b.ax = [a.uz, 0, -a.ux];
+    G.emit('shot', { by: b.shot.by.id });
+    // A hard foul may have already decided the landing.
+    if (a.down) return;
+    const risk = a.body ? .55 : a.D.base === 'shot' ? .12 : .30, roll = G.rnd();
+    if (roll < risk) {
+      const side = (a.hand ? -1 : 1) * (roll < risk * .35 ? .16 : -.52), back = a.back ? 1 : -1;
+      a.down = { x: back * a.ux + side * a.uz, z: back * a.uz - side * a.ux, kind: roll < risk * .35 ? 'flat' : 'seat' };
+    }
+  }
   // From where he has it cocked, over the front of the ring with a long arm, then hard down through the middle. u: how much of that is done, from 0 to 1
   throwDown(a, b, u, h) {
     const f = (b.x - a.sh[0]) * a.ux + (b.z - a.sh[2]) * a.uz, y = b.y - a.sh[1], l = (b.x - a.sh[0]) * a.uz - (b.z - a.sh[2]) * a.ux, F = -a.sh[0] * a.ux + (h - a.sh[2]) * a.uz, Y = CT.RIM + ABOVE - a.sh[1], S = -a.sh[0] * a.uz - (h - a.sh[2]) * a.ux; // forward, up and to the side of his shoulders: now, and where it has to go
@@ -88,6 +110,12 @@ export class Dunking {
     const peak = mix(.56, .40, short), down = Math.max(0, (u - peak) / (1 - peak));
     const over = CT.RIM + ABOVE + .18 * (1 - Math.pow(down, mix(2, 1.3, short)));
     b.y = mix(b.y, Math.max(b.y, over), sm(0, peak, u));
+    if (a.aim && !a.aim.make) {
+      const w = sm(0, .92, u);
+      b.x += a.aim.x * w;
+      b.z += a.aim.z * w;
+      b.y += .05 * w;
+    }
   }
   // his own pass: up off the backboard, over the rim both ways, and back to his hand
   offGlass(p, a, b) {

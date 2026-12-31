@@ -165,6 +165,40 @@ describe('dunks', () => {
   for (const style of OWN) test(`${style}: starts at the shooter, ends in the basket`, () => {
     const G = shooter(still(style) ? 1.6 : 3.4, { dunk: style }), p = G.p[0]; p.vz = still(style) ? 0 : 4; G.dunks.start(p, still(style)); assert.equal(p.act.style, style); until(G, G => G.phase === 'made', 4); assert.deepEqual(G.score, [2, 0]); assert.equal(events(G, 'dunk').length, 1); assert.ok(events(G, 'score')[0].dunk); until(G, () => !p.act, 4);
   });
+  test('a short dunk hits the rim, resets the clock and stays live for a rebound', () => {
+    const G = shooter(3.4, { user: true, dunk: 'one' }), p = G.p[0], b = G.ball;
+    G.controls.held = true; G.sc = 8; G.rnd = () => .999;
+    G.dunks.start(p);
+    const a = p.act;
+    until(G, () => a.done, 2);
+    const shot = b.shot;
+    assert.ok(shot.dunk && !shot.make && shot.hit);
+    assert.equal(G.sc, 14);
+    assert.equal(G.phase, 'live');
+    assert.equal(G.hoops.through[0], -9);
+    assert.ok(G.hoops.rim[0].v > 0);
+    assert.ok(b.vy > 0 && Math.hypot(b.vx, b.vz) > 1);
+    assert.ok(Math.hypot(b.x, b.z - HOOP) > CT.R && b.y > CT.RIM);
+    assert.equal(events(G, 'rim').length, 1);
+    until(G, () => b.y < 2.2, 2);
+    assert.deepEqual(G.score, [0, 0]);
+    assert.deepEqual([p.st.fga, p.st.fgm, shot.mark.made], [1, 0, false]);
+    assert.ok(G.log.list.some(l => l.kind === 'miss' && l.shot === shot));
+    for (const n of ['dunk', 'hang', 'score', 'fall']) assert.equal(events(G, n).length, 0, n);
+    const q = put(G.p[5], b.x, b.z);
+    G.flight.step(DT);
+    assert.equal(b.own?.id, q.id);
+    assert.equal(q.st.reb, 1);
+  });
+  test('the same roll can finish a plain dunk and miss a harder one', () => {
+    for (const style of ['two', 'glass']) {
+      const G = shooter(3.9, { dunk: style }), p = G.p[0];
+      G.rnd = () => .97; G.dunks.start(p);
+      until(G, () => p.act.done, 2);
+      assert.equal(G.ball.shot.make, style === 'two');
+      assert.equal(!!G.ball.shot.hit, style === 'glass');
+    }
+  });
   // plays a dunk with either hand and calls each(G, p, a) after every step until he lands
   const watch = (style, each) => { for (const left of [false, true]) for (const x of [-1.5, 1.5]) { const G = shooter(3.4, { dunk: style }, x), p = G.p[0]; G.shooting.handed = () => left; G.acting.r = () => .99; p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => p.act !== a, 4, () => p.act === a && each(G, p, a)); } };
   const turned = style => { let sum = 0, y = null, n = 0; const all = []; watch(style, (G, p, a) => { if (n !== a) { n = a; y = a.y0; sum = 0; all.push(0); } sum += Math.atan2(Math.sin(p.yaw - y), Math.cos(p.yaw - y)); y = p.yaw; all[all.length - 1] = sum; }); return all; };
