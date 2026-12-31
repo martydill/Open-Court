@@ -12,7 +12,7 @@ const { Vector3 } = await import('three');
 test('the women’s menu frames the selected starter and keeps her teammates to either side', () => {
   const G = game(), cam = { p: new Vector3(), t: new Vector3() };
   const director = { cam, camera: {}, shallow() {} };
-  const show = new Showcase({ G, director, teams: G.T, choice: loadChoice(true), stage: { house() {}, spotlight() {} }, markers: { hide() {} } });
+  const show = new Showcase({ G, squad: { feature() {} }, director, teams: G.T, choice: loadChoice(true), stage: { house() {}, spotlight() {} }, markers: { hide() {} } });
   show.pose();
   const star = show.star, head = star.rig.bone('Head', [0, 0, 0]);
   assert.equal(G.T[0].nick, 'Breakers');
