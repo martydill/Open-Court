@@ -1,0 +1,165 @@
+// Read the other player's movement after the game has chosen both actions.
+// These offsets never feed the aim, takeoff or collision calculations.
+import { clamp, hyp, sm, TAU } from '../math.js';
+
+export function react(G, f, pose) {
+  const { p, a, own, arm, ball, take } = f;
+  if (G.phase !== 'live' || f.lie || f.cel || p.emo || f.rest) return;
+  if (a?.name === 'block' && arm?.hands === 'inTheAir') {
+    if (a.bit && !arm.slap) fooled(f, pose);
+    if (arm.s.board) contest(f, pose, a, arm.s);
+    return;
+  }
+  if (a) return;
+  if (arm?.hands === 'chin') return contest(f, pose, arm.q.a, arm.s);
+  if (arm || f.hold || p.reel || f.impact || p.stun > 0) return;
+  const pick = G.picks.cur;
+  if (pick?.by === p && !take && !own && (pick.st === 'pop' || pick.st === 'roll')) {
+    return release(G, f, pose, pick);
+  }
+  if (f.screen || p.post || p.sp || p.hs || p.bk || p.cr || f.ag && f.ag.n !== 'call') return;
+  const h = ball.own;
+  if (h && f.def && !take && !f.work && !f.recoil && h.team !== p.team) {
+    if (h.act?.fake) return stay(f, pose, h);
+    if (ball.st === 'drib') recover(f, pose, h);
+  }
+  // Run the break only while the ball is moving towards the attacking end.
+  // A pass can lead a runner even after the rest of the defense is back.
+  if (take && !take.had) return outlet(f, pose);
+  if (G.o.solo || !h || h.team !== G.poss || ball.st !== 'drib' || G.sc < 18) return;
+  const dir = G.dir(h.team), run = sm(2.2, 5.3, dir * h.vz) * sm(2, 5, f.vf);
+  if (!run) return;
+  if (own || f.def && (h.z - p.z) * dir > 0 && f.near < 6) {
+    const k = run * (own ? 1 : 1 - sm(3.5, 6, f.near));
+    const stride = Math.cos(TAU * (p.rig.phase - .41));
+    pose.bow += (own ? .10 : .19) * k;
+    pose.seat -= .067 * k;
+    pose.twist += .16 * stride * k;
+    pose.nod = [-.13 * k, .04 * stride * k, 0];
+  }
+}
+
+// Stay on the floor and show one hand. Follow the ball back down on the
+// reverse part of the fake, keeping the off hand low against the drive.
+function stay({ p, c, s, H }, pose, h) {
+  const x = h.x - p.x, z = h.z - p.z, d = hyp(x, z);
+  const k = sm(.14, .34, h.act.t) * (1 - sm(1.6, 2.45, d)) * sm(.1, .7, s * x + c * z);
+  if (!k) return;
+  const side = Math.sign(c * x - s * z) || (h.pl.left ? -1 : 1);
+  const hand = H[side > 0 ? 0 : 1];
+  if (!hand) return;
+  hand.p[1] += (1.97 * p.s - hand.p[1]) * k;
+  hand.p[0] -= c * side * .24 * k;
+  hand.p[2] += s * side * .24 * k;
+  hand.rate += 10 * k;
+  hand.w += .15 * k;
+  pose.seat -= .08 * k;
+  pose.twist -= .22 * side * k;
+  pose.shrug += .44 * k;
+  pose.nod = [-.17 * k, 0, 0];
+}
+
+function fooled({ a, arm }, pose) {
+  const t = a.t, g = arm.s.side;
+  const up = sm(.16, .38, t) * (1 - sm(.47, .70, t));
+  const land = sm(.46, a.land, t) * (1 - sm(a.land, a.end, t));
+  // The contest carries him forward. Split the legs for balance, then
+  // turn back to the ball as his hands come down.
+  pose.turn += g * (.26 * up - .20 * land);
+  pose.nod = [.31 * land, .10 * g * up, -.26 * g * up];
+  const i = g > 0 ? 0 : 2;
+  pose.legs[i] += .29 * up;
+  pose.legs[3 - i] += .42 * up;
+  pose.round += .56 * land;
+}
+
+// In the lane, open the near shoulder once the dribbler gets level.
+// When both are sprinting, let the arms pump instead of shuffling sideways.
+function recover({ p, s, c, vf, H }, pose, h) {
+  const x = h.x - p.x, z = h.z - p.z, d = hyp(x, z), speed = hyp(h.vx, h.vz);
+  if (d > 3.5 || speed < 2) return;
+  const past = (x * h.vx + z * h.vz) / speed;
+  const k = sm(-1.45, .08, past) * sm(2, 4, speed) * (1 - sm(1.6, 3.5, d));
+  const side = clamp((c * x - s * z) / .78, -1, 1), turn = side * k;
+  const push = sm(1.2, 4, vf);
+  pose.shift += .096 * turn;
+  pose.twist += .52 * turn;
+  pose.seat -= .082 * push * k;
+  pose.nod = [-.08 * k, -.13 * turn, .36 * turn];
+  for (const hand of H) if (hand) hand.w *= 1 - push * k;
+}
+
+function contest({ arm }, pose, a, show) {
+  const { crowd = 0, rival = 0 } = show, t = a.t;
+  if (show.again) {
+    // A second effort comes straight out of the previous landing.
+    // Lift the shoulders early and keep the eyes up during the reload.
+    const spring = 1 - sm(.18, .36, t);
+    pose.shrug += .52 * spring;
+    pose.nod = [-.26 * spring, 0, 0];
+    pose.round += .37 * spring;
+  }
+  if (crowd) {
+    // Shoulder to shoulder, gather away from the other jumper and come
+    // down on the outside leg. The hands still track the incoming ball.
+    const up = sm(.15, .33, t) * (1 - sm(.52, .73, t)) * crowd;
+    const down = sm(.46, .76, t) * (1 - sm(.83, 1.19, t)) * crowd;
+    const i = rival > 0 ? 0 : 2;
+    if (pose.legs) {
+      pose.legs[i] += .24 * up;
+      pose.legs[i + 1] += .26 * up;
+      pose.legs[3 - i] += .16 * up;
+    }
+    pose.turn -= rival * (.16 * up + .28 * down);
+    pose.shift -= rival * .09 * down;
+    pose.round += .40 * down;
+    pose.nod = [(pose.nod?.[0] || 0) + .12 * down, -.16 * rival * up, rival * .20 * up];
+    if (arm.hands === 'chin') pose.seat += .09 * down;
+  }
+  if (a.tipped) {
+    // Keep the tapping shoulder high through the follow-through.
+    const k = 1 - sm(.58, .79, t);
+    pose.shrug += .54 * k;
+    pose.nod = [-.23 * k, 0, 0];
+  }
+}
+
+function release(G, f, pose, pick) {
+  const { t, side, st } = pick, roll = st === 'roll';
+  const load = sm(0, .12, t) * (1 - sm(.12, .32, t));
+  const open = sm(.08, .35, t) * (1 - sm(.58, 1.02, t));
+  if (t >= 1.02) return;
+  // Unfold from the brace. Roll with the inside shoulder down or
+  // step out facing the passer with both hands ready for a shot.
+  pose.shift += side * (.074 * load - .04 * open);
+  pose.seat += .086 * load - (roll ? .065 : 0) * open;
+  pose.sink += .085 * load + (roll ? 0 : .05) * open;
+  pose.bow += (roll ? .23 : .09) * load;
+  pose.twist -= side * (.42 * load + (roll ? .38 : .17) * open);
+  pose.nod = [-.11 * open, .09 * side * load, -.30 * side * open];
+  for (const i of [0, 1]) {
+    const target = i === (side > 0 ? 1 : 0);
+    const wrist = roll ? target ? [.39, .32, .31] : [.42, -.34, .10] : [.25, -.09, .47];
+    const unfold = sm(0, .22, t);
+    G.arms.arm(f, i, wrist, [.54, -.7, -.26], 1 - sm(.60, 1.02, t), 15, [-.43, .18, .86]);
+    const h = f.H[i];
+    if (unfold < 1) {
+      const folded = G.posing.hands.folded(f, i);
+      h.p = h.p.map((v, j) => folded[j] + (v - folded[j]) * unfold);
+    }
+    h.calm = true;
+    f.F[i] = .94;
+  }
+}
+
+function outlet({ p, take, ball, c, s, vf }, pose) {
+  const from = ball.pass?.from;
+  if (from?.x == null || vf < 3.5) return;
+  const side = clamp((c * (from.x - p.x) - s * (from.z - p.z)) / 2, -1, 1);
+  const k = sm(3.5, 5.6, vf) * take.k;
+  // Look over the shoulder, keep running through the catch.
+  pose.twist += (.62 * side - pose.twist) * k;
+  pose.shift *= 1 - .65 * k;
+  pose.nod = [-.09 * k, -.09 * side * k, .39 * side * k];
+  pose.seat -= .053 * k;
+}
