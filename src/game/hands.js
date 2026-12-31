@@ -21,13 +21,53 @@ export class Hands {
     else if (a && a.D && a.name === 'layup' && !a.dunk) { const q = G.finishing.ball(p, a), up = p.rig.risen(a.hand); this.finishing(f, { sh: q.sh, b: q.b.map((v, i) => v + up[i]) }); }
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
+    if (!a && !f.own && !f.arm && !f.hold && !f.take && !f.ag && !f.screen && !f.cel) {
+      this.counter(f);
+      if (!f.def && !f.work && p.A.ctx === 'offReady') this.offer(f);
+    }
     if (f.hold) G.holds.hands(f); if (f.screen) this.screening(f); if (f.cel) G.antics.hands(f); if (f.ag && !a && !f.own && !f.arm && !f.hold && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
     if (a && a.name !== 'block' || f.own && (p.cr || f.arm)) for (const h of f.H) if (h) h.exact = h.join = true;
+  }
+  // Show the passer one hand on the way out of a cut. Bring the other
+  // hand up on the stop, leaving actual catches to the pass animation.
+  offer(f) {
+    const { p, c, s, ball, near, stop, push, sp } = f;
+    const side = (c * (ball.x - p.x) - s * (ball.z - p.z)) / (near || 1);
+    const set = stop * (1 - sm(.34, .64, p.hl?.t || 0));
+    const run = Math.max(push, p.cut ? sm(1, 3, sp) : 0);
+    const k = Math.max(set, run) * sm(.8, 2, near);
+    if (!k) return;
+    f.offer = { side, k, set };
+    for (const i of BOTH) {
+      const show = k * Math.max(set, sm(-.14, .55, sign(i) * side));
+      if (show < .05 || f.H[i]?.w > show) continue;
+      const open = 1 - set;
+      this.G.arms.arm(f, i, [.26 + .22 * open, -.12 + .18 * open, .44 - .10 * open],
+        [.51, -.70, -.24], .9 * show, 17, [-.28, .14, .92]);
+      f.F[i] = .95;
+    }
+  }
+  // Open the outside arm during a cut. On a hard stop both arms come
+  // forward for balance and fold back in as the knees straighten.
+  counter(f) {
+    const { cut, stop, p, H } = f;
+    if (cut && !cut.stay && !H[cut.k]) {
+      const k = cut.w * sm(0, cut.on, cut.t) * (1 - sm(cut.on, cut.off, cut.t));
+      this.G.arms.arm(f, cut.k, [.62, -.32, .12], [.62, -.68, -.40], .85 * k, 19);
+    } else if (stop) {
+      const k = stop * (1 - sm(.23, .48, p.hl.t));
+      for (const i of BOTH) if (!H[i]) this.G.arms.arm(f, i, [.42, -.29, .38], [.48, -.65, -.40], .72 * k, 14);
+    }
   }
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
   dribbling(f) {
     const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
+    if (f.exit && !f.exit.back && !p.hs) {
+      // The old dribble hand guards the new lane for the first stride.
+      this.G.arms.arm(f, j, [.38, -.28, .39], [.54, -.70, -.30], f.exit.k * .86, 17);
+      return;
+    }
     if (A.gk > .25) { const shield = Math.cos((p.drp - .25) * TAU); H[j] = { p: W(g * (.36 + .045 * shield), (1.22 - .16 * A.gk - .055 * shield) * p.s, .46 + .04 * shield), f: dv(-g * .80, .12, .55), n: dv(-g * .10, -.35, .95), w: sm(.25, .7, A.gk) * .9, pole: [.42, -.60, -.15], rate: 7 }; return; }
     const lo = 1 - sm(2.2, 4.2, hyp(p.vx, p.vz)), bob = Math.cos((p.drp - .1) * TAU) * (.035 + .03 * (1 - sm(1, 2.7, Math.abs(f.vl)))); H[j] = { p: W(g * .37, (1.03 + bob) * p.s, .20 + bob * .8), f: dv(-g * .22, .06, .97), n: dv(-g * .45, -.85, .1), w: .72 * lo, pole: [.18, -.40, -.85], rate: 7 };
   }
@@ -58,7 +98,8 @@ export class Hands {
     this.gather(frame, b, 1);
     const h = H[i], off = sm(.55, .73, a.t);
     if (!h || !off) return;
-    const down = sm(.73, a.rel, a.t), wide = a.kind === 'float' ? .14 : .25;
+    const float = a.kind === 'float', wide = float ? .16 : .25;
+    const down = float ? .53 * sm(.79, a.rel, a.t) : sm(.73, a.rel, a.t);
     const shoulder = p.rig.shoulder(i), reach = dv(side * wide, .04 - .36 * down, .42 - .20 * down);
     const blend = (from, to) => from.map((v, j) => mix(v, to[j], off));
     h.p = blend(h.p, shoulder.map((v, j) => v + reach[j] * p.s));

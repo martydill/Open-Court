@@ -117,7 +117,10 @@ export class Flight {
   }
   // A blocked shot is a miss to be rebounded like any other, though b.shot is gone by then. A pass from before the miss is no assist any more. After a foul on the shot the whistle has gone, and there is nothing to rebound. The shot clock went to 14 if the ball touched the rim, in integrate(); after an airball it goes on from where it was. down: he is on the floor, and stays there
   pickUp(b, p, down = false) {
-    const G = this.G, s = b.shot, made = G.phase === 'made', miss = s ? !s.scored && !s.late && s.by : b.blocked, off = miss && p.team === (s || b.blocked).team; if (miss) G.passing.last = null; if (miss && G.phase === 'live' && !G.fouls.pending) { p.st.reb++; G.log.rebound(p, off); G.emit('rebound', { by: p.id, off }); }
+    const G = this.G, s = b.shot, made = G.phase === 'made', miss = s ? !s.scored && !s.late && s.by : b.blocked, off = miss && p.team === (s || b.blocked).team; if (miss) G.passing.last = null; if (miss && G.phase === 'live' && !G.fouls.pending) {
+      if (s && !off && !G.mine(miss)) miss.A.missAt = G.t;
+      p.st.reb++; G.log.rebound(p, off); G.emit('rebound', { by: p.id, off });
+    }
     if (!down) { G.arms.caught(p, b); p.act = null; } b.shot = null; G.give(p, 'hold'); if (made) { G.sc = 24; G.inbounds.start(p); }
   }
   // somebody in the front row, a photographer or the scorer's table sends a ball back that is no higher than they are

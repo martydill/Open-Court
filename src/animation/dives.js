@@ -8,7 +8,10 @@ export const DOWN = .42, MEET = .48, LIE = .95, UP = 1.85;
    body: [t, tipped forward and back arched in degrees, metres of air under him, head lifted, in radians]
    legs: [t, front thigh, front knee, back thigh, back knee], in radians, the front one being the one he doesn't push off with
    when: d is how far away the ball is */
-const RISE = [[1.16, 66, -6, 0, .30], [1.38, 52, -14, 0, .30], [1.60, 26, -10, 0, .10], [UP, 0, 0, 0, 0]], KNEES = [[1.16, 1.30, 1.75, 1.05, 1.70], [1.38, 1.80, 1.70, .55, 1.70], [1.60, 1.15, 1.35, .20, .80], [UP, 0, 0, 0, 0]];
+// Push the chest clear, draw the lead knee under the ribs, then stand
+// on that foot while the other leg is still straightening behind.
+const RISE = [[1.06, 77, 8, 0, .49], [1.20, 61, -6, 0, .39], [1.38, 52, -14, 0, .30], [1.60, 28, -10, 0, .16], [UP, 0, 0, 0, 0]];
+const KNEES = [[1.06, .72, 1.24, .24, .79], [1.20, 1.61, 1.88, .68, 1.40], [1.38, 1.85, 1.77, .44, 1.57], [1.60, 1.15, 1.35, .14, .69], [UP, 0, 0, 0, 0]];
 export const DIVES = {
   flat: {
     name: 'Dive, both hands', reach: .98, when: { d: [1.1, 9] }, odds: () => 1, body: [[0, 14, 4, 0, .05], [.06, 26, 2, .04, .14], [.13, 49, 4, .16, .26], [.21, 71, 8, .20, .38], [.30, 84, 13, .18, .48], [DOWN, 89, 18, .02, .55], [.54, 88, 20, 0, .60], [LIE, 87, 18, 0, .55], ...RISE],
@@ -34,15 +37,22 @@ export function lying({ kind, t }, side = 1, has = 0) {
 }
 /* The hand on side g, 1 for his left, when it isn't on the ball: [to his left, height, in front of his hips], and how much of that he does. Out in front as he flies, flat on the floor when he is down,
    then under his shoulders to push himself up */
-export function palm({ kind, t, reach = DIVES[kind].reach }, g) {
-  const { one } = DIVES[kind], back = one && g < 0, out = sm(0, .20, t), up = sm(LIE, 1.16, t), l = back ? .30 : .15; return { at: [g * (l + (.24 - l) * up), .62 + (.045 - .62) * sm(.12, DOWN, t), (.35 + ((back ? .62 : reach) - .35) * out) * (1 - up) + .50 * up], w: sm(0, .10, t) * (1 - sm(1.30, 1.52, t)) };
+export function palm({ kind, t, touched, got, tied, reach = DIVES[kind].reach }, g) {
+  const back = DIVES[kind].one && g < 0, out = sm(0, .20, t);
+  const up = sm(g < 0 ? .84 : LIE, 1.13, t);
+  const tip = touched && !got && !tied && g > 0 ? sm(MEET, .66, t) * (1 - sm(.70, LIE, t)) : 0;
+  const side = mix(back ? .34 : .15, .29, up) + .18 * tip;
+  const height = mix(.62, .045, sm(.12, back ? DOWN - .055 : DOWN, t));
+  const forward = mix(mix(.35, back ? .60 : reach, out), .47, up) - .11 * tip;
+  const free = g > 0 ? sm(1.20, 1.43, t) : sm(1.35, 1.54, t);
+  return { at: [g * side, height, forward], w: sm(0, .10, t) * (1 - free) };
 }
 // A pass from the floor: he props his chest up and draws the ball in under his chin, then both arms push it away, and stay out after it. go: seconds until it leaves his hands, end: until they are back on the floor
 export const SHOVE = { go: .28, end: .72 };
 // Where the ball is t seconds into that, and where it would be if his hands had kept it: [to his left, height, in front of his hips]. at: radians to his left it goes, reach: how far in front of him it lay
 export function shove(t, at, reach) { const a = sm(0, .14, t), b = sm(.13, SHOVE.go + .03, t), to = [Math.sin(at) * .56, .60, .46 + Math.cos(at) * .56], l = [0, mix(.14, .34, a), mix(reach, .74, a)]; return l.map((v, i) => mix(v, to[i], b)); }
 // Two men who both have hold of the ball: how each sinks, bends and swings his shoulders t seconds into it. low: it is on the floor, and he is down there after it
-export function tug(t, low, g) { const w = Math.sin(t * 13) * sm(.05, .3, t); return { sink: (low ? .30 : .10) + .027 * g * w, bow: (low ? .88 : .06) + .055 * g * w, lean: low ? .30 : -.03, twist: g * w * .16, bend: 0, turn: 0, shrug: .12, feet: low ? { wide: .58, stag: .22, fore: .06 } : { wide: .56, stag: g * .26, fore: 0 } }; }
+export function tug(t, low, g) { const w = Math.sin(t * 13) * sm(.05, .3, t); return { sink: (low ? .30 : .10) + .027 * g * w, bow: (low ? .88 : .06) + .055 * g * w, lean: low ? .30 : -.03, twist: g * w * .21, bend: -.09 * g * w, shift: .049 * g * w, turn: 0, shrug: .12 + .09 * g * w, feet: low ? { wide: .58, stag: .22, fore: .06 } : { wide: .56, stag: g * .26, fore: 0 } }; }
 /* Knocked over backwards, or down on his backside: the same table the other way round, with everything tipped back. slide: how far he goes on the floor, in metres.
    He sits up on his hands and looks at the referee, and gets to his feet if nothing stops play for longer */
 export const SEAT = .46, SITS = 1.70, STANDS = 2.60;

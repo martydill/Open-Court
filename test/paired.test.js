@@ -46,6 +46,23 @@ for (const id of ['screen-pair', 'box-pair']) {
   }
 }
 
+test('the screener absorbs the hit and recovers as the defender slips past', () => {
+  for (const mirror of [false, true]) {
+    const take = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === 'screen-pair'), mirror);
+    const { G, p, partner: e } = take;
+    const frames = record(take, () => {
+      const [x,, z] = p.rig.bone('Pelvis', [0, 0, 0]), [u,, v] = e.rig.bone('Pelvis', [0, 0, 0]);
+      const give = (p.x - x) * Math.sin(p.yaw) + (p.z - z) * Math.cos(p.yaw);
+      const slip = (u - e.x) * Math.cos(e.yaw) - (v - e.z) * Math.sin(e.yaw);
+      return { hit: G.holds.pairs.get(p)?.hit, give, slip: slip * (mirror ? 1 : -1) };
+    });
+    const impact = frames.find(f => f.hit > .5);
+    assert.ok(impact);
+    assert.ok(frames.some(f => f.hit > 0 && f.give > impact.give + .04 && f.slip > .05));
+    assert.ok(frames.at(-1).give < .06);
+  }
+});
+
 test('a screen keeps one opponent through a close crossing, then releases him', () => {
   const take = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === 'screen-pair'));
   const { G, p, partner: e } = take, other = G.p[6];

@@ -200,6 +200,120 @@ describe('weight transfer and recovery', () => {
       check(frames);
     }
   }
+  const reach = p => (fore(p, at(p, 'L Hand')) + fore(p, at(p, 'R Hand'))) / 2;
+  test('a cutter shows both hands before relaxing after the stop', () => {
+    for (const id of ['cut-v', 'cut-backdoor', 'cut-curl', 'relocate']) change(id, p => ({
+      hands: Math.min(...['L', 'R'].map(q => fore(p, at(p, q + ' Hand'))))
+    }), frames => {
+      const ready = frames.find(f => f.time > 1.20 && f.hands > .32);
+      assert.ok(ready && ready.height < frames.at(-1).height - .06, id);
+      assert.ok(frames.at(-1).hands < ready.hands - .12, id);
+    });
+  });
+  test('a drop step carries the head past the pivot before straightening', () => {
+    change('drop-in', p => ({ across: Math.abs(side(p, at(p, 'Head'))), spin: p.sp?.t }), frames => {
+      const pivot = frames.find(f => f.spin > .12 && f.across > .14);
+      assert.ok(pivot && pivot.height < frames.at(-1).height - .04);
+    });
+  });
+  test('a leaner separates the feet in flight and bends again at touchdown', () => {
+    change('leaner', p => ({
+      shot: p.act?.t, landed: p.act && p.act.t - p.act.land,
+      split: Math.abs(fore(p, at(p, 'L Foot')) - fore(p, at(p, 'R Foot')))
+    }), frames => {
+      assert.ok(frames.some(f => f.shot > .62 && f.shot < .8 && f.split > .20));
+      assert.ok(frames.some(f => f.landed > .06 && f.landed < .2 && f.height < frames.at(-1).height - .05));
+    });
+  });
+  test('after a dive one knee comes through and one hand leaves first', () => {
+    change('dive-stretch', p => ({
+      dive: p.act?.t, split: Math.abs(fore(p, at(p, 'L Foot')) - fore(p, at(p, 'R Foot'))),
+      hands: Math.abs(at(p, 'L Hand')[1] - at(p, 'R Hand')[1])
+    }), frames => {
+      const knee = frames.find(f => f.dive > 1.1 && f.dive < 1.25 && f.split > .25);
+      const push = frames.find(f => f.dive > 1.3 && f.dive < 1.48 && f.hands > .10);
+      assert.ok(knee && push && push.height > knee.height);
+    });
+  });
+  test('a shooter briefly drops his head on a miss, a protest leans back', () => {
+    for (const id of ['react-miss', 'react-deny']) change(id, p => ({
+      head: fore(p, at(p, 'Head'))
+    }), frames => {
+      const direction = id === 'react-miss' ? 1 : -1;
+      assert.ok(frames.some(f => f.time < .8 && (f.head - frames[0].head) * direction > .06));
+      assert.ok(Math.abs(frames.at(-1).head - frames[0].head) < .03);
+    });
+  });
+  test('he brakes under his raised hand before extending to contest', () => {
+    change('closeout', p => ({
+      up: p.up?.t, above: Math.max(at(p, 'L Hand')[1], at(p, 'R Hand')[1]) - at(p, 'Head')[1]
+    }), frames => {
+      const brake = frames.find(f => f.up > .10 && f.forward < -.08);
+      const high = frames.find(f => f.up > .28 && f.above > .26);
+      assert.ok(brake && high && brake.time < high.time);
+      assert.ok(high.forward > brake.forward + .08);
+    });
+  });
+  test('after a poke the hips recover before the arm comes all the way back', () => {
+    change('steal-poke', p => ({ swipe: p.rq?.t }), frames => {
+      const reach = frames.find(f => f.swipe > .12), back = frames.find(f => f.swipe > .35);
+      assert.ok(reach.forward > back.forward + .07);
+      assert.ok(back.height < frames.at(-1).height - .05);
+    });
+  });
+  test('he secures the rebound over bent knees before throwing the outlet', () => {
+    change('outlet', p => ({
+      landed: p.board && p.board.a.t >= p.board.a.land,
+      release: p.act?.name === 'pass' && p.act.t >= p.act.rel
+    }), frames => {
+      const brace = frames.find(f => f.landed && f.forward < -.045 && f.height < .84);
+      const pass = frames.find(f => f.release);
+      assert.ok(brace && pass && pass.time > brace.time);
+      assert.ok(pass.height > brace.height + .10 && pass.forward > brace.forward + .08);
+    });
+  });
+  test('he loads for a catch and shoot before the pass arrives and stays low into the gather', () => {
+    change('catch-shoot', p => ({ caught: p.got?.t, shot: p.act?.name === 'shot' }), frames => {
+      const catchAt = frames.find(f => f.caught != null), gather = frames.find(f => f.shot);
+      assert.ok(catchAt && gather && gather.time > catchAt.time);
+      for (const f of frames) if (f.time >= catchAt.time - .15 && f.time <= gather.time + .07) assert.ok(f.height < .88);
+    });
+  });
+  test('a wide catch shifts the hips towards the ball and back under the chest', () => {
+    change('catch-wide', p => ({ caught: p.got?.t, across: side(p, at(p, 'Pelvis')) }), frames => {
+      const meet = frames.find(f => f.caught != null), centre = frames.find(f => f.caught > .25);
+      assert.ok(Math.abs(meet.across) > Math.abs(centre.across) + .07);
+    });
+  });
+  test('the arms balance the hips as he brakes, then he stands back up', () => {
+    change('stop', p => ({ hands: reach(p) }), frames => {
+      const brake = frames.find(f => f.forward < -.08 && f.hands > .18);
+      assert.ok(brake);
+      assert.ok(frames.at(-1).forward > -.04 && frames.at(-1).height > brake.height);
+    });
+  });
+  test('the crossover carries the free arm into the first stride, with or without a hesitation', () => {
+    for (const id of ['cross-drive', 'hesitate-cross']) change(id, p => ({
+      pause: !!p.hs, crossing: !!p.cr, hand: p.sd, speed: Math.hypot(p.vx, p.vz),
+      guard: p.dw && fore(p, at(p, sideOf(1 - p.dw.i) + ' Hand'))
+    }), frames => {
+      const cross = frames.find(f => f.crossing);
+      assert.ok(cross);
+      assert.equal(frames.some(f => f.pause && f.time < cross.time), id === 'hesitate-cross');
+      const out = frames.find(f => f.time > cross.time && !f.crossing);
+      assert.equal(out.hand, -frames[0].hand);
+      assert.ok(frames.some(f => f.time >= out.time && f.time < out.time + .18 && f.speed > 4 && f.guard > .45));
+    });
+  });
+  test('the hips stay loaded from the last dribble into the shot gather', () => {
+    for (const id of ['hesitate-pullup', 'stepback-shot']) change(id, p => ({
+      move: !!(p.hs || p.bk), shot: p.act?.name === 'shot'
+    }), frames => {
+      const gather = frames.find(f => f.shot);
+      assert.ok(frames.some(f => f.move && f.time < gather.time && f.time > gather.time - .15));
+      for (const f of frames) if (f.time >= gather.time && f.time < gather.time + .12) assert.ok(f.height < .96);
+    });
+  });
   test('a chest pass carries his weight through the release', () => {
     change('pass-chest', p => ({ release: p.act && p.act.t - p.act.rel }), frames => {
       const gather = frames.find(f => f.release != null && f.release < -.08);

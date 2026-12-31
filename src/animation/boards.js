@@ -28,7 +28,7 @@ export const BOARDS = {
 export const chooseBoard = (c, r) => oneOf(BOARDS, c, r);
 /* Down with it, once he has it: the ball [seconds after, to one side, up, forward], from wherever he caught it. High at first, out of everybody's reach, then
    under his chin with both elbows out. A caught ball is his from the first moment; this is only how it looks. */
-export const DOWN = { end: .80, ball: [[0, 0, .40, .22], [.12, 0, .34, .24], [.30, 0, .0, .36], [.55, 0, -.13, .35], [.80, 0, -.18, .34]], join: .16, elbows: [1, .10, -.10], twist: .16, lean: .10, sink: [[0, 0], [.24, 0], [.34, .11], [.55, .07], [.80, .02]], feet: [.56, .10] };
+export const DOWN = { end: .80, ball: [[0, 0, .40, .22], [.12, 0, .34, .24], [.30, 0, .0, .36], [.55, 0, -.13, .35], [.80, 0, -.18, .34]], join: .16, elbows: [1, .10, -.10], twist: .24, lean: .115, feet: [.56, .10] };
 /* While a shot is on its way. box: his man is behind him and he holds him there, low, with his backside into him and his arms out to feel where he is.
    ready: nobody to keep off, so both hands wait at his shoulders, palms to the ball. */
 export const WAITING = {

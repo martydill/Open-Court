@@ -22,6 +22,6 @@ export class Scoring {
   // the scorer celebrates, his teammates clap, his man hangs his head
   react(s, p) {
     const G = this.G, X = G.acting, R = () => X.r(), df = G.guard(p); if (s.dunk || s.pts === 3 || R() < .4) X.react(p, X.pick(s.dunk ? [['pump', 3], ['arms', 2]] : [['clap', 2], ['pump', 2], ['arms', 1]], p.A.last), s.dunk ? .5 : .25, 1.7 + R() * .8);
-    for (const q of G.team(p.team)) if (q !== p && R() < .34) X.react(q, R() < .6 ? 'clap' : 'clap2', .3 + R() * .6, 1.6 + R()); if (R() < .5) X.react(df, R() < .55 ? 'deny' : 'angry', .4, 1.8);
+    for (const q of G.team(p.team)) if (q !== p && R() < .34) X.react(q, R() < .6 ? 'clap' : 'clap2', .3 + R() * .6, 1.6 + R(), p); if (R() < .5) X.react(df, R() < .55 ? 'deny' : 'angry', .4, 1.8);
   }
 }

@@ -51,6 +51,13 @@ describe('gestures', () => {
     const G = empty(), p = G.p[3]; G.phase = 'dead'; G.pt = 99; p.A.next = 99; G.acting.react(p, 'clap', .2, 1);
     run(G, .1); assert.notEqual(p.A.g && p.A.g.n, 'clap'); run(G, .2); assert.equal(p.A.g.n, 'clap'); assert.equal(p.A.g.react, true); run(G, 1.2); assert.notEqual(p.A.g && p.A.g.n, 'clap');
   });
+  test('a teammate looks at the scorer when the delayed applause starts', () => {
+    const G = empty(), p = G.p[2], scorer = put(G.p[1], 2, 3);
+    G.acting.react(p, 'clap', .1, 1, scorer);
+    run(G, .2);
+    assert.equal(p.A.g?.at, scorer);
+    assert.deepEqual(G.posing.gaze(G.posing.frame(p)), [scorer.x, 1.65 * scorer.s, scorer.z]);
+  });
   test('the player you control never gestures by himself', () => { const G = empty({ user: true }); G.acting.react(G.ctrl, 'clap'); assert.equal(G.ctrl.A.q, null); G.acting.react(G.p[1], 'clap'); assert.ok(G.p[1].A.q); });
   test('switching hands is a real crossover, not a pose', () => { const G = empty(), p = G.p[0]; p.sd = 1; G.acting.begin(p, 'switch'); assert.deepEqual([p.cr.a, p.cr.b], [1, -1]); });
   test('his hands stay on the ball and his elbows bent while he plays with it', () => {

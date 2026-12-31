@@ -26,7 +26,8 @@ export function legT(a) { const t = Math.max(0, a.t - a.ph); if (!a.ft) return t
 export function shotLegs(a) {
   const t = a.t - a.ph, J = jumperOf(a), K = J ? J.legs : moveOf(a).legs;
   // Point both feet on the way up and bring them level before landing.
-  const toe = a.fake || a.ft ? 0 : .21 * sm(.46, .61, t) * (1 - sm(.74, .92, t));
+  const point = a.kind === 'quick' ? .10 : a.kind === 'over' ? .29 : .21;
+  const toe = a.fake || a.ft ? 0 : point * sm(.46, .61, t) * (1 - sm(.74, .92, t));
   const four = v => (a.hand ? [v[2], v[3], v[0], v[1]] : v).concat(toe, a.kind === 'hook' ? 0 : ((J && J.point) ?? 1) * sm(.42, .56, t)); if (K) { const v = [1, 2, 3, 4].map(i => curve(K, t, i)); return four(J && J.sway && a.sway < 0 ? [v[2], v[3], v[0], v[1]] : v); }
   const u = sm(.45, .62, t) * (1 - sm(.80, .95, t)) * a.f.amt; return four((KICKS[a.f.kick] || KICKS.still).map(v => v * u));
 }
@@ -39,6 +40,10 @@ export function layupLegs(a) {
   const trail = sm(.66, .86, t) * (1 - sm(.94, 1.22, t));
   const through = sm(.97, 1.15, t) * (1 - sm(1.15, 1.33, t));
   const knee = [1.08 * drive * scale, 1.25 * fold * scale];
-  const plant = [(.18 * through - .26 * trail) * scale, .55 * fold];
+  // On a runner the takeoff heel folds early and swings down under
+  // the hips before the lead knee drops.
+  const plant = a.kind === 'float'
+    ? [.15 * through - .21 * trail, .78 * sm(.63, .81, t) * (1 - sm(.91, 1.16, t))]
+    : [(.18 * through - .26 * trail) * scale, .55 * fold];
   return a.hand ? [...plant, ...knee] : [...knee, ...plant];
 }

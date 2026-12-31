@@ -3249,5 +3249,20 @@
  "Everything else": "Tout le reste",
  "{pause}, then Controls": "{pause}, puis Commandes",
  "Tab, and Shift with Tab to go back": "Tab, et Maj avec Tab pour revenir",
- "Enter or Space": "Entrée ou Espace"
+ "Enter or Space": "Entrée ou Espace",
+ "Backdoor cut": "Coupe dans le dos du défenseur",
+ "V-cut to the wing": "Coupe en V vers l’aile",
+ "Curl around a screen": "Coupe enroulée autour d’un écran",
+ "Relocate for the return pass": "Se replacer pour recevoir la passe en retour",
+ "Crossover into a drive": "Dribble croisé et pénétration",
+ "Hesitation into a crossover and drive": "Hésitation, dribble croisé et pénétration",
+ "Hesitation into a pull-up": "Hésitation et tir en suspension",
+ "Turnaround fadeaway": "Tir en pivot en s’écartant",
+ "Catch and shoot": "Tir en réception",
+ "Close out and contest": "Sortir sur le tireur et contester le tir",
+ "Rebound and outlet pass": "Rebond et passe de relance",
+ "Miss and get back": "Tir manqué et repli défensif",
+ "Dispute a call": "Contester une décision",
+ "Frustration": "Frustration",
+ "Applaud a teammate": "Applaudir un coéquipier"
 }

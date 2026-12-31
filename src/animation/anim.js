@@ -619,7 +619,7 @@ export class Rig {
     for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k]; if (!f.on) continue; const a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, l = (len3(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) + len3(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2])) * .996, hx = P[c] + ox(f) - P[a], hz = P[c + 2] + oz(f) - P[a + 2], H = P[a + 1] - P[c + 1] - Math.min(0, f.up), m2 = l * l - hx * hx - hz * hz; need = Math.max(need, m2 > 0 ? H - Math.sqrt(m2) : .07); }
     // The block clip also carries a rebounder down. Absorb the landing just after
     // toe contact, while the clip still owns the legs, then settle into his stance.
-    const land = block ? .14 * sm(.74, .85, this.act.t) * block : 0;
+    const land = block ? .14 * sm(.74, .85, this.act.t) * block : s.landing || 0;
     // Load the takeoff leg before the captured jump, then extend it.
     const clip = s.act?.gather && s.act.name, t = s.act?.t || 0;
     const finish = clip === 'layup' || clip === 'layup~', twoFoot = clip === 'twoFoot' || clip === 'twoFoot~', shot = isShot(clip);
@@ -637,7 +637,15 @@ export class Rig {
       const air = Math.max(0, Math.min(this.sole('L') + drop + F[0].up, this.sole('R') + drop + F[1].up)) * ground;
       F[0].up -= air; F[1].up -= air;
     }
-    for (let k = 0; k < 2; k++) { const f = F[k]; if (moved || Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + Math.abs(drop) > .001) this.leg2(k ? 'R' : 'L', ox(f), f.up + drop, oz(f)); }
+    // While braking into a stance the lead shoe can be opposite the
+    // stagger of the stance. Guide the knees over the toes during the plant.
+    const square = s.halt && s.base ? ground * (1 - sm(.35, .5, s.halt.t)) : 0;
+    for (let k = 0; k < 2; k++) {
+      const f = F[k];
+      if (!moved && Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + Math.abs(drop) <= .001) continue;
+      const yaw = s.yaw + (k ? -.16 : .16);
+      this.leg2(k ? 'R' : 'L', ox(f), f.up + drop, oz(f), square ? [Math.sin(yaw), 0, Math.cos(yaw)] : null, square);
+    }
     if (this.sb < .13 && !s.halt) for (let k = 0; k < 2; k++) {
       const r = F[k].recover; if (!r) continue;
       const q = k ? 'R' : 'L', i = C[q + ' Toe0'] * 3, u = this.sb / .13;

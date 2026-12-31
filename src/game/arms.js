@@ -24,7 +24,9 @@ export class Arms {
   // --------------------------------------------------------------- off the floor
   jumping(f) {
     const { p, a } = f; if (!a || a.name !== 'block' || a.one != null) return null; const s = a.show ||= this.show(p, a), T = s.board ? BOARDS : CONTESTS, D = T[s.kind], g = s.side, v = K => K ? curve(K, a.t, 1) : 0, up = sm(.16, .34, a.t) * (1 - sm(.66, .84, a.t)), q = this.slapping(p, a), e = q ? sm(SLAP.draw[0], .03, q.T) * (1 - sm(.10, .34, q.u)) * (a.far ??= this.far(p, a, q, g)) : 0; p.down = { D, s, t: 0 };
-    return { hands: 'inTheAir', D, s, t: a.t, slap: q, body: { twist: -(v(D.twist) + SLAP.turn * e) * g, lean: v(D.lean) + SLAP.lean * e, bend: (v(D.bend) + SLAP.bend * e) * g, sink: 0, bow: 0, shrug: (D.two ? .5 : .28) * up + SLAP.shrug * e, legs: this.legs(D, s, a.t), turn: this.face(a.t), feet: null } };
+    // Load before takeoff. Stay low on landing to change direction again.
+    const gather = 1 - sm(.11, .23, a.t), land = sm(.64, a.land, a.t);
+    return { hands: 'inTheAir', D, s, t: a.t, slap: q, body: { twist: -(v(D.twist) + SLAP.turn * e) * g, lean: v(D.lean) + SLAP.lean * e, bend: (v(D.bend) + SLAP.bend * e) * g, sink: .14 * gather + .12 * land, bow: .18 * gather + .12 * land, shrug: (D.two ? .5 : .28) * up + SLAP.shrug * e, legs: this.legs(D, s, a.t), turn: this.face(a.t), feet: null } };
   }
   // back on the floor without the ball: his arms hang until the jump has faded out of the rest of him
   settling(f, dt) { const { p } = f, q = p.down; if (!q) return null; if (f.own || (q.t += dt) > .30) { p.down = null; return null; } return { hands: 'hang', D: q.D, g: q.s.side, k: 1 - sm(.14, .30, q.t), body: null }; }
@@ -106,7 +108,19 @@ export class Arms {
   inTheAir(f, { D, s, t, slap }) {
     const { p, a, W, dv, H, F, ball: b } = f, S = p.s, m = this.G.throws.mid(p), near = s.side > 0 ? 0 : 1, k = 1, top = m[1] + .5 * S, c = W(m[0], top, m[2] + .24), free = b.st === 'free' && !b.own, o = W(m[0], 0, m[2]), past = (1 - sm(.15, .35, Math.hypot(b.x - o[0], b.z - o[2]) / S)) * (1 - sm(.30, .50, (b.y - m[1]) / S)), goal = s.board && free && !(a && a.hit) ? (1 - sm(.60, 1.20, Math.hypot(b.x - c[0], b.y - c[1], b.z - c[2]))) * (1 - past) : 0, was = a && a.near, by = was ? Math.max(0, t - was.t) : 1, to = was ? clamp(goal, was.k - by * LET, was.k + by * RISE) : goal, exact = goal > 0 && Math.abs(goal - (was ? was.k : 0)) < .4; if (a) a.near = { k: to, t }; // past: it is down by his head or neck, where no hand can follow it. exact: the ball comes to him and his hands go up to meet it, unless it has only just come loose. to: once somebody else has it, or it has gone by, they come away from it, but not at once
     for (const i of BOTH) {
-      const g = sign(i), on = i === near; if (!on && !D.two) { const K = key(D.off, t); this.arm(f, i, K, [.55, -.60, -.30], k, 34, palmAt(D.palm, K[1])); continue; } const K = key(!on && D.far || D.arm, a && a.hit ? Math.max(t, .82) : t) /* once he has slapped it his arms come down, and don't go up again */, sw = slap && on ? slap : null, N = blend(palmAt(D.palm, K[1]), D.palm, to); let n0 = unit(dv(g * N[0], N[1], N[2])), fast = 0; let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k, up = 1 - to; // up: his hand rises with his shoulder, but the ball doesn't
+      const g = sign(i), on = i === near;
+      if (!on && !D.two) {
+        const K = key(D.off, t);
+        // Spread the free arm as the contesting hand comes down.
+        if (!s.board) {
+          const open = (s.kind === 'chase' ? .4 : 1) * sm(.51, .76, t) * (1 - sm(.79, .94, t));
+          K[0] += .16 * open;
+          K[1] += .23 * open;
+        }
+        this.arm(f, i, K, [.55, -.60, -.30], k, 34, palmAt(D.palm, K[1]));
+        continue;
+      }
+      const K = key(!on && D.far || D.arm, a && a.hit ? Math.max(t, .82) : t) /* once he has slapped it his arms come down, and don't go up again */, sw = slap && on ? slap : null, N = blend(palmAt(D.palm, K[1]), D.palm, to); let n0 = unit(dv(g * N[0], N[1], N[2])), fast = 0; let q = W(m[0] + g * K[0] * S, m[1] + K[1] * S, m[2] + K[2] * S), w = k, up = 1 - to; // up: his hand rises with his shoulder, but the ball doesn't
       if (to) { const v = this.along(p, i, [b.x, b.y, b.z], n0); q = blend(q, [b.x, b.y, b.z].map((x, j) => x - n0[j] * GRIP[0] - v[j] * GRIP[1]), to); w = 1; }
       else if (sw && (!sw.v || sw.u < .42)) { const c = this.slap(f, i, sw), o = this.socket(p, i), k = c.w; if (!sw.v) { const z = a.from ||= { T: Math.max(sw.T, .06), at: p.rig.sx == null ? q.map((v, j) => v - o[j]) : p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]).map((v, j) => v - o[j]) }; q = swept(o, z.at.map((v, j) => v + o[j]), c.q, sm(z.T, Math.min(SLAP.draw[1], z.T * .4), sw.T), sm(z.T, z.T * .5, sw.T)); } else q = swept(o, q, c.q, k); n0 = unit(blend(n0, c.n, k)); up = 1 - k; fast = sw.v ? 1 - sm(.16, .34, sw.u) : sm(SLAP.draw[0], SLAP.draw[1], sw.T); }
       if (on && a && (a.goes || a.hit)) q = this.round(p, a, this.socket(p, i), q);
@@ -122,7 +136,16 @@ export class Arms {
   }
   landing(f) {
     const { p, a, own, ball: b } = f, q = p.board; if (!q || q.t >= DOWN.end || a || !own || b.st !== 'hold') return null; const s = q.a.show || { board: true, kind: 'two', side: 1 }, D = (s.board ? BOARDS : CONTESTS)[s.kind], down = q.a.t > q.a.land, k = 1 - sm(.50, DOWN.end, q.t), v = K => K ? curve(K, q.a.t, 1) : 0;
-    return { hands: 'chin', D, s, q, k, body: { twist: -v(D.twist) * s.side - DOWN.twist * s.side * sm(.2, .4, q.t) * k, lean: v(D.lean) + DOWN.lean * sm(.1, .35, q.t) * k, bend: v(D.bend) * s.side, sink: curve(DOWN.sink, q.t, 1), bow: 0, shrug: 0, legs: q.a.t < q.a.end ? this.legs(D, s, q.a.t) : null, turn: this.face(Math.min(q.a.t, q.a.end)), feet: down ? { wide: DOWN.feet[0], stag: DOWN.feet[1] * s.side } : null } };
+    // The catch can be early or late in the jump. Time the brace and
+    // turn to the landing while the hands still follow the catch clock.
+    const t = q.a.t - q.a.land, brace = sm(-.04, .08, t) * (1 - sm(.26, .42, t)) * k;
+    return { hands: 'chin', D, s, q, k, body: {
+      twist: -v(D.twist) * s.side - DOWN.twist * s.side * sm(-.05, .18, t) * k,
+      lean: v(D.lean) + DOWN.lean * sm(.1, .35, q.t) * k, bend: v(D.bend) * s.side,
+      sink: .20 * brace + .025 * k, bow: .20 * brace, seat: .11 * brace,
+      shift: -.065 * s.side * brace, shrug: .24 * k * (1 - sm(.06, .24, q.t)),
+      legs: q.a.t < q.a.end ? this.legs(D, s, q.a.t) : null, turn: this.face(Math.min(q.a.t, q.a.end)),
+      feet: down ? { wide: DOWN.feet[0], stag: DOWN.feet[1] * s.side } : null } };
   }
   // one hand each side of it and the elbows out, and from there to the way he holds it
   chin(f, { D, s, q, k }) {
@@ -139,7 +162,15 @@ export class Arms {
   reaching(f) {
     const { p, ball: b, c, s } = f, h = b.own; if (p.rt > 0 && !p.rq && h && h.team !== p.team) { const l = c * (b.x - p.x) - s * (b.z - p.z), k = { d: hyp(h.x - p.x, h.z - p.z), held: b.st === 'hold' ? 1 : 0, cross: Math.abs(l), behind: Math.cos(Math.atan2(p.x - h.x, p.z - h.z) - h.yaw) < -.3 ? 1 : 0 }, kind = chooseReach(k, this.r); p.rq = { t: 0, kind, side: (kind === 'across' ? -1 : 1) * (l >= 0 ? 1 : -1) }; Object.assign(p.rq, this.pick); }
     const q = p.rq; if (!q) return null; const D = REACHES[q.kind], g = q.side, k = sm(0, .12, q.t) * (1 - sm(.24, BACK, q.t)); if (q.t < .14 || !q.at) { const x = b.x - p.x, z = b.z - p.z; q.at = [c * x - s * z, b.y, s * x + c * z]; }
-    return { hands: 'reach', D, q, k, body: { twist: -D.twist * g * k, lean: D.lean * k, bend: D.bend * g * k, sink: D.sink * mix(.6, 1, k), bow: 0, shrug: 0, feet: { wide: D.feet[0], stag: D.feet[1] * g } } };
+    // The shoulder reaches the ball first. Pull the hips back under the
+    // chest before the reaching hand has made it all the way back.
+    const recover = sm(.15, .29, q.t) * (1 - sm(.32, BACK, q.t));
+    const across = q.kind === 'across' ? -g : g;
+    return { hands: 'reach', D, q, k, body: {
+      twist: -D.twist * g * k, lean: D.lean * k, bend: D.bend * g * k,
+      sink: D.sink * mix(.6, 1, k) + .073 * k, bow: .13 * k,
+      seat: .136 * recover - .041 * k, shift: D.two ? 0 : across * (.093 * k - .13 * recover),
+      shrug: 0, feet: { wide: D.feet[0], stag: D.feet[1] * g } } };
   }
   reach(f, { D, q }) {
     const { p, W, dv, H, F } = f, S = p.s, m = this.G.throws.mid(p), near = q.side > 0 ? 0 : 1, go = sm(.02, .12, q.t), on = sm(.17, .28, q.t);
@@ -168,13 +199,23 @@ export class Arms {
   handUp(f, dt) {
     const { G } = this, { p, def, ball: b, c, s } = f, h = b.own || p.up && p.up.of; if (!def || !h || !h.act || h.act.name !== 'shot' && h.act.name !== 'layup' || h.act.ft || h.act.fake || h.act.t > h.act.rel + .30) return null; const d = hyp(h.x - p.x, h.z - p.z); if (!(d < 3.2 && (G.guard(h) === p || p === G.ctrl || d < 1.5))) return null;
     if (!p.up) { const l = c * (b.x - p.x) - s * (b.z - p.z); p.up = { of: h, act: h.act, t: 0, side: Math.abs(l) > .12 ? Math.sign(l) : p.pl.left ? 1 : -1, kind: chooseHandsUp({ d, rim: h.act.name === 'layup' ? 1 : 0 }, this.r), ...this.pick }; } p.up.t += dt;
-    const D = HANDS_UP[p.up.kind], g = p.up.side, k = sm(.02, .22, p.up.t); f.upright = 1; return { hands: 'raised', D, g, k, body: { twist: -D.twist * g * k, lean: D.lean * k, bend: D.bend * g * k, sink: D.sink * k, bow: 0, shrug: (D.two ? .45 : .25) * k, feet: { wide: D.feet[0], stag: D.feet[1] * g } } };
+    const D = HANDS_UP[p.up.kind], g = p.up.side, t = p.up.t, k = sm(.02, .22, t);
+    // Brake underneath the raised hand, then reach up out of the crouch.
+    const brake = sm(0, .09, t) * (1 - sm(.11, .29, t));
+    const reach = sm(.08, .26, t) * (1 - sm(.32, .63, t));
+    const stop = brake * (1 + .55 * sm(0, 3, f.vf)), free = 1 - f.stop;
+    f.upright = 1;
+    return { hands: 'raised', D, g, k, reach, body: {
+      twist: -D.twist * g * k, lean: D.lean * k, bend: D.bend * g * k,
+      sink: D.sink * k + .14 * stop, bow: .14 * brake, seat: .115 * stop - .05 * reach * free,
+      shift: D.two ? 0 : .07 * g * reach * free, shrug: (D.two ? .45 : .25) * k + .28 * reach,
+      feet: { wide: D.feet[0], stag: D.feet[1] * g * free } } };
   }
-  raised(f, { D, g }) {
-    const sway = Math.sin(this.G.t * 7 + f.p.id) * .02;
+  raised(f, { D, g, reach }) {
+    const sway = Math.sin(this.G.t * 7 + f.p.id) * .02, height = D.hand[1] + .14 * reach;
     for (const i of BOTH) {
       if (D.two || sign(i) === g) {
-        this.arm(f, i, [D.hand[0] + sway, D.hand[1], D.hand[2]], raise(D.hand[1]), 1, 14, D.palm);
+        this.arm(f, i, [D.hand[0] + sway, height, D.hand[2]], raise(height), 1, 14, D.palm);
         f.F[i] = 1;
       } else this.arm(f, i, D.off, [.60, -.60, -.20], 1, 9);
       f.H[i].calm = true;
@@ -188,16 +229,18 @@ export class Arms {
     for (const q of G.p) if (q.team !== p.team && !q.off) { const r = hyp(q.x - p.x, q.z - p.z); if (r < d && G.dh(q, o.team) > G.dh(p, o.team) && s * (q.x - p.x) + c * (q.z - p.z) < -.15) { d = r; e = q; } } const D = WAITING[e ? 'box' : 'ready'], k = slow * sm(.05, .30, b.t);
     if (pair && !pair.screen && e) {
       const load = k * pair.pressure, side = pair.side;
+      // Establish the seal with the hip, then turn with the opponent.
+      const brace = load * sm(0, .10, pair.t) * (1 - sm(.16, .38, pair.t));
       return { hands: 'wait', D, k, side, seal: load * sm(.46, .91, -pair.front), body: {
         twist: side * .22 * load, lean: .13 * k, bend: -.08 * side * load,
-        sink: D.sink * k + .035 * load, bow: .26 * k, shrug: .2 * pair.hit,
-        shift: .045 * side * load, seat: .115 * load, feet: { wide: .69, stag: -.13 * side } } };
+        sink: D.sink * k + .035 * load + .06 * brace, bow: .26 * k + .15 * brace, shrug: .2 * pair.hit,
+        shift: side * (.045 * load + .04 * brace), seat: .115 * load + .068 * brace, feet: { wide: .69, stag: -.13 * side } } };
     }
     return { hands: 'wait', D, k, body: { twist: 0, lean: D.lean * k, bend: 0, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: { wide: D.feet[0], stag: D.feet[1] * (p.pl.left ? -1 : 1) } } };
   }
   wait(f, { D, k, side, seal }) {
     for (const i of BOTH) {
-      const hand = side && sign(i) === side ? [.60, -.32, .17 - .35 * seal] : D.hand;
+      const hand = side && sign(i) === side ? [.60, -.32, .30 - .43 * seal] : D.hand;
       this.arm(f, i, hand, D.pole, k, 10, D.palm);
     }
   }

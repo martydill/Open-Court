@@ -40,6 +40,12 @@ describe('open men and passing lanes', () => {
 
 describe('rebounds', () => {
   const miss = (who, more = {}) => { const G = empty(), q = put(G.p[who], 1, HOOP - 1); Object.assign(G.ball, { x: 1, y: 2.2, z: HOOP - 1, vy: -2, t: 1, shot: { by: G.p[0], pts: 2, team: 0, d: 5, ...more } }); G.sc = 3; G.poss = 0; fly(G, G => G.ball.own, 1); assert.equal(G.ball.own, q); return G; };
+  test('the shooter reacts only when the other team secures the miss', () => {
+    const defense = miss(6), offense = miss(3);
+    assert.equal(defense.p[0].A.missAt, defense.t);
+    assert.ok(offense.p[0].A.missAt < 0);
+    assert.ok(defense.p[1].A.missAt < 0);
+  });
   test('defensive: new possession', () => { const G = miss(6); assert.equal(G.p[6].st.reb, 1); assert.deepEqual(events(G, 'rebound'), [{ n: 'rebound', by: 6, off: false }]); assert.equal(G.poss, 1); assert.equal(G.sc, 24); });
   test('offensive: the same possession', () => { const G = miss(3); assert.equal(G.p[3].st.reb, 1); assert.equal(events(G, 'rebound')[0].off, true); assert.equal(G.poss, 0); });
   test('an airball leaves the shot clock as it was, and one off the glass alone does too', () => { assert.ok(Math.abs(miss(3).sc - 3) < 1e-9); const G = empty(), q = put(G.p[3], 1.2, HOOP - 1.5); G.sc = 3; G.poss = 0; Object.assign(G.ball, { x: .8, y: 3.5, z: HOOP - .2, vx: .3, vz: 4, t: 1, shot: { by: G.p[0], pts: 2, team: 0 } }); fly(G, G => G.ball.own, 2); assert.equal(G.ball.own, q); assert.ok(events(G, 'glass').length > 0); assert.equal(events(G, 'rim').length, 0); assert.ok(Math.abs(G.sc - 3) < 1e-9); });
