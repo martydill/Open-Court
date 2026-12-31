@@ -6,6 +6,7 @@ import { NCL, LEG_STEP, HEM_LIFT } from './animation/cloth.js';
 import { EFFORT, FULL, TIGHT } from './animation/effort.js';
 import { ROW } from './game/court.js';
 import { SHEET } from './art/ink.js';
+import { CT } from './game/court.js';
 export const NOISE = `
 float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -918,23 +919,92 @@ export function patchLash(m, u) {
 export function patchBall(m, u) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=normalize(position);');
+    const coords = 'varying vec4 vBall; flat varying mat3 vBallToView;';
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + coords)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 point=vec4(position,1.);
+      vBallToView=normalMatrix;
+      #ifdef USE_INSTANCING
+        point=instanceMatrix*point;
+        vBallToView*=mat3(instanceMatrix);
+      #endif
+      vBall=vec4(normal,(modelMatrix*point).y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vO; uniform float uClay; ${NOISE}
-      float seam(vec3 p){float a=abs(p.x),b=abs(p.y);float c=abs(abs(p.x)-(.50+.34*p.y*p.y))*.86;return min(min(a,b),c);}
-      float peb(vec3 p){p*=58.;vec3 i=floor(p),f=fract(p);float d=1.;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){vec3 g=vec3(x,y,z);vec3 o=vec3(h31(i+g),h31(i+g+7.),h31(i+g+13.));d=min(d,length(g+o*.75-f));}return 1.-smoothstep(.12,.62,d);}
-      float hgt(vec3 p){return -smoothstep(.022,.010,seam(p))*1.7+peb(p)*.42*smoothstep(.016,.03,seam(p));}`)
+      ${coords} uniform float uClay; ${NOISE}
+      // Tangent pointing away from the nearest channel, and distance in ball radii.
+      vec4 channel(vec3 p){
+        vec3 g=vec3(sign(p.x),-.92*p.y,0.);
+        g-=p*dot(p,g);
+        float bow=abs(p.x)-.44-.46*p.y*p.y;
+        vec4 line=vec4(g*sign(bow),abs(bow))/max(.01,length(g));
+        if(abs(p.x)<line.w) line=vec4(sign(p.x),0.,0.,abs(p.x));
+        if(abs(p.y)<line.w) line=vec4(0.,sign(p.y),0.,abs(p.y));
+        return line;
+      }
+      // The closest point shapes the raised pebble. Where two points are
+      // nearly as close, cut a shallow crease and tilt the surface into it.
+      vec4 leather(vec3 p){
+        vec3 q=p*56., cell=floor(q), f=fract(q);
+        vec4 first=vec4(4.), second=first;
+        for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) for(int z=-1;z<=1;z++){
+          vec3 g=vec3(x,y,z), i=cell+g;
+          vec3 r=vec3(h31(i),h31(i+7.),h31(i+13.));
+          vec3 d=g+.12+.76*r-f;
+          vec4 site=vec4(d,dot(d,d));
+          if(site.w<first.w){ second=first; first=site; }
+          else if(site.w<second.w) second=site;
+        }
+        vec3 across=second.xyz-first.xyz;
+        float t=clamp((second.w-first.w)*2.1/length(across),0.,1.);
+        float dome=1.-smoothstep(.02,.53,first.w);
+        vec3 slope=normalize(across)*1.55*t*(1.-t)-first.xyz*1.65*dome;
+        return vec4(slope-p*dot(p,slope),mix(dome,smoothstep(0.,1.,t),.34));
+      }`)
       .replace('#include <map_fragment>', `
-      float sm=smoothstep(.0175,.0125,seam(vO)); float pb=peb(vO);
-      vec3 lea=vec3(.46,.135,.036)*(.80+.30*pb)*(.90+.2*vn3(vO*7.));
-      diffuseColor.rgb=mix(lea,vec3(.012,.010,.010),sm); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42),uClay);`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.52-.10*pb,.62,sm);')
+      vec3 p=normalize(vBall.xyz), dx=dFdx(p), dy=dFdy(p);
+      float pixel=max(length(dx),length(dy));
+      vec4 line=channel(p);
+      // Project the pixel onto the channel's cross section. Differentiating
+      // the absolute distance itself would miss pixels straddling the centre.
+      float aa=max(.001,length(vec2(dot(line.xyz,dx),dot(line.xyz,dy))));
+      float width=clamp(.39*aa,.020,.06);
+      float rubber=(1.-smoothstep(width-.62*aa,width+.62*aa,line.w))*min(1.,.16/aa);
+      float edge=1.-smoothstep(.020,.054,line.w);
+      float relief=1.-smoothstep(.012,.045,pixel);
+      float detail=(1.-smoothstep(.003,.016,pixel))*(1.-edge);
+      vec4 grain=vec4(0.);
+      if(detail>0.) grain=leather(p);
+      // Uneven dye, scuffed high spots and darker leather down in the folds.
+      float dye=(vn3(p*6.)-.5)*(1.-smoothstep(.06,.18,pixel));
+      float wear=(vn3(p*24.)-.5)*(1.-smoothstep(.016,.065,pixel));
+      float pores=(vn3(p*94.)-.5)*(1.-smoothstep(.004,.016,pixel));
+      float crest=(grain.w-.60)*detail;
+      vec3 hide=vec3(.383,.084,.028)*(1.+vec3(.19,.26,.31)*dye+.16*wear+.27*pores+.27*crest);
+      // Burnished shoulders catch the light just outside the recessed channels.
+      float rim=smoothstep(.021,.036,line.w)*(1.-smoothstep(.036,.080,line.w))*relief;
+      float polish=smoothstep(.02,.60,wear+.4*dye+.18*rim);
+      hide*=1.-.51*edge*relief+vec3(.08,.15,.21)*polish;
+      vec2 uvStamp=vec2(-p.z,dot(p.xy,vec2(-.39,.921)))/vec2(1.04,.39)+.5;
+      float ink=texture2D(map,uvStamp).a*smoothstep(.65,.76,p.x)*(1.-smoothstep(.04,.12,pixel));
+      hide=mix(hide,vec3(.019,.010,.006),ink*(.90-.16*pores-.08*crest-.06*polish));
+      // Recessed inflation valve on the panel below the stamp.
+      vec3 fromValve=p-vec3(.96,-.28,0.);
+      float valveDist=length(fromValve);
+      float valve=(1.-smoothstep(.034-pixel,.034+pixel,valveDist))*relief;
+      hide=mix(hide,vec3(.044,.027,.021)*smoothstep(.004,.017,valveDist),valve);
+      diffuseColor.rgb=mix(mix(hide,vec3(.012,.009,.008),rubber),vec3(.42),uClay);`)
+      .replace('#include <roughnessmap_fragment>', `
+      float roughnessFactor=mix(.61-.10*crest-.045*polish-.07*rim-.09*pores,.74,max(rubber,valve));`)
       .replace('#include <normal_fragment_maps>', `
-      { vec3 p=vO; float fw=length(fwidth(vO)); float k=smoothstep(.030,.004,fw);
-        if(k>0.){ float e=.0035; vec3 t=normalize(cross(p,vec3(.31,.87,.2)));vec3 b=cross(p,t); float h0=hgt(p);
-        float dx=(hgt(normalize(p+t*e))-h0),dy=(hgt(normalize(p+b*e))-h0);
-        vec3 g=-(t*dx+b*dy)*.95*k; normal=normalize(normal+normalize(vNM*vec3(1.))*0.+ (vRot*g)); } }`)
-      .replace('varying vec3 vO;', 'varying vec3 vO; uniform mat3 vRot; const vec3 vNM=vec3(1.);');
+      float bevel=smoothstep(.010,.028,line.w)*edge*relief;
+      vec3 slope=grain.xyz*.21*detail*(1.-.46*ink-valve)-line.xyz*.47*bevel;
+      slope-=fromValve*9.*relief*(1.-smoothstep(.029,.051,valveDist));
+      normal=normalize(normal+vBallToView*slope);`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      // Only the underside loses its reflected light at floor contact.
+      float clearance=smoothstep(0.,.055,vBall.w);
+      reflectedLight.indirectDiffuse*=mix(.08,1.,clearance);
+      reflectedLight.indirectSpecular*=clearance;`);
   };
   return m;
 }
@@ -1024,6 +1094,11 @@ export function patchCourt(m, u) {
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       float occ=1.; float tight=1.; // the ball, then the men: two feet and the hips of each, unless he is too far off for any of them to count; then one for each referee
       for(int m=0;m<14;m++){ bool man=m>0&&m<11; if(man){ vec2 h=uBlob[20+m].xz-vW.xz; if(dot(h,h)>uBlobFar[m-1]) continue; } for(int k=man?0:2;k<3;k++){ int i=m>0?(k<2?m*2-1+k:20+m):0; vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o;
+        if(i==0 && q2<.04){
+          float lift=max(0.,d.y-${CT.B});
+          float radius=.078+.38*lift;
+          tight*=1.-.94*(1.-smoothstep(0.,radius*radius,q2))*(1.-smoothstep(0.,.12,lift));
+        }
         if(i<21 && i>0 && q2<.25){
           vec3 heel=uHeel[i-1]-vW;
           vec2 axis=d.xz-heel.xz;
