@@ -23,7 +23,10 @@ export class Flight {
   // Nobody's ball, falling out of the net or bouncing up where somebody hangs or stands: it slides off him. off: how far it has been moved so far. A pass or a shot is too fast for that
   brush(dt) {
     const { G } = this, b = G.ball, off = this.off, k = Math.exp(-dt * 8), w = off[1] < 0 === off[0] < 0 ? dt * 6 : -dt * 6 /* and a little way round him, or it would stay stuck behind his back */, q = [b.x + off[0] * k + off[1] * w, 0, b.z + off[1] * k - off[0] * w]; let near = false; // it goes on from where it is seen, or it would come out of him on another side each time
-    if (!b.own && b.st !== 'pass' && hyp(b.vx, b.vz) < 3.5) for (const t of AHEAD) for (const p of G.p) { if (p.off || hyp(p.x - b.x, p.z - b.z) > .8) continue; q[1] = Math.max(CT.B, b.y + b.vy * t); const to = clearBall(p.rig, p, q, CT.B, true); if (to) { q[0] = to[0]; q[2] = to[2]; near = true; } } // where it is and where it will be, so that it is out of his way by the time it gets there
+    if (!b.own && b.st !== 'pass' && hyp(b.vx, b.vz) < 3.5) for (const t of AHEAD) for (const p of G.p) { if (p.off || hyp(p.x - b.x, p.z - b.z) > .8) continue; q[1] = Math.max(CT.B, b.y + b.vy * t);
+      // Leave space for the dunker moving through the falling ball during the blend.
+      const a = p.act, margin = a?.dunk && a.done && !a.hg && !a.lost ? .08 : 0;
+      const to = clearBall(p.rig, p, q, CT.B + margin, true); if (to) { q[0] = to[0]; q[2] = to[2]; near = true; } } // where it is and where it will be, so that it is out of his way by the time it gets there
     const e = near ? 1 - Math.exp(-dt * 30) : 1; off[0] += (q[0] - b.x - off[0]) * e; off[1] += (q[2] - b.z - off[1]) * e; if (hyp(...off) < .003) { off[0] = off[1] = 0; return; } if (b.own && b.drawn) return; b.drawn = [b.x + off[0], b.y, b.z + off[1]];
     // A tie has no single owner. If the ball clears a diving player's
     // head, both sets of hands must follow the same visible displacement.
