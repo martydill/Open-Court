@@ -37,11 +37,34 @@ export class Hud {
   // --------------------------------------------------------------- the player you control
   // the touch buttons say what they would do now
   buttons(G, c, own, solo) {
-    const h = G.ball.own, attack = own || G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team), words = this.app.shift.out ? [english('Skip##button'), english('Pass'), english('Move')] : solo ? own ? [english('Shoot'), english('Spot'), english('Move')] : [english('Jump'), english('Ball'), english('Move')] : G.scramble.ready(c) ? [english('Jump'), english('Switch'), english('Dive')] : attack ? [english('Shoot'), english('Pass'), english('Move')] : [english('Jump'), english('Switch'), english('Steal')]; this.words = words; if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = tr(words[i]); });
-    // At the line, at a jump ball, on the bench or in a timeout only one button is needed.
-    const post = own && (!!c.post || G.post.can(c)), guards = !solo && G.poss === 1 && G.playing && !own, screen = !G.o.lock && (own && G.phase === 'live' && (post || !solo) || guards) || !!G.me && G.phase === 'live' && attack, single = this.app.shift.out || G.phase === 'ft' || G.phase === 'tip' || G.coaching.now != null, called = post ? !!c.post : !!(G.picks.cur && G.picks.cur.h === c); this.put('bR', tr(guards && !G.o.lock ? 'Screens' : post ? 'Post up' : 'Screen')); if (this.changed('screen', screen)) $('bR').hidden = !screen; if (this.changed('called', called)) $('bR').classList.toggle('dn', called);
+    const h = G.ball.own, loose = G.phase === 'live' && G.ball.st === 'free', dive = G.scramble.ready(c);
+    const receiving = G.playing && G.ball.st === 'pass' && G.ball.pass?.to?.team === 0;
+    const attack = own || !loose && G.poss === 0 && G.phase !== 'dead' && G.phase !== 'tip' && !(h && h.team);
+    const helping = !!G.me && G.phase === 'live' && !own && h?.team === 0;
+    const words = this.app.shift.out ? [english('Skip##button'), english('Pass'), english('Move')]
+      : solo ? own || receiving ? [english('Shoot'), english('Spot'), english('Move')] : [english('Jump'), english('Ball'), english('Move')]
+      : dive ? [english('Jump'), english('Switch'), english('Dive')]
+      : attack ? [english('Shoot'), helping ? english('Ball') : english('Pass'), english('Move')]
+      : [english('Jump'), english('Switch'), english('Steal')];
+    this.words = words;
+    if (this.changed('words', words.join())) ['bS', 'bP', 'bM'].forEach((id, i) => { $(id).firstChild.textContent = tr(words[i]); });
+
+    const post = own && (!!c.post || G.post.can(c)), guards = !solo && !G.o.lock && G.poss === 1 && G.playing && !own;
+    const screen = guards || helping || own && G.phase === 'live' && (post || !solo);
+    const called = post ? !!c.post : !!G.picks.cur && (helping ? G.picks.cur.by : G.picks.cur.h) === c;
+    this.put('bR', tr(guards ? 'Screens' : post ? 'Post up' : 'Screen'));
+    if (this.changed('screen', screen)) $('bR').hidden = !screen;
+    if (this.changed('called', called)) $('bR').classList.toggle('called', called);
     if (this.changed('out', this.app.shift.out)) $('hud').classList.toggle('bench', this.app.shift.out); // the first help waits until he is on the floor
-    if (this.changed('single', single)) ['bP', 'bM'].forEach(id => { $(id).hidden = single; }); const book = !solo && !G.o.lock && attack && G.playing, on = !!G.plays.running(0); if (this.changed('book', book)) $('bL').hidden = !book; this.put('bL', tr(on ? 'Call off' : 'Play##button'));
+
+    const single = this.app.shift.out || G.phase === 'ft' || G.phase === 'tip' || G.coaching.now != null;
+    const hideShoot = !single && (helping || receiving && G.ball.pass.to !== c);
+    const hidePass = single || receiving || !!G.o.lock && !attack;
+    const hideMove = single || receiving || loose && !dive || helping;
+    if (this.changed('hideShoot', hideShoot)) $('bS').hidden = hideShoot;
+    if (this.changed('hidePass', hidePass)) $('bP').hidden = hidePass;
+    if (this.changed('hideMove', hideMove)) $('bM').hidden = hideMove;
+    const book = !solo && !G.o.lock && attack && G.playing, on = !!G.plays.running(0); if (this.changed('book', book)) $('bL').hidden = !book; this.put('bL', tr(on ? 'Call off' : 'Play##button'));
   }
   energy(G, c, vis) { const e = G.o.fat ? c.en : 1, low = e < .22; this.app.markers.under(c, vis, e, low); $('en').hidden = !G.o.fat || !vis; const v = G.heat.of(c); this.put('enN', v >= HOT ? tr('{name}, hot', { name: c.name }) : v <= -HOT ? tr('{name}, cold', { name: c.name }) : c.name); $('enB').style.transform = `scaleX(${e.toFixed(3)})`; $('en').classList.toggle('lo', low); }
   // looked up again every sixth frame, so it doesn't flicker

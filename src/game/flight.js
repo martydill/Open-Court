@@ -103,7 +103,10 @@ export class Flight {
   passed(b, dt) {
     const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
     b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
-    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { if (r.ref) { G.freeThrows.feeder.take(G.freeThrows.cur); G.emit('catch', { x: r.x, z: r.z }); return; } G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z }); return; }
+    const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { if (r.ref) { G.freeThrows.feeder.take(G.freeThrows.cur); G.emit('catch', { x: r.x, z: r.z }); return; } G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z });
+      if (q.shoot && G.controls.held && G.mine(r)) G.controls.press('shoot');
+      return;
+    }
     if (late) { b.st = 'free'; b.pass = null; b.shot = null; b.t = 0; } this.outOfBounds();
   }
   // It is seen to leave his hands wherever they are, which is a little off where the game counts it from: see Passing.leaves, and for a layup inAction() above. The difference is gone after a moment

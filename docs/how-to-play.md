@@ -50,6 +50,8 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 
 **With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
 
+**To catch and shoot**, hold Shoot while the pass is on its way. The shot meter starts on the catch. Let go before the catch to cancel.
+
 How a pass is thrown depends on the moment. With somebody in the way it often goes off the floor or over his head, and both are harder to pick off than a chest pass. With a man right in front of him the passer reaches round him or hooks it over the top. On the dribble he may push it with one hand, and the length of the floor he throws it like a baseball. Good passers also throw it behind their back or without looking to a teammate beside them, while poor ones make their men reach. A pass to somebody open near the three-point line finds him ready to shoot.
 
 **How a jump shot looks** depends on the moment, and the release is always the same. Shoot on the run and he sits back to stop himself and pulls up; shoot while moving across the floor and he drifts that way. Pull the stick away from the hoop for a fadeaway, or push it at a man in your way to lean into him. With a hand right in his face he takes the ball back over his head, and a man whose shot is one quick motion hardly leaves the floor when he catches the ball far out. Leaning in and fading are a little harder to make, but a defender bothers them less. Players also differ from each other: how high and how far back they take the ball, how far the body is turned, what the legs do in the air, and how the hands follow through.
@@ -215,7 +217,7 @@ The game comes with made-up teams only. Real teams, players and logos aren't par
 Press **Career** on the main menu to be one player from the day he is drafted until he retires. It is played in the same league as league mode, with its seasons, cup, playoffs, awards and money, but the coach sets the line-up and the front office signs and trades.
 
 - **Your player** gets a name, position, style, build and look of your own. You choose whether he comes in as a top pick, a first-round pick or a second-round pick, and which club drafts him if you don't want to leave it to the draft.
-- **On the floor** you play only him. When a teammate has the ball, Pass asks for it. There are no line-ups, plays or timeouts to call.
+- **On the floor** you play only him. When a teammate has the ball, press Pass to ask for it. On a touch screen, tap **Ball**. There are no line-ups, plays or timeouts to call.
 - **On the bench** you can watch, or press Shoot to skip to your next turn. If you are out of the game for good, it skips to the end.
 - **The coach's trust** decides how much you play. It goes up and down with how well you play for somebody of your ratings, with winning, and with the two things he asks of you before each game. A new coach or a new club means winning somebody over again.
 - **Points** come from games, from what the coach asks and from practice. You spend them on ratings, under **My player**, where the button beside each rating says how much it goes up and what that costs. High ratings cost more, and everything costs twice as much once you are as good as you were ever expected to be. From about thirty on, age takes some of it back.

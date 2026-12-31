@@ -28,6 +28,38 @@ describe('with the ball', () => {
   test('nothing works while stunned or at a stoppage', () => { for (const f of [(G, p) => { p.stun = 1; }, G => { G.phase = 'dead'; }]) for (const b of ['shoot', 'pass', 'move', 'screen']) { const [G, p] = mine(); f(G, p); G.controls.press(b); assert.ok(!p.act && !p.cr && !G.picks.cur, b); } });
 });
 
+describe('receiving a pass', () => {
+  const incoming = () => {
+    const [G, p] = mine(), q = put(G.p[1], 4, 6);
+    G.passing.pass(p, q); until(G, () => G.ball.st === 'pass', 1);
+    assert.equal(G.ctrl, q); return [G, q];
+  };
+  test('hold Shoot to rise on the catch, then time the release', () => {
+    const [G, q] = incoming(); G.controls.press('shoot'); assert.equal(q.act, null);
+    until(G, () => G.ball.own === q, 2);
+    assert.equal(q.act.name, 'shot'); assert.equal(G.controls.hold, q.act);
+    run(G, .3); G.controls.release('shoot'); assert.ok(q.act.let > .2 && q.act.let < .4);
+    until(G, () => G.ball.shot, 1); assert.equal(events(G, 'shot').length, 1);
+  });
+  test('letting go before the catch or pausing cancels the shot', () => {
+    for (const cancel of [C => C.release('shoot'), C => C.ease()]) {
+      const [G, q] = incoming(); G.controls.press('shoot'); cancel(G.controls);
+      until(G, () => G.ball.own === q, 2); assert.equal(q.act, null); assert.equal(G.controls.hold, null);
+    }
+  });
+  test('pass and move cannot switch away or reach for a steal', () => {
+    const [G, q] = incoming(); G.controls.press('move'); assert.ok(!q.rt);
+    G.controls.press('pass'); assert.equal(G.ctrl, q); assert.equal(events(G, 'switch').length, 0);
+  });
+  test('an interception clears the request even if Shoot stays down until the next catch', () => {
+    const [G, q] = incoming(), b = G.ball, d = put(G.p[5], b.x, b.z);
+    G.controls.press('shoot'); b.pass.t = .1; G.rnd = () => 0;
+    assert.ok(G.flight.intercepted(b, b.pass)); assert.equal(b.own, d);
+    put(d, 6, -8); const p = put(G.p[2], 1, 5); G.give(p); G.passing.pass(p, q);
+    until(G, () => b.own === q, 2); assert.equal(q.act, null); assert.equal(G.controls.hold, null);
+  });
+});
+
 describe('without the ball', () => {
   test('shoot jumps, move reaches', () => { let G = theirs(); G.controls.press('shoot'); assert.equal(G.p[0].act.name, 'block'); G = theirs(); G.controls.press('move'); assert.ok(G.p[0].rt > 0); });
   test('pass switches to the man nearest the ball', () => { const G = theirs(); put(G.p[0], 0, 8); put(G.p[3], 1, -3); G.controls.press('pass'); assert.equal(G.ctrl, G.p[3]); assert.deepEqual(names(G), ['switch']); G.controls.press('pass'); assert.notEqual(G.ctrl, G.p[3], 'and on to someone else'); });
