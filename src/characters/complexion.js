@@ -1,11 +1,23 @@
 // What a man's own skin is like, on top of the bumps of the head he shares with others: pores, lines, pits and scars. Always the same for the same man, whichever club he plays for. look.who: the name he had before the user gave him another.
 import { clamp } from '../math.js';
+import { likeness } from './likeness.js';
 import { HEADS } from '../game/league.js';
 const SCARS = [[.15, .60, 1.2, .034], [.21, .40, .5, .050], [.05, .165, .2, .036], [.09, .71, -.5, .044], [.15, .36, -.9, .036]]; // through an eyebrow, on a cheekbone, the chin, the forehead and the cheek: x, y, slant, length
 // Every amount is about 0 to 1 unless it says otherwise. The shader that presses them into the skin is SKIN_FRAG in shaders.js.
 export const dice = (p, z) => { for (const c of (p.look?.who || [p.first, p.name]).join(' ')) z = (z * 31 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647; r(); r(); return r; };
-// How old he looks: 0 is about twenty, 1 the middle thirties. Four in five look young, because the scans are of men older than most players. What makes a face look old goes by this: here, in the two shaders skinpress.js runs, and in bearing.js and bones.js.
-export const age = p => { const v = dice(p, 97)(); return v < .8 ? v * .25 : .2 + (v - .8) * 4; };
+// Only a visual age. League games and dated rosters supply years. Give an
+// undated player the same age in every game, usually in his twenties.
+export function visualYears(p) {
+  if (Number.isFinite(p.age)) return p.age;
+  const v = dice(p, 97)();
+  return v < .88 ? 20 + Math.floor(10 * v / .88) : 30 + Math.floor(7 * (v - .88) / .12);
+}
+// Keep the fine differences in the twenties. The folds of the older scans
+// come through more rapidly after thirty, up to full strength at 38.
+export function age(p) {
+  const years = visualYears(p);
+  return clamp(years < 30 ? .02 * (years - 20) : .22 + .10 * (years - 30), 0, 1);
+}
 // Group scans by the mean change between neighbouring texels on the
 // forehead and cheeks, summed over colour and normal maps (8-bit values).
 // The softer the scan, the more detail to restore when preparing the face.
@@ -27,23 +39,24 @@ export function complexion(p) {
     shine: .80 + r() * .42, // the same for its shine
     pores: .25 + r() ** 1.3 * .75, grain: 105 + r() * 60, // depth, and how many to the height of the picture
     uneven: r() ** 1.4 * (.4 + .6 * old),
-    brow: line(.25), rows: 2 + Math.floor(r() * 4), gap: .024 + r() * .012, // lines across the forehead: depth, number and distance
+    brow: line(.20), rows: 2 + Math.floor(r() * 4), gap: .024 + r() * .012, // lines across the forehead: depth, number and distance
     frown: line(.35), eyes: line(.15), smile: line(.10),
     pits: some(.30), bumps: some(.35) // marks of old spots on the cheeks; razor bumps on the jaw
   };
   skin.young = 1 - old; // how much of the scan's own lines and folds is taken out
   skin.oil = .25 + dice(p, 61)() * .75; // how much the forehead, nose and cheekbones shine
   skin.scar = r() < .16 ? (([x, y, a, l]) => [(r() < .5 ? -1 : 1) * (x + r() * .02), y + (r() - .5) * .02, a + (r() - .5) * .5, l * (.7 + r() * .6)])(SCARS[Math.floor(r() * SCARS.length)]) : null;
-  // Keep the original age and individual pattern even on the smoothest scans.
-  skin.detail = detailFor(p.look?.head, skin.pores);
-  if (skin.detail) {
-    const k = skin.detail;
-    skin.pores += (1 - skin.pores) * .72 * k;
-    skin.uneven += (1 - skin.uneven) * .29 * k;
-    skin.relief += (1.18 - skin.relief) * .75 * k;
-    skin.shine += (.86 - skin.shine) * .70 * k;
-  }
-  return skin;
+  // The full scan supplies fine grain. Fill in softer scans without making
+  // every cheek as rough as a weathered forehead.
+  const k = skin.detail = detailFor(p.look?.head, skin.pores);
+  skin.pores = .74 * skin.pores + (1 - .74 * skin.pores) * .38 * k;
+  skin.uneven += (1 - skin.uneven) * .18 * k;
+  skin.relief += (.99 - skin.relief) * .55 * k;
+  skin.shine += (.86 - skin.shine) * .48;
+  skin.pits *= 1 - .57 * skin.young;
+  skin.bumps *= 1 - .46 * skin.young;
+  skin.oil = .17 + skin.oil * .48;
+  return Object.assign(skin, likeness(p)?.skin);
 }
 // What is painted on the head's picture for one man: his beard, eyebrows, freckles and moles. PAINT_FRAG in shaders.js does it.
 // A beard has four parts, each 0 to 1: moustache, chin with the sides of the mouth, a strap along the jaw, and the cheeks
@@ -60,7 +73,7 @@ export function paint(p, pale) {
   const fair = HEADS.light.includes(p.look.head) || HEADS.east.includes(p.look.head), /* on light skin a strap along the jaw looks like a line somebody drew round the face, and a thick moustache or goatee like one he has stuck on, so those are thinner */ old = age(p), r = dice(p, 41), more = dice(p, 67), { head, hair } = p.look, some = (k, lo) => { const a = r(), b = r(); return a < k ? lo + (1 - lo) * b : 0; }, kinds = FULL.has(head) ? BEARDS.slice(0, 1) : ROUND_MOUTH.has(head) && !shaves(p) ? [BEARDS[0], BEARDS[1], BEARDS[2], BEARDS[5]] : BEARDS;
   // young men shave more often, and fewer of them have a thick beard
   const usual = k => k[0] * (k === BEARDS[0] ? 1.5 - .7 * old : k === BEARDS[2] ? .4 + 1.2 * old : fair && k === BEARDS[5] ? .1 : fair && k === BEARDS[4] ? .3 : 1); let n = r() * kinds.reduce((t, k) => t + usual(k), 0); const [, parts, lo = 0, hi = 0] = kinds.find(k => (n -= usual(k)) < 0) || kinds[0];
-  return {
+  const marks = {
     seed: r() * 90, beard: parts, thick: (lo + (hi - lo) * r()) * (fair && !parts[2] ? .55 : 1), low: r(), // low: how far down the cheeks it stops
     color: !pale ? [.0085, .0062, .0048] : hair ? hair[2].map(v => v * .8) : [.030, .018, .011],
     brows: .70 + r() * .65, // 1 is as scanned, less is fainter
@@ -72,6 +85,11 @@ export function paint(p, pale) {
     patchy: (.25 + more() * .75) * (.45 + .55 * old), // how unevenly the skin is coloured
     moles: Array.from({ length: Math.floor(r() ** 2 * 4) }, () => { const a = r() * 6.283, d = .55 + r() * .45; return [Math.cos(a) * d * .24, .40 + Math.sin(a) * d * .26, .0028 + r() * .0030]; })
   };
+  marks.thick *= .67 + .33 * old;
+  marks.brows = .40 + .69 * marks.brows;
+  marks.rings *= .70;
+  marks.lips *= .62;
+  return Object.assign(marks, likeness(p)?.paint);
 }
 // Skin can be as dark on two men and still look more golden, redder or cooler. What to multiply his tint by, so that it stays as bright.
 export function undertone(p, pale) {
@@ -83,6 +101,8 @@ export const deepest = l => Math.cbrt(1 + (.056 / Math.max(.004, l)) ** 3);
 const BROWN = [[2, [.026, .012, .007], [.040, .018, .009]], [4, [.050, .021, .009], [.075, .032, .012]], [2.4, [.085, .038, .014], [.125, .058, .019]], [.35, [.165, .082, .022], [.120, .050, .014]]];
 const LIGHT = [[1.6, [.050, .021, .009], [.075, .032, .012]], [1.6, [.085, .038, .014], [.125, .058, .019]], [1.5, [.105, .078, .030], [.150, .070, .020]], [1.0, [.075, .105, .055], [.140, .085, .028]], [1.5, [.044, .076, .108], [.085, .098, .092]], [.9, [.080, .094, .100], [.100, .096, .072]]];
 export function iris(p, light) {
+  const eye = likeness(p)?.iris;
+  if (eye) return eye;
   const r = dice(p, 73), kinds = light ? LIGHT : BROWN; let k = r() * kinds.reduce((t, l) => t + l[0], 0); const [, color, ring] = kinds.find(l => (k -= l[0]) < 0) || kinds[0], v = .82 + r() * .4;
-  return { color: color.map(x => x * v), ring: ring.map(x => x * v), size: .95 + r() * .09, pupil: .33 + r() * .10, red: r() ** 2, seed: r() * 40 }; // size: of the iris, 1 is as scanned; pupil: its share of the iris; red: how bloodshot
+  return { color: color.map(x => x * v), ring: ring.map(x => x * v), size: .95 + r() * .07, pupil: .34 + r() * .08, red: .06 + r() ** 2 * .58, seed: r() * 40, inset: .10 + .12 * r() };
 }

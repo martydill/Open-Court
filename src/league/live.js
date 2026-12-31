@@ -6,11 +6,11 @@ import { clamp } from '../math.js';
 const FULL = 2880; // seconds in 48 minutes
 // The club as it takes the floor tonight: men in the order starters by position, then the bench, with their ratings as they feel tonight.
 export function squadFor(L, t) {
-  const plan = L.rotation.of(t), men = [...plan.five, ...plan.bench].map(id => L.people.get(id)).slice(0, 13), boss = L.staff.bench(t), able = [L.staff.attack(t), L.staff.guard(t)].map(v => clamp(Math.round((v + L.locker.lift(t)) * 270), -3, 3)); return { ...TEAMS[t], coach: { ...TEAMS[t].coach, ...(boss ? { name: called(boss), ...boss.look } : {}), style: L.s.teams[t].style }, league: true, roster: men.map(p => tonight(p, able)) };
+  const plan = L.rotation.of(t), men = [...plan.five, ...plan.bench].map(id => L.people.get(id)).slice(0, 13), boss = L.staff.bench(t), able = [L.staff.attack(t), L.staff.guard(t)].map(v => clamp(Math.round((v + L.locker.lift(t)) * 270), -3, 3)); return { ...TEAMS[t], coach: { ...TEAMS[t].coach, ...(boss ? { name: called(boss), ...boss.look } : {}), style: L.s.teams[t].style }, league: true, roster: men.map(p => tonight(p, able, L.people.age(p))) };
 }
 // able: points of rating that the coach, and how well the men get on, add to shooting and to defending
 const SHOOT = ['three', 'mid', 'fin'], GUARD = ['def', 'blk'];
-function tonight(p, able) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.5, 1), a = { ...p.a }; if (d) for (const k in a) if (k !== 'dunk') a[k] = k === 'spd' ? a[k] + d * .02 : clamp(Math.round(a[k] + d), 25, 99); for (const [i, l] of [SHOOT, GUARD].entries()) if (able[i]) for (const k of l) a[k] = clamp(a[k] + able[i], 25, 99); return { ...p, a, base: p.a, id: p.id }; }
+function tonight(p, able, age) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.5, 1), a = { ...p.a }; if (d) for (const k in a) if (k !== 'dunk') a[k] = k === 'spd' ? a[k] + d * .02 : clamp(Math.round(a[k] + d), 25, 99); for (const [i, l] of [SHOOT, GUARD].entries()) if (able[i]) for (const k of l) a[k] = clamp(a[k] + able[i], 25, 99); return { ...p, age, a, base: p.a, id: p.id }; }
 // who plays, and for how long
 const plans = (L, g, t) => g.pre ? L.rotation.trial(t) : L.rotation.of(t);
 // both sides for the simulation

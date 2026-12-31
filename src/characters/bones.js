@@ -4,6 +4,7 @@ import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
 import { age, bearded, shaves } from './complexion.js';
 import { EYE, free, skull } from './skull.js';
+import { likeness } from './likeness.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
 // Whom he can take after: the scans themselves, not the faces scripts/heads.py made out of them, and only of about the same colouring. A man who has shaved off the goatee in his picture also needs a mouth, from somebody without a beard.
 const SCANS = l => l.filter(h => !/^k\d/.test(h)), DARK = SCANS([...new Set([...HEADS.deep, ...HEADS.brown])]);
@@ -64,6 +65,33 @@ export function bones(p) {
     angle: .0017 * (square - .35),
     hollow: .0027 * clamp(.85 - .65 * fat - 65 * face.cheek.full, .22, 1.15)
   };
+  const portrait = likeness(p);
+  if (portrait) {
+    face.from.whole[1] = portrait.share;
+    Object.assign(face, portrait.bones);
+  } else {
+    // Keep the planes of the original scan. Link nearby features to the
+    // proportions of this skull, retaining the small unevenness of each.
+    face.from.whole[1] = .08 + .35 * (face.from.whole[1] - .08);
+    const long = clamp(frame.low / .08, -1, 1);
+    const high = clamp((frame.cheek - frame.cran) / .04, -1, 1);
+    const { chin, cheek, brow, eyes, nose } = face;
+    face.angle = .76 * face.angle + .0029 * square;
+    chin.down = .76 * chin.down + .0013 + .0009 * long;
+    chin.out = .76 * chin.out + .0016 + .0008 * square;
+    cheek.up = .76 * cheek.up + .0008 * high + .0009 * young;
+    cheek.bone = .72 * cheek.bone + .0013 + .0008 * high;
+    cheek.full = .80 * cheek.full + .00065 * (young - long);
+    face.contour.hollow *= 1 - .32 * young;
+    // Match the orbit to the ridge above it and carry its slope into
+    // the bridge of the nose. Keep the eye and both lids together.
+    brow.out = .75 * brow.out + .0016;
+    eyes.deep = .76 * eyes.deep + .18 * brow.out;
+    eyes.slant = .86 * eyes.slant + 2.8 * cheek.up;
+    nose.out = .84 * nose.out + .0012 + .27 * brow.out;
+    nose.down = .80 * nose.down + .0011 + .0007 * long;
+    nose.hump = .76 * nose.hump + .20 * nose.out;
+  }
   return face;
 }
 // Add it to d, the difference between his head and the shared one at the points `at_` of the mesh P. shape(id): that difference for one of the scans, or nothing for the shared head itself

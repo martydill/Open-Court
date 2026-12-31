@@ -1,11 +1,14 @@
 """Adds heads to assets/heads/ and assets/data/faces.json.
 
+    python3 scripts/heads.py close <checkout of microsoft/Microsoft-Rocketbox>
     python3 scripts/heads.py scan <checkout of microsoft/Microsoft-Rocketbox> [head id ...]
     python3 scripts/heads.py kin [head id ...]
     python3 scripts/heads.py hair [head id ...]
     python3 scripts/heads.py drop <head id ...>
 
 Needs Pillow and NumPy, and is only run when a head is added. close-ups.py says where each head comes from.
+
+close rebuilds only the close-up maps for all the heads, including composites.
 
 scan takes a head from one of the Rocketbox originals: its picture, graded like the others and with the neck and chest they all share, its shape and the tone of its skin. Run close-ups.py for it afterwards.
 Only the head's own mesh and pictures are needed from the checkout, and those of Adults/Male_Adult_12, whose shape is the one the others are measured from.
@@ -25,6 +28,8 @@ from functools import partial
 from importlib import import_module
 from multiprocessing import Pool
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from PIL import Image
@@ -262,18 +267,18 @@ def oval(h, w, box, place, inner=.62):
     return (1 - ramp(inner, 1, r))[..., None].astype(np.float32)
 
 
-def kin(head):
+def kin(head, heads=HEADS):
     """The pictures of a man with another's features. What they add to the skin round them is carried over, not their colour, so that they suit his."""
     skin, *others = KIN[head]
     near = (close.BOX[0] / 2048, close.BOX[1] / 2048, (close.BOX[2] - close.BOX[0]) / 2048, (close.BOX[3] - close.BOX[1]) / 2048)
-    for name, box, o in (('{}.jpg', (0, 0, 1, 1), dict(quality=84, subsampling=2, optimize=True)), ('close/{}.webp', near, dict(quality=78, method=6)), ('close/{}_n.jpg', near, dict(quality=68, subsampling=0, optimize=True))):
+    for name, box, o in (('{}.jpg', (0, 0, 1, 1), dict(quality=84, subsampling=2, optimize=True)), ('close/{}.webp', near, close.COLOR), ('close/{}_n.jpg', near, close.RELIEF)):
         size, bumps = 1024 if box[2] == 1 else None, '_n' in name
-        a = read(HEADS / name.format(skin), size)
+        a = read(heads / name.format(skin), size)
         h, w = a.shape[:2]
         for place, other in zip(PLACES, others):
             if not other:
                 continue
-            b, m = read(HEADS / name.format(other), size), oval(h, w, box, place)
+            b, m = read(heads / name.format(other), size), oval(h, w, box, place)
             if bumps:
                 a = a * (1 - m) + b * m
                 continue
@@ -282,11 +287,11 @@ def kin(head):
             detail = (b + 2) / (was + 2)
             detail = detail.mean(2, keepdims=True) + (detail - detail.mean(2, keepdims=True)) * .6  # lips a little less red than his skin would have them
             a = a * (1 - m) + (low * detail) * m
-        write(a, HEADS / name.format(head), **o)
+        write(a, heads / name.format(head), **o)
     return head
 
 
-def crop(head):
+def crop(head, heads=HEADS):
     """The pictures of a man with another's hair and ears. Inside the face, and below the jaw, he stays as he is."""
     donor = HAIR[head]
     y, x = np.mgrid[0:1024, 0:1024].astype(np.float32) / 1024
@@ -297,8 +302,8 @@ def crop(head):
     mine = np.maximum(mine, (y > .60).astype(np.float32))[..., None].astype(np.float32)
     skin = (np.abs(off - .10) < .035) & (np.abs(y - .325) < .03) | (off < .07) & (np.abs(y - .22) < .015)
     ratio, bright = None, None
-    for name, box, o in (('{}.jpg', None, dict(quality=84, subsampling=2, optimize=True)), ('close/{}.webp', close.BOX, dict(quality=78, method=6)), ('close/{}_n.jpg', close.BOX, dict(quality=68, subsampling=0, optimize=True))):
-        a, b, m = read(HEADS / name.format(head), None if box else 1024), read(HEADS / name.format(donor), None if box else 1024), mine
+    for name, box, o in (('{}.jpg', None, dict(quality=84, subsampling=2, optimize=True)), ('close/{}.webp', close.BOX, close.COLOR), ('close/{}_n.jpg', close.BOX, close.RELIEF)):
+        a, b, m = read(heads / name.format(head), None if box else 1024), read(heads / name.format(donor), None if box else 1024), mine
         if box:
             m = np.asarray(Image.fromarray(mine[..., 0]).resize((a.shape[1], a.shape[0]), Image.BICUBIC, box=[v / 2 for v in box]))[..., None]
         if '_n' not in name:
@@ -306,7 +311,7 @@ def crop(head):
                 ratio, bright = np.median(a[skin], 0) / np.median(b[skin], 0), np.median(b[skin], 0).mean()
             # his own colour for the skin; hair takes on less of it
             b = b * (1 + (ratio - 1) * ramp(.25, .75, soft(b, 6).mean(2, keepdims=True) / bright))
-        write(a * m + b * (1 - m), HEADS / name.format(head), **o)
+        write(a * m + b * (1 - m), heads / name.format(head), **o)
     return head
 
 
@@ -341,8 +346,35 @@ def one(pack, root, base, head):
     return head, pack.shape(mesh(root, close.SOURCE[head].rsplit('/', 1)[0]), base), picture
 
 
+def closeups(root):
+    """Build in dependency order. Hair and kin also write whole heads, so
+    work on copies and install only close-ups that belong to the game."""
+    import smear
+    with TemporaryDirectory() as tmp:
+        heads = Path(tmp)
+        (heads / 'close').mkdir()
+        for name in close.SOURCE:
+            path = heads / f'{name}.jpg'
+            if name in ('a03', 'a05'):  # only their eyes are used
+                write(scan(root, name), path, quality=84, subsampling=2, optimize=True)
+            else:
+                copyfile(HEADS / path.name, path)
+        # A worker holds several uncompressed images at once.
+        with Pool(4) as pool:
+            for fn, jobs in [(close.make, [(root, h) for h in close.SOURCE]), (crop, HAIR), (smear.head, smear.PLACES), (kin, KIN)]:
+                for _ in pool.imap_unordered(partial(fn, heads=heads), jobs):
+                    pass
+        for name in [*close.SOURCE, *KIN]:
+            if (HEADS / f'{name}.jpg').exists():
+                for suffix in ('.webp', '_n.jpg'):
+                    path = heads / 'close' / (name + suffix)
+                    copyfile(path, HEADS / 'close' / path.name)
+
+
 def main():
     kind, *rest = sys.argv[1:] or ['']
+    if kind == 'close' and len(rest) == 1:
+        return closeups(Path(rest[0]))
     pack = Pack()
     if kind == 'scan' and rest:
         root = Path(rest[0])

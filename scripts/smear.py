@@ -95,18 +95,18 @@ def pixels(a):
     return Image.fromarray(np.clip(a + .5, 0, 255).astype(np.uint8))
 
 
-def head(name):
+def head(name, heads=HEADS):
     spec = PLACES[name]
-    path = HEADS / f'{name}.jpg'
+    path = heads / f'{name}.jpg'
     im = Image.open(path)
     tables, half, k = im.quantization, im.layer[0][1] == 2, im.width / 2048
     a = np.asarray(im.convert('RGB'), np.float64).copy()
     x, y, w, h = (round(v * k) for v in BOX + SIZE)
     a[y:y + h, x:x + w] = mend(a[y:y + h, x:x + w], spec)
     pixels(a).save(path, qtables=tables, subsampling=2 if half else 0, optimize=True)
-    near = HEADS / 'close' / f'{name}.webp'
+    near = heads / 'close' / f'{name}.webp'
     pixels(mend(np.asarray(Image.open(near).convert('RGB'), np.float64), spec)).save(near, quality=84, method=6)
-    rough = HEADS / 'close' / f'{name}_n.jpg'
+    rough = heads / 'close' / f'{name}_n.jpg'
     im = Image.open(rough)
     pixels(mend(np.asarray(im.convert('RGB'), np.float64), spec, True)).save(rough, qtables=im.quantization, subsampling=0, optimize=True)
 

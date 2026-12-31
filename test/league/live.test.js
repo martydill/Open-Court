@@ -17,6 +17,13 @@ describe('a short game', () => {
 test('48 minutes go in exactly as played', () => { const live = box([101, 99], { len: 2880 }); const r = settle(L, g, live); assert.deepEqual(r.score, [101, 99]); assert.equal(r.box[0][0].pts, 101); assert.equal(r.box[0].length, 1); });
 test('playing the day enters the result and everybody else’s', () => { const l = started(8); while (!l.today()) l.playDay(); const m = l.today(), n = l.on(l.s.day).length, r = l.playDay(box([20, 14])); assert.equal(r.games.length, n); assert.ok(m.hs > m.as); assert.deepEqual(m.live.score, [20, 14]); assert.equal(l.today() === m, false); });
 describe('the side for the floor', () => {
+  test('reports the current age for each face without storing it on the league player', () => {
+    for (const man of squadFor(L, g.h).roster) {
+      const player = L.people.get(man.id);
+      assert.equal(man.age, L.s.season - player.born);
+      assert.equal(player.age, undefined);
+    }
+  });
   const S = squadFor(L, g.h); test('starters first, by position, then the bench', () => { assert.deepEqual(S.roster.slice(0, 5).map(p => p.id), L.rotation.of(g.h).five); assert.ok(S.roster.length >= 8); assert.ok(S.league); });
   test('is a copy, so nothing on the floor changes the man himself', () => { S.roster[0].a.three = 1; assert.notEqual(L.people.get(S.roster[0].id).a.three, 1); });
   test('can play a whole game', () => { const teams = [squadFor(L, g.a), squadFor(L, g.h)], G = game({ teams, line: teams.map(t => t.roster), len: 40, dq: 6 }); G.unseen = true; for (let i = 0; i < 60 * 600 && !G.over; i++) { G.step(DT); G.ev.length = 0; } assert.ok(G.over); for (const k in G.bench.box) assert.ok(L.people.get(G.bench.box[k].pl.id)); });

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HEADS, TEAMS } from '../src/game/league.js';
-import { age, complexion, paint, shaves } from '../src/characters/complexion.js';
+import { age, complexion, paint, shaves, visualYears } from '../src/characters/complexion.js';
 const men = TEAMS.flatMap(t => t.roster), key = p => JSON.stringify(complexion(p));
 
 test('no two players in the league have the same skin', () => { assert.equal(new Set(men.map(key)).size, men.length); });
@@ -13,6 +13,31 @@ test('every amount stays within what the shader expects', () => {
   for (const p of men) {
     const s = complexion(p); for (const k of ['pores', 'uneven', 'brow', 'frown', 'eyes', 'smile', 'pits', 'bumps', 'oil']) assert.ok(s[k] >= 0 && s[k] <= 1, `${p.name} ${k} ${s[k]}`);
     assert.ok(s.relief > .8 && s.relief < 1.2 && s.shine > .75 && s.shine < 1.25); assert.ok(Number.isInteger(s.rows) && s.rows >= 2 && s.rows <= 5); if (s.scar) assert.ok(s.scar.length === 4 && s.scar.every(Number.isFinite) && s.scar[3] > 0);
+  }
+});
+
+test('undated players mostly look in their twenties, with the same age after a rename or trade', () => {
+  const players = men.filter(p => p.age == null), years = players.map(visualYears);
+  assert.ok(years.filter(y => y >= 20 && y < 30).length >= .85 * players.length);
+  assert.ok(years.some(y => y >= 34));
+  for (const p of players) {
+    const traded = { ...p, first: 'New', name: 'Name', key: 'X-2', num: '57', look: { ...p.look, who: [p.first, p.name] } };
+    assert.equal(visualYears(traded), visualYears(p));
+  }
+});
+
+test('a supplied age overrides the fallback, without changing scars or the pattern of pores', () => {
+  for (const p of men) {
+    const samples = [19, 22, 27, 31, 36, 42].map(years => {
+      const man = { ...p, age: years };
+      assert.equal(visualYears(man), years);
+      return complexion(man);
+    });
+    for (const [i, skin] of samples.entries()) {
+      assert.deepEqual(skin.scar, samples[0].scar);
+      assert.equal(skin.seed, samples[0].seed);
+      if (i) assert.ok(skin.young < samples[i - 1].young);
+    }
   }
 });
 
