@@ -150,22 +150,22 @@ export class Movement {
       const prev = a.t - a.advance;
       if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
       const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);
-      if (a.down?.entry) {
-        // His feet run on ahead of his hips. Bleed off forward speed before
-        // the first heel catches instead of reversing direction at the plant.
-        const brake = sm(a.rel, a.land, a.t);
-        const skid = (a.down.kind === 'flat' ? 1.1 : .55) * brake * dt;
-        p.x += a.ux * travel * (1 - brake) + a.down.x * skid;
-        p.z += a.uz * travel * (1 - brake) + a.down.z * skid;
-      } else { p.x += a.ux * travel; p.z += a.uz * travel; }
+      p.x += a.ux * travel; p.z += a.uz * travel;
     } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
-    p.z = clamp(p.z, -14.6, 14.6); p.vx = (p.x - px) / dt * .5; p.vz = (p.z - pz) / dt * .5; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
+    p.z = clamp(p.z, -14.6, 14.6);
+    const carry = a.down?.entry ? 1 : .5;
+    p.vx = (p.x - px) / dt * carry; p.vz = (p.z - pz) / dt * carry;
+    if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
   }
   // Continue the approach along its original line, even on a reverse. The slope of
   // along at release is .88. Limit the run-out under the glass and brake as the feet plant.
   dunkTravel(a, prev, dt) {
     if (!a.advance) return 0;
     const speed = .88 * ((a.ex - a.x) * a.ux + (a.ez - a.z) * a.uz) / (a.rel - a.t0);
+    // A missed dunk tips the shoulders back while the hips keep moving
+    // along the approach. Limit the speed into the slide to 3.2 m/s so
+    // even a long takeoff leaves room to stop before the basket support.
+    if (a.down?.entry) return clamp(speed * a.air, 0, 3.2) * dt * (a.t - prev) / a.advance;
     // Keep horizontal speed in real seconds even as the descent speeds up.
     // Integrate the brake across the step, including a partial release frame.
     const brake = .16, coast = t => {

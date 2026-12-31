@@ -209,20 +209,32 @@ describe('dunks', () => {
       assert.ok(square.vy > glance.vy && Math.abs(square.vz) < Math.abs(glance.vz));
     }
   });
-  test('a hard rejection carries him backward before touchdown with just one floor impact', () => {
-    const G = shooter(3.4, { user: true, dunk: 'tomahawk' }), p = G.p[0];
+  for (const style of ['tomahawk', 'two', 'reverse', 'stand']) test(style + ' carries momentum through a missed dunk and slides to a stop', () => {
+    const standing = still(style), G = shooter(standing ? 1.6 : 3.4, { user: true, dunk: style }, standing ? 0 : 1);
+    const p = G.p[0];
     G.shooting.onTarget = () => false;
     G.rnd = rolls([.35, .9, .65, .02], .02);
-    G.dunks.start(p);
-    const a = p.act;
+    G.dunks.start(p, standing);
+    const a = p.act, along = () => (p.x - a.ex) * a.ux + (p.z - a.ez) * a.uz;
     until(G, () => a.done, 2);
-    assert.ok(G.ball.shot.hit && a.down.kind === 'flat');
-    until(G, () => a.t > a.land - .04, 1);
-    assert.ok(p.act === a && p.vz < 0);
-    until(G, () => G.falls.falling(p), 1);
+    assert.ok(G.ball.shot.hit && a.down);
+    if (style === 'tomahawk') assert.equal(a.down.kind, 'flat');
+    let last = along();
+    until(G, () => G.falls.falling(p), 1, () => {
+      assert.ok(along() > last, 'the hips must keep moving toward the basket');
+      last = along();
+    });
+    const speed = p.vx * a.ux + p.vz * a.uz;
+    assert.ok(standing ? last > .1 && last < .6 : last > .85 && last < 1.35);
     assert.equal(events(G, 'land').length, 0);
+    G.step(DT);
+    assert.ok(Math.abs((along() - last) / DT - speed) < .05, 'speed changes at the transition');
     until(G, () => p.act.hit, 1);
     assert.deepEqual(events(G, 'land').map(e => e.floor), [true]);
+    assert.ok(along() - last > .15 * speed);
+    const hit = along();
+    until(G, () => p.act.t > .7, 1);
+    assert.ok(along() > hit && Math.hypot(p.vx, p.vz) < .01);
   });
   test('the same footing survives a soft rebound, twists to either side or goes over backwards', () => {
     const G = empty();

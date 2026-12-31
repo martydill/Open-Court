@@ -22,9 +22,20 @@ export class Falls {
       // Skip the regular landing sound and play the floor impact at SEAT.
       p.act.t = d.entry;
       p.act.side = d.side;
+      // Keep his facing for the fall, but let the slide follow the approach.
+      p.act.ux = a.ux; p.act.uz = a.uz;
+      p.act.entry = d.entry;
+      p.act.speed = Math.max(0, p.vx * a.ux + p.vz * a.uz);
     }
   }
-  gone(a, t = a.t) { return a.go * (1 - Math.exp(-t / .28)); }
+  gone(a, t = a.t) {
+    if (!a.entry) return a.go * (1 - Math.exp(-t / .28));
+    // Coast until the first heel catches. Friction slows the slide through
+    // hip contact and brings him to rest just after it.
+    const heel = SEAT - .14, brake = .28;
+    const skid = clamp(t - heel, 0, brake);
+    return a.speed * (Math.min(t, heel) - a.entry + skid * (1 - skid / (2 * brake)));
+  }
   move(p, a, dt) {
     const was = this.gone(a), x = p.x, z = p.z; a.t += dt; const d = this.gone(a) - was; p.x = clamp(p.x + a.ux * d, -CT.X - 1, CT.X + 1); p.z = clamp(p.z + a.uz * d, -CT.Z - 1, CT.Z + 1); p.vx = (p.x - x) / dt; p.vz = (p.z - z) / dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -9 * dt, 9 * dt));
     if (!a.hit && a.t >= SEAT) { a.hit = true; this.G.emit('land', { x: p.x, z: p.z, floor: true }); } if (a.t >= a.end) { p.act = null; p.jc = .35; }
