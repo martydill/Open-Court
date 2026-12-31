@@ -128,3 +128,28 @@ test('backing down changes the visible lean without carrying it into the next sh
   assert.ok(paired.some(([pitch], i) => Math.abs(pitch - solo[i][0]) > .05));
   paired.forEach(([, free], i) => assert.ok(Math.abs(free - solo[i][1]) < 1e-6));
 });
+
+for (const mirror of [false, true]) {
+  test(`a charge sends the driver's weight back and across, mirror ${mirror}`, () => {
+    const take = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === 'charge-pair'), mirror);
+    const { p, G } = take;
+    const frames = record(take, () => {
+      const [x, , z] = p.rig.bone('Pelvis', [0, 0, 0]), hit = G.holds.duels.current;
+      return hit?.kind === 'charge' && { t: hit.t, back: p.z - z, across: (p.x - x) * hit.driver };
+    });
+    assert.ok(frames.some(f => f && f.t > .18 && f.t < .32 && f.back > .07 && f.across > .06));
+  });
+
+  test(`the defender takes a recovery step as the finisher rises, mirror ${mirror}`, () => {
+    const take = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === 'finish-pair'), mirror);
+    const { p, partner: e } = take;
+    const frames = record(take, () => {
+      if (!e.reel?.step || !p.act?.body) return null;
+      const q = e.reel.step > 0 ? 'L' : 'R', foot = e.rig.bone(q + ' Toe0', [0, 0, 0]);
+      return { t: e.reel.t, up: e.rig.sole(q), z: foot[2] - e.z, landing: p.act.land - p.act.t };
+    }).filter(Boolean);
+    const lift = frames.find(f => f.t < .16 && f.up > .045);
+    const down = frames.find(f => f.t > .20 && f.t < .32 && f.up < .025);
+    assert.ok(lift && down && down.z > lift.z + .04 && down.landing > 0);
+  });
+}

@@ -43,10 +43,45 @@ describe('dribbling on the move in the viewer', () => {
   for (const id of ['drib-walk', 'drib-jog', 'drib-sprint', 'cross-run', 'behind']) test(id, () => { const y = watch(id, (p, G) => G.ball.st === 'drib' ? G.ball.y : 9); assert.ok(Math.max(...y) < 9, 'he carries it'); assert.ok(Math.min(...y) < .25 && y.length * STEP > .9, `never lower than ${Math.min(...y)}`); });
 });
 
+describe('receiving on the run and planting', () => {
+  for (const mirror of [false, true]) {
+    const player = [TEAMS[0].roster[0], mirror];
+    test(`the hips stay low and the guide arm protects the first bounce, mirror ${mirror}`, () => {
+      const frames = watch('catch-drive', (p, G) => ({
+        caught: p.got?.t, bounce: G.ball.st === 'drib' && p.drp,
+        hips: bone(p, 'Pelvis')[1], hands: Math.min(...['L', 'R'].map(q => local(p, bone(p, q + ' Hand'))[2]))
+      }), player);
+      const caught = frames.find(f => f.caught === 0);
+      const push = frames.filter(f => f.caught < .4 && f.bounce > .20 && f.bounce < .34);
+      assert.ok(caught && push.length >= 4);
+      assert.ok(push.every(f => f.hips < caught.hips + .015 && f.hands > .32));
+    });
+
+    test(`both shoes settle between the last bounce and takeoff, mirror ${mirror}`, () => {
+      const plant = watch('catch-pullup', p => ({
+        t: p.act?.t, feet: ['L', 'R'].map(q => bone(p, q + ' Toe0'))
+      }), player).filter(f => f.t >= .25 && f.t <= .32);
+      assert.ok(plant.length >= 4);
+      for (const f of plant) for (const [i, toe] of f.feet.entries()) {
+        assert.ok(toe[1] < .025 && far(toe, plant[0].feet[i]) < .02);
+      }
+    });
+
+    test(`the pivot stays on one forefoot while the other swings clear, mirror ${mirror}`, () => {
+      const turn = watch('pivot', p => {
+        const g = p.A.g, fixed = g?.n === 'pivot' ? 'L' : 'R';
+        return { u: g && g.t / g.len, toe: bone(p, fixed + ' Toe0'), up: p.rig.sole(fixed === 'L' ? 'R' : 'L') };
+      }, player).filter(f => f.u > .27 && f.u < .85);
+      assert.ok(turn.length > 40 && turn.some(f => f.up > .10));
+      assert.ok(turn.every(f => far(f.toe, turn[0].toe) < .025));
+    });
+  }
+});
+
 describe('ground contact between moves', () => {
   for (const m of MEN) {
     test(`${m[0].name} gets a shoe down while braking and gathering`, () => {
-      for (const id of ['stop', 'pullup', 'stepback-shot']) {
+      for (const id of ['stop', 'pullup', 'stepback-shot', 'catch-pullup']) {
         const frames = watch(id, p => {
           const a = p.act, t = id === 'stop' ? p.hl.t : a?.t;
           return { t, air: Math.min(p.rig.sole('L'), p.rig.sole('R')) / p.s };

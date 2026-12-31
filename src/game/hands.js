@@ -63,6 +63,14 @@ export class Hands {
   // one hand on the ball, the other out to the side or up against a defender
   dribbling(f) {
     const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
+    if (f.firstBounce) {
+      // Peel the guide hand off the catch and take it across the first
+      // stride as a shield, without following the dribble to the floor.
+      const out = sm(.03, .20, A.ds);
+      this.G.arms.arm(f, j, [.20 + .22 * out, -.20 - .065 * out, .35 + .12 * out],
+        [.58, -.70, -.29], .94 * f.firstBounce, 18, [-.5, -.68, .53]);
+      return;
+    }
     if (f.exit && !f.exit.back && !p.hs) {
       // The old dribble hand guards the new lane for the first stride.
       this.G.arms.arm(f, j, [.38, -.28, .39], [.54, -.70, -.30], f.exit.k * .86, 17);

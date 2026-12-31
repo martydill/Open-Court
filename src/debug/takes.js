@@ -178,7 +178,26 @@ const receive = (S, k, then) => {
 const taking = k => take('Passes and catches', 'catch-' + k, CATCHES[k].name, { ball: true, lead: 1 }, S => {
   receive(S, k, () => S.after(.9, () => S.over()));
 });
+// Receive on the move, put the ball down and gather off the first bounce.
+const inStride = (id, name, pullUp) => take('Passes and catches', id, name, { ball: true, lead: .55 }, S => {
+  const { G, p } = S;
+  S.run([0, 1], 2.25, [0, CT.HZ - 11]);
+  S.scores();
+  receive(S, 'chest', () => {
+    S.after(.08, () => {
+      G.moves.putDown(p);
+      S.speed = 4.3;
+      S.context('openDrib');
+      if (!pullUp) Object.assign(S.want, { x: S.left ? .6 : -.6, z: .8 });
+    });
+    if (pullUp) S.after(.74, () => { shoots(S, 'pullup'); S.halt(); });
+    else S.after(1.35, () => S.over());
+  });
+  if (pullUp) S.lands(.55);
+});
 const PASSING = [
+  inStride('catch-drive', () => tr('Catch in stride and drive'), false),
+  inStride('catch-pullup', () => tr('Catch, one bounce and pull up'), true),
   ...Object.keys(PASSES).map(throwing), ...Object.keys(CATCHES).map(taking),
   take('Passes and catches', 'catch-shoot', () => tr('Catch and shoot'), { ball: true, lead: 1 }, S => {
     S.at(0, CT.HZ - 7.6); S.scores();

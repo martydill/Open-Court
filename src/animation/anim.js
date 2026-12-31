@@ -147,7 +147,7 @@ export class Rig {
   // Everything that only gets a value once it is needed. Named here, or each man would come by these in an order of his own, and a browser that finds ten kinds of rig instead of one reads all of them the slow way.
   // A new one works without being in the list, but belongs in it. test/shapes.js checks
   declare() {
-    this.takeoff = this.jab = this.pump = this.shuffle = this.parts = this.limbs = this.dt = this.yaw0 = this.lag = this.ahead = this.hips = this.pyaw = this.yr = this.dip = this.dw = this.dm = this.dph = this.kept = this.jumped = this.kin = this.kin2 = this.kt = this.melts = this.turn = this.tl = this.gup = this.sq = this.tws = this.bw = this.shr = this.rnd = this.rise = this.br = this.bz = this.bm0 = this.b = this.hsm = undefined;
+    this.pivot = this.takeoff = this.jab = this.pump = this.shuffle = this.parts = this.limbs = this.dt = this.yaw0 = this.lag = this.ahead = this.hips = this.pyaw = this.yr = this.dip = this.dw = this.dm = this.dph = this.kept = this.jumped = this.kin = this.kin2 = this.kt = this.melts = this.turn = this.tl = this.gup = this.sq = this.tws = this.bw = this.shr = this.rnd = this.rise = this.br = this.bz = this.bm0 = this.b = this.hsm = undefined;
     this.ra = this.apart = this.ft = this.ftOn = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.seated = this.shf = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = this.stops = this.stopped = this.tal = this.offs = this.hi = this.hst = this.rs = this.more = this.plain = undefined;
     this.Y = this.Yt = this.tm = this.ax = this.sm = this.gm = this.gm2 = this.t0 = this.t1 = this.v0 = this.v1 = this.ru0 = this.ru1 = this.rz = this.rd0 = this.rd1 = this.lt = this.ld = this.lp = this.lu0 = this.lu1 = this.lw0 = this.lw1 = this.lz = this.rt = this.rd = this.rp = this.re = this.ru = this.rf = this.rh = this.rm = this.rm2 = this.hf = this.hn = this.hm = this.wa = this.wb = this.wc = undefined; // to work in
     this.gz = this.twn = this.twl = this.hng = this.lay = this.py = this.vy = this.vyaw = undefined;
@@ -209,7 +209,11 @@ export class Rig {
     // square the shoulders to the target: two hands on the ball or the rim need both arms in reach
     this.sq = (this.sq || 0) + ((s.square || 0) - (this.sq || 0)) * (1 - Math.exp(-dt * (s.act ? 14 : 7))); if (this.sq > .01) { const a = this.t0 || (this.t0 = V()), d = this.t1 || (this.t1 = V()), m = this.sm || (this.sm = M3()); for (const [b, k] of SQUARED) { const w = this.sq * k, i = C[b] * 9; for (let j = 0; j < 9; j++) m[j] = G[i + j] * (1 - w) + Y[j] * w; a[0] = m[0]; a[1] = m[3]; a[2] = m[6]; d[0] = m[1]; d[1] = m[4]; d[2] = m[7]; fr(a, d, tm); for (let j = 0; j < 9; j++) G[i + j] = tm[j]; } }
     // forward pitch of the trunk (sprint, drive, defensive crouch) shared by three spine joints
-    const lt = (s.pitch || 0) * (1 - this.aw) + (s.actLean || 0) * this.aw; follow(this, 'lean', lt, s.quick || 8, dt, !!s.drib); this.free += (lt - (s.lent || 0) * (1 - this.aw) - this.free) * (1 - Math.exp(-dt * (s.lent == null && s.quick || 8))); if (Math.abs(this.lean) > .004) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); for (const [b, k] of PITCHED) { axm(ax, this.lean * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
+    // A shooter carries the last stride into the gather. Only the clip's
+    // own lean feeds the release calculation through free.
+    const lt = (s.pitch || 0) * (1 - this.aw) + (s.actLean || 0) * this.aw;
+    follow(this, 'lean', lt + (s.gatherLean || 0) * this.aw, s.quick || 8, dt, !!s.drib);
+    this.free += (lt - (s.lent || 0) * (1 - this.aw) - this.free) * (1 - Math.exp(-dt * (s.lent == null && s.quick || 8))); if (Math.abs(this.lean) > .004) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); for (const [b, k] of PITCHED) { axm(ax, this.lean * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
     // his chest turned out of line with his hips, to throw or to catch: s.twist, to his left, in radians
     this.tws ||= 0; follow(this, 'tws', (s.twist || 0) * (1 - this.aw), s.quick || 9, dt, !!s.drib); if (Math.abs(this.tws) > .004) { ax[0] = ax[2] = 0; ax[1] = 1; for (const [b, k] of TWISTED) { axm(ax, this.tws * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
     // a bend from the hips: they tip with everything above them, and the back stays as it was
@@ -663,6 +667,23 @@ export class Rig {
         this.leg2('R', -d * x, 0, -d * z);
       }
     }
+    if (shot && !cut && t < .42 && !s.stand) {
+      // The last stride can run on as the shot clip takes over. Clear
+      // the floor during the swing and pin each forefoot once it lands.
+      for (const q of ['L', 'R']) {
+        const i = C[q + ' Toe0'] * 3, f = F[q === 'L' ? 0 : 1];
+        if (t < .21 && f.ex != null && dt > 0) {
+          const speed = len2(P[i] - f.ex, P[i + 2] - f.ez) / dt;
+          const step = sm(0, .065, t) * (1 - sm(.075, .14, t)) * sm(.4, 2.8, speed);
+          const up = .075 * S * step - this.sole(q);
+          if (up > 0) this.leg2(q, 0, up, 0);
+        } else if (t >= .21) {
+          const pins = this.act.shoes ||= {};
+          const pin = pins[q] ||= { x: P[i], z: P[i + 2] };
+          this.pushOff(q, pin, sm(.21, .25, t) * (1 - sm(.33, .42, t)), dt);
+        }
+      }
+    }
     // A trailing takeoff shoe has to swing past the other leg before
     // planting. Ease it off its last contact and lift it through the swing.
     if (twoFoot && s.act.dunk && t > .35 && t < .44 && !cut && dt > 0) {
@@ -698,7 +719,32 @@ export class Rig {
     } else this.takeoff = null;
     for (let k = 0; k < 2; k++) { const t = C[k ? 'R Toe0' : 'L Toe0'] * 3, f = F[k]; if (dt > 0) { f.vx = cut || f.ex == null ? 0 : (P[t] - f.ex) / dt; f.vz = cut || f.ex == null ? 0 : (P[t + 2] - f.ez) / dt; } f.ex = P[t]; f.ez = P[t + 2]; f.eh = f.h + f.up; }
     const still = Math.max(0, 1 - this.wm * 1.6) * (this.gn && this.gn.startsWith('shakeleg') ? 1 - this.gw : 1); for (let k = 0; k < 2; k++) this.rest(k ? 'R' : 'L', F[k], still, cut ? 0 : dt);
+    if (s.recovery && !cut && !s.halt && !s.cut) this.recoveryStep(s);
+    if (!cut && !s.act && s.gest?.n?.startsWith('pivot')) this.pivotStep(s.gest);
+    else this.pivot = null;
     if (s.base?.jab || this.jab) this.jabStep(s, dt);
+  }
+  // Take the force on one leg, then step back under the hips. Keep
+  // the other foot on its normal plant throughout the weight transfer.
+  recoveryStep({ recovery: { side, k, t }, yaw }) {
+    const q = side > 0 ? 'L' : 'R';
+    const step = sm(.03, .21, t) * (1 - sm(.32, .53, t));
+    const out = .12 * side * step * k * this.s, back = .26 * step * k * this.s;
+    const rise = .095 * Math.sin(Math.PI * step) * k * this.s;
+    const c = Math.cos(yaw), n = Math.sin(yaw);
+    this.leg2(q, c * out - n * back, rise, -n * out - c * back);
+  }
+  // Hold the ball of the pivot foot in court coordinates. The heel can
+  // swivel with the hips. Lift the free shoe as it sweeps around and back.
+  pivotStep(g) {
+    const q = g.n === 'pivot' ? 'L' : 'R', free = q === 'L' ? 'R' : 'L';
+    const u = g.t / g.len, i = this.L.C[q + ' Toe0'] * 3;
+    if (u < .14 || this.pivot?.q !== q) this.pivot = { q, x: this.P[i], z: this.P[i + 2] };
+    const w = sm(.14, .22, u) * (1 - sm(.87, 1, u));
+    this.pushOff(q, this.pivot, w, 0);
+    const sweep = sm(.20, .34, u) * (1 - sm(.35, .47, u)) + sm(.71, .81, u) * (1 - sm(.82, .94, u));
+    const up = .078 * this.s * sweep - this.sole(free);
+    if (up > 0) this.leg2(free, 0, up, 0);
   }
   // The ball fake supplies the torso. Only the attacking foot leaves its
   // plant, with two brief lifts separated by a flat landing. Let the offset
@@ -722,7 +768,19 @@ export class Rig {
   stepping(k, f, s, x, z, h, dt) {
     const H = s.halt, S = this.s, first = k === this.hl, wait = first ? 0 : .13, g = k ? -1 : 1, c = Math.cos(H.yaw), n = Math.sin(H.yaw), far = (first ? .62 : -.38) * H.spread, side = .17 * S; if (f.ex == null) return false; const to = () => [H.x + c * g * side + n * .10 * S + H.dx * far * S, H.z - n * g * side + c * .10 * S + H.dz * far * S];
     if (!f.go) { if (H.t < wait && f.on && len2(f.x - s.x, f.z - s.z) < .62 * S) { f.ox = f.x - x; f.oz = f.z - z; f.h = h; f.up = -h; return true; } const q = to(); f.go = { t: 0, d: clamp(len2(q[0] - f.ex, q[1] - f.ez) / (first ? 7 : 4.5), first ? .13 : H.t < wait ? .28 : .18, .32), x: f.ex, z: f.ez, h: Math.max(0, f.eh), at: q, stay: f.on && len2(q[0] - f.x, q[1] - f.z) < .13 * S }; }
-    const G = f.go; G.t += dt; const u = Math.min(1, G.t / G.d), e = u * (2 - u);
+    const G = f.go;
+    // A foot that was planted starts from rest. A swinging shoe already
+    // has speed along its path. Preserve that speed and brake into contact.
+    if (!G.t) {
+      const dx = G.at[0] - G.x, dz = G.at[1] - G.z;
+      // A trailing leg at full reach has to catch up before the next plant.
+      const reach = len2(G.x - s.x, G.z - s.z) / S;
+      const min = first && G.h > .05 ? 2 : 1.6 * sm(.45, .62, reach);
+      const along = dx * (f.vx ?? 0) + dz * (f.vz ?? 0);
+      G.speed = clamp(G.d * along / Math.max(.001, dx * dx + dz * dz), min, 2);
+    }
+    G.t += dt;
+    const u = Math.min(1, G.t / G.d), e = sm(0, 1, u) + G.speed * u * (1 - u) ** 2;
     // The player can turn to shoot just before the foot comes down.
     // Limit how fast the landing spot follows that turn.
     if (u < .8 && !G.stay) {

@@ -8,6 +8,7 @@ import { drawn } from './dribble.js';
 export function balance(f, pose) {
   const { p, a, take, arm, cel, sp, own, ball, vl, vf } = f;
   if (f.impact && !f.lie) pose.nod = f.impact;
+  if (f.bump && !f.lie) absorb(f, pose);
   if (a?.dunk || f.lie || p.emo) return;
   if (a?.name === 'layup') {
     if (a.kind === 'under') {
@@ -53,8 +54,23 @@ export function balance(f, pose) {
     pose.sink += .07 * f.exit.k;
     pose.seat += .055 * f.exit.k;
   }
+  if (a?.name === 'shot' && a.drib && !a.ft && !a.fake) {
+    // Keep forward momentum through the gather, then lift from the dip.
+    const gather = sm(.8, 4, a.sp) * (1 - sm(.10, .30, a.t));
+    pose.gatherLean = .17 * gather;
+    pose.nod = [-.13 * gather, 0, 0];
+  }
   if (a?.name === 'shot' && !a.ft && !a.fake) jumper(a, pose);
   if (a) return;
+  if (p.reel?.step && (!arm || arm.hands === 'raised') && !own && sp < 4) {
+    const { step: side, k, t } = p.reel;
+    const plant = sm(.06, .24, t) * (1 - sm(.29, .54, t)) * k;
+    pose.recovery = { side, k: k * (1 - sm(2.4, 4, sp)), t };
+    pose.seat += .13 * plant;
+    pose.shift += .115 * side * plant;
+    pose.twist -= .29 * side * plant;
+    pose.bow += .18 * sm(.19, .35, t) * (1 - sm(.37, .60, t)) * k;
+  }
   if (arm) {
     const { hands, k, body } = arm;
     if (hands === 'reach' || hands === 'lane' || hands === 'raised') {
@@ -94,6 +110,14 @@ export function balance(f, pose) {
     pose.sink += .052 * k;
   }
   if (own && ball.st === 'drib') {
+    if (f.firstBounce) {
+      const k = f.firstBounce, drive = sm(.01, .20, p.A.ds) * k;
+      pose.sink += .095 * k;
+      pose.seat += .05 * k - .103 * drive;
+      pose.twist -= .19 * p.sd * drive;
+      pose.bow += .16 * drive;
+      pose.nod = [-.13 * drive, 0, 0];
+    }
     handle(f, pose);
     const q = drawn(p), guard = p.A.gk, beat = Math.cos(TAU * (p.drp - .25));
     // Load the outside leg just ahead of the shoulder fake.
@@ -143,6 +167,21 @@ export function balance(f, pose) {
   pose.shift += .021 * breath * still;
   pose.shrug = (pose.shrug || 0) + .05 * (1 + breath) * still;
   pose.twist += (.053 * stride - .072 * clamp(vl / 3, -1, 1)) * (1 - still);
+}
+
+// Contact turns the ribs first. The legs trail the hit in the air and
+// separate for balance. Keep the original takeoff, hand targets and arc.
+function absorb({ a, bump: { side, strength, t } }, pose) {
+  const air = sm(a.arc?.[0] ?? .60, (a.arc?.[0] ?? .60) + .15, a.t) * (1 - sm(a.land - .25, a.land, a.t));
+  const kick = sm(.035, .20, t) * (1 - sm(.23, .46, t)) * strength * air;
+  if (pose.legs && !a.dunk) {
+    const near = side > 0 ? 0 : 2, far = 2 - near;
+    pose.legs[near] += .22 * kick;
+    pose.legs[near + 1] += .14 * kick;
+    pose.legs[far] -= .16 * kick;
+    pose.legs[far + 1] += .28 * kick;
+  }
+  pose.round += .35 * kick;
 }
 
 function pivot({ post, sp, sd }, pose) {
