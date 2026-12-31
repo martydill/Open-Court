@@ -51,17 +51,28 @@ export function measure(rig, { ball = null, held = false, was = null } = {}) {
 const all = TEAMS.flatMap(t => t.roster), most = f => all.reduce((a, b) => f(b) > f(a) ? b : a), girth = p => p.look.b.cz * p.look.b.wz;
 export const MEN = { guard: TEAMS[0].roster[0], tallest: most(p => p.s), thickest: most(girth), thinnest: most(p => -girth(p)) };
 
-// Plays one animation with one man and returns the worst of everything in it, as { what: { most, at: seconds } }
+// Measure each player against his own previous pose. Only the primary
+// player has the ball targets used by the viewer’s ball clearance checks.
 export function worst(item, man, mirror) {
-  const t = new Take(lib(), man, item, mirror), all = {}; let was = null;
-  record(t, () => { const { ball } = t.G, m = measure(t.p.rig, { ball: t.seen ? ball : null, held: ball.own === t.p, was }); was = m.now; if (t.t < 0) return; for (const k in m.out) if (!(all[k]?.most >= m.out[k])) all[k] = { most: m.out[k], at: t.t }; }); return all;
+  const t = new Take(lib(), man, item, mirror), all = {};
+  const players = [t.p, t.partner].filter(Boolean), was = [];
+  record(t, () => {
+    const { ball } = t.G;
+    players.forEach((p, i) => {
+      const m = measure(p.rig, { ball: !i && t.seen ? ball : null, held: ball.own === p, was: was[i] });
+      was[i] = m.now;
+      if (t.t < 0) return;
+      for (const k in m.out) if (!(all[k]?.most >= m.out[k])) all[k] = { most: m.out[k], at: t.t, partner: !!i };
+    });
+  });
+  return all;
 }
 
 // The groups of the viewer's list, shared out so that each file takes about as long as the next. Whatever isn't named here goes into the last part
 const PARTS = [['Dunks'], ['Layups', 'Shots', 'Shooting form', 'Post'], ['Dribbling', 'Handling the ball', 'Passes and catches', 'Moving'], null];
 export function possible(n) {
   const L = lib(), named = PARTS.flatMap(p => p || []); for (const [group, items] of grouped(catalogue(L))) if (PARTS[n] ? PARTS[n].includes(group) : !named.includes(group)) test(group, () => {
-    const bad = []; for (const item of items) for (const who in MEN) for (const mirror of [false, true]) for (const [what, { most, at }] of Object.entries(worst(item, MEN[who], mirror))) { const limit = KNOWN[item.id]?.[what] ?? LIMITS[what]; if (!(most <= limit)) bad.push(`${item.id}, ${who}${mirror ? ', mirrored' : ''}: ${what} ${most.toFixed(3)} at ${at.toFixed(2)} s, and ${limit} is the most`); }
+    const bad = []; for (const item of items) for (const who in MEN) for (const mirror of [false, true]) for (const [what, { most, at, partner }] of Object.entries(worst(item, MEN[who], mirror))) { const limit = partner ? LIMITS[what] : KNOWN[item.id]?.[what] ?? LIMITS[what]; if (!(most <= limit)) bad.push(`${item.id}, ${who}${mirror ? ', mirrored' : ''}${partner ? ', partner' : ''}: ${what} ${most.toFixed(3)} at ${at.toFixed(2)} s, and ${limit} is the most`); }
     assert.equal(bad.length, 0, bad.join('\n'));
   });
 }

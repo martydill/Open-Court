@@ -459,6 +459,9 @@ export class Rig {
     const off = this.offs || (this.offs = [null, null]), was = off[i]; if (!(on && on.rig.G && on.rig.x != null) && !was) return; const A = this.L.arm[i], P = this.P, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = gap(F, U), l2 = gap(W, F), h = Array.from(nz(mv(this.G, A.Ha * 9, A.hd, V())), v => v * .09 * this.s), near = Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD));
     const to = on && on.rig.G && on.rig.x != null ? offHim(on.rig, on.x - on.rig.x, on.z - on.rig.z, sm(.2, .8, on.k), U, F, W, h, l1, l2, near) : null, k = 1 - Math.exp(-this.dt * (on?.rate || 22)), now = [F, W].map((q, n) => q.map((v, j) => { const o = was ? was[n][j] : 0; return o + ((to ? to[n][j] - v : 0) - o) * k; })); off[i] = len(now[0]) + len(now[1]) < .002 ? null : now; if (!off[i]) return;
     const f = F.map((v, j) => v + now[0][j]), w = W.map((v, j) => v + now[1][j]); joint(U, f, w, l1, l2, near); this.move(i, U, F, W, f, w, true);
+    // Clearing the shooter can turn a high elbow behind the defender’s
+    // head. Respect the shoulder limit again after that displacement.
+    if (on?.raised) this.stop(i, false);
   }
   // The way round he finds can change from one frame to the next, but his elbow can't: it turns about the line from shoulder to hand no faster than SWING away from where the pose has it, and back again in the same way. to: [elbow, wrist] as they should be, or nothing if the pose will do
   swivel(i, U, F, W, to, l1, l2, loose) {
