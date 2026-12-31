@@ -11,8 +11,8 @@ import { missing, speak, told } from '../../src/i18n.js';
 import { Franchise } from '../../src/league/franchise.js';
 
 const { club } = await import('../../src/office/world.js'), { negotiate } = await import('../../src/office/market.js');
-const PAGES = { home: [{}], roster: ['main', 'stats', 'deep', 'ratings', 'pay', 'grow', 'room'].map(mode => ({ mode })), rotation: [{}], staff: [{}], schedule: [{}, { mode: 'day' }], standings: ['conf', 'div', 'cup', 'bracket'].map(mode => ({ mode })), trade: [{}], market: [{}], draft: [{}, { mode: 'order' }, { mode: 'lottery' }], world: [...['clubs', 'awards', 'stars', 'history', 'hall', 'news'].map(mode => ({ mode })), ...['players', 'teams', 'shots'].map(stats => ({ mode: 'numbers', stats })), ...['year', 'career', 'post'].map(rec => ({ mode: 'records', rec }))], finance: [{}], settings: [{}] };
-const MINE = ['home', 'me', 'contract', 'roster', 'schedule', 'standings', 'world', 'settings'];
+const PAGES = { home: [{}], roster: ['main', 'stats', 'deep', 'ratings', 'pay', 'grow', 'room'].map(mode => ({ mode })), rotation: [{}], players: [{}], staff: [{}], schedule: [{}, { mode: 'day' }], standings: ['conf', 'div', 'cup', 'bracket'].map(mode => ({ mode })), trade: [{}], market: [{}], draft: [{}, { mode: 'order' }, { mode: 'lottery' }], world: [...['clubs', 'awards', 'stars', 'history', 'hall', 'news'].map(mode => ({ mode })), ...['players', 'teams', 'shots'].map(stats => ({ mode: 'numbers', stats })), ...['year', 'career', 'post'].map(rec => ({ mode: 'records', rec }))], finance: [{}], settings: [{}] };
+const MINE = ['home', 'me', 'contract', 'roster', 'players', 'schedule', 'standings', 'world', 'settings'];
 const texts = e => (e.kids || []).flatMap(k => typeof k === 'string' ? [k] : k ? [k.textContent, k.attrs?.title, k.attrs?.['aria-label'], ...texts(k)] : []).filter(t => typeof t === 'string' && t);
 const copy = x => JSON.parse(JSON.stringify(x));
 
