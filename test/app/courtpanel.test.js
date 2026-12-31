@@ -1,5 +1,6 @@
 // Where to practice: the list of places, choosing one from the menu or in the middle of a practice, and the places themselves.
 import { test, describe, beforeEach } from 'node:test';
+import { statSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { el, clearPage, storage } from '../page.js';
 const { CourtPanel } = await import('../../src/app/courtpanel.js'), { store } = await import('../../src/app/settings.js'), { PLACES, placeOf } = await import('../../src/venue/practice/places.js'), { BUILD } = await import('../../src/venue/practice/build.js'), { floorOf } = await import('../../src/art/groundcourts.js'), { WOODS } = await import('../../src/art/court.js'), { TEAMS } = await import('../../src/game/league.js');
@@ -11,13 +12,14 @@ function start({ court = 'gym', opens = true } = {}) {
 }
 describe('the panel', () => {
   test('has every place, and begins on the last one chosen', () => { const { cards } = start({ court: 'park' }); el('prac').onclick(); assert.deepEqual(cards().map(b => b.kids[1].textContent), PLACES.map(p => p.name)); assert.deepEqual(cards().filter(b => b.attrs['aria-pressed'] === 'true'), [document.activeElement]); assert.equal(document.activeElement.kids[1].textContent, 'City park'); });
-  test('both menus show the two interiors and keep the other floor plans', () => {
+  test('both menus show a saved screenshot for every court', () => {
     for (const by of ['prac', 'pcC']) {
       const { cards } = start(); el(by).onclick();
       for (const [i, { id }] of PLACES.entries()) {
         const image = cards()[i].firstChild;
-        if (id === 'gym' || id === 'facility') assert.equal(image.src, `assets/courts/${id}.webp`);
-        else assert.equal(image.tagName, 'CANVAS');
+        assert.equal(image.tagName, 'IMG');
+        assert.equal(image.src, `assets/courts/${id}.webp`);
+        assert.ok(statSync(new URL('../../' + image.src, import.meta.url)).size > 0);
       }
     }
   });
