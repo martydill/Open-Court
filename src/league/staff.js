@@ -1,6 +1,7 @@
 // Coaches and staff: the four people each club has behind its team, what they do for it, and how clubs hire them and let them go.
 // Somebody on the staff is { id, post, first, name, look: { model, head }, born, r: { skill: 0-99 }, ovr, style, rest, tid (-1 for nobody's), last, con: { until, pay }, w, l, titles, acc, idle, past }.
-// Every skill is measured against what the thirty clubs have on average, so the league as a whole neither gains nor loses by who works in it.
+// Every skill is measured against what the clubs have on average, so the league as a whole neither gains nor loses by who works in it.
+import { WOMEN as womenLeague } from '../mode.js';
 import { TEAMS, STYLE, FIRST, LAST } from '../game/league.js';
 import { clamp } from '../math.js';
 import { english, num, phrase, small, tr } from '../i18n.js';
@@ -48,12 +49,12 @@ export class Staff {
   restock() { const { dice } = this.L; for (const post of KEYS) for (let n = this.free(post).length; n < POSTS[post].spare; n++) this.make(post, 65 + dice.norm() * 8); }
   // a clever man who has stopped playing may stay in the game
   join(p, c) {
-    const { L } = this, { dice } = L; if (p.a.iq < 80 || p.exp < 6 || !dice.chance(.22)) return null; const post = dice.weighted(['coach', 'assistant', 'scout'], k => ({ coach: 3, assistant: 4, scout: 2 })[k]), t = p.tid >= 0 ? p.tid : p.lastTid, look = dice.pick(LOOKS.filter(l => !her(l)));
+    const { L } = this, { dice } = L; if (p.a.iq < 80 || p.exp < 6 || !dice.chance(.22)) return null; const post = dice.weighted(['coach', 'assistant', 'scout'], k => ({ coach: 3, assistant: 4, scout: 2 })[k]), t = p.tid >= 0 ? p.tid : p.lastTid, look = dice.pick(LOOKS.filter(l => her(l) === womenLeague));
     const q = this.make(post, 62 + (p.a.iq - 80) * .45 + dice.norm() * 6, { first: p.first, name: p.name, born: p.born, look, past: t >= 0 ? phrase('Played for the {team}', { team: L.clubs[t].nick }) : phrase('Played in the league') }); if (c.pts > 8000) L.news('staff', phrase({ coach: english('{name} has stopped playing and is looking for work as a head coach.'), assistant: english('{name} has stopped playing and is looking for work as an assistant coach.'), scout: english('{name} has stopped playing and is looking for work as a scout.') }[post], { name: called(q) }), t >= 0 ? [t] : [], [], 60); return q;
   }
   // --------------------------------------------------------------- what they do for a club
   skill(t, post, k) { const p = this.at(t, post); return p ? p.r[k] : FILLIN; }
-  par(post, k) { return this.pars[post + k] ??= this.L.s.teams.reduce((a, t) => a + this.skill(t.id, post, k), 0) / 30; }
+  par(post, k) { return this.pars[post + k] ??= this.L.s.teams.reduce((a, t) => a + this.skill(t.id, post, k), 0) / TEAMS.length; }
   gain(t, post, k) { return this.skill(t, post, k) - this.par(post, k); }
   // Added to a club's shots, and taken from the other side's. A coach gets a little less out of a way of playing that isn't his own
   attack(t) { return DO.off(this.gain(t, 'coach', 'off')) - (this.strange(t) ? .002 : 0); }
@@ -107,7 +108,7 @@ export class Staff {
   result(t, won) { const p = this.at(t, 'coach'); if (p) p[won ? 'w' : 'l']++; }
   runs(t) { const { s } = this.L; return t !== this.L.boss || !!s.settings.gm; } // clubs that look after themselves
   // once a week in the season: a club having a terrible year may not wait for the summer
-  week() { const { L } = this, { s, dice } = L; if (s.day < 35 || s.day > 130) return; for (const t of s.teams) { const p = this.at(t.id, 'coach'), n = t.w + t.l; if (t.id === L.boss || !p || p.since === s.season || t.w / n * 82 > t.hope - 17 || !dice.chance(.07)) continue; this.fire(t.id, 'coach'); this.fill(t.id, 'coach'); } }
+  week() { const { L } = this, { s, dice } = L; if (s.day < 35 || s.day > 130) return; for (const t of s.teams) { const p = this.at(t.id, 'coach'), n = t.w + t.l; if (t.id === L.boss || !p || p.since === s.season || t.w / n * (womenLeague ? 44 : 82) > t.hope - (womenLeague ? 9 : 17) || !dice.chance(.07)) continue; this.fire(t.id, 'coach'); this.fill(t.id, 'coach'); } }
   // the last game has been played: the old retire, clubs decide who has done well enough, and new faces look for work
   verdicts() {
     const { L } = this, { s, dice } = L; for (const p of this.all) { const age = this.age(p); if (p.tid === -1) { if (++p.idle > 3 || age > 67) delete s.staff.people[p.id]; continue; } if (age < 64 || !dice.chance((age - 62) * .07)) continue; const t = p.tid; this.part(p); delete s.staff.people[p.id]; if (t === s.user || p.post === 'coach') L.news(t === s.user ? 'mine' : 'staff', phrase('{name}, {post} of the {team}, retires at {n}.', { name: called(p), post: this.title(p.post), team: L.clubs[t].nick, n: age + 1 }), [t], [], 66); }

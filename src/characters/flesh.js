@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // Muscle, fat and figure on the player model. The model is one well-built man; mus and fat, added in the amounts his weight and height call for,
 // give him rounder or flatter muscles and a softer or tighter middle. The others are the way he happens to be made, from frame() in
 // game/physique.js, and each works both ways. They move skin and uniform together. Plain maths, no three.js.
@@ -66,6 +67,7 @@ function normals(P, ix, weld) {
 export class Flesh {
   constructor(pos, si, sw, ix, groups, bones, H) {
     const n = pos.length / 3, pump = new Float32Array(n * 3), flex = new Float32Array(n * 3), [mus, fat, slope, taper, calf, top, barrel, seat, cut] = SHAPES.map(() => new Float32Array(n * 3)), part = bones.map(b => /^. (UpperArm|ArmRoot)/.test(b) ? 1 : /^. Fore/.test(b) ? 2 : /Thigh$/.test(b) ? 3 : /Calf$/.test(b) ? 4 : /^(Pelvis|Spine|Neck)|Clavicle$/.test(b) ? 5 : 0), W = new Float32Array(6);
+    const jersey = WOMEN ? new Float32Array(n * 3) : null;
     const skull = new Set(ix.subarray(...groups[0])), hard = new Set([...ix.subarray(...groups[2]), ...ix.subarray(...groups[3])]); // hard: shoes and eyes keep their shape
     const limb = (s, a, b) => { const A = H[`${s} ${a}`], d = H[`${s} ${b}`].map((v, k) => v - A[k]), l = Math.hypot(...d); return { A, l, d: d.map(v => v / l) }; }, L = SIDES.map(s => [null, limb(s, 'UpperArm', 'Forearm'), limb(s, 'Forearm', 'Hand'), limb(s, 'Thigh', 'Calf'), limb(s, 'Calf', 'Foot')]);
     for (const l of L) { const u = l[1].d, f = l[2].d, k = dot(f, u), r = f.map((v, i) => v - u[i] * k), m = Math.hypot(...r); l.front = r.map(v => v / m); const o = [u[1] * l.front[2] - u[2] * l.front[1], u[2] * l.front[0] - u[0] * l.front[2], u[0] * l.front[1] - u[1] * l.front[0]], g = Math.sign(o[0] * (l === L[0] ? 1 : -1) + o[1]) || 1; l.out = o.map(v => v * g); }
@@ -102,6 +104,11 @@ export class Flesh {
       // planes meet at a shallow sternum, with the lower edge rising
       // towards the armpit. Keep the collar, armholes and tuck fixed.
       const trunk = w * sm(1.18, 1.32, y) * sm(1.615, 1.54, y) * sm(.21, .155, ax);
+      if (jersey) {
+        // A supported, rounded contour under the jersey. Fade to the
+        // unaltered collar and armholes and taper into the lower ribs.
+        jersey[o + 2] = trunk * front * (.021 * bump(ax, .064, .087) + .008 * bump(x, 0, .115)) * bump(y, 1.443, .084);
+      }
       const chest = bump(ax, .082, .075) * bump(y, 1.463 + .18 * ax, .063);
       const sternum = bump(ax, 0, .021) * bump(y, 1.492, .083);
       const rib = bump(y, 1.402 + .22 * ax, .024) * bump(ax, .082, .09);
@@ -119,11 +126,12 @@ export class Flesh {
     }
     const key = new Map(), weld = new Int32Array(n); for (let i = 0; i < n; i++) { const k = [0, 1, 2].map(q => Math.round(pos[i * 3 + q] * 2e4)).join(); if (!key.has(k)) key.set(k, i); weld[i] = key.get(k); }
     const N0 = normals(pos, ix, weld), turned = d => normals(pos.map((v, i) => v + d[i]), ix, weld).map((v, i) => v - N0[i]); this.pump = { d: pump, turn: turned(pump) }; this.flex = { d: flex, turn: turned(flex) }; this.shapes = [mus, fat, slope, taper, calf, top, barrel, seat, cut].map((d, i) => ({ k: SHAPES[i], d, turn: turned(d) }));
+    if (jersey) this.shapes.push({ k: 'jersey', d: jersey, turn: turned(jersey) });
   }
   // shape one man's copy of the mesh: P positions, N normals as signed bytes, b: how much of each shape
   apply(P, N, b) {
     const n = new Float32Array(N.length); for (let i = 0; i < n.length; i++) n[i] = N[i] / 127;
-    for (const { k, d, turn } of this.shapes) { const a = b[k]; if (!a) continue; for (let i = 0; i < P.length; i++) { P[i] += d[i] * a; n[i] += turn[i] * a; } }
+    for (const { k, d, turn } of this.shapes) { const a = k === 'jersey' ? 1 : b[k]; if (!a) continue; for (let i = 0; i < P.length; i++) { P[i] += d[i] * a; n[i] += turn[i] * a; } }
     for (let o = 0; o < n.length; o += 3) { const l = 127 / Math.max(1e-6, Math.hypot(n[o], n[o + 1], n[o + 2])); for (let q = o; q < o + 3; q++) N[q] = Math.round(clamp(n[q] * l, -127, 127)); }
   }
 }

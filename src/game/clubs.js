@@ -5,7 +5,7 @@ import { PAY, rosters } from './rosters.js';
 import { clamp } from '../math.js';
 import { english, tr } from '../i18n.js';
 const copy = x => structuredClone(x), same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null), uniq = l => [...new Set(l)];
-export const LETTERS = -1, KITS = ['home', 'away', 'alt'], ROOM = 5; // LETTERS: the emblem of a club that has none. ROOM: clubs in a division
+export const LETTERS = -1, KITS = ['home', 'away', 'alt'], ROOM = Array.from({ length: 6 }, (_, k) => TEAMS.filter(t => t.conf * 3 + t.div === k).length); // LETTERS: the emblem of a club that has none. ROOM: clubs in a division
 // How long each text may be
 export const LONG = { city: 20, nick: 20, abbr: 4, arena: 32, coach: 28, words: 26, name: 40, place: 20, owed: 40 };
 // What there is to choose from: whatever the clubs came with, and a floor without a pattern
@@ -56,7 +56,7 @@ export class Clubs {
   // two clubs take each other's place in the conferences
   swap(t, u) { const a = TEAMS[t], b = TEAMS[u]; [a.conf, a.div, b.conf, b.div] = [b.conf, b.div, a.conf, a.div]; a.rev = ++this.turn; b.rev = ++this.turn; }
   // where every club plays, as [conference, division] by club
-  arrange(places) { const n = {}; for (const [c, d] of places) n[c * 3 + d] = (n[c * 3 + d] || 0) + 1; if (places.length !== TEAMS.length || [0, 1, 2, 3, 4, 5].some(k => n[k] !== ROOM)) throw new Error('every division needs five clubs'); places.forEach(([c, d], i) => { const t = TEAMS[i]; if (t.conf === c && t.div === d) return; t.conf = c; t.div = d; t.rev = ++this.turn; }); }
+  arrange(places) { const n = {}; for (const [c, d] of places) n[c * 3 + d] = (n[c * 3 + d] || 0) + 1; if (places.length !== TEAMS.length || [0, 1, 2, 3, 4, 5].some(k => n[k] !== ROOM[k])) throw new Error('incorrect division sizes'); places.forEach(([c, d], i) => { const t = TEAMS[i]; if (t.conf === c && t.div === d) return; t.conf = c; t.div = d; t.rev = ++this.turn; }); }
   rename({ name, conf, divs }) { const text = (s, was) => title(place(s), LONG.place).trim() || was; LEAGUE.name = title(name, LONG.name).trim(); [0, 1].forEach(c => { CONF[c] = text(conf[c], CONF[c]); [0, 1, 2].forEach(d => { DIVS[c][d] = text(divs[c][d], DIVS[c][d]); }); }); for (const t of TEAMS) t.rev = ++this.turn; }
   // as it came, but in the division where it is now
   undo(t) { const { conf, div } = TEAMS[t]; this.put(t, { ...this.first[t], conf, div }); }

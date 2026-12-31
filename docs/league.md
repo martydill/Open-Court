@@ -2,6 +2,12 @@
 
 Notes for changes to `src/league/`, `src/office/`, and the clubs, rosters and league files in `src/game/`. The format of the files is in [league-files.md](league-files.md). Start with [AGENTS.md](../AGENTS.md).
 
+## League selection
+
+`src/mode.js` reads the URL once, before the shared roster and its dependents initialize. Switching modes starts a fresh page. The original storage keys belong to the men’s game. The women’s game has its own roster, club, matchup and game option keys and its own IndexedDB databases.
+
+`src/game/women.js` supplies the markets, palettes, names and scan pools. Use the active team count for rankings, pick ownership and draft order. The 15-team schedule draws a ring of teams. Every pair meets three times, plus a fourth game for neighbours. Each club hosts 22 games. The Cup has three groups of five. Playoff series use rounds 1, 3 and 4 so that round 4 always means the finals. Run `node --test test/game/women.test.js` to exercise a season through the draft and summer.
+
 ## League mode
 
 Dunking ranges from 25 to 99. A 25 means the player cannot dunk. Older rosters and franchise saves use a flag. `migrateDunk` converts it once, giving dunkers a weighted average of Jumping (65%) and Finishing (35%).

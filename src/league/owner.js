@@ -1,13 +1,14 @@
+import { WOMEN } from '../mode.js';
 // The owner: the club's money, what is expected this season and how much longer you will be in charge.
 import { clamp } from '../math.js';
 import { DAYS } from './rules.js';
 import { english, phrase, small } from '../i18n.js';
 // what a season has to reach: [places in the power ranking, words, playoff round (see playoffs.reached), wins]
-const GOALS = [[3, english('Reach the conference finals'), 3, 0], [8, english('Win a playoff series'), 2, 0], [15, english('Make the playoffs'), 1, 0], [21, english('Reach the play-in'), .5, 0], [30, english('Win at least {n} games'), 0, 1]];
+const GOALS = WOMEN ? [[3, english('Reach the finals'), 4, 0], [6, english('Win a playoff series'), 3, 0], [10, english('Make the playoffs'), 1, 0], [15, english('Win at least {n} games'), 0, 1]] : [[3, english('Reach the conference finals'), 3, 0], [8, english('Win a playoff series'), 2, 0], [15, english('Make the playoffs'), 1, 0], [21, english('Reach the play-in'), .5, 0], [30, english('Win at least {n} games'), 0, 1]];
 export const rung = n => GOALS.findIndex(g => n <= g[0]); // which of them the club gets that is number n in the power ranking
 export class Owner {
   constructor(L) { this.L = L; }
-  goal() { const { L } = this, n = L.powerRank(L.s.user), [, text, round, wins] = GOALS[rung(n)], w = wins ? Math.max(18, L.hope(L.s.user) - 4) : 0; return { text: phrase(text, w ? { n: w } : undefined), round, wins: w }; }
+  goal() { const { L } = this, n = L.powerRank(L.s.user), [, text, round, wins] = GOALS[rung(n)], w = wins ? Math.max(WOMEN ? 10 : 18, L.hope(L.s.user) - 4) : 0; return { text: phrase(text, w ? { n: w } : undefined), round, wins: w }; }
   met() { const { L } = this, { s } = L, g = s.goal; return g.wins ? L.mine.w >= g.wins : L.playoffs.reached(s.user) >= g.round; }
   // the season is over: how the owner took it
   review() {

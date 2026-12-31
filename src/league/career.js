@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // One man's career. The league is like any other, but the user is one of its players and not the head of a club: nobody decides anything for his club but its own front office (Franchise.boss is -1).
 // Everything about it is in s.me: { id, trust: how far the coach believes in him, 0 to 100, points: what he has earned to spend on his ratings, plan: what he does with his free days, asks: what the coach wants from the next game,
 // last: how the last game went, log: the last few games, coach: the id of the coach who knows him, to: the club he has asked to be traded to (-1 for any, null when he hasn't asked), offers: from other clubs in the summer,
@@ -12,7 +13,7 @@ import { trait } from './locker.js';
 import { clamp } from '../math.js';
 import { english, phrase, tr } from '../i18n.js';
 // How he comes into the league: the picks he may go with, how good he is on his first day and how good he may become
-export const STARTS = { top: [english('A top pick'), [1, 3], 76, 95], first: [english('A first-round pick'), [12, 26], 73, 92], second: [english('A second-round pick'), [36, 55], 70, 89] }, ROOKIE = 19;
+export const STARTS = { top: [english('A top pick'), [1, 3], 76, 95], first: [english('A first-round pick'), WOMEN ? [6, 14] : [12, 26], 73, 92], second: [english('A second-round pick'), WOMEN ? [17, 28] : [36, 55], 70, 89] }, ROOKIE = 19;
 // What he does with his free days. points: what a week of it brings; the rest is in week()
 export const PLANS = { skill: [english('Work on your game'), english('The most points for your ratings, but it tires you')], film: [english('Watch film with the coach'), english('Fewer points, and the coach trusts you more')], team: [english('Spend time with the team'), english('Fewer points, and the team gets on better')], rest: [english('Rest'), english('No points, but you play fresh')] };
 const POINTS = { skill: 4, film: 2, team: 2, rest: 0 }, SUMMER = 45; // SUMMER: what a whole summer of practice brings
@@ -43,7 +44,7 @@ export class Career {
   // --------------------------------------------------------------- the beginning
   // man: the player he has made, as the clubs' rosters have them. start: one of STARTS. club: where he goes, or null for wherever the draft takes him
   begin(man, start = 'first', club = null) {
-    const { L } = this, { s, dice, people } = L, [, [lo, hi], ovr, pot] = STARTS[start], n = lo + dice.int(hi - lo + 1), first = n <= 30, t = club ?? dice.weighted(s.teams.map(x => x.id), x => (L.powerRank(x) / 30) ** (start === 'top' ? 4 : 1)), { key, ...look } = man;
+    const { L } = this, { s, dice, people } = L, [, [lo, hi], ovr, pot] = STARTS[start], n = lo + dice.int(hi - lo + 1), first = n <= s.teams.length, t = club ?? dice.weighted(s.teams.map(x => x.id), x => (L.powerRank(x) / s.teams.length) ** (start === 'top' ? 4 : 1)), { key, ...look } = man;
     for (const k of ['age', 'been', 'deal', 'rev', 'wears', 'base']) delete look[k]; const p = people.adopt(look, { born: s.season - ROOKIE, exp: 0, dur: 82, mor: 70 }); this.level(p, ovr); p.pot = pot; p.draft = { y: s.season, n, t }; p.base = p.ovr; p.mk = 0; p.due = 0;
     p.con = { from: s.season, y: first ? rookieScale(n, s.cap) : [0, 1].map(i => minimum(i, s.cap)), opt: first ? 'team' : null, optAt: first ? 2 : 1, rookie: first, kind: first ? 'rookie' : 'min' };
     for (const q of L.roster(t).sort((a, b) => L.market.worth(a) - L.market.worth(b)).slice(0, Math.max(0, L.roster(t).length + 1 - ROSTER.max))) { q.con = null; q.rights = null; L.move(q, -1); } // somebody makes way, and costs the club nothing

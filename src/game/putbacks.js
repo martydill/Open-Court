@@ -1,3 +1,4 @@
+import { dunkSkill } from './ratings.js';
 // Second chances at the rim: a teammate's miss, or his own, tapped back up or caught in the air and dunked.
 import { clamp, hyp } from '../math.js';
 import { CT, GRAVITY } from './court.js';
@@ -27,7 +28,7 @@ export class Putbacks {
     for (const p of G.team(b.shot.team).sort((x, y) => G.dh(x) - G.dh(y))) if (!G.mine(p) && this.near(p) && G.rnd() < (.7 + .2 * G.C[p.team][3]) * (p.a.reb + p.a.jmp) / 150 && this.dunk(p)) return;
   }
   // able to, in front of the rim, and nobody between him and it
-  near(p) { const { G } = this, d = G.dh(p); return this.loose(p) && p.a.dunk > 25 && !p.act && !p.off && !(p.stun > 0) && p.jc <= 0 && p.en > .1 && d > .7 && d < 3.6 && G.out(p) > .3 && G.spacing.lane(p) > .2; }
+  near(p) { const { G } = this, d = G.dh(p); return this.loose(p) && dunkSkill(p) > 0 && !p.act && !p.off && !(p.stun > 0) && p.jc <= 0 && p.en > .1 && d > .7 && d < 3.6 && G.out(p) > .3 && G.spacing.lane(p) > .2; }
   // Goes up so that his hand is where the ball will be. False if it can't be done. Straight after a bounce the ball may be bent more, as nobody can tell where it would have gone
   dunk(p) {
     const { G } = this, b = G.ball; if (!this.near(p)) return false; const big = p.role > 2, plain = big ? 'putback2' : 'putback', like = choosePutback(() => G.acting.r(), { big, free: G.acting.nearest(p)[0], jmp: p.a.jmp, dunk: p.a.dunk }), up = style => { const a = G.dunks.build(p, false, style); return [a, this.time(p, a, G.t - b.rimT < .2 ? 2.4 : 1.2)]; };

@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // Jump shots, layups and floaters: choosing one, the shooting motion, and whether it goes in.
 import { clamp, sm, mix, hyp, TAU } from '../math.js';
 import { CT, GRAVITY } from './court.js';
@@ -71,8 +72,8 @@ export class Shooting {
       // Jumping sets the takeoff range. Dunking sets how much pressure he will take on.
       const skill = dunkSkill(p), ready = skill > 0 && p.en > .1;
       const chance = big && near > 1.3 ? .75 : .12 + (big ? .45 : .3) * skill;
-      const up = ready && d < 2.15 && d > .35 && app <= 2.3 && o > .15 && con < .2 + .6 * skill && (G.o.solo || G.acting.r() < chance);
-      const drive = ready && app > 2.3 && d > 1.7 && d < 4.0 + (p.a.jmp - 50) * .024 && con < .2 + .65 * skill && Math.abs(Math.atan2(p.x, o)) < 1.25;
+      const up = !WOMEN && ready && d < 2.15 && d > .35 && app <= 2.3 && o > .15 && con < .2 + .6 * skill && (G.o.solo || G.acting.r() < chance);
+      const drive = ready && (!WOMEN || app > 3.5 && con < .18 && d < 3.35) && app > 2.3 && d > 1.7 && d < 4.0 + (p.a.jmp - 50) * .024 && con < .2 + .65 * skill && Math.abs(Math.atan2(p.x, o)) < 1.25;
       G.fatigue.spend(p, up || drive ? .08 : .05);
       if (up || drive) G.dunks.start(p, up);
       else this.layup(p, this.finish(p, G.finishing.situation(p, d, app, con, near)));
@@ -88,7 +89,7 @@ export class Shooting {
   }
   // Someone in the way? Go around him with a euro step, or over him with a floater. The stick decides for you; the computer goes by skill.
   evade(p, d, app, v, tx, tz) { const G = this.G; if (G.o.solo ? app < 1.4 : app < .9 || v < 1.6) return null; const u = G.mine(p), i = G.controls.stick, m = hyp(i.x, i.z), lx = tz, lz = -tx, X = G.acting; let fr = null, fd = 9; for (const e of G.p) { if (e.team === p.team || e.off) continue; const ex = e.x - p.x, ez = e.z - p.z, l = hyp(ex, ez) || 1; if ((ex * tx + ez * tz) / l > .45 && l < fd && l < d + .4) { fd = l; fr = e; } } const lat = u ? m > .45 ? (i.x * lx + i.z * lz) / m : 0 : 0, side = u ? Math.abs(lat) > .60 ? Math.sign(lat) : 0 : fr && fd < 1.9 && X.r() < .52 * p.a.han / 72 ? ((fr.x - p.x) * lx + (fr.z - p.z) * lz > 0 ? -1 : 1) : 0;
-    if (side && suits(MOVES.euro, { d })) return { k: 'euro', side, fr: fd < 2.4 ? fr : null }; const clear = p.a.dunk > 25 && p.en > .1 && G.defense.contest(p).c < .3 && d < 4; if (fr && fd < 2.5 && suits(MOVES.float, { d }) && !clear && (u || X.r() < .25 + p.a.mid / 190)) return { k: 'float' }; return null; }
+    if (side && suits(MOVES.euro, { d })) return { k: 'euro', side, fr: fd < 2.4 ? fr : null }; const clear = dunkSkill(p) > 0 && p.en > .1 && G.defense.contest(p).c < .3 && d < 4; if (fr && fd < 2.5 && suits(MOVES.float, { d }) && !clear && (u || X.r() < .25 + p.a.mid / 190)) return { k: 'float' }; return null; }
   // how he finishes, from what is in his way. The user gets one that fits too
   finish(p, at) { const k = chooseMove('finish', at, this.G.acting.r); return k === 'layup' ? null : { k }; }
   // running layup, euro step or floater: the captured approach is warped so the ball arrives at the rim. Past the hoop, it's the hand on its side, which

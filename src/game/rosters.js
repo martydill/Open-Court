@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // The user's own changes to the men in league.js: those who have moved, been edited or been made up, and those without a club.
 // The clubs and their men are changed where they stand, so everything that shows or plays them sees the changes. What is saved is only how they differ from the originals.
 import { TEAMS, HEADS, INKED, NEUTRAL, POS, RATINGS, STYLES, five, migrateDunk, newcomer, quick, rate, regear, show } from './league.js';
@@ -5,7 +6,7 @@ import { TENDENCIES } from './traits.js';
 import { BODIES, TYPES, heft, inches, remake, scale, typical } from './physique.js';
 import { clamp } from '../math.js';
 import { clubWords, tr } from '../i18n.js';
-export const SIZE = { least: 8, most: 15 }, TALL = [69, 90], RANGE = [25, 99], AGES = [19, 42], FACES = Object.values(HEADS).flat(); // TALL: inches. AGES: how old the user can say he is
+export const SIZE = { least: 8, most: 15 }, TALL = WOMEN ? [63, 84] : [69, 90], RANGE = [25, 99], AGES = [19, 42], FACES = Object.values(HEADS).flat(); // TALL: inches. AGES: how old the user can say he is
 // How long each cut can be, in metres
 export const HAIR = { crop: [.002, .014], fade: [.002, .012], twist: [.012, .044], top: [.012, .048], fro: [.016, .064], braids: [.012, .012], swept: [.009, .034] };
 // What he can wear, as metres from the shoulder or above the floor
@@ -122,7 +123,7 @@ export class Rosters {
 // what the rest of the game takes for granted about a man
 export function check(p) {
   for (const [k, lo, hi] of [['age', ...AGES], ['pot', ...RANGE], ['been', ...BEEN]]) if (p[k] == null) delete p[k]; else p[k] = clamp(Math.round(+p[k] || 0), lo, hi); leans(p); deals(p);
-  for (const k of ['first', 'name']) p[k] = tidy(p[k]); p.num = number(p.num); if (!p.first || !p.name || !p.num || !POS[p.pos] || !TYPES[p.type] || !FACES.includes(p.look.head) || p.look.hair && !Object.hasOwn(HAIR, p.look.hair[0]) || !(p.s > .85 && p.s < 1.2) || !(p.lb > 100 && p.lb < 400)) throw new Error(`${p.key} is not a player`);
+  for (const k of ['first', 'name']) p[k] = tidy(p[k]); p.num = number(p.num); if (!p.first || !p.name || !p.num || !POS[p.pos] || !TYPES[p.type] || !FACES.includes(p.look.head) || p.look.hair && !Object.hasOwn(HAIR, p.look.hair[0]) || !(p.s > (WOMEN ? .8 : .85) && p.s < 1.2) || !(p.lb > 100 && p.lb < 400)) throw new Error(`${p.key} is not a player`);
   migrateDunk(p.a); if (!INKED.includes(p.look.ink)) delete p.look.ink; if (!STYLES[p.pos].includes(p.arch)) p.arch = STYLES[p.pos][0]; for (const [k] of RATINGS) { const v = show(p, k); if (!Number.isFinite(v)) throw new Error(`${p.key}: ${k}`); if (k !== 'spd') p.a[k] = clamp(Math.round(v), ...RANGE); } return p;
 }
 export const rosters = new Rosters();

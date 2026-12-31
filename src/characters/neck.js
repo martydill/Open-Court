@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // The neck of the shared player mesh. It came as a plain pipe, as wide as the jaw above it. Here it gets a waist, the two muscles that run from behind the ears to the notch of the breastbone with a hollow on either side of each, and an Adam's apple.
 // It is a bend of the space the neck is in, done once when the mesh is loaded, so the head, the body and the collar go through the same one and still meet. Plain maths, no three.js.
 import { sm } from '../math.js';
@@ -11,7 +12,7 @@ const band = y => { const t = sm(LOW + .015, 1.785, y); return .16 + 1.62 * t; }
 export function shape([x, y, z]) {
   const r = Math.hypot(x, z - MID); if (y < LOW || y > HIGH || r > ROOM) return [x, y, z]; const edge = sm(ROOM, ROOM - .026, r), k = much(y, z) * edge, a = Math.atan2(Math.abs(x), z - MID), b = band(y);
   const cords = sm(LOW, 1.625, y) * sm(HIGH - .032 * sm(.010, .085, z), 1.740, y) * edge; // the muscles reach further down
-  const out = cords * (.0034 * bell(a, b, .17) - .0030 * bell(a, b - .42, .20) * sm(.25, .55, b) - .0022 * bell(a, b + .42, .22)) + .0045 * edge * bell(y, 1.708, .013) * bell(x, 0, .011) * sm(.02, .05, z), c = r > 1e-6 ? out / r : 0;
+  const out = cords * (.0034 * bell(a, b, .17) - .0030 * bell(a, b - .42, .20) * sm(.25, .55, b) - .0022 * bell(a, b + .42, .22)) + (WOMEN ? .001 : .0045) * edge * bell(y, 1.708, .013) * bell(x, 0, .011) * sm(.02, .05, z), c = r > 1e-6 ? out / r : 0;
   return [x * (1 - SLIM.wide * k + c), y, MID + (z - MID) * (1 - SLIM.deep * k + c)];
 }
 // Carry the upper chest into the deltoid. Lift the outer shoulder more

@@ -18,7 +18,7 @@ class Twin {
 }
 export class Motion {
   constructor(squad, ball) { this.squad = squad; this.ball = ball; this.scene = new THREE.Scene(); this.twins = new Map(); this.shared = { uNow: val(new THREE.Matrix4()), uOld: val(new THREE.Matrix4()) }; } // uNow, uOld: from the world to the picture, this frame and last
-  cast() { const { squad: { players, coaches, sideline: { crew, staff }, officials: { men }, press }, ball } = this; return [[ball.mesh, 'ball'], ...press.held.flat().map(m => [m, 'ball']), ...[...players, ...crew.map(c => c.S)].flatMap(p => [[p.mesh, 'player', p.x0 / 4 + 4], [p.hair, 'hair']]), ...[...coaches, ...[...staff, ...men, ...press.men].map(c => c.suit)].map(c => [c.mesh, 'coach'])]; }
+  cast() { const { squad: { players, coaches, sideline: { crew, staff }, officials: { men }, press }, ball } = this; return [[ball.mesh, 'ball'], ...press.held.flat().map(m => [m, 'ball']), ...[...players, ...crew.map(c => c.S)].flatMap(p => [[p.mesh, 'player', p.x0 / 4 + 4], [p.hair, 'hair'], ...(p.tail && p.hair.visible ? [[p.tail.mesh, 'tail']] : [])]), ...[...coaches, ...[...staff, ...men, ...press.men].map(c => c.suit)].map(c => [c.mesh, 'coach'])]; }
   // now, old: the camera this frame and last, without the shift. cut: the last frame showed something else.
   draw(renderer, target, camera, now, old, cut) {
     const { scene, twins, shared } = this, cast = this.cast(), here = new Set(cast.map(c => c[0])); shared.uNow.value.copy(now); shared.uOld.value.copy(old); for (const [of, t] of twins) if (!here.has(of)) { scene.remove(t.mesh); t.dispose(); twins.delete(of); }
