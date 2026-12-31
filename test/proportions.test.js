@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
 import { Rig, unpack } from '../src/animation/anim.js';
 import { swell } from '../src/animation/idles.js';
+import { carve, shoulders } from '../src/characters/neck.js';
 import { Flesh } from '../src/characters/flesh.js';
 import { fitWaist } from '../src/characters/waist.js';
 import { lib, motionJson } from './helpers.js';
 
 const g = motionJson(), H = g.H, M = g.geo.meta, u = n => unpack(g.geo.data[n], g.geo.shape[n]).slice(), ix = u('idx'), N = u('nor'), si = u('si'), sw = u('sw'), groups = []; M.groups.reduce((o, n) => { groups.push([o, o + n]); return o + n; }, 0);
-const P = Float32Array.from(u('pos'), v => M.pos[0] + v / 65535 * M.pos[1]), SKIN = 1, SHIRT = 5; fitWaist(P, si, sw, ix, groups[SHIRT], groups[6]); const flesh = new Flesh(P, si, sw, ix, groups, g.bones, H);
+const P = Float32Array.from(u('pos'), v => M.pos[0] + v / 65535 * M.pos[1]), SKIN = 1, SHIRT = 5; carve(P, N); shoulders(P, N); fitWaist(P, si, sw, ix, groups[SHIRT], groups[6]); const flesh = new Flesh(P, si, sw, ix, groups, g.bones, H);
 const at = v => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], gap = (a, b) => Math.hypot(...H[b].map((v, i) => v - H[a][i]));
 // Where a plane cuts part of the mesh: each edge that crosses it as [point, point, how far along]. side: height of a point over the plane, near: whether it counts
 function cut(group, side, near) {
@@ -50,4 +51,28 @@ test('the shirt tapers gradually from chest to waist, even on broad builds', () 
 test('crossed arms know how far out the front of every shirt is', () => {
   const off = [[1.29, 'bellyFront'], [1.40, 'chestFront']].flatMap(([u, k]) => { const l = men.map(({ p, z }) => [z[k] - swell(new Rig(lib(), p.s, p.look.b).broad, u), p.name]), m = l.reduce((a, q) => a + q[0], 0) / l.length; return l.map(q => [q[0] - m, `${q[1]} at ${u}`]); });
   for (const [d, who] of off) assert.ok(Math.abs(d) < .008, `${who}: ${(d * 1000).toFixed(1)} mm out`);
+});
+
+test('the base shoulder caps stay within 52–55 cm across at collarbone height', () => {
+  const edges = cut(SKIN, v => P[3 * v + 1] - 1.63, () => true);
+  const x = edges.map(([v, w, t]) => (1 - t) * P[3 * v] + t * P[3 * w]);
+  const span = Math.max(...x) - Math.min(...x);
+  assert.ok(span > .52 && span < .55, `${span * 100} cm across`);
+});
+
+test('even a sloping shoulder meets the upper arm close to the strap', () => {
+  for (const sign of [-1, 1]) {
+    const height = (group, x) => {
+      const edges = cut(group, v => sign * P[3 * v] - x, v => P[3 * v + 1] > 1.5);
+      return q => Math.max(...edges.map(([v, w, t]) => (1 - t) * q[3 * v + 1] + t * q[3 * w + 1]));
+    };
+    const strap = height(SHIRT, .105), cap = height(SKIN, .23);
+    const drop = slope => {
+      const q = P.slice();
+      flesh.apply(q, N.slice(), { slope });
+      return strap(q) - cap(q);
+    };
+    const square = drop(-1), sloped = drop(1);
+    assert.ok(square > 0 && square < sloped && sloped < .070, [square, sloped].join(', '));
+  }
 });

@@ -2,7 +2,7 @@
 import { ROUND } from './characters/fit.js';
 import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
-import { NCL } from './animation/cloth.js';
+import { NCL, LEG_STEP, HEM_LIFT } from './animation/cloth.js';
 import { EFFORT, FULL, TIGHT } from './animation/effort.js';
 import { SHEET } from './art/ink.js';
 export const NOISE = `
@@ -468,7 +468,7 @@ export function patchSurface(m, kind, u) {
     Object.assign(s.uniforms, u);
     // Whatever is pushed out or in along the surface below goes by `normal`, not objectNormal: by begin_vertex that one has been turned with the player.
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      ${uni || kind === 'skin' ? SEAT_PARS : ''} attribute float aAO; uniform float uFat; varying float vAO; varying vec3 vRest; ${kind === 'skin' ? WEAR : ''} ${kind === 'skin' && !head ? 'attribute float aUn,aJoin; varying float vJoin;' : ''} ${head ? 'attribute vec3 aSkull; uniform sampler2D tEx; uniform int uEx; varying float vOpen; varying vec4 vExpression;' + LID : ''} ${uni ? 'varying float vFold;' : ''} ${kind === 'uniform' ? 'attribute float aEdge; varying float vEdge; uniform float uCut,uTrW;' : ''}`)
+      ${uni || kind === 'skin' ? SEAT_PARS : ''} attribute float aAO; uniform float uFat; varying float vAO; varying vec3 vRest; ${kind === 'skin' ? WEAR : ''} ${kind === 'skin' && !head ? 'attribute float aUn,aJoin; varying float vJoin;' : ''} ${head ? 'attribute vec3 aSkull; uniform sampler2D tEx; uniform int uEx,uExGap; varying float vOpen; varying vec4 vExpression;' + LID : ''} ${uni ? 'varying float vFold;' : ''} ${kind === 'uniform' ? 'attribute float aEdge; varying float vEdge; uniform float uCut,uTrW;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vAO=aAO; ${kind === 'skin' && !head ? 'vAO=mix(vAO,max(vAO,.95),saturate(vTight*1.5)*smoothstep(.165,.215,abs(position.x))); /* the shade on the inside of the arm belongs to one that hangs by his side */' : ''} vRest=position${head ? '-aSkull /* where it is on every head, whatever the shape of this one */' : ''}; transformed+=normal*uFat*(1.-smoothstep(1.50,1.66,position.y)); ${kind === 'uniform' ? 'vEdge=aEdge*.08; if(uCut==0.&&uSeat.z>0.){ float z=min(position.z,-.015); float k=uSeat.z*smoothstep(.98,.82,position.y); transformed.z+=(-.015-z)*.66*k; float x=abs(position.x); transformed.x+=sign(position.x)*max(0.,.10-x)*.35*k*smoothstep(.004,.02,x)*smoothstep(.82,.76,position.y); } transformed+=normal*(.0028+(aEdge>.99&&uCut==0.?.002*smoothstep(.925,.95,uv.y):0.)-(uCut<0.?.0046*smoothstep(1.45,1.52,position.y)*(1.-smoothstep(.0,.011,vEdge)):0.)); /* the hem of the armholes and collar rolls in to the skin */' : ''}`);
     if (head) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -478,7 +478,9 @@ export function patchSurface(m, kind, u) {
         if(i==2) vExpression.y=w;
         if(i==3) vExpression.z=w;
         if(i==6) vExpression.w=w;
-        vOpen+=w*(i==1?3.:i==2?.8:i==3?.8:i==8?.7:0.); ivec2 q=ivec2(gl_VertexID%2048,gl_VertexID/2048+i*6); exP+=w*texelFetch(tEx,q,0).xyz; objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz; } } objectNormal=normalize(objectNormal); }`)
+        vOpen+=w*(i==1?3.:i==2?.8:i==3?.8:i==8?.7:0.); int width=textureSize(tEx,0).x;
+        int id=gl_VertexID>=3*width?gl_VertexID-uExGap:gl_VertexID;
+        ivec2 q=ivec2(id%width,id/width+i*6); exP+=w*texelFetch(tEx,q,0).xyz; objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz; } } objectNormal=normalize(objectNormal); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed+=exP;`);
     // muscles at work, on the skin and on the socks over it: how hard each one does is kept behind the face's weights, see animation/effort.js
@@ -490,7 +492,7 @@ export function patchSurface(m, kind, u) {
       { transformed-=normal*mix(.007,.0025,smoothstep(1.52,1.57,position.y))*aUn; int sd=position.x>0.?0:1; if(position.y>1.05) transformed+=normal*.0022*band(armT(position),uArm[sd],.004); else transformed+=normal*.0025*band(position.y,uLeg[sd],.004); }`)
       // skin under the uniform sits a little deeper than it really is, so it never shows through moving cloth. Hardly at all on the shoulders, where the straps lie close: the far strap would show through
       .replace('#include <project_vertex>', `#include <project_vertex>
-      { float k=aUn; vJoin=aJoin; float k0=smoothstep(.585,.66,position.y)*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,mix(.045,.014,smoothstep(1.50,1.58,position.y))*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
+      { float k=aUn; vJoin=aJoin; float k0=smoothstep(.585,.66,position.y-${HEM_LIFT})*(1.-smoothstep(1.34,1.43,position.y))*(1.-smoothstep(.235,.325,abs(position.x))); k=max(k,k0*(1.-smoothstep(1.20,1.30,position.y))); vec4 q=projectionMatrix*(mvPosition-vec4(0.,0.,mix(.045,.014,smoothstep(1.50,1.58,position.y))*k,0.)); gl_Position.z=q.z/q.w*gl_Position.w; }`);
     if (kind === 'skin' && !head) s.vertexShader = s.vertexShader
       .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + SUPPORT)
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + BEND(CL0));
@@ -504,7 +506,7 @@ export function patchSurface(m, kind, u) {
     if (uni) s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
       #define CL0 ${CL0}
       ${CLOTH}${RIPPLE}`).replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
-      vec3 clO=vec3(0.); vFold=0.; if(aCl.x>.5&&aCl.z*aCl.w>.01){ vec3 n0=normalize(objectNormal),up=normalize((skinMatrix*vec4(0.,1.,0.,0.)).xyz),e=normalize(cross(n0,up)); const float eT=.018,eV=.14; float th=aCl.y,v=aCl.z,leg=aCl.x>2.5?0.:1.,R=6.28318*mix(.150,.108,leg),L=mix(.18,.19,leg);
+      vec3 clO=vec3(0.); vFold=0.; if(aCl.x>.5&&aCl.z*aCl.w>.01){ vec3 n0=normalize(objectNormal),up=normalize((skinMatrix*vec4(0.,1.,0.,0.)).xyz),e=normalize(cross(n0,up)); const float eT=.018,eV=.14; float th=aCl.y,v=aCl.z,leg=aCl.x>2.5?0.:1.,R=6.28318*mix(.150,.108,leg),L=mix(.18,${LEG_STEP},leg);
        vec3 d0=clD(th,v); float s=dot(d0,e)*46.,f0=clF(th,v,s); vec3 dT=clD(th+eT,v)-d0+n0*(clF(th+eT,v,s)-f0),dV=clD(th,v+eV)-d0+n0*(clF(th,v+eV,s)-f0);
        vec3 tT=e*R+dT/eT*aCl.w,tU=up*L-dV/eV*aCl.w; vec3 b=cross(up,e); vec3 nn=normalize(cross(tU,tT)); objectNormal=normalize(n0+(nn-b)); clO=(d0+n0*f0)*aCl.w; if(leg>.5) clO*=1.-.8*uSeat.z*smoothstep(.02,-.05,position.z); vFold=f0/.0068*leg*aCl.w; }`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
@@ -791,7 +793,7 @@ export function patchLash(m, u) {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aAt; attribute vec3 aPair; varying vec4 vAt; uniform sampler2D tEx; uniform float uW[11]; uniform vec4 uBall[2]; ${LID}
-      vec3 moved(float v,int e){ int i=int(v+.5); return texelFetch(tEx,ivec2(i%2048,i/2048+e*6),0).xyz; }`)
+      vec3 moved(float v,int e){ int i=int(v+.5),width=textureSize(tEx,0).x; return texelFetch(tEx,ivec2(i%width,i/width+e*6),0).xyz; }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vAt=aAt; vec3 mv=vec3(0.); for(int e=0;e<11;e++) if(abs(uW[e])>.004) mv+=(e==0?lidWeight(uW[e],position.x):uW[e])*mix(moved(aPair.x,e),moved(aPair.y,e),aPair.z); transformed+=mv;
       if(aAt.w>.5){ // shade: from the lid's edge across the eyeball, lying on it
