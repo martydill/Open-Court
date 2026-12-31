@@ -15,6 +15,10 @@ describe('panels', () => { test('only one shows at a time, and the score only be
 
 describe('pausing', () => {
   test('stops him running, and resuming looks at the buttons again and goes on', () => { const { app, M, log } = start(); M.pause(); assert.equal(app.mode, 'pause'); assert.deepEqual(shown(), ['pausep']); assert.deepEqual(log, ['stopped', 'camera'], 'and the camera shown is the one in use, which a free throw changes'); assert.equal(document.activeElement, el('resume')); M.resume(); assert.equal(app.mode, 'play'); assert.deepEqual(shown(), []); assert.deepEqual(log.slice(2), ['look again', 'resumed']); });
+  test('pausing again brings Resume back into view after scrolling to options', () => {
+    const { M } = start(); M.pause(); el('pausep').scrollTop = 340; M.resume(); M.pause();
+    assert.equal(el('pausep').scrollTop, 0); assert.equal(document.activeElement, el('resume'));
+  });
   test('only a game that is being played can be paused', () => { for (const mode of ['menu', 'intro', 'end', 'office']) { const { app, M } = start({ mode }); M.pause(); assert.equal(app.mode, mode); } const { app, G, M } = start(); G.over = true; M.pause(); assert.equal(app.mode, 'play'); });
   test('in another window it leaves the focus alone until he is back', () => { const { app, M } = start(); document.activeElement = document.body; M.pause(true); assert.equal(app.mode, 'pause'); assert.equal(document.activeElement, document.body); M.returned(); assert.equal(document.activeElement, el('resume')); const other = start(); document.activeElement = document.body; other.M.returned(); assert.equal(document.activeElement, document.body, 'and a game that goes on is left alone'); });
 });

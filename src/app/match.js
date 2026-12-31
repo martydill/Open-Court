@@ -63,7 +63,7 @@ export class Match {
   refresh() { const { app } = this; app.hud.reset(); app.sync(); app.hud.update(); }
   // --------------------------------------------------------------- pausing and finishing
   // away: he is in another window, or on the page around the game. Taking the focus then would pull him back out of what he is typing in, so Resume gets it when he returns
-  pause(away = false) { const { app } = this; if (app.mode !== 'play' || app.G.over || app.shift.running) return; app.office.remind(); app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); if (!away) $('resume').focus({ preventScroll: true }); }
+  pause(away = false) { const { app } = this; if (app.mode !== 'play' || app.G.over || app.shift.running) return; app.office.remind(); app.mode = 'pause'; app.input.clear(); app.director.angles.show(); this.show('pausep'); $('pausep').scrollTop = 0; if (!away) $('resume').focus({ preventScroll: true }); }
   returned() { if (this.app.mode === 'pause' && !$('pausep').hidden && document.activeElement === document.body) $('resume').focus({ preventScroll: true }); }
   resume() { const { app } = this; app.mode = 'play'; app.input.resume(); app.onresume(); this.show(null); }
   // from: the panel to go back to

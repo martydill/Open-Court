@@ -10,7 +10,7 @@ Object.assign(globalThis, { matchMedia: () => ({ matches: false }), location: { 
 const { App } = await import('../../src/app/app.js'), { Graphics } = await import('../../src/broadcast/graphics.js');
 
 function program() {
-  const app = Object.create(App.prototype), clear = { clear() { } }; return Object.assign(app, { makeGame: o => ({ o }), demoGame: () => ({ o: {} }), squad: { dressAll() { } }, reactions: clear, atmosphere: clear, announcer: { reset() { }, step() { } }, replay: clear, cutaway: clear, director: { reset() { } }, hud: { reset() { } }, graphics: new Graphics(app) });
+  const app = Object.create(App.prototype), clear = { clear() { } }; return Object.assign(app, { input: { forget() { } }, makeGame: o => ({ o }), demoGame: () => ({ o: {} }), squad: { dressAll() { } }, reactions: clear, atmosphere: clear, announcer: { reset() { }, step() { } }, replay: clear, cutaway: clear, director: { reset() { } }, hud: { reset() { } }, graphics: new Graphics(app) });
 }
 const second = app => { for (let i = 0; i < 60; i++) app.graphics.step(1 / 60); };
 
@@ -40,4 +40,16 @@ test('the menu starts the screen shaders and borrowed features once, without wai
   app.squad.features = async () => {};
   await app.openArena(null);
   assert.equal(at.passes, 1);
+});
+
+test('a gamepad pause stops the clock on the frame that reads the button', () => {
+  const app = program(), step = () => {};
+  Object.assign(app, {
+    time: 0, mode: 'play', shift: { running: false },
+    padMenu: { step }, atmosphere: { step }, reactions: { settle: step, due: step },
+    input: { read() { app.mode = 'pause'; } },
+    eachStep() { assert.fail('game advanced after the pause'); }
+  });
+  app.step(1 / 60);
+  assert.equal(app.mode, 'pause');
 });

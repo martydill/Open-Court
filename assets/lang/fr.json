@@ -402,6 +402,7 @@
  "{name}, cold": "{name}, maladroit",
  "Free throw {i} of {n}. Hold {shoot}": "Lancer franc {i} sur {n}. Maintenez {shoot}",
  "Free throw {i} of {n}": "Lancer franc {i} sur {n}",
+ "Press {shoot} as the ball comes down": "Appuyez sur {shoot} quand le ballon redescend",
  "Press {shoot} to play on": "Appuyez sur {shoot} pour reprendre",
  "Pass before somebody ties you up": "Passez avant qu'on ne bloque le ballon",
  "No dribble left. Shoot or pass": "Dribble terminé. Tirez ou passez",

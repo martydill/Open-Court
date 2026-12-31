@@ -36,7 +36,7 @@ Choose **Graphics quality** in **Options** or on the pause screen. **Low** reduc
 | Call a play | R or U | LT |
 | Turn the camera, change its angle | Drag with the mouse, C | Right stick, Y |
 | Timeout | T | View or Back |
-| Pause | Esc or P | Menu or Start |
+| Pause or resume | Esc or P | Menu or Start |
 
 The first game of a visit, and the first practice, begin with a reminder of the main ones. The game pauses when you go to another window, tab or app, and when your gamepad is unplugged or runs out of battery.
 
@@ -49,6 +49,8 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 **Movement**. Tilt the left stick or drag the touch stick a little to walk. Push farther to run. Hold Sprint as you start for a quicker first step. At speed, let go a step early to stop on your spot. Reverse direction and your player plants and pushes back the other way. Heavier or tired players need more room to stop. Near the opposing ball handler, move sideways without Sprint to slide while facing the ball. Hold Sprint to turn and chase.
 
 **With the ball**, hold Shoot to rise and let go at the top. A quick tap is a pump fake: a defender who falls for it jumps, and you can shoot, pass or drive past him. If you were already dribbling when you faked, that dribble is used up and you can only shoot or pass. Press Pass at any time before the ball leaves your hand to turn a shot or a layup into a pass.
+
+**To catch and shoot**, hold Shoot while the pass is on its way. The shot meter starts on the catch. Let go before the catch to cancel.
 
 How a pass is thrown depends on the moment. With somebody in the way it often goes off the floor or over his head, and both are harder to pick off than a chest pass. With a man right in front of him the passer reaches round him or hooks it over the top. On the dribble he may push it with one hand, and the length of the floor he throws it like a baseball. Good passers also throw it behind their back or without looking to a teammate beside them, while poor ones make their men reach. A pass to somebody open near the three-point line finds him ready to shoot.
 
@@ -185,6 +187,8 @@ They work for the player you control too. **Leanings** are what a player likes t
 
 **Practice**, on the main menu, is one player with a ball and no clock. Choose where first: the practice gym, the team's training facility, a school gym, a park court, a rooftop at night or a court on the beach. The game remembers your choice. The gym and the facility have your club's colors on the floor. Every court has the same lines, rims and backboards, so the ball plays the same everywhere. **Change court**, on the pause screen, moves you to another court and keeps your count of makes and misses.
 
+Press Pass to move to the next shooting spot when you have the ball, or to call it back after a shot. On touch screens the button reads **Spot** or **Ball**. Use the pause menu to change shooters. Only completed shots count, so switching shooters while the ball is in flight preserves your streak.
+
 ## Editing teams and players
 
 Press **Edit** on the main menu, or **Edit team and roster** on a club's page.
@@ -213,7 +217,7 @@ The game comes with made-up teams only. Real teams, players and logos aren't par
 Press **Career** on the main menu to be one player from the day he is drafted until he retires. It is played in the same league as league mode, with its seasons, cup, playoffs, awards and money, but the coach sets the line-up and the front office signs and trades.
 
 - **Your player** gets a name, position, style, build and look of your own. You choose whether he comes in as a top pick, a first-round pick or a second-round pick, and which club drafts him if you don't want to leave it to the draft.
-- **On the floor** you play only him. When a teammate has the ball, Pass asks for it. There are no line-ups, plays or timeouts to call.
+- **On the floor** you play only him. When a teammate has the ball, press Pass to ask for it. On a touch screen, tap **Ball**. There are no line-ups, plays or timeouts to call.
 - **On the bench** you can watch, or press Shoot to skip to your next turn. If you are out of the game for good, it skips to the end.
 - **The coach's trust** decides how much you play. It goes up and down with how well you play for somebody of your ratings, with winning, and with the two things he asks of you before each game. A new coach or a new club means winning somebody over again.
 - **Points** come from games, from what the coach asks and from practice. You spend them on ratings, under **My player**, where the button beside each rating says how much it goes up and what that costs. High ratings cost more, and everything costs twice as much once you are as good as you were ever expected to be. From about thirty on, age takes some of it back.
