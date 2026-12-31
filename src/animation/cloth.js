@@ -2,14 +2,18 @@
 // They lag, swing, trail in the air and hang straight down when a leg comes up; the vertex shader spreads the result over the mesh.
 import { clamp, len3, sm, TAU } from '../math.js';
 export const NCL = 52, EXTRA = 1 + NCL / 4; // extra matrices after the bones: one of face weights, then the cloth offsets
-const RING = [[8, 0], [8, 16], [10, 32]], LEVEL = [[.80, .60], [.80, .60], [1.36, 1.17]];
+// Distance from the original hem to the new one, and between the
+// moving rings. Sampling below the hem leaves springs with no anchors.
+export const HEM_LIFT = .054, LEG_STEP = (.98 - (.60 + HEM_LIFT)) / 2;
+const LEG = [.98 - LEG_STEP, .98 - 2 * LEG_STEP];
+const RING = [[8, 0], [8, 16], [10, 32]], LEVEL = [LEG, LEG, [1.36, 1.17]];
 const S1 = { k: 520, c: 9, w: .5, gr: 3.5, inn: .005, out: .030, side: .035 }, S2 = { k: 170, c: 5.2, w: 1.5, gr: 8.5, inn: .009, out: .075, side: .080 }, J1 = { k: 900, c: 14, w: .2, gr: 1.4, inn: .003, out: .014, side: .010 }, J2 = { k: 330, c: 8, w: .8, gr: 3.2, inn: .005, out: .034, side: .024 };
 const MAT = Array.from({ length: NCL }, (_, i) => i < 32 ? (i % 16 < 8 ? S1 : S2) : i < 42 ? J1 : J2);
 export const legAxis = (H, s, y) => { const a = H[s + ' Thigh'], b = H[s + ' Calf'], t = (y - a[1]) / (b[1] - a[1]); return [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t]; };
 export class ClothRig {
   constructor(pos, si, sw, idx, gJ, gS, H) {
     const nv = pos.length / 3, at = this.attr = new Float32Array(nv * 4), sets = [[], [], []]; const seen = new Uint8Array(nv);
-    for (let i = gS[0]; i < gS[1]; i++) { const v = idx[i]; if (seen[v]) continue; seen[v] = 1; const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], r = x >= 0 ? 0 : 1, [cx, cz] = legAxis(H, r ? 'R' : 'L', y), th = (Math.atan2(z - cz, x - cx) / TAU + 1) % 1, join = sm(.80, .70, y); at.set([r + 1, th, clamp((.98 - y) / .19, 0, 2.05), sm(0, .07, Math.abs(x)) * (1 - join) + join], v * 4); sets[r].push(v); }
+    for (let i = gS[0]; i < gS[1]; i++) { const v = idx[i]; if (seen[v]) continue; seen[v] = 1; const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], r = x >= 0 ? 0 : 1, [cx, cz] = legAxis(H, r ? 'R' : 'L', y), th = (Math.atan2(z - cz, x - cx) / TAU + 1) % 1, join = sm(.80 + HEM_LIFT, .70 + HEM_LIFT, y); at.set([r + 1, th, clamp((.98 - y) / LEG_STEP, 0, 2.05), sm(0, .07, Math.abs(x)) * (1 - join) + join], v * 4); sets[r].push(v); }
     for (let i = gJ[0]; i < gJ[1]; i++) { const v = idx[i]; if (seen[v]) continue; seen[v] = 1; const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], th = (Math.atan2(z - .02, x) / TAU + 1) % 1; at.set([3, th, y > 1.17 ? clamp((1.53 - y) / .18, 0, 2) : 2, sm(1.14, 1.21, y)], v * 4); sets[2].push(v); }
     this.an = []; RING.forEach(([n, base], r) => { for (let l = 0; l < 2; l++) for (let a = 0; a < n; a++) { const y0 = LEVEL[r][l], th = a / n; let W = 0; const p = [0, 0, 0], bw = new Map(); for (const v of sets[r]) { let d = Math.abs(at[v * 4 + 1] - th); d = Math.min(d, 1 - d) * n; const w = Math.exp(-(d * d) * 3 - ((pos[v * 3 + 1] - y0) / .03) ** 2); if (w < 1e-3) continue; W += w; for (let k = 0; k < 3; k++) p[k] += pos[v * 3 + k] * w; for (let k = 0; k < 4; k++) { const q = sw[v * 4 + k] / 255 * w; if (q) bw.set(si[v * 4 + k], (bw.get(si[v * 4 + k]) || 0) + q); } }
       const L = [...bw].sort((a, b) => b[1] - a[1]).slice(0, 5), t = L.reduce((s, q) => s + q[1], 0); this.an[base + l * n + a] = { p: p.map(q => q / W), n: [Math.cos(th * TAU), 0, Math.sin(th * TAU)], b: L.map(q => q[0] * 16), w: L.map(q => q[1] / t), nb: [base + l * n + (a + 1) % n, base + l * n + (a + n - 1) % n, base + (1 - l) * n + a] }; } });

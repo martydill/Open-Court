@@ -1,14 +1,14 @@
 // How a man's shorts hang. Everybody wears the one pair on the player model, so without this the same folds were in the same places on all of them.
 // Here the folds that came with the model are taken out of it, once. Each man gets them back in another arrangement, with some of his own on top, all worked out from his name. Plain maths, no three.js.
 import { clamp, sm, TAU } from '../math.js';
-import { legAxis } from '../animation/cloth.js';
+import { legAxis, HEM_LIFT } from '../animation/cloth.js';
 import { dice } from './complexion.js';
 const TOP = [1.045, 1.005], ROUND = [.115, .165]; // the waistband is left alone: folds begin between these heights. ROUND: about how far the cloth is from the middle of a thigh, and of the hips
 const PASSES = 60, IN = .6, OUT = -.64; // a step that smooths, then one that swells it back, so that the legs keep their width
 const AROUND = 48, DOWN = 40, Y = [.58, 1.06]; // the model's folds are kept as a map of each leg: how many places round it and down it, between these heights
 const MOST = .010; // no point is smoothed further than this
 const HOLLOW = [.0004, .0030]; // how much lower than the cloth round it a place has to lie to be in shadow, at first and altogether, in metres
-const WIDE = .018, FLARE = [.99, .66], INNER = .2; // how much wider the legs are cut than on the model, in metres at the hem, between which heights they widen, and how much of that on the inside, where the two would meet
+const WIDE = .007, FLARE = [.99, .66], INNER = .2; // how much wider the legs are cut than on the model, in metres at the hem, between which heights they widen, and how much of that on the inside, where the two would meet
 // The ways cloth folds on a standing man, all in metres: how many on each leg, or round the hips; height of the middle, half its length, half its width, how high it stands, and how far it leans to the side for each metre down
 const KINDS = [
   { hips: false, n: [3, 5], y: [.69, .80], long: [.12, .21], wide: [.020, .034], high: [.0060, .0115], lean: [-.35, .35] }, // falls: down the leg to the hem
@@ -30,6 +30,21 @@ const lift = (f, a, y) => { const t = (y - f.y) / f.long; if (t * t >= 1) return
 // The shade that comes with the model is all but black between the legs, and on white shorts it looked like dirt. The game's own lamps throw shadows there, so most of it goes. ao: how open each point is to the light, 0 to 255; [from, to]: the triangles of the shorts
 export function lighten(ao, ix, [from, to]) { for (const v of new Set(ix.subarray(from, to))) ao[v] = Math.round(255 * (SHADE + (1 - SHADE) * ao[v] / 255)); }
 const SHADE = .55;
+// Cut the legs above the kneecaps before fitting the folds. Keep the
+// waistband fixed and preserve the depth of the trim at the lower edge.
+export function hem(P, N, ix, shorts) {
+  for (const v of new Set(ix.subarray(...shorts))) {
+    const o = v * 3, t = clamp((P[o + 1] - .63) / .36, 0, 1);
+    if (t === 1) continue;
+    P[o + 1] += HEM_LIFT * (1 - t * t * (3 - 2 * t));
+    // A vertical compression scales the vertical normal inversely.
+    const ny = N[o + 1] / (1 - HEM_LIFT / .36 * 6 * t * (1 - t));
+    const k = 127 / Math.hypot(N[o], ny, N[o + 2]);
+    N[o] = Math.round(N[o] * k);
+    N[o + 1] = Math.round(ny * k);
+    N[o + 2] = Math.round(N[o + 2] * k);
+  }
+}
 export class Shorts {
   // pos, ix: the mesh; [from, to]: the triangles of the shorts; H: where each bone is at rest
   constructor(pos, ix, [from, to], H) {
@@ -45,6 +60,13 @@ export class Shorts {
     const turn = (x, z) => (Math.atan2(z, x) / TAU + 1) % 1; this.near = near.map(l => [...l]);
     this.where = at.map((_, i) => { const [x, y, z] = S.subarray(i * 3, i * 3 + 3), leg = x >= 0 ? 0 : 1, [cx, cz] = legAxis(H, leg ? 'R' : 'L', y); return { leg, y, a: turn(x - cx, z - cz), b: turn(x, z), k: sm(TOP[0], TOP[1], y), seam: sm(.012, .06, Math.abs(x)) }; });
     const cut = S.slice(); this.where.forEach(({ leg, y, a, seam }, i) => { const x = Math.cos(a * TAU), d = WIDE * sm(...FLARE, y) * seam * (INNER + (1 - INNER) * sm(-.7, .4, leg ? -x : x)); cut[i * 3] += x * d; cut[i * 3 + 2] += Math.sin(a * TAU) * d; });
+    // Keep a fixed reach in metres on both meshes. A long edge can
+    // span an entire pleat on the coarser pair.
+    this.blend = this.near.map((ring, i) => ring.map(j => {
+      const a = i * 3, b = j * 3;
+      const distance = Math.hypot(S[a] - S[b], S[a + 1] - S[b + 1], S[a + 2] - S[b + 2]);
+      return .72 * this.where[i].k * sm(.022, .010, distance) / ring.length;
+    }));
     this.plain = cut; this.N0 = this.normals(P); this.out = this.normals(S);
     // the folds of the model, spread over the map: how far each point stood off the smooth cloth
     this.map = [0, 1].map(leg => { const m = new Float32Array(AROUND * DOWN), w = m.map(() => 1e-3); this.where.forEach((p, i) => { if (p.leg !== leg || !p.k) return; let h = 0; for (let q = i * 3; q < i * 3 + 3; q++) h += (P[q] - S[q]) * this.out[q]; const c = p.a * AROUND, d = (p.y - Y[0]) / (Y[1] - Y[0]) * (DOWN - 1);
@@ -61,8 +83,19 @@ export class Shorts {
     const { plain, pos, out, N0, near } = this, Q = plain.slice(), sets = [0, 1, 2].map(l => folds.filter(f => f.on === l));
     const up = Float64Array.from(this.where, ({ leg, a, b, y, k, seam }) => { const c = cast[leg]; let h = this.worn(c.from, (c.way > 0 ? a : .5 - a) + c.turn, y + c.drop) * c.deep, g = 0; for (const f of sets[leg]) h += lift(f, a, y); for (const f of sets[2]) g += lift(f, b, y); return (h * seam + g * (.2 + .8 * seam)) * k; }), level = h => h.map((_, i) => near[i].reduce((s, o) => s + h[o], 0) / near[i].length), about = level(level(up));
     up.forEach((h, i) => { for (let q = i * 3; q < i * 3 + 3; q++) Q[q] += out[q] * h; });
-    const M = this.normals(Q); for (const [v, i] of this.all) {
-      const n = [0, 1, 2].map(q => N[v * 3 + q] / 127 + M[i * 3 + q] - N0[i * 3 + q]), l = 127 / Math.max(1e-6, Math.hypot(...n)); for (let q = 0; q < 3; q++) { P[v * 3 + q] += Q[i * 3 + q] - pos[i * 3 + q]; N[v * 3 + q] = Math.round(n[q] * l); }
+    // Uneven triangles can alternate bright and dark across a single
+    // fold. Average the dressed normals along the fabric, including
+    // across texture seams, but never across the gap between the legs.
+    const M = this.normals(Q);
+    for (let i = 0; i < this.at.length; i++) {
+      const v = this.at[i];
+      for (let q = 0; q < 3; q++) M[i * 3 + q] += N[v * 3 + q] / 127 - N0[i * 3 + q];
+    }
+    for (const [v, i] of this.all) {
+      const n = [0, 1, 2].map(q => {
+        const a = M[i * 3 + q], ring = near[i];
+        return ring.reduce((s, j, k) => s + this.blend[i][k] * (M[j * 3 + q] - a), a);
+      }), l = 127 / Math.max(1e-6, Math.hypot(...n)); for (let q = 0; q < 3; q++) { P[v * 3 + q] += Q[i * 3 + q] - pos[i * 3 + q]; N[v * 3 + q] = Math.round(n[q] * l); }
       A[v] = Math.round(A[v] * (1 - .20 * sm(...HOLLOW, about[i] - up[i]) * this.where[i].k));
     }
   }

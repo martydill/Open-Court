@@ -14,12 +14,30 @@ export function shape([x, y, z]) {
   const out = cords * (.0034 * bell(a, b, .17) - .0030 * bell(a, b - .42, .20) * sm(.25, .55, b) - .0022 * bell(a, b + .42, .22)) + .0045 * edge * bell(y, 1.708, .013) * bell(x, 0, .011) * sm(.02, .05, z), c = r > 1e-6 ? out / r : 0;
   return [x * (1 - SLIM.wide * k + c), y, MID + (z - MID) * (1 - SLIM.deep * k + c)];
 }
-// P: points, N: normals as signed bytes. Every point near the neck goes along, whatever it belongs to
+// Carry the upper chest into the deltoid. Lift the outer shoulder more
+// than the strap, blending out along the arm and below the jaw.
+function frame([x, y, z]) {
+  const side = Math.abs(x), span = sm(.39, .26, side);
+  const k = span * sm(1.395, 1.58, y) * sm(1.745, 1.655, y);
+  const lift = .008 + .024 * sm(.095, .235, side);
+  // Keep the fullness at the base of the neck, then draw the shoulder
+  // in gradually across the strap without lowering the collarbone.
+  const width = .006 * sm(.02, .09, side) - .016 * sm(.09, .235, side) * sm(.36, .255, side);
+  return [x + Math.sign(x) * width * k, y + lift * k, z];
+}
+export function shoulders(P, N) {
+  bend(P, N, frame, (x, y) => y > 1.395 && y < 1.745 && Math.abs(x) < .39);
+}
 export function carve(P, N) {
+  bend(P, N, shape, (x, y, z) => y >= LOW && y <= HIGH && Math.hypot(x, z - MID) <= ROOM);
+}
+// P: points, N: normals as signed bytes. Apply the same bend to the
+// skin and the shirt so the collar and armholes still meet the body.
+function bend(P, N, deform, inside) {
   const E = 5e-4; for (let o = 0; o < P.length; o += 3) {
-    const p = [P[o], P[o + 1], P[o + 2]]; if (p[1] < LOW || p[1] > HIGH || Math.hypot(p[0], p[2] - MID) > ROOM) continue; const q = shape(p); // the way it faces turns with the surface: across two directions that lie in it
+    const p = [P[o], P[o + 1], P[o + 2]]; if (!inside(...p)) continue; const q = deform(p); // the way it faces turns with the surface: across two directions that lie in it
     const n = [N[o], N[o + 1], N[o + 2]], side = Math.abs(n[1]) < 100 ? [0, 1, 0] : [1, 0, 0], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
-    const u = unit(cross(side, n)), v = unit(cross(n, u)), go = d => { const a = shape(p.map((x, i) => x + d[i] * E)), b = shape(p.map((x, i) => x - d[i] * E)); return a.map((x, i) => x - b[i]); }, m = unit(cross(go(u), go(v)));
+    const u = unit(cross(side, n)), v = unit(cross(n, u)), go = d => { const a = deform(p.map((x, i) => x + d[i] * E)), b = deform(p.map((x, i) => x - d[i] * E)); return a.map((x, i) => x - b[i]); }, m = unit(cross(go(u), go(v)));
     for (let i = 0; i < 3; i++) { P[o + i] = q[i]; N[o + i] = Math.round(m[i] * 127); }
   }
 }
