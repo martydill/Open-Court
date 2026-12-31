@@ -49,3 +49,26 @@ test('the hanging scoreboard stays visible as the opening camera descends', () =
   stage.place = {};
   assert.equal(visible(3.6, true), false);
 });
+
+test('broadcast meters successive live frames and starts fresh after a replay or a change of venue', async () => {
+  const { Picture } = await import('../../src/render/picture.js');
+  const meter = { uniforms: { tLast: {}, uDt: {} } }, grade = { tMeter: {}, uBroadcast: {}, uExp: {} };
+  const half = { texture: 'scene' }, readings = [];
+  const picture = Object.assign(Object.create(Picture.prototype), {
+    mat: { meter, final: { uniforms: grade } }, half, bloom: 0,
+    meters: [{ texture: 'a' }, { texture: 'b' }], meterTime: null,
+    pass(material, target) {
+      if (material === meter) readings.push([meter.uniforms.tLast.value, target.texture, meter.uniforms.uDt.value]);
+    }
+  });
+  picture.finish(false, true, 1);
+  assert.deepEqual([grade.uBroadcast.value, grade.tMeter.value], [1, 'b']);
+  picture.finish(false, true, 1.125);
+  picture.finish(true, false, 2);
+  assert.equal(grade.uBroadcast.value, 0);
+  picture.finish(false, true, 3);
+  picture.exposure = .98;
+  picture.finish(false, true, 4);
+  assert.equal(grade.uExp.value, .98);
+  assert.deepEqual(readings, [['scene', 'b', -1], ['b', 'a', .125], ['scene', 'b', -1], ['scene', 'a', -1]]);
+});

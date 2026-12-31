@@ -9,6 +9,7 @@ export const VIEWS = {
   close: [english('Close##camera'), { yaw: 0, el: .285, d: 8.9, fov: 60, lead: 3.2, ty: 1.0, fx: 1, fz: 1, me: 1 }, { yaw: 0, el: .190, d: 8.6, fov: 47, lead: 4.0, ty: 1.15, fx: 1, fz: 1, me: 1 }],
   film: [english('Cinema'), { yaw: 0, el: .175, d: 6.6, fov: 60, lead: 1.5, ty: 1.25, fx: 1, fz: 1, film: 8 }, { yaw: 0, el: .15, d: 6.2, fov: 42, lead: 1.5, ty: 1.35, fx: 1, fz: 1, film: 8 }],
   side: [english('Side##camera'), { yaw: Math.PI / 2, el: .36, d: 14.6, fov: 56, lead: 0, ty: .8, fx: .62, fz: 1, fw: 1.5 }, { yaw: Math.PI / 2, el: .335, d: 15.2, fov: 35, lead: 0, ty: 1.0, fx: .30, fz: .88, fw: 2.9 }],
+  broadcast: [english('Broadcast')], // its own mount and lens in broadcast.js
   high: [english('High##camera'), { yaw: 0, el: 1.02, d: 15.5, fov: 52, lead: 3.4, ty: .4, fx: .85, fz: 1 }, { yaw: 0, el: 1.0, d: 14.2, fov: 48, lead: 3.0, ty: .4, fx: .7, fz: 1 }]
 };
 export class Angles {
@@ -22,6 +23,6 @@ export class Angles {
   zoomBy(k) { this.now.zoom = clamp(this.now.zoom * k, .7, 1.4); this.save(); this.show(); }
   zoomTo(z) { this.now.zoom = z; this.save(); }
   // The controls on the pause screen. The view from behind the shooter is only there to choose at the line, where the choice is for free throws alone
-  show() { const line = this.atLine; $('camF').hidden = $('camL').hidden = !line; $('cams').classList.toggle('six', line); [...$('cams').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === this.now.n)); $('zm').value = 2 - this.now.zoom; }
+  show() { const line = this.atLine; $('camF').hidden = $('camL').hidden = !line; [...$('cams').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.v === this.now.n)); $('zm').value = 2 - this.now.zoom; }
   announce(name) { const e = $('vn'); e.textContent = name; e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], { duration: 1500 }); }
 }

@@ -41,6 +41,68 @@ describe('following play', () => {
   test('zooming moves it nearer or farther', () => { const at = zoom => { store('view', { n: 'behind', yaw: 0, el: 0, zoom }); const s = start(); holds(s.G, s.G.p[0], 0, 0); s.cut(); return s.cam.p.distanceTo(s.cam.t); }; assert.ok(at(.7) < at(1) && at(1) < at(1.4)); });
 });
 
+describe('broadcast', () => {
+  test('pans from midcourt with a longer lens and keeps the stick aligned with the picture', () => {
+    const s = start({ view: 'broadcast' }), { cam, G, D } = s, [p] = G.p;
+    holds(G, p, 0, -6); s.cut();
+    const from = cam.t.z, mount = { ...cam.p };
+    assert.ok(cam.fov < VIEWS.side[2].fov && cam.p.x < -14);
+    put(p, 0, 3); s.play(DT);
+    assert.ok(cam.t.z > from && cam.t.z < from + .5);
+    s.play(2);
+    assert.deepEqual({ ...cam.p }, mount);
+    assert.ok(sees(cam, { x: 0, z: HOOP }, 1.78, 3.05).h < .9);
+    assert.equal(D.at.yaw, Math.atan2(cam.t.x - cam.p.x, cam.t.z - cam.p.z));
+    const fov = cam.fov;
+    D.angles.zoomBy(.8); s.play(2);
+    assert.ok(cam.fov < fov);
+    assert.deepEqual({ ...cam.p }, mount);
+  });
+  test('leads a break in either direction, opens the lens gradually and ignores the bounce', () => {
+    for (const team of [0, 1]) {
+      const s = start({ view: 'broadcast' }), { cam, G } = s, p = G.p[5 * team], d = G.dir(team);
+      holds(G, p, 0, -6 * d); G.ctrl = p; s.cut();
+      const { fov } = cam, y = cam.t.y;
+      p.vz = d * 7;
+      for (let i = 0; i < 60; i++) {
+        const last = cam.fov;
+        p.z += DT * p.vz; G.ball.y = i % 2 ? .15 : 1.2; s.play(DT);
+        assert.ok(Math.abs(cam.fov - last) < .3);
+        assert.equal(cam.t.y, y);
+        assert.ok(sees(cam, p, 1.78).h < .95);
+      }
+      assert.ok((cam.t.z - p.z) * d > 1);
+      assert.ok(cam.fov > fov + 1 && cam.fov < fov + 5);
+    }
+  });
+  test('anticipates the catch and avoids a sudden zoom on a long shot', () => {
+    const s = start({ view: 'broadcast' }), { G, cam } = s;
+    holds(G, G.p[0], 0, -3);
+    Object.assign(G.ball, { own: null, st: 'pass', x: 0, z: -3, y: 1, vx: 0, vz: 12, pass: { T: .7, t: .1 } });
+    s.cut(); const early = cam.t.z;
+    G.ball.pass.t = .69; s.cut(); assert.ok(early > cam.t.z + 1);
+    const before = cam.fov;
+    Object.assign(G.ball, { st: 'free', pass: null, shot: { team: 0 }, y: 2.8 });
+    s.play(DT);
+    assert.ok(Math.abs(cam.fov - before) < 1);
+  });
+  test('keeps both players in frame across the court and returns to deep focus after a close-up', () => {
+    for (const aspect of [.46, 1.78]) {
+      const s = start({ view: 'broadcast', aspect }), { G, D, cam } = s, [me, mate] = G.p;
+      holds(G, mate, 6, 12); G.ctrl = me; put(me, -6, 4); s.cut();
+      for (const p of [me, mate]) {
+        const at = sees(cam, p, aspect);
+        assert.ok(!at.behind && at.h < .95 && at.v < .95);
+      }
+      D.shallow(6); cam.roll = .1;
+      assert.ok(cam.dof && !cam.broadcast);
+      s.play(DT);
+      assert.ok(cam.broadcast && !cam.dof && !cam.ap && !cam.roll);
+      D.angles.set('side', true); s.play(DT); assert.equal(cam.broadcast, false);
+    }
+  });
+});
+
 describe('dragging', () => {
   test('turns and tilts, with a limit up and down but none round about', () => { const { D } = start(), v = D.angles.play; D.orbit(100, 0); assert.ok(v.yaw < 0); D.orbit(-100, 0); assert.ok(Math.abs(v.yaw) < 1e-9); for (let i = 0; i < 50; i++) D.orbit(60, 200); assert.ok(Math.abs(v.yaw) <= Math.PI); assert.equal(v.el, 1); for (let i = 0; i < 50; i++) D.orbit(0, -200); assert.equal(v.el, -.6); });
   test('the camera goes the short way round', () => { const s = start(); holds(s.G, s.G.p[0], 0, 0); s.D.angles.play.yaw = 3; s.cut(); s.D.angles.play.yaw = -3; let most = 0, was = s.D.at.yaw; for (let i = 0; i < 120; i++) { s.play(DT); most += Math.abs(s.D.at.yaw - was) < 6 ? Math.abs(s.D.at.yaw - was) : 0; was = s.D.at.yaw; } assert.ok(most < .4, `it turned ${most}`); assert.ok(Math.abs(Math.sin(s.D.at.yaw) - Math.sin(-3)) < .01); });
