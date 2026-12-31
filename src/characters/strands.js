@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, sm } from '../math.js';
 import { RIM } from '../shaders.js';
 import { dice } from './complexion.js';
+import { COMB } from './barber.js';
 
 // n: how many at most. wide: how thick one is drawn, in metres; it stands for a few real ones. long: its length, shortest and longest. curl: whether it is a curl, which has no direction. from: how far up in the mass it begins, 0 at the skin and 1 on the outside
 export const LOCKS = {
@@ -22,7 +23,6 @@ export function grain(d, S, cell = 4) {
 }
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, along = (d, n) => { const k = dot(d, n); return unit([d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]); };
-const COMB = [0, -.148, -.989]; // the way combed hair runs, as in hair.js
 // Every hair as a curve through three points, with the way out of the head and a colour. root: what growHair says about each point: p at rest, at and t on his own head (where it is, and how far the hair stands out), n the way out of the hair, k surely hair, e metres from its edge, u place in the picture; and tris. r: dice. grain: from above, for straight hair. tone(u, p): the colour of the hair at that place in the picture and on the head. grows(u, p): whether any grows there; the mesh alone is too coarse to say. band: he wears a headband
 export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb = 0, count = LOCKS[type].n } = {}) {
   const K = LOCKS[type], n = tris.length / 3, sum = new Float64Array(n), out = { a: [], b: [], c: [], up: [], tint: [], bend: [] }; let all = 0;

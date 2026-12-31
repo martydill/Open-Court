@@ -10,12 +10,16 @@ import { sm } from '../math.js';
 // under the chin and up the sides of the jaw, beyond the face oval.
 export function faceWeight(x, y) {
   const side = Math.abs(x - .5), dx = side / .17, dy = (y - .332) / .155;
-  const face = .68 * sm(1, .55, dx * dx + dy * dy);
+  // The smaller donor photograph loses the fine contours of the lids
+  // and nostrils. Keep more of the player's scan at these landmarks.
+  const eye = sm(.045, .012, Math.abs(y - .28)) * sm(.065, .024, Math.abs(side - .066));
+  const nose = sm(.045, .012, Math.abs(y - .356)) * sm(.061, .025, side);
+  const face = (.68 - .34 * Math.max(eye, nose)) * sm(1, .55, dx * dx + dy * dy);
   if (y < .33) return face;
   const edge = sm(.07, .19, side);
   const jaw = sm(.416 - .086 * edge, .453 - .052 * edge, y) *
     sm(.585 - .063 * edge, .538 - .064 * edge, y) * sm(.23, .178, side);
-  return Math.max(face, jaw);
+  return face + (1 - face) * jaw;
 }
 
 const sources = new Map();

@@ -10,6 +10,7 @@ const { read, write } = await import('../../src/game/leaguefile.js');
 const { paint } = await import('../../src/characters/complexion.js');
 const { bones, mould } = await import('../../src/characters/bones.js');
 const { bearing } = await import('../../src/characters/bearing.js');
+const { Face, EX } = await import('../../src/animation/face.js');
 const { bend, skull } = await import('../../src/characters/skull.js');
 const { likeness, refinement } = await import('../../src/characters/likeness.js');
 const { dunkSkill } = await import('../../src/game/ratings.js');
@@ -83,6 +84,20 @@ test('individual jaw shapes and resting lids survive fitting to the women’s ro
   // tapered faces. Measuring after narrowing the scan flattens both.
   assert.ok(square.filter(x => x > 0).length > square.length / 2);
   assert.ok(tapered.filter(x => x < 0).length > tapered.length / 2);
+});
+
+test('the lips relax between breaths during a run and settle after it', () => {
+  const G = empty(), p = G.p[0], face = new Face(p), part = EX.indexOf('part');
+  G.phase = 'live';
+  face.idle = face.sigh = face.glance = 30;
+  face.br = 0;
+  p.vx = 6.5;
+  const tick = () => { face.update(G, DT); return face.w[part]; };
+  const running = Array.from({ length: 240 }, tick).slice(120);
+  assert.ok(Math.max(...running) - Math.min(...running) > .08);
+  p.vx = 0;
+  for (let i = 0; i < 300; i++) tick();
+  assert.ok(tick() < Math.min(...running));
 });
 
 test('only a rare eligible player with a running start dunks on an open drive', () => {

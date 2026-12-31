@@ -9,6 +9,9 @@ const CURLY = new Set(['fade', 'twist', 'fro', 'top', 'braids']);
 const FADES = { low: [.846, .062, .050, .5], mid: [.862, .062, .034, .6], high: [.880, .052, .016, .7], taper: [.832, .042, .060, .3], even: [.70, .01, 0, 0] };
 const USUAL = { fade: [['low', 3], ['mid', 3.2], ['high', 1.3], ['taper', 2.2], ['even', .8]], twist: [['low', 2], ['mid', 3], ['high', 2], ['taper', 1.5]], top: [['mid', 2], ['high', 3]], fro: [['taper', 3], ['low', 1.5], ['even', 1]], braids: [['even', 1]] };
 export const FACE = { corner: 46.5, bottom: 1.852, nape: 1.788 }; // where the corners of the hairline are, in degrees round from the nose, and how low hair grows at the sideburns and the nape
+// Direction from the centre of the head towards the tie. Used by both
+// the combed shells and the individual hairs seen in a close-up.
+export const COMB = WOMEN ? [0, .8, -.6] : [0, -.148, -.989];
 // Match hairTone in the shader. Keep dark roots and vary how far the
 // bleach reaches down the sides instead of a hard line on the strands.
 export function bleached([x, y, z], color) {
@@ -45,9 +48,9 @@ export function barber(p) {
   cut.line -= .0025 * young;
   if (WOMEN) {
     cut.line -= .012;
-    cut.back = 0;
-    cut.round = .006;
-    cut.crisp *= .52;
+    cut.back *= .32;
+    cut.round += .007;
+    cut.crisp *= .38;
   }
   if (short) Object.assign(cut, likeness(p)?.fade, refinement(p)?.fade);
   return cut;

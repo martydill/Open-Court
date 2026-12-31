@@ -15,7 +15,9 @@ test('the women’s face blend covers stubble but leaves the hairline, ears and 
     const weight = (x, y) => faceWeight(.5 + sign * x, y);
     assert.equal(weight(.04, .49), 1);
     assert.equal(weight(.16, .45), 1);
-    assert.ok(weight(.06, .28) > 0 && weight(.06, .28) < 1);
+    const cheek = weight(.09, .344);
+    assert.ok(weight(.06, .28) > 0 && weight(.06, .28) < cheek);
+    assert.ok(weight(.02, .356) > 0 && weight(.02, .356) < cheek);
     assert.equal(weight(.04, .14), 0);
     assert.equal(weight(.25, .36), 0);
     assert.equal(weight(.08, .60), 0);
