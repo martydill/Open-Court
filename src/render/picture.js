@@ -13,6 +13,8 @@ export class Picture {
   // squad, ball: what moves by itself
   constructor(renderer, stage, squad, ball, phone) {
     this.renderer = renderer; this.stage = stage; this.smallScreen = phone; this.w = this.h = 0; // ultra: more pixels, steadied from frame to frame. Call resize() after changing it.
+    this.meters = times(2, () => target()); for (const m of this.meters) m.setSize(1, 1);
+    this.meterTime = null;
     this.trails = true; // trails: whether Ultra blurs what moves fast
     this.look = new THREE.Vector3(); this.upVector = new THREE.Vector3();
     const gl = renderer.getContext();
@@ -27,23 +29,25 @@ export class Picture {
     const { main, half, dof, dof2, up, stage } = this, val = value => ({ value }), pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: S.FS_VERT, fragmentShader, uniforms: { ...uniforms, px: val(new THREE.Vector2()) }, depthTest: false, depthWrite: false });
     this.lens = { uNear: val(stage.camera.near), uFar: val(stage.camera.far), uFocus: val(5), uAper: val(8), uMaxC: val(9) }; this.back = { uIV: val(new THREE.Matrix4()), uBg: val(0), uZc: val(stage.zc), uSteady: val(0) }; const shared = { ...this.back, ...this.lens }, scene = { tC: val(main.texture), tD: val(main.depthTexture) }, dim = { tS: val(null), uShade: val(0) };
     const way = () => ({ tC: val(null), uWay: val(new THREE.Vector2()) }), went = () => ({ ...this.lens, tD: val(main.depthTexture), tV: val(null), uShift: val(null), uBack: val(null), uOpen, uMost }), uOpen = val(0), uMost = val(1);
+    const uExp = val(.86);
     this.mat = {
       spread: pass(S.SPREAD_FRAG, { ...way(), tD: val(null), uLod: val(0), uFirst: val(0) }), shade: pass(S.SHADE_FRAG, { ...shared, tD: val(main.depthTexture), uSpan: val(new THREE.Vector2()), uTurn: val(0) }), even: pass(S.EVEN_FRAG, way()),
       fast: pass(S.FAST_FRAG, went()), fastest: pass(S.FASTEST_FRAG, { tC: val(null) }), smear: pass(S.SMEAR_FRAG, { ...went(), tC: val(null), tF: val(null) }),
       steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), tS: val(null), uShade: val(0) }),
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim }), blur: pass(S.DOF_FRAG, { uTaps: val(42), tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(dof.texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
-      final: pass(S.FINAL_FRAG, { ...scene, tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp: val(.86), uArena: stage.court.uArena, uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
+      meter: pass(S.METER_FRAG, { tC: val(half.texture), tLast: val(null), uExp, uDt: val(0) }),
+      final: pass(S.FINAL_FRAG, { ...scene, tMeter: val(null), uBroadcast: val(0), tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp, uArena: stage.court.uArena, uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
   }
   // These full-screen passes are outside the arena scene. Queue their shaders
   // while the starters' faces load, before the first frame needs them.
   compilePasses() {
-    const m = this.mat, passes = [m.spread, m.shrink, m.blur, m.fill, m.glowDown, m.glowUp, m.final];
+    const m = this.mat, passes = [m.spread, m.shrink, m.blur, m.fill, m.glowDown, m.glowUp, m.meter, m.final];
     if (this.quality.shade && !this.phone) passes.push(m.shade, m.even);
     if (this.ultra) passes.push(m.steady);
     this.renderer.compile(new THREE.Mesh(this.quad.geometry, passes), this.flatCam, this.flat);
   }
   get quality() { return LEVELS[this.level]; }
-  set exposure(v) { this.mat.final.uniforms.uExp.value = v; }
+  set exposure(v) { this.mat.final.uniforms.uExp.value = v; this.meterTime = null; }
   resize() {
     const w = innerWidth, h = innerHeight, { mirror } = this.quality, [W, H] = [this.w, this.h] = drawSize(w, h, devicePixelRatio, this.quality, this); this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
     const { samples, shadow, bloom, taps, hardwood } = effects(this.level, this.phone, this.twoSamples);
@@ -57,7 +61,7 @@ export class Picture {
   // cam: what the camera director asks for. inMirror(fn) hides whatever shouldn't be reflected while fn draws.
   draw(cam, time, inMirror) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
-    this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
+    this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
     R.info.reset(); const floor = stage.court.uReflOn.value > 0 ? this.reflect(camera) : null; lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera);
     if (floor) {
       stage.see(this.under, true); this.gloss.frame(floor);
@@ -68,7 +72,7 @@ export class Picture {
     scene.matrixWorldAutoUpdate = !floor; R.setRenderTarget(main); R.render(scene, camera); scene.matrixWorldAutoUpdate = true; // nothing has moved since the reflection
     // the shade is laid over the scene once, by the first pass that reads it
     const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
-    let seen = main.texture; if (ultra) { seen = steady.blend(R, camera, this.run); if (this.trails) seen = this.smear.draw(this.run, seen, time, this.w, this.h); } mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen; this.finish(shallow); if (ultra) camera.updateProjectionMatrix();
+    let seen = main.texture; if (ultra) { seen = steady.blend(R, camera, this.run); if (this.trails) seen = this.smear.draw(this.run, seen, time, this.w, this.h); } mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen; this.finish(shallow, cam.broadcast, time); if (ultra) camera.updateProjectionMatrix();
   }
   // a camera as far below the floor as the real one is above it. Returns the part of the picture the floor is in, or null
   reflect(camera) {
@@ -76,8 +80,20 @@ export class Picture {
     c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse); c.updateMatrixWorld(); const m = this.stage.court.uReflM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), { zc: z, floor: { geometry: { parameters: { width, height } } } } = this.stage, box = extent(m, [-width / 2, width / 2], [z - height / 2, z + height / 2]); m.premultiply(this.bias); return box;
   }
   // blur what is out of focus, spread the glow, and put it together on the screen
-  finish(shallow) {
+  finish(shallow, broadcast, time) {
     const { mat, half, down, up, w, h } = this; this.pass(mat.shrink, half, w, h); if (shallow) { this.pass(mat.blur, this.dof, w >> 1, h >> 1); this.pass(mat.fill, this.dof2, w >> 1, h >> 1); }
+    const grade = mat.final.uniforms;
+    grade.uBroadcast.value = broadcast ? 1 : 0;
+    if (broadcast) {
+      // Keep both readings on the GPU. A cut back from a replay starts fresh.
+      const u = mat.meter.uniforms, [last, next] = this.meters;
+      u.tLast.value = this.meterTime === null ? half.texture : last.texture;
+      u.uDt.value = this.meterTime === null ? -1 : time - this.meterTime;
+      this.pass(mat.meter, next, 1, 1);
+      grade.tMeter.value = next.texture;
+      this.meters.reverse();
+    }
+    this.meterTime = broadcast ? time : null;
     let src = half;
     for (let i = 0; i < this.bloom; i++) {
       const u = mat.glowDown.uniforms; u.tC.value = src.texture; u.uFirst.value = i ? 0 : 1;

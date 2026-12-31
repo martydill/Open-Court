@@ -59,3 +59,19 @@ test('a whole game can be heard: every sound has a strength and a place the brow
     G.ev.push({ n: 'hang', by: 0 }, { n: 'score', team: 0, pts: 2, by: 0, clean: false }); s.R.events(); assert.equal(heard.creak.v, 1); assert.ok(heard.cords, 'off the rim and in');
   } finally { Mixer.prototype.play = play; audio.sound(false); delete globalThis.AudioContext; }
 });
+
+test('the house responds at the play, with the sound off, and forgets it after a few seconds', () => {
+  const s = start({ host: 1 }), { R, G, say } = s;
+  say({ n: 'dive', by: 7, x: 6.5, z: -3 });
+  assert.deepEqual(R.play, { x: 6.5, z: -3, strength: .6, age: 0, score: false });
+  G.ball.z = 12;
+  s.score(0, 3);
+  assert.deepEqual(R.play, { x: 0, z: CT.HZ, strength: -1, age: 0, score: true });
+  say({ n: 'bounce', v: 1 });
+  R.settle(.5); assert.equal(R.play.age, .5);
+  R.settle(4); assert.equal(R.play, null);
+  say({ n: 'block', by: 6 });
+  assert.equal(R.play.x, G.p[6].x); assert.equal(R.play.z, G.p[6].z);
+  assert.ok(R.play.strength > 0);
+  R.clear(); assert.equal(R.play, null);
+});

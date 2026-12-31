@@ -21,6 +21,12 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 - `App.compile` gets the scene shaders ready while the loading screen or the curtain is still up. three.js would otherwise compile each one when the camera first turns to it, and the game would stop for a moment. A see-through material that shows both sides of something flat should have `forceSinglePass`, or it is drawn twice.
 - What holds up a basket is only left out of the picture when the camera looks down from above (`cam.above`, which `Director.play` sets). When it follows play from behind that basket, the stand and the shot clock fade instead (`cam.thin`): `Baskets` keeps a see-through copy of them for that. From any angle but above `passPost` in `src/camera/director.js` takes the camera round it.
 
+## Broadcast camera
+
+- `src/camera/broadcast.js` pans from a fixed seat at midcourt. It follows the handler through dribbles and limits the lead on a pass to the time left before the catch. The two stages of smoothing each take about an eighth of a second to respond. Tune the prediction with both delays in mind. The pan sets `Director.at.yaw` because movement follows the picture.
+- Zoom changes the lens while the camera stays put. Check the near sideline, a long pass and a shot from midcourt on both wide and upright screens. `test/camera/director.test.js` checks framing, zoom, lead and the return from a close-up.
+- During live Broadcast coverage, `Picture` skips both shallow focus and the arena blur. The light meter samples the centre of the half-size image before bloom and flashes. Two single-pixel buffers alternate on the GPU, carrying the correction in stops between frames. The meter closes faster than it opens and stays within 0.22 stops of the venue's exposure. A change of venue or a cut away from Broadcast clears the reading.
+
 ## The arena
 
 - `Stage.arenaLight` sets the home tint, house lights and court before taking the environment picture. `Lights.updateShadows` converts the spread of each bank of fixtures from metres to shadow coordinates. Recalculate it after changing venues as well as when switching to close shots. The arena keeps the short contact shadows under the soles even when the longer shadows soften. Check a match, a visit to the gym and a return to play with `test/render/lighting.test.js`.
@@ -35,6 +41,10 @@ The [original](screenshots/arena-broadcast-before.jpg) and [updated](screenshots
 - `reach` in `src/venue/arena.js` says how much light each row of the stands gets. It falls off quickly on purpose, and the rows in the dark lose some of their color, so that the players stand out.
 - `ROW.x` in `src/game/court.js` is how far from the middle the benches, the scorer's table and the front seats begin. The chairs, coaches, boards, stands and staff all go by it, so change that one number to move them; only the lettering on the apron (`art/court.js`) is placed on its own. Loose balls come back from it, so record the replays again afterwards. `venue/clutter.js` makes what lies about: cases, cables, the ball rack and the kit bags.
 - `src/venue/bowl.js` is the shape of the stands: the rings of seats, the lines the stairs run along and the two tunnels in the corners by the benches. `venue/stairs.js` builds the stairs, handrails, tunnels and their signs from it and says where the ushers stand, and `venue/arena.js` leaves those places free of seats. Every other stretch of the boards is a sponsor's, from the made-up companies in `src/art/sponsors.js`; each club has eight of them.
+
+- The first five rows (three on phones) and floor seats use the animated meshes in `fans.js`. A fan looks at the displayed ball. The play uniform carries world x and z, age in seconds and strength, positive for the hosts. Each mesh instance has its own lag, threshold and affiliation. The figures also appear on practice courts, where the shader omits the arena uniforms.
+- `aisles.js` takes a real seat beside each straight staircase and extends its culling bounds to include the walk. The route moves the same instance up and back. The two steps per row come from `bowl.js`. `test/venue/aisles.test.js` checks the rail clearance, planted foot and return to the seat. With reduced motion the fans stay in their seats for these trips, the boards hold still and camera flashes in the stands are disabled.
+- `rigging.js` batches the metalwork and instances the floodlights. Keep the suspension with the scoreboard so it leaves the overhead view along with the board. Check the reflections and a low angle toward the roof when adjusting the lenses. `led.js` samples whole sponsor panels with gradients taken before the wrap so the lettering stays sharp through a wipe.
 
 ## Places to practice in
 

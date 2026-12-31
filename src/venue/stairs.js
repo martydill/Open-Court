@@ -1,6 +1,6 @@
 // The breaks in the stands: stairs with lit edges and a handrail, and the two tunnels the teams come out of, one by each bench.
 import * as THREE from 'three';
-import { along, cutRows, LINES, STAIR, TUNNEL } from './bowl.js';
+import { along, cutRows, LINES, STAIR, treadHalf, treadStart, TUNNEL } from './bowl.js';
 import { logo } from '../art/logos.js';
 import { canvas, ctex } from '../art/canvas.js';
 import { lin } from '../game/league.js';
@@ -19,7 +19,7 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim }) {
   for (const l of LINES) {
     const h = STAIR / 2;
     rows.forEach((r, i) => {
-      if (l.tunnel && i < low) return; const n = rows[i + 1], step = n && n.u === r.u ? (n.y - r.y) / 2 : 0, f = reach(i), top = gray(.115 * f), face = gray(.050 * f), lit = warm.map(v => v * (r.u ? .30 : .85)), d0 = r.d - .1, d1 = r.d + .38, d2 = n && step ? n.d - .1 : r.d + .76;
+      if (l.tunnel && i < low) return; const n = rows[i + 1], step = n && n.u === r.u ? (n.y - r.y) / 2 : 0, f = reach(i), top = gray(.115 * f), face = gray(.050 * f), lit = warm.map(v => v * (r.u ? .30 : .85)), d0 = treadStart(r), d1 = treadHalf(r), d2 = n && step ? treadStart(n) : r.d + .76;
       const tread = (a, b, y) => { quad(put(l, a, -h, y), put(l, a, h, y), put(l, b, h, y), put(l, b, -h, y), top); quad(put(l, a - .004, -h, y + .004), put(l, a - .004, h, y + .004), put(l, a + EDGE, h, y + .004), put(l, a + EDGE, -h, y + .004), lit, 1); quad(put(l, a - .006, -h, y - .03), put(l, a - .006, h, y - .03), put(l, a - .006, h, y + .004), put(l, a - .006, -h, y + .004), lit, 1); };
       const riser = (d, a, b) => quad(put(l, d, -h, a), put(l, d, h, a), put(l, d, h, b), put(l, d, -h, b), face); tread(d0, step ? d1 : d2, r.y + .008); if (step) { riser(d1, r.y, r.y + step); tread(d1, d2, r.y + step + .008); riser(d2 - .003, r.y + step, n.y); }
     });

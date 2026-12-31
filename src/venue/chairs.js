@@ -44,3 +44,26 @@ export function buildChairs(scene, zc, sides, rnd) {
   const leave = (k, empty) => { const [r, g, b] = lin(sides[k].team.col[0]), tow = tows[k]; for (let i = 0; i < CHAIRS; i++) { const s = seats[k * CHAIRS + i]; if (!empty.has(i) || (i * 7 + k * 3) % 5 > 2) { tow.setMatrixAt(i, none); continue; } o.position.set(s.x - .02, SEAT + .004, s.z + zc + ((i * 13) % 5 - 2) * .012); o.rotation.set(0, s.yaw + ((i * 29) % 7 - 3) * .10, 0); o.scale.setScalar(1); o.updateMatrix(); tow.setMatrixAt(i, o.matrix); tow.setColorAt(i, (i * 3 + k) % 4 ? c.setRGB(.60, .60, .58) : c.setRGB(r * .8 + .01, g * .8 + .01, b * .8 + .01)); } tow.instanceMatrix.needsUpdate = true; if (tow.instanceColor) tow.instanceColor.needsUpdate = true; };
   sides.forEach((_, k) => leave(k, new Set(Array.from({ length: CHAIRS }, (_, i) => i)))); return { seats, leave, crate, lit: [cloth] };
 }
+
+// The first rows can empty out during a celebration. One instanced shell
+// per place keeps the seat and its back visible when the fan leaves.
+export function bowlChairs(scene, seats, color) {
+  if (!seats.length) return;
+  const back = new THREE.BoxGeometry(.49, .51, .064, 1, 2, 1);
+  const p = back.attributes.position;
+  for (let i = 0; i < p.count; i++) if (p.getY(i) > .1) p.setX(i, p.getX(i) * .84);
+  const fabric = color.map(v => .012 + v * .52), frame = [.016, .020, .025];
+  const g = mixed([
+    [back.rotateX(-.14).translate(0, .72, -.226), fabric],
+    [new THREE.BoxGeometry(.48, .072, .40).translate(0, .438, .025), fabric.map(v => v * .72)],
+    [new THREE.BoxGeometry(.28, .43, .095).translate(0, .22, -.088), frame],
+    [new THREE.BoxGeometry(.034, .043, .37).translate(.259, .63, .002), frame]
+  ]);
+  const chairs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }), seats.length);
+  const o = new THREE.Object3D(), c = new THREE.Color();
+  seats.forEach(([x, y, z, yaw, light], i) => {
+    o.position.set(x, y + .02, z); o.rotation.y = yaw; o.updateMatrix();
+    chairs.setMatrixAt(i, o.matrix); chairs.setColorAt(i, c.setScalar(light));
+  });
+  scene.add(chairs);
+}

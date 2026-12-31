@@ -27,7 +27,7 @@ function buildTable(scene, zc, ledM, mat, rnd) {
     for (let k = 0; k < 2; k++) paper.push(new THREE.BoxGeometry(.297, .003 + k * .003, .21).rotateY((rnd() - .5) * .5).translate(mid + .12 + rnd() * .04, y + .002, z + .30 + k * .012)); if (rnd() < .7) paper.push(new THREE.CylinderGeometry(.036, .027, .10, 10).translate(mid - .12, y + .05, z - .28));
   });
   add(body, mat(.5, { color: 0x14161a })); add(paper, mat(.8, { color: 0xa8a8a2 })); add(steel, mat(.35, { color: 0x8d9298, metalness: .8 })); g.add(new THREE.Mesh(merge(glass), new THREE.MeshBasicMaterial({ color: new THREE.Color(.42, .56, .74) })));
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(LONG - .06, TOP - .14).rotateY(-Math.PI / 2).translate(x0 - .004, TOP / 2 + .012, 0), ledM(1.0, .27)); front.userData.lit = true; g.add(front);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(LONG - .06, TOP - .14).rotateY(-Math.PI / 2).translate(x0 - .004, TOP / 2 + .012, 0), ledM(1.0, .25)); front.userData.lit = true; g.add(front);
   // the possession arrow stands in the middle of it
   const y = TOP + .15; g.add(new THREE.Mesh(pad(.10, .22, .62, .015).translate(x0 + .13, y, 0), mat(.5, { color: 0x0b0c0e }))); const lamps = [-1, 1].map(s => { const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), t = new THREE.Shape([[.04, -.022], [.15, -.022], [.15, -.07], [.27, 0], [.15, .07], [.15, .022], [.04, .022]].map(p => new THREE.Vector2(...p))); g.add(new THREE.Mesh(new THREE.ShapeGeometry(t).rotateY(-Math.PI / 2 * s).translate(x0 + .076, y, 0), m)); return m; });
   g.position.z = zc; scene.add(g); const arrow = way => lamps.forEach((m, i) => { if ((i ? 1 : -1) === way) m.color.setRGB(2.4, .16, .08); else m.color.setRGB(.05, .012, .01); }); arrow(0); return arrow;

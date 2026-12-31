@@ -43,3 +43,18 @@ test('at the end the winners stay up and the losers stay down', () => {
   for (const [team, want] of [[0, 1], [1, 0]]) for (const m of bench(20, team)) { m.event('end', { win: 0 }); run(m, 20); assert.equal(m.stand, want); assert.equal(m.glad, team === 0); assert.equal(m.low, team === 1); }
 });
 test('a new man in the chair starts afresh', () => { const m = bench(1)[0]; m.event('end', { win: 0 }); run(m, 4); m.reset(1); assert.equal(m.stand, 0); assert.equal(m.final, 0); assert.equal(m.edge, ''); });
+
+test('reserves mirror a made three and urge a teammate up after an offensive rebound', () => {
+  for (const [name, e, motion] of [['score', { team: 0, pts: 3 }, 'release'], ['rebound', { by: 1, off: true }, 'lift']]) {
+    const seen = [];
+    for (const m of [...bench(), ...bench(20, 1), ...bench(10, 0, true)]) {
+      m.event(name, e); run(m, .85);
+      if (m.trick?.n === motion) {
+        assert.ok(m.glad && !m.coach && m.team === 0);
+        seen.push(m);
+      }
+      run(m, 6); assert.notEqual(m.trick?.n, motion);
+    }
+    assert.ok(seen.length > 5 && seen.length < 40);
+  }
+});
