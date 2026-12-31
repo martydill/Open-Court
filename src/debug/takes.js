@@ -95,6 +95,12 @@ const shoots = (S, kind, form) => { const { G, p } = S; if (kind) G.shooting.pic
 const contested = (S, c = .5) => { S.G.defense.contest = () => ({ c, who: null }); };
 const SHOTS = [
   shot('jumper', 'Jump shot', 5.6, S => { S.after(.4, () => shoots(S, 'jumper')); S.lands(.8); }), shot('three', 'Three-pointer', 7.6, S => { S.after(.4, () => shoots(S, 'jumper')); S.lands(1); }),
+  shot('runner', () => tr('Running one-leg heave'), 13, S => {
+    S.drive(4.6, 13);
+    S.after(.5, () => { shoots(S, 'runner'); S.halt(); }); S.lands(.8);
+  }, { lead: .4 }),
+  shot('heave', () => tr('Two-handed heave'), 14, S => { S.after(.4, () => shoots(S, 'heave')); S.lands(.8); }),
+  shot('overhand', () => tr('Long overhand toss'), 16.4, S => { S.after(.4, () => shoots(S, 'overhand')); S.lands(.8); }),
   shot('pullup', 'Pull-up off the dribble', 7.4, S => { S.drib(); S.run([0, 1], 3.2, [0, CT.HZ - 10]); S.after(.5, () => { shoots(S, 'pullup'); S.halt(); }); S.lands(.8); }, { lead: .8 }), shot('fade', 'Fadeaway', 4.6, S => { S.after(.4, () => shoots(S, 'fade')); S.lands(.8); }),
   shot('drift', 'Drifting to the side', 5.6, S => { S.drib(); S.run([1, 0], 2.8, [-1.6, CT.HZ - 5.6], [0, CT.HZ]); S.after(.5, () => { shoots(S, 'drift'); S.halt(); }); S.lands(.8); }, { lead: .8 }), shot('leaner', 'Leaning in on his man', 4.4, S => { contested(S); S.after(.4, () => shoots(S, 'leaner')); S.lands(.8); }),
   shot('onefoot', 'Fadeaway off one foot', 4.8, S => { S.after(.4, () => shoots(S, 'onefoot')); S.lands(.8); }), shot('over', 'Over a hand in his face', 5.6, S => { contested(S); S.after(.4, () => shoots(S, 'over')); S.lands(.8); }), shot('quick', 'Quick shot, hardly off the floor', 7.6, S => { S.after(.4, () => shoots(S, 'quick')); S.lands(1); }),
