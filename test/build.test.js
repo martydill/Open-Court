@@ -7,6 +7,19 @@ import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { el } from './page.js';
 
+test('staff share each download and can retry a failed one', async t => {
+  const { json } = await import('../src/assets.js');
+  const path = 'assets/coaches/example/model.json';
+  el(path).textContent = path;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ model: 1 }));
+  fetch.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }));
+  await assert.rejects(json(path), /503/);
+  const pair = await Promise.all([json(path), json(path)]);
+  assert.deepEqual(pair, [{ model: 1 }, { model: 1 }]);
+  assert.deepEqual(await json(path), pair[0]);
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
 test('the built page needs no other local files', async t => {
   const out = mkdtempSync(join(tmpdir(), 'open-court-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));

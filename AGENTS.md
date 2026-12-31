@@ -155,7 +155,7 @@ Each release adds one to the patch number of the last. To start a new minor or m
 
 ### Website
 
-`npm run site` puts the website together in `_site/`: the page from `site/`, and the game in `play/`. To look at it, run `python3 -m http.server 8000 -d _site`. All its addresses are relative, so it works under any path.
+Run `npm ci` once, then `npm run site` to build the front page in `_site/` and the game in `_site/play/`. The game loads one minified JavaScript bundle and one local stylesheet. Its assets stay separate and load on demand. The site build sets `import.meta.gzipJSON` so the loader requests `.json.gz` files and decompresses them in the browser. To look at it, run `python3 -m http.server 8000 -d _site`. All addresses are relative, so it works under any path.
 
 After each release, and after a pull request that only changed the website, `.github/workflows/pages.yml` puts it on GitHub Pages. That needs **GitHub Actions** as the source under Settings > Pages. It can also be started by hand from the Actions tab.
 

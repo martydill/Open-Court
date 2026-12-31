@@ -2,9 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 const PAGES = ['index.html', 'play/index.html'];
 const URL_ = 'https://example.com/ball';
@@ -24,10 +25,25 @@ test('every page of the website is whole', t => {
       assert.ok(existsSync(join(out, file)), `${f} links to ${to}`);
       if (url.hash) assert.ok(read(file).includes(`id="${decodeURIComponent(url.hash.slice(1))}"`), `${f} links to ${to}`);
     }
-    if (f === 'play/index.html') { assert.match(page, /<p id="build"[^>]*>Build <span[^>]*>1\.2\.34<\/span>/); assert.ok(page.indexOf('type="importmap"') < page.indexOf('rel="modulepreload"')); assert.match(page, /modulepreload" href="src\/game\/game\.js"/); continue; }
+    if (f === 'play/index.html') {
+      assert.match(page, /<p id="build"[^>]*>Build <span[^>]*>1\.2\.34<\/span>/);
+      const script = page.match(/<script type="module" src="([^"]+)"/)[1];
+      assert.match(script, /^game-[\w-]+\.js$/);
+      assert.match(page, /type="importmap".*rel="modulepreload"/s);
+      assert.deepEqual([...page.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]), [script]);
+      assert.match(page, /rel="stylesheet" href="game\.css"/);
+      assert.ok(!existsSync(join(out, 'play/src')) && !existsSync(join(out, 'play/styles')));
+      continue;
+    }
     assert.doesNotMatch(page, /\{\{|undefined/);
   }
   assert.equal(read('index.html').match(/<li style=/g).length, 30);
   assert.ok(read('index.html').includes(`${URL_}/img/share.jpg`));
   assert.ok(existsSync(join(out, 'img/share.jpg')) && existsSync(join(out, 'img/clubs.webp')));
+  const assets = join(import.meta.dirname, '../assets');
+  for (const f of readdirSync(assets, { recursive: true }).filter(f => f.endsWith('.json'))) {
+    const target = join(out, 'play/assets', f);
+    assert.ok(!existsSync(target), f);
+    assert.deepEqual(gunzipSync(readFileSync(target + '.gz')), readFileSync(join(assets, f)), f);
+  }
 });
