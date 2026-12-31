@@ -980,19 +980,36 @@ export function patchCourt(m, u) {
       float worn=smoothstep(.50,.98,vn(vW.xz*.33+3.)*.36+vn(vW.xz*1.7)*.14+vn(vW.xz*11.)*.18+vn(vW.xz*47.)*.32)*uWorn; vec2 au=vec2(.5-p.x/20.,max(.0009,1.-(p.y+3.2)/17.525)); vec4 ar=texture2D(uArt,au);
       if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.42+.55*st.x)*.86,ar.a*(1.-worn)); vec3 white=uLine*(.45+.55*st.x);
       #else
-      vec2 wuv=vW.xz/3.42; vec3 wood=texture2D(uWood,wuv).rgb; vec3 wl=textureLod(uWood,wuv,6.).rgb;
-      // Sample inside each of wood.jpg's 60 strips. The colour changes at the actual end joints.
-      float strip=wuv.x*60., nearBoard=1.-smoothstep(.35,1.,fwidth(strip));
-      float grain=textureLod(uWood,vec2((floor(strip)+.5)/60.,wuv.y),4.).g;
-      float board=nearBoard*clamp((grain-.40)*4.+.42*(h11(floor(strip))-.5),-.65,.65);
+      // The photograph has 60 strips of 57 mm maple. Stagger the lengths
+      // and starting points without letting jumps between strips affect mip choice.
+      vec2 wuv=q/3.42;
+      float strip=wuv.x*60., row=floor(strip), footprint=fwidth(strip);
+      float nearBoard=1.-smoothstep(.32,1.,footprint);
+      float timber=h11(row+57.), run=.78+.28*h11(row+311.);
+      vec2 scaleUV=vec2(1.,run), plankUV=wuv*scaleUV+vec2(0.,timber);
+      vec3 wood=textureGrad(uWood,plankUV,dFdx(wuv)*scaleUV,dFdy(wuv)*scaleUV).rgb;
+      vec3 wl=textureLod(uWood,plankUV,6.).rgb;
+      float grain=textureLod(uWood,vec2((row+.5)/60.,plankUV.y),4.).g;
+      float board=nearBoard*clamp((grain-.40)*3.6+.32*(h11(row)-.5),-.65,.65);
+      float edgeWidth=max(.026,.66*footprint);
+      float joint=(1.-smoothstep(0.,edgeWidth,.5-abs(fract(strip)-.5)))*(.026/edgeWidth)*nearBoard;
       bool fullWood=uHardwood==7, lowWood=uHardwood==1;
-      vec2 wear=vec2(0.);
-      if(fullWood) wear=texture2D(uWear,vW.xz/6.).rg;
-      else if(!lowWood) wear=texture2D(uWear,vW.xz/6.,1.).rg;
-      float macro=lowWood?1.:vn(vW.xz*vec2(.55,.16)+3.)*.10+.95; wood*=macro*(1.+.17*board);
-      wood=wood*vec3(.62,.555,.49)*uTint;
+      // Traffic dulls the finish near the lane, elbows and perimeter.
+      // Keep the texture fixed to the floor as the camera pans.
+      float lane=1.-smoothstep(0.,1.65,bx(p-vec2(0.,3.4),vec2(2.25,2.45)));
+      float arc=1.-smoothstep(.15,1.7,abs(length(p-vec2(0.,1.6))-7.25));
+      float traffic=max(lane,.76*arc)*fill(bx(q,vec2(7.62,14.325)));
+      vec3 wear=vec3(0.);
+      if(fullWood) wear=texture2D(uWear,q/6.).rgb;
+      else if(!lowWood) wear=texture2D(uWear,q/6.,1.).rgb;
+      wear*=.48+1.55*traffic;
+      float macro=lowWood?1.:.91+.18*vn(q*vec2(.55,.16)+3.);
+      // Keep the club stain and let the lighter and darker boards differ
+      // slightly in warmth. The paint covers most of this grain.
+      vec3 stain=vec3(.535,.476,.435)*uTint;
+      wood*=stain*macro*(1.+vec3(.10,.16,.23)*board);
       vec2 mk=marks(p); float inC=fill(bx(q,vec2(7.62,14.325)));
-      float lum=dot(wood,vec3(.33))/max(1e-4,dot(wl*uTint*vec3(.62,.555,.49),vec3(.33))); vec3 col=wood; vec2 au=vec2(.5-p.x/20.,max(.0009,1.-(p.y+3.2)/17.525)); vec4 ar=texture2D(uArt,au);
+      float lum=dot(wood,vec3(.33))/max(1e-4,dot(wl*stain,vec3(.33))); vec3 col=wood; vec2 au=vec2(.5-p.x/20.,max(.0009,1.-(p.y+3.2)/17.525)); vec4 ar=texture2D(uArt,au);
       if(abs(p.x)<9.98&&p.y>-3.18) col=mix(col,ar.rgb*(.70+.40*lum)*.86,ar.a); else col=texture2D(uArt,vec2(.004,.995)).rgb*.55;
       vec3 white=vec3(.80,.80,.77)*(.86+.14*lum);
       #endif
@@ -1006,16 +1023,18 @@ export function patchCourt(m, u) {
       float ink=max(L,max(ar.a,lg.a));
       float fleck=fullWood?.08*(vn(vW.xz*90.)-.5)*nearBoard:0.;
       col*=1.+ink*(.075*board+fleck);
-      col=col*(1.-.38*wear.g)+vec3(.12)*wear.r;
+      col*=1.-.26*joint*(1.-.68*ink)-min(.36,.40*wear.g+.14*wear.b);
+      col+=vec3(.115)*wear.r;
       #endif
       diffuseColor.rgb=mix(col,vec3(.13),uClay);`)
       .replace('#include <roughnessmap_fragment>', `#ifdef OPEN
       float roughnessFactor=.84;
       #else
       float polish=.5;
-      if(!lowWood) polish=.65*vn(vW.xz*vec2(1.4,.6))+.35*(fullWood?vn(vW.xz*9.):.5);
-      float scuff=clamp(polish-.54*board+.13*ink+.85*wear.r+1.25*wear.g,0.,1.);
-      float roughnessFactor=.15+.25*scuff;
+      if(!lowWood) polish=.66*vn(q*vec2(1.4,.6))+.34*(fullWood?vn(q*vec2(12.,2.)):.5);
+      float scuff=clamp(.13+.52*polish-.24*board+.12*traffic+.055*ink+.28*joint
+                        +dot(wear,vec3(.85,1.25,1.45)),0.,1.);
+      float roughnessFactor=.135+.285*scuff;
       #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef STONE
@@ -1046,34 +1065,60 @@ export function patchCourt(m, u) {
       // painted ground only shines a little, and only seen from low down
       { vec3 V=normalize(cameraPosition-vW); vec4 rp=uReflM*vec4(vW,1.); reflectedLight.indirectSpecular=texture2D(uSoft,rp.xy/rp.w).rgb*pow(1.-clamp(V.y,0.,1.),3.)*uReflOn*occ*tight; }
       #else
-      { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.); float F=.135+.86*pow(1.-ndv,2.35);
+      { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.);
+        float F=.16+.78*pow(1.-ndv,2.65);
         vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w;
+        // Sample depth before distorting the mirror. The reflected camera is
+        // the same distance below the floor as the eye is above it. Recover
+        // height in metres so soles stay sharp even on a very low camera.
+        float depth=texture2D(uReflD,uv).r;
+        float ratio=vViewPosition.z*(uReach.x+(1.-depth)*(uReach.y-uReach.x))/(uReach.x*uReach.y);
+        float height=max(0.,cameraPosition.y*(1.-ratio)/max(.001,ratio));
+        float blur=smoothstep(.025,.63,height);
+        float spread=blur*(.6+.85*scuff);
+        float nearby=0.;
         vec3 r;
         if(lowWood){
           // Mipmaps of the sharp mirror replace both spread passes. Keep the shoes in focus.
-          float depth=texture2D(uReflD,uv).r;
-          float away=1.-vViewPosition.z*(uReach.x+(1.-depth)*(uReach.y-uReach.x))/(uReach.x*uReach.y);
-          float lod=.12+.8*scuff+1.8*smoothstep(.12,.72,away);
-          r=min(textureLod(uRefl,uv,lod).rgb,vec3(2.3));
+          float lod=.1+.4*scuff+spread+1.6*smoothstep(.28,2.6,height);
+          r=min(textureLod(uRefl,uv,lod).rgb,vec3(3.));
         }else{
-          if(fullWood) uv+=(vec2(vn(vW.xz*vec2(17.5,3.)),vn(vW.xz*vec2(17.5,3.)+9.))-.5)*.0032;
-          else uv.x+=board*.002;
-          // Lacquer blurs what it shows by how far that is above it: a shoe stays sharp, a lamp in the roof becomes a long soft streak. away: how much of the way from the eye by the floor to the thing lies beyond the floor.
-          // The blur goes by the distance smoothed over its own width (uSoft's alpha), so no seam shows where a board ends and the crowd begins; only what is close to the floor keeps its outline.
-          vec4 far4=texture2D(uSoft,uv); vec2 away=clamp(1.-vViewPosition.z*(uReach.x+vec2(1.-texture2D(uReflD,uv).r,far4.a)*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
-          float lod=.08+1.95*scuff; vec2 px=1./vec2(textureSize(uRefl,0)); r=far4.rgb; float soft=smoothstep(.12,.72,away.y)*smoothstep(.04,.24,away.x);
+          // Small variations in the finish run along the boards. Suppress
+          // the ripple at contact and as individual strips become subpixel.
+          vec2 ripple=vec2(board*.0012,(polish-.5)*.0016);
+          if(fullWood) ripple+=nearBoard*(vec2(vn(q*vec2(17.5,3.)),vn(q*vec2(17.5,3.)+9.))-.5)*.0024;
+          uv+=ripple*blur;
+          // The broad pass carries averaged depth in alpha. Ease across
+          // reflected silhouettes without spreading the crowd over a shoe.
+          vec4 far4=texture2D(uSoft,uv);
+          float away=clamp(1.-vViewPosition.z*(uReach.x+far4.a*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
+          float meanHeight=cameraPosition.y*away/max(.001,1.-away);
+          // Use filtered depth for the silhouette too. Hard depth leaves
+          // a stair-step outline around an otherwise soft reflected leg.
+          nearby=1.-smoothstep(.10,2.25,meanHeight);
+          float soft=blur*mix(smoothstep(.10,.70,away),1.-nearby,.58);
+          float lod=.06+.48*scuff+spread;
+          vec2 px=1./vec2(textureSize(uRefl,0));
+          float stride=.32+2.25*spread;
+          r=far4.rgb;
           if(soft<1.){
             int radius=uHardwood/2;
             r=vec3(0.); float wsum=0.;
             for(int i=-radius;i<=radius;i++){
               float w=exp(-float(i*i)*.16);
-              r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*2.3*px.y),lod).rgb,vec3(2.3))*w;
+              r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*stride*px.y),lod).rgb,vec3(3.))*w;
               wsum+=w;
             }
             r=mix(r,far4.rgb*wsum,soft)/wsum;
           }
         }
-        reflectedLight.indirectSpecular=r*F*(1.29-.62*scuff)*uReflOn*mix(.14,1.,occ*tight); }
+        // Reflected light replaces some of the light from the wood. This
+        // lets a dark jersey read against pale maple as well as the paint.
+        float coat=min(.95,F*(1.35-.78*scuff))*uReflOn;
+        float through=1.-coat*(.37+.48*nearby)*(1.-.36*ink);
+        reflectedLight.indirectDiffuse*=through;
+        reflectedLight.directDiffuse*=through;
+        reflectedLight.indirectSpecular=r*coat*mix(.14,1.,occ*tight); }
       #endif`);
   };
   return m;
@@ -1090,8 +1135,19 @@ float lin(float d){return uNear*uFar/(uFar-d*(uFar-uNear));}
 float coc(float z){return clamp(uAper*(z-uFocus)/max(z,.05),-uMaxC,uMaxC);}
 `;
 // The floor's reflection, spread out: tall and narrow, as lacquered boards spread it. uWay: one step, in shares of the picture. uLod: which of the reflection's smaller copies to read, so that no lamp falls between two steps. Alpha: how near what it shows is, as 1 less its depth (tD) on the first of the two passes.
-export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px,uWay;uniform float uLod,uFirst;
-void main(){vec4 s=vec4(0.);float w=0.;for(int i=-9;i<=9;i++){float x=float(i),k=exp(-x*x*.028)+.10*exp(-x*x*.006);vec2 u=vUv+x*uWay;vec4 c=textureLod(tC,u,uLod);if(uFirst>.5)c.a=1.-texture2D(tD,u).r;s+=vec4(min(c.rgb,vec3(3.4)),c.a)*k;w+=k;}gl_FragColor=s/w;}`;
+export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px,uWay;uniform float uLod,uFirst,uArena;
+void main(){
+ // Preserve the bright cores of the overhead lamps through both passes.
+ float peak=mix(3.4,9.,uArena);
+ vec4 s=vec4(0.);float w=0.;
+ for(int i=-9;i<=9;i++){
+   float x=float(i),k=exp(-x*x*.028)+.10*exp(-x*x*.006);
+   vec2 u=vUv+x*uWay;vec4 c=textureLod(tC,u,uLod);
+   if(uFirst>.5)c.a=1.-texture2D(tD,u).r;
+   s+=vec4(min(c.rgb,vec3(peak)),c.a)*k;w+=k;
+ }
+ gl_FragColor=s/w;
+}`;
 // Contact shading: how much of the light around it something close by takes from each spot, worked out from the depths of the finished picture, at half its size. It darkens where men press together, under a chin and between an arm and a chest.
 // Red: the light that is left. Green: how far off this is, so that nothing spreads over an edge. uSpan: a metre at a distance of a metre, in shares of the picture. uTurn: turns the pattern from frame to frame.
 export const SHADE_FRAG = `varying vec2 vUv;uniform sampler2D tD;uniform vec2 px,uSpan;uniform float uTurn;${COC}${BACK}
