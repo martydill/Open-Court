@@ -263,8 +263,10 @@ export class Arms {
   }
   wait(f, { D, k, side, seal }) {
     for (const i of BOTH) {
-      const hand = side && sign(i) === side ? [.60, -.32, .30 - .43 * seal] : D.hand;
-      this.arm(f, i, hand, D.pole, k, 10, D.palm);
+      // Keep the elbow forward as the hand reaches back to feel the seal.
+      const near = sign(i) === side;
+      const hand = near ? [.60, -.32, .30 - .43 * seal] : D.hand;
+      this.arm(f, i, hand, near ? [.62, -.45, .36] : D.pole, k, 10, D.palm);
     }
   }
   // --------------------------------------------------------------- shared

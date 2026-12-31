@@ -422,6 +422,7 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
   else S.drive(finish ? 4.6 : 4, finish ? 3.6 : 6);
   const e = opponent(S, 0, 2);
   if (post) { G.post.start(p); S.want.z = 1; }
+  let impact;
   if (finish) { S.scores(); S.near(3.6, () => { G.shooting.layup(p, null); S.halt(); }); }
   const move = G.movement.step.bind(G.movement);
   G.movement.step = (q, dt) => {
@@ -432,13 +433,23 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
     } else if (drive) {
       e.x = g * (1.12 - .48 * sm(0, .52, t) + .5 * sm(.97, 1.45, t));
       e.z = p.z + .58 - .92 * sm(.16, 1.34, t);
+    } else if (finish) {
+      // The scripted defender must give ground on impact, as he would
+      // in live play. Step back and sideways to let the shooter pass.
+      const step = impact == null ? 0 : Math.min(1, (t - impact.t) / .18);
+      const give = .42 * step * (2 - step);
+      e.x = g * .145 + (impact?.side || 0) * give;
+      e.z = CT.HZ - 1.72 + give;
     } else {
-      e.x = g * (finish ? .145 - .32 * sm(.78, .99, t) : .07); e.z = CT.HZ - (finish ? 1.72 : 5.4);
+      e.x = g * .07; e.z = CT.HZ - 5.4;
     }
     e.vx = (e.x - x) / dt; e.vz = (e.z - z) / dt;
     e.yaw = drive ? -g * 1.22 : Math.PI;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
-    if (finish && p.act?.name === 'layup' && d < .54) G.contact.meet(p, e, dx / d, dz / d);
+    if (finish && p.act?.name === 'layup' && d < .54 && impact == null) {
+      G.contact.meet(p, e, dx / d, dz / d);
+      if (p.act.body?.e === e) impact = { t, side: Math.sign(dx) };
+    }
     if (finish || kind === 'charge') e.set = 1;
     if (kind === 'charge' && d < .64 && !p.chT) {
       // Guarantee the whistle in this take only.
