@@ -21,3 +21,20 @@ test('nothing tears, and normals stay one unit long', () => {
 });
 test('no two men have the same folds in it', () => { const all = TEAMS.flatMap(t => t.roster); assert.equal(new Set(all.map(p => JSON.stringify(billow(p)))).size, all.length); });
 test('the shorts are nowhere near black, and what lay in the light still does', () => { const a = ao.slice(), cloth = new Set(ix.subarray(...groups[6])); lighten(a, ix, groups[6]); for (let v = 0; v < a.length; v++) if (cloth.has(v)) assert.ok(a[v] >= 140 && a[v] >= ao[v]); else assert.equal(a[v], ao[v]); });
+
+test('the folds fall over the waist and shade their hollows without shading the binding', () => {
+  const pos = P.slice(), shade = new Uint8Array(ao.length).fill(255);
+  slack.apply(pos, N.slice(), billow(men[0]), shade);
+  let drop = 0, hollows = 0;
+  for (const v of shirt) {
+    const y = P[3*v+1];
+    if (y < 1.158 || y > 1.47) assert.equal(shade[v], 255);
+    if (y > 1.19 && y < 1.29) {
+      drop = Math.max(drop, y - pos[3*v+1]);
+      if (shade[v] < 215) hollows++;
+    }
+    assert.ok(shade[v] > 100);
+  }
+  assert.ok(drop > .014 && drop < .025);
+  assert.ok(hollows > 12);
+});

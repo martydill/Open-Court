@@ -22,9 +22,16 @@ export function support(pos, nor, si, sw, ix, [from, to], bones, H) {
       if (part === 'Calf' || part === 'Thigh') leg += w;
     }
     if (influences < 2) continue;
+    // The skin on the inside of a hinge folds into the joint. Restoring
+    // the same thickness there as over the bone makes a bulge in the crease.
+    const front = nor[o + 2] / 127;
+    const cap = ((side === 'L ' ? nor[o] : -nor[o]) + nor[o + 1]) / 127;
+    const shoulder = .009 + .014 * sm(-.25, 1, cap);
+    const elbow = .024 - .016 * sm(-.45, .92, front);
+    const knee = .010 + .014 * sm(-.90, .45, front);
     const radius = .005 * finger + arm * (.011 * near('Hand', .03, .079)
-      + .021 * near('Forearm', .067, .115) + .014 * near('UpperArm', .065, .12))
-      + leg * .024 * near('Calf', .075, .13);
+      + elbow * near('Forearm', .067, .115) + shoulder * near('UpperArm', .072, .125))
+      + leg * knee * near('Calf', .075, .13);
     for (let k = o; k < o + 3; k++) offsets[k] = nor[k] * radius / 127;
   }
   return offsets;

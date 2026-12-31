@@ -110,3 +110,25 @@ test('a ball intersecting the fingertips moves the whole hand, independently on 
     assert.deepEqual(bm.slice(0, j), rest);
   }
 });
+
+test('the shoulder cap, elbow tip and kneecap retain more thickness than their inner creases', () => {
+  const offsets = support(pos, nor, si, sw, ix, groups[1], g.bones, g.H);
+  for (const side of [1, -1]) {
+    for (const [name, outward] of [
+      ['UpperArm', o => (side * nor[o] + nor[o + 1]) / 127],
+      ['Forearm', o => -nor[o + 2] / 127],
+      ['Calf', o => nor[o + 2] / 127]
+    ]) {
+      const joint = g.H[(side > 0 ? 'L ' : 'R ') + name];
+      let outer = 0, inner = 0;
+      for (const v of vertices(1)) {
+        const o = 3 * v;
+        if (Math.hypot(...joint.map((p, i) => p - pos[o + i])) > .10) continue;
+        const d = outward(o);
+        if (d > .6) outer = Math.max(outer, size(offsets, v));
+        if (d < (name === 'UpperArm' ? .1 : -.6)) inner = Math.max(inner, size(offsets, v));
+      }
+      assert.ok(inner > 0 && outer > 1.35 * inner, [side, name, inner, outer].join(' '));
+    }
+  }
+});
