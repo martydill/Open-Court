@@ -1,5 +1,6 @@
 // Shared GLSL: skin, cloth, court, crowd and post-processing.
 import { ROUND } from './characters/fit.js';
+import { WOMEN } from './mode.js';
 import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
 import { NCL, LEG_STEP, HEM_LIFT } from './animation/cloth.js';
@@ -590,6 +591,8 @@ export function patchSurface(m, kind, u) {
           vec2 zone=vec2((abs(gQ.x-.4848)-.108)/.096,(gQ.y-.465)/.058);
           float under=1.-smoothstep(.28,1.18,length(zone));
           gSh*=1.-.72*under*max(uFine*gK,calm);
+          // At low detail the floor reflection draws a grey stripe along the lifted jaw.
+          ${WOMEN ? 'gSh*=1.-.70*(1.-uFine)*smoothstep(.015,.070,vRest.z)*(1.-smoothstep(1.775,1.815,vRest.y));' : ''}
         }` : ''}
         // Rest coordinates keep the skin grain fixed through a pose. Fade each scale before it aliases.
         float pixelSkin=length(fwidth(vRest)),skinMask=(1.-gW)*(1.-hairy)*(1.-uClay);

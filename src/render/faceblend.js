@@ -3,6 +3,16 @@
 // the hairline, ears, neck seam, teeth, eyes and relief map alone.
 import { tex } from '../assets.js';
 import { faces } from '../game/women.js';
+import { sm } from '../math.js';
+
+// Whole-head UVs measured from the top. The jaw wraps much farther
+// around the map than the brows. Fade before the ears and neck.
+export function faceWeight(x, y) {
+  const side = Math.abs(x - .5);
+  const width = .145 + .083 * sm(.25, .415, y);
+  const jaw = .545 - 1.65 * side * side;
+  return sm(.17, .225, y) * sm(width, width - .055, side) * sm(jaw, jaw - .052, y);
+}
 
 const sources = new Map();
 export async function blendFace(k, map, near) {
@@ -22,7 +32,7 @@ export async function blendFace(k, map, near) {
     const donor = g.getImageData(0, 0, w, h).data;
     g.drawImage(t.image, 0, 0);
     const dest = g.getImageData(0, 0, w, h), skin = dest.data;
-    const start = Math.round(.32 * scale) - x, end = Math.round(.68 * scale) - x;
+    const start = Math.round(.27 * scale) - x, end = Math.round(.73 * scale) - x;
     // Match the two cheeks over small patches to avoid individual freckles.
     const gain = [0, 1, 2].map(c => {
       let a = 0, b = 0;
@@ -32,13 +42,20 @@ export async function blendFace(k, map, near) {
       }
       return a / Math.max(1, b);
     });
-    for (let j = Math.round(.175 * scale) - y; j < .49 * scale - y; j++) {
-      const dy = ((j + y) / scale - .332) / .155;
+    for (let j = Math.round(.17 * scale) - y; j < .545 * scale - y; j++) {
+      const v = (j + y) / scale;
+      const coverage = .82 + .15 * sm(.345, .43, v);
       for (let i = start; i < end; i++) {
-        const dx = ((i + x) / scale - .5) / .17;
-        const a = .82 * Math.min(1, Math.max(0, (1 - dx * dx - dy * dy) * 2.5));
+        const u = (i + x) / scale;
+        const a = coverage * faceWeight(u, v);
+        if (!a) continue;
         const o = (j * w + i) * 4;
         for (let c = 0; c < 3; c++) skin[o + c] += (donor[o + c] * gain[c] - skin[o + c]) * a;
+        // Retain lip contrast when matching a lighter or darker cheek.
+        const lip = sm(1, .56, ((u - .5) / .058) ** 2 + ((v - .405) / .021) ** 2);
+        skin[o] *= 1 + .045 * lip;
+        skin[o + 1] *= 1 - .11 * lip;
+        skin[o + 2] *= 1 - .065 * lip;
       }
     }
     g.putImageData(dest, 0, 0);

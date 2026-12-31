@@ -6,6 +6,10 @@ Notes for changes to `src/characters/`, `src/game/physique.js`, `src/animation/e
 
 `physique.js` solves for the listed weight after adjusting girths for the women’s roster. The same build drives the rig and clothes. Faces use the shared expression mesh with changes to bone structure, eyelids, cheeks and jaw. The men’s named sculpts and grooming settings stay off the women’s roster even if an imported player shares a name and head. `render/faceblend.js` matches the existing women’s coach textures to both cheeks before blending them into the base and close-up maps.
 
+Check the players head-on and at a three-quarter angle. The skull already tapers below the cheekbones, so a second strong taper in `bones.js` can pinch the jaw beside the mouth. The neck fade also crosses the underside of the chin. When shortening the lower face in `skull.js`, carry the lift through the front of that fade or the chin will end in a point. Keep the neck seam fixed and move each eye with its lids.
+
+`faceWeight` uses whole-head UVs measured from the top for both textures. Its mask widens below the eyes to cover the jaw corners, then fades before the ears and neck. Check the underside of the chin on phones too, where the floor reflection can leave a grey edge. Run `node --test test/women-faces.test.js` to check the blend, resting lids, chin and neck across the roster.
+
 `tied.js` builds the bun, braid or ponytail in scalp space. The attachment goes through the head’s own skull transform. A damped spring responds to changes in the attachment’s world velocity. The motion resets across cuts and long frames, and the mesh is replaced when a player is redressed. Check the silhouette from behind as well as in portraits.
 
 ## Close shots

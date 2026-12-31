@@ -17,7 +17,12 @@ export function skull(p) {
   let k = r() * ALL; const [face, [, ...way]] = Object.entries(SHAPES).find(([, l]) => (k -= l[0]) < 0) || Object.entries(SHAPES)[0], fat = clamp(((p.look?.b?.fat || 0) + .1) * 1.2, -.6, 1), size = n() * .35, out = { face };
   Object.keys(UNIT).forEach((m, i) => { out[m] = UNIT[m] * clamp(way[i] + n() * .72 + size + (m === 'cheek' || m === 'jaw' ? fat * .4 : 0), -2.3, 2.3); });
   for (const m in LESS) out[m] -= LESS[m];
-  if (WOMEN) { out.low -= .105; out.jaw -= .036; out.cran += .018; }
+  if (WOMEN) {
+    out.low = .68 * out.low - .12;
+    out.jaw = .78 * out.jaw - .024;
+    out.cheek -= .016;
+    out.cran += .018;
+  }
   out.cheek = Math.min(out.cheek, out.cran + .040); // nor do cheekbones stand out far from a narrow skull
   // in metres: a crown that is domed or flat, one that is higher at the back, and a back of the head that sticks out or is flat
   return { ...out, dome: n() * .0026, rise: n() * .0026, back: n() * .0036 };
@@ -34,6 +39,9 @@ function push(k, x, y, z, o) {
   const a = sm(1.795, 1.852, y), b = sm(1.872, 1.922, y), front = sm(-.045, .030, z), blend = l => (1 - a) * l.jaw * front + a * ((1 - b) * l.cheek + b * l.cran);
   o[0] = (x * blend(k) - Math.sign(x) * past(Math.abs(x)) * blend(SLIM) - x * ALL_IN) * g;
   o[1] = (k.up * soft(y - EYE[1]) - k.low * soft(EYE[1] - y) * front + sm(1.935, 1.995, y) * (k.dome * bell(Math.hypot(x, z + .01), .050) + k.rise * clamp(-(z + .005) / .06, -1, 1))) * g;
+  // The neck fade crosses the underside of the chin. Carry the lift down
+  // to that edge or shortening the face leaves a long point below the lip.
+  if (WOMEN && y < 1.80) o[1] += .007 * sm(.070, .115, z) * sm(1.80, 1.75, y) * sm(1.73, 1.76, y);
   o[2] = (-k.deep * soft(.035 - z) - k.back * bell(x, .055) * bell(y - 1.885, .040) * sm(-.02, -.08, z)) * g * sm(1.775, 1.835, y);
 }
 // Bends one place. An eye moves as one piece with its lids, because it has to stay round to turn. Returns a function that adds to a point, a list of three numbers.

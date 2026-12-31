@@ -126,19 +126,34 @@ export function bones(p) {
     if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   }
   if (WOMEN) {
-    face.jaw = face.jaw * .75 - .0038;
-    face.angle -= .0025;
-    face.chin.wide -= .003;
-    face.chin.down -= .0025;
-    face.chin.out -= .0015;
-    face.cheek.bone += .0014;
-    face.cheek.up += .0015;
-    face.cheek.full += .0019;
-    face.brow.out -= .0025;
-    face.brow.up += .0018;
-    face.nose.out -= .0018;
-    face.nose.slim += .045;
-    face.eyes.deep -= .0012;
+    // The skull already tapers below the cheeks. Keep the jaw behind the
+    // cheekbone without cutting a second hollow beside the mouth.
+    face.jaw = .65 * face.jaw - .0016;
+    face.angle = .7 * face.angle - .0024;
+    face.contour.taper *= .55;
+    face.contour.hollow *= .18;
+    face.chin.wide = .7 * face.chin.wide - .0015;
+    face.chin.down = .7 * face.chin.down - .003;
+    face.chin.out = .7 * face.chin.out - .001;
+    face.cheek.bone *= .55;
+    face.cheek.up += .001;
+    face.cheek.full = .75 * face.cheek.full + .002;
+    face.brow.out = .65 * face.brow.out - .0036;
+    face.brow.up += .002;
+    face.nose.out -= .002;
+    face.nose.hump -= .0015;
+    face.nose.slim += .065;
+    face.eyes.deep -= .0016;
+    // A few scans still have a wide, flat chin. Taper its corners without
+    // narrowing the whole jaw. The leaner scans need support higher up.
+    if (['c03', 'k01', 'k02', 'k10', 'k27', 'k29'].includes(head)) {
+      face.chin.wide -= .0022;
+      face.contour.taper += .0014;
+      face.angle -= .0012;
+    } else if (['D3', 'hero', 'k06', 'a09'].includes(head)) {
+      face.cheek.full += .0016;
+      face.cheek.bone -= .001;
+    }
   }
   return face;
 }
@@ -164,9 +179,16 @@ export function mould(d, at_, P, b, shape) {
     if (y > 1.752 && y < 1.780) point = Math.max(point, z);
   }
   const setback = lip - point - chin.out;
-  const projection = chin.out + (point && lip ? .006 * sm(.004, .016, setback) : 0);
+  const projection = chin.out + (point && lip ? (WOMEN ? .008 : .006) * sm(.004, .016, setback) : 0);
   for (let i = 0; i < n; i++) {
     const o = i * 3, v = at_[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2]; if (y < 1.72) continue; const g = free(y, z); if (!g) continue; const m = Math.abs(x), s = Math.sign(x), front = sm(-.01, .05, z), eye = PARTS.eyes(m, y, z); let a = 0, h = 0, f = 0; // a: outwards, h: up, f: forward
+    if (WOMEN) {
+      // Round the front of the cheek into the lower lid and soften the
+      // ridge over the socket. Keep both lids with the eye.
+      const pad = at(m, y, z, [.042, 1.829, .101], [.025, .030, .045]) * (1 - eye);
+      a += s * .0016 * pad * sm(.012, .045, m);
+      f += .0045 * pad - .003 * at(m, y, z, [.027, 1.896, .115], [.034, .020, .035]) * (1 - eye);
+    }
     const low = sm(1.835, 1.795, y); a += s * sm(.018, .050, m) * low * (b.jaw * sm(-.02, .03, z) + b.angle * at(m, y, z, [.066, 1.795, .035], [.03, .022, .035])); a += (odd.jaw * sm(.02, .05, m) + odd.chin * well(m, .035)) * low * front;
     { const k = at(m, y, z, [0, 1.765, .115], [.026, .022, .040]); h -= chin.down * k; f += projection * k; a += s * sm(0, .009, m) * chin.wide * at(m, y, z, [.022, 1.768, .105], [.014, .018, .035]); f -= chin.cleft * at(m, y, z, [0, 1.770, .125], [.0035, .008, .03]); f -= b.under * -.5 * k; h -= b.under * 1.6 * at(m, y, z, [.022, 1.752, .070], [.035, .016, .035]); }
     { const k = at(m, y, z, [.060, 1.853, .078], [.018, .013, .030]) * (1 - eye), c = at(m, y, z, [.052, 1.822, .080], [.020, .017, .032]) * (1 - PARTS.mouth(m, y, z)); a += s * (cheek.bone * k * .8 + cheek.full * c * .8); f += cheek.bone * k * .55 + cheek.full * c * .5; h += cheek.up * k; }
