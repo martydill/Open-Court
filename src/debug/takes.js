@@ -521,7 +521,7 @@ export class Take {
   // man: a roster entry. mirror: with his other hand, and to the other side
   constructor(lib, man, item, mirror = false) {
     this.item = item; this.left = !!man.left !== !!mirror; this.t = -item.lead; this.ended = false; this.cues = []; this.want = { x: 0, z: 0, face: null, sprint: true }; this.speed = 5; this.clip = null;
-    const pl = { ...man, left: this.left, a: { ...man.a, mid: Math.max(man.a.mid, 75), dunk: true } }, five = l => l.filter(q => q.key !== man.key).slice(0, 4); // a man who can't dunk is shown how it would look
+    const pl = { ...man, left: this.left, a: { ...man.a, mid: Math.max(man.a.mid, 75), dunk: 99 } }, five = l => l.filter(q => q.key !== man.key).slice(0, 4); // a man who can't dunk is shown how it would look
     const G = this.G = new Game(lib, { solo: true, who: 0, user: true, ret: false, len: 1e9, seed: 1, line: [[pl, ...five(TEAMS[0].roster)], TEAMS[1].roster.filter(q => q.key !== man.key).slice(0, 5)] }), p = this.p = G.p[0];
     // A take uses a solo court, but passes and shots start from a game stance.
     G.posing.practiceHold = () => false;

@@ -10,7 +10,7 @@ export function squadFor(L, t) {
 }
 // able: points of rating that the coach, and how well the men get on, add to shooting and to defending
 const SHOOT = ['three', 'mid', 'fin'], GUARD = ['def', 'blk'];
-function tonight(p, able, age) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.5, 1), a = { ...p.a }; if (d) for (const k in a) if (k !== 'dunk') a[k] = k === 'spd' ? a[k] + d * .02 : clamp(Math.round(a[k] + d), 25, 99); for (const [i, l] of [SHOOT, GUARD].entries()) if (able[i]) for (const k of l) a[k] = clamp(a[k] + able[i], 25, 99); return { ...p, age, a, base: p.a, id: p.id }; }
+function tonight(p, able, age) { const d = (p.inj ? -5 : 0) + clamp((p.mor - 60) * .03, -1.5, 1), a = { ...p.a }; if (d) for (const k in a) if (k !== 'dunk' || a.dunk > 25) a[k] = k === 'spd' ? a[k] + d * .02 : clamp(Math.round(a[k] + d), 25, 99); for (const [i, l] of [SHOOT, GUARD].entries()) if (able[i]) for (const k of l) a[k] = clamp(a[k] + able[i], 25, 99); return { ...p, age, a, base: p.a, id: p.id }; }
 // who plays, and for how long
 const plans = (L, g, t) => g.pre ? L.rotation.trial(t) : L.rotation.of(t);
 // both sides for the simulation

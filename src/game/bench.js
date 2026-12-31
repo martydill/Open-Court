@@ -45,7 +45,13 @@ export class Bench {
   shift(l, pl) {
     const { G } = this, { len, mins = .3 } = G.o, me = this.on(pl), { gone } = G, owed = mins * gone - (this.time[pl.key] || 0) / len, rest = l.filter(([p, q]) => p !== me && q !== pl), taken = q => rest.some(c => c[1] === q);
     if (me) { const mine = l.find(([p]) => p === me), start = this.starters[0][me.role], sub = mine && mine[1] || [start, this.reserve(0, me)].find(q => q && !this.on(q) && !this.out.has(q.key) && !taken(q)); return sub && !taken(sub) && (me.en < TIRED || owed < -SHIFT && this.spell(pl) * len >= LEAST[1]) ? [...rest, [me, sub]] : rest; }
-    if (mins <= 0 || gone < .1 && mins < .5 || this.energy(pl) < .6 || owed < SHIFT * .5 && mins * (gone * len + G.clock) - (this.time[pl.key] || 0) < G.clock * .9 || this.spell(pl) * len < LEAST[1] && this.time[pl.key]) return rest;
+    // In a short overtime a full minute of rest would cost him the entire period.
+    const overtime = G.per > G.quarters, minRest = overtime ? Math.min(LEAST[1], G.extra / 2) : LEAST[1];
+    // In overtime bring him in once he falls behind his target. Waiting for
+    // the usual half-shift deficit can leave no stoppage to get him back in.
+    const behind = overtime ? owed >= 0 : owed >= SHIFT * .5;
+    const needed = mins * (gone * len + G.clock) - (this.time[pl.key] || 0);
+    if (mins <= 0 || gone < .1 && mins < .5 || this.energy(pl) < .6 || !behind && needed < G.clock * .9 || this.spell(pl) * len < minRest && this.time[pl.key]) return rest;
     const off = G.team(0).slice().sort((a, b) => Math.abs(a.pl.pos - pl.pos) - Math.abs(b.pl.pos - pl.pos) || a.en - b.en)[0]; return [...rest.filter(([p]) => p !== off), [off, pl]];
   }
   usual(t, brk) {

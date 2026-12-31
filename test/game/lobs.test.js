@@ -5,13 +5,13 @@ import { DT, HOOP, empty, events, game, put, rolls, until } from '../helpers.js'
 // a passer on one wing and a man running in from the other side
 function run(opts = {}, { x = 2.4, d = 3.9, v = 4.5, px = -3.4 } = {}) {
   const G = empty(opts), p = put(G.p[0], px, 6.6), z = HOOP - Math.sqrt(d * d - x * x), q = put(G.p[1], x, z, { vx: -x / d * v, vz: (HOOP - z) / d * v, yaw: Math.atan2(-x, HOOP - z) });
-  q.a.dunk = true; q.a.jmp = 80; q.en = 1; G.phase = 'live'; G.poss = 0; G.give(p, 'hold'); G.poseAll(DT); G.flight.step(DT); G.ctrl = p; G.rnd = () => .5; return { G, p, q };
+  q.a.dunk = 99; q.a.jmp = 80; q.en = 1; G.phase = 'live'; G.poss = 0; G.give(p, 'hold'); G.poseAll(DT); G.flight.step(DT); G.ctrl = p; G.rnd = () => .5; return { G, p, q };
 }
 const lob = r => { r.G.lobs.throw(r.p, r.q); return r.q.act; };
 
 describe('who can be thrown a lob', () => {
   test('a dunker running at the rim with room', () => { const { G, p, q } = run(); assert.ok(G.lobs.open(p, q)); assert.equal(G.lobs.target(p), q); });
-  test('not a man standing still, too far out, or one who cannot dunk', () => { let r = run({}, { v: 0 }); assert.ok(!r.G.lobs.open(r.p, r.q)); r = run({}, { d: 6 }); assert.ok(!r.G.lobs.open(r.p, r.q)); r = run(); r.q.a.dunk = false; assert.ok(!r.G.lobs.open(r.p, r.q)); });
+  test('not a man standing still, too far out, or one who cannot dunk', () => { let r = run({}, { v: 0 }); assert.ok(!r.G.lobs.open(r.p, r.q)); r = run({}, { d: 6 }); assert.ok(!r.G.lobs.open(r.p, r.q)); r = run(); r.q.a.dunk = 25; assert.ok(!r.G.lobs.open(r.p, r.q)); });
   test('not with a defender in the way', () => { const { G, p, q } = run(); put(G.p[5], q.x * .7, HOOP - (HOOP - q.z) * .7); assert.ok(!G.lobs.open(p, q)); });
   test('not while play is stopped', () => { const { G, p, q } = run(); G.phase = 'inb'; assert.ok(!G.lobs.open(p, q)); });
 });

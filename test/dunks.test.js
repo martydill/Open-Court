@@ -51,6 +51,10 @@ describe('chooseDunk', () => {
     const m = tally({ d: 2.5 }); assert.ok(!m.windmill && !m.cradle && !m.spin360 && !m.between && !m.mill360 && !m.statue && !m.fly && !m.mill2); assert.ok(m.reverse && m.reverse1 && m.pump);
     const c = tally({ d: 2 }); assert.ok(!c.windmill && !c.reverse && !c.reverse1 && !c.pump && !c.clutch1 && !c.double);
   });
+  test('better dunkers pick more elaborate finishes on the same approach', () => {
+    const simple = dunk => { const c = tally({ dunk }); return c.one + c.two + c['plant-one'] + c['plant-two']; };
+    assert.ok(simple(30) > simple(65)); assert.ok(simple(65) > simple(99));
+  });
   test('only a good leaper turns all the way round', () => { assert.ok(tally({ jmp: 80 }).spin360); assert.ok(!tally({ jmp: 70 }).spin360); assert.ok(tally({ jmp: 70 }).cradle); assert.ok(tally({ jmp: 90 }).mill360 && !tally({ jmp: 80 }).mill360); assert.ok(tally({ jmp: 80 }).between && !tally({ jmp: 76 }).between); });
   test('he only throws it off the glass all alone, from far enough out and not from the side', () => { const g = o => tally({ free: 5, d: 3.6, ...o }).glass; assert.ok(g({})); assert.ok(!g({ free: 3 })); assert.ok(!g({ d: 2.9 })); assert.ok(!g({ d: 4.6 })); assert.ok(!g({ side: 1.1 })); });
   test('a lob: big men with two hands, the rest with one, and the fancy ones only with room and a good jump', () => {
@@ -70,7 +74,7 @@ const NEW = ['scoop', 'clutch1', 'knee', 'arch', 'side', 'fly', 'mill2', 'stand1
 function play(style, { left = false, x = 0, man = 0, jump, user = false, hung = null, held = 0 } = {}, each) {
   const still = DUNKS[style].base === 'shot', G = empty({ dunk: style, user }), p = put(G.p[man], x, HOOP - (still ? 1.6 : 3.4), { yaw: 0 }); p.yaw = Math.atan2(-p.x, HOOP - p.z); G.poss = 0; G.give(p, 'hold'); if (user) G.ctrl = p; G.poseAll(DT); G.flight.step(DT);
   if (jump != null) p.a = { ...p.a, jmp: jump };
-  G.shooting.handed = () => left; G.acting.r = () => .99; if (!still) p.vz = 4; G.dunks.start(p, still); const a = p.act; if (hung) a.hung = hung; until(G, () => p.act !== a, 6, () => { G.controls.held = a.hg < held; if (p.act === a) each(G, p, a); }); return a;
+  G.shooting.handed = () => left; G.acting.r = () => .99; G.rnd = () => .5; if (!still) p.vz = 4; G.dunks.start(p, still); const a = p.act; if (hung) a.hung = hung; until(G, () => p.act !== a, 6, () => { G.controls.held = a.hg < held; if (p.act === a) each(G, p, a); }); return a;
 }
 const sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), unit = a => a.map(v => v / (len(a) || 1)), at = (p, n) => p.rig.bone(n, [0, 0, 0]), bend = (p, q) => { const u = unit(sub(at(p, q + ' Forearm'), at(p, q + ' UpperArm'))), f = unit(sub(at(p, q + ' Hand'), at(p, q + ' Forearm'))); return [Math.acos(Math.max(-1, Math.min(1, u[0] * f[0] + u[1] * f[1] + u[2] * f[2]))) * 180 / Math.PI, u, f]; };
 const axis = (p, j) => { const i = p.rig.L.C.Spine2 * 9; return [p.rig.G[i + j], p.rig.G[i + 3 + j], p.rig.G[i + 6 + j]]; }, inFront = (p, v) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), d = sub(v, at(p, 'Spine2')); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; };

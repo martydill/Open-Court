@@ -30,7 +30,7 @@ export class Training {
   moved(p, a, d) { return RATINGS.filter(([k]) => k !== 'spd').map(([k, n]) => [(p.a[k] - a[k]) * d, n]).filter(x => x[0] > 0).sort((x, y) => y[0] - x[0]).slice(0, 2).map(x => small(phrase(x[1]))); }
   // One point of overall up or down, made of single points in what he works on, or in what age takes first
   step(p, k) {
-    const { dice } = this.L, old = this.L.people.age(p) > 28, on = FOCUS[p.focus][1], want = p.ovr + k, weight = q => k > 0 ? on.includes(q) ? 4 : old && BODY.includes(q) ? .3 : 1 : old ? BODY.includes(q) ? 3 : CRAFT.includes(q) ? .4 : 1 : on.includes(q) ? .5 : 1; for (let i = 0; i < 90 && (want - rate(p)) * k > 0; i++) bump(p, dice.weighted(KEYS, weight), k); settle(p); p.pot = Math.max(p.pot, p.ovr);
+    const { dice } = this.L, old = this.L.people.age(p) > 28, on = FOCUS[p.focus][1], want = p.ovr + k, weight = q => q === 'dunk' && p.a.dunk === 25 ? 0 : k > 0 ? on.includes(q) ? 4 : old && BODY.includes(q) ? .3 : 1 : old ? BODY.includes(q) ? 3 : CRAFT.includes(q) ? .4 : 1 : on.includes(q) ? .5 : 1; for (let i = 0; i < 90 && (want - rate(p)) * k > 0; i++) bump(p, dice.weighted(KEYS, weight), k); settle(p); p.pot = Math.max(p.pot, p.ovr);
   }
   // a new season: everybody starts counting again
   fresh() { for (const p of this.L.people.all) if (p.tid > -2) { p.base = p.ovr; p.mk = 0; p.due = 0; } }

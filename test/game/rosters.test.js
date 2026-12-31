@@ -45,7 +45,7 @@ describe('editing a man', () => {
     const t = TEAMS[11], p = t.roster[0], was = t.ovr; edit(p, d => { for (const k of ['three', 'mid', 'fin', 'han', 'def', 'iq']) setRating(d, k, 99); setRating(d, 'spd', 99); }); assert.equal(p.ovr, rate(p)); assert.ok(p.ovr > 93); assert.equal(show(p, 'spd'), 99); assert.ok(t.ovr > was); assert.ok(R.edited(p) && R.rated(p));
     for (let v = 40; v < 100; v++) { const d = R.draft(p); setRating(d, 'spd', v); assert.equal(show(d, 'spd'), v); }
   });
-  test('a man who hardly jumps can’t dunk', () => { const p = TEAMS[0].roster[0]; edit(p, d => setRating(d, 'jmp', 40)); assert.equal(p.a.dunk, 0); });
+  test('dunking is independent of jumping', () => { const p = TEAMS[0].roster[0]; edit(p, d => { setRating(d, 'dunk', 90); setRating(d, 'jmp', 40); }); assert.equal(p.a.dunk, 90); });
   test('a style belongs to a position', () => { const p = edit(TEAMS[0].roster[0], d => setPosition(d, 4)); assert.equal(p.arch, 'Rim protector'); assert.equal(p.ovr, rate(p)); });
   test('height, weight and build give a body within what the model can take', () => {
     for (const p of [TEAMS[0].roster[4], TEAMS[8].roster[0], TEAMS[21].roster[9]]) for (const tall of [TALL[0], 78, TALL[1]]) for (const type in TYPES) for (const k of [0, 1, null]) {

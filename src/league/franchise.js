@@ -1,7 +1,7 @@
 // A league you run a club in. Franchise holds the saved state (s, plain data that can be stored as it is) and moves it through the year:
 // pre (camp and preseason) -> reg (the season) -> post (playoffs) -> end (the season in review) -> draft -> opts (options) -> fa (free agency) -> pre again.
 // The rules of each area live in the parts it is made of: L.contracts, L.market, L.trades and so on.
-import { TEAMS, STYLE } from '../game/league.js';
+import { TEAMS, STYLE, migrateDunk } from '../game/league.js';
 import { USUAL, gameOf } from '../game/lengths.js';
 import { BODIES, remake } from '../game/physique.js';
 import { clamp } from '../math.js';
@@ -42,6 +42,7 @@ export class Franchise {
     if (!Number.isInteger(s.user) || !TEAMS[s.user]) bad('whose it is'); if (!PHASES.includes(s.phase) || !Number.isInteger(s.season) || !Number.isInteger(s.day)) bad('the date'); if (!object(s.settings)) bad('settings'); if (!Career.check(s)) bad('the career'); return s;
   }
   constructor(state) {
+    for (const p of Object.values(state.players)) { migrateDunk(p.a); if (p.was?.a) migrateDunk(p.was.a); }
     if (state.bodies !== BODIES) { for (const p of Object.values(state.players)) p.look.b = remake(p); state.bodies = BODIES; } // saved with bodies of an older kind
     state.extra ||= []; state.settings.stopEvent ??= true; // saved before there was a cup
     if (state.settings.len === 180) state.settings.len = gameOf(1); else if (state.settings.len === 300) state.settings.len = gameOf(USUAL); // saved when the choice was the length of the whole game: 3 minutes, or 5 unless the user had changed it

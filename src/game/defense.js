@@ -1,6 +1,6 @@
 // Defending: where to stand, contesting, blocking and stealing.
 import { clamp, mix, hyp, wrap } from '../math.js';
-import { hop, rash } from './ratings.js';
+import { dunkSkill, hop, rash } from './ratings.js';
 import { blockRise, blockTravel } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 const BOARD = 2.5; // how far from the hoop a man who boxes out stands at most, in metres
@@ -57,7 +57,10 @@ export class Defense {
       if (!inTime(t)) continue;
       const [dx, , dz] = blockTravel(e, T), d = hyp(e.x + dx - x, e.z + dz - z); if (d > (a.name === 'layup' ? 1.0 : .92)) continue;
       const near = 1 - (this.short(e, x, y, z, t, d) + .05) / STRETCH; if (near <= 0) continue;
-      const pr = Math.min(1, near) * ((moveOf(a) || a).block ?? 1) * (a.dunk ? a.D.base === 'shot' ? ODDS.stand : ODDS.dunk : a.name === 'layup' ? ODDS.layup : ODDS.shot) * (e.a.blk / 60) * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.45, .45) * 1.1) * clamp(1.5 - d, .3, 1.1) * (e.team ? G.D.def : G.mine(e) ? 1.12 : 1) * (G.mine(e) ? 1 : .65) * (e.act.bit ? .3 : 1) * (e.has.wall ? 1.25 : 1); if (G.rnd() < pr) return e;
+      const pr = Math.min(1, near) * ((moveOf(a) || a).block ?? 1) * (a.dunk ? a.D.base === 'shot' ? ODDS.stand : ODDS.dunk : a.name === 'layup' ? ODDS.layup : ODDS.shot) * (e.a.blk / 60) * (1 + clamp((e.a.jmp - p.a.jmp) / 100, -.45, .45) * 1.1) * clamp(1.5 - d, .3, 1.1) * (e.team ? G.D.def : G.mine(e) ? 1.12 : 1) * (G.mine(e) ? 1 : .65) * (e.act.bit ? .3 : 1) * (e.has.wall ? 1.25 : 1);
+      // Even in perfect position a defender can lose the ball behind the dunker's arm.
+      const odds = a.dunk ? Math.min(1, pr) * (1 - .45 * dunkSkill(p)) : pr;
+      if (G.rnd() < odds) return e;
     } return null;
   }
   // The ball leaves his hand, or would have. With his whole hand behind it a blocker slaps it away hard and flat; with his fingertips he only takes the pace off it, and it goes up

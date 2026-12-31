@@ -51,7 +51,7 @@ export class Career {
     s.user = t; L.move(p, t); s.goal = L.owner.goal(); L.locker.settle(1); L.news('mine', phrase('With pick {n} the {team} took {name}. Your career begins.', { n, team: L.clubs[t].nick, name: `${p.first} ${p.name}` }), [t], [p.id], 99); this.brief(); return p;
   }
   // every rating moves together until he is this good
-  level(p, want) { for (let i = 0; i < 80 && rate(p) !== want; i++) { const d = Math.sign(want - rate(p)); for (const k of KEYS) bump(p, k, d); } settle(p); }
+  level(p, want) { for (let i = 0; i < 80 && rate(p) !== want; i++) { const d = Math.sign(want - rate(p)); for (const k of KEYS) if (k !== 'dunk' || p.a.dunk > 25) bump(p, k, d); } settle(p); }
   // --------------------------------------------------------------- the coach
   // how much better or worse the coach thinks he is than his rating
   lift(p) { const { me } = this; return me && p.id === me.id ? (me.trust - 50) * .14 : 0; }
