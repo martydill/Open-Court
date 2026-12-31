@@ -97,7 +97,14 @@ export class Flight {
   inAction(b, p, dt, at) {
     const G = this.G, a = p.act; if (a.f) G.shooting.motion(p, a, b); else { const r = G.L.ballAt(a.clip || a.name, a.t, [0, 0, 0]), q = G.L.root(a.clip || a.name, a.t, [0, 0, 0]); at((r[0] - q[0]) * p.s, r[1] * p.s + (a.lift ? liftAt(a) : 0), (r[2] - q[2]) * p.s); } if (a.dunk) G.dunks.carry(p, a, b); else if (a.D) { G.finishing.carry(p, a, b); b.lead = p.rig.risen(a.hand); } /* it goes up with his shoulder, and his arm stays as long as it was drawn */ if (b.py == null) return;
     if (a.name === 'layup') { const k = 1 - sm(a.t0, a.t0 + .16, a.t); if (k > 0) { b.x = mix(b.x, b.px + p.vx * dt * 2, k * .8); b.y = mix(b.y, b.py, k * .8); b.z = mix(b.z, b.pz + p.vz * dt * 2, k * .8); } }
-    else { const k = 1 - sm(0, a.post ? .26 : .13, a.t); if (k > 0) { b.x = mix(b.x, b.px, k * .85); b.y = mix(b.y, b.py, k * .85); b.z = mix(b.z, b.pz, k * .85); } }
+    else {
+      const k = (1 - sm(0, a.post ? .26 : .13, a.t)) * .85;
+      if (k > 0) {
+        // Apply the same gather to the visible post dribble as to the ball in play.
+        if (a.post && b.drawn) b.lead = [(b.drawn[0] - b.px) * k, (b.drawn[1] - b.py) * k, (b.drawn[2] - b.pz) * k];
+        b.x = mix(b.x, b.px, k); b.y = mix(b.y, b.py, k); b.z = mix(b.z, b.pz, k);
+      }
+    }
   }
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {

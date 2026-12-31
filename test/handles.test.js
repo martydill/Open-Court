@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { HANDLES } from '../src/animation/handles.js';
 import { MOVES, askedMove, chooseMove, suits } from '../src/animation/moves.js';
 import { strain } from '../src/animation/joints.js';
-import { DT, empty, put, until } from './helpers.js';
+import { DT, HOOP, empty, game, put, until } from './helpers.js';
 
 const DEG = 180 / Math.PI, BALL = .12, CHANGES = Object.keys(HANDLES).filter(k => MOVES[k].slot === 'change'), sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0), unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
 const col = (r, n, j) => { const i = r.L.C[n] * 9; return [r.G[i + j], r.G[i + 3 + j], r.G[i + 6 + j]]; }, turnBy = (r, i, v) => [0, 1, 2].map(k => r.G[i * 9 + k * 3] * v[0] + r.G[i * 9 + k * 3 + 1] * v[1] + r.G[i * 9 + k * 3 + 2] * v[2]), at = (p, n) => p.rig.bone(n, [0, 0, 0]);
@@ -53,6 +53,51 @@ describe('drawn dribbles', () => {
   test('in and out: it gets to the middle of him and goes back', () => { for (const side of [-1, 1]) { let far = 9; handle('inout', { side, speed: 3 }, (G, p) => { far = Math.min(far, G.dribble.local(p, G.ball)[0] * side); }); assert.ok(far < .06 && far > -.12, `${far}`); } });
   test('push and pull: nothing takes the ball further ahead of him', () => { const ahead = k => { let far = 0; handle(k, { speed: 3 }, (G, p) => { far = Math.max(far, G.dribble.local(p, G.ball)[2]); }); return far; }; assert.ok(ahead('push') > .6); for (const k of ['inout', 'hang']) assert.ok(ahead('push') > ahead(k) + .05, k); });
   test('hung high: above his waist, with no bounce until he goes', () => { let lo = 9; handle('hang', { speed: 4 }, (G, p, t) => { if (t > .2) lo = Math.min(lo, G.ball.y); }); assert.ok(lo > .9, `${lo}`); });
+});
+
+describe('post dribble', () => {
+  function practice(who, side) {
+    const G = game({ user: true, solo: true, who }), p = put(G.ctrl, 0, HOOP - 6);
+    G.give(p, 'drib');
+    p.sd = side;
+    assert.ok(G.post.start(p));
+    return G;
+  }
+  const visible = b => b.drawn || [b.x, b.y, b.z];
+  for (const side of [-1, 1]) for (const who of [0, 4]) {
+    test(`the elbow stays tucked through the bounce, ${who ? 'center' : 'guard'}, ${side > 0 ? 'left' : 'right'} hand`, () => {
+      const G = practice(who, side), p = G.ctrl, i = side > 0 ? 0 : 1;
+      const q = i ? 'R ' : 'L ';
+      for (const push of [0, 1]) {
+        G.controls.stick = { x: 0, z: push, sprint: false };
+        let low = Infinity, high = 0;
+        for (let n = 0; n < 1.5 / DT; n++) {
+          G.step(DT);
+          if (n * DT < .5) continue;
+          assert.ok(p.post);
+          assert.equal(p.dw.i, i);
+          const { elbow } = arm(p, i), [x, y, z] = visible(G.ball);
+          assert.ok(elbow > 25 && elbow < 125, `elbow bent ${elbow.toFixed(1)} degrees`);
+          const [dx, , dz] = sub(at(p, q + 'Forearm'), at(p, q + 'UpperArm'));
+          const out = side * (dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) / p.s;
+          assert.ok(out < .17, `elbow ${out.toFixed(2)} m outside the shoulder`);
+          if (p.dw.touch) assert.ok(gap(p, i, { x, y, z }) < .05, 'palm lost the ball');
+          low = Math.min(low, y);
+          high = Math.max(high, y);
+        }
+        assert.ok(low < .2 && high > .8 * p.s);
+      }
+    });
+  }
+  for (const move of ['shoot', 'move']) test(`a ${move === 'shoot' ? 'shot' : 'drop step'} starts from the visible top of the bounce`, () => {
+    const G = practice(0, -1), p = G.ctrl;
+    until(G, () => p.post.t > .6 && p.drp < .03, 1);
+    const from = visible(G.ball);
+    G.controls.press(move);
+    G.step(DT);
+    assert.ok(move === 'shoot' ? p.act?.name === 'shot' : p.sp?.half != null);
+    assert.ok(Math.hypot(...sub(visible(G.ball), from)) < .12);
+  });
 });
 
 describe('when he makes them', () => {

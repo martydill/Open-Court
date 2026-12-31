@@ -6,6 +6,12 @@ import { MOVES } from '../animation/moves.js';
 import { HANDLES } from '../animation/handles.js';
 // release, floor and catch within one bounce; hand pitch (fingers up is positive) and how far the ball sits off the palm and along the fingers
 const PHR = .27, PHF = .44, PHC = .66, PITCH = [[0, .22, .142, .10], [.12, .02, .142, .105], [.21, -.38, .132, .125], [.27, -.80, .105, .16], [.36, -1.02, .10, .16], [.52, -.42, .115, .145], [.66, .02, .125, .13], [.78, .25, .142, .105], [1, .22, .142, .10]];
+// Ball centre measured out from the palm and along the fingers, in metres.
+export const DRIBBLE_GRIP = [.13, .11];
+// Post dribble: phase, wrist below the shoulder and ahead of it. Follow
+// through after release, then bring the palm back over the rising ball.
+const POST = [[0, .245, .235], [.14, .315, .27], [PHR, .45, .315], [.39, .51, .26],
+  [.53, .50, .225], [PHC, .445, .21], [.83, .30, .21], [1, .245, .235]];
 // how far from his shoulder the middle of the ball can be with a hand still on it, for a man of scale 1 with ordinary arms
 const REACH = .74, NEAR = .29; // and how near his wrist comes to the shoulder as a drawn move begins
 // the drawn move he is in the middle of, if he is in one
@@ -23,7 +29,9 @@ export class Dribble {
   }
   // `at` puts the ball at a spot measured from the player: to his left, up, in front
   step(p, dt, at) {
-    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; this.settle(p, dt); if (p.sp) { this.spin(p, at); return; }
+    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; this.settle(p, dt);
+    if (p.sp || p.cr || p.hs) p.dw.post = 0;
+    if (p.sp) { this.spin(p, at); return; }
     const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (drawn(p)) this.handle(p, v, here, at); else if (p.cr) this.captured(p, v, here, at); else this.bounce(p, dt, v, at);
   }
   // how low he is, and how fancy this stretch of dribbling. How high his hips are goes by his speed and by how closely he is guarded, and in a drawn move by how low it takes him, as measured on the poses, and not by the pose itself, or a change to his legs would change the game
@@ -39,9 +47,21 @@ export class Dribble {
   // Bounce across the body as he turns. Keep the game's possession path and draw the bounce with the same flight as a crossover.
   spin(p, at) {
     const q = p.sp, D = p.dw, S = p.s, u = clamp(q.t / q.d, 0, 1), k = sm(.55, .74, u), l = mix(q.a, -q.a, k);
-    if (!q.s) q.s = this.local(p, this.G.ball);
-    const T = [l * .27, (.90 - .20 * Math.sin(Math.PI * k)) * S, .24 + .16 * Math.sin(Math.PI * k)], B = T.map((v, i) => mix(q.s[i], v, sm(0, .16, u)));
-    at(...B);
+    if (!q.s) {
+      const b = this.G.ball;
+      q.s = this.local(p, b);
+      if (q.half != null && b.drawn) {
+        const [x, y, z] = b.drawn;
+        q.from = this.local(p, { x, y, z });
+      }
+    }
+    const T = [l * .27, (.90 - .20 * Math.sin(Math.PI * k)) * S, .24 + .16 * Math.sin(Math.PI * k)];
+    const enter = sm(0, .16, u), start = from => T.map((v, i) => mix(from[i], v, enter));
+    const play = start(q.s);
+    at(...play);
+    // Start the drop step where the post dribble was visible.
+    const B = q.from && enter < 1 ? start(q.from) : play;
+    if (B !== play) this.G.flight.lead(p, B.map((v, i) => v - play[i]));
     const off = .46, down = .625, on = .83, g = u < down ? q.a : -q.a, reach = sm(.30, off, u) * (1 - sm(on, .98, u));
     const spot = side => [side * .27, .78 * S, .36];
     // The hands follow through and receive outside the knees. Neither follows the ball to the floor.
@@ -114,10 +134,33 @@ export class Dribble {
   }
   // where a shoulder is, as the ball is measured: to his left, up, in front. side: 1 his left
   shoulder(p, side) { const j = p.rig.shoulder(side > 0 ? 0 : 1), l = this.local(p, { x: j[0], y: j[1], z: j[2] }); return l; }
+  // The wide stance lowers the shoulder, and leaning on a defender takes
+  // it back. Keep the bounce outside the knee and within a bent arm's reach.
+  post(p, u, per, B, release, catchHand) {
+    const D = p.dw, k = sm(0, 1, D.post), arm = p.s * p.rig.armL, [x, y, z] = this.shoulder(p, p.sd);
+    const side = mix(p.sd * .40 * p.s, x + p.sd * .10 * arm, .4);
+    const wrist = t => [side, y - arm * curve(POST, t, 1), z + arm * curve(POST, t, 2)];
+    const ball = (w, h) => w.map((v, i) => v + DRIBBLE_GRIP[0] * h.n[i] + DRIBBLE_GRIP[1] * h.f[i]);
+    const w = wrist(u), shown = release
+      ? this.flight(ball(wrist(PHR), release), ball(wrist(PHC), catchHand), u, PHR, PHF, PHC, per)
+      : ball(w, D);
+    D.w = D.w.map((v, i) => mix(v, w[i], k));
+    this.G.flight.lead(p, shown.map((v, i) => (v - B[i]) * k));
+  }
   bounce(p, dt, v, at) {
     const G = this.G, A = p.A, D = p.dw, per = v > 2 ? clamp(.80 - v * .032, .56, .74) : mix(.84, .60, A.gk), was = p.drp, u = p.drp = (was + dt / per) % 1; if (u < was && (!A.dn || --A.dn <= 0)) { A.dvT = G.acting.r(); A.dn = 1 + Math.floor(G.acting.r() * 3); }
-    let B = this.hand(p, u, v, D).b; if (u > PHR && u < PHC) B = this.flight(this.hand(p, PHR, v, {}).b, this.hand(p, PHC, v, {}).b, u, PHR, PHF, PHC, per);
+    let B = this.hand(p, u, v, D).b, release, catchHand;
+    if (u > PHR && u < PHC) {
+      release = this.hand(p, PHR, v, {}); catchHand = this.hand(p, PHC, v, {});
+      B = this.flight(release.b, catchHand.b, u, PHR, PHF, PHC, per);
+    }
     if (A.ds < .20 && u < PHR) { const k = sm(0, .20, A.ds); for (let m = 0; m < 3; m++) { const q = mix(A.d0[m], B[m], k); D.w[m] += q - B[m]; B[m] = q; } } // eased in from where the ball was when he put it down
+    // Reverse the blend from its current weight if he turns back early.
+    if (p.post || D.post) {
+      const from = A.ds <= dt ? 0 : D.post || 0;
+      D.post = clamp(from + dt / (p.post ? .22 : -.16), 0, 1);
+      if (D.post) this.post(p, u, per, B, release, catchHand);
+    }
     if (was < PHF && u >= PHF) G.emit('bounce', { v: 4.6 - A.gk, x: p.x, z: p.z }); D.i = p.sd > 0 ? 0 : 1; D.touch = u <= PHR || u >= PHC; at(B[0], B[1], B[2]);
   }
 }
