@@ -493,6 +493,8 @@ export class Take {
     this.item = item; this.left = !!man.left !== !!mirror; this.t = -item.lead; this.ended = false; this.cues = []; this.want = { x: 0, z: 0, face: null, sprint: true }; this.speed = 5; this.clip = null;
     const pl = { ...man, left: this.left, a: { ...man.a, mid: Math.max(man.a.mid, 75), dunk: true } }, five = l => l.filter(q => q.key !== man.key).slice(0, 4); // a man who can't dunk is shown how it would look
     const G = this.G = new Game(lib, { solo: true, who: 0, user: true, ret: false, len: 1e9, seed: 1, line: [[pl, ...five(TEAMS[0].roster)], TEAMS[1].roster.filter(q => q.key !== man.key).slice(0, 5)] }), p = this.p = G.p[0];
+    // A take uses a solo court, but passes and shots start from a game stance.
+    G.posing.practiceHold = () => false;
     G.acting.r = () => .5; p.rig.phase = 0; p.rig.idleT = 0; p.A.seed = .3; p.A.dv = p.A.dvT = .5; p.sty = { walk2: 0, jog2: 0 }; // no dice: a take is the same every time
     G.movement.wish = q => q === p ? { ...this.want } : { x: 0, z: 0, face: [p.x, p.z], sprint: false }; const top = G.movement.topSpeed; G.movement.topSpeed = (q, ...a) => q === p && !q.post ? q.act && q.act.name !== 'pass' ? 0 : this.speed * (q.bk ? 1.4 : q.hs ? a[2] : q.burst > 0 ? 1.16 : 1) : top.call(G.movement, q, ...a);
     if (!item.ball) this.lose(); item.play(this);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
 import { STANDS, TRICKS, BEAT, EASE, beat, into, juggling, places } from '../src/animation/idles.js';
 import { FOLD } from '../src/animation/joints.js';
-import { CT, DT, empty, put } from './helpers.js';
+import { CT, DT, empty, game, put } from './helpers.js';
 
 const DEG = 180 / Math.PI, sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, a.reduce((s, v, i) => s + v * b[i], 0) / len(a) / len(b)))) * DEG;
 const men = TEAMS.flatMap(t => t.roster), most = f => men.reduce((a, b) => f(b) > f(a) ? b : a), girth = q => q.look.b.cz * q.look.b.wz, BODIES = { heaviest: most(girth), slimmest: most(q => -girth(q)), tallest: most(q => q.s), shortest: most(q => -q.s) };
@@ -67,10 +67,42 @@ describe('stances', () => {
 });
 
 describe('with the ball', () => {
+  test('in practice he keeps the ball against his hip and stays planted as he takes it in both hands', () => {
+    const G = game({ solo: true, user: true }), p = G.practice.man, b = G.ball;
+    let feet, hip = 0, both = 0;
+    for (let i = 0; i < 15 / DT; i++) {
+      G.step(DT);
+      if (G.t < 1) continue;
+      const at = b.drawn || [b.x, b.y, b.z], hips = bone(p, 'Pelvis'), wrist = bone(p, 'L Hand');
+      const ankles = SIDES.map(q => bone(p, q + ' Foot')), width = (ankles[0][0] - ankles[1][0]) / p.s;
+      feet ??= ankles;
+      assert.ok(width > .34 && width < .50, `ankles ${width.toFixed(2)} m apart`);
+      ankles.forEach((a, j) => {
+        const toe = sub(bone(p, SIDES[j] + ' Toe0'), a);
+        assert.ok(len(sub(a, feet[j])) < .02, `${SIDES[j]} foot moved`);
+        assert.ok(toe[2] > 2 * Math.abs(toe[0]), `${SIDES[j]} foot turned sideways`);
+      });
+      assert.ok(angle(sub(bone(p, 'Head'), hips), [0, 1, 0]) < 10, 'leans over the ball');
+      assert.ok(len(sub(wrist, at)) < .19, 'left hand lost the ball');
+      if (p.A.grip === 'hip~') {
+        hip++;
+        const elbow = bone(p, 'L Forearm'), shoulder = bone(p, 'L UpperArm');
+        assert.ok(angle(sub(elbow, shoulder), sub(wrist, elbow)) < 55, 'left elbow folds out');
+        assert.ok(len(sub(at, hips)) < .33 * p.s, 'ball drifts away from the hip');
+      } else if (p.A.pose === 'low' && len(sub(bone(p, 'R Hand'), at)) < .19) both++;
+    }
+    assert.ok(hip > 1 / DT && both > 1 / DT, 'saw both holds');
+  });
   for (const n of Object.keys(TRICKS)) test(`${n}: the ball moves smoothly and stays with his hands`, () => {
     for (const [who, pl] of Object.entries(BODIES)) for (const side of [0, 1]) {
       const [G, p] = still(pl, true), b = G.ball, tag = `${n}, ${who}, ${side ? 'right' : 'left'}`; go(G, .5); let was = [b.x, b.y, b.z]; G.acting.strike(p, n, 0, side); p.A.g.len = 6; go(G, 6.5, t => {
         const at = [b.x, b.y, b.z], T = `${tag} at ${t.toFixed(2)}`; assert.ok(len(sub(at, was)) < .075, `${T}: the ball jumps ${(len(sub(at, was)) * 100).toFixed(1)} cm`); was = at; sound(p, T);
+        if (n === 'tuck' && t > 1 && t < 5) {
+          const ball = b.drawn || at, [arm, elbow, wrist] = ['UpperArm', 'Forearm', 'Hand'].map(part => bone(p, SIDES[side] + ' ' + part));
+          assert.ok(len(sub(ball, bone(p, 'Pelvis'))) < .34 * p.s, `${T}: the ball leaves his hip`);
+          assert.ok(angle(sub(elbow, arm), sub(wrist, elbow)) < 60, `${T}: the elbow folds out`);
+          assert.ok(len(sub(wrist, ball)) < .19, `${T}: the carrying hand leaves the ball`);
+        }
         if (n !== 'finger' && t > 1 && t < 5) { const held = n !== 'juggle' || SIDES.some((q, i) => juggling(i, p.A.playT, side ? -1 : 1).held), d = Math.min(...SIDES.map(q => len(sub(bone(p, `${q} Hand`), at)))); if (held) assert.ok(d < .20, `${T}: the nearest hand is ${d.toFixed(2)} m from the middle of the ball`); }
       }); assert.equal(p.A.g?.n === n, false, `${tag}: over`);
     }
