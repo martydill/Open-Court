@@ -11,6 +11,16 @@ function start({ court = 'gym', opens = true } = {}) {
 }
 describe('the panel', () => {
   test('has every place, and begins on the last one chosen', () => { const { cards } = start({ court: 'park' }); el('prac').onclick(); assert.deepEqual(cards().map(b => b.kids[1].textContent), PLACES.map(p => p.name)); assert.deepEqual(cards().filter(b => b.attrs['aria-pressed'] === 'true'), [document.activeElement]); assert.equal(document.activeElement.kids[1].textContent, 'City park'); });
+  test('both menus show the two interiors and keep the other floor plans', () => {
+    for (const by of ['prac', 'pcC']) {
+      const { cards } = start(); el(by).onclick();
+      for (const [i, { id }] of PLACES.entries()) {
+        const image = cards()[i].firstChild;
+        if (id === 'gym' || id === 'facility') assert.equal(image.src, `assets/courts/${id}.webp`);
+        else assert.equal(image.tagName, 'CANVAS');
+      }
+    }
+  });
   test('from the menu a place starts a practice there, and is remembered', async () => { const { match, log, pick } = start(); el('prac').onclick(); await pick('beach'); assert.deepEqual(log, ['show pracp', 'practice 0']); assert.equal(match.opts.court, 'beach'); assert.deepEqual(store('options'), { court: 'beach', len: 180 }); });
   test('from the pause screen the practice goes on in the new place', async () => { const { app, log, pick } = start(); el('pcC').onclick(); await pick('rooftop'); assert.deepEqual(log, ['show pracp', 'enter rooftop', 'resume']); assert.equal(app.G.o.stand, .42); assert.ok(app.director.snap); await pick('gym'); assert.equal(app.G.o.stand, undefined, 'and the wide stand is back'); });
   test('a place that doesn’t open leaves him where he can choose another', async () => { const { app, log, pick } = start({ opens: false }); el('pcC').onclick(); await pick('school'); assert.deepEqual(log, ['show pracp', 'enter school']); assert.deepEqual(app.G.o, {}); });

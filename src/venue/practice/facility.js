@@ -66,7 +66,7 @@ export function buildFacility(site) {
       c.fillStyle = i % 3 ? '#20506b' : '#58d9ed';
       for (const d of [-1, 1]) c.fillRect(X(d * (.45 + .2 * i)), Y(4.62), .13 * k, .28 * k);
     }
-    logo(c, team, X(-side * 3.38), Y(6.85), 2.68 * k);
+    logo(c, team, X(side * 3.38), Y(6.85), 2.68 * k);
     say(team.city.toUpperCase(), -side * 1.29, 7.48, .72, '#89ebff', 6);
     say(team.nick.toUpperCase(), -side * 1.29, 6.35, 1.22, '#ffffff', 6);
     for (const d of [-1, 1]) say('01', d * 4.2, 4.5, .82, '#89ebff', 1.4);
