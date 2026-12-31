@@ -69,6 +69,9 @@ export class Hands {
       const out = sm(.03, .20, A.ds);
       this.G.arms.arm(f, j, [.20 + .22 * out, -.20 - .065 * out, .35 + .12 * out],
         [.58, -.70, -.29], .94 * f.firstBounce, 18, [-.5, -.68, .53]);
+      // Carry the wrist's catch velocity into the shield even if this
+      // is its first smoothed target and there is no earlier sample.
+      H[j].begin = A.ds <= this.G.dt;
       return;
     }
     if (f.exit && !f.exit.back && !p.hs) {

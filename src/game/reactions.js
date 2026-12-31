@@ -30,7 +30,9 @@ export function react(G, f, pose) {
   const dir = G.dir(h.team), run = sm(2.2, 5.3, dir * h.vz) * sm(2, 5, f.vf);
   if (!run) return;
   if (own || f.def && (h.z - p.z) * dir > 0 && f.near < 6) {
-    const k = run * (own ? 1 : 1 - sm(3.5, 6, f.near));
+    // The ball handler already leans over the dribble. Leave space
+    // between shoulder and wrist for a change of hand at full speed.
+    const k = run * (own ? .4 : 1 - sm(3.5, 6, f.near));
     const stride = Math.cos(TAU * (p.rig.phase - .41));
     pose.bow += (own ? .10 : .19) * k;
     pose.seat -= .067 * k;

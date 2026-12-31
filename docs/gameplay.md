@@ -30,6 +30,8 @@ The screener unfolds from `Hands.folded` on the roll or pop clock in `Picks.cur`
 
 In transition, the first six seconds of the shot clock and the direction of travel gate the extra sprint lean. On an outlet, `Throws.catching` can forecast a point behind a fast runner. Keep the visual target on the passer's side and ahead of the chest. Leave `met.at` intact for the catch comparison and the original flight path for the ball.
 
+The ball handler already leans forward in `Posing.runLean`. Give him less of the extra sprint motion than the defender so the dribbling elbow can open when the next move begins. On the first bounce after a catch, `Hands.dribbling` marks the guide hand's new target with `begin`. That lets `Rig.handover` carry its incoming velocity as the hand moves out to shield the ball. Check `test/handles.test.js` for the first frame of each move and `test/pops.test.js` for sudden changes of wrist speed.
+
 Rebounders can catch the ball at different heights. `Arms.landing` uses the jump clock (`q.a.t - q.a.land`) for the bend in the knees and the turn after landing. Use time since the catch (`q.t`) for the hands joining the ball and the eyes lifting towards a pass. The outlet in the animation viewer runs through the regular passing code.
 
 On a standing contest, `Arms.handUp` takes the stagger out of the stance while `Posing.pullUp` controls the stopping steps. On a reach, the hips start to recover while the swipe is still following through. Both use the existing defensive action clocks.
