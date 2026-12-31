@@ -1,3 +1,4 @@
+import { dunkSkill } from './ratings.js';
 // The playbook: every set play there is, and which of them each club has. plays.js runs them.
 // A play is a cast and a list of steps. h has the ball at the start, or throws it in; s is the man it is for, b helps him, and x, y and z spread the floor.
 // Places are [across, out]: metres across the floor and metres out from the hoop, for a play that goes to the right. To the left it is all the other way round.
@@ -6,7 +7,7 @@ import { english } from '../i18n.js';
 export const SECTIONS = [['half', english('Half court')], ['zone', english('Against a zone')], ['base', english('From the baseline')], ['side', english('From the sideline')], ['last', english('Last shot')]];
 // how well a man suits a part
 const shooter = p => p.a.three + p.a.spd * 2 - (p.role > 3 ? 12 : 0), stretch = p => p.a.three + (p.role > 2 ? 14 : 0) + p.role, big = p => p.role * 8 + p.s * 40, roller = p => p.role * 9 + p.a.fin * .4 + p.a.jmp * .1, passer = p => p.a.iq * .6 + p.a.han * .4 + (p.role > 2 ? 16 : 0);
-const cutter = p => p.a.fin + p.a.spd * 3, leaper = p => p.a.dunk > 25 ? p.a.jmp + p.a.fin * .3 : -99, inside = (p, G) => G.post.edge(p) * 60 + p.leans.post * 8, scorer = p => p.a.fin * .5 + p.a.han * .4 + Math.max(p.a.mid, p.a.three) * .3 + p.a.spd * 2;
+const cutter = p => p.a.fin + p.a.spd * 3, leaper = p => dunkSkill(p) > 0 ? p.a.jmp + p.a.fin * .3 : -99, inside = (p, G) => G.post.edge(p) * 60 + p.leans.post * 8, scorer = p => p.a.fin * .5 + p.a.han * .4 + Math.max(p.a.mid, p.a.three) * .3 + p.a.spd * 2;
 // and how much a team with those men would want the play: 0 is not at all, 1 is about usual, 2 is the most that counts
 const shoots = ({ s }) => (s.a.three - 72) / 7, finishes = ({ s }) => .4 + (s.a.fin - 70) / 16, drives = p => .3 + ((p.a.han + p.a.fin) / 2 - 70) / 11, rolls = ({ h, b }) => .4 + ((h.a.han + b.a.fin) / 2 - 72) / 12, posts = ({ s }, G) => G.post.edge(s) * 6;
 const PACE = 'Pace and space', RUN = 'Run and gun', MOTION = 'Motion offense', GRIND = 'Grind it out', IN = 'Inside out', RIM = 'Attack the rim', GLASS = 'Crash the glass', PRESS = 'Full-court pressure', LOCK = 'Lockdown defense';
@@ -36,7 +37,7 @@ const HALF = [
   { id: 'post', core: true, name: english('Post up'), about: english('Your strongest scorer holds his man off near the basket and gets the ball there.'), like: [IN, GRIND, GLASS], fits: posts,
     cast: { s: inside }, steps: [
       { go: { h: [5.6, 5.7], s: [2.75, 2.4], x: [-5.8, 5.2], y: [-6.95, .6], z: [-.8, 8.0] }, seal: 's', pass: ['s'], max: 5.5 }] },
-  { id: 'lob', core: true, name: english('Back-door lob'), plain: .42, about: english('A screen behind his man sends a high jumper to the rim for an alley-oop.'), fits: ({ s }) => s.a.dunk > 25 ? (s.a.jmp - 72) / 7 : 0,
+  { id: 'lob', core: true, name: english('Back-door lob'), plain: .42, about: english('A screen behind his man sends a high jumper to the rim for an alley-oop.'), fits: ({ s }) => dunkSkill(s) > 0 ? (s.a.jmp - 72) / 7 : 0,
     cast: { s: leaper, b: p => p.role * 9 + p.a.three * .1 }, steps: [
       { go: { h: [-1.8, 8.0], s: [4.6, 6.8], b: [3.0, 3.4], x: [-6.95, .6], y: [-6.0, 4.8] }, wait: ['s', 'b'], max: 3.4 },
       { screen: [['b', 's', [.5, .6], [3.5, 5.0]]], max: 1.8, say: english('Wait for the screen') },
@@ -282,7 +283,7 @@ const SIDE = [
       { go: { h: [8.2, 6.0], s: [2.8, 1.0], b: [3.2, 3.6], y: [1.0, 5.4], x: [-6.4, 3.8] }, wait: ['s', 'b'], max: 1.6 },
       { screen: [['b', 's', [5.4, 5.3], [3.3, 2.4]]], max: 1.1 },
       { run: { s: [[5.4, 5.3]], y: [[1.8, 7.8]] }, pass: ['s', 'y'], shot: true, max: 2.6, then: { b: [2.8, 1.0] } }] },
-  { id: 'slob', name: english('Sideline lob'), plain: .2, about: english('A screen behind his man, and the throw-in goes straight up to the rim for a dunk.'), like: [RUN, RIM, PRESS], need: 2, fits: ({ s }) => s.a.dunk > 25 ? (s.a.jmp - 72) / 7 : 0,
+  { id: 'slob', name: english('Sideline lob'), plain: .2, about: english('A screen behind his man, and the throw-in goes straight up to the rim for a dunk.'), like: [RUN, RIM, PRESS], need: 2, fits: ({ s }) => dunkSkill(s) > 0 ? (s.a.jmp - 72) / 7 : 0,
     cast: { s: leaper, b: big }, steps: [
       { go: { h: [8.2, 6.0], s: [2.6, 7.0], b: [2.4, 4.6], y: [4.8, 2.4], x: [-6.4, 4.2] }, wait: ['s', 'b'], max: 1.6 },
       { screen: [['b', 's', [.6, .6], [2.4, 5.6]]], max: 1 },

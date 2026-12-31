@@ -2,6 +2,12 @@
 
 Notes for changes to `src/characters/`, `src/game/physique.js`, `src/animation/effort.js`, `src/animation/face.js`, `src/art/ink.js`, `src/render/skinpress.js` and the skin in `src/shaders.js`. Start with [AGENTS.md](../AGENTS.md).
 
+## Women’s players
+
+`physique.js` solves for the listed weight after adjusting girths for the women’s roster. The same build drives the rig and clothes. Faces use the shared expression mesh with changes to bone structure, eyelids, cheeks and jaw. `render/faceblend.js` matches the existing women’s coach textures to both cheeks before blending them into the base and close-up maps.
+
+`tied.js` builds the bun, braid or ponytail in scalp space. The attachment goes through the head’s own skull transform. A damped spring responds to changes in the attachment’s world velocity. The motion resets across cuts and long frames, and the mesh is replaced when a player is redressed. Check the silhouette from behind as well as in portraits.
+
 ## Close shots
 
 - `playerMaker` computes the tangent frame once on the shared rest mesh after refinement. The normal maps then follow the skinned tangents across each surface. Deriving that frame separately on each triangle left angular highlights over the shoulders and folds in the shorts.

@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // League files: the whole league, or some clubs of it, as JSON that a person can read, write and share. docs/league-files.md describes them for whoever makes one.
 // read() is forgiving. What a file leaves out is kept or made up, what it gets wrong is left out, and `notes` say so in words. It changes nothing; apply() does.
 import { BALD, CONF, DIVS, HEADS, INKED, LEAGUE, NEUTRAL, POS, POSN, STYLES, TEAMS, kits, lin, lum, migrateDunk, newcomer, rate, show } from './league.js';
@@ -50,6 +51,7 @@ function tallness(x) { if (real(x)) return +x > 100 ? x / 2.54 : +x > 48 ? +x : 
 function pounds(x) { if (real(x)) return +x; const m = /^\s*(\d+(?:\.\d+)?)\s*(kg|lb)/i.exec(String(x ?? '')); return m ? m[1] * (m[2].toLowerCase() === 'kg' ? 2.20462 : 1) : null; }
 // "PG", "Point guard", or the looser "G", "F-C" and so on, which his height decides
 function post(x, tall) {
+  if (WOMEN) tall += 5;
   const whole = POSN.findIndex(n => flat(n) === flat(x)); if (whole >= 0) return whole; const [a, b] = String(x ?? '').toUpperCase().split(/[^A-Z]+/).filter(Boolean), at = POS.indexOf(a); if (at >= 0) return at;
   return a === 'G' ? b === 'F' || tall > 75 ? 1 : 0 : a === 'F' ? b === 'C' || b !== 'G' && tall > 80 ? 3 : 2 : null;
 }
@@ -57,7 +59,7 @@ function named(x) { let first = tidy(x.first).trim(), last = tidy(x.last).trim()
 const gear = (names, all, l, tone) => [0, 1].map(i => { const x = list(l)[i], k = own(names, String(object(x) ? x.wear : x).toLowerCase()); return k ? wear(all, k, lin(colour(x.color) || tone)) : null; });
 function dressed(p, x, roll, tone) {
   const { look } = p, pick = l => l[Math.floor(roll() * l.length)], kind = own(SKIN, flat(x.skin)), face = FACES.find(f => f === x.face), was = look.head; if (face) look.head = face; else if (kind) look.head = pick(HEADS[kind[0]]);
-  const [lo, hi] = tints(look.head); look.tint = kind ? clamp(kind[1] + (roll() - .5) * .08, lo, hi) : clamp(real(x.skin) ? +x.skin : look.tint, lo, hi); if (look.head !== was) { look.h2 = ''; look.mix = 0; const fair = HEADS.light.includes(look.head); look.hair = fair ? [pick(['crop', 'crop', 'crop', 'swept']), .006, lin(pick(['#3a281c', '#4a3322', '#5a3d28']))] : [pick(['fade', 'fade', 'fade', 'fade', 'twist']), .005, lin('#1f1916')]; look.hair[1] = fix(clamp(look.hair[1], ...HAIR[look.hair[0]]), 4); }
+  const [lo, hi] = tints(look.head); look.tint = kind ? clamp(kind[1] + (roll() - .5) * .08, lo, hi) : clamp(real(x.skin) ? +x.skin : look.tint, lo, hi); if (look.head !== was) { look.h2 = ''; look.mix = 0; const fair = HEADS.light.includes(look.head); look.hair = WOMEN ? look.hair : fair ? [pick(['crop', 'crop', 'crop', 'swept']), .006, lin(pick(['#3a281c', '#4a3322', '#5a3d28']))] : [pick(['fade', 'fade', 'fade', 'fade', 'twist']), .005, lin('#1f1916')]; look.hair[1] = fix(clamp(look.hair[1], ...HAIR[look.hair[0]]), 4); }
   const { hair } = x, cut = object(hair) ? String(hair.cut).toLowerCase() : typeof hair === 'string' ? hair.toLowerCase() : null; if (hair === null || cut === 'none') look.hair = null; else if (own(HAIR, cut)) look.hair = [cut, real(hair.length) ? fix(clamp(hair.length / 1000, .002, .07), 4) : fix((HAIR[cut][0] + HAIR[cut][1]) / 2, 4), lin(colour(hair.color) || (look.hair ? hex(look.hair[2]) : '#1f1916'))];
   if (!look.hair && !BALD.includes(look.head)) look.hair = ['fade', .006, lin('#1f1916')]; { const ink = x.tattoos === null ? 'none' : String(x.tattoos).toLowerCase(); if (INKED.includes(ink)) look.ink = ink; } if ('headband' in x) look.band = x.headband ? lin(colour(x.headband) || tone) : null; if ('arms' in x) look.arm = gear(ARM, ARMS, x.arms, tone); if ('legs' in x) look.leg = gear(LEG, LEGS, x.legs, tone);
   look.shoe = look.shoe.map((c, i) => { const v = colour(list(x.shoes)[i]); return v ? lin(v) : c; }); if ([CUTS, PANELS, SOLES, FINISHES].every((l, i) => l.includes(list(x.shoeModel)[i]))) look.kicks = x.shoeModel.slice(0, 4); if (real(x.socks)) look.sock = clamp(+x.socks, .15, .4); if (real(x.mood)) look.mood = clamp(+x.mood, .5, 1.6);
@@ -67,10 +69,10 @@ function dressed(p, x, roll, tone) {
 const thousands = v => { const n = parseFloat(String(v ?? '').replace(/[$,\s]/g, '')); return n < 1000 ? n * 1000 : n / 1000; };
 // x: what the file says. i: his place on the roster. col: his club's colours. made: counts what had to be made up. The same words always give the same man
 function readMan(x, i, col, made) {
-  const who = named(x); if (!who) return null; const roll = dice(seed(who.join(' '))), tall = tallness(x.height); let pos = post(x.position, tall ?? 78); if (pos == null) { pos = i % 5; made.position++; }
+  const who = named(x); if (!who) return null; const roll = dice(seed(who.join(' '))), tall = tallness(x.height); let pos = post(x.position, tall ?? (WOMEN ? 73 : 78)); if (pos == null) { pos = i % 5; made.position++; }
   const p = newcomer(roll, 'file', pos + (i < 5 ? 0 : 5), 79, col), { look } = p, body = object(x.body) ? x.body : {}, num = (k, was, lo, hi) => real(body[k]) ? clamp(+body[k], lo, hi) : was; [p.first, p.name] = who; p.num = number(x.number); setPosition(p, pos); const style = STYLES[pos].find(s => flat(s) === flat(x.style)); if (style) p.arch = style;
   if (tall) p.s = scale(clamp(tall, TALL[0] - .5, TALL[1] + .5)); else made.height++; const lb = pounds(x.weight), like = t => Math.abs(typical(p, t) - lb), type = Object.keys(TYPES).find(t => flat(t) === flat(x.build)) || (lb ? Object.keys(TYPES).sort((a, b) => like(a) - like(b))[0] : p.type);
-  p.type = type; p.lb = Math.round(clamp(lb ?? typical(p, type), ...heft(p.s))); look.w = { type, lb: p.lb, fat: num('fat', TYPES[type].fat, .05, .22), frame: num('frame', look.w.frame, -1, 1) }; look.b = { ...look.b, leg: num('legs', look.b.leg, .9, 1.12), arm: num('arms', look.b.arm, .9, 1.1), hd: num('head', look.b.hd, .88, 1.12) };
+  p.type = type; p.lb = Math.round(clamp(lb ?? typical(p, type), ...heft(p.s))); look.w = { type, lb: p.lb, fat: num('fat', TYPES[type].fat, .05, WOMEN ? .29 : .22), frame: num('frame', look.w.frame, -1, 1) }; look.b = { ...look.b, leg: num('legs', look.b.leg, .9, 1.12), arm: num('arms', look.b.arm, .9, 1.1), hd: num('head', look.b.hd, .88, 1.12) };
   const tone = lum(col[0]) < .75 ? col[0] : col[1]; dressed(p, object(x.look) ? x.look : {}, roll, tone); look.b = remake(p); if (/^(left|right)/i.test(x.shoots)) p.left = /^l/i.test(x.shoots); if (real(x.age)) p.age = +x.age; if (real(x.potential)) p.pot = +x.potential; if (real(x.experience)) p.been = +x.experience; if (object(x.contract)) setDeal(p, { y: list(x.contract.salaries).map(thousands), opt: flat(x.contract.option), last: x.contract.optionYears, rookie: x.contract.rookie });
   // the ratings he was given, and the rest moved up or down together until his overall is right
   const given = object(x.ratings) ? x.ratings : {}, set = new Set(); for (const [n, k] of Object.entries(RATES)) if (real(given[n])) { setRating(p, k, k === 'spd' ? clamp(+given[n], 40, RANGE[1]) : clamp(Math.round(given[n]), ...RANGE)); set.add(k); } if (!set.size && !real(x.overall)) made.ratings++;
@@ -98,7 +100,7 @@ function readClub(x, t, say) {
   const e = clubs.first.findIndex(f => flat(f.nick) === flat(x.emblem)); if (flat(x.emblem) === 'letters') d.emblem = LETTERS; else if (e >= 0) d.emblem = e; else if (x.emblem != null) say(tr('the emblem “{v}”', { v: title(x.emblem, 20) })); return sound(d);
 }
 // ----------------------------------------------------------------- reading a file
-// Which of the thirty places each club in the file takes: that of the club with its name, or in its city, before any other
+// Which of the places each club in the file takes: that of the club with its name, or in its city, before any other
 function spots(teams, shown) {
   const at = teams.map(() => null), left = new Set(TEAMS.map(t => t.id)), by = [[x => flat(x.city) + flat(x.nickname), t => flat(t.city) + flat(t.nick)], [x => flat(x.nickname), t => flat(t.nick)], [x => flat(x.city), t => flat(t.city)], [x => flat(x.abbreviation), t => flat(t.abbr)]];
   for (const [mine, theirs] of by) teams.forEach((x, i) => { if (at[i] != null || !mine(x)) return; const t = [...left].find(t => theirs(TEAMS[t]) === mine(x)); if (t != null) { at[i] = t; left.delete(t); } }); teams.forEach((x, i) => { if (at[i] == null) { at[i] = left.has(shown) ? shown : Math.min(...left); left.delete(at[i]); } }); return at;
@@ -110,10 +112,10 @@ function naming(x, teams, notes) {
 }
 // Five clubs to a division. Those the file places come first, then those that can stay where they are; the rest go where there is room, in their own conference if possible
 function places(teams, at, { conf, divs }, notes) {
-  const out = TEAMS.map(() => null), n = [0, 0, 0, 0, 0, 0], put = (t, c, d) => { if (n[c * 3 + d] >= ROOM) return false; n[c * 3 + d]++; out[t] = [c, d]; return true; }, side = {}, wants = {}, all = [0, 1].flatMap(c => [0, 1, 2].map(d => [c, d]));
+  const out = TEAMS.map(() => null), n = [0, 0, 0, 0, 0, 0], put = (t, c, d) => { if (n[c * 3 + d] >= ROOM[c * 3 + d]) return false; n[c * 3 + d]++; out[t] = [c, d]; return true; }, side = {}, wants = {}, all = [0, 1].flatMap(c => [0, 1, 2].map(d => [c, d]));
   teams.forEach((x, i) => { const c = conf.findIndex(q => flat(q) === flat(place(x.conference))), l = x.division ? all.filter(([a, d]) => flat(divs[a][d]) === flat(place(x.division))) : [], w = l.find(([a]) => a === c) || l[0]; if (w) { side[at[i]] = w[0]; if (!put(at[i], ...w)) wants[at[i]] = [x, w]; } else if (c >= 0) side[at[i]] = c; });
-  for (const t of TEAMS) if (!out[t.id] && !wants[t.id] && (side[t.id] ?? t.conf) === t.conf) put(t.id, t.conf, t.div); for (const t of TEAMS) if (!out[t.id]) { const c = side[t.id] ?? t.conf, to = [...all].sort((a, b) => (b[0] === c) - (a[0] === c)).find(([a, d]) => n[a * 3 + d] < ROOM); put(t.id, ...to); }
-  for (const [t, [x, [c, d]]] of Object.entries(wants)) notes.push(tr('{division} already has five clubs, so the {team} play in {other}.', { division: divs[c][d], team: title(x.nickname, LONG.nick) || TEAMS[t].nick, other: divs[out[t][0]][out[t][1]] })); return out;
+  for (const t of TEAMS) if (!out[t.id] && !wants[t.id] && (side[t.id] ?? t.conf) === t.conf) put(t.id, t.conf, t.div); for (const t of TEAMS) if (!out[t.id]) { const c = side[t.id] ?? t.conf, to = [...all].sort((a, b) => (b[0] === c) - (a[0] === c)).find(([a, d]) => n[a * 3 + d] < ROOM[a * 3 + d]); put(t.id, ...to); }
+  for (const [t, [x, [c, d]]] of Object.entries(wants)) notes.push(WOMEN ? tr('{division} is full, so the {team} play in {other}.', { division: divs[c][d], team: title(x.nickname, LONG.nick) || TEAMS[t].nick, other: divs[out[t][0]][out[t][1]] }) : tr('{division} already has five clubs, so the {team} play in {other}.', { division: divs[c][d], team: title(x.nickname, LONG.nick) || TEAMS[t].nick, other: divs[out[t][0]][out[t][1]] })); return out;
 }
 // x: the file, as JSON.parse gives it. Returns { names, places, clubs: [{ t: which place, d: the club, logo: where its picture is, men: its players or null }], free: men or null, notes }, and throws if it isn't a league file
 // shown: the club whose place is taken first by one that the league doesn't know

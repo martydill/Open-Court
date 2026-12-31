@@ -1,5 +1,7 @@
+import { WOMEN } from '../mode.js';
 // Face pictures, fetched when a player first needs one and dropped again when there are too many.
 // Each is { map } for the whole head and, unless told to do without, { near, relief }: the face at full resolution, and its bumps and shine.
+import { blendFace } from './faceblend.js';
 import { tex } from '../assets.js';
 const LENT = 12; // how many heads that only lend a feature are kept
 export class FaceCache {
@@ -9,7 +11,9 @@ export class FaceCache {
   // one that fails is forgotten, so that it can be asked for again
   load(k) { if (!this.map.has(k)) this.map.set(k, { t: null, p: this.fetch(k).then(t => { this.map.get(k).t = t; return t; }, e => { this.map.delete(k); throw e; }) }); return this.map.get(k).p; }
   // the close-ups are a refinement, so a face without them is still a face
-  async fetch(k) { const extra = (f, srgb) => this.close ? tex(`assets/heads/close/${f}`, srgb).catch(e => { console.warn(e); return null; }) : null, [map, near, relief] = await Promise.all([tex(`assets/heads/${k}.jpg`, 1), extra(k + '.webp', 1), extra(k + '_n.jpg')]); return near && relief ? { map, near, relief } : { map }; }
+  async fetch(k) { const extra = (f, srgb) => this.close ? tex(`assets/heads/close/${f}`, srgb).catch(e => { console.warn(e); return null; }) : null, [map, near, relief] = await Promise.all([tex(`assets/heads/${k}.jpg`, 1), extra(k + '.webp', 1), extra(k + '_n.jpg')]);
+    if (WOMEN) await blendFace(k, map, near);
+    return near && relief ? { map, near, relief } : { map }; }
   // The close-ups of men who only lend somebody a feature: a list like ids, with null where that has null, or a promise of it while they are fetched. They are needed for a moment, so only the last few are kept.
   lend(ids) {
     const l = ids.map(k => k && this.part(k)), all = () => l.map(f => f && f.t); if (l.every(f => !f || f.t)) { this.spare(); return all(); }

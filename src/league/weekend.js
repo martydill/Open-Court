@@ -1,3 +1,4 @@
+import { dunkSkill } from '../game/ratings.js';
 // All-Star weekend: the Rising Stars on Friday, the three-point and dunk contests on Saturday and the All-Star game on Sunday.
 import { CONF } from '../game/league.js';
 import { clamp } from '../math.js';
@@ -12,7 +13,7 @@ export const NAMED = STARS - 8; // the day the teams are named
 const DUNKS = [[english('a windmill'), 0], [english('a reverse two-hander'), -1], [english('a 360'), 1], [english('a between-the-legs dunk'), 2.5], [english('one off the side of the backboard'), 1.5], [english('a tomahawk from the dotted line'), 1], [english('a take-off from the free-throw line'), 2.5], [english('a double-pump reverse'), .5], [english('a cradle'), -.5], [english('a dunk over a teammate'), 2], [english('an elbow in the rim'), 2], [english('an alley-oop to himself'), 0]];
 export class Weekend {
   constructor(L) { this.L = L; }
-  get now() { return this.L.s.weekend ||= { host: this.L.dice.int(30), out: [], rising: null, three: null, dunk: null, game: null }; }
+  get now() { return this.L.s.weekend ||= { host: this.L.dice.int(this.L.s.teams.length), out: [], rising: null, three: null, dunk: null, game: null }; }
   // men who could take part in something
   get pool() { return this.L.people.all.filter(p => p.tid >= 0 && !p.inj && p.st && p.st.gp > 15); }
   night(d) {
@@ -46,7 +47,7 @@ export class Weekend {
   }
   // Four high flyers with two dunks each, and two more for the best two. Five judges give up to ten points each
   dunk() {
-    const { L } = this, { dice } = L, men = this.pool.filter(p => p.a.dunk > 75).map(p => [p.a.dunk + dice.norm() * 5 - Math.max(0, p.exp - 5) * 2 - Math.max(0, p.ovr - 86) * 1.5, p]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]); if (men.length < 4) return; const did = new Map(men.map(p => [p.id, []]));
+    const { L } = this, { dice } = L, men = this.pool.filter(p => p.a.dunk > 75 && dunkSkill(p) > 0).map(p => [p.a.dunk + dice.norm() * 5 - Math.max(0, p.exp - 5) * 2 - Math.max(0, p.ovr - 86) * 1.5, p]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]); if (men.length < 4) return; const did = new Map(men.map(p => [p.id, []]));
     const one = p => { const free = DUNKS.filter(x => !did.get(p.id).includes(x)), k = dice.weighted(free, x => 2 + x[1]), tries = dice.chance(.72) ? 1 : 2; did.get(p.id).push(k); return [k[0], clamp(Math.round(44.5 + (p.a.dunk - 88) * .16 + k[1] + dice.norm() * 1.7 - (tries - 1) * 2.5), 34, 50)]; }, round = l => l.map(p => { const d = [one(p), one(p)]; return { id: p.id, d, n: d[0][1] + d[1][1], x: dice.next() }; }).sort((a, b) => b.n - a.n || b.x - a.x).map(({ id, d, n }) => ({ id, d, n })), by = id => men.find(p => p.id === id);
     const first = round(men); let last; do last = round(first.slice(0, 2).map(r => by(r.id))); while (last[0].n === last[1].n && did.get(last[0].id).length < 8); const p = by(last[0].id), top = last[0].d.reduce((a, b) => b[1] > a[1] ? b : a); this.now.dunk = { first, last, won: p.id }; this.give(p, english('Dunk Contest winner')); this.tell(p, phrase('{name} wins the Dunk Contest. The judges give him {n} for {dunk}.', { name: `${p.first} ${p.name}`, n: top[1], dunk: phrase(top[0]) }), 80);
   }

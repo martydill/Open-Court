@@ -1,3 +1,4 @@
+import { WOMEN } from '../mode.js';
 // How big each man is and why: a weight and a share of body fat for his height, and the body that adds up to them.
 // Everything the skeleton and the skin need follows from height, weight and fat, so nobody looks heavier or stronger than he is listed.
 import { clamp } from '../math.js';
@@ -18,18 +19,26 @@ export const TYPES = {
   Stocky: { lean: .3, fat: .155, odds: [1, .6, .6, 1.2, 1.5] },
   Heavy: { lean: 1.5, fat: .175, odds: [0, 0, .2, 1, 2] }
 };
-const LEAN = [21.0, 21.2, 21.4, 21.8, 21.9];
+// Women have a lower lean mass index at the same position.
+if (WOMEN) for (const t of Object.values(TYPES)) t.fat += .09;
+// A high vertical can make up a small reach deficit. Round away the
+// precision lost in scale(), so a listed 6′6″ clears the 78-inch mark.
+export function canRise(p) {
+  const tall = Math.round(inches(p.s) * 100) / 100;
+  return tall >= 75.5 && p.a.jmp >= 80 && tall + (p.a.jmp - 80) * .17 >= 78;
+}
+const LEAN = WOMEN ? [18.65, 18.55, 18.45, 18.5, 18.6] : [21.0, 21.2, 21.4, 21.8, 21.9];
 const LIKELY = { Bruiser: { Slight: 0, Lean: .3, Strong: 2, Heavy: 2 }, 'Post anchor': { Slight: 0, Lean: .3, Strong: 1.6, Heavy: 2.4, Stocky: 1.5 }, 'High flyer': { Lean: 1.6, Stocky: 0, Heavy: 0 }, Slasher: { Stocky: .2 }, Sharpshooter: { Slight: 1.5 }, Pest: { Slight: 1.3, Heavy: 0 } };
 
 // Picks a type for a generated player from his own dice, so rosters stay as they were, and gives him a weight to go with it.
 export function measure(p) {
   let z = 23; for (const c of p.name + p.key) z = (z * 41 + c.charCodeAt(0)) % 2147483647; const r = () => (z = z * 48271 % 2147483647) / 2147483647, n = () => (r() + r() + r() - 1.5) / 1.5; r(); r();
   const like = LIKELY[p.arch] || {}, odds = Object.entries(TYPES).map(([k, t]) => [k, t.odds[p.pos] * (like[k] ?? 1)]); let u = r() * odds.reduce((a, o) => a + o[1], 0), type = 'Athletic'; for (const [k, w] of odds) { if (u < w) { type = k; break; } u -= w; }
-  const t = TYPES[type], fat = clamp(t.fat + n() * .02, .055, .21), lean = LEAN[p.pos] + t.lean + n() * .7, h = metres(p.s); return { type, fat: +fat.toFixed(3), frame: +clamp(n() * 1.8, -1, 1).toFixed(2), lb: Math.round(lean / (1 - fat) * h * h * LB) };
+  const t = TYPES[type], fat = clamp(t.fat + n() * .02, .055, WOMEN ? .29 : .21), lean = LEAN[p.pos] + t.lean + n() * .7, h = metres(p.s); return { type, fat: +fat.toFixed(3), frame: +clamp(n() * 1.8, -1, 1).toFixed(2), lb: Math.round(lean / (1 - fat) * h * h * LB) };
 }
 // The weight that goes with a body type at his height and position, and the least and most a man of that height can weigh and still look like a man
 export const typical = (p, type) => { const t = TYPES[type]; return Math.round((LEAN[p.pos] + t.lean) / (1 - t.fat) * metres(p.s) ** 2 * LB); };
-export const heft = s => [20, 31].map(q => Math.round(q * metres(s) ** 2 * LB));
+export const heft = s => (WOMEN ? [18.5, 30] : [20, 31]).map(q => Math.round(q * metres(s) ** 2 * LB));
 export const scale = tall => +((tall + 1) / 78.8).toFixed(4); // the other way round from inches()
 // Lean and fat mass in kilograms per square metre of height
 export const mass = (s, { lb, fat }) => { const q = lb / LB / metres(s) ** 2; return { lean: q * (1 - fat), fat: q * fat }; };
@@ -49,9 +58,15 @@ function spare(B, s, lb, most) { if (B.th < THIN) { B.mus -= (THIN - B.th) * 5; 
    Girths: th, ca thigh and calf, ar, fa upper arm and forearm, ch, cz chest width and depth, wa, wz waist width and depth, hp hips, nk neck. sh: shoulder breadth.
    mus: how far the muscles stand out, fat: how soft the middle is, cut: how clearly the muscles show through the skin. */
 export function physique(s, w, b) {
-  const q = mass(s, w), m = (q.lean - LEAN0) / 3.5, f = (q.fat - FAT0) / 3, fr = w.frame, g = (muscle, fat, frame = 0) => 1 + muscle * m + fat * f + frame * fr, o = k => b[k] || 0;
+  const q = mass(s, w), m = (q.lean - (WOMEN ? 21 : LEAN0)) / 3.5, f = (q.fat - (WOMEN ? 4.4 : FAT0)) / 3, fr = w.frame, g = (muscle, fat, frame = 0) => 1 + muscle * m + fat * f + frame * fr, o = k => b[k] || 0;
   const G = { th: g(.10, .05) + o('th'), ca: g(.09, .02) + o('ca'), ar: g(.05, .01) + .035 + o('ar'), fa: g(.035, .01) + .03 + o('fa'), ch: g(.07, .035, .025) + o('ch'), cz: g(.07, .06) + o('cz'), wa: g(.075, .045, -.01) - .04 + o('wa'), wz: g(.06, .11) - .02 + o('wa'), hp: g(.08, .06, -.012), nk: g(.12, .06) + o('nk') };
   const B = { leg: b.leg, arm: b.arm, hd: b.hd, sh: g(.03, 0, .035) + o('sh'), mus: clamp(-.10 + .6 * m, -.85, .4), fat: clamp(f, -.4, 1.7), cut: clamp(1.20 + .45 * m - 4.5 * (w.fat - .09), .25, 1.3), ...G };
+  if (WOMEN) {
+    // Redistribute volume before solving for the listed weight. The jersey,
+    // collision envelope and skeleton all use these same girths.
+    B.sh *= .915; B.ch *= .924; B.cz *= 1.04; B.wa *= .955; B.wz *= .95;
+    B.hp *= 1.045; B.ar *= .90; B.fa *= .94; B.nk *= .89; B.th *= 1.045;
+  }
   // the rest of the weight goes on, or comes off, all over, but less at the limbs, where it would show as muscle
   for (let i = 0; i < 12; i++) { const k = 1 + (w.lb / weigh(s, B) - 1) * .55; for (const n in G) B[n] *= /ar|fa|ca|nk/.test(n) ? Math.sqrt(k) : k; }
   // how far his muscles stand out is settled last. What that adds comes off the arms, legs and neck again, most of it at the thighs, under his shorts, and enough at the arms that they are better shaped but hardly thicker: the skeleton follows the chest, shoulders and hips, and a game must play out the same
