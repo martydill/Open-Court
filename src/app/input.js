@@ -1,8 +1,8 @@
 // Touch stick and buttons, keyboard, mouse and gamepad.
 import { $ } from '../dom.js';
 import { hyp } from '../math.js';
-import { KEYS, PAD, PLAY, gamepad } from './bindings.js';
-const bound = code => Object.values(KEYS).some(l => l.includes(code)), playKey = code => PLAY.find(n => KEYS[n].includes(code)), BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']];
+import { KEYS, PAD, PLAY, allowed, gamepad } from './bindings.js';
+const bound = code => Object.values(KEYS).some(l => l.includes(code)), playKey = code => PLAY.find(n => KEYS[n].includes(code)), STEER = ['up', 'left', 'down', 'right', 'sprint'], BUTTONS = [['bS', 'shoot'], ['bP', 'pass'], ['bM', 'move'], ['bR', 'screen'], ['bL', 'play']];
 const REACH = 46, RUN = 1.12; // pixels from the middle of the stick to its edge, and how far past it counts as running
 const capture = (e, id) => { try { e.setPointerCapture(id); } catch (x) { } };
 export class Input {
@@ -70,13 +70,17 @@ export class Input {
   // gamepad buttons that went down in a menu or a replay: the game hears nothing of them until they come up
   hold(down) { for (const n in PAD) if (PAD[n].some(i => down.has(i))) this.pad[n] = true; }
   // --------------------------------------------------------------- keyboard and buttons
-  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n, e.code); }); addEventListener('blur', () => this.away()); addEventListener('focus', () => this.app.match.returned()); addEventListener('gamepaddisconnected', e => this.unplugged(e.gamepad.index)); }
+  listenKeys() { addEventListener('keydown', e => this.keyDown(e)); addEventListener('keyup', e => { this.keys.delete(e.code); const n = playKey(e.code); if (/^Meta/.test(e.code)) this.unsaid(); if (this.waits(e) || e.code === this.eaten) e.preventDefault(); this.eaten = null; if (n) this.letGo(n, e.code); }); addEventListener('blur', () => this.away()); addEventListener('focus', () => this.app.match.returned()); addEventListener('gamepaddisconnected', e => this.unplugged(e.gamepad.index)); }
+  // Cmd came up. A Mac says nothing of the keys that came up while it was down, so none of them counts as held any more. A finger or a gamepad does
+  unsaid() { this.keys.clear(); for (const c of KEYS.shoot) this.letGo('shoot', c); }
+  // The keys that skip what is showing, as any button on a gamepad does: all but those he runs with, which are often still going when a replay begins, and those that belong to the browser or the system
+  skips(e) { return !e.repeat && (allowed('keys', e.code) || e.code === 'Escape') && !STEER.some(n => KEYS[n].includes(e.code)); }
   // Space held since before the pause: it is no press of the button that a pause puts him on
   waits(e) { return this.app.mode === 'pause' && this.shootButtons.has(e.code); }
   keyDown(e) {
     const { app } = this, { mode, match } = app, combined = e.ctrlKey || e.metaKey || e.altKey;
     if (app.capture) { e.preventDefault(); if (!e.repeat) { this.eaten = e.code; app.capture.key(e.code); } return; }
-    if (mode === 'intro') { if (!e.repeat) app.intro.end(); e.preventDefault(); return; }
+    if (mode === 'intro') { if (combined) return; if (!e.repeat) app.intro.end(); e.preventDefault(); return; }
     if (mode === 'viewer') { app.viewer.key(e); return; }
     if (mode !== 'play') {
       if (e.repeat && this.waits(e)) e.preventDefault();
@@ -84,9 +88,10 @@ export class Input {
       if (back && !e.repeat && !app.office.dialogs.length) { e.preventDefault(); match.back(); }
       return;
     }
-    if (combined) return;
+    if (combined) return; // a shortcut of the browser's or the system's. On a Mac nobody would say when the key comes up, and he would run on for ever
     const n = playKey(e.code), is = k => KEYS[k].includes(e.code); this.last = 'keys';
     if (!/^(Key|Digit|Escape)/.test(e.code) && bound(e.code) || /^Arrow|^Space$/.test(e.code)) e.preventDefault(); // or the browser scrolls, searches or goes to the next button
+    if (this.skips(e) && app.skip()) { e.preventDefault(); return; }
     if (is('pause')) { if (!e.repeat) match.pause(); return; } if (is('camera') && !e.repeat) { app.director.angles.next(); return; } if (is('timeout') && !e.repeat) { this.timeout(); return; } this.keys.add(e.code); if (!e.repeat && n) this.act(n, e.code);
   }
   listenButtons() { for (const [id, n] of BUTTONS) { const b = $(id), up = e => { b.classList.remove('dn'); this.letGo(n, e.pointerId); }; b.addEventListener('pointerdown', e => { e.preventDefault(); capture(b, e.pointerId); b.classList.add('dn'); this.last = 'touch'; this.act(n, e.pointerId); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('contextmenu', e => e.preventDefault()); } }
