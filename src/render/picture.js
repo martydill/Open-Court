@@ -36,7 +36,7 @@ export class Picture {
       steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), tS: val(null), uShade: val(0) }),
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim }), blur: pass(S.DOF_FRAG, { uTaps: val(42), tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(dof.texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
       meter: pass(S.METER_FRAG, { tC: val(half.texture), tLast: val(null), uExp, uDt: val(0) }),
-      final: pass(S.FINAL_FRAG, { ...scene, tMeter: val(null), uBroadcast: val(0), tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp, uGrain: val(.022), uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
+      final: pass(S.FINAL_FRAG, { ...scene, tMeter: val(null), uBroadcast: val(0), tDof: val(dof2.texture), tB: val(up[0].texture), uT: val(0), uExp, uArena: stage.court.uArena, uFlash: val(0), uDof: val(0), tH: val(half.texture), ...shared, ...dim }) };
   }
   // These full-screen passes are outside the arena scene. Queue their shaders
   // while the starters' faces load, before the first frame needs them.
@@ -61,7 +61,7 @@ export class Picture {
   // cam: what the camera director asks for. inMirror(fn) hides whatever shouldn't be reflected while fn draws.
   draw(cam, time, inMirror) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
-    this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0052 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
+    this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
     R.info.reset(); const floor = stage.court.uReflOn.value > 0 ? this.reflect(camera) : null; lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera);
     if (floor) {
       stage.see(this.under, true); this.gloss.frame(floor);

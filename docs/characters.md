@@ -41,6 +41,8 @@ To check the differences, compare Wade Teague and Jabari Mancuso on head `D4`, o
 
 ## Skin
 
+- Arena fill varies with height above the floor and distance to the nearest advertising board. `uBoards` holds the home tint and court centre along z. The spill approximates the average colour of the signs. Work in world space so the light comes from the same side in the floor reflection. Check the sideline and midcourt on the same player. Practice turns off `uCourtFill`.
+
 - Run `python3 scripts/heads.py close /path/to/Microsoft-Rocketbox` to rebuild all the close-ups. It prepares the original scans, applies the hair transfers and repairs, then assembles the composite faces in a temporary directory. Only the close-ups of heads used in the game are copied back. Both color and relief maps keep 1216 × 1024 samples. The whole-head pictures used on phones stay unchanged.
 - `PAINT_FRAG` stores dry roughness in the color sheet's linear alpha channel. The bridge of the nose and lips reflect tighter highlights than the cheeks and beard. `patchSurface` blends this with the scanned shine and adds exertion and sweat during play. The alpha of the separate relief sheet still holds the hollows of the skin.
 

@@ -2,28 +2,58 @@
 import * as THREE from 'three';
 import { lin } from '../game/league.js';
 const WIDE = 9.5; // metres from the middle to the edge of the area with shadows
-const SOFT = .035; // metres a shadow's edge spreads for each metre between a thing and its shadow
-const lamp = (color, power, x, y, z) => { const l = new THREE.DirectionalLight(color, power); l.userData.o = new THREE.Vector3(x, y, z); return l; };
-const HALL = { key: [null, 5.3, 5, 14, -3.7], back: [null, 6.2, -5, 13.6, 3.7], fill: [0xeaf2ff, 1.3, -5, 9, -10] }; // the arena's lamps: colour, or none where it is the club's, power and where they shine from
+// Metres of penumbra per metre of separation. In the arena each shadow
+// represents a bank of overhead fixtures. Practice retains its smaller sources.
+const BANK = .089, SOFT = .035;
+const lamp = () => { const l = new THREE.DirectionalLight(); l.userData.o = new THREE.Vector3(); return l; };
+const HALL = { key: [null, 5.75, 5, 14, -3.7], back: [null, 4.45, -5, 13.6, 3.7], fill: [0xf1f6ff, 2.45, -10, 6, -4] };
+const PRACTICE_FILL = [-5, 9, -10];
 export class Lights {
   constructor(scene, phone) {
-    this.key = lamp(0xfff1e0, 4.6, 5, 14, -3.7); this.back = lamp(0xdcebff, 5.2, -5, 13.6, 3.7); this.fill = lamp(0xeaf2ff, 1.7, -5, 9, -10); this.all = [this.key, this.back, this.fill]; this.odd = 0; this.fine = false; // fine: shadows for a close-up. odd: which lamp's shadows are drawn when they take turns
-    for (const l of [this.key, this.back]) { l.castShadow = true; const m = phone ? 1536 : 2048, c = l.shadow.camera; l.shadow.mapSize.set(m, m); c.left = c.bottom = -WIDE; c.right = c.top = WIDE; c.near = 1; c.far = 34; l.shadow.bias = -.0006; l.shadow.normalBias = .028; l.shadow.radius = SOFT * (c.far - c.near) / (c.right - c.left); }
-    for (const l of this.all) scene.add(l, l.target); this.keyC = new THREE.Color(); this.backC = new THREE.Color();
+    this.key = lamp(); this.back = lamp(); this.fill = lamp();
+    this.all = [this.key, this.back, this.fill]; this.odd = 0; this.fine = false;
+    for (const l of [this.key, this.back]) {
+      l.castShadow = true;
+      const m = phone ? 1536 : 2048, c = l.shadow.camera;
+      l.shadow.mapSize.set(m, m); c.near = 1; c.far = 34;
+    }
+    for (const l of this.all) scene.add(l, l.target);
+    this.keyC = new THREE.Color(); this.backC = new THREE.Color();
   }
   // take on the home club's arena light
   tint(hex) { const c = lin(hex), k = 1 / Math.max(...c); this.keyC.setRGB(...c.map(x => (x * k) ** .8)); this.backC.set(0xdcebff).lerp(this.keyC, .35); }
   colour() { this.key.color.copy(this.keyC); this.back.color.copy(this.backC); }
   // place: somewhere to practice, from venue/practice/places.js, or nothing for the arena
-  setUp(place) { this.colour(); for (const n of ['key', 'back', 'fill']) { const l = this[n], [color, power, ...from] = (place || HALL)[n], o = from.length ? from : HALL[n].slice(2); if (color != null) l.color.set(color); l.intensity = power; l.userData.o.set(...o); } }
+  setUp(place) {
+    this.colour();
+    for (const n of ['key', 'back', 'fill']) {
+      const l = this[n], [color, power, ...from] = (place || HALL)[n];
+      const o = from.length ? from : n === 'fill' ? PRACTICE_FILL : HALL[n].slice(2);
+      if (color != null) l.color.set(color);
+      l.intensity = power; l.userData.o.set(...o);
+    }
+    this.spread = place ? SOFT : BANK;
+    this.key.shadow.intensity = place ? 1 : .87;
+    this.back.shadow.intensity = place ? 1 : .80;
+    this.updateShadows();
+  }
+  dim(k) { this.fill.intensity = HALL.fill[1] * (1 - .7 * k); }
   // the colour of the light along a player's edges
   rim(k) { const { r, g, b } = this.backC; return [r, g, b].map(x => x * k); }
   // shadows are only drawn near what the camera looks at
   aim(x, z) { for (const l of this.all) { l.target.position.set(x, .9, z); l.position.copy(l.target.position).add(l.userData.o); l.target.updateMatrixWorld(); } }
   // size: how far off the camera's subject is, in metres, through an ordinary lens. Two limits, so that it doesn't flicker between them.
   focus(size) {
-    const fine = size < (this.fine ? 2.6 : 1.9); if (fine === this.fine) return; this.fine = fine; const w = fine ? 4 : WIDE;
-    for (const l of [this.key, this.back]) { const c = l.shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix(); l.shadow.normalBias = fine ? .010 : .028; l.shadow.bias = fine ? -.0003 : -.0006; l.shadow.radius = SOFT * (c.far - c.near) / (2 * w); }
+    const fine = size < (this.fine ? 2.6 : 1.9); if (fine === this.fine) return; this.fine = fine; this.updateShadows();
+  }
+  updateShadows() {
+    const fine = this.fine, w = fine ? 4 : WIDE;
+    for (const { shadow } of [this.key, this.back]) {
+      const c = shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix();
+      shadow.normalBias = fine ? .010 : .028; shadow.bias = fine ? -.0003 : -.0006;
+      shadow.radius = this.spread * (c.far - c.near) / (2 * w);
+      shadow.needsUpdate = true;
+    }
   }
   resize(size) {
     for (const { shadow } of [this.key, this.back]) if (shadow.mapSize.x !== size || !shadow.map) {
