@@ -2,6 +2,53 @@
 // A different head in the editor also removes the sculpt and its grooming.
 // Only the listed features replace the usual choices made from the name.
 const portraits = {
+  'Simon Lucero': {
+    head: 'k19', share: .26,
+    // The composite has a low nose tip and a recessed mouth. Bring the
+    // lip line forward and keep the chin just behind it in profile.
+    bones: {
+      jaw: -.0006, angle: .0018,
+      contour: { taper: .0035, angle: .0014, hollow: .0036 },
+      chin: { down: -.0006, out: .0011, wide: .0008, cleft: .00065 },
+      cheek: { bone: .0024, full: -.0010, up: .0017 },
+      brow: { out: .0037, up: -.0012, slope: .0007, temple: .001 },
+      eyes: { apart: .0011, deep: .0013, slant: .008 },
+      nose: { slim: .042, wide: .019, root: .061, out: -.0005, down: -.0016, hump: .0023, up: .00028, bent: -.00054 },
+      ears: { out: .0018, size: .021, up: -.0014 },
+      odd: { chin: -.0004, jaw: .0008, eye: -.00031, ear: .00055 }
+    },
+    bearing: {
+      lid: .105, open: 0, rest: [{ lift: .42, focus: .12 }, { lift: .27, brow: .08 }],
+      mouth: { wide: .092, upper: .092, lower: .12, out: .00235, up: -.0005, corner: .0014 }
+    },
+    skin: { pores: .40, relief: .91, shine: .87, detail: .45, oil: .32, uneven: .48, eyes: .14, smile: .15 },
+    paint: { beard: [1, 1, 1, 1], thick: .21, low: .58, brows: 1.35, freckles: .57, flush: .56, rings: .23, lips: -.10, patchy: .68 },
+    iris: { color: [.114, .093, .044], ring: [.160, .073, .028], size: 1.02, pupil: .35, red: .18, seed: 36.57, inset: .14 },
+    hair: { density: .74, length: .77, arch: .593 }
+  },
+  'Tobin Ashby': {
+    head: 'k19', share: .16,
+    // Softer cheek, straight bridge, a longer and narrower chin.
+    bones: {
+      jaw: -.0018, angle: -.0006,
+      contour: { taper: .0043, angle: .00055, hollow: .0028 },
+      chin: { down: .0026, out: .0028, wide: -.0012, cleft: .00018 },
+      cheek: { bone: .00065, full: .0012, up: .0006 },
+      brow: { out: .0026, up: -.0006, slope: -.0005, temple: -.0006 },
+      eyes: { apart: .00065, deep: .0011, slant: -.012 },
+      nose: { slim: .035, wide: .07, root: .024, out: .00035, down: .00015, hump: .00065, up: .00064, bent: .00032 },
+      ears: { out: .0007, size: -.036, up: -.0009 },
+      odd: { chin: .0007, jaw: -.0006, eye: .00022, ear: -.00024 }
+    },
+    bearing: {
+      lid: .085, rest: [{ lift: .14, brow: .09 }, { lift: .30, focus: .05 }],
+      mouth: { wide: .063, upper: .12, lower: .24, out: .002, up: .0002, corner: .00105 }
+    },
+    skin: { pores: .35, relief: .86, shine: .91, detail: .41, oil: .30, uneven: .42, eyes: .07, bumps: .04, pits: .05 },
+    paint: { beard: [0, 0, 0, 0], thick: 0, brows: 1.20, freckles: .26, flush: .42, rings: .14, lips: .12, patchy: .46 },
+    iris: { color: [.095, .129, .089], ring: [.144, .098, .043], size: 1.025, pupil: .36, red: .14, seed: 4.12, inset: .15 },
+    hair: { density: 0, arch: .593 }
+  },
   'Dorian Calder': {
     head: 'hero', share: .09,
     bones: {

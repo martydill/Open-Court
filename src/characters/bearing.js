@@ -34,8 +34,19 @@ export function bearing(p) {
     mouth: { wide: .065 * n() + .040, upper: .22 * n() + .09 * young, lower: .20 * n() + .13 * young, out: .0012 * n() + .00035, up: .0013 * n(), corner: .0010 + .0006 * n() },
     yell: YELLS[Math.floor(r() * 3)], keen: (.5 + r()) * (1 - .35 * young), restless: .5 + r() * 1.2 // how he celebrates, how hard he frowns while he plays, and how often his face moves
   };
-  // Use the usual blink track for any change in the height of the resting lid.
-  return Object.assign(expression, likeness(p)?.bearing);
+  const portrait = likeness(p);
+  if (portrait) return Object.assign(expression, portrait.bearing);
+
+  // The width at the corners, fullness through the middle and the shape
+  // of the upper lip vary independently of a smile or a frown.
+  const m = expression.mouth, signed = () => r() * 2 - 1, fullness = signed();
+  m.wide = .04 + 1.45 * (m.wide - .04) + .075 * signed();
+  m.upper += .16 * fullness;
+  m.lower += .19 * fullness;
+  m.bow = .0015 * signed();
+  m.tilt = .0011 * signed();
+  m.shift = .0012 * n();
+  return expression;
 }
 // Add it to d, the difference between his head and the usual one at the points `at` of the mesh P. E: the shapes of the expressions, names: which is which
 export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
@@ -48,5 +59,14 @@ export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
     const high = m.corner + LIFT * ((face[0].lift || 0) + ((face[1].lift || 0) - (face[0].lift || 0)) * left), far = Math.hypot((Math.abs(x) - MOUTH.x * 1.12) / .0175, (y - MOUTH.y - .004) / .021), k = high * Math.exp(-far * far) * sm(.05, .085, z), c = .0024 * high / .0078 * Math.exp(-(((Math.abs(x) - .042) / .017) ** 2) - ((y - 1.846) / .013) ** 2) * sm(.05, .085, z); d[o] += Math.sign(x) * k * .30; d[o + 1] += k + c + TIP * tip; d[o + 2] += c - k * .22;
     const u = Math.abs(x) / MOUTH.x, h = y - MOUTH.y, near = sm(2.1, .9, Math.hypot(u, h / .013)) * sm(.085, .110, z); if (!(near > 0)) continue; const lip = h > 0 ? m.upper : m.lower, flat = clamp(1 - u * u, 0, 1), mid = sm(.0004, .003, Math.abs(h));
     d[o] += x * m.wide * near; d[o + 1] += (h * lip * flat * mid * .55 + m.up) * near; d[o + 2] += (m.out + .0028 * lip * flat * mid) * near;
+    if (m.bow !== undefined) {
+      // Tilt both lips together so their contact line still closes. Shape
+      // the two peaks of Cupid's bow above it, clear of the teeth.
+      const bow = Math.exp(-(((Math.abs(x) - .006) / .005) ** 2)) - .65 * Math.exp(-((x / .004) ** 2));
+      const peak = m.bow * bow * sm(.001, .006, h) * sm(.019, .010, h);
+      d[o] += m.shift * near;
+      d[o + 1] += (peak + m.tilt * x / MOUTH.x) * near;
+      d[o + 2] += (.5 * peak + .0025 * lip * flat * mid) * near;
+    }
   } return d;
 }

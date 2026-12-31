@@ -315,8 +315,9 @@ export const PAINT_FRAG = `
    vec3 delta=clamp(local-c,-.24*c,.24*c);
    c+=delta*(vec3(.75,.51,.38)-.48*uDetail)*open*(1.-his);
   }
-  // a young man has no dark lines in his face: whatever is darker than the skin round it, and wider than a pore, is lifted to it
-  { float calm=uYoung*creased(p); if(calm>0.){ float l=lit(tBase,vUv); c*=pow(clamp(l,.72,1.5),calm*(l>1.?.9:.5)); } }
+  // Soften lines on younger faces, leaving some of the scan's middle frequencies
+  // around the cheeks. Flattening those too erases the shape below the lid.
+  { float calm=uYoung*creased(p); if(calm>0.){ float l=lit(tBase,vUv); c*=pow(clamp(l,.72,1.5),calm*(l>1.?.72:.43)); } }
   // the scans have a dark smudge under each corner of the mouth, which makes every face look sour
   { vec2 q=(m-vec2(.108,.276))/vec2(.034,.026); float k=exp(-dot(q,q)); if(k>.02){ const vec3 L=vec3(.3,.5,.2); vec3 w=cheekLight(); float l=lit(tBase,vUv); c*=pow(clamp(l,1.,1.6),.75*k); c=mix(c,w*dot(c,L)/dot(w,L),.6*k*smoothstep(1.,1.15,lips)); } } // in the color of the cheeks, or an orange speck is left
   // the photographs have shadows in them, in the hollows of the eyes, under the nose and under the lip. The game casts its own, so there the skin is made as light as that of the cheeks
@@ -332,6 +333,15 @@ export const PAINT_FRAG = `
   for(int i=0;i<3;i++) if(uMole[i].z>0.){ float d=length((p-uMole[i].xy)*vec2(1.,1.12))+(vn(p*260.)-.5)*.0010; c*=mix(vec3(1.),vec3(.52,.38,.33),(1.-smoothstep(uMole[i].z*.45,uMole[i].z,d))*open*smoothstep(1.,1.2,lips)); }
   // under the eyes, the colour of the lips, and patches of more and less pigment
   { vec2 u=(m-vec2(.130,.462))/vec2(.082,.030); c*=mix(vec3(1.),vec3(.74,.68,.72),uMore.y*exp(-dot(u,u))*smoothstep(.95,1.2,eye)); }
+  // Keep the thin, slightly red skin around the lids after removing the
+  // shadow in the scan. The lower lid rolls out into a cooler hollow.
+  {
+   vec2 q=(m-vec2(.132,.524))/vec2(.078,.041);
+   float inner=length(q)-.88,outer=length(q)-1.47;
+   float rim=exp(-7.*inner*inner)*(1.-smoothstep(.55,1.28,q.y));
+   float trough=exp(-5.*outer*outer)*(1.-smoothstep(-.92,-.36,q.y));
+   c*=1.-rim*vec3(.09,.24,.21)-trough*vec3(.10,.12,.08);
+  }
   // lips. In the photographs the upper one lies in its own shadow, and the game shades it once more; and both are mauve, or on some men as red as lipstick. So the upper one gets most of its light back, and the color stays near that of his cheeks, with a little more red
   { float in_=smoothstep(1.,.84,lips),rim=smoothstep(1.45,1.05,lips)*smoothstep(1.,1.25,nose); if(rim>0.){ const vec3 L=vec3(.3,.5,.2); vec3 w=cheekLight(),l=(textureLod(tBase,vUv+vec2(.010,0.),3.6).rgb+textureLod(tBase,vUv-vec2(.010,0.),3.6).rgb)*.5; float W=dot(w,L),pale=smoothstep(.10,.34,W),top=smoothstep(.280,.296,p.y+p.x*p.x*.4);
     c*=mix(1.,pow(clamp(mix(.56,.66,top)*W/(dot(l,L)+.002),1.,1.75),.80),in_*top); float g=dot(c,L); vec2 q=vec2(l.r/w.r,l.b/w.b)*w.g/max(l.g,.001),to=vec2(clamp(q.x,1.+.17*pale,mix(1.12,1.42,pale)),min(q.y,1.03)); c*=mix(vec3(1.),vec3(mix(1.,to.x/q.x,in_),1.,to.y/q.y),rim*.85); c*=g/max(dot(c,L),1e-4); } } // the blue goes from a little way round them too, where the picture has a mauve edge
@@ -350,8 +360,8 @@ export const PAINT_FRAG = `
    float pigment=.6*vn(p*84.+s)+.4*vn(p*182.+s)-.5;
    float warmth=.65*vn(p*32.+s)+.35*vn(p*73.+s)-.5;
    float flush=max(cheek,tip)*(.56+warmth);
-   c*=1.+skin*uDetail*(pigment*vec3(.14,.19,.23)
-       +warmth*vec3(.09,-.09,-.06)+flush*vec3(.06,-.14,-.12));
+   c*=1.+skin*uDetail*(pigment*vec3(.16,.21,.25)
+       +warmth*vec3(.14,-.16,-.10)+flush*vec3(.06,-.14,-.12));
    vec2 bag=(m-vec2(.135,.464))/vec2(.076,.024);
    c*=1.-vec3(.10,.13,.11)*uDetail*(1.-.84*uYoung)*exp(-dot(bag,bag));
   }
@@ -405,7 +415,7 @@ export const SKIN_FRAG = `
  void main(){
   vec3 b=base(vUv,0.); vec2 p=vec2((vUv.x-.4848)*1.1875,vUv.y),a=vec2(abs(p.x),p.y),e=vec2(.0010,0.); float calm=uYoung*creased(p);
   // a young man keeps the pores of the scan and the shape of its face, and loses what lies between: wrinkles, bags and folds
-  if(calm>0.){ vec3 m=base(vUv,2.),l=broad(vUv); b=(b-m)*(1.-.29*calm)+(m-l)*(1.-.85*calm)+mix(l,vec3(.5,.5,l.z),.25*calm); }
+  if(calm>0.){ vec3 m=base(vUv,2.),l=broad(vUv); b=(b-m)*(1.-.29*calm)+(m-l)*(1.-.66*calm)+mix(l,vec3(.5,.5,l.z),.25*calm); }
   float bare=smoothstep(.10,.24,base(vUv,4.).b),eye=length((a-vec2(.135,.5265))/vec2(.078,.046)),lips=length((p-vec2(0.,.285))/vec2(.108,.050)),nose=length((a-vec2(.030,.392))/vec2(.034,.018)); vec2 c=smoothstep(vec2(0.),vec2(.06),vUv)*smoothstep(vec2(0.),vec2(.06),1.-vUv);
   float k=mix(.25,1.,bare)*smoothstep(.92,1.12,eye)*smoothstep(.95,1.2,lips)*smoothstep(.9,1.2,nose)*(1.-smoothstep(.36,.44,a.x))*c.x*c.y;
   vec2 n=(b.xy*2.-1.)*uGain.x; float cave=0.; if(k>.001){ float r=height(p+e),q=height(p-e),u=height(p+e.yx),d=height(p-e.yx); n-=vec2(r-q,u-d)/(2.*e.x)*k; cave+=(4.*height(p)-r-q-u-d)/e.x*.38*k; }
@@ -678,11 +688,16 @@ export function patchSurface(m, kind, u) {
          // The photographed pupils sit at +/-34.6 mm. The joints are at
          // +/-32.6 mm. Measure the inset in iris radii (6.2 mm). Each sculpt
          // can centre its gaze within its own eyelid opening.
-         vec2 e=(fract(vMapUv)-vec2(.26355,.0684))/.0172;
+         // The centre texel is 0.7 mm above the rotation axis. Centre the
+         // iris vertically on the joint so the upper lid covers its rim.
+         vec2 e=(fract(vMapUv)-vec2(.26355,.0664))/.0172;
          e.x+=uInset*sign(vRest.x);
+         // Keep the eye joint and gaze offset fixed. The visible iris is
+         // about 11.7 mm across, a little smaller than the one in the map.
+         e*=6.2/(5.85*uEye.x);
          float r=length(e),w=fwidth(r)+.02;
          if(uFine>.5){ // the iris lies behind the bulge of the cornea, so it shifts as he is seen from the side
-          vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec2 ex=dFdx(e),ey=dFdy(e); float d=ex.x*ey.y-ex.y*ey.x; d=abs(d)<1e-9?1e-9:d; gTu=(px*ey.y-py*ex.y)/d; gTv=(py*ex.x-px*ey.x)/d; gTu/=max(1e-6,length(gTu)); gTv/=max(1e-6,length(gTv)); e/=uEye.x; gE=e; vec3 V=normalize(vViewPosition); e+=vec2(dot(V,gTu),dot(V,gTv))*-.16*smoothstep(1.1,.5,r); r=length(e); }
+          vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec2 ex=dFdx(e),ey=dFdy(e); float d=ex.x*ey.y-ex.y*ey.x; d=abs(d)<1e-9?1e-9:d; gTu=(px*ey.y-py*ex.y)/d; gTv=(py*ex.x-px*ey.x)/d; gTu/=max(1e-6,length(gTu)); gTv/=max(1e-6,length(gTv)); gE=e; vec3 V=normalize(vViewPosition); e-=vec2(dot(V,gTu),dot(V,gTv))*.16*(1.-smoothstep(.5,1.1,r)); r=length(e); }
          // Sample around a continuous circle so there is no seam at the angular wrap.
          vec2 radial=e/max(r,.001);
          float resolved=1.-smoothstep(.04,.26,w);
@@ -713,16 +728,22 @@ export function patchSurface(m, kind, u) {
          // at its edges. Use the round globe here, before the corneal bulge.
          float high=inverseTransformDirection(ball,viewMatrix).y;
          float side=1.-smoothstep(.45,.93,dot(V,ball));
-         outgoingLight*=mix(vec3(1.),vec3(.70,.56,.52),side)
-                        *(1.-.40*smoothstep(-.06,.40,high));
+         // The brow often blocks the arena lamps completely. Bounce the
+         // same soft light as the face into the exposed part of the eye.
+         // Only lift shaded pigment, leaving the pupil and glints alone.
+         float bounce=smoothstep(.0,.24,uFace)*(1.-.71*side);
+         vec3 floorLight=diffuseColor.rgb*vec3(.49,.51,.54);
+         outgoingLight+=bounce*max(vec3(0.),floorLight-outgoingLight);
+         outgoingLight*=mix(vec3(1.),vec3(.72,.61,.58),side)
+                        *(1.-.43*smoothstep(-.11,.32,high));
          // A soft reflection of the camera light, with a dimmer skylight
          // opposite. Filter both as the eye shrinks to a handful of pixels.
          float spread=min(1.,length(fwidth(r)));
-         vec3 key=normalize(vec3(-.34,.18,.92)),fill=normalize(vec3(.48,.13,.87));
-         float width=.029+.10*spread*spread;
-         float catchlight=exp(-dot(r-key,r-key)/width)*(.029/width);
-         float sky=exp(-dot(r-fill,r-fill)/(width*2.))*(.029/width);
-         vec3 glint=vec3(1.,.98,.95)*catchlight*2.2+vec3(.69,.83,1.)*sky*.23;
+         vec3 key=normalize(vec3(-.32,.14,.94)),fill=normalize(vec3(.48,.13,.87));
+         float area=.021,width=area+.10*spread*spread;
+         float catchlight=exp(-dot(r-key,r-key)/width)*(area/width);
+         float sky=exp(-dot(r-fill,r-fill)/(width*3.))*(area/width);
+         vec3 glint=vec3(1.,.98,.95)*catchlight*3.2+vec3(.69,.83,1.)*sky*.41;
          #if NUM_DIR_LIGHTS > 0
          if(uFine>.5 && uFace>0.){
            vec3 lamps=vec3(0.);
@@ -835,7 +856,7 @@ export function patchLash(m, u) {
       float hairs(float x,float t,float seed){ float i=floor(x),f=fract(x)-.5,h=h11(i+seed),l=.55+.45*h11(i+seed+5.); float w=mix(.13,.20,vAt.z)*(1.-t/l),a=fwidth(x)*.75+1e-4; return t>l||h11(i+seed+9.)>mix(.72,.94,vAt.z)?0.:smoothstep(w+a,w-a,abs(f+(h-.5)*.45))*min(1.,2.2*w/max(a,.3)+.15); }`)
       .replace('#include <map_fragment>', `
       if(vAt.w>.5){ float t=vAt.y,up=vAt.z,k=1.-t,end=smoothstep(.02,.16,vAt.x)*smoothstep(.98,.84,vAt.x); float wet=(1.-up)*smoothstep(.10,.22,t)*smoothstep(.42,.28,t)*end*(.35+.65*smoothstep(.35,.70,vn(vec2(vAt.x*19.,2.))));
-        diffuseColor=vec4(mix(vec3(.030,.010,.007),vec3(.80,.78,.76),wet),max(mix(.34*k*k,.72*pow(k,1.4),up),wet*.42)); }
+        diffuseColor=vec4(mix(vec3(.044,.016,.012),vec3(.80,.78,.76),wet),max(mix(.45*k*k,.78*pow(k,1.15),up),wet*.50)); }
       else { float up=vAt.z,n=up>.5?62.:44.,t=vAt.y,bend=(h11(floor(vAt.x*9.))-.5)*.10*t; float a=max(hairs((vAt.x+bend*.12)*n,t,3.),hairs(vAt.x*n*.77+t*.9,t,41.)*.9); float root=(1.-smoothstep(.0,.16,t))*.55*up; diffuseColor.a=max(a*mix(.55,.92,up),root)*smoothstep(0.,.05,vAt.x)*smoothstep(1.,.96,vAt.x); if(diffuseColor.a<.02) discard; }`);
   };
   m.customProgramCacheKey = () => 'lash'; return m;

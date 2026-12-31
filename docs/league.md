@@ -18,6 +18,8 @@ Dunking ranges from 25 to 99. A 25 means the player cannot dunk. Older rosters a
 
 ## Editing clubs and rosters
 
+- `recast` sets the starting hair and skin tint for Simon Lucero and Tobin Ashby on head `k19` after the usual head selection. These are editable roster values. The sculpt and facial hair follow the original name and head as described in [characters.md](characters.md).
+
 - `rosters` in `src/game/rosters.js` changes the men and clubs in `TEAMS` in place and saves only what differs from the way they came. A player's body, skin, shoes, badges and leanings are worked out from his name, so a renamed man keeps the old one for that in `look.who`. Leanings the user has set are in `lean`. `Editor` in `src/app/editor.js` draws the screens, with the building blocks in `src/office/parts.js`.
 - `clubs` in `src/game/clubs.js` does the same for the clubs and the league's names, and `src/app/clubeditor.js` draws those screens. Each change raises the club's `rev`, which tells whatever keeps pictures of it to make them again. Load the clubs before the rosters, because players wear their club's colors.
 - `src/game/leaguefile.js` turns the league into a file and back, without a page. `read()` changes nothing: it returns a plan with notes on what was left out or made up, and `apply()` carries it out. `src/app/transfer.js` picks the files, finds the logos and shows the plan. Players from a file are made-up players to `rosters`; the ones they replace are set aside in `rosters.cut` until a reset.

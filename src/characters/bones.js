@@ -91,6 +91,36 @@ export function bones(p) {
     nose.out = .84 * nose.out + .0012 + .27 * brow.out;
     nose.down = .80 * nose.down + .0011 + .0007 * long;
     nose.hump = .76 * nose.hump + .20 * nose.out;
+
+    // A broad jaw can have a short chin or project well past the cheeks.
+    // Carry its depth around the jawline, fading out before the lips.
+    const signed = () => r() * 2 - 1, reach = signed(), width = 2 * square - 1;
+    face.contour.depth = .0038 * reach + .0009 * width;
+    face.contour.taper += .0017 * signed();
+    chin.out += .0024 * reach;
+    chin.wide += .0017 * width + n(.0015);
+    chin.down += .0014 * long;
+    face.angle += .0013 * width;
+
+    // Vary the height and projection of the cheek below the eye, then
+    // the tilt of each brow. The two sides have a small natural offset.
+    cheek.out = .0034 * signed() + .35 * cheek.bone;
+    cheek.up += .0025 * signed();
+    brow.arch = .0026 * signed();
+    brow.out += .25 * cheek.out + n(.0014);
+    face.odd.cheek = n(.0013);
+    face.odd.brow = n(.0010);
+
+    // Separate the breadth across the nostrils from the tip and the
+    // curvature of the bridge. An upturned tip lifts less at the wings.
+    nose.flare = .011 * nose.wide + .0017 * signed();
+    nose.round = .16 * signed();
+    nose.turn = .0026 * signed();
+    nose.hump += .0019 * signed();
+    nose.out += .0015 * signed();
+    nose.bent *= 1.55;
+    face.ears.tilt = .0045 * signed();
+    face.ears.lobe = .0036 * signed();
   }
   return face;
 }
@@ -133,15 +163,41 @@ export function mould(d, at_, P, b, shape) {
       a += s * side * (contour.angle * angle - contour.taper * rim - contour.hollow * hollow);
       f += side * ((.0017 + cheek.bone * .20) * arch - .58 * contour.hollow * hollow);
       h += .0022 * rim * side;
+      if (contour.depth !== undefined) {
+        const prominence = side * arch;
+        f += side * contour.depth * (.76 * angle + .92 * rim);
+        f += prominence * (cheek.out + s * odd.cheek);
+        h += prominence * cheek.up;
+      }
       // Ease the underside into the throat, leaving the neck seam fixed.
       h += .0024 * at(m, y, z, [.026, 1.759, .059], [.034, .016, .029]) * sm(.01, .04, z);
     }
     { const k = at(m, y, z, [.030, 1.893, .118], [.026, .008, .04]) * (1 - eye * .7); f += brow.out * k; h += brow.up * k; f += brow.slope * sm(1.905, 1.945, y) * sm(1.985, 1.955, y) * sm(.02, .08, z); a -= s * brow.temple * at(m, y, z, [.066, 1.905, .060], [.018, .020, .030]); }
     { // the nose: its tip and wings, its bridge, and its root between the eyes
       const tip = at(m, y, z, [0, 1.835, .145], [.020, .013, .040]), ridge = at(m, y, z, [0, 1.855, .135], [.010, .012, .03]), root = at(m, y, z, [0, 1.872, .125], [.011, .012, .03]); a += x * (nose.wide * tip * 1.15 + nose.root * Math.max(ridge * .8, root)); a -= x * nose.slim * sm(.040, .021, m) * sm(1.812, 1.828, y) * sm(1.882, 1.850, y) * sm(.085, .110, z); f += nose.out * tip + nose.hump * ridge + nose.out * .35 * root; h += -nose.down * tip + nose.up * tip * sm(.004, .012, m); a += nose.bent * Math.max(tip, ridge * .8);
+      if (nose.flare !== undefined && m < .042 && z > .09 && y > 1.81 && y < 1.865) {
+        const bulb = at(m, y, z, [0, 1.839, .146], [.013, .011, .017]);
+        const wing = at(m, y, z, [.017, 1.835, .136], [.010, .009, .016]) * sm(0, .010, m);
+        a += s * nose.flare * wing + x * nose.round * bulb;
+        h += nose.turn * bulb;
+        f += .36 * nose.flare * wing - .35 * nose.turn * bulb;
+      }
+    }
+    if (brow.arch !== undefined && y > 1.875 && y < 1.93 && z > .05) {
+      const k = at(m, y, z, [.034, 1.895, .116], [.029, .013, .034]) * (1 - eye);
+      h += k * (brow.arch * (2 * sm(.016, .045, m) - 1) + odd.brow * s);
     }
     a += s * eyes.apart * eye; f -= eyes.deep * eye; h += (eyes.slant * (m - EYE[0]) + odd.eye * s) * eye;
     { const e = sm(.0725, .0800, m) * sm(1.812, 1.826, y) * sm(1.918, 1.905, y) * sm(-.045, -.030, z) * sm(.034, .022, z); if (e) { const back = sm(.018, -.018, z); a += s * (ears.out + odd.ear * s) * e * (.25 + .75 * back); h += ((y - 1.862) * ears.size + ears.up) * e; f += (z - .012) * ears.size * e; } }
+    // The top of the ear and the lobe pivot around the canal. Keep the
+    // attachment to the skull in place as the lobe length changes.
+    if (ears.tilt !== undefined && m > .070 && z < .040) {
+      const rim = sm(.070, .085, m) * sm(.040, .018, z) * sm(1.916, 1.887, y);
+      const lobe = rim * sm(1.856, 1.834, y) * sm(1.810, 1.827, y);
+      f += ears.tilt * rim * sm(1.820, 1.875, y) - .62 * ears.tilt * lobe;
+      h -= ears.lobe * lobe;
+      a += s * ears.lobe * .38 * lobe;
+    }
     d[o] += a * g; d[o + 1] += h * g; d[o + 2] += f * g;
   } return d;
 }
