@@ -12,6 +12,18 @@ The Left and Right keys, or , and ., go one frame back or forward. Double-click 
 
 `src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one or two players, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 
+### Moving between dribbles and shots
+
+In **Dribbling**, compare **Crossover into a drive** with **Hesitation into a crossover and drive**. Watch the free arm come forward as the player stays low through the first stride. In **Shots**, compare **Hesitation into a pull-up** with **Stepback jump shot**. Scrub from the last bounce into the gather. The hips should stay low until the legs extend for the shot. Use Mirror to check the other hand.
+
+### Defense, rebounds and passing
+
+- In **Defense and rebounds**, use **Close out and contest** to check both sides of the stop. The hips move back under the rising hand. During the plant, `Rig.plant` guides each knee over its shoe so the stagger of the contest stance cannot pull it sideways.
+- In **Rebound and outlet pass**, follow the eyes from the ball to the open floor. The rebounder protects the ball with both elbows out and sits back over the landing before stepping into the overhead pass.
+- In **Passes and catches**, scrub **Catch and shoot** from the incoming pass through the first part of the shot. The player should already be low when the ball arrives and stay there as the hands draw it in. Compare with **Catch to one side**, where the hips follow the pass sideways and return to centre.
+
+Use Mirror on all three. `test/looks.test.js` checks the timing on the finished poses. The joint and collision checks in `test/solid/` also play them with different builds.
+
 ## Paired contact
 
 In **Contact**, choose **Screen and fight over** or **Box out and fight for position**. Both players follow scripted paths. The viewer records both rigs on the same frame and tracks the midpoint between their hips. Mirror switches the side of the approach.
@@ -21,6 +33,8 @@ In a game, `Holds.prepare` in `src/game/holds.js` pairs opponents before either 
 Blend the screener’s stance with a little idle motion. The ready pose implies a ball in his hands, while a pure defensive stance can pull the folded arms through his ribs. On drives and post-ups the defender’s free hand gathers speed as it rises. Keep the arm that clears a screen responsive so it can get past the other player’s shoulder.
 
 Checking only the lead player missed cases where the other player's forearm passed through a jersey. For pairs, both rigs check the other torso and head after limiting the shoulder rotation. The box-out arm comes forward as the opponent draws alongside. `test/paired.test.js` checks both sets of elbows and wrists, impact timing, screen footing and release.
+
+The screener bends the knees before impact. Watch for the chest to move back first and the hips to follow as the defender turns a shoulder through the gap. Both players use the same pair clock. On drives, closing speed sets how far the defender yields. On contested finishes and charges the head follows the shoulder impact and the trunk recovers as the players separate.
 
 ### Contact with the ball
 

@@ -134,6 +134,12 @@ export class Posing {
   gaze(f) {
     if (f.cel) return this.G.antics.eyes(f); const { p, a, own, ball: b, ag, sp, def, s, c, idle } = f;
     const G = this.G, h = b.own, D = G.throws.of(p); if (D && D.away) return [p.x + s * 6 - c * a.side * 3, 1.7, p.z + c * 6 + s * a.side * 3]; if (D && own) return [a.to.x, 1.5 * a.to.s, a.to.z]; if (idle && own) return this.G.acting.watching(p) ? [b.x, b.y, b.z] : [p.x + s * 5, 1.72 * p.s, p.z + c * 5]; if (idle && ag.set) return [p.x + s * 5, 1.72 * p.s, p.z + c * 5]; if (p.rig.L.clips[p.emo]) return [p.x + s * 4, 1.8, p.z + c * 4]; if (ag && ag.n === 'point' && ag.at && ag.t < ag.len * .7) return [ag.at.x, 1.4, ag.at.z]; if (own && p.A.ctx === 'openHold' && ag && (ag.n === 'twirl' || ag.n === 'toss')) return [b.x, b.y, b.z];
+    // Follow the rebound down, then look out over the ball for a pass.
+    if (f.arm?.hands === 'chin') {
+      const { q, s: show } = f.arm, out = sm(.04, .25, q.t);
+      const side = -show.side * 2.5 * out;
+      return [mix(b.x, p.x + s * 4 + c * side, out), mix(b.y, 1.6 * p.s, out), mix(b.z, p.z + c * 4 - s * side, out)];
+    }
     if (p.A.ctx === 'inbound') { const q = G.team(p.team).filter(q => q !== p)[Math.floor(G.t * .8 + p.id) % 4]; return [q.x, 1.6, q.z]; } // looks for somebody to throw it to
     if (h && h.act && h.act.toss && !(h.act.t >= h.act.D.meet) && own) return [b.x, b.y, b.z]; if (own) return b.st === 'act' || sp < 1 ? [0, CT.RIM, G.hoop(p.team)] : [p.x + s * 5, 1.7, p.z + c * 5]; return def && h && G.guard(h) !== p ? [b.x, 1.4, b.z] : [b.x, b.y, b.z];
   }

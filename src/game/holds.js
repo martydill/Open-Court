@@ -54,8 +54,11 @@ export class Holds {
   // Keep the screen legal: the feet stay set and the arms stay in.
   brace(f) {
     const pair = this.pairs.get(f.p), hit = pair?.hit || 0, side = pair?.side || 0;
-    return { lean: -.09 - .16 * hit, bend: -.09 * side * hit, twist: .16 * side * hit,
-      sink: .025 + .075 * hit, bow: 0, shrug: .28 * hit, feet: { wide: .57, stag: 0 } };
+    // Settle before contact. The hips give ground a beat after the chest.
+    const brace = pair ? pair.pressure * (1 - sm(.06, .25, pair.t)) : 0;
+    const give = pair ? pair.pressure * sm(.04, .14, pair.t) * (1 - sm(.15, .38, pair.t)) : 0;
+    return { seat: .075 * give, shift: -.063 * side * give, lean: -.09 - .16 * hit, bend: -.09 * side * hit, twist: .16 * side * hit,
+      sink: .025 + .046 * brace + .075 * hit, bow: .08 * brace, shrug: .28 * hit, feet: { wide: .57, stag: 0 } };
   }
   // The hold a man is in, if any. p.hd: { kind, of: the other man, side: 1 if it is his left arm that touches him, k: how much of it he is doing }. Between one and the next his arms come down first
   on(f, dt) {
@@ -64,16 +67,19 @@ export class Holds {
     const { x, z } = q.of, [l, w] = this.from(f, x, z), n = hyp(l, w) || 1, k = q.k; const face = Math.max(0, w / n), A = D.lean * (1 - .25 * face); // face to face, each keeps his head on his own left of the other's
     const pair = this.pairs.get(p);
     if (pair?.p === q.of && q.kind === 'over') {
+      // Turn the near shoulder through first, then bring the hips around.
       const turn = k * (.44 + .45 * pair.pressure);
+      const clear = k * sm(.06, .22, pair.t) * (1 - sm(.30, .55, pair.t));
       return { q, D, pair, body: {
-        lean: .06 + .11 * turn, twist: -q.side * turn, bend: -q.side * (.14 * pair.pressure + .10 * pair.hit),
-        sink: .065 * k + .075 * pair.hit, bow: .05 * k, shrug: .45 * turn } };
+        shift: -.073 * q.side * clear, seat: .043 * pair.hit, lean: .06 + .11 * turn, twist: -q.side * turn, bend: -q.side * (.14 * pair.pressure + .10 * pair.hit),
+        sink: .065 * k + .075 * pair.hit + .035 * clear, bow: .05 * k + .15 * clear, shrug: .45 * turn } };
     }
     if (pair?.p === q.of && q.kind === 'crash') {
       const drive = pair.pressure * k;
       return { q, D, pair, body: {
         lean: .17 * drive, twist: -.27 * q.side * drive, bend: -.16 * q.side * drive,
-        sink: .09 * drive, bow: .08 * drive, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
+        seat: .06 * pair.hit,
+        sink: .09 * drive + .04 * pair.hit, bow: .08 * drive + .08 * pair.hit, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
     }
     return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, lean: A * w / n * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
   }

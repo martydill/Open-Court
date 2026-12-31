@@ -83,22 +83,28 @@ export class Duels {
       return;
     }
     if (kind === 'finish' || kind === 'charge') {
-      const k = sm(0, .085, t) * (1 - sm(.14, .46, t)) * clamp(a.speed / 3, .5, 1);
+      // The shoulders take the hit first. The head follows and the trunk
+      // comes back through upright as the players separate.
+      const strength = clamp(a.speed / 3, .5, 1);
+      const k = sm(0, .085, t) * (1 - sm(.14, .39, t)) * strength;
+      const recover = sm(.17, .32, t) * (1 - sm(.32, .46, t)) * strength;
+      f.impact = [(.15 * k - .10 * recover) * (attack ? 1 : -1), -.12 * side * k, 0];
       if (attack) {
         // Keep the shooting hand on its target while the ribs give way.
-        const force = (kind === 'charge' ? -.34 : -.18) * k;
+        const force = (kind === 'charge' ? -.34 : -.18) * k + .067 * recover;
         f.recoil = [x * force, z * force];
         if (kind === 'charge' && !p.act) f.work = { lean: -.12 * k, bend: 0, twist: -.28 * side * k, sink: .14 * k, bow: .09 * k, shrug: .4 * k };
       } else if (kind === 'finish' && !p.act && !f.own && (!f.arm || f.arm.hands === 'raised') && !p.rq) {
         // Hands stay high as the driver goes by. No swipe through the ball.
         for (const i of [0, 1]) this.G.arms.arm(f, i, [.34, (i === 0 ? side > 0 : side < 0) ? .59 : .41, .03], [.55, .16, -.42], 1 - sm(.18, .43, t), 23);
-        f.recoil = [.15 * k * x, .15 * k * z];
+        f.recoil = [(.15 * k - .06 * recover) * x, (.15 * k - .06 * recover) * z];
       }
       return;
     }
     if (f.hold?.q?.of !== (attack ? a.e : a.p) || f.work !== f.hold.body) return;
     const w = f.work, k = a.k * f.hold.q.k, push = k * a.beat;
     if (kind === 'post') {
+      w.shift = side * (attack ? .034 : -.048) * push;
       w.sink += .05 * k + .044 * push;
       w.seat = attack ? .105 * k + .045 * push : .07 * push;
       w.lean += attack ? -.17 * push : .19 * k - .29 * push;
@@ -107,7 +113,13 @@ export class Duels {
       w.twist -= side * (.14 * k + .12 * push);
       if (!attack) w.feet = { wide: .58, stag: .23 * side };
     } else {
-      w.sink += .064 * k;
+      // A driver dips the inside shoulder. The defender yields sideways
+      // and lowers the hips before taking the recovery step.
+      const load = push * sm(.3, 3.8, a.speed);
+      w.shift = side * (attack ? -.045 : -.090) * load;
+      w.seat = (attack ? -.037 : .066) * load;
+      w.bow += (attack ? .135 : .055) * load;
+      w.sink += .064 * k + (attack ? .038 : .055) * load;
       w.twist -= side * (attack ? .35 : .20) * k;
       w.bend += side * (attack ? .14 * k : -.21 * push);
       w.shrug = .38 * push;

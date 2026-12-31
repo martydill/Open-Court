@@ -637,7 +637,15 @@ export class Rig {
       const air = Math.max(0, Math.min(this.sole('L') + drop + F[0].up, this.sole('R') + drop + F[1].up)) * ground;
       F[0].up -= air; F[1].up -= air;
     }
-    for (let k = 0; k < 2; k++) { const f = F[k]; if (moved || Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + Math.abs(drop) > .001) this.leg2(k ? 'R' : 'L', ox(f), f.up + drop, oz(f)); }
+    // While braking into a stance the lead shoe can be opposite the
+    // stagger of the stance. Guide the knees over the toes during the plant.
+    const square = s.halt && s.base ? ground * (1 - sm(.35, .5, s.halt.t)) : 0;
+    for (let k = 0; k < 2; k++) {
+      const f = F[k];
+      if (!moved && Math.abs(f.ox) + Math.abs(f.oz) + Math.abs(f.up) + Math.abs(drop) <= .001) continue;
+      const yaw = s.yaw + (k ? -.16 : .16);
+      this.leg2(k ? 'R' : 'L', ox(f), f.up + drop, oz(f), square ? [Math.sin(yaw), 0, Math.cos(yaw)] : null, square);
+    }
     if (this.sb < .13 && !s.halt) for (let k = 0; k < 2; k++) {
       const r = F[k].recover; if (!r) continue;
       const q = k ? 'R' : 'L', i = C[q + ' Toe0'] * 3, u = this.sb / .13;

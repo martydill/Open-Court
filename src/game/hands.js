@@ -21,13 +21,31 @@ export class Hands {
     else if (a && a.D && a.name === 'layup' && !a.dunk) { const q = G.finishing.ball(p, a), up = p.rig.risen(a.hand); this.finishing(f, { sh: q.sh, b: q.b.map((v, i) => v + up[i]) }); }
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
+    if (!a && !f.own && !f.arm && !f.hold && !f.take && !f.ag && !f.screen && !f.cel) this.counter(f);
     if (f.hold) G.holds.hands(f); if (f.screen) this.screening(f); if (f.cel) G.antics.hands(f); if (f.ag && !a && !f.own && !f.arm && !f.hold && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
     if (a && a.name !== 'block' || f.own && (p.cr || f.arm)) for (const h of f.H) if (h) h.exact = h.join = true;
+  }
+  // Open the outside arm during a cut. On a hard stop both arms come
+  // forward for balance and fold back in as the knees straighten.
+  counter(f) {
+    const { cut, stop, p, H } = f;
+    if (cut && !cut.stay && !H[cut.k]) {
+      const k = cut.w * sm(0, cut.on, cut.t) * (1 - sm(cut.on, cut.off, cut.t));
+      this.G.arms.arm(f, cut.k, [.62, -.32, .12], [.62, -.68, -.40], .85 * k, 19);
+    } else if (stop) {
+      const k = stop * (1 - sm(.23, .48, p.hl.t));
+      for (const i of BOTH) if (!H[i]) this.G.arms.arm(f, i, [.42, -.29, .38], [.48, -.65, -.40], .72 * k, 14);
+    }
   }
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
   dribbling(f) {
     const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? [.13, .11] : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
+    if (f.exit && !f.exit.back && !p.hs) {
+      // The old dribble hand guards the new lane for the first stride.
+      this.G.arms.arm(f, j, [.38, -.28, .39], [.54, -.70, -.30], f.exit.k * .86, 17);
+      return;
+    }
     if (A.gk > .25) { const shield = Math.cos((p.drp - .25) * TAU); H[j] = { p: W(g * (.36 + .045 * shield), (1.22 - .16 * A.gk - .055 * shield) * p.s, .46 + .04 * shield), f: dv(-g * .80, .12, .55), n: dv(-g * .10, -.35, .95), w: sm(.25, .7, A.gk) * .9, pole: [.42, -.60, -.15], rate: 7 }; return; }
     const lo = 1 - sm(2.2, 4.2, hyp(p.vx, p.vz)), bob = Math.cos((p.drp - .1) * TAU) * (.035 + .03 * (1 - sm(1, 2.7, Math.abs(f.vl)))); H[j] = { p: W(g * .37, (1.03 + bob) * p.s, .20 + bob * .8), f: dv(-g * .22, .06, .97), n: dv(-g * .45, -.85, .1), w: .72 * lo, pole: [.18, -.40, -.85], rate: 7 };
   }
