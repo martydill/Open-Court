@@ -149,3 +149,22 @@ test('the upper lid follows a rising gaze and still closes during a blink', () =
   for (let i = 0; i < 24; i++) tick();
   assert.ok(face.w[down] > .3 && face.w[down] <= .9);
 });
+
+test('ordinary play keeps the face quiet even during an idle gesture or a hard run', () => {
+  const rig = { L: { C: { Head: 0 } }, G: [1,0,0,0,1,0,0,0,1], P: [0,1.8,0], eye: [] };
+  const p = { pl: men[0], rig, vx: 7, vz: 0, s: 1, en: 1 };
+  const face = new Face(p), G = { phase: 'live', ball: { own: p }, o: { len: 180 } };
+  face.fix = face.bl = face.idle = face.sigh = 10;
+  face.target = () => [0, 1.9, 4];
+  face.tic = [[1, 3, (g, k) => { g[EX.indexOf('smile')] += .4 * k; }], .3];
+  const weight = key => face.w[EX.indexOf(key)];
+  for (let i = 0; i < 120; i++) {
+    face.update(G, 1 / 60);
+    assert.ok(weight('smile') <= .10 && weight('focus') < .45);
+    assert.ok(weight('effort') < .17 && weight('jaw') < .16);
+  }
+  assert.ok(weight('smile') > .02 && weight('focus') > .01);
+  p.stun = 1;
+  for (let i = 0; i < 15; i++) face.update(G, 1 / 60);
+  assert.ok(weight('effort') > .6 && weight('jaw') > .25);
+});

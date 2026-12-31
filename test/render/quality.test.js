@@ -85,3 +85,24 @@ describe('graphics presets', () => {
     assert.equal(picture.level, 0); assert.equal(picture.phone, false); assert.equal(picture.ultra, true);
   });
 });
+
+test('the showcase holds Ultra and leaves the chosen match settings intact', () => {
+  for (const smallScreen of [true, false]) {
+    const p = { smallScreen }, pace = new Pace(p, { preset: 'low', automatic: true }, true);
+    for (let i = 0; i < 200; i++) assert.equal(pace.frame(60), false);
+    assert.equal(p.level, 0);
+    assert.equal(p.ultra, true);
+    assert.equal(p.phone, false);
+    pace.reset({ preset: 'medium', automatic: false });
+    assert.equal(p.level, 0);
+    assert.equal(p.ultra, true);
+    assert.equal(pace.setMenu(false), true);
+    assert.equal(p.level, 2);
+    assert.equal(p.ultra, false);
+    assert.equal(p.phone, smallScreen);
+    assert.equal(pace.automatic, false);
+    assert.equal(pace.setMenu(false), false);
+    assert.equal(pace.setMenu(true), true);
+    assert.equal(p.ultra, true);
+  }
+});
