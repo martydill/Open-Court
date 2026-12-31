@@ -78,7 +78,8 @@ export class Holds {
       const drive = pair.pressure * k;
       return { q, D, pair, body: {
         lean: .17 * drive, twist: -.27 * q.side * drive, bend: -.16 * q.side * drive,
-        seat: .06 * pair.hit,
+        // Keep the trailing shoulder behind the seal as the hips turn.
+        seat: .06 * pair.hit + .11 * drive,
         sink: .09 * drive + .04 * pair.hit, bow: .08 * drive + .08 * pair.hit, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
     }
     return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, lean: A * w / n * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
@@ -116,7 +117,7 @@ export class Holds {
       // Swim the near forearm up past the screener's shoulder and tuck
       // the trailing elbow behind the ribs.
       const up = sm(0, .65, f.hold.pair.pressure) * (1 - sm(.32, .58, f.hold.pair.t));
-      G.arms.arm(f, i, [.23, -.25 + .55 * up, .34], [.51, -.68, -.35], k, 16);
+      G.arms.arm(f, i, [.23, -.25 + .55 * up, .38], [.51, -.68, -.35], k, 16);
       G.arms.arm(f, 1 - i, [.31, -.41, -.06], [.6, -.55, -.5], k, 16);
       return;
     }

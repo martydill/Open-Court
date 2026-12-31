@@ -3,6 +3,10 @@
 import { APART, REEL } from '../animation/holds.js';
 import { clamp, hyp, mix, sm } from '../math.js';
 
+// Leave room for the gather by leaning back from the driver. Keep that
+// angle through first contact, then let the ordinary recoil take over.
+const BRACE = .46;
+
 export class Duels {
   constructor(G) { this.G = G; this.current = null; }
 
@@ -10,7 +14,9 @@ export class Duels {
     // Fix the contact side at impact. Neither man's recovery foot should
     // switch sides as they rotate past one another.
     const side = q => Math.sign(x * Math.cos(q.yaw) - z * Math.sin(q.yaw)) || 1;
-    this.current = { kind, p, e, x, z, speed, t: 0, driver: side(p), defender: -side(e) };
+    const old = this.current;
+    const brace = old?.kind === 'contest' && old.p === p && old.e === e ? old.k : 0;
+    this.current = { kind, p, e, x, z, speed, t: 0, brace, driver: side(p), defender: -side(e) };
   }
 
   prepare(dt) {
@@ -77,11 +83,12 @@ export class Duels {
     const side = (attack ? a.driver : a.defender) ?? (Math.sign((x * c - z * s) * (attack ? 1 : -1)) || 1);
     if (kind === 'contest' || kind === 'brace') {
       if (attack && kind === 'brace' && p.dw) {
-        this.G.arms.arm(f, 1 - p.dw.i, [.27, -.32, .15], [.5, -.72, -.35], a.k, 22);
+        this.G.arms.arm(f, 1 - p.dw.i, [.38, -.34, .03], [.5, -.72, -.35], a.k, 22);
       }
       if (attack || f.arm && f.arm.hands !== 'raised' || p.act) return;
       const k = a.k, high = kind === 'contest';
-      f.work = { lean: -.14 * k, twist: 0, bend: 0, shrug: .25 * k, sink: (high ? .035 : .10) * k, bow: 0, feet: { wide: .52, stag: .06 } };
+      if (high) f.recoil = [BRACE * k * x, BRACE * k * z];
+      f.work = { lean: -.14 * k, twist: 0, bend: 0, shrug: .25 * k, seat: high ? .22 * k : 0, sink: (high ? .035 : .10) * k, bow: 0, feet: { wide: .52, stag: .06 } };
       for (const i of [0, 1]) this.G.arms.arm(f, i, high ? [.38, .55, .16] : [.11, -.31, .20], [.65, -.42, -.32], k, 24);
       return;
     }
@@ -117,7 +124,10 @@ export class Duels {
           const up = [.38, (i === 0 ? side > 0 : side < 0) ? .59 : .47, .16];
           this.G.arms.arm(f, i, up.map((v, j) => mix(v, REEL.arms[j], lower)), [.55, -.45, -.42], mix(1, f.hold?.reel || 0, lower), 18);
         }
-        f.recoil = [(.15 * k - .06 * recover) * x, (.15 * k - .06 * recover) * z];
+        const brace = a.brace * (1 - sm(0, .18, t));
+        if (brace && f.work) f.work.seat = (f.work.seat || 0) + .31 * brace;
+        const back = BRACE * brace + .15 * k - .06 * recover;
+        f.recoil = [back * x, back * z];
       }
       return;
     }
@@ -137,7 +147,7 @@ export class Duels {
       // and lowers the hips before taking the recovery step.
       const load = push * sm(.3, 3.8, a.speed);
       w.shift = side * (attack ? -.045 : -.090) * load;
-      w.seat = (attack ? -.037 : .066) * load;
+      w.seat = attack ? -.037 * load : .066 * load + .24 * k;
       w.bow += (attack ? .135 : .055) * load;
       w.sink += .064 * k + (attack ? .038 : .055) * load;
       w.twist -= side * (attack ? .35 : .20) * k;
@@ -150,9 +160,12 @@ export class Duels {
       w.twist += side * (attack ? .18 : .21) * release;
       w.bow += (attack ? .06 : .08) * release;
     }
+    if (attack && kind === 'post' && p.dw) {
+      this.G.arms.arm(f, 1 - p.dw.i, [.42, -.36, .26], [.55, -.68, -.28], f.hold.q.k, 20);
+    }
     if (attack && kind === 'drive') {
       const arm = side > 0 ? 0 : 1;
-      if (arm !== p.dw?.i && !f.H[arm]?.on) this.G.arms.arm(f, arm, [.34, -.16, .34], [.55, -.72, -.47], f.hold.q.k, 20);
+      if (arm !== p.dw?.i && !f.H[arm]?.on) this.G.arms.arm(f, arm, [.18, -.15, .46], [.32, -.76, .35], f.hold.q.k, 20);
     }
     if (!attack) {
       const free = f.hold.q.side > 0 ? 1 : 0;

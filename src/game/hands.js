@@ -8,6 +8,7 @@ import { endOf } from '../animation/jumpers.js';
 import { RIM_GRIP } from '../animation/anim.js';
 import { STANDS, WIND, into, juggling, places } from '../animation/idles.js';
 import { CT } from './court.js';
+const TUCK = [.4, -1, -.5];
 const OVER = [.70, .55, .10]; // where the elbow points as he throws a dunk down: out and up, so that his forearm comes over the ring and not through it
 const GRIP = [.142, .085], BOTH = [0, 1], sign = i => i ? -1 : 1;
 // f and n as unit vectors, and n square to f, as the rig will have it: only then is the ball where GRIP says it is
@@ -35,6 +36,14 @@ export class Hands {
       if (!f.def && !f.work && p.A.ctx === 'offReady') this.offer(f);
     }
     if (f.hold) G.holds.hands(f); if (f.screen) this.screening(f); if (f.cel) G.antics.hands(f); if (f.ag && !a && !f.own && !f.arm && !f.hold && !p.emo && !(p.rt > 0) && !(b.st === 'pass' && b.pass.to === p)) this.gesture(f);
+    // Tuck the near elbow under the ball through a contested catch and
+    // the transition from the landing pose to the ordinary hold.
+    const board = a ? a.show : f.own && b.st === 'hold' && p.board?.a?.show;
+    if (board?.rival) {
+      const h = f.H[board.rival > 0 ? 0 : 1];
+      const tuck = a ? sm(.58, .84, a.t) : 1 - sm(1, 1.30, p.board.t);
+      if (tuck && h?.pole) h.pole = h.pole.map((v, j) => mix(v, TUCK[j], tuck));
+    }
     if (a && a.name !== 'block' || f.own && (p.cr || f.arm)) for (const h of f.H) if (h) h.exact = h.join = true;
   }
   // Show the passer one hand on the way out of a cut. Bring the other
