@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
+import { el } from './page.js';
 
-test('the built page needs no other local files', t => {
+test('the built page needs no other local files', async t => {
   const out = mkdtempSync(join(tmpdir(), 'open-court-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
   execFileSync(process.execPath, [join(import.meta.dirname, '../scripts/build.js'), out], { env: { ...process.env, BUILD: 'v1.2.34' } });
@@ -20,9 +21,24 @@ test('the built page needs no other local files', t => {
   for (const [name, url] of Object.entries(imports)) {
     if (!url.startsWith('data:')) { assert.match(url, /^https:/); continue; }
     const code = Buffer.from(url.split(',')[1], 'base64').toString();
-    for (const [, to] of code.matchAll(/^\s*(?:import\s*|(?:import|export)\b[^'"\n]*\bfrom\s*)['"]([^'"\n]+)['"]/gm)) assert.ok(imports[to], `${name} imports ${to}`);
+    // Minification puts several imports on one line.
+    for (const [, to] of code.matchAll(/(?:^|;)\s*(?:import\s*|(?:import|export)\b[^'";\n]*\bfrom\s*)['"]([^'"\n]+)['"]/gm)) assert.ok(imports[to], `${name} imports ${to}`);
   }
 
-  const game = page.match(/<script type="text\/plain" id="assets\/data\/game\.json">data:application\/json;base64,([^<]*)<\/script>/)[1];
-  assert.deepEqual(Buffer.from(game, 'base64'), readFileSync(join(import.meta.dirname, '../assets/data/game.json')));
+  const main = Buffer.from(imports['src/main.js'].split(',')[1], 'base64');
+  const size = file => statSync(join(import.meta.dirname, '..', file)).size;
+  assert.ok(main.length < size('src/main.js'), 'minified entry point');
+  const css = [...page.matchAll(/<style>(.*?)<\/style>/gs)].map(m => m[1]);
+  const styles = readdirSync(join(import.meta.dirname, '../styles')).filter(f => f.endsWith('.css'));
+  assert.equal(css.length, styles.length);
+  assert.ok(Buffer.byteLength(css.join('')) < styles.reduce((n, f) => n + size('styles/' + f), 0), 'minified styles');
+
+  const { json } = await import('../src/assets.js');
+  const assets = join(import.meta.dirname, '../assets');
+  for (const [, path, url] of page.matchAll(/<script type="text\/plain" id="(assets\/[^"]+\.json)">([^<]*)<\/script>/g)) el(path).textContent = url;
+  for (const file of readdirSync(assets, { recursive: true }).filter(f => f.endsWith('.json'))) {
+    const path = 'assets/' + file.replaceAll(sep, '/');
+    assert.match(el(path).textContent, /^data:application\/gzip;base64,/, path);
+    assert.deepEqual(await json(path), JSON.parse(readFileSync(join(assets, file), 'utf8')), path);
+  }
 });

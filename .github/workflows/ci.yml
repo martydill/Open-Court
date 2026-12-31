@@ -55,6 +55,8 @@ jobs:
         with:
           node-version: 22
 
+      # Any shard may run test/build.test.js.
+      - run: npm ci
       # The build takes seconds, but a job of its own would be billed as a whole minute.
       - if: matrix.part == 1
         run: npm run build

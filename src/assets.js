@@ -7,7 +7,13 @@ const TOTAL = Math.min(screen.width, screen.height) < 600 ? 7.4e6 : 9.6e6; let g
 function progress(n) { got += n; const b = $('bar'); if (b) b.style.transform = `scaleX(${clamp(got / TOTAL, 0, 1)})`; }
 // the built page carries its assets as data: URLs, in elements named by path
 const source = u => document.getElementById(u)?.textContent ?? u;
-async function bytes(u) { const r = await fetch(source(u)); if (!r.ok) throw new Error(u + ' ' + r.status); const b = await r.arrayBuffer(); progress(b.byteLength); return b; }
+async function bytes(u) {
+  const url = source(u), r = await fetch(url);
+  if (!r.ok) throw new Error(u + ' ' + r.status);
+  // Only the single-page build packs JSON as gzip. Count the unpacked bytes in both builds.
+  const data = url.startsWith('data:application/gzip;') ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : r;
+  const b = await data.arrayBuffer(); progress(b.byteLength); return b;
+}
 export const json = async u => JSON.parse(new TextDecoder().decode(await bytes(u)));
 export async function tex(u, srgb) {
   const b = new Blob([await bytes(u)], { type: u.endsWith('webp') ? 'image/webp' : 'image/jpeg' }), im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); }), t = new THREE.Texture(im);

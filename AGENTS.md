@@ -124,7 +124,7 @@ For a new language, add it to `LANGUAGES` in `src/i18n.js`, make a file with `{}
 
 ## Tests
 
-The simulation runs without a browser, so the tests need only Node 22 or later. There is nothing to install.
+The simulation runs without a browser. Use Node 22 or later and run `npm ci` before the full suite to install esbuild for the build test.
 
 ```sh
 npm run test:quick            # a selection of short checks for local work
@@ -143,7 +143,7 @@ npm run test:update-replays   # record the replays again
 
 ## Builds and releases
 
-`npm run build` packs the styles, code and assets into a single `dist/index.html`. It runs when opened straight from disk, and can also go on any static file server.
+Run `npm ci` once to install esbuild. `npm run build` minifies the styles and JavaScript modules, compresses JSON assets with gzip and packs the game into a single `dist/index.html`. It runs when opened straight from disk, and can also go on any static file server. The browser unpacks the JSON with `DecompressionStream`.
 
 GitHub Actions runs the tests and the build on every pull request; a newer push cancels the run for the last one. Merging a pull request into `main` builds the merged commit and publishes a GitHub release with the build attached as a zip. To save minutes, the tests aren't run again then, but nothing is released unless they passed on the pull request's last commit. If `main` has moved a lot since then, merge it into the branch first, so that the two are tested together. Closing one without merging releases nothing.
 
