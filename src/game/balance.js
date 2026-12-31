@@ -287,6 +287,9 @@ function plant({ p, c, s, way, stop, push, own, sp }, pose) {
     pose.shift -= .092 * load * side;
     pose.sink += .052 * load;
     pose.bow += .13 * load;
+    // Dribble clips already carry the shoulders through the stop. A second
+    // turn pulls the wrist off its path as a hesitation becomes a crossover.
+    if (own) return;
     // The rib cage keeps travelling over the braking leg for a beat
     // after the hips sit back. Ease the shoulders back on the recovery.
     const carry = load * sm(0, .17, h.t);

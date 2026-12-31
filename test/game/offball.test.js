@@ -105,3 +105,21 @@ test('a runner leans into acceleration and sits back when slowing down', () => {
   assert.ok(start.bow > cruise.bow && brake.seat > cruise.seat);
   assert.equal(p.vz, 2);
 });
+
+test('only an off-ball stop adds a second shoulder movement', () => {
+  const { G, man } = wing(1);
+  man.hl = { dx: .6, dz: .8, ahead: .8, t: .18 };
+  function stop() {
+    const f = G.posing.frame(man);
+    const pose = { bow: 0, seat: 0, shift: 0, sink: 0, round: 0, twist: 0 };
+    f.stop = 1;
+    balance(f, pose);
+    return pose;
+  }
+  const runner = stop();
+  G.give(man, 'drib');
+  const dribbler = stop();
+  assert.ok(runner.round > 0 && runner.twist > 0);
+  assert.equal(dribbler.round, 0);
+  assert.ok(dribbler.sink > 0);
+});
