@@ -6,16 +6,16 @@ Play it at https://martydill.github.io/Open-Court/play/
 
 ## Screenshots
 
-![An alley-oop thrown down with one hand over two defenders, seen from above the rim in a replay](docs/screenshots/dunk.jpg)
+![Imani rises over a Denver defender for a one-handed alley-oop, seen from above the rim](docs/screenshots/dunk.jpg)
 
 | | |
 | --- | --- |
-| ![An arena full of fans before the tip-off](docs/screenshots/arena.jpg) | ![A point guard with the ball in one hand during the introductions](docs/screenshots/introductions.jpg) |
-| ![A jump shot from the left wing, seen from behind the offense](docs/screenshots/camera-behind.jpg) | ![A tomahawk dunk going through the rim, seen from the floor in a replay](docs/screenshots/tomahawk.jpg) |
-| ![A two-handed dunk away from three defenders, seen from the side in a replay](docs/screenshots/two-hands.jpg) | ![A rebound put back with two hands, seen from behind in a replay](docs/screenshots/putback.jpg) |
-| ![A jump shot over a defender, seen from low behind the shooter](docs/screenshots/camera-cinema.jpg) | ![A dribble against a defender at the arc, seen from the side](docs/screenshots/camera-side.jpg) |
-| ![The main menu](docs/screenshots/main-menu.jpg) | ![The playbook, with a drawing of each play](docs/screenshots/playbook.jpg) |
-| ![The home page of a club in league mode](docs/screenshots/league-home.jpg) | ![A player's ratings, character and contract in league mode](docs/screenshots/league-player.jpg) |
+| ![The Chicago Couriers and Houston Volts line up at The Grid under pink arena lights](docs/screenshots/arena.jpg) | ![Minneapolis point guard Wade Teague spins the ball on his finger during introductions](docs/screenshots/introductions.jpg) |
+| ![Fennell shoots over a Milwaukee defender with New York down two and 6.3 seconds left](docs/screenshots/camera-behind.jpg) | ![Atlanta’s Castile winds up for a tomahawk dunk under the circular scoreboard at Glacier Dome](docs/screenshots/tomahawk.jpg) |
+| ![Boston’s Onwudiwe rises for a two-handed dunk against Dallas at the Lamphouse](docs/screenshots/two-hands.jpg) | ![Detroit’s Aubrey rises above a Memphis defender for a two-handed putback at The Roost](docs/screenshots/putback.jpg) |
+| ![Houston’s Tremaine takes a contested jumper with the score tied at 82 against Chicago](docs/screenshots/camera-cinema.jpg) | ![New York’s Melina Nkemelu leans back and releases a fadeaway over a San Francisco defender](docs/screenshots/camera-side.jpg) |
+| ![Detroit’s Khalid Prosper on the main menu with the Owls and Memphis Geysers selected](docs/screenshots/main-menu.jpg) | ![Miami’s playbook with diagrams of plays against a zone defense](docs/screenshots/playbook.jpg) |
+| ![Brooklyn’s league dashboard showing recent results and the upcoming game against Denver](docs/screenshots/league-home.jpg) | ![Tunde Okoro’s ratings, contract and mood in league mode](docs/screenshots/league-player.jpg) |
 
 ## AI usage
 
