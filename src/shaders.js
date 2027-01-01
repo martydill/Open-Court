@@ -1,5 +1,6 @@
 // Shared GLSL: skin, cloth, court, crowd and post-processing.
 import { EPIDERMIS, IRIS, CORNEA } from './characters/portrait.js';
+import { BEADS, FLUSH, droplets } from './characters/perspiration.js';
 import { CUFF, PRESS, SLEEVE, KNIT_NORMAL, SOCK, GATHER, RIBS } from './characters/fabric.js';
 import { REACH, SEGMENTS } from './characters/grip.js';
 import { ROUND } from './characters/fit.js';
@@ -23,8 +24,6 @@ float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 
 // shirts people actually wear to a game: mostly muted, a few bright ones
 export const PALETTE = `vec3 cloth(float h){ h*=11.; return h<1.?vec3(.62,.62,.60):h<2.?vec3(.030,.032,.038):h<3.?vec3(.035,.055,.13):h<4.?vec3(.20,.21,.22):h<5.?vec3(.10,.17,.27):h<6.?vec3(.48,.42,.32):h<7.?vec3(.10,.11,.055):h<8.?vec3(.34,.035,.035):h<9.?vec3(.55,.33,.05):h<10.?vec3(.07,.20,.11):vec3(.30,.16,.22); }`;
-// Beads of sweat: one per cell of a fine lattice, so each costs a single lookup. The slope comes back with the height, because slopes measured between pixels look blocky. More of them appear as he gets wetter.
-const BEADS = `vec4 bead(vec3 p,float n){ vec3 i=floor(p),f=fract(p)-.5; float h=h31(i),k=h31(i+17.3); if(h>n) return vec4(0.); f-=(vec3(k,fract(k*7.),fract(k*13.))-.5)*.34; float r=mix(.13,.31,fract(h*91.)); f.y*=.72; float v=1.-dot(f,f)/(r*r); return v>0.?vec4(-2.*f*vec3(1.,.72,1.)/(r*r),v):vec4(0.); }`;
 // Edge light: the rig behind and above catches shoulders, arms and hair, which lifts players off the crowd.
 export const RIM = (d, k) => `{ vec3 wn=inverseTransformDirection(normal,viewMatrix); float e=1.-saturate(dot(normal,normalize(vViewPosition))); e=e*e*sqrt(e+1e-4); outgoingLight+=uRim*e*(.10+.90*smoothstep(-.15,.75,wn.y))*${k}*(${d}); if(uFace>0.){ float f=saturate(dot(normal,vec3(-.48,.52,.706))*.62+.38),g=pow(saturate(dot(normal,normalize(vec3(-.48,.52,.706)+normalize(vViewPosition)))),18.); outgoingLight+=uFace*vec3(1.,.97,.93)*${k}*(f*f*max(vec3(0.),${d}-.035)+.007*g); /* only a little that has no color of its own, or dark skin turns to ash */ } }
 `;
@@ -731,7 +730,11 @@ export function patchSurface(m, kind, u) {
          float scatter=uFine*smoothstep(0.,.12,uFace)*(1.-smoothstep(.1,.6,abs(ndl.z)));
          wr+=scatter*(1.-gThin)*vec3(.055,.033,.018);` : ''}
          vec3 wi=clamp((ndl+wr)/((1.+wr)*(1.+wr)),0.,1.);
-         reflectedLight.directDiffuse += (wi*mix(directLight.color,vec3(dot(directLight.color,vec3(.2126,.7152,.0722))),.45)+gLamp*gTransmission*vec3(.066,.015,.007)*saturate(-dot(gSoft,directLight.direction)))*diffuseBRDF*(1.-F);`)
+         // The thinnest skin catches warm backlight around the ear rim and nostrils.
+         float back=saturate(-dot(gSoft,directLight.direction));
+         vec3 through=gTransmission*back*(vec3(.066,.015,.007)
+           +vec3(.135,.035,.018)*smoothstep(.15,.94,back)*(.65+.35*uHeat.x));
+         reflectedLight.directDiffuse += (wi*mix(directLight.color,vec3(dot(directLight.color,vec3(.2126,.7152,.0722))),.45)+gLamp*through)*diffuseBRDF*(1.-F);`)
         // Two highlights: a tight one from the oil on the skin over a broad one from the skin itself
         .replace('irradiance * specularBRDF *', 'irradiance * mix(specularBRDF,BRDF_GGX(directLight.direction,geometryViewDir,geometryNormal,gDull),.5) *'));
       // The broad reflection under a film of sweat stays soft on shoulders and arms.
@@ -768,12 +771,15 @@ export function patchSurface(m, kind, u) {
         float brow=smoothstep(1.86,1.90,vRest.y)*(1.-smoothstep(1.92,1.96,vRest.y));
         float shoulder=smoothstep(1.37,1.56,vRest.y)*(1.-smoothstep(1.60,1.72,vRest.y));
         float temple=smoothstep(.052,.08,abs(vRest.x))*smoothstep(1.80,1.88,vRest.y);
-        float film=smoothstep(.53-.33*uWet,.84-.34*uWet,sn+.19*max(brow,max(temple,shoulder)));
-        gSw=skinMask*uWet*film;
+        float pool=max(brow*smoothstep(.015,.060,vRest.z),max(temple,shoulder));
+        float film=smoothstep(.56-.32*uWet,.87-.27*uWet,sn+.22*pool);
+        gSw=skinMask*uWet*mix(film,1.,.38*pool*uHeat.x);
+        ${FLUSH}
         diffuseColor.rgb*=1.-gSw*vec3(.06,.09,.11);
+        gSh*=1.+.38*pool*gSw;
         float dry=roughness-(sp-.32)*.30;
         ${head ? 'dry=mix(dry,nearSkin.a-(sp-.32)*.13,gK*uFine);' : ''}
-        float roughnessFactor=clamp(dry+(pore-.5)*.24-sweat*.08-gSw*.16,.25,.72); roughnessFactor=mix(roughnessFactor,.9,max(hairy,smoothstep(mix(1.885,1.900,uFine),mix(1.905,1.942,uFine),vRest.y)*mix(.75,.88,uFine))) /* the top of the forehead leans back and would glare under the lamps */; roughnessFactor=mix(roughnessFactor,.82,gW); ${head ? '{ vec2 l=(gQ-vec2(.4848,.266))*vec2(1.1875,1.)/vec2(.070,.017); float k=gK*uFine*exp(-dot(l,l)); roughnessFactor=mix(roughnessFactor,.30,.55*k); gSh*=1.+.35*k; } // lips are moist' : ''}`)
+        float roughnessFactor=clamp(dry+(pore-.5)*.24-sweat*(.04+.04*uWet)-gSw*(.17+.055*pool),.215,.72); roughnessFactor=mix(roughnessFactor,.9,max(hairy,smoothstep(mix(1.885,1.900,uFine),mix(1.905,1.942,uFine),vRest.y)*mix(.75,.88,uFine))) /* the top of the forehead leans back and would glare under the lamps */; roughnessFactor=mix(roughnessFactor,.82,gW); ${head ? '{ vec2 l=(gQ-vec2(.4848,.266))*vec2(1.1875,1.)/vec2(.070,.017); float k=gK*uFine*exp(-dot(l,l)); roughnessFactor=mix(roughnessFactor,.30,.55*k); gSh*=1.+.35*k; } // lips are moist' : ''}`)
         .replace('#include <common>', '#include <common>\nuniform sampler2D uSpec;')
         .replace('#include <map_fragment>', `${head ? `vec4 sampledDiffuseColor=texture2D(map,vMapUv); closeUp(vMapUv);
         vec4 nearSkin=texture2D(tNear,gQ);
@@ -841,24 +847,7 @@ export function patchSurface(m, kind, u) {
         ` : ''}
         ${head ? EPIDERMIS : ''}
         if(uFine>.5){ float nr=(1.-smoothstep(.00012,.00045,length(fwidth(vRest))))*(1.-gW)*(1.-hairy); if(nr>.01){ vec3 q=vRest*1500.,e=vec3(.35,0.,0.); float h=grain(q); vec3 bg=(vec3(grain(q+e.xyy),grain(q+e.yxy),grain(q+e.yyx))-h)/e.x; float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest)); vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px); float dt=dot(px,r1); vec3 g=(r1*dx+r2*dy)*sign(dt)/max(abs(dt),1e-9); normal=normalize(normal-g*.09*nr); } } // the finest lines of the skin, smaller than the pictures can hold
-        { float fw=length(fwidth(vRest)),nr=1.-smoothstep(.00065,.0026,fw);
-          // A continuous sheen at normal effort. Only a few beads form during heavy exertion.
-          if(nr>.02 && gSw>.50){
-            float density=.105*smoothstep(.50,.93,gSw)*mix(.3,1.,max(brow,max(temple,shoulder)));
-            // Let beads gather above the eyes and forward of the ears, clear of the cheeks.
-            float forehead=max(brow,temple*smoothstep(1.85,1.875,vRest.y))*smoothstep(.012,.05,vRest.z);
-            density+=.14*forehead*smoothstep(.50,.77,gSw);
-            vec4 beadShape=bead(vRest*310.,density);
-            float drop=nr*smoothstep(.0,.68,beadShape.w);
-            roughnessFactor=mix(roughnessFactor,.17,drop);
-            gSh*=1.+(1.1+.80*forehead)*drop;
-            vec3 bg=beadShape.xyz*310.;
-            float dx=dot(bg,dFdx(vRest)),dy=dot(bg,dFdy(vRest));
-            vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
-            vec3 g=(r1*dx+r2*dy)*sign(dot(px,r1))/max(abs(dot(px,r1)),1e-9);
-            normal=normalize(normal-g*nr*min(.00042+.00026*forehead,.45/max(length(g),1e-4)));
-          }
-        }`)
+        ${droplets(head)}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${head ? '{ vec2 q=vec2(abs(gQ.x-.4848)*1.1875,gQ.y+pow((gQ.x-.4848)*1.1875,2.)*.4); float near=gK*smoothstep(.100,.080,q.x),low=.2845-q.y,k=near*smoothstep(.45,.08,vOpen)*(low>0.?exp(-low/.0034):.35*exp(low/.0030)); /* where his lips lie on each other hardly any light gets in, and what does has been through skin */ diffuseColor.rgb*=pow(vec3(1.-.72*k),vec3(.72,1.10,1.05)); gCave=min(gCave,.5)-.40*k+max(0.,gCave-.5)*(1.-k); gSeam=max(min(1.,k*1.5),near*.85*smoothstep(-.001,.0005,low)*exp(-max(0.,low-.001)/.0022)); gLip=near*smoothstep(.286,.292,q.y)*smoothstep(.322,.304,q.y+q.x*.10); } { vec2 tu=fract(vMapUv); float mo=step(tu.x,.21)*step(tu.y,.30); diffuseColor.rgb*=1.-.94*mo*smoothstep(.55,.05,vOpen); /* no light gets in while his lips are closed */ totalEmissiveRadiance+=diffuseColor.rgb*mo*smoothstep(.10,.30,min(diffuseColor.g,diffuseColor.b))*.42; /* and when they open, his tongue and gums catch a little */ totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,.62,.60)*mo*smoothstep(.35,1.,vOpen)*(1.-smoothstep(.05,.2,diffuseColor.g)); }' : ''}`);
     } else if (kind === 'cloth' || kind === 'uniform') {

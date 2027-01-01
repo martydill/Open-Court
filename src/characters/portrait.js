@@ -25,7 +25,11 @@ if(uFine>.5){
     // Uneven distribution of pigment and blood below the surface.
     // Keep the local contrast of the scan, especially on dark skin.
     float blood=vn(p*21.)*.57+vn(p*53.+3.)*.43;
-    float flush=(.67*cheek+.46*nose+.25*lip)*(.52+.82*blood+.26*gSw);
+    // The scan and the court bounce already warm the cheeks. Keep
+    // their small change in colour independent of the reflective film.
+    float pigmentFlow=.52+.82*blood;
+    float flush=cheek*(.31+.07*uHeat.x)*pigmentFlow
+      +(.46*nose+.25*lip)*(pigmentFlow+.26*gSw);
     float pigment=vn(p*87.+blood)*.57+vn(p*165.+11.)*.43;
     float detail=1.-smoothstep(.0009,.0033,pixelSkin);
     vec3 tone=vec3(1.,.99,.985)+vec3(.057,-.127,-.093)*flush
