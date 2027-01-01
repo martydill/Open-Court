@@ -215,6 +215,9 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
     if (y > 1.788 && y < 1.816) lip = Math.max(lip, z);
     if (y > 1.752 && y < 1.780) point = Math.max(point, z);
   }
+  // The same extra width under the corners of the mouth can leave
+  // a step on a narrow chin. Carry the curve up to the cheek instead.
+  const taper = WOMEN ? sm(.0038, -.0004, chin.wide) : 0;
   const setback = lip - point - chin.out;
   const projection = chin.out + (point && lip ? .006 * sm(.004, .016, setback) : 0);
   for (let i = 0; i < n; i++) {
@@ -268,6 +271,13 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
         const lower = at(m, y, z, [.029, 1.776, .102], [.015, .014, .028]);
         a += s * .0022 * lower * sm(.005, .021, m);
         h -= .0017 * lower;
+        if (taper) {
+          const turn = at(m, y, z, [.033, 1.775, .091], [.020, .018, .036]);
+          const apple = at(m, y - .19 * (m - .038), z, [.039, 1.837, .103], [.022, .017, .030]);
+          a -= s * taper * (.0027 * turn + .0011 * edge);
+          h += taper * (.0021 * turn - .0009 * lower);
+          f += taper * (.0018 * apple - .0013 * turn);
+        }
         h += .0026 * at(m, y, z, [.051, 1.779, .045], [.019, .016, .025]);
         const pad = at(m, y, z, [.047, 1.815, .087], [.024, .034, .049]) * side;
         const jaw = at(m, y, z, [.059, 1.804, .048], [.022, .021, .021]) * side;

@@ -979,6 +979,11 @@ export function patchSurface(m, kind, u) {
           float enamel=(.26+.29*tooth)*(1.-.31*neck);
           vec3 crown=vec3(1.,.961,.902)*enamel+outgoingLight*.45;
           crown*=1.-.16*join-.12*(1.-smoothstep(0.,.0027,gap));
+          // The thinner biting edges transmit cooler light. Let the
+          // lateral incisors fall back progressively under the lip.
+          float tip=1.-smoothstep(.119,.125,u+.0007*sin(toothUV.y*640.));
+          float side=smoothstep(.010,.022,t);
+          crown*=1.-uComplexion*(vec3(.112,.062,.012)*tip+vec3(.14,.16,.19)*side);
           outgoingLight=mix(outgoingLight,crown,light);
         }
         // Warm light through the lips just inside the mouth. Keep it

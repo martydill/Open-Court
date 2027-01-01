@@ -112,8 +112,12 @@ export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
         // Blend the corners into the cheek. A narrow dark notch here
         // exaggerates even a slight downturn at rest.
         const end = Math.exp(-(((a - .027) / .005) ** 2) - (h / .005) ** 2) * near;
-        d[o + 1] += .00070 * end;
-        d[o + 2] -= .00077 * end;
+        // As the mouth stretches laterally, roll the last few
+        // millimetres up into the cheek on both sides of the seam.
+        const stretch = sm(-.060, .018, m.wide);
+        const turn = Math.exp(-(((a - .030) / .0048) ** 2) - (h / .007) ** 2) * near;
+        d[o + 1] += .00070 * end + stretch * (.0014 * turn - .00052 * wing);
+        d[o + 2] -= (.00077 - .00065 * stretch) * end;
       }
       d[o] += m.shift * near;
       d[o + 1] += (peak + m.tilt * x / MOUTH.x) * near;
