@@ -1,4 +1,5 @@
 import { WOMEN } from '../mode.js';
+import { refinement } from './likeness.js';
 // The shape of one man's skull: how long, wide and deep his head is, how it tapers to the jaw, and how its crown and back are rounded. This is what tells men apart from a distance, where nobody sees an eyebrow.
 // It bends the space the head is in, after everything else has been done to it, instead of moving points of the mesh. So whatever sits on the head, such as hair or a headband, can go through the same bend and still fits. Whatever goes by the height of a place on the head (the hairline, say) should go by where it was before.
 import { clamp, sm } from '../math.js';
@@ -46,6 +47,7 @@ export function skull(p) {
     out.cheek = .80 * out.cheek + .022;
     out.cran *= .78;
     out.up += .033;
+    Object.assign(out, refinement(p)?.frame);
   }
   return out;
 }
@@ -80,7 +82,7 @@ function balanceHeight(k, P, rest, at, headCount) {
   // part of the difference, retaining the scan's individual proportions.
   const spacing = .65 * span / samples + .35 * .063;
   const height = level / samples - base;
-  const target = spacing * (1.84 + k.low);
+  const target = spacing * (1.89 + k.low);
   k.low += clamp(.66 * (target - height), -.005, .007) / .111;
 }
 const soft = t => t > 0 ? t * t / (t + .010) : 0, bell = (d, r) => Math.exp(-(d / r) * (d / r)); // soft: grows from 0 without a corner
@@ -106,7 +108,7 @@ function outline(k, x, y, z, g, o) {
     const border = fade * bell(m - .036, .023) * bell(z - .092, .035)
       * bell(y - 1.778 - .38 * (m - .034), .023);
     o[0] += side * ((angle - .0027) * jaw + (cheek - .0024) * mass
-      + .60 * width * pad + .00175 * border * sm(.006, .024, m));
+      + .86 * width * pad + .0023 * border * sm(.006, .024, m));
     o[1] -= (.0012 + .34 * angle) * jaw + .0016 * mass + .0026 * border;
     // Fill the plane in front of the masseter as it turns into the
     // side of the mouth, without widening the lip seam.

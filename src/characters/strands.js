@@ -25,7 +25,7 @@ export function grain(d, S, cell = 4) {
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, along = (d, n) => { const k = dot(d, n); return unit([d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]); };
 // Every hair as a curve through three points, with the way out of the head and a colour. root: what growHair says about each point: p at rest, at and t on his own head (where it is, and how far the hair stands out), n the way out of the hair, k surely hair, e metres from its edge, u place in the picture; and tris. r: dice. grain: from above, for straight hair. tone(u, p): the colour of the hair at that place in the picture and on the head. grows(u, p): whether any grows there; the mesh alone is too coarse to say. band: he wears a headband
-export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb = 0, count = LOCKS[type].n } = {}) {
+export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb = 0, wisps = 0, count = LOCKS[type].n } = {}) {
   // Concentrate a share of the existing budget on the transition from
   // a dense lock to the short, fine hairs at the temples and hairline.
   const gathered = WOMEN && (type === 'braids' || type === 'swept');
@@ -38,7 +38,8 @@ export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb
     const x = edge(b), y = edge(c);
     const area = Math.hypot(x[1]*y[2]-x[2]*y[1], x[2]*y[0]-x[0]*y[2], x[0]*y[1]-x[1]*y[0]);
     const e = Math.min(a.e, b.e, c.e);
-    all += area * Math.max(a.k, b.k, c.k) * (1 + (gathered ? 5.5 : K.bundle ? 1.15 : 1.6) * Math.exp(-((e / .009) ** 2)));
+    const fringe = wisps * sm(.025, .073, a.p[2]) * sm(.012, .003, e);
+    all += area * Math.max(a.k, b.k, c.k) * (1 + (gathered ? 5.5 + 12*fringe : K.bundle ? 1.15 : 1.6) * Math.exp(-((e / .009) ** 2)));
     sum[i] = all;
   }
   const pick = () => { const s = r() * all; let lo = 0, hi = n - 1; while (lo < hi) { const m = lo + hi >> 1; if (sum[m] < s) lo = m + 1; else hi = m; } return lo; };
@@ -83,9 +84,13 @@ export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb
       const alongHair = along(COMB, up);
       const across = [up[1]*alongHair[2]-up[2]*alongHair[1], up[2]*alongHair[0]-up[0]*alongHair[2], up[0]*alongHair[1]-up[1]*alongHair[0]];
       const temple = sm(.048, .076, Math.abs(p[0]));
-      const turn = Math.sin(410*p[0] + 74*p[1]) * .65 + (w3 - .5)*.72;
-      const out = e < .006 && w1 < .60 + .20*temple;
-      const length = (.003 + .009*w2) * (out ? .96 : 1);
+      // A straight swept edge needs a few short locks curling back
+      // over the forehead. Vary their reach in groups along the part.
+      const fringe = wisps * sm(.025, .073, p[2]);
+      const wave = Math.sin(410*p[0] + 74*p[1]);
+      const turn = wave * .65 + (w3 - .5)*.72 + fringe * .38 * Math.cos(184*p[0]);
+      const out = e < .006 + .002*fringe && w1 < .60 + .20*temple + .14*fringe;
+      const length = (.003 + .009*w2) * (out ? .96 + fringe*(.40 + .29*wave) : 1);
       const lift = .0005 + .0017*w4;
       const sign = out ? -1 : 1;
       mid = root.map((x, j) => x + length*(.46*sign*alongHair[j]+.67*turn*across[j])+lift*up[j]);
