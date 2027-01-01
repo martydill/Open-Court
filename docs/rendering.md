@@ -62,6 +62,10 @@ The backboard uses the same haze map for coverage and roughness. Fingertip impre
 
 `src/venue/net.js` draws one instanced mesh per basket. The first 204 instances are the original cords. As the rim grows from 90 to 180 pixels across, its last twelve edges become four segments each and the 96 free crossings gain bindings. Check the hem against a bright court in a slow replay, then return to broadcast and check that the instance count drops back to 204. `test/render/net.test.js` checks the layout, the hooks, interpolation, and ball clearance at both ends.
 
+## Close camera
+
+During live play, Close tracks the controlled player through passes and shots. The aim leads by 1.7 metres. As the player approaches shooting range, `Director.frameRim` checks where the rim falls in the picture after the camera has moved around the stands and posts. It can widen the lens by up to 25 degrees. Check sprints from both wings at full zoom on an upright phone as well as a wide screen in `test/camera/director.test.js`.
+
 ## Broadcast camera
 
 - `src/camera/broadcast.js` pans from a fixed seat at midcourt. It follows the handler through dribbles and limits the lead on a pass to the time left before the catch. The two stages of smoothing each take about an eighth of a second to respond. Tune the prediction with both delays in mind. The pan sets `Director.at.yaw` because movement follows the picture.
