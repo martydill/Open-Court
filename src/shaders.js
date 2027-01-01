@@ -5,6 +5,7 @@ import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
 import { NCL, LEG_STEP, HEM_LIFT } from './animation/cloth.js';
 import { EFFORT, FULL, TIGHT } from './animation/effort.js';
+import { PANEL_LIGHT, LOWER_LIGHT } from './venue/spill.js';
 import { ROW } from './game/court.js';
 import { SHEET } from './art/ink.js';
 import { CT } from './game/court.js';
@@ -25,8 +26,19 @@ const BEADS = `vec4 bead(vec3 p,float n){ vec3 i=floor(p),f=fract(p)-.5; float h
 // Edge light: the rig behind and above catches shoulders, arms and hair, which lifts players off the crowd.
 export const RIM = (d, k) => `{ vec3 wn=inverseTransformDirection(normal,viewMatrix); float e=1.-saturate(dot(normal,normalize(vViewPosition))); e=e*e*sqrt(e+1e-4); outgoingLight+=uRim*e*(.10+.90*smoothstep(-.15,.75,wn.y))*${k}*(${d}); if(uFace>0.){ float f=saturate(dot(normal,vec3(-.48,.52,.706))*.62+.38),g=pow(saturate(dot(normal,normalize(vec3(-.48,.52,.706)+normalize(vViewPosition)))),18.); outgoingLight+=uFace*vec3(1.,.97,.93)*${k}*(f*f*max(vec3(0.),${d}-.035)+.007*g); /* only a little that has no color of its own, or dark skin turns to ash */ } }
 `;
+// Diffuse light at the animated surface, also seen by the mirror.
+const LED_FILL = `
+ if(uLedOn>0.){
+   vec3 at=cameraPosition-vViewPosition*mat3(viewMatrix);
+   vec3 facing=geometryNormal*mat3(viewMatrix);
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*courtsideLight(at,facing);
+ }
+`;
 // Baked, time-varying ambient occlusion replaces three's static aoMap.
 const AO_FRAG = `
+#ifndef SKIN
+ ${LED_FILL}
+#endif
  float ao=mix(1.,vAO,uAO);
 #ifdef SKIN
  float lid=smoothstep(1.35,.75,length((vec2(abs(vRest.x),vRest.y)-vec2(.0326,1.8740))/vec2(.025,.016)))*smoothstep(.060,.075,vRest.z); ao=mix(ao,max(ao,.90),lid); // the lids lie in the open. Dark, they looked painted
@@ -61,7 +73,10 @@ const AO_FRAG = `
    float facing=saturate(dot((gSoft*mat3(viewMatrix)).xz,outward)-.35*up);
    float bounce=(1.-smoothstep(.30,2.20,world.y))*(1.-smoothstep(-1.6,.1,distanceIn));
    vec3 fill=vec3(.64,.63,.62)*front+vec3(.62,.55,.49)*floorLight*(1.+.48*bounce);
-   fill+=(vec3(.34,.36,.40)+.68*uBoards.rgb)*boards*facing;
+   if(uLedOn>0.){
+     vec3 spill=courtsideLight(world,gSoft*mat3(viewMatrix));
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*spill*bare*(.35+.50*shade)*(1.-.45*fair);
+   }else fill+=(vec3(.34,.36,.40)+.68*uBoards.rgb)*boards*facing;
    // Fair skin already gets stronger indirect light below. Leave the jaw in relief.
    reflectedLight.indirectDiffuse+=diffuseColor.rgb*fill*uCourtFill*bare*shade*(1.-.56*fair);
  }
@@ -631,6 +646,7 @@ export function patchSurface(m, kind, u) {
       transformed+=clO;`);
     let f = s.fragmentShader;
     f = f.replace('#include <common>', `#include <common>
+      ${PANEL_LIGHT}${LOWER_LIGHT}
       ${kind === 'skin' ? '#define FACES_LAMP(d) (max(dot(geometryNormal,d),dot(gSoft,d))>-mix(.29,.32,gThin))' : ''}
       varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye; uniform float uInset;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform float uGive,uCourtFill; uniform vec4 uBoards; uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gTransmission=0.,gCave=.5,gLip=0.,gSeam=0.; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen; uniform float uYoung;' + CLOSE + INKED + CREASED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${head ? CREASES + BARBER + 'float gCut=0.,gBare=0.,gFw=0.;' : kind === 'skin' ? TATTOO + TENSE : ''}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
@@ -874,6 +890,7 @@ export function patchShell(m, kind, u) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vAO=aAO; vRest=position; vRn=normal; ${towel ? 'transformed+=normal*(aOff+.004+.011*smoothstep(0.,.022,inside(position)))+vec3(0.,0.,.004*sin(position.y*70.)*step(0.,position.z));' : 'transformed+=normal*(aOff+.006*smoothstep(.05,.0,abs(uSleeve-dot(vec3(abs(position.x),position.yz)-vec3(.2335,1.598,-.027),vec3(.694,-.704,.153))))*step(uSleeve,.4)*step(.25,abs(position.x)));'}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      ${PANEL_LIGHT}${LOWER_LIGHT}
       varying float vAO; varying vec3 vRest,vRn; uniform vec3 uRim,uCol,uTrim; uniform float uFace; uniform float uClay; uniform sampler2D tWr; ${towel ? `uniform float uLong; ${SHAPE}` : 'uniform float uSleeve; uniform sampler2D tPrint;'} ${NOISE}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       { vec3 p=vRest; ${towel ? `float d=inside(p); if(d<0.) discard; vec3 k=uCol; float e=p.y-(p.x>0.?uLong:uLong+.055); if(p.z>0.) k=mix(k,uTrim,step(.022,e)*step(e,.034)+step(.040,e)*step(e,.066)); k*=.82+.30*vn(p.xy*vec2(620.,620.))*vn(p.zy*410.+7.)+.06; k*=mix(.62,1.,smoothstep(0.,.008,d));`
@@ -881,7 +898,7 @@ export function patchShell(m, kind, u) {
        if(!gl_FrontFacing) k*=.45; diffuseColor.rgb=mix(k,vec3(.46),uClay); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 c=vec2(atan(vRest.x,vRest.z+.02)*.55,vRest.y*1.9); vec3 a=texture2D(tWr,c*1.25).xyz*2.-1.,b=texture2D(tWr,c.yx*2.6+.3).xyz*2.-1.; vec3 t=normalize(dFdx(-vViewPosition)),w=normalize(cross(normal,t)); normal=normalize(normal+(t*(a.x*.62+b.x*.22)+w*(a.y*.62+b.y*.22))*${towel ? '.55' : '.8'}); }`)
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.55,1.,vAO); reflectedLight.indirectSpecular*=.6*vAO;')
+      .replace('#include <aomap_fragment>', LED_FILL + 'reflectedLight.indirectDiffuse*=mix(.55,1.,vAO); reflectedLight.indirectSpecular*=.6*vAO;')
       .replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.85+.045', 'vAO') + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'shell-' + kind; return m;
@@ -1050,8 +1067,9 @@ export function patchBall(m, u) {
 }
 
 export const COURT_PARS = `
+ ${PANEL_LIGHT}${LOWER_LIGHT}
  uniform int uHardwood; // 7 full, 3 medium, 1 low
- uniform vec3 uHeel[20]; uniform sampler2D uWear,uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uZc,uArena; varying vec3 vW;
+ uniform vec3 uHeel[20]; uniform sampler2D uWear,uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uArena; varying vec3 vW;
  #ifdef OPEN
  uniform vec3 uLine; uniform float uWorn,uPool;
  // asphalt or concrete: how light it is, about 1. x: every grain, y: only what is broad enough to be seen from afar
@@ -1180,6 +1198,12 @@ export function patchCourt(m, u) {
       // painted ground only shines a little, and only seen from low down
       { vec3 V=normalize(cameraPosition-vW); vec4 rp=uReflM*vec4(vW,1.); reflectedLight.indirectSpecular=texture2D(uSoft,rp.xy/rp.w).rgb*pow(1.-clamp(V.y,0.,1.),3.)*uReflOn*occ*tight; }
       #else
+      if(uLedOn>0.){
+        // The lacquer reflection is separate. Diffuse spill goes under
+        // the finish and respects the shadows at shoes and the ball.
+        vec3 spill=courtsideLight(vW,vec3(0.,1.,0.));
+        reflectedLight.indirectDiffuse+=(diffuseColor.rgb+vec3(.055))*spill*occ*tight*3.;
+      }
       if(lowWood){
         // Keep the rough, prefiltered venue lighting. Small bright lamps alias in the low-resolution mirror.
         reflectedLight.indirectSpecular*=uReflOn*mix(.14,1.,occ*tight);

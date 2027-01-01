@@ -4,9 +4,10 @@ import { bottle, cap, chairParts, merge, pad } from './chairs.js';
 import { buildFans, CREW, STAFF } from './fans.js';
 import { ROW } from '../game/court.js';
 import { HX } from './bowl.js';
+import { TABLE } from './spill.js';
 import { lin } from '../game/league.js';
 const PITCH = .62, SIDE = ROW.x + .68, END = 17.08; // from seat to seat, and from the middle of the court to the seats along the side and at the ends
-const LONG = 6.2, DEEP = .62, TOP = .74, DESK = ROW.x + .9, PLACES = 7; // the table: its length, depth and height, how far out the people behind it sit, and how many they are
+const LONG = TABLE.length, DEEP = .62, TOP = TABLE.top, DESK = ROW.x + .9, PLACES = 7; // the table: its length, depth and height, how far out the people behind it sit, and how many they are
 // Every seat as { x, z, yaw, part }, in metres from the middle of the court. part: which stretch of the row, for leaving out what the camera can't see
 export function places() {
   const out = []; for (let i = 0; i < 42; i++) { const z = (i - 20.5) * PITCH; if (Math.abs(Math.abs(z) - 4.65) > .35) out.push({ x: -SIDE, z, yaw: Math.PI / 2, part: z < -4.65 ? 0 : z < 4.65 ? 1 : 2 }); }

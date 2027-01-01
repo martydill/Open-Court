@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { unpack } from '../animation/anim.js';
 import { PALETTE } from '../shaders.js';
+import { PANEL_LIGHT, LOWER_LIGHT } from './spill.js';
 import { LANES } from './aisles.js';
 import { CREW, castSection, limbWeights, seated } from './seated.js';
 export { CREW };
@@ -37,7 +38,9 @@ export function buildFans(scene, D, seats, U, rnd, low) {
     varying vec3 vN;
     varying float vTee,vL,vH,vF,vBody;
     flat varying vec3 vK;
+    varying vec3 vSpill;
     #ifdef ARENA
+      ${PANEL_LIGHT}${LOWER_LIGHT}
       uniform vec3 uBall;
       uniform vec4 uPlay;
       uniform float uShow;
@@ -177,10 +180,14 @@ export function buildFans(scene, D, seats, U, rnd, low) {
       vF=dot(normalize(n+vec3(0.,.001,0.)),normalize(vec3(0.,.45,.8)));
       mat2 R=yaw(base.w);
       p*=iA.x; p.xz=R*p.xz; n.xz=R*n.xz;
+      vSpill=vec3(0.);
+      #ifdef ARENA
+        if(base.y<1.5) vSpill=courtsideLight(base.xyz+p,normalize(n+vec3(0.,.001,0.)));
+      #endif
       vH=p.y; vN=n; vU=uv; vTee=tee; vBody=step(fract(uv.x*4.),.6667); vL=light; vK=iT.yzw;
       gl_Position=low&&length(eye.xz)<.9?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(base.xyz+p,1.);
     }`,
-    fragmentShader: `uniform sampler2D map; uniform float uClay,uDim; uniform vec3 uTm,uTa; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH,vF,vBody; flat varying vec3 vK; ${PALETTE}
+    fragmentShader: `varying vec3 vSpill; uniform sampler2D map; uniform float uClay,uDim; uniform vec3 uTm,uTa; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH,vF,vBody; flat varying vec3 vK; ${PALETTE}
     void main(){ vec4 t=texture2D(map,vU); if(t.a<.42) discard; vec3 k=t.rgb; float gr=dot(k,vec3(.33));
      float skin=smoothstep(.28,.50,(k.r-k.b)/max(k.r,.02))*smoothstep(.10,.22,k.r)*step(k.g,k.r)*step(k.b,k.g+.02);
      // The last third of each atlas cell contains the head. Preserve
@@ -190,7 +197,7 @@ export function buildFans(scene, D, seats, U, rnd, low) {
      k+=face*.32*clamp(k-low,-.30*k,.30*k);
      k*=mix(vec3(1.),vK.y<.40?vec3(1.):vK.y<.72?vec3(.57,.49,.43):vec3(.29,.225,.185),skin);
      float tm=smoothstep(.86,.76,t.a)*step(.02,vTee+vBody); vec3 tc=vK.x>5.5?uTa:vK.x>4.5?uTm:vK.x>3.5?vec3(.045,.048,.056):vK.x>2.5?uTa:vK.x>1.5?uTm:cloth(vK.z); tc*=min(1.,.34/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.010)*(.45+min(gr,.5)*1.6),vK.x>.5?tm*.94:0.);
-     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF); k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*uDim*vL*(lit+face*vec3(.095,.074,.063))*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
+     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF); k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*(uDim*vL*(lit+face*vec3(.095,.074,.063))+1.2*vSpill)*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
   const poses = U.uBall ? seated(seats) : new Map();
   const crowds = geo.map(() => ({ rooms: [], data: [] })), sec = new Map(); seats.forEach(q => { const s = q[8] == null ? q[5] : 64 + q[8]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
   for (const L of sec.values()) {

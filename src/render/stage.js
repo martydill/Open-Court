@@ -15,7 +15,9 @@ export class Stage {
   constructor(renderer, { pack, tx, crowd, fans }, teams, host, phone) {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, .15, 140); this.scene.background = new THREE.Color(0x020304); this.tex = { wood: tx.wood, crowd, fans }; this.rimZ = pack.net.rim[2]; this.phone = phone; this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4();
     this.skin = { uBoards: { value: new THREE.Vector4() }, uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 }, uCourtFill: { value: 0 }, uGive: { value: 1 } }; // shared by the players' materials. uGive: how much more light fair skin gives back than its color says, which it needs under the lamps of the arena and not in the sun
-    this.court = { uArena: { value: 1 }, uHardwood: { value: 7 }, uWear: { value: floorWear(phone) }, uHeel: { value: Array.from({ length: 20 }, () => v3(0, -9, 0)) }, uClay: this.skin.uClay, uRefl: { value: null }, uReflD: { value: null }, uSoft: { value: null }, uReach: { value: new THREE.Vector2(this.camera.near, this.camera.far) }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlob: { value: Array.from({ length: SHADOWS }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(13).fill(.30)] }, uBlobFar: { value: Array(10).fill(0) } }; // and by the floor's
+    this.ledSpill = false;
+    this.skin.led = { uLedOn: { value: 0 }, uLower: { value: new Float32Array(24) }, uZc: { value: 0 } };
+    this.court = { ...this.skin.led, uArena: { value: 1 }, uHardwood: { value: 7 }, uWear: { value: floorWear(phone) }, uHeel: { value: Array.from({ length: 20 }, () => v3(0, -9, 0)) }, uClay: this.skin.uClay, uRefl: { value: null }, uReflD: { value: null }, uSoft: { value: null }, uReach: { value: new THREE.Vector2(this.camera.near, this.camera.far) }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlob: { value: Array.from({ length: SHADOWS }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(13).fill(.30)] }, uBlobFar: { value: Array(10).fill(0) } }; // and by the floor's
     this.site = null; this.siteEnv = null; this.place = null; this.actors = () => []; // site: the last place to practice in that was built, and siteEnv the light in it. place: the one we are in, from places.js, or null in the arena. actors: everything that comes and goes, left out of the captured light
     // Three supplies the current camera here, including each face of the environment map.
     this.scene.onBeforeRender = (renderer, scene, camera) => this.see(camera);
@@ -32,6 +34,7 @@ export class Stage {
   }
   // Capture the same lamps that will light the match, including after a venue change.
   arenaLight(team) {
+    this.court.uLedOn.value = 0; // keep the moving panels out of the baked light
     this.blankBoards();
     this.lights.tint(team.arena.light); this.lights.setUp(null); this.lights.aim(0, this.zc);
     this.court.uArena.value = 1;
@@ -66,6 +69,7 @@ export class Stage {
     const { scene, lights } = this, place = id ? placeOf(id) : null, built = place && !this.has(place.id); if (built) { this.swap(); this.clear(); this.site = buildPlace(scene, place, { zc: this.zc, rimZ: this.rimZ, court: this.court, tex: this.tex, ball, phone: this.phone, team }); scene.traverse(cast); }
     this.swap(place && this.site);
     this.court.uArena.value = place ? 0 : 1;
+    this.court.uLedOn.value = 0;
     lights.setUp(place);
     this.camera.far = place && place.far || 140; this.camera.updateProjectionMatrix(); this.court.uReach.value.y = this.camera.far; if (built) { if (this.site.daylight) this.site.daylight.bake(this.renderer); this.siteEnv = this.capture(5); } this.court.uReflOn.value = place ? place.shine : 1; this.skin.uGive.value = !place ? 1 : place.open ? 0 : .5; scene.environment = (place ? this.siteEnv : this.env).texture; scene.environmentIntensity = place ? place.env : .84; this.skin.uRim.value.set(...(place ? [place.rim, place.rim, place.rim] : lights.rim(2.3)));
   }
@@ -84,6 +88,8 @@ export class Stage {
     else U.uPlay.value.set(0, 0, 5, 0);
     U.uGoal.value = play?.score && play.strength > 0 ? play.age : -1;
     U.uShow.value = calm ? 0 : 1;
+    this.court.uLedOn.value = this.ledSpill ? 1 : 0;
+    if (this.ledSpill) this.arena.lightBoards();
     this.arena.walk(time, calm);
   }
   // hide what is in the camera's way and light what it looks at
