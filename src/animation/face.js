@@ -17,9 +17,104 @@ const TICS = [
 // The upper lid travels about 7.5 mm in the "down" shape. Reverse
 // a little of it as the eye turns up, stopping at a lift of 1.8 mm.
 const lidTravel = pitch => pitch > 0 ? -.24 * (1 - Math.exp(-9 * pitch)) : .9 * sm(0, -.36, pitch);
+const pulse = (t, start, rise, hold, end) => sm(start, rise, t) * (1 - sm(hold, end, t));
 export class Face {
   constructor(p, mood = 1) { this.p = p; this.know(); this.idle = 1 + Math.random() * 6; this.tic = null; this.mood = mood; this.w = new Float32Array(NE); this.g = new Float32Array(NE); this.eye = [0, 0]; this.drift = [0, 0]; this.fix = 0; this.bl = 1 + Math.random() * 3; this.bt = -1; this.glance = 0; this.gp = null; this.br = Math.random() * 6; this.heat = 0; this.joy = 0; this.low = 0; this.sigh = 4 + Math.random() * 8; this.w[I.shut] = 1; }
-  know() { this.who = this.p.pl; this.b = bearing(this.who); this.yell = this.b.yell; }
+  know() {
+    this.who = this.p.pl;
+    this.b = bearing(this.who);
+    this.yell = this.b.yell;
+    this.fouls = this.p.st?.pf ?? 0;
+    this.shot = this.contact = this.reaction = null;
+    this.resolved = false;
+  }
+  // The same floor slot may now belong to a substitute. Keep the rig,
+  // but shed the outgoing player's fatigue, expression and gaze target.
+  reset() {
+    this.know();
+    this.heat = this.joy = this.low = this.glance = 0;
+    this.gp = this.m = this.tic = null;
+    this.bt = -1;
+    this.ax = this.ay = this.fix = 0;
+    this.eye.fill(0);
+    this.p.rig.eye[3] = 0;
+    this.w.fill(0);
+    this.w[I.shut] = 1;
+  }
+  // Follow the shot itself. A rebound can clear it between two rendered
+  // frames, and a ball rattling on the rim still has a chance to go in.
+  readPlay(G, dt, aiming) {
+    const p = this.p, shot = G.ball.shot, foul = G.fouls?.pending;
+    if (this.reaction && (this.reaction.t += dt) > 1.6) this.reaction = null;
+    const last = this.shot;
+    if (last && last !== shot && !this.resolved) this.result(last);
+    if (shot?.by === p && (!shot.line || shot.line === p.st)) {
+      if (shot !== last) this.resolved = false;
+      if (!this.resolved && (shot.done || shot.scored)) {
+        this.result(shot);
+        this.resolved = true;
+      }
+      this.shot = shot;
+    } else this.shot = null;
+
+    const count = p.st?.pf ?? 0;
+    if (count > this.fouls) this.reaction = { kind: 'whistle', t: 0 };
+    this.fouls = count;
+    if (foul && foul !== this.contact && foul.p === p && !foul.shot.scored) this.reaction = { kind: 'contact', t: 0 };
+    this.contact = foul;
+    // Named celebrations and the final result have their own timing.
+    if (p.cel || p.emo || aiming) this.reaction = null;
+  }
+  result(s) {
+    if (s.late || s.given || s.fouled && !s.scored) return;
+    const strength = s.ft ? .55 : s.dunk || s.pts === 3 || s.fouled ? 1 : .78;
+    this.reaction = { kind: s.scored ? 'make' : 'miss', t: 0, strength };
+  }
+  // Short, overlapping movements. The lids can react before the jaw
+  // and the mouth can relax before the brow. Return extra lid closure.
+  respond() {
+    const { kind, t, strength = 1 } = this.reaction, g = this.g;
+    const k = strength * clamp(this.mood, .72, 1.12);
+    if (kind === 'miss') {
+      const pinch = k * pulse(t, .05, .18, .29, .58);
+      const sigh = k * pulse(t, .26, .52, .70, 1.16);
+      const frown = k * pulse(t, .10, .35, .63, 1.36);
+      g[I.smile] *= 1 - Math.min(1, 1.4 * frown);
+      g[I.sad] = Math.max(g[I.sad], .80 * frown);
+      g[I.focus] += .40 * pinch;
+      g[I.brow] += .32 * sigh;
+      g[I.blow] = g[I.blow] * (1 - frown) - .47 * pinch + .65 * sigh;
+      g[I.jaw] = g[I.jaw] * (1 - .85 * pinch) + .13 * sigh;
+      g[I.part] *= 1 - .82 * pinch;
+      return .78 * pinch;
+    }
+    if (kind === 'contact') {
+      const brace = pulse(t, 0, .065, .14, .36);
+      g[I.effort] = Math.max(g[I.effort], .85 * brace);
+      g[I.jaw] = Math.max(g[I.jaw], .34 * pulse(t, .05, .18, .24, .48));
+      return .84 * brace;
+    }
+    if (kind === 'whistle') {
+      // A quick look of disbelief, then two syllables of protest.
+      const surprise = pulse(t, .05, .20, .31, .58);
+      const protest = pulse(t, .29, .53, .91, 1.42);
+      const speech = .39 * pulse(t, .34, .46, .51, .65) + .29 * pulse(t, .63, .76, .83, 1.03);
+      g[I.brow] = Math.max(g[I.brow], .94 * surprise);
+      g[I.focus] = Math.max(g[I.focus], .86 * protest);
+      g[I.jaw] = Math.max(g[I.jaw], .19 * surprise + speech);
+      g[I.part] = Math.max(g[I.part], .33 * surprise + .19 * protest);
+      g[I.blow] -= .26 * pulse(t, .93, 1.07, 1.20, 1.43);
+      return .14 * protest;
+    }
+    // A quick eyebrow lift leads the smile. Leave the sustained response
+    // to the player's own celebration style.
+    const lift = k * pulse(t, .025, .135, .20, .46);
+    const smile = k * pulse(t, .14, .39, .69, 1.34);
+    g[I.brow] = Math.max(g[I.brow], .64 * lift);
+    g[I.smile] = Math.max(g[I.smile], (this.yell === 'cool' ? .42 : .76) * smile);
+    g[I.focus] *= 1 - .75 * smile;
+    return .12 * smile;
+  }
   // where he is looking: the ball, his man, the rim, or somewhere else while play is stopped
   target(G, dt) { if (this.p.cel) return null; const p = this.p, b = G.ball, own = b.own === p, a = p.act, A = p.A || {}; if ((this.glance -= dt) < 0) { this.glance = .7 + Math.random() * 2.2; const r = Math.random(); if (p.emo) this.gp = null; else if (own && !a) this.gp = r < .35 ? 'rim' : r < .72 ? 'mate' : A.who ? 'man' : 'rim'; else if (G.phase === 'live' && !G.o.solo) this.gp = r < .72 ? 'ball' : r < .9 ? 'man' : 'ahead'; else this.gp = r < .4 ? 'ahead' : r < .7 ? 'mate' : 'ball'; if (this.gp === 'mate') { const l = G.p.filter(q => q !== p && q.team === p.team && !q.off); this.m = l[Math.floor(Math.random() * l.length)]; if (!this.m) this.gp = 'ball'; } }
     if (a && a.name === 'shot' || a && a.name === 'layup') return [0, 3.05, G.hoop(p.team)];
@@ -71,10 +166,11 @@ export class Face {
   }
   update(G, dt) {
     const p = this.p, R = p.rig, g = this.g, w = this.w, a = p.act, sp = len2(p.vx, p.vz), A = p.A || {}, live = G.phase === 'live', own = G.ball.own === p; dt = clamp(dt, 0, .1); g.fill(0);
-    if (p.pl !== this.who) this.know();
+    if (p.pl !== this.who) this.reset();
     // Track the target every frame. Only the small fixation offsets are intermittent.
     const T = this.target(G, dt);
     const aiming = a && (a.name === 'shot' || a.name === 'layup') && a.t < (a.rel ?? .5);
+    this.readPlay(G, dt, aiming);
     if ((this.fix -= dt) < 0) {
       this.fix = .18 + Math.random() * .42;
       this.drift[0] = (Math.random() - .5) * .016;
@@ -151,8 +247,40 @@ export class Face {
       g[I.sad] *= 1 - J;
     }
     if (L > .01) { g[I.sad] = Math.max(g[I.sad], L * (mad ? .35 : 1) * (1 - .5 * sour)); g[I.smile] *= 1 - L; g[I.focus] = Math.max(g[I.focus], mad ? 1.1 * L * hardly : .2 * L); g[I.blow] = Math.min(g[I.blow], -(mad ? .28 : .16) * L); if (mad) { g[I.effort] = .50 * L; g[I.jaw] = .12 * L; } }
-    // a celebration says how he looks, and when he yells
-    if (cel) { const { t, len } = p.cel, k = sm(.05, .4, t) * sm(0, .4, len - t), y = cel.shout ? sm(cel.shout[0] - .12, cel.shout[0] + .10, t) * (1 - sm(cel.shout[1] - .25, cel.shout[1], t)) : 0; if (cel.face === 'stern') { g[I.focus] = Math.max(g[I.focus], .85 * k); for (const n of ['jaw', 'part', 'smile']) g[I[n]] *= 1 - k; } if (y > 0) { g[I.jaw] = Math.max(g[I.jaw], (.78 + .08 * Math.sin(t * 31)) * y); g[I.effort] = Math.max(g[I.effort], .75 * y); g[I.focus] = Math.max(g[I.focus], .6 * y); g[I.smile] *= 1 - .6 * y; g[I.part] *= 1 - y; } if (cel.face === 'asleep') { bk = Math.max(bk, k); g[I.smile] = Math.max(g[I.smile], .35 * k); g[I.jaw] = 0; } }
+    // Between plays the lips part for the intake, then round on the
+    // exhale. Keep the existing quiet breathing during ordinary play.
+    if (!live && !a && !cel && !emo && !glad && !low && gst !== 'call' && gst !== 'point' && !this.reaction && !p.stun) {
+      const winded = sm(.28, .95, H);
+      const out = winded * sm(-.65, .78, Math.sin(this.br - 1.65));
+      g[I.jaw] += .13 * winded * br;
+      g[I.part] *= 1 - .68 * out;
+      if (out > 0) g[I.blow] = Math.max(g[I.blow], .55 * out);
+      bk = Math.max(bk, .17 * out);
+    }
+    if (this.reaction) bk = Math.max(bk, this.respond());
+    if (cel) {
+      const { t, len } = p.cel, k = sm(.05, .4, t) * sm(0, .4, len - t);
+      if (cel.face === 'stern') {
+        g[I.focus] = Math.max(g[I.focus], .85 * k);
+        for (const n of ['jaw', 'part', 'smile']) g[I[n]] *= 1 - k;
+      }
+      if (cel.shout) {
+        const [start, end] = cel.shout;
+        const breath = pulse(t, start - .35, start - .18, start - .12, start + .04);
+        const shout = pulse(t, start - .10, start + .09, end - .24, end);
+        const peak = pulse(t, start, start + .11, start + .18, start + .46);
+        const recover = pulse(t, end - .16, end + .06, end + .15, end + .46);
+        g[I.brow] = Math.max(g[I.brow], .58 * breath);
+        g[I.jaw] = Math.max(g[I.jaw] * (1 - .65 * (breath + recover)), (.73 + .16 * peak) * shout);
+        g[I.effort] = Math.max(g[I.effort], .76 * shout);
+        g[I.focus] = Math.max(g[I.focus], .62 * shout);
+        g[I.smile] *= 1 - .64 * shout;
+        g[I.part] = Math.max(g[I.part], .32 * breath) * (1 - shout);
+        g[I.blow] += .34 * recover;
+        bk = Math.max(bk, .22 * peak + .14 * recover);
+      }
+      if (cel.face === 'asleep') { bk = Math.max(bk, k); g[I.smile] = Math.max(g[I.smile], .35 * k); g[I.jaw] = 0; }
+    }
     g[I.down] = lidTravel(this.eye[1]); g[I.brow] += sm(.12, .32, this.eye[1]) * (playing ? .17 : .35);
     const release = grin ? sm(.22, .73, w[I.smile]) : g[I.smile] * 1.2;
     g[I.shut] = clamp(1 - g[I.jaw] * 5 - g[I.part] * 2 - release - g[I.effort] * 2, 0, 1);
