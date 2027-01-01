@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { canvas, ctex } from '../art/canvas.js';
 import { logo } from '../art/logos.js';
 import { lum, lin } from '../game/league.js';
+import { enamel as finish, prints } from './enamel.js';
 import { clamp, dice } from '../math.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AHEAD = V(0, 0, 1);
 
@@ -59,12 +60,20 @@ function haze() {
     for (let i = 0; i < 70; i++) { const x = R() * w, y = R() * h, r = 90 + R() * 260, a = R() * 6; g.strokeStyle = `rgba(255,255,255,${.008 + R() * .014})`; g.lineWidth = 10 + R() * 34; g.beginPath(); g.arc(x, y, r, a, a + .5 + R()); g.stroke(); }
     for (let i = 0; i < 34; i++) { const x = w / 2 + (R() + R() - 1) * w * .30, y = h * .58 + (R() + R() - 1) * h * .36, r = 22 + R() * 16, q = g.createRadialGradient(x, y, r * .2, x, y, r); q.addColorStop(0, `rgba(255,255,255,${.02 + R() * .035})`); q.addColorStop(.8, `rgba(255,255,255,${.015 + R() * .03})`); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
     for (const [x0, y0, x1, y1] of [[0, 0, 0, 60], [0, h, 0, h - 90], [0, 0, 50, 0], [w, 0, w - 50, 0]]) { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(255,255,255,.12)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
+    prints(g, w, h);
   })); smears.anisotropy = 8; smears.keep = true; return smears;
 }
 // Clear where nothing is reflected and bright where something is; ordinary transparency would fade the reflections too.
 export function glassy() {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xbfdcd6, roughness: .42, roughnessMap: haze(), alphaMap: haze(), opacity: .24, ior: 1.68, transparent: true, premultipliedAlpha: true, depthWrite: false });
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'gl_FragColor=vec4(totalDiffuse*diffuseColor.a+totalSpecular,diffuseColor.a);').replace('#include <premultiplied_alpha_fragment>', ''); }; return m;
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xbfdcd6, roughness: .62, roughnessMap: haze(), alphaMap: haze(), opacity: .30, ior: 1.52, transparent: true, premultipliedAlpha: true, depthWrite: false });
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+    float grazing=pow(1.-saturate(dot(normal,geometryViewDir)),4.);
+    float edge=min(min(vAlphaMapUv.x,1.-vAlphaMapUv.x)*1.83,min(vAlphaMapUv.y,1.-vAlphaMapUv.y)*1.067);
+    float bevel=1.-smoothstep(.002,.016,edge);
+    float cover=clamp(diffuseColor.a+.16*grazing+.16*bevel,0.,.48);
+    vec3 pane=mix(totalDiffuse,vec3(.052,.155,.126),.76*bevel);
+    gl_FragColor=vec4(pane*cover+totalSpecular*(1.3+.44*grazing),cover);
+  `).replace('#include <premultiplied_alpha_fragment>', ''); }; return m;
 }
 // Everything printed on the padding and the steel, on one sheet 1024 px wide. Each place is [x, y, w, h], with room between
 // them so that they don't run together when they are drawn small.
@@ -108,7 +117,10 @@ export function buildRim(hoop, front, rimZ, enamel, iron) {
 
   // ---- the rim, built around its hinge so that it can bend. It hangs 12 hooks for the net.
   const ring = new Parts(), rg = new THREE.Group(); rg.name = 'rim'; rg.position.set(0, 3.0, rimZ + .36); const E = (m, g, x = 0, y = 0, z = 0) => ring.add(m, g, x, y - 3.0, z - .36), RR = .2376; // z counts from the middle of the ring
-  E(enamel, new THREE.TorusGeometry(RR, .009, 14, 88).rotateX(Math.PI / 2), 0, 3.048, 0);
+  const tube = new THREE.TorusGeometry(RR, .009, 20, 128).rotateX(Math.PI / 2);
+  const uv = tube.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 2);
+  E(enamel, tube, 0, 3.048, 0);
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; E(enamel, new THREE.TorusGeometry(.0085, .0024, 6, 12).rotateY(-a), Math.cos(a) * (RR - .008), 3.0395, Math.sin(a) * (RR - .008)); }
   { // the plate from the ring back to the spring box, cut to the curve of the ring
     const s = new THREE.Shape(), a0 = .52; s.moveTo(-.075, .338); s.lineTo(.075, .338); s.lineTo(Math.sin(a0) * RR, Math.cos(a0) * RR); for (let i = 1; i <= 14; i++) { const a = a0 - 2 * a0 * i / 14; s.lineTo(Math.sin(a) * RR, Math.cos(a) * RR); } s.closePath(); const hole = new THREE.Path(); hole.absellipse(0, .272, .026, .012, 0, Math.PI * 2, true); s.holes.push(hole);
@@ -119,7 +131,7 @@ export function buildRim(hoop, front, rimZ, enamel, iron) {
   ring.into(rg); hoop.add(rg);
 }
 // what a rim is painted with, and the steel in it
-export const rimPaint = () => [new THREE.MeshPhysicalMaterial({ color: 0xdb3f0b, roughness: .42, metalness: .1, clearcoat: .55, clearcoatRoughness: .22 }), new THREE.MeshStandardMaterial({ color: 0x6b747b, roughness: .45, metalness: .6, vertexColors: true })];
+export const rimPaint = () => [finish(), new THREE.MeshStandardMaterial({ color: 0x6b747b, roughness: .45, metalness: .6, vertexColors: true })];
 
 // --------------------------------------------------------------- the basket
 // paint: the club's court colour, for the padding. accent: its trim. Returns the basket at the +z end and clock(shot, time).

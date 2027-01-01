@@ -37,6 +37,12 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 - `App.compile` gets the scene shaders ready while the loading screen or the curtain is still up. three.js would otherwise compile each one when the camera first turns to it, and the game would stop for a moment. A see-through material that shows both sides of something flat should have `forceSinglePass`, or it is drawn twice.
 - What holds up a basket is only left out of the picture when the camera looks down from above (`cam.above`, which `Director.play` sets). When it follows play from behind that basket, the stand and the shot clock fade instead (`cam.thin`): `Baskets` keeps a see-through copy of them for that. From any angle but above `passPost` in `src/camera/director.js` takes the camera round it.
 
+## Rim and glass
+
+The torus in `hoop.js` keeps its own UVs as the rim tilts. Its U starts at 2 so the spring cover and hooks can share the same draw without receiving the ring's scuffs. The wear texture in `enamel.js` repeats across both seams. The inside of the ring lies at V = .5 and the top at .75. The normal mip chain filters out the individual marks as the camera backs away.
+
+The backboard uses the same haze map for coverage and roughness. Fingertip impressions belong in that map so they soften highlights. Keep the reflection separate from the transparent base colour and check both ends in a low replay.
+
 ## Nets
 
 `src/render/net.js` interpolates the nine rows of the recorded swish. The clip travels towards the backboard. Turn its displacements in steps of one hook and shift the point indices back by the same amount to steer the recoil without moving the attachments. The free rows follow the displayed ball until it clears the hem. Leave room for the cord between knots when checking clearance. The hooks turn with the rim on a dunk while the lower rows hang under their own weight.
