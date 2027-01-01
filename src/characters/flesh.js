@@ -91,17 +91,18 @@ export class Flesh {
             p1 = .018 * lop(t, .47, .20, .155) * round(angle, 0, .98)
               + .004 * bump(t, .62, .17) * round(angle, 1.32, .55)
               - .0025 * bump(t, .78, .11) * round(angle, 0, .76);
-          } else {
-            // The tendons stop at the wrist so the hand can stay on the ball.
-            p1 = .62 * tensed.fore(t, angle) + .0028 * bump(t, .77, .17)
-              * (ridge(angle, .42, .21) + ridge(angle, -.35, .19)) * sm(.85, .74, t);
-          }
-          p2 = tensed[s](t, angle) - FULL * p1; /* in place of what bending the elbow does */ }
+          } else p1 = .62 * tensed.fore(t, angle);
+          p2 = tensed[s](t, angle) - FULL * p1; // replace the shape from bending the elbow
+          // A deliberate flex draws the distal tendons. Bending the
+          // elbow alone leaves them slack. Stop before the grip.
+          if (k === 2) p2 += .0028 * bump(t, .77, .17)
+            * (ridge(angle, .42, .21) + ridge(angle, -.35, .19)) * sm(.85, .74, t);
+        }
         else if (k === 4) {
           relief = lower(t, Math.atan2(sg * c[0], -c[2]));
           const back = sm(.2, -.7, c[2]);
           // The inner head finishes lower and the Achilles stays narrow.
-          p1 = back * (.012 * bump(t, .24 - .05 * sg * c[0], .145)
+          p1 = back * sm(.20, .25, y) * sm(.60, .56, y) * (.012 * bump(t, .24 - .05 * sg * c[0], .145)
             * (.78 + .22 * Math.abs(c[0])) + .0035 * bump(t, .68, .17) * bump(c[0], 0, .29));
         }
         if (k >= 3) {
