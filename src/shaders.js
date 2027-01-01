@@ -728,15 +728,30 @@ export function patchSurface(m, kind, u) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vAO=aAO; ${kind === 'skin' && !head ? 'vAO=mix(vAO,max(vAO,.95),saturate(vTight*1.5)*smoothstep(.165,.215,abs(position.x))); /* the shade on the inside of the arm belongs to one that hangs by his side */' : ''} vRest=position${head ? '-aSkull /* where it is on every head, whatever the shape of this one */' : ''}; transformed+=normal*uFat*(1.-smoothstep(1.50,1.66,position.y)); ${kind === 'uniform' ? 'vEdge=aEdge*.08; if(uCut==0.&&uSeat.z>0.){ float z=min(position.z,-.015); float k=uSeat.z*smoothstep(.98,.82,position.y); transformed.z+=(-.015-z)*.66*k; float x=abs(position.x); transformed.x+=sign(position.x)*max(0.,.10-x)*.35*k*smoothstep(.004,.02,x)*smoothstep(.82,.76,position.y); } transformed+=normal*(.0028+(aEdge>.99&&uCut==0.?.002*smoothstep(.925,.95,uv.y):0.)-(uCut<0.?.0046*smoothstep(1.45,1.52,position.y)*(1.-smoothstep(.0,.011,vEdge)):0.)); /* the hem of the armholes and collar rolls in to the skin */' : ''}`);
     if (head) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      vec3 exP=vec3(0.); vOpen=0.; vExpression=vec4(0.); if(uEx>0&&position.y>1.60&&position.z>.0){ int bw=textureSize(boneTexture,0).x; for(int i=0;i<uEx;i++){ int j=${CL0 - 4}+i/4; float w=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; if(abs(w)>.004){
-        if(i==0) w=lidWeight(w,position.x);
-        if(i==5) vExpression.x=w;
-        if(i==2) vExpression.y=w;
-        if(i==3) vExpression.z=w;
-        if(i==6) vExpression.w=w;
-        vOpen+=w*(i==1?3.:i==2?.8:i==3?.8:i==8?.7:0.); int width=textureSize(tEx,0).x;
+      vec3 exP=vec3(0.); vOpen=0.; vExpression=vec4(0.); if(uEx>0&&position.y>1.60&&position.z>.0){
+        int bw=textureSize(boneTexture,0).x, width=textureSize(tEx,0).x;
         int id=gl_VertexID>=3*width?gl_VertexID-uExGap:gl_VertexID;
-        ivec2 q=ivec2(id%width,id/width+i*6); exP+=w*texelFetch(tEx,q,0).xyz; objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz; } } objectNormal=normalize(objectNormal); }`)
+        ivec2 base=ivec2(id%width,id/width);
+        // Four consecutive expressions share a texel. Keep their original summation order.
+        vec4 weights;
+        for(int i=0;i<uEx;i++){
+          if(i%4==0){
+            int j=${CL0 - 4}+i/4;
+            weights=texelFetch(boneTexture,ivec2(j%bw,j/bw),0);
+          }
+          float w=weights[i%4];
+          if(abs(w)<=.004) continue;
+          if(i==0) w=lidWeight(w,position.x);
+          if(i==5) vExpression.x=w;
+          if(i==2) vExpression.y=w;
+          if(i==3) vExpression.z=w;
+          if(i==6) vExpression.w=w;
+          vOpen+=w*(i==1?3.:i==2?.8:i==3?.8:i==8?.7:0.);
+          ivec2 q=base+ivec2(0,i*6);
+          exP+=w*texelFetch(tEx,q,0).xyz;
+          objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz;
+        }
+        objectNormal=normalize(objectNormal); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed+=exP;`);
     if (kind === 'skin' && !head || kind === 'cloth' || uni) s.vertexShader = s.vertexShader
@@ -1106,7 +1121,27 @@ export function patchShell(m, kind, u) {
   };
   m.customProgramCacheKey = () => 'shell-' + kind; return m;
 }
-let THREE_CHUNK; export const setChunks = c => { THREE_CHUNK = c; c.shadowmap_pars_fragment += SOFT_SHADOW; c.lights_fragment_begin = c.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow && FACES_LAMP( directLight.direction ) ) ? getShadow( directionalShadowMap'); };
+let THREE_CHUNK;
+export function setChunks(c) {
+  THREE_CHUNK = c;
+  // Players, warm-ups and suits all bind detached at the identity. Let the
+  // compiler drop both bind transforms for positions, normals and tangents.
+  c.skinning_pars_vertex = c.skinning_pars_vertex
+    .replace('uniform mat4 bindMatrix;', 'const mat4 bindMatrix = mat4(1.0);')
+    .replace('uniform mat4 bindMatrixInverse;', 'const mat4 bindMatrixInverse = mat4(1.0);');
+  // Every use of these matrices is weighted, including joint and cloth
+  // corrections. Each unused influence saves four bone texture reads.
+  c.skinbase_vertex = `
+#ifdef USE_SKINNING
+  mat4 boneMatX = getBoneMatrix( skinIndex.x );
+  mat4 boneMatY = skinWeight.y == 0.0 ? mat4(0.0) : getBoneMatrix( skinIndex.y );
+  mat4 boneMatZ = skinWeight.z == 0.0 ? mat4(0.0) : getBoneMatrix( skinIndex.z );
+  mat4 boneMatW = skinWeight.w == 0.0 ? mat4(0.0) : getBoneMatrix( skinIndex.w );
+#endif
+`;
+  c.shadowmap_pars_fragment += SOFT_SHADOW;
+  c.lights_fragment_begin = c.lights_fragment_begin.replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap', '( directLight.visible && receiveShadow && FACES_LAMP( directLight.direction ) ) ? getShadow( directionalShadowMap');
+}
 
 // Shadows that soften with distance, like those of a wide rig of lamps: crisp under a shoe, a blur three metres below the rim.
 // First look towards the lamp for whatever is in the way, then blur by how far off it is. shadowRadius is the width of the lamp:
