@@ -50,7 +50,7 @@ export class Viewer {
       const main = capture(p, q), second = partner && capture(partner, other);
       ball.follow(G.ball); const { position: b, quaternion: u } = ball, hips = p.rig.bone('Pelvis', [0, 0, 0]);
       if (partner) for (const i of [0, 2]) hips[i] = (hips[i] + second.P[i]) / 2;
-      return { ...main, second, ball: [b.x, b.y, b.z], turn: u.toArray(), seen: t.seen, tilt: G.hoops.rim.map(r => r.a), ago: G.hoops.through.map(s => G.t - s), entry: G.hoops.entry.slice(), note: t.note, hips };
+      return { ...main, second, ball: [b.x, b.y, b.z], turn: u.toArray(), squash: ball.squash, seen: t.seen, tilt: G.hoops.rim.map(r => r.a), ago: G.hoops.through.map(s => G.t - s), entry: G.hoops.entry.slice(), note: t.note, hips };
     });
     const stand = p.rig.lift(p.rig.L.stand) * p.s; for (const f of this.reel) spots.push([f.hips[0], AIM * p.s + Math.max(0, f.hips[1] - stand) * RISE, f.hips[2]]); this.path = smooth(spots, EASE); G.p.forEach(o => { o.off = o !== p && o !== partner; }); squad.seen.G = null; app.G = G; this.take = take;
   }
@@ -82,6 +82,7 @@ export class Viewer {
       if (prev.seen && b.seen && next.seen) ball.position.set(...a.ball.map((v, k) => sample(prev.ball[k], v, b.ball[k], next.ball[k], true)));
       else ball.position.set(...a.ball.map((v, k) => v + (c.ball[k] - v) * w));
       ball.quaternion.copy(S[0].fromArray(a.turn)).slerp(S[1].fromArray(c.turn), w);
+      ball.squash = a.squash + w * (c.squash - a.squash);
     } else ball.position.set(0, -9, 99); // out of the way, with its shadow
     for (const k of [0, 1]) { baskets.tilt[k] = sample(prev.tilt[k], a.tilt[k], b.tilt[k], next.tilt[k]); baskets.swing(k, a.ago[k] + w * STEP, a.entry[k], ball.position); }
   }

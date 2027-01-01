@@ -9,18 +9,19 @@ const STEP = TAU / HOOKS, CLEAR = CT.B + .015;
 
 // Use the same pose at a given time whether playing forwards, cutting
 // between replay angles or dragging the animation viewer backwards.
-export function netPose(out, frames, frame, rimZ, sign, tilt, entry, ball) {
+export function netPose(out, frames, frame, rimZ, sign, tilt, entry, ball, hit = 7) {
   const last = frames.length / SIZE - 1;
   const f = clamp(frame, 0, last), a = Math.floor(f) * SIZE, b = Math.min(a + SIZE, last * SIZE), t = f % 1;
   const pivot = rimZ + sign * .36, sin = Math.sin(tilt) * sign, cos = Math.cos(tilt);
-  // Turn the displacement by whole hook spacings. Re-index the source
-  // around each row so a shot from the wing never twists the top loose.
-  let turn = 0, kick = 1, pull = 0, x = 0, z = 0;
+  // Rotate the displacement, sampling between adjacent knots in each
+  // row. A slight change of entry angle must not jump a whole hook.
+  let turn = 0, kick = 1, pull = 0, x = 0, z = 0, speed = 0;
   if (entry && f > 0) {
     const dx = entry.x + .065 * entry.vx, dz = entry.z + .065 * entry.vz;
     const travel = len2(dx, dz);
-    if (travel > .001) turn = Math.round(Math.atan2(sign * dx, sign * dz) / STEP);
-    kick = .30 + .30 * sm(2, 7, -entry.vy) + .22 * sm(0, .24, travel);
+    turn = Math.atan2(sign * dx, sign * dz) / STEP;
+    speed = sm(2, 8, -entry.vy);
+    kick = (.30 + .30 * speed + .22 * sm(0, .24, travel)) * sm(0, .06, travel);
     // While the ball is inside, the mouth follows its actual position.
     // Let the recorded recoil take over as the ball clears the hem.
     const drop = CT.RIM - ball.y, release = .52 + .08 * clamp(-entry.vy, 2.5, 9);
@@ -32,15 +33,21 @@ export function netPose(out, frames, frame, rimZ, sign, tilt, entry, ball) {
     z *= limit;
   }
   const c = Math.cos(turn * STEP), s = Math.sin(turn * STEP);
+  const steps = Math.floor(turn), blend = turn - steps;
+  const shift = (i, j) => mix(mix(frames[a + i], frames[b + i], t) - frames[i],
+    mix(frames[a + j], frames[b + j], t) - frames[j], blend);
   const amount = kick * (1 - pull) * sm(last, last - 8, f);
   for (let i = 0; i < POINTS; i++) {
     const p = 3 * i, column = i % HOOKS;
-    const j = p + 3 * ((column + HOOKS - turn) % HOOKS - column);
-    const dx = mix(frames[a + j], frames[b + j], t) - frames[j];
-    const dy = mix(frames[a + j + 1], frames[b + j + 1], t) - frames[j + 1];
-    const dz = mix(frames[a + j + 2], frames[b + j + 2], t) - frames[j + 2];
+    const source = (column + HOOKS - steps) % HOOKS;
+    const j = p + 3 * (source - column), k = j + (source ? -3 : 3 * (HOOKS - 1));
+    const dx = shift(j, k), dy = shift(j + 1, k + 1), dz = shift(j + 2, k + 2);
     const depth = CT.RIM - frames[p + 1], follow = pull * sm(.012, .23, depth);
-    const rise = frames[p + 1] - 3 + amount * dy - .024 * follow;
+    // The downward tug travels to the hem, then springs back. A straight
+    // swish stretches the net even with no sideways momentum.
+    const free = sm(.012, .44, depth), phase = f - hit - free * 4;
+    const tug = speed * free * sm(-1, 3, phase) * sm(18, 5, phase) * Math.cos((phase - 3) * .34);
+    const rise = frames[p + 1] - 3 + amount * dy - .024 * follow - .048 * tug;
     const reach = frames[p + 2] - pivot + amount * (c * dz - s * dx) + z * follow;
     out[p] = frames[p] + amount * (c * dx + s * dz) + x * follow;
     out[p + 1] = 3 + rise * cos + reach * sin;

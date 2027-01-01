@@ -1,6 +1,7 @@
 // The ball against the floor, rim and glass; the sprung rim; and bodies against each other.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { backspin, dribbleTurn, rebound } from '../../src/game/rotation.js';
 import { empty, put, events, names, HOOP, DT, CT, dist } from '../helpers.js';
 
 const ball = (o, more = {}) => ({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, rimT: -9, ...o, ...more });
@@ -8,8 +9,81 @@ const step = (G, s, done, n = 600) => { for (let i = 0; i < n; i++) { G.t += DT;
 
 describe('flight and floor', () => {
   test('falls under gravity', () => { const G = empty(), s = ball({ y: 5, vx: 2 }); for (let i = 0; i < 30; i++) G.flight.integrate(s, DT); assert.ok(Math.abs(s.x - 1) < 1e-9); assert.ok(Math.abs(s.y - (5 - .5 * 9.81 * .25)) < .03); assert.ok(Math.abs(s.vy + 9.81 * .5) < 1e-9); });
+  test('floor contact lasts through a short substep and clears as the ball rises', () => {
+    const G = empty(), b = Object.assign(G.ball, { st: 'free', own: null, y: CT.B + .01, vy: -7 });
+    G.phase = 'dead';
+    G.flight.step(1 / 120);
+    assert.ok(b.impact.speed > 7 && b.vy > 0);
+    G.flight.step(1 / 120);
+    assert.equal(b.impact.age, 1 / 120);
+    G.flight.step(DT);
+    assert.equal(b.impact, null);
+    assert.equal(events(G, 'bounce').length, 1);
+  });
   test('a bounce comes back lower, and says so', () => { const G = empty(), s = ball({ y: 2 }); step(G, s, s => s.vy > 0); assert.equal(events(G, 'bounce').length, 1); let top = 0; step(G, s, s => { top = Math.max(top, s.y); return s.vy < 0; }); assert.ok(top > .9 && top < 1.4, `back up to ${top}`); });
-  test('it never sinks through the floor and comes to rest', () => { const G = empty(), s = ball({ y: 2, vx: 3 }); for (let i = 0; i < 900; i++) { G.flight.integrate(s, DT); assert.ok(s.y >= CT.B - 1e-9); } assert.ok(Math.abs(s.vx) < .01 && Math.abs(s.vy) < .3); });
+  test('it never sinks through the floor and comes to rest', () => { const G = empty(), s = ball({ y: 2, vx: 3, w: 12 }); for (let i = 0; i < 900; i++) { G.flight.integrate(s, DT); assert.ok(s.y >= CT.B - 1e-9); } assert.ok(Math.abs(s.vx) < .01 && Math.abs(s.vy) < .3 && s.w < .01); });
+});
+
+describe('ball rotation', () => {
+  test('a quicker wrist puts more backspin on the shot, a soft finish less', () => {
+    const shot = { name: 'shot', rel: .636, rate: 1.1, f: { hold: 1 } };
+    const w = backspin(shot);
+    assert.ok(w < -12 && w > -16);
+    assert.ok(backspin({ ...shot, rate: .92 }) > w);
+    assert.ok(backspin({ ...shot, f: { hold: 1.15 } }) < w);
+    assert.ok(backspin({ name: 'layup', rate: 1.1 }) > w);
+    assert.equal(backspin({ dunk: true }), 0);
+  });
+
+  test('opposite crossovers roll in opposite directions and keep turning after release', () => {
+    for (const side of [-1, 1]) {
+      const p = { yaw: 0, dw: { touch: true, n: [side * .5, -.86, 0] } };
+      const b = ball({ spin: 0 });
+      dribbleTurn(b, p, DT);
+      p.dw.touch = false;
+      b.lead = [.08 * side, 0, 0];
+      dribbleTurn(b, p, DT);
+      const { wz } = b.roll, spin = b.spin;
+      assert.ok(wz * side < 0);
+      p.yaw = Math.PI;
+      dribbleTurn(b, p, DT);
+      assert.equal(b.roll.wz, wz);
+      assert.ok(b.spin > spin);
+      b.impact = { speed: 5, age: 0 }; b.lead[0] *= 2;
+      dribbleTurn(b, p, DT);
+      assert.ok(Math.abs(b.roll.wz) > Math.abs(wz));
+    }
+  });
+
+  test('backspin kicks down off the glass and slows forward travel on top of the rim', () => {
+    for (const glass of [true, false]) {
+      const hit = w => {
+        const b = ball({ ax: [1, 0, 0], w, vx: 1, vy: -4, vz: 5 });
+        const energy = () => b.vx ** 2 + b.vy ** 2 + b.vz ** 2 + 2 / 3 * (CT.B * b.w) ** 2;
+        const start = energy();
+        if (glass) rebound(b, 0, 0, -1, 5, true);
+        else rebound(b, 0, 1, 0, 4, false);
+        assert.ok(energy() < start);
+        assert.ok(Math.abs(Math.hypot(...b.ax) - 1) < 1e-9);
+        return b;
+      };
+      const back = hit(-14), top = hit(14);
+      assert.ok(glass ? back.vy < top.vy : back.vz < top.vz);
+    }
+  });
+
+  test('a forecast turns the ball without changing the live axis or emitting a glass hit', () => {
+    const G = empty(), b = Object.assign(G.ball, { ax: [1, 0, 0], w: -14, x: .45, y: 3.5, z: HOOP + .25, vy: -2, vz: 5 });
+    const forecast = G.flight.forecast();
+    G.flight.integrate(forecast, DT, true);
+    assert.deepEqual(b.ax, [1, 0, 0]);
+    assert.equal(b.w, -14);
+    assert.notEqual(forecast.w, b.w);
+    assert.equal(names(G).length, 0);
+    G.flight.integrate(b, DT);
+    assert.deepEqual(forecast, G.flight.forecast());
+    assert.equal(events(G, 'glass').length, 1);
+  });
 });
 
 describe('into the hands', () => {

@@ -14,6 +14,8 @@ For a hitch, compare single steps with quarter speed. The viewer records 60 pose
 
 `src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one or two players, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 
+Step backwards over a crossover to check the ball at floor contact. Each pose keeps the compression and turn so the bounce looks the same from either direction.
+
 When a dribble loops, compare the last frame with the first. A bounce and a stride can have different periods. `loopRange` in `takes.js` compares two consecutive poses at both ends, gives extra weight to the joint or ball furthest out of place, and can move the start up to 90 frames into the recording. The loop still has to meet its minimum duration and run for more than half a second, even for a short captured cycle. Check **Dribble at a walk** with the tallest player and watch the ankles as the ball comes back up.
 
 ### Cuts, turns and recoveries

@@ -36,7 +36,7 @@ export class Goaltending {
   }
   // where and when this shot comes down to the height he wants. Null if it hits something first or doesn't go that high
   meeting() {
-    const { G } = this, { x, y, z, vx, vy, vz } = G.ball, o = { x, y, z, vx, vy, vz }, h = 1 / 60; for (let t = h; t < 2.5; t += h) { G.flight.integrate(o, h, true); if (o.vy < 0 && o.y <= MEET) return o.y > CT.RIM + .1 && hyp(o.x, Math.abs(o.z) - CT.HZ) < WIDE ? { t, x: o.x, y: o.y, z: o.z } : null; } return null;
+    const { G } = this, o = G.flight.forecast(), h = 1 / 60; for (let t = h; t < 2.5; t += h) { G.flight.integrate(o, h, true); if (o.vy < 0 && o.y <= MEET) return o.y > CT.RIM + .1 && hyp(o.x, Math.abs(o.z) - CT.HZ) < WIDE ? { t, x: o.x, y: o.y, z: o.z } : null; } return null;
   }
   // up he goes, towards the ball. He thinks better of it if it is out of reach
   leap() {

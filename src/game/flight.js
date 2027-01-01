@@ -4,6 +4,7 @@ import { CT, GRAVITY, PRESS, ROW } from './court.js';
 import { airY, liftAt } from './jumps.js';
 import { TIP } from './scramble.js';
 import { gathers } from '../animation/passes.js';
+import { dribbleTurn, rebound } from './rotation.js';
 import { tr } from '../i18n.js';
 import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
@@ -37,6 +38,17 @@ export class Flight {
       for (const p of tie.men) p.rig.along([off[0] * reach, 0, off[1] * reach]);
     }
   }
+  // The same initial state for all the players predicting a rebound.
+  // Only the live ball owns the shot, its statistics and the rim timer.
+  forecast() {
+    const { x, y, z, vx, vy, vz, ax, w } = this.G.ball;
+    return { x, y, z, vx, vy, vz, ax, w };
+  }
+  // The ball can already be rising when the renderer next sees it.
+  bounce(b, v, x = b.x, z = b.z) {
+    b.impact = { speed: v, age: 0 };
+    this.G.emit('bounce', { v, x, z });
+  }
   integrate(s, dt, ghost) { // gravity, rim, glass, floor
     const G = this.G, n = 4, h = dt / n, B = CT.B; for (let i = 0; i < n; i++) { s.vy -= GRAVITY * h; s.x += s.vx * h; s.y += s.vy * h; s.z += s.vz * h; const sg = s.z > 0 ? 1 : -1, hz = sg * CT.HZ, dx = s.x, dz = s.z - hz, r = hyp(dx, dz);
       if (s.y > 2.5 && s.y < 4.3 && r < 1.6) { // rim torus
@@ -45,8 +57,7 @@ export class Flight {
           const ux = nx / d, uy = ny / d, uz = nz / d, vn = s.vx * ux + s.vy * uy + s.vz * uz;
           s.x += ux * (R - d); s.y += uy * (R - d); s.z += uz * (R - d);
           if (vn < 0) {
-            const e = 1.50;
-            s.vx -= e * vn * ux; s.vy -= e * vn * uy; s.vz -= e * vn * uz; s.vx *= .985; s.vz *= .985;
+            rebound(s, ux, uy, uz, -vn, false);
             if (!ghost && G.t - s.rimT > .07) {
               s.rimT = G.t; s.rc = G.t - (s.rl || -9) < .5 ? (s.rc || 0) + 1 : 0; s.rl = G.t;
               if (s.rc > 5) { s.vx += (G.rnd() - .5) * 2.4; s.vz -= Math.sign(s.z) * (1 + G.rnd()); s.vy += .8; s.rc = 0; }
@@ -60,10 +71,33 @@ export class Flight {
             }
           }
         }
-        const bz = hz + sg * .381; if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5) { const q = (bz - s.z) * sg; if (q < B && q > -.2) { if (s.vz * sg > 0) { s.vz *= -.72; if (!ghost) { if (s.shot) s.shot.glass = true; G.emit('glass'); } } s.z = bz - sg * B; } } }
-      if (s.y < B && s.vy < 0) { s.y = B; const v = -s.vy; s.vy = v > .5 ? v * .74 : 0; s.vx *= .88; s.vz *= .88; if (!ghost && v > .7) G.emit('bounce', { v, x: s.x, z: s.z }); } } }
+        const bz = hz + sg * .381, q = (bz - s.z) * sg;
+        if (Math.abs(s.x) < .915 + B * .5 && s.y > 2.9 - B * .5 && s.y < 3.967 + B * .5 && q < B && q > -.2) {
+          if (s.vz * sg > 0) {
+            rebound(s, 0, 0, -sg, s.vz * sg, true);
+            if (!ghost) { if (s.shot) s.shot.glass = true; G.emit('glass'); }
+          }
+          s.z = bz - sg * B;
+        }
+      }
+      if (s.y < B && s.vy < 0) {
+        s.y = B;
+        const v = -s.vy;
+        s.vy = v > .5 ? v * .74 : 0;
+        s.vx *= .88; s.vz *= .88;
+        if (!s.vy && s.w) s.w *= .88; // rolling to a stop
+        if (!ghost && v > .7) this.bounce(s, v);
+      }
+    }
+  }
   step(dt) {
-    const b = this.G.ball; b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null; if (b.st === 'ref') return; // the referee has it, see feeder.js
+    const b = this.G.ball;
+    if (b.impact && (b.impact.age += dt) >= .018) b.impact = null;
+    // A collision changes the axis for the next step. The angle already
+    // travelled in this step still belongs to the incoming spin.
+    b.turnAxis = b.ax;
+    if (b.st !== 'drib') b.roll = null;
+    b.t += dt; if (b.own) { this.carried(b, b.own, dt); return; } this.both = null; if (b.st === 'ref') return; // the referee has it, see feeder.js
     b.spin += (b.w || 0) * dt; if (b.st === 'pass') this.passed(b, dt); else this.loose(b, dt);
   }
   // --------------------------------------------------------------- in somebody's hands
@@ -78,7 +112,9 @@ export class Flight {
     b.px = b.x; b.py = b.y; b.pz = b.z; b.lead = null; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (l, y, f) => { b.x = p.x + c * l + s * f; b.y = y; b.z = p.z - s * l + c * f; }; // l to his left, f in front of him
     if (b.st === 'drib') this.G.dribble.step(p, dt, at); else if (b.st === 'hold' || b.st === 'pact') { this.held(b, p, at); this.grounded(b, p); this.gather(b, p, dt); } else if (b.st === 'act' && p.act) this.inAction(b, p, dt, at);
     if (b.st === 'pact' && p.act?.name === 'pass') this.windup(b, p, dt);
-    const v = hyp(b.x - b.px, b.z - b.pz) / dt; b.spin += clamp(v, 0, 12) * dt * (b.st === 'drib' ? 1.4 : .4); if (b.st === 'drib' || b.st === 'act') this.both = null;
+    if (b.st === 'drib') dribbleTurn(b, p, dt);
+    else b.spin += .4 * Math.min(hyp(b.x - b.px, b.z - b.pz), 12 * dt);
+    if (b.st === 'drib' || b.st === 'act') this.both = null;
   }
   // Let the wrists take the last bounce into the pass. Carry the
   // displayed ball with the runner, easing it onto the throw before
@@ -158,7 +194,7 @@ export class Flight {
   // --------------------------------------------------------------- on its way to a teammate
   passed(b, dt) {
     const G = this.G, q = b.pass, r = q.to; if (q.lob) { G.lobs.step(b, q, dt); return; } q.t += dt; if (G.mine(r) && q.from.team === 0) { const T = Math.max(.07, q.T - q.t), k = Math.min(1, dt * 9); b.vx += (clamp((r.x + (q.ox || 0) - b.x) / T, -17, 17) - b.vx) * k; b.vz += (clamp((r.z + (q.oz || 0) - b.z) / T, -17, 17) - b.vz) * k; } // bends toward the user, who may have moved
-    b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; G.emit('bounce', { v: -b.vy, x: b.x, z: b.z }); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
+    b.vy -= GRAVITY * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (q.floor && !q.hit && b.y < CT.B && b.vy < 0) { q.hit = true; b.y = CT.B; this.bounce(b, -b.vy); b.vy *= -q.floor; } if (this.intercepted(b, q)) return;
     const d = hyp(r.x - b.x, r.z - b.z), late = q.t > q.T + .06; if (d < .52 && b.y < 2.4 * r.s || late && d < 1.0) { if (r.ref) { G.freeThrows.feeder.take(G.freeThrows.cur); G.emit('catch', { x: r.x, z: r.z }); return; } G.throws.caught(r, b); G.give(r, 'hold'); G.emit('catch', { x: r.x, z: r.z });
       if (q.shoot && G.controls.held && G.mine(r)) G.controls.press('shoot');
       return;
