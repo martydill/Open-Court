@@ -86,6 +86,21 @@ describe('broadcast', () => {
       assert.ok(cam.fov > fov + 1 && cam.fov < fov + 5);
     }
   });
+  test('centres a sprinting handler and shows the rim before the gather', () => {
+    for (const fps of [30, 60, 120]) for (const aspect of [.46, 1.78]) for (const team of [0, 1]) for (const wing of [-1, 0, 1]) {
+      const { G, cam, D, cut } = start({ view: 'broadcast', aspect }), p = G.p[5 * team], d = G.dir(team);
+      const rim = { x: 0, z: d * HOOP };
+      holds(G, p, 6 * wing, 0); G.ctrl = p; cut();
+      p.vx = -4 * wing; p.vz = 8 * d;
+      for (let frame = 1; frame <= 1.5 * fps; frame++) {
+        p.x += p.vx / fps; p.z += p.vz / fps; D.play(1 / fps);
+        const player = sees(cam, p, aspect), ring = sees(cam, rim, aspect, 3.05);
+        const detail = () => JSON.stringify({ fps, aspect, team, wing, frame, player, ring });
+        assert.ok(Math.max(player.h, player.v) < .45, detail());
+        if (flat(p, rim) <= 7.5) assert.ok(Math.max(ring.h, ring.v) < .9, detail());
+      }
+    }
+  });
   test('anticipates the catch and avoids a sudden zoom on a long shot', () => {
     const s = start({ view: 'broadcast' }), { G, cam } = s;
     holds(G, G.p[0], 0, -3);

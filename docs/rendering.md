@@ -60,8 +60,8 @@ The backboard uses the same haze map for coverage and roughness. Fingertip impre
 
 ## Broadcast camera
 
-- `src/camera/broadcast.js` pans from a fixed seat at midcourt. It follows the handler through dribbles and limits the lead on a pass to the time left before the catch. The two stages of smoothing each take about an eighth of a second to respond. Tune the prediction with both delays in mind. The pan sets `Director.at.yaw` because movement follows the picture.
-- Zoom changes the lens while the camera stays put. Check the near sideline, a long pass and a shot from midcourt on both wide and upright screens. `test/camera/director.test.js` checks framing, zoom, lead and the return from a close-up.
+- `src/camera/broadcast.js` pans from a fixed seat at midcourt. It follows the handler through dribbles and limits the lead on a pass to the time left before the catch. Each smoothing stage has a time constant of 1/15 second. The 0.14 second prediction offsets both delays. Shorten the lead near the camera where each metre takes up more of the screen. The pan sets `Director.at.yaw` because movement follows the picture.
+- Zoom changes the lens while the camera stays put. Between 11 and 7.8 metres from the basket the lens gradually makes room for the rim. Check the sprint through the arc before the shot starts at 30, 60 and 120 fps. Check the near sideline, a long pass and a shot from midcourt on both wide and upright screens. `test/camera/director.test.js` checks framing, zoom, lead and the return from a close-up.
 - During live Broadcast coverage, `Picture` skips both shallow focus and the arena blur. The light meter samples the centre of the half-size image before bloom and flashes. Two single-pixel buffers alternate on the GPU, carrying the correction in stops between frames. The meter closes faster than it opens and stays within 0.22 stops of the venue's exposure. A change of venue or a cut away from Broadcast clears the reading.
 
 ## The arena
