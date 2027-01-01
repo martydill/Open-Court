@@ -646,6 +646,40 @@ export class Rig {
   along(d) {
     for (const i of [0, 1]) { const h = this.hk && this.hk[i]; if (!h || !h.on || this.ik[i] < .5) continue; const A = this.L.arm[i], P = this.P, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = gap(F, U), l2 = gap(W, F), off = W.map((v, j) => h.p[j] - v), k = Math.min(1, .6 * len(d) / (len(off) || 1)), m = off.map((v, j) => d[j] + v * k), f = F.map((v, j) => v + m[j] / 2), w = W.map((v, j) => v + m[j]); joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, false); this.limit(i); }
   }
+  // The planned swat treats the arm as a straight line. Once both
+  // players have posed, check the actual elbow, wrist and fingertips.
+  clearBlock(i, shooter) {
+    const point = (rig, b) => Array.from(rig.P.subarray(b * 3, b * 3 + 3));
+    const lower = (rig, arm) => {
+      const wrist = point(rig, arm.Ha), dir = nz(mv(rig.G, arm.Ha * 9, arm.hd, V()));
+      const tip = wrist.map((v, k) => v + .15 * rig.s * dir[k]);
+      return [[point(rig, arm.F), wrist, .04 * rig.s], [wrist, tip, .025 * rig.s]];
+    };
+    const arm = this.L.arm[i], shoulder = point(this, arm.U);
+    const his = shooter.L.arm.flatMap(b => lower(shooter, b));
+    // Turn the whole arm about the shoulder. Preserve the bend and
+    // wrist orientation, then recheck the shoulder's range of motion.
+    for (let pass = 0; pass < 2; pass++) {
+      let depth = .001, normal, contact;
+      for (const [a, b, r] of lower(this, arm)) for (const [c, d, radius] of his) {
+        const [delta, at] = nearest(a, b, c, d), overlap = r + radius - len(delta);
+        if (overlap > depth) { depth = overlap; normal = delta; contact = at; }
+      }
+      if (!contact) break;
+      const lever = sub(contact, shoulder), axis = cr(lever, nz(normal), V());
+      if (len(axis) < .001) break;
+      const turn = M3();
+      axm(nz(axis), Math.min(.08, depth / len(lever)), turn);
+      for (const b of [arm.U, arm.F, arm.Ha]) {
+        mm(turn, 0, this.G, b * 9, this.G, b * 9);
+        if (b !== arm.U) {
+          const offset = mv(turn, 0, sub(point(this, b), shoulder), V());
+          for (let k = 0; k < 3; k++) this.P[b * 3 + k] = shoulder[k] + offset[k];
+        }
+      }
+      this.stop(i, false);
+    }
+  }
   // Two forearms that cross lie one on the other. The outer one gives way, unless there is something in that hand
   cross(hands) {
     const { arm } = this.L, P = this.P, S = this.s, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], o = this.L.C.Spine2 * 9, ahead = [this.G[o + 2], this.G[o + 5], this.G[o + 8]]; let i = -1;

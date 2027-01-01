@@ -111,6 +111,16 @@ export class Arms {
     const airborne = sm(.21, .34, a.t) * (1 - sm(.58, .72, a.t));
     f.lift = Math.max(Math.min(f.lift, 0), f.lift + (a.over || 0) * k * airborne);
   }
+  // Both rigs must be current, even when the blocker was posed first.
+  // The follow-through can outlast the loose ball's link to his palm.
+  clearBlocks() {
+    if (this.G.unseen) return;
+    for (const p of this.G.p) {
+      const a = p.act;
+      if (p.off || a?.name !== 'block' || a.hit?.t == null || !a.on || a.on.off) continue;
+      if ((a.t - a.hit.t) / (a.rate || 1) < .42) p.rig.clearBlock(a.show.side > 0 ? 0 : 1, a.on.rig);
+    }
+  }
   // Flight has already advanced the loose ball one step when the contact pose is ready.
   // Limit the reach correction at impact, then ease out both it and that first step.
   leaves(b) {
