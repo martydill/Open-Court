@@ -4,14 +4,18 @@ import * as THREE from 'three';
 import { unpack } from '../animation/anim.js';
 import { PALETTE } from '../shaders.js';
 import { LANES } from './aisles.js';
+import { CREW, castSection, limbWeights, seated } from './seated.js';
+export { CREW };
 const W = 2048;
 export function fanData(J, map) { // once, when the game loads
   let total = 0; for (const p of J.people) { p.at = total; total += p.n * J.frames; } const H = Math.ceil(total / W), px = new Uint8Array(W * H * 4);
   for (const p of J.people) { const b = unpack(p.pos, ['uint8']); for (let i = 0, m = p.n * J.frames; i < m; i++) { const o = (p.at + i) * 4; px[o] = b[i * 3]; px[o + 1] = b[i * 3 + 1]; px[o + 2] = b[i * 3 + 2]; px[o + 3] = 255; } }
+  const size = J.hi.map((v, k) => v - J.lo[k]);
+  for (const p of J.people) limbWeights(px, p.at, p.n, J.lo, size);
   const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.UnsignedByteType); t.needsUpdate = true; t.keep = map.keep = true; map.flipY = false; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.needsUpdate = true;
   const geo = J.people.map(p => ({ uv: new THREE.BufferAttribute(unpack(p.uv, ['uint16']), 2, true), n0: new THREE.BufferAttribute(unpack(p.n0, ['int8']), 3, true), n1: new THREE.BufferAttribute(unpack(p.n1, ['int8']), 3, true), tee: new THREE.BufferAttribute(unpack(p.tee, ['uint8']), 1, true), idx: new THREE.BufferAttribute(unpack(p.idx, ['uint16']), 1), at: p.at, n: p.n, g: p.g })); return { J, map, pos: t, geo };
 }
-export const CREW = 4, STAFF = [5, 6]; // for people at work, who don't cheer: black shirts, or the polos of the hosts' bench and the visitors'
+export const STAFF = [5, 6]; // for people at work, who don't cheer: black shirts, or the polos of the hosts' bench and the visitors'
 const STANDS = [7, 9, 10]; // the men who look right on their feet all evening: one hand down, the other up by the ear
 // seats: [x, y, z, yaw, light, side, team, stands] with side = which stretch of the building, for choosing the cast, and team: 2 the hosts' colours, 3 the visitors', CREW or one of STAFF. stands: he is on his feet; everybody on that side is, then
 // Aisle seats also have [8] the route number and [9] its highest point.
@@ -25,8 +29,7 @@ export function buildFans(scene, D, seats, U, rnd, low) {
     precision highp int;
     attribute vec3 n0,n1;
     attribute float tee;
-    attribute vec4 iP,iA,iT;
-    attribute vec2 iB;
+    attribute vec4 iP,iA,iT,iB; // iB: first texel, vertices, signed pose, group delay
     uniform sampler2D tP;
     uniform vec3 uLo,uSz;
     uniform float uT,uHype;
@@ -40,9 +43,10 @@ export function buildFans(scene, D, seats, U, rnd, low) {
       uniform float uShow;
       uniform vec4 uAt[${LANES}],uGait[${LANES}],uFeet[${LANES}];
     #endif
-    vec3 fp(int f){
+    vec4 fp(int f){
       int i=int(iB.x)+f*int(iB.y)+gl_VertexID;
-      return uLo+uSz*texelFetch(tP,ivec2(i%${W},i/${W}),0).rgb;
+      vec4 data=texelFetch(tP,ivec2(i%${W},i/${W}),0);
+      return vec4(uLo+uSz*data.rgb,data.a);
     }
     mat2 yaw(float a){float c=cos(a),s=sin(a); return mat2(c,-s,s,c);}
     void main(){
@@ -67,7 +71,8 @@ export function buildFans(scene, D, seats, U, rnd, low) {
         // the same row, celebrate on the opposite play. Staff keep working.
         if(iA.z<=1. && iA.z!=-1.){
           float dist=distance(iP.xz,uPlay.xy);
-          float age=uPlay.z-.08-.43*seed-.018*dist;
+          float lag=iB.z==0. ? .08+.43*seed : iB.w+.085*seed;
+          float age=uPlay.z-lag-.018*dist;
           float localHeat=1.-smoothstep(3.,19.,dist);
           float pulse=smoothstep(0.,.38+.23*seed,age)*(1.-smoothstep(1.1+seed,2.4+seed,age));
           float response=pulse*abs(uPlay.w)*(.28+.95*localHeat)*uShow;
@@ -89,13 +94,14 @@ export function buildFans(scene, D, seats, U, rnd, low) {
       bool low=eye.y>0.&&eye.y<2.5;
       if(low && iA.z!=-1.) up*=smoothstep(1.6,3.2,length(eye.xz));
       float s=.5+.5*sin(uT*(.46+seed*.46)+phase*7.);
-      vec3 p=mix(fp(0),fp(1),smoothstep(0.,1.,s));
+      vec4 rest=fp(0),idle=fp(1);
+      vec3 p=mix(rest.xyz,idle.xyz,smoothstep(0.,1.,s));
       vec3 n=mix(n0,n1,up);
       if(up>.001){
         float tt=mod(uT*(3.4+seed*1.4)+phase*3.,10.);
         tt=min(tt,10.-tt)*(1.-gait.x);
         int f=min(int(tt),4);
-        vec3 b=mix(fp(2+f),fp(3+f),tt-float(f));
+        vec3 b=mix(fp(2+f).xyz,fp(3+f).xyz,tt-float(f));
         b.z+=mix(.12,-.035,gait.x);
         p=mix(p,b,up);
         p.y+=up*up*(1.-gait.x)*abs(sin(uT*(5.6+seed*2.)+phase*2.))*(.046+.055*burst)*step(.45,seed);
@@ -113,6 +119,46 @@ export function buildFans(scene, D, seats, U, rnd, low) {
           p.z-=gait.z*p.x*.39*smoothstep(.85,1.3,p.y);
           lean+=(.06+.06*gait.w)*gait.x;
         }
+        float sit=1.-smoothstep(0.,.75,up);
+        float neck=0.;
+        if(iB.z!=0. && sit>0.){
+          float pose=abs(iB.z), side=sign(iB.z);
+          float arm=idle.a*sit, hand=sign(rest.x);
+          // Nearby groups follow the rising ball at slightly different
+          // heights. Suppress the extra movement with reduced motion.
+          float watch=smoothstep(0.,1.12,uBall.y-2.18-3.*iB.w-.28*seed)*uShow;
+          float ready=max(watch,min(1.,burst+slump));
+          float settle=sit*(1.-ready);
+          if(pose==1.){
+            // Rest the elbows forward, with hands close over the knees.
+            lean+=.36*sit;
+            p.x-=hand*.086*arm;
+            p.z+=.11*arm;
+            p.y+=.028*arm;
+          }else if(pose==2.){
+            // Cross the ankles without shifting the knees.
+            float shin=(rest.a*255.-128.)/127.*sit;
+            p.x-=.165*shin;
+            p.z+=.055*shin;
+            lean-=.13*settle;
+            p.z-=.05*arm;
+          }else if(pose==3.){
+            // Share a glance, returning to the court as the play develops.
+            float glance=settle*mix(.6,smoothstep(-.65,.7,sin(uT*.92+phase)),uShow);
+            turn=mix(turn,side*.98,glance);
+            p.x+=side*.047*glance*smoothstep(.64,1.08,p.y);
+            p.y+=.086*arm*glance;
+          }else{
+            // Settle on one hip with one forearm across the lap.
+            float tuck=arm*step(0.,side*hand);
+            p.x-=hand*.17*tuck;
+            p.z-=.055*tuck;
+            p.y+=.055*tuck;
+            p.x+=side*.073*settle*smoothstep(.52,1.15,p.y);
+          }
+          lean+=watch*sit*(pose==1. ? .06 : .25);
+          neck=-.70*lean-.14*watch*sit;
+        }
         float hip=.58+.37*up, chest=smoothstep(hip,hip+.46,p.y);
         float head=smoothstep(hip+.51,hip+.74,p.y);
         mat2 twist=yaw(turn*(.29*chest+.71*head));
@@ -120,6 +166,12 @@ export function buildFans(scene, D, seats, U, rnd, low) {
         mat2 pitch=yaw(-lean*chest);
         p.yz=pitch*(p.yz-vec2(hip,0.))+vec2(hip,0.);
         n.yz=pitch*n.yz;
+        if(neck!=0. && head>0.){
+          vec2 pivot=pitch*vec2(.56,0.)+vec2(hip,0.);
+          mat2 look=yaw(-neck*head);
+          p.yz=look*(p.yz-pivot)+pivot;
+          n.yz=look*n.yz;
+        }
         p.x+=chest*(.016*sin(uT*(1.6+seed)+phase)+burst*.045*sin(uT*5.+phase));
       #endif
       vF=dot(normalize(n+vec3(0.,.001,0.)),normalize(vec3(0.,.45,.8)));
@@ -139,16 +191,20 @@ export function buildFans(scene, D, seats, U, rnd, low) {
      k*=mix(vec3(1.),vK.y<.40?vec3(1.):vK.y<.72?vec3(.57,.49,.43):vec3(.29,.225,.185),skin);
      float tm=smoothstep(.86,.76,t.a)*step(.02,vTee+vBody); vec3 tc=vK.x>5.5?uTa:vK.x>4.5?uTm:vK.x>3.5?vec3(.045,.048,.056):vK.x>2.5?uTa:vK.x>1.5?uTm:cloth(vK.z); tc*=min(1.,.34/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.010)*(.45+min(gr,.5)*1.6),vK.x>.5?tm*.94:0.);
      vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF); k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*uDim*vL*(lit+face*vec3(.095,.074,.063))*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
+  const poses = U.uBall ? seated(seats) : new Map();
   const crowds = geo.map(() => ({ rooms: [], data: [] })), sec = new Map(); seats.forEach(q => { const s = q[8] == null ? q[5] : 64 + q[8]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
-  for (const L of sec.values()) { const cast = L[0][8] != null ? [0, 4, ...STANDS] : L[0][7] ? STANDS : geo.map((g, i) => i).sort(() => rnd() - .5).slice(0, 6), by = cast.map(() => []); let last = -1; L.forEach(q => { let c = Math.floor(rnd() * cast.length); if (c === last) c = (c + 1) % cast.length; last = c; by[c].push(q); });
+  for (const L of sec.values()) {
+    const cast = L[0][8] != null ? [0, 4, ...STANDS] : L[0][7] ? STANDS : geo.map((g, i) => i).sort(() => rnd() - .5).slice(0, 6);
+    const by = castSection(L, poses, cast.length, rnd);
     by.forEach((Q, c) => {
       const m = geo[cast[c]], { rooms, data } = crowds[cast[c]];
-      for (const [x, y, z, yaw, light, , team, stands, trip, landing] of Q) {
-        const w = rnd();
+      for (const q of Q) {
+        const [x, y, z, yaw, light, , team, stands, trip, landing] = q, w = rnd();
+        const [pose, lag] = poses.get(q) || [0, 0];
         data.push(x, y, z, yaw,
           .95 + rnd() * .1, rnd() * 9, trip != null ? -2 - trip : stands ? -1 : team >= CREW ? 9 : rnd(), stands ? 0 : rnd(),
           light * (.85 + rnd() * .3), team || (w < .46 ? 2 : w < .50 ? 3 : w < .86 ? 1 : 0), rnd(), rnd(),
-          m.at, m.n);
+          m.at, m.n, pose, lag);
         // Leave room to stand and cheer, including at the far end of an aisle walk.
         const room = new THREE.Sphere(new THREE.Vector3(x, y + 1, z), 1.6);
         if (landing) room.union(new THREE.Sphere(new THREE.Vector3(landing[0], landing[1] + 1, landing[2]), 1.6));
@@ -162,7 +218,7 @@ export function buildFans(scene, D, seats, U, rnd, low) {
 }
 // One buffer per figure, so a pan needs at most one upload per figure.
 // The main view and the reflection share the original seats but pack them independently.
-const STRIDE = 14; // iP, iA, iT and iB
+const STRIDE = 16; // iP, iA, iT and iB
 export class Figures {
   constructor(geo, crowds, mat) {
     this.group = new THREE.Group();
@@ -174,7 +230,7 @@ export class Figures {
       for (const [k, a] of [['position', m.n0], ['uv', m.uv], ['n0', m.n0], ['n1', m.n1], ['tee', m.tee]]) g.setAttribute(k, a);
       const buffer = new THREE.InstancedInterleavedBuffer(data.slice(), STRIDE);
       buffer.setUsage(THREE.DynamicDrawUsage);
-      for (const [k, size, offset] of [['iP', 4, 0], ['iA', 4, 4], ['iT', 4, 8], ['iB', 2, 12]]) {
+      for (const [k, size, offset] of [['iP', 4, 0], ['iA', 4, 4], ['iT', 4, 8], ['iB', 4, 12]]) {
         g.setAttribute(k, new THREE.InterleavedBufferAttribute(buffer, size, offset));
       }
       g.instanceCount = rooms.length;

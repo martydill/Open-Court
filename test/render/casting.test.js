@@ -17,11 +17,11 @@ describe('the parts of a man in his shadow', () => {
 
 describe('the people in the front rows', () => {
   const seats = [0, 1, 2, 3, 4, 5];
-  const records = ids => ids.flatMap(i => Array.from({ length: 14 }, (_, j) => i * 100 + j));
+  const records = ids => ids.flatMap(i => Array.from({ length: 16 }, (_, j) => i * 100 + j));
   const crowd = (data = Float32Array.from(records(seats))) => {
     const mesh = { visible: true, geometry: { instanceCount: seats.length } }, buffer = { array: data.slice() };
     const all = [{ mesh, rooms: seats, data, buffer, order: Int32Array.from(seats) }];
-    return { all, mesh, buffer, look: Figures.prototype.look, visible: () => Array.from(buffer.array.slice(0, mesh.geometry.instanceCount * 14)) };
+    return { all, mesh, buffer, look: Figures.prototype.look, visible: () => Array.from(buffer.array.slice(0, mesh.geometry.instanceCount * 16)) };
   };
   const sees = (...l) => ({ intersectsSphere: k => l.includes(k) });
   test('keep every attribute in seat order across pans and cuts', () => {
