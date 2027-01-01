@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { DT, HOOP, empty, events, put, until } from '../helpers.js';
 import { GRAVITY } from '../../src/game/court.js';
 
-function finish(distance = 3.4, pounds = 215) {
-  const G = empty({ user: true, dunk: 'two' });
+function finish(distance = 3.4, pounds = 215, dunk = 'two') {
+  const G = empty({ user: true, dunk });
   const p = put(G.p[0], 0, HOOP - distance);
   p.pl = { ...p.pl, lb: pounds };
   G.poss = 0;
@@ -29,6 +29,38 @@ test('a fast approach drives the ball harder and carries the hips farther under 
   const fast = watch(3.4), slow = watch(1.6);
   assert.ok(fast.speed > slow.speed && slow.speed > 0);
   assert.ok(fast.angle > slow.angle && slow.angle > 0);
+});
+
+test('forward motion continues from release into the swing without a second push', () => {
+  for (const style of ['one', 'two', 'reverse']) {
+    const { G, p, a } = finish(3.4, 215, style);
+    const hips = () => p.rig.bone('Pelvis', [0, 0, 0])[2];
+    until(G, () => a.t > a.rel - .04, 3);
+    let z = hips(), speed;
+    const approach = G.dunks.speed(a);
+    until(G, () => a.hg > .06, 1, () => {
+      const next = hips(), v = (next - z) / DT;
+      if (speed != null) {
+        assert.ok(v <= speed + .05, `${style} regains speed at ${a.t}`);
+        assert.ok(v > speed * .72, `${style} brakes abruptly at ${a.t}`);
+      }
+      if (!a.hg) assert.ok(v > .20 * approach, `${style} stalls before the arms extend`);
+      speed = v; z = next;
+    });
+    assert.ok(speed > 0);
+  }
+});
+
+test('releasing the button before full reach keeps the remaining speed', () => {
+  const { G, p, a } = finish();
+  until(G, () => a.rt > .16, 3);
+  const z = p.z, speed = a.gripSpeed;
+  G.controls.held = false;
+  G.step(DT);
+  assert.ok(Math.abs((p.z - z) / DT - speed) < .02);
+  until(G, () => !p.act, 2);
+  assert.equal(events(G, 'hang').length, 0);
+  assert.equal(events(G, 'land').length, 1);
 });
 
 test('the hinge carries body weight and dynamic tension without a second strike', () => {

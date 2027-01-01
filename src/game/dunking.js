@@ -44,6 +44,25 @@ export class Dunking {
     return clamp(.76 + .22 * sm(0, 4, this.speed(a)) + .14 * sm(.08, .31, a.high)
       + (a.two ? .065 : 0) - .22 * hit, .65, 1.18);
   }
+  // The hands reach the rim before the arms straighten. Keep travelling
+  // through that interval, shedding speed as the shoulders take the load.
+  // Integrate only the part of this frame after ball release.
+  grip(p, a, dt) {
+    const prev = a.t - a.advance;
+    if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
+    const step = Math.min(dt, (a.t - a.rel) / a.air);
+    const entry = this.speed(a), speed = a.gripSpeed ?? entry;
+    const carry = Math.min(1.05, entry * .32) * (a.back ? .84 : 1);
+    const rate = 16, decay = Math.exp(-rate * step);
+    const distance = carry * step + (speed - carry) * (1 - decay) / rate;
+    a.gripSpeed = carry + (speed - carry) * decay;
+    p.x += a.ux * distance; p.z += a.uz * distance;
+    // The hips start to lead the chest as they pass under the hands.
+    // Project the hand placement in Hands.onRim onto the approach.
+    const bar = (CT.R + .009) * Math.cos(a.two ? .47 : .34);
+    const fromBar = p.x * a.ux + (p.z - this.G.hoop(p.team)) * a.uz + bar;
+    a.th = Math.asin(clamp(fromBar / (1.19 * p.s), 0, .38));
+  }
   // Freeze the jump at full reach. A grip catches the descent, never
   // the ascent, and the original release button still controls the drop.
   hang(p, a, dt) {
@@ -70,12 +89,12 @@ export class Dunking {
         }
         a.t = hi;
       }
-      a.hx = p.x; a.hz = p.z;
-      // The shoulders absorb some of the approach. Use a shorter
-      // effective pendulum than the full distance to the hips.
-      const length = 1.19 * p.s, speed = this.speed(a);
-      const impulse = Math.min(2.62, speed * (a.two ? .76 : .81)) * (a.back ? .84 : 1);
-      a.swing = { length, omega: impulse / length, speed: impulse };
+      // Start the pendulum at the current position and tangent. A late
+      // catch can arrive straight from a free descent.
+      const length = 1.19 * p.s, offset = length * Math.sin(a.th);
+      const speed = a.gripSpeed ?? Math.min(1.05, this.speed(a) * .32);
+      a.hx = p.x - a.ux * offset; a.hz = p.z - a.uz * offset;
+      a.swing = { length, omega: speed / (length * Math.cos(a.th)), speed };
       G.emit('hang', { by: p.id });
     } else if (!held) {
       // Project the tangent at release onto the court and the vertical.
@@ -103,11 +122,8 @@ export class Dunking {
       q.omega = (q.omega - gravity * Math.sin(a.th) * h) * drag;
       a.th += q.omega * h;
     }
-    // As the elbows straighten the body settles under the grip. Carry
-    // the derivative of that motion into an early release as well.
-    const stretch = Math.exp(-3.4 * a.hg);
-    q.offset = .10 * (1 - stretch) + q.length * Math.sin(a.th);
-    q.speed = .34 * stretch + q.length * q.omega * Math.cos(a.th);
+    q.offset = q.length * Math.sin(a.th);
+    q.speed = q.length * q.omega * Math.cos(a.th);
   }
   // A lower jumper has less distance to fall to the same grip. Below it everyone drops from the rim.
   rimLift(p, a) {

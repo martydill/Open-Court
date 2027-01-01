@@ -182,6 +182,8 @@ For an overhead swing, `roll` gives the time when the palm starts turning from t
 
 On a reverse, continue the free arm’s sweep into the pose after release. At the rim the jump clock can return to the exact catch height after the hips have already dropped below it. Start the stretch from their last visible height and ease into the swing. The speed checks in `test/looks.test.js` compare consecutive displacements so a sudden reversal shows up even if each step is short.
 
+Watch a running dunk from the side, tracking the pelvis from ball release until the arms straighten. The hips should move past the hands in one continuous swing. Use the player's position directly here. Blending the hips back toward the pivot makes the body stall and then lurch forward. `test/game/rim.test.js` measures the pelvis speed across both transitions.
+
 For a drop from the rim, `Movement.action` resumes the frozen jump slowly and accelerates it toward the landing. In `Posing.sink`, let the arm stretch fade over that same interval. The vertical part of the swing carries into the drop and its correction reaches zero at the plant. Watch a release on the backswing from the side. The second foot should follow the actual direction of travel even when the chest still faces the glass.
 
 In `Rig.touchdown`, sample descent speed before the knees compress. A release from the rim has a known velocity at the floor, so use it instead of sampling halfway through the short drop. Weight, descent speed and horizontal speed govern the extra bend at the knees and the time to the lowest point. Cap the extra compression at 4.2 cm. Keep these measurements out of the game simulation. `test/landings.test.js` compares the same build at two weights on jumpers, rebounds, layups and rim drops.

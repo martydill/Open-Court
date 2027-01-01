@@ -188,7 +188,11 @@ export class Movement {
       if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
       const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);
       p.x += a.ux * travel; p.z += a.uz * travel;
-    } else { const k = a.dunk ? .20 : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
+    } else if (a.dunk) G.dunks.grip(p, a, dt);
+    else {
+      const f = .55 * Math.exp(-(a.t - a.rel) * 2.4);
+      p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt;
+    }
     p.z = clamp(p.z, -14.6, 14.6);
     const carry = a.down?.entry ? 1 : .5;
     p.vx = (p.x - px) / dt * carry; p.vz = (p.z - pz) / dt * carry;
@@ -198,7 +202,11 @@ export class Movement {
   // along at release is .88. Limit the run-out under the glass and brake as the feet plant.
   dunkTravel(a, prev, dt) {
     if (!a.advance) return 0;
-    const speed = .88 * ((a.ex - a.x) * a.ux + (a.ez - a.z) * a.uz) / (a.rel - a.t0);
+    // Letting go before full extension preserves the speed left after
+    // the hands slowed him. Never restart the original approach.
+    const speed = a.gripSpeed != null ? a.gripSpeed / a.air
+      : .88 * ((a.ex - a.x) * a.ux + (a.ez - a.z) * a.uz) / (a.rel - a.t0);
+    if (a.gripSpeed != null) a.th *= Math.exp(-dt * 7);
     // A missed dunk tips the shoulders back while the hips keep moving
     // along the approach. Limit the speed into the slide to 3.2 m/s so
     // even a long takeoff leaves room to stop before the basket support.
