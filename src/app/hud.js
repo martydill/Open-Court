@@ -76,7 +76,13 @@ export class Hud {
   // what to call the buttons in a hint: a key, a gamepad button, or the word on the screen
   names() { const d = using(this.app.input), [shoot, pass] = this.words; return { shoot: nameOf('shoot', d, shoot), pass: nameOf('pass', d, pass) }; }
   hint(G, vis) {
-    const I = G.phase === 'inb' && G.inbounds.cur; if (G.phase === 'ft' && vis) { const F = G.freeThrows.cur; return G.mine(F.p) && G.ball.own === F.p && !F.p.act ? tr('Free throw {i} of {n}. Hold {shoot}', { i: F.i + 1, n: F.n, ...this.names() }) : tr('Free throw {i} of {n}', { i: Math.min(F.n, F.i + (F.gone ? 0 : 1)), n: F.n }); }
+    const I = G.phase === 'inb' && G.inbounds.cur;
+    if (G.phase === 'ft' && vis) {
+      const F = G.freeThrows.cur;
+      if (G.controls.hold?.ft) return tr('Free throw {i} of {n}. Release in the green', { i: F.i + 1, n: F.n });
+      if (G.mine(F.p) && G.ball.own === F.p && !F.p.act) return tr('Free throw {i} of {n}. Hold {shoot}', { i: F.i + 1, n: F.n, ...this.names() });
+      return tr('Free throw {i} of {n}', { i: Math.min(F.n, F.i + (F.gone ? 0 : 1)), n: F.n });
+    }
     const jump = G.jumpBall.cur;
     if (vis && G.phase === 'tip' && jump && jump.men[0] === G.his && jump.at[0] != null) return tr('Press {shoot} as the ball comes down', this.names());
     if (vis && G.coaching.now != null) return tr('Press {shoot} to play on', this.names());

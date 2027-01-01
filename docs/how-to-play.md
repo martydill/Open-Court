@@ -52,6 +52,8 @@ On a touch screen, drag on the left to run and on the right to turn the camera, 
 
 **To catch and shoot**, hold Shoot while the pass is on its way. The shot meter starts on the catch. Let go before the catch to cancel.
 
+**At the free-throw line**, hold Shoot and let go as the white bar reaches the green band. The meter slows there. If you keep holding, the player shoots automatically and the release counts as late.
+
 How a pass is thrown depends on the moment. With somebody in the way it often goes off the floor or over his head, and both are harder to pick off than a chest pass. With a man right in front of him the passer reaches round him or hooks it over the top. On the dribble he may push it with one hand, and the length of the floor he throws it like a baseball. Good passers also throw it behind their back or without looking to a teammate beside them, while poor ones make their men reach. A pass to somebody open near the three-point line finds him ready to shoot.
 
 **How a jump shot looks** depends on the moment, and the release is always the same. Shoot on the run and he sits back to stop himself and pulls up; shoot while moving across the floor and he drifts that way. Pull the stick away from the hoop for a fadeaway, or push it at a man in your way to lean into him. With a hand right in his face he takes the ball back over his head, and a man whose shot is one quick motion hardly leaves the floor when he catches the ball far out. Leaning in and fading are a little harder to make, but a defender bothers them less. Players also differ from each other: how high and how far back they take the ball, how far the body is turned, what the legs do in the air, and how the hands follow through.

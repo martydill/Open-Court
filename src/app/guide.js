@@ -12,7 +12,7 @@ export const GUIDE = [
   ]],
   ['Shooting', [
     ['Jump shot', 'Hold {shoot}, let go at the top'], ['Layup or dunk', '{shoot} on the way to the hoop'], ['Euro step', '{shoot} at a run, pushing to one side'], ['Fadeaway', '{shoot}, pushing away from the hoop'], ['Lean into a defender', '{shoot}, pushing toward the hoop'],
-    ['Shot fake', 'Tap {shoot}'], ['Free throw', 'Hold {shoot}, let go at the top']
+    ['Shot fake', 'Tap {shoot}'], ['Free throw', 'Hold {shoot}, release in the green']
   ]],
   ['Passing', [
     ['Pass', '{pass}'], ['Pick who gets it', 'Click him', ['keys']], ['Pick who gets it', 'Tap him', ['touch']], ['Out of a shot', '{pass} before the ball leaves his hand'],

@@ -115,6 +115,23 @@ describe('the man he plays', () => {
 });
 
 describe('the meter', () => {
+  test('the free throw hint follows the button and the verdict uses the visible green zone', () => {
+    const G = mine(), { again } = show(G);
+    G.freeThrows.setup({ p: G.ctrl, n: 1 });
+    G.controls.press('shoot');
+    until(G, () => G.controls.meter?.v >= 1);
+    again();
+    assert.equal(text('ib'), 'Free throw 1 of 1. Release in the green');
+    const fill = +el('mf').style.transform.match(/[\d.]+/)[0] * 100;
+    const bottom = parseFloat(el('mg').style.bottom);
+    assert.ok(fill >= bottom && fill <= bottom + parseFloat(el('mg').style.height));
+    G.controls.release('shoot');
+    again();
+    assert.equal(text('ib'), 'Free throw 1 of 1');
+    until(G, () => G.ball.shot);
+    again();
+    assert.equal(text('fb'), 'Perfect release');
+  });
   test('rises with the shot, and says how it went', () => {
     const G = mine(), { again, marks } = show(G); assert.ok(el('meter').hidden); G.controls.press('shoot'); run(G, .3); again(); assert.ok(!el('meter').hidden); const half = +el('mf').style.transform.match(/[\d.]+/)[0]; assert.ok(half > .2 && half < .7); assert.equal(text('fb'), '');
     const m = G.controls.meter; for (const [good, cls] of [[2, 'good'], [1, 'ok'], [0, 'bad']]) { Object.assign(m, { res: 'Verdict ' + good, good, val: 1 }); again(); assert.equal(el('meter').className, cls); assert.equal(text('fb'), 'Verdict ' + good); assert.equal(el('fb').className, 'on ' + cls); } assert.equal(marks.shook, 1, 'only the perfect one is felt'); G.controls.meter = null; again(); assert.ok(el('meter').hidden); assert.equal(el('fb').className, '');
