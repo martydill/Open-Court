@@ -243,7 +243,7 @@ variation('clutch1', 'switchLow', 73, 2.1, {
 const folded = (rise, peak) => [[.60, 0, 0, 0, 0], [.75, -.12, .52, rise, 1.10], [.82, 0, .70, peak, 1.20], [.97, -.08, .68, .72, .86], [1.11, .22, .38, .31, .48], [1.29, 0, 0, 0, 0]];
 variation('between', 'spinBetween', 87, 2.1, {
   say: n => tr('{name} with a 360 between the legs', { name: n }),
-  spin: [.50, .97, 2], legs: plants.between.legs
+  spin: [.51, .98, 2], legs: plants.between.legs
 }, { legs: folded(1.94, 1.98), spin: [.55, 1.01, 2] });
 variation('between', 'reverseBetween', 85, 2.1, {
   say: n => tr('{name} goes between the legs in reverse', { name: n }),
