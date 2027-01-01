@@ -191,11 +191,3 @@ export function buildHoop(team, rimZ, paint, accent) {
   const clock = (shot, time) => { drawClock(face.getContext('2d'), shot, time); lit.needsUpdate = true; const over = /\d/.test(time) && (shot !== '' && +shot === 0 || time === '0.0'); lamp.color.setRGB(...(over ? [1.9, 0, .012] : [.05, .004, .004])); };
   return { hoop, clock };
 }
-
-// Net: every cord is a camera-facing ribbon fed by the baked simulation.
-export function buildNet(scene, edges) {
-  const n = edges.length / 2, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const A = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), B = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); g.setAttribute('iA', A); g.setAttribute('iB', B); g.instanceCount = n;
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, uniforms: { px: { value: .001 } }, vertexShader: `attribute vec3 iA,iB;uniform float px;varying float vS,vA,vT;void main(){vec4 a=viewMatrix*vec4(iA,1.),b=viewMatrix*vec4(iB,1.);vec4 p=mix(a,b,position.x);vec2 d=normalize((b.xy/-b.z)-(a.xy/-a.z)+1e-6);float w=.0036;float mn=px*-p.z*.75;vA=min(1.,w/mn);w=max(w,mn);p.xy+=vec2(-d.y,d.x)*position.y*w;vS=position.y;vT=position.x*length(iB-iA);gl_Position=projectionMatrix*p;}`, fragmentShader: `varying float vS,vA,vT;void main(){float n=sqrt(max(0.,1.-vS*vS));float tw=.86+.14*sin(vT*900.+vS*3.);gl_FragColor=vec4(vec3(.80,.81,.82)*(.38+.72*n)*tw,mix(.35,1.,vA)*smoothstep(1.02,.8,abs(vS)));}` });
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 3; scene.add(mesh);
-  return { mesh, A, B, edges, set(P, o) { const a = A.array, b = B.array; for (let i = 0; i < n; i++) { const p = edges[2 * i] * 3 + o, q = edges[2 * i + 1] * 3 + o; a[3 * i] = P[p]; a[3 * i + 1] = P[p + 1]; a[3 * i + 2] = P[p + 2]; b[3 * i] = P[q]; b[3 * i + 1] = P[q + 1]; b[3 * i + 2] = P[q + 2]; } A.needsUpdate = B.needsUpdate = true; } };
-}

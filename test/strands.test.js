@@ -3,7 +3,7 @@ import './page.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
-const { LOCKS, grain, lots, strands } = await import('../src/characters/strands.js');
+const { LOCKS, grain, lots, strands, strandCount, FIBRES } = await import('../src/characters/strands.js');
 const { CUTS } = await import('../src/characters/hair.js');
 const men = TEAMS.flatMap(t => t.roster), R = .095, MID = [0, 1.89, -.01], HIGH = .006, EDGE = 1.90;
 // a round head with hair down to EDGE, its outside HIGH from the skin
@@ -56,4 +56,34 @@ test('combing a crop to the other side turns the tips while keeping the same roo
     count++;
   }
   assert.ok(count > 50 && shift / count > .003);
+});
+
+test('each lock fans out from nearby roots, even with a partial last bundle', () => {
+  for (const type of ['coil', 'twist']) {
+    const { bundle } = LOCKS[type], count = 151;
+    const S = grown(type, men[1], { count });
+    assert.ok(S.a.length <= 3 * count && S.a.length > 3 * count / 2);
+    const distance = (l, i) => Math.hypot(...three(l, i).map((v, k) => v - l[3 * (i + 1) + k]));
+    for (let i = 0; i + 1 < S.a.length / 3; i += bundle) {
+      assert.ok(distance(S.a, i) < .001);
+      assert.ok(distance(S.c, i) > distance(S.a, i));
+      assert.equal(S.bend[2*i], S.bend[2*i+2]);
+    }
+  }
+});
+
+test('close shots fan out each guide, then thin continuously back to the guide budget', () => {
+  for (const { n } of Object.values(LOCKS)) {
+    assert.equal(strandCount(n, 1, .4), n * FIBRES);
+    assert.equal(strandCount(n, 1, 2), n);
+    assert.ok(n * FIBRES <= 123000);
+    for (const quality of [.4, .7, 1]) {
+      let last = n * FIBRES;
+      for (let d = .3; d <= 2.3; d += .01) {
+        const draw = strandCount(n, quality, d);
+        assert.ok(Number.isInteger(draw) && draw <= last && draw >= Math.floor(n*quality));
+        last = draw;
+      }
+    }
+  }
 });

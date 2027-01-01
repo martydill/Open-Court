@@ -49,7 +49,7 @@ export class App {
     this.onresume = () => { };
     this.teams = [TEAMS[choice.me], TEAMS[choice.op]]; this.kits = ['home', 'away']; this.host = choice.home ? 0 : 1; const stage = this.stage = new Stage(renderer, assets, this.teams, this.host, phone), { scene, skin, zc } = stage;
     this.match = new Match(this); this.G = this.demoGame(); this.squad = new Squad(this, assets, phone, faces); this.ball = new BallMesh(scene, skin.uClay, zc); this.markers = new Markers(scene, zc); this.marks = new ShotMarks(scene, zc); stage.actors = () => [this.ball.mesh, ...this.squad.meshes()]; castTogether(renderer, () => this.squad.bodies());
-    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.picture.trails = !calm; this.pace = new Pace(this.picture, loadGraphics(phone, TEST)); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.shift = new Shift(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this); this.fullScreen = new FullScreen(this);
+    this.picture = new Picture(renderer, stage, this.squad, this.ball, phone); this.picture.trails = !calm; this.pace = new Pace(this.picture, loadGraphics(phone, TEST), this.mode === 'menu'); this.director = new Director(this); this.graphics = new Graphics(this); this.announcer = new Announcer(this); this.replay = new Replay(this); this.cutaway = new Cutaway(this); this.intro = new Intro(this); this.showcase = new Showcase(this); this.reactions = new Reactions(this); this.atmosphere = new Atmosphere(this); this.hud = new Hud(this); this.input = new Input(this, renderer.domElement); this.rumble = new Rumble(this); this.shift = new Shift(this); this.padMenu = new PadMenu(this); this.keyFocus = new KeyFocus(this, this.padMenu); this.portraits = new Portraits(this); this.office = new Office(this); this.editor = new Editor(this); this.viewer = new Viewer(this); this.fullScreen = new FullScreen(this);
     addEventListener('resize', () => this.resize()); this.resize(); this.match.listen();
   }
   static async loadTeams() {
@@ -99,6 +99,7 @@ export class App {
   place(id) { this.stage.enter(id, this.ball.mesh.material, this.teams[0]); const { place } = this.stage; this.picture.exposure = place ? place.exposure : .86; this.picture.steady.cut(); this.marks.show(!!place && $('mk').checked); room(place); this.hud.resetBoard(); }
   // --------------------------------------------------------------- one frame
   step(dt) {
+    if (this.pace.setMenu(this.mode === 'menu')) this.resize();
     const { replay, reactions, director } = this; this.time += dt; this.padMenu.step(dt); if (this.mode === 'office') { this.portraits.step(); return; } if (this.mode === 'viewer') { this.viewer.step(dt); return; } reactions.settle(dt); this.atmosphere.step(dt, this.mode !== 'pause'); if (this.mode === 'pause') {
       if (!replay.now) director.play(dt);
       // Keep the menu responsive while drawing the court at about 30 fps.
@@ -113,7 +114,7 @@ export class App {
       this.input.read();
       if (this.mode === 'pause' || this.shift.running) return; // a gamepad press can stop play in this frame
     }
-    if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
+    if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G, this.ball.position); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
   }
   // a slow frame is played as several short steps
   eachStep(dt, fn) { if (!(dt > 0)) return; const n = Math.ceil(dt / STEP); for (let i = 0; i < n; i++) fn(dt / n); }

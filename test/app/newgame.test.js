@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { Pace } from '../../src/render/quality.js';
 
 // Just enough of a page to load the program, and next to nothing of three.js: none of what is used here draws.
 const code = s => 'data:text/javascript,' + encodeURIComponent(s), classes = { add() { }, remove() { } };
@@ -46,6 +47,7 @@ test('a gamepad pause stops the clock on the frame that reads the button', () =>
   const app = program(), step = () => {};
   Object.assign(app, {
     time: 0, mode: 'play', shift: { running: false },
+    pace: new Pace({}, { preset: 'high', automatic: true }),
     padMenu: { step }, atmosphere: { step }, reactions: { settle: step, due: step },
     input: { read() { app.mode = 'pause'; } },
     eachStep() { assert.fail('game advanced after the pause'); }

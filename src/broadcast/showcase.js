@@ -15,7 +15,7 @@ const MATES = [
   ['behind', -2.5, -3.5],
   ['front', 2.55, -3.7]
 ].map(([pose, x, z]) => [pose, x * Math.cos(ANGLE) + z * Math.sin(ANGLE), z * Math.cos(ANGLE) - x * Math.sin(ANGLE)]);
-const AT = { x: 0, z: -4.6 }, DARK = .78, WAIT = .35, AWAY = 40; // where he stands, how far the house lights are down, how long a new choice has to stand before he changes, and out of everybody's sight
+const AT = { x: 0, z: -4.6 }, DARK = .60, WAIT = .35, AWAY = 40; // where he stands, how far the house lights are down, how long a new choice has to stand before he changes, and out of everybody's sight
 export class Showcase {
   constructor(app) { this.app = app; this.G = null; this.star = null; this.turn = 0; this.t = 0; this.was = ''; this.due = 0; this.job = 0; }
   // the clubs on the menu, and who starts for yours
@@ -27,7 +27,7 @@ export class Showcase {
     app.squad.dress(this.star.id); for (const p of app.G.team(0)) if (p !== this.star) app.squad.dressSoon(p.id);
   }
   pose() {
-    const { app } = this, { G, stage } = app, [star, ...mates] = G.team(0).slice().sort((a, b) => b.pl.ovr - a.pl.ovr), stand = (p, x, z) => Object.assign(p, { x, z, yaw: 0, vx: 0, vz: 0, act: null, cr: null, ob: false }); this.G = G; this.star = star; this.t = 0; this.was = this.choice; this.due = 0;
+    const { app } = this, { G, stage } = app, [star, ...mates] = G.team(0).slice().sort((a, b) => b.pl.ovr - a.pl.ovr), stand = (p, x, z) => Object.assign(p, { x, z, yaw: 0, vx: 0, vz: 0, act: null, cr: null, ob: false }); this.G = G; this.star = star; app.squad.feature(star); this.t = 0; this.was = this.choice; this.due = 0;
     G.phase = 'dead'; G.pt = 1e9; G.next = null; for (const p of G.team(1)) stand(p, AWAY, AWAY); stand(star, AT.x, AT.z); mates.forEach((p, i) => { const [how, x, z] = MATES[i]; stand(p, AT.x + x, AT.z + z); G.acting.strike(p, how, 2 + i * .7, i % 2); }); G.give(star, 'hold'); G.acting.strike(star, HOW[this.turn++ % HOW.length], 1, 1);
     for (let i = 0; i < 40; i++) G.idle(1 / 60); stage.house(DARK); stage.spotlight(AT.x, AT.z, 2.3, DARK); app.markers.hide(); $('heN').textContent = star.pl.num; $('heA').textContent = `${star.pl.first} ${star.pl.name}`; $('heB').textContent = tr('{position}, {n} overall', { position: tr(POSN[star.pl.pos]), n: star.pl.ovr }); $('hero').style.setProperty('--k', app.teams[0].col[0]);
   }
@@ -46,6 +46,6 @@ export class Showcase {
     const off = wide ? Math.tan(cam.fov * Math.PI / 360) * r * camera.aspect * .40 : 0;
     const a = swing + (WOMEN ? ANGLE + Math.atan(off / r) : (tall ? .30 : .26)), sin = Math.sin(a), cos = Math.cos(a);
     cam.p.set(AT.x + sin * r - off * cos, WOMEN ? h[1] + .08 * s : y - .12, AT.z + cos * r + off * sin);
-    cam.t.set(AT.x - off * cos, y, AT.z + off * sin); director.shallow(5, r);
+    cam.t.set(AT.x - off * cos, y, AT.z + off * sin); director.shallow(2, r - .10 * s);
   }
 }

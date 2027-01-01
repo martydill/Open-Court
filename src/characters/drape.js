@@ -46,6 +46,24 @@ export function hem(P, N, ix, shorts) {
     N[o + 2] = Math.round(N[o + 2] * k);
   }
 }
+// The two hems overlap across x = 0 on the resting model. Follow the
+// triangles below the gusset, across UV seams, to tell the legs apart.
+const JOIN = .85;
+function legs(P, near) {
+  const leg = new Int8Array(near.length).fill(-1);
+  for (let i = 0; i < near.length; i++) {
+    if (leg[i] !== -1 || P[3 * i + 1] >= JOIN) continue;
+    const panel = new Set([i]);
+    let x = 0;
+    for (const j of panel) {
+      x += P[3 * j];
+      for (const k of near[j]) if (P[3 * k + 1] < JOIN) panel.add(k);
+    }
+    for (const j of panel) leg[j] = x >= 0 ? 0 : 1;
+  }
+  return leg;
+}
+
 export class Shorts {
   // pos, ix: the mesh; [from, to]: the triangles of the shorts; H: where each bone is at rest
   constructor(pos, ix, [from, to], H) {
@@ -59,7 +77,8 @@ export class Shorts {
     for (let o = 0; o < S.length; o += 3) { const d = [0, 1, 2].map(q => S[o + q] - P[o + q]), l = Math.hypot(...d); if (l > MOST) for (let q = 0; q < 3; q++) S[o + q] = P[o + q] + d[q] * MOST / l; } // the tip of the gusset would be dragged out of its place
     // where each point is: how far round which leg and round the hips, and how freely the cloth hangs there. The legs are one piece above the crotch, so their folds fade towards the seam
     const turn = (x, z) => (Math.atan2(z, x) / TAU + 1) % 1; this.near = near.map(l => [...l]);
-    this.where = at.map((_, i) => { const [x, y, z] = S.subarray(i * 3, i * 3 + 3), leg = x >= 0 ? 0 : 1, [cx, cz] = legAxis(H, leg ? 'R' : 'L', y); return { leg, y, a: turn(x - cx, z - cz), b: turn(x, z), k: sm(TOP[0], TOP[1], y), seam: sm(.012, .06, Math.abs(x)) }; });
+    const panel = legs(P, near);
+    this.where = at.map((_, i) => { const [x, y, z] = S.subarray(i * 3, i * 3 + 3), leg = panel[i] < 0 ? (x >= 0 ? 0 : 1) : panel[i], [cx, cz] = legAxis(H, leg ? 'R' : 'L', y); return { leg, y, a: turn(x - cx, z - cz), b: turn(x, z), k: sm(TOP[0], TOP[1], y), seam: sm(.012, .06, Math.abs(x)) }; });
     const cut = S.slice(); this.where.forEach(({ leg, y, a, seam }, i) => { const x = Math.cos(a * TAU), d = WIDE * sm(...FLARE, y) * seam * (INNER + (1 - INNER) * sm(-.7, .4, leg ? -x : x)); cut[i * 3] += x * d; cut[i * 3 + 2] += Math.sin(a * TAU) * d; });
     // Keep a fixed reach in metres on both meshes. A long edge can
     // span an entire pleat on the coarser pair.
@@ -72,6 +91,31 @@ export class Shorts {
     // the folds of the model, spread over the map: how far each point stood off the smooth cloth
     this.map = [0, 1].map(leg => { const m = new Float32Array(AROUND * DOWN), w = m.map(() => 1e-3); this.where.forEach((p, i) => { if (p.leg !== leg || !p.k) return; let h = 0; for (let q = i * 3; q < i * 3 + 3; q++) h += (P[q] - S[q]) * this.out[q]; const c = p.a * AROUND, d = (p.y - Y[0]) / (Y[1] - Y[0]) * (DOWN - 1);
       for (let v = Math.max(0, Math.ceil(d - 3)); v <= Math.min(DOWN - 1, d + 3); v++) for (let u = Math.ceil(c - 3); u <= c + 3; u++) { const o = v * AROUND + (u + AROUND) % AROUND, g = Math.exp(-((u - c) ** 2 + (v - d) ** 2) / .7); m[o] += h * g; w[o] += g; } }); return m.map((v, i) => v / w[i]); });
+  }
+  // Each hem rides its own thigh. Fade back to the model's weights
+  // at the gusset and give the springs the same choice of leg.
+  fitLegs(si, sw, bones) {
+    const thigh = ['L Thigh', 'R Thigh'].map(name => bones.indexOf(name));
+    const panel = new Uint8Array(si.length / 4);
+    for (const [v, i] of this.all) {
+      const { leg } = this.where[i], bone = thigh[leg];
+      panel[v] = leg;
+      const keep = sm(.74, JOIN, this.pos[3 * i + 1]);
+      if (keep === 1) continue;
+      const start = 4 * v;
+      let slot = start, weight = 255;
+      for (let j = start; j < start + 4; j++) {
+        if (si[j] === bone) { slot = j; break; }
+        if (sw[j] < sw[slot]) slot = j;
+      }
+      for (let j = start; j < start + 4; j++) if (j !== slot) {
+        sw[j] = Math.round(sw[j] * keep);
+        weight -= sw[j];
+      }
+      si[slot] = bone;
+      sw[slot] = weight;
+    }
+    return panel;
   }
   // the model's folds at a place on one of its legs
   worn(leg, a, y) { const m = this.map[leg], c = ((a % 1) + 1) % 1 * AROUND, d = clamp((y - Y[0]) / (Y[1] - Y[0]), 0, 1) * (DOWN - 1), i = Math.floor(c), j = Math.min(DOWN - 2, Math.floor(d)), f = c - i, g = d - j, at = (u, v) => m[v * AROUND + u % AROUND]; return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g; }

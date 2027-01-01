@@ -156,7 +156,7 @@ const refinements = {
     head: 'k31', lid: .145, bones: { nose: { out: -.0006, turn: .001 }, chin: { out: .0044 }, cheek: { out: .0008 } },
     mouth: { out: .0019, lower: .18 }, paint: { beard: [.85, .94, .62, .9], thick: .32, low: .62 }
   },
-  'Blaine Bancroft': { head: 'p07', paint: { beard: [.68, .78, .45, .58], thick: .17, low: .68 } },
+  'Blaine Bancroft': { head: 'p07', bones: { nose: { out: -.00045 } }, paint: { beard: [.68, .78, .45, .58], thick: .17, low: .68 } },
 
   // Relax the raised cheeks below the orbit without changing the eye socket.
   'Emeka Havlik': {
