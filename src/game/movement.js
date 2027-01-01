@@ -155,7 +155,7 @@ export class Movement {
     p.z = clamp(p.z, -14.6, 14.6);
     const carry = a.down?.entry ? 1 : .5;
     p.vx = (p.x - px) / dt * carry; p.vz = (p.z - pz) / dt * carry;
-    if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t);
+    if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t, G.ball);
   }
   // Continue the approach along its original line, even on a reverse. The slope of
   // along at release is .88. Limit the run-out under the glass and brake as the feet plant.

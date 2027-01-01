@@ -31,6 +31,12 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 - `App.compile` gets the scene shaders ready while the loading screen or the curtain is still up. three.js would otherwise compile each one when the camera first turns to it, and the game would stop for a moment. A see-through material that shows both sides of something flat should have `forceSinglePass`, or it is drawn twice.
 - What holds up a basket is only left out of the picture when the camera looks down from above (`cam.above`, which `Director.play` sets). When it follows play from behind that basket, the stand and the shot clock fade instead (`cam.thin`): `Baskets` keeps a see-through copy of them for that. From any angle but above `passPost` in `src/camera/director.js` takes the camera round it.
 
+## Nets
+
+`src/render/net.js` interpolates the nine rows of the recorded swish. The clip travels towards the backboard. Turn its displacements in steps of one hook and shift the point indices back by the same amount to steer the recoil without moving the attachments. The free rows follow the displayed ball until it clears the hem. Leave room for the cord between knots when checking clearance. The hooks turn with the rim on a dunk while the lower rows hang under their own weight.
+
+`src/venue/net.js` draws one instanced mesh per basket. The first 204 instances are the original cords. As the rim grows from 90 to 180 pixels across, its last twelve edges become four segments each and the 96 free crossings gain bindings. Check the hem against a bright court in a slow replay, then return to broadcast and check that the instance count drops back to 204. `test/render/net.test.js` checks the layout, the hooks, interpolation, and ball clearance at both ends.
+
 ## Broadcast camera
 
 - `src/camera/broadcast.js` pans from a fixed seat at midcourt. It follows the handler through dribbles and limits the lead on a pass to the time left before the catch. The two stages of smoothing each take about an eighth of a second to respond. Tune the prediction with both delays in mind. The pan sets `Director.at.yaw` because movement follows the picture.

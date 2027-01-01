@@ -3,10 +3,14 @@ import { clamp } from '../math.js';
 import { CT } from './court.js';
 export class Hoops {
   // rim[0] and through[0] belong to the +z hoop, the others to the -z one
-  constructor() { this.rim = [0, 1].map(() => ({ a: 0, v: 0, load: 0 })); this.through = [-9, -9]; }
+  constructor() { this.rim = [0, 1].map(() => ({ a: 0, v: 0, load: 0 })); this.through = [-9, -9]; this.entry = [null, null]; }
   at(z) { return z > 0 ? 0 : 1; }
-  // a ball or a dunk came through at time t: the net moves
-  swish(k, t) { this.through[k] = t; }
+  // Keep the incoming velocity before the net slows the ball. A replay
+  // can keep this snapshot even after the ball has moved on.
+  swish(k, t, b) {
+    this.through[k] = t;
+    this.entry[k] = { x: b.x, z: b.z - (k ? -CT.HZ : CT.HZ), vx: b.vx, vy: b.vy, vz: b.vz };
+  }
   // the rim is hinged at the backboard: a is how far the front has tipped down, in radians
   step(dt) { for (const r of this.rim) { const w = 27, z = r.load ? .34 : .085; r.v += (w * w * (r.load * .165 - r.a) - 2 * z * w * r.v) * dt; r.a = clamp(r.a + r.v * dt, -.05, .40); if (!r.load && Math.abs(r.a) < 2e-4 && Math.abs(r.v) < .004) r.a = r.v = 0; r.load = 0; } }
   // a point on the ring, seen from direction (ux,uz) toward the hoop, phi round to the player's left

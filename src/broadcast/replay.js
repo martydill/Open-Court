@@ -19,14 +19,14 @@ export class Replay {
     this.next = { w: G.over ? WAIT.over : e.dunk ? WAIT.dunk : WAIT.else, r };
   }
   // counts down to the next one. A man still hanging on the rim makes it wait, and run longer.
-  wait(dt) { const n = this.next, G = this.app.G; if (!n) return; const hung = G.p.find(p => p.act && p.act.hg && !p.act.dropped); if (hung) { n.r.hg = hung.act.hg; return; } if ((n.w -= dt) > 0) return; this.next = null; const hit = G.hoops.through[n.r.team]; this.app.graphics.wipe(n.r.team, () => this.start(n.r, hit)); }
-  start(r, hit) { const { graphics, markers, hud } = this.app; this.now = { ...r, hit }; graphics.hideStrip(); $('hud').classList.add('rep'); markers.hide(); hud.hideMeter(); this.cut(0); }
+  wait(dt) { const n = this.next, G = this.app.G; if (!n) return; const hung = G.p.find(p => p.act && p.act.hg && !p.act.dropped); if (hung) { n.r.hg = hung.act.hg; return; } if ((n.w -= dt) > 0) return; this.next = null; const hit = G.hoops.through[n.r.team], entry = G.hoops.entry[n.r.team]; this.app.graphics.wipe(n.r.team, () => this.start(n.r, hit, entry)); }
+  start(r, hit, entry) { const { graphics, markers, hud } = this.app; this.now = { ...r, hit, entry }; graphics.hideStrip(); $('hud').classList.add('rep'); markers.hide(); hud.hideMeter(); this.cut(0); }
   // on to clip k. The bar with the name only comes again for another man, or for something else he did
   cut(k) {
     const r = this.now, c = r.clips[k], was = r.by && feat(r.kind, r.box), line = feat(c.kind, c.box), same = k && r.by === c.by && line === was; Object.assign(r, c, { k, team: r.team, t: c.a }); if (c.v === 'dunk') { r.v = 1 + Math.floor(Math.random() * 4); r.b += r.hg || 0; } if (c.v > 8) r.look = this.clearest(r); if (!same) this.app.graphics.lower(c.team, c.by.num, `${c.by.first} ${c.by.name}`, line);
   }
   step(dt) {
-    const r = this.now; r.t = Math.min(r.t + dt * r.sp, r.b); if (r.t >= r.b) { if (r.k < r.clips.length - 1) this.cut(r.k + 1); else this.end(); } this.recorder.play(r.t); this.app.stage.baskets.swing(r.team, r.t - r.hit, Infinity); this.aim(r);
+    const r = this.now; r.t = Math.min(r.t + dt * r.sp, r.b); if (r.t >= r.b) { if (r.k < r.clips.length - 1) this.cut(r.k + 1); else this.end(); } this.recorder.play(r.t); this.app.stage.baskets.swing(r.team, r.t - r.hit, r.entry, this.app.ball.position); this.aim(r);
   }
   // where the camera is on the floor for the angles 9 and 10, u of the way through
   spot(r, u, [i, j]) { const s = r.side * i, d = (r.v === 9 ? r.team ? -1 : 1 : -Math.sign(r.z) || -1) * j; return r.v === 9 ? [r.x + s * mix(2.4, 2.0, u), r.z + d * mix(2.6, 2.2, u)] : [r.x + s * mix(3.1, 2.7, u), r.z + d * mix(1.9, 1.3, u)]; }
