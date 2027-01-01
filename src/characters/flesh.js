@@ -37,13 +37,20 @@ function upper(t, a) {
   // Even with the same mean radius a ridged cross section measures
   // longer around. Take that excess off where the two bellies overlap.
   const excess = .00032 * bump(t, .53, .19);
-  return sm(-.18, -.035, t) * sm(.94, .79, t) * (cap - edge + front + back + outer - excess);
+  // Split the triceps above the elbow. The long head sits further
+  // inside than the lateral one, meeting it at a shallow tendon.
+  const tendon = .0026 * bump(t, .58, .18) * ridge(a, 2.95 + .54 * (t - .5), .31);
+  return sm(-.18, -.035, t) * sm(.94, .79, t) * (cap - edge + front + back + outer - tendon - excess);
 }
 function forearm(t, a) {
   // The long muscle on the thumb side runs obliquely towards the wrist.
   const outer = .006 * lop(t, .21, .16, .30) * ridge(a, 1.18 - .86 * t, .68);
   const inner = .0045 * bump(t, .29, .22) * ridge(a, -1.18, .82);
-  return sm(-.04, .09, t) * sm(.85, .65, t) * (outer + inner);
+  // Carry the extensor bundle down the back of the forearm, with
+  // a narrow groove where it meets the ridge on the thumb side.
+  const extensor = .0033 * lop(t, .34, .20, .30) * ridge(a, 2.05 - .56 * t, .53);
+  const groove = .0018 * bump(t, .35, .24) * ridge(a, 1.58 - .71 * t, .25);
+  return sm(-.04, .09, t) * sm(.85, .65, t) * (outer + inner + extensor - groove);
 }
 function lower(t, a) {
   // Zero faces back. The inner head of the calf descends farther, with a
@@ -107,13 +114,16 @@ export class Flesh {
           p1 = back * sm(.20, .25, y) * sm(.60, .56, y) * (.012 * bump(t, .24 - .05 * sg * c[0], .145)
             * (.78 + .22 * Math.abs(c[0])) + .0035 * bump(t, .68, .17) * bump(c[0], 0, .29));
         }
-        if (contour && k === 3) {
+        if (k === 3) {
           // The outer quad peaks higher than the inner one. The latter
           // turns in just above the patella on the planted leg.
           const a = Math.atan2(sg * c[0], c[2]);
-          relief += .010 * bump(t, .60, .25) * ridge(a, .95, .80)
+          const quad = .010 * bump(t, .60, .25) * ridge(a, .95, .80)
             + .009 * bump(t, .82, .13) * ridge(a, -.65, .58)
             + .006 * bump(t, .52, .26) * ridge(a, 0, .63);
+          // The men's base mesh already has a fuller thigh. Taper
+          // the relief into the hem and the moving patellar tendon.
+          relief += WOMEN ? quad : .64 * quad * sm(.40, .63, t) * sm(.99, .89, t);
         }
         if (k >= 3) {
           // Carry the kneecap across both thigh and calf weights. Narrow
