@@ -68,7 +68,14 @@ export class Coaching {
     const { G } = this, { shot } = G.ball; for (const t of [0, 1]) { const c = this.calls[t]; if (!c.play && !c.set) continue; if (G.phase === 'live' && G.poss === t && !(shot && !shot.done)) { this.begun[t] = true; this.screenFor(t); } else if (this.begun[t] && (G.poss !== t || shot && shot.team === t)) this.call(t, { play: null, set: '' }); }
   }
   // once he has the ball in front of the defense, somebody comes to screen for him
-  screenFor(t) { const { G } = this, b = G.ball, p = this.target(t), wait = G.tactics.plan(t).wait; if (!p || this.screened[t] || b.own !== p || b.st !== 'drib' || b.t < .4 || p.act || G.picks.cur || G.dh(p) < 5.8 || G.dh(p) > 10.2 || this.bot(t) && wait && G.tactics.left > wait) return; this.screened[t] = G.picks.call(p); }
+  screenFor(t) {
+    const { G } = this, b = G.ball, p = this.target(t);
+    if (!p || this.screened[t] || b.own !== p || b.st !== 'drib' || b.t < .4 || p.act || G.picks.cur || G.dh(p) < 5.8 || G.dh(p) > 10.2) return;
+    // A play for the star can still be on when the team starts running out the clock.
+    const { keep, wait } = G.tactics.plan(t);
+    if (this.bot(t) && (keep || wait && G.tactics.left > wait)) return;
+    this.screened[t] = G.picks.call(p);
+  }
   // --------------------------------------------------------------- doubling
   // the man who leaves his own to help guard h. The nearest, unless his man is a shooter, and he stays with it until h gives the ball up
   doubler(h) {
