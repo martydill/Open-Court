@@ -1,6 +1,7 @@
 // The building: scene, camera, arena or a place to practice, baskets, and the light in it.
 import { floorWear } from '../art/wear.js';
 import * as THREE from 'three';
+import { showCue } from '../venue/sections.js';
 import { buildArena } from '../venue/arena.js';
 import { buildPlace } from '../venue/practice/build.js';
 import { stock } from '../venue/practice/open/stock.js';
@@ -90,6 +91,7 @@ export class Stage {
     else U.uPlay.value.set(0, 0, 5, 0);
     U.uGoal.value = play?.score && play.strength > 0 ? play.age : -1;
     U.uShow.value = calm ? 0 : 1;
+    showCue(U.uCue.value, U.uDim.value, U.uGoal.value, play?.strength ?? 0, calm);
     this.court.uLedOn.value = this.ledSpill ? 1 : 0;
     if (this.ledSpill) this.arena.lightBoards();
     this.arena.walk(time, calm);

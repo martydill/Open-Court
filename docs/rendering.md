@@ -106,6 +106,16 @@ The [original](screenshots/arena-broadcast-before.jpg) and [updated](screenshots
 - `aisles.js` takes a real seat beside each straight staircase and extends its culling bounds to include the walk. The route moves the same instance up and back. The two steps per row come from `bowl.js`. `test/venue/aisles.test.js` checks the rail clearance, planted foot and return to the seat. With reduced motion the fans stay in their seats for these trips, the boards hold still and camera flashes in the stands are disabled.
 - `rigging.js` batches the metalwork and instances the floodlights. Each has a fixed world-space box checked in `Stage.see` for every camera. This works because neither throws a shadow. Keep the suspension with the scoreboard so it leaves the overhead view along with the board. Check the reflections and a low angle toward the roof when adjusting the lenses. `led.js` samples whole sponsor panels with gradients taken before the wrap so the lettering stays sharp through a wipe.
 
+### Crowd sections and arena lighting
+
+The seats beyond the 3D rows share one draw in `grandstand.js`. The sign of `iT.w` selects the home or visiting club and its magnitude selects an ordinary seat, a sign or a phone. The sign and phone poses depend on the current 24-person atlas. Check the hands in standing frame 3 on figures 14 and 20 and frame 6 on figures 1 and 7 after changing the art. Keep the prop assignments in `sections.js` on their own random stream so the aisle and front-row casts stay stable.
+
+`Stage.stir` sets `uCue` from the house dimmer and the age of the last home basket. `HOUSE_LIGHT` shares the same world coordinates across the 3D fans, distant seats and aisle lights. The wave begins at the scoring end. Check both baskets with the camera pointing down the court. A visiting basket still brings visiting supporters to their feet. Reduced motion disables the lighting sequences, sign sway and lens glints. See `test/venue/sections.test.js`.
+
+### Hanging video board
+
+During landscape gameplay the hanging screens sample the previous frame’s half-size colour buffer. The first frame after a resize, arena change or return from shallow focus uses the scoreboard. Release the texture before drawing into the half-size target again. The arena disposal code also frees textures attached to uniforms, so the board may only borrow this texture during scene rendering. The score and clock use the bottom 144 rows of the same canvas when the feed is live. Keep the lower edge of each tilted screen in front of its housing. See `test/render/passes.test.js`.
+
 ### LED spill
 
 At levels 0 and 1, the upper ribbon lights the concrete, stair rails and nearby rows. The lower boards and scorer's table light the apron, floor seats and nearby players. The overhead lamps and the exposure stay the same. In practice and during the empty arena capture, `uLedOn` is zero. This keeps moving colours out of the baked light and lets the gym reuse the arena floor. At lower quality the players keep the earlier team tint.

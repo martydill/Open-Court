@@ -1,6 +1,9 @@
 // Arena: bowl, animated crowd, lighting rig, LED boards, scoreboard. Everything is built in code.
 import * as THREE from 'three';
-import { NOISE, PALETTE, patchCourt } from '../shaders.js';
+import { NOISE, patchCourt } from '../shaders.js';
+import { sections } from './sections.js';
+import { videoBoard } from './video.js';
+import { grandstand } from './grandstand.js';
 import { buildFans, CREW } from './fans.js';
 import { courtArt, centerArt, WOODS } from '../art/court.js';
 import { logo } from '../art/logos.js';
@@ -71,39 +74,40 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
 
   // ---- crowd: instanced billboards playing captured sit / clap / cheer frames
   const R = dice(77), I = { p: [], a: [], t: [] };
-  const front = []; const seat = (x, y, z, l, face) => { I.p.push(x, y, z, face); I.a.push(Math.floor(R() * 24), R() * 9, R(), .92 + R() * .16); const g = R(); I.t.push(l * (.8 + g * .45), R(), R()); };
-  rows.forEach((r, i) => { const n0 = Math.floor(ring(r.d + .3, 4)[1] / .56), [P] = ring(r.d + .3, n0); P.forEach((q, j) => { if (!seatAt(q[0], q[1] - zc, i < low) || R() < .045) return; if (i < 5 && Math.abs(q[0]) < 1.5 && (q[1] > base || q[1] < 2 * zc - base)) return; const fall = reach(i); if (i < (phone ? 3 : 5) && tex.fans) { const an = Math.atan2(q[0] / hx, (q[1] - zc) / hz); front.push([q[0] + (R() - .5) * .06, r.y - .02, q[1] + (R() - .5) * .06, Math.atan2(-q[2], -q[3]), fall, Math.floor((an / Math.PI + 1) * 11.999), i ? 0 : behindBench(q[0], q[1] - zc, j)]); return; } seat(q[0] + (R() - .5) * .1, r.y - .04, q[1] + (R() - .5) * .1, fall * 1.4, Math.atan2(q[2], q[3])); }); });
+  const front = [], assign = sections();
+  const seat = (x, y, z, l, face, row, j) => {
+    const [model, role] = assign(row, j, Math.floor(R() * 24));
+    I.p.push(x, y, z, face);
+    I.a.push(model, R() * 9, R(), .92 + R() * .16);
+    const g = R();
+    I.t.push(l * (.8 + g * .45), R(), R(), role);
+  };
+  rows.forEach((r, i) => { const n0 = Math.floor(ring(r.d + .3, 4)[1] / .56), [P] = ring(r.d + .3, n0); P.forEach((q, j) => { if (!seatAt(q[0], q[1] - zc, i < low) || R() < .045) return; if (i < 5 && Math.abs(q[0]) < 1.5 && (q[1] > base || q[1] < 2 * zc - base)) return; const fall = reach(i); if (i < (phone ? 3 : 5) && tex.fans) { const an = Math.atan2(q[0] / hx, (q[1] - zc) / hz); front.push([q[0] + (R() - .5) * .06, r.y - .02, q[1] + (R() - .5) * .06, Math.atan2(-q[2], -q[3]), fall, Math.floor((an / Math.PI + 1) * 11.999), i ? 0 : behindBench(q[0], q[1] - zc, j)]); return; } seat(q[0] + (R() - .5) * .1, r.y - .04, q[1] + (R() - .5) * .1, fall * 1.4, Math.atan2(q[2], q[3]), i, j); }); });
   bowlChairs(scene, front, seatC);
   for (const [x, y, z, yaw, k] of ushers(rows)) front.push([x, y, z + zc, yaw, reach(0) * .9, 24 + k, CREW, true]);
   // team benches in front of the first row, on the side the camera sees. Who sits there is up to render/sideline.js
   out.bench = buildChairs(scene, zc, [{ team, e: 1 }, { team: away, e: -1 }], dice(41));
-  const cg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1.6, 2.4); cg.index = pl.index; cg.attributes.position = pl.attributes.position; cg.attributes.uv = pl.attributes.uv; cg.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(I.p), 4)); cg.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(I.a), 4)); cg.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(I.t), 3)); cg.instanceCount = I.p.length / 4;
+  const cg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1.6, 2.4); cg.index = pl.index; cg.attributes.position = pl.attributes.position; cg.attributes.uv = pl.attributes.uv; cg.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(I.p), 4)); cg.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(I.a), 4)); cg.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(I.t), 4)); cg.instanceCount = I.p.length / 4;
   const trips = routes(rows, front, zc, reach), tripData = () => ({ value: new Float32Array(LANES * 4) });
+  const house = {
+    uCue: { value: new THREE.Vector2() },
+    uClub: { value: V(...club).divideScalar(Math.max(.08, ...club)) },
+    uGoal: { value: -1 }, uT: { value: 0 }, uPlay: { value: new THREE.Vector4(0, 0, 5, 0) }
+  };
   const crowdU = {
+    ...house,
     ...spill,
-    uBall: { value: V(0, 1, zc) }, uPlay: { value: new THREE.Vector4(0, 0, 5, 0) },
-    uGoal: { value: -1 }, uShow: { value: 1 }, uAt: tripData(), uGait: tripData(), uFeet: tripData(),
-    map: { value: tex.crowd }, uT: { value: 0 }, uHype: { value: 0 }, uFl: { value: 0 }, uDim: { value: 1 }, uClay: U.uClay, uTm: { value: new THREE.Vector3(...club) }, uTa: { value: new THREE.Vector3(...lin(lum(away.col[0]) < .02 ? away.col[1] : away.col[0])) } };
+    uBall: { value: V(0, 1, zc) },
+    uShow: { value: 1 }, uAt: tripData(), uGait: tripData(), uFeet: tripData(),
+    map: { value: tex.crowd }, uHype: { value: 0 }, uFl: { value: 0 }, uDim: { value: 1 }, uClay: U.uClay, uTm: { value: new THREE.Vector3(...club) }, uTa: { value: new THREE.Vector3(...lin(lum(away.col[0]) < .02 ? away.col[1] : away.col[0])) } };
   out.walk = (time, calm) => {
     for (const trip of trips) walk(trip, calm ? -trip.delay : time, crowdU.uAt.value, crowdU.uGait.value, crowdU.uFeet.value);
   };
   out.walk(0, true);
-  const crowdM = new THREE.ShaderMaterial({ uniforms: crowdU, side: THREE.DoubleSide, alphaToCoverage: true, vertexShader: `${PANEL_LIGHT}${UPPER_LIGHT}
-    varying vec3 vSpill; attribute vec4 iP,iA;attribute vec3 iT;varying vec2 vU;varying vec3 vL;varying float vH;varying float vSd;varying float vX;varying float vUp;uniform float uT,uHype;
-    void main(){ float up=step(iA.z,uHype*1.15-.08); float tt=uT*(8.+iA.y*.35)+iA.y*3.; float f=mod(floor(tt),16.);f=f>8.?16.-f:f; float sit=floor(mod(uT*.23+iA.y,3.)); float fr=mix(sit,3.+f,up);
-     float cx=mod(iA.x,2.)*12.+fr, cy=floor(iA.x*.5); vU=vec2((cx+clamp(uv.x,.01,.99))/24.,1.-(cy+1.-clamp(uv.y,.006,.994))/12.);
-     vec3 c=iP.xyz; vec3 d=normalize(vec3(cameraPosition.x-c.x,0.,cameraPosition.z-c.z)); vec3 n=vec3(-sin(iP.w),0.,-cos(iP.w)); d=normalize(mix(n,d,.72)); vec3 r=vec3(d.z,0.,-d.x);
-     float hop=up*abs(sin(uT*6.5+iA.y*2.))*.10*step(.45,iT.y); vec3 w=c+(r*position.x+vec3(0.,position.y+1.10+hop,0.))*iA.w; vSpill=ribbonLight(w); vH=uv.y; vUp=up; vX=uv.x; vSd=iT.z; vL=vec3(iT.x); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader: `varying vec3 vSpill; uniform sampler2D map;uniform float uFl,uT,uClay,uDim;uniform vec3 uTm,uTa;varying vec2 vU;varying vec3 vL;varying float vH,vSd,vX,vUp;${NOISE}${PALETTE}
-    void main(){vec4 c=texture2D(map,vU);float a=smoothstep(.25,.6,c.a);if(a<.3)discard;vec3 k=c.rgb*c.rgb*(1.25-.25*c.rgb);// Keep some warmth in the faces of the seated and standing crowd.
-     float head=1.-smoothstep(.055,.11,length(vec2((vX-.5)*.68,vH-mix(.55,.70,vUp))));
-     float skin=head*smoothstep(.012,.10,k.r-k.b);
-     k*=1.+skin*vec3(.085,.052,.038);
-     k=mix(k,vec3(dot(k,vec3(.33))),mix(.16-.10*skin,1.,uClay));{ float gr=dot(k,vec3(.33)),bn=step(1.5,vSd),fk=fract(vSd*7.31),fan=step(.22,fk); float tee=smoothstep(.0,.015,vH-mix(.285,.385,vUp))*(1.-smoothstep(.0,.012,vH-mix(.482,.612,vUp)))*max(bn,fan); vec3 tc=vSd>3.||(bn<.5&&fk>.955)?uTa:bn>.5||fk>.60?uTm:cloth(fract(vSd*31.7)); tc*=min(1.,.30/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.012)*(.35+gr*3.2),tee*mix(.86,.96,bn)); } k*=mix(.35,1.12,smoothstep(.12,.72,vH));k=mix(vec3(dot(k,vec3(.33))),k,mix(.58,1.,smoothstep(.1,1.3,vL.x)));vec3 l=vL*mix(vec3(.80,.92,1.10),vec3(1.12,1.,.86),fract(vSd));
-     float tw=step(.9996,h11(vSd*917.+floor(uT*13.)))*uFl*smoothstep(.085,.0,length(vec2((vX-.5)*1.6,(vH-.47)*2.4))); gl_FragColor=vec4(k*(l*uDim+.35*vSpill)+tw*vec3(14.,16.,18.),a);}` });
+  const crowdM = grandstand(crowdU, team, away);
   const crowd = new THREE.Mesh(cg, crowdM); crowd.frustumCulled = false; scene.add(crowd); out.fans = tex.fans ? buildFans(scene, tex.fans, front, crowdU, R) : null; out.crowdU = crowdU; out.crowd = crowd;
 
-  buildStairs(scene, zc, { rows, reach, teams: [team, away], warm, uDim: crowdU.uDim, spill });
+  buildStairs(scene, zc, { rows, reach, teams: [team, away], warm, uDim: crowdU.uDim, spill, house });
 
   // ---- LED boards: courtside and the ribbon between decks. Every other stretch is the club's, and the rest are sponsors, four on each
   const words = [team.city.toUpperCase(), team.words[0], team.nick.toUpperCase(), team.words[1]], shadeC = (h, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(h.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join(''), LC = [TEAL, shadeC(TEAL, .45), ORG, shadeC(TEAL, .7)];
@@ -139,9 +143,12 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   let k = 0; for (const x of [-13, 13]) for (let i = 0; i < 7; i++) { o.position.set(x, H - .62, zc + (i - 3) * 5); o.rotation.set(0, Math.PI / 2, 0); o.rotateX(x > 0 ? -.52 : .52); o.scale.set(1, 13, 1); o.updateMatrix(); sh.setMatrixAt(k++, o.matrix); } sh.frustumCulled = false; sh.renderOrder = 5; scene.add(sh); out.shafts = sh;
 
   // ---- hanging scoreboard
-  const sbC = canvas(1024, 576, () => { }), sbT = ctex(sbC); out.per = 'GAME'; out.board = (h, v, clock) => { const g = sbC.getContext('2d'), f = FONT(team); g.fillStyle = '#05090c'; g.fillRect(0, 0, 1024, 576); const q = g.createLinearGradient(0, 0, 1024, 0); q.addColorStop(0, TEAL); q.addColorStop(1, away.court.paint); g.fillStyle = q; g.fillRect(0, 0, 1024, 116); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `62px ${f}`; g.fillText(A0.name.toUpperCase(), 512, 62, 940); logo(g, team, 150, 262, 210); logo(g, away, 874, 262, 210); g.font = '176px Anton, Impact, sans-serif'; g.fillStyle = '#fff'; g.fillText(h, 352, 278, 190); g.fillText(v, 672, 278, 190); g.fillStyle = '#ffb347'; g.font = '104px Anton, Impact, sans-serif'; g.fillText(clock, 512, 478); g.fillStyle = '#c9d4da'; g.font = '58px Anton, Impact, sans-serif'; g.fillText(team.abbr, 150, 440); g.fillText(away.abbr, 874, 440); sbT.needsUpdate = true; };
-  const sb = new THREE.Group(), sm = new THREE.MeshBasicMaterial({ map: sbT, color: new THREE.Color(1.5, 1.5, 1.5) }), dark = new THREE.MeshBasicMaterial({ color: 0x040506 }), bk = A0.board, scr = (w, h, r, y, t, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sm), g = new THREE.Group(); m.position.set(0, y, r); m.rotation.x = t; g.add(m); g.rotation.y = i * Math.PI / 2; sb.add(g); }, halo = (r, h, y, k, sc) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true), ledM(k, sc, high)); m.position.y = y; sb.add(m); };
-  if (bk === 'wide') { for (const i of [0, 2]) scr(10.5, 4.4, 2.1, .2, .10, i); for (const i of [1, 3]) scr(4.0, 2.25, 5.2, 0, .10, i); sb.add(new THREE.Mesh(new THREE.BoxGeometry(10.2, 4.6, 3.9), dark)); halo(5.9, .5, 2.9, 1.6, 1); } else if (bk === 'drum') { for (let i = 0; i < 4; i++) { const g = new THREE.CylinderGeometry(4.3, 3.9, 3.5, 20, 1, true, -Math.PI / 4 + .06, Math.PI / 2 - .12), m = new THREE.Mesh(g, sm); m.rotation.y = i * Math.PI / 2; sb.add(m); } sb.add(new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.8, 3.9, 40), dark)); halo(4.6, .6, 2.3, 1.7, 1); halo(4.1, .5, -2.1, 1.5, 1); } else if (bk === 'ring') { for (let i = 0; i < 4; i++) scr(4.8, 2.7, 2.42, -.2, .14, i); sb.add(new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.2, 4.6), dark)); halo(6.6, 1.0, 1.9, 1.8, 2); halo(7.4, .35, 3.1, 1.4, 1); } else { for (let i = 0; i < 4; i++) scr(6.6, 3.7, 3.32, 0, .12, i); halo(4.6, .7, 2.5, 1.6, 1); sb.add(new THREE.Mesh(new THREE.BoxGeometry(6.4, 5.2, 6.4), dark)); }
+  const screen = videoBoard(team, away);
+  out.screen = screen;
+  out.per = 'GAME';
+  out.board = screen.board;
+  const sb = new THREE.Group(), dark = new THREE.MeshBasicMaterial({ color: 0x040506 }), bk = A0.board, scr = (w, h, r, y, t, i) => { const m = screen.panel(new THREE.PlaneGeometry(w, h), w / h), g = new THREE.Group(); m.position.set(0, y, r); m.rotation.x = t; g.add(m); g.rotation.y = i * Math.PI / 2; sb.add(g); }, halo = (r, h, y, k, sc) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 48, 1, true), ledM(k, sc, high)); m.position.y = y; sb.add(m); };
+  if (bk === 'wide') { for (const i of [0, 2]) scr(10.5, 4.4, 2.20, .2, .10, i); for (const i of [1, 3]) scr(4.0, 2.25, 5.24, 0, .10, i); sb.add(new THREE.Mesh(new THREE.BoxGeometry(10.2, 4.6, 3.9), dark)); halo(5.9, .5, 2.9, 1.6, 1); } else if (bk === 'drum') { for (let i = 0; i < 4; i++) { const g = new THREE.CylinderGeometry(4.3, 3.9, 3.5, 20, 1, true, -Math.PI / 4 + .06, Math.PI / 2 - .12), m = screen.panel(g, 4.1 * (Math.PI / 2 - .12) / 3.5); m.rotation.y = i * Math.PI / 2; sb.add(m); } sb.add(new THREE.Mesh(new THREE.CylinderGeometry(4.2, 3.8, 3.9, 40), dark)); halo(4.6, .6, 2.3, 1.7, 1); halo(4.1, .5, -2.1, 1.5, 1); } else if (bk === 'ring') { for (let i = 0; i < 4; i++) scr(4.8, 2.7, 2.52, -.2, .14, i); sb.add(new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.2, 4.6), dark)); halo(6.6, 1.0, 1.9, 1.8, 2); halo(7.4, .35, 3.1, 1.4, 1); } else { for (let i = 0; i < 4; i++) scr(6.6, 3.7, 3.46, 0, .12, i); halo(4.6, .7, 2.5, 1.6, 1); sb.add(new THREE.Mesh(new THREE.BoxGeometry(6.4, 5.2, 6.4), dark)); }
   hang(sb, H - 11.6); sb.position.set(0, 11.6, zc); scene.add(sb); out.sb = sb; recede(scene);
 
   // ---- hoop
