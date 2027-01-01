@@ -107,7 +107,7 @@ export class Shooting {
   // line: where it goes in the box score, even if somebody else has come on in his place before it lands
   launch(p) {
     const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team);
-    const P = this.chance(p, a, k.c, three) * this.through(p, a), over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
+    const P = this.chance(p, a, k.c, three) * this.through(p, a), over = G.toGo <= 0, late = G.officials.late(a); if (!late && G.defense.blocks(p, a, three)) return;
     const foul = G.o.solo || late ? null : this.fouledBy(p, a, three);
     const make = a.make ?? this.onTarget(foul && !a.dunk ? P * .42 : P, a.dunk);
     const aim = a.miss || this.aim(p, make), h = G.hoop(p.team), b = G.ball;

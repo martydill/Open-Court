@@ -23,3 +23,13 @@ describe('a block', () => {
   test('not later, not at a break, and a steal never is', () => { let s = start(); s.note('block', 7); s.G.t += 5; assert.equal(s.whistle(), null); s = start(); s.note('block', 7); s.G.brk = true; assert.equal(s.whistle(), null); s = start(); s.note('steal', 7); s.G.t += 1; assert.equal(s.whistle(), null); });
   test('counts as it stood then', () => { const s = start(), p = put(s.G.p[7], 1, 2); p.st.blk = 3; s.note('block', 7); p.st.blk = 9; const [c] = s.whistle().clips; assert.equal(c.box.blk, 3); assert.deepEqual([c.x, c.z], [1, 2]); });
 });
+
+test('reviews replay the contact at the whistle and never interrupt a live ball', () => {
+  const { G, note } = start(), contact = { at: 98, x: 3, z: 6 };
+  assert.equal(note('review', 3, contact), null);
+  G.phase = 'dead';
+  const [clip] = note('review', 3, contact).clips;
+  assert.equal(clip.kind, 'review'); assert.equal(clip.id, 3);
+  assert.ok(clip.a < 98 && clip.b > 98 && clip.b < G.t);
+  G.t += 7; assert.equal(note('review', 3, contact), null);
+});

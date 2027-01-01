@@ -122,7 +122,7 @@ export class Movement {
   // Out of bounds: a man with the ball has a foot on a line or over it. That goes by where he is and not by how his feet are drawn, so that a pose never changes a game. In the air he may be anywhere
   sideline(p, own) {
     const G = this.G, a = p.act; if (!own || G.o.solo || G.phase !== 'live' || G.toGo <= 0 || Math.abs(p.x) < CT.X - EDGE.foot && Math.abs(p.z) < CT.Z - EDGE.foot || a && !a.overlay && airY(a) > 0) return;
-    G.log.write(p.team, said('{name} steps out of bounds', { name: p.name })); G.dead(said('Out of bounds'), 1 - p.team, p);
+    G.log.write(p.team, said('{name} steps out of bounds', { name: p.name })); G.dead(said('Out of bounds'), 1 - p.team, p); G.officials.offer(p.team, false);
   }
   // --------------------------------------------------------------- shots, passes, dunks and blocks
   action(p, dt) {

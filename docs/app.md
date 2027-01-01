@@ -43,3 +43,7 @@ Notes for changes to `src/app/`, `src/sound/`, `src/audio.js` and `src/broadcast
 At the slow-motion cut, `dunkview.js` tries all four camera paths at thirteen times between the start of the clip and the score. The path includes the extra time of a rim hang. Use the score time on the original clip, since the playback clock now points at its start. Sample the recorder without calling `play`. The recorded ball includes the arena offset and the recorded joint matrices do not.
 
 The view follows the same lens and roll as playback. Project the ball, the nearer wrist, the head and the rim. Test their framing and check the ball and wrist against the dunker's torso and legs and nearby players, including raised arms. Keep one view for the clip, drawing among similarly clear views with the presentation roll. Short or missing recordings use that roll for the original four-way choice. Check mirrored windmills on both screen shapes in `test/broadcast/dunkview.test.js`.
+
+During a stoppage the coaching panel exposes a challenge only for the designated team. During a timeout, it can switch between the original throw-in spot and an eligible frontcourt spot. Both choices belong to the current restart. See `test/app/coachpanel.test.js`.
+
+A review event includes the original contact time and player. Highlights uses the recorder for a slow-motion look only during a dead ball, within five seconds of the play. A close release can be checked while the shot is still live, so that event alone does not interrupt play.

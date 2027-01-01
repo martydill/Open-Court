@@ -10,7 +10,7 @@ const held = (o = {}) => { const G = still(empty(o)), p = put(G.p[0], 0, HOOP - 
 
 describe('how bad a foul was', () => {
   const hit = (v, roll, act = { name: 'layup' }) => { const G = empty(), p = put(G.p[0], 0, HOOP - 1), e = put(G.p[5], 0, HOOP - 1.6, { vz: v }); p.act = act; let n = 0; G.rnd = () => { n++; return roll; }; return [G.misconduct.grade(e, p), n]; };
-  test('only a hard hit on a man going to the basket can be flagrant', () => { assert.equal(hit(6, 0)[0], 2); assert.deepEqual(hit(1, 0), [0, 0], 'too slow'); assert.deepEqual(hit(-6, 0), [0, 0], 'going away'); assert.deepEqual(hit(6, 0, { name: 'shot' }), [0, 0], 'a jump shot'); assert.equal(hit(6, .999)[0], 0); });
+  test('hard contact on a drive or a jump shot can be flagrant', () => { assert.equal(hit(6, 0)[0], 2); assert.deepEqual(hit(1, 0), [0, 0], 'too slow'); assert.deepEqual(hit(-6, 0), [0, 0], 'going away'); assert.deepEqual(hit(6, 0, { name: 'shot' }), [2, 1], 'a jump shot'); assert.equal(hit(6, .999)[0], 0); });
   test('it is seldom the worst kind, and harder is worse', () => { const odds = (v, g) => { let n = 0; for (let i = 0; i < 1000; i++) if (hit(v, i / 1000)[0] >= g) n++; return n / 1000; }; assert.ok(odds(7, 1) > odds(2, 1)); assert.ok(odds(7, 2) < odds(7, 1) / 2); assert.ok(odds(7, 1) < .5); });
 });
 
