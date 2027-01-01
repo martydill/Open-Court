@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, dice as seeded, sm, TAU } from '../math.js';
 import { dice } from './complexion.js';
 import { tieDepth, tieStyle } from './barber.js';
+import { fringe } from './fringe.js';
 import { kind } from '../render/order.js';
 
 // The same strip wraps around each lock at a different offset. Mipmaps
@@ -155,7 +156,7 @@ function sheen(shader) {
 
 // The tie follows the skull exactly. A damped pendulum responds to changes
 // in velocity, including the movement of the tie when the head turns.
-export function tied(p, scalp, pts, small) {
+export function tied(p, scalp, pts, small, bend) {
   const tie = tieStyle(p);
   if (!tie) return null;
   const { bun, braid, height } = tie;
@@ -167,13 +168,23 @@ export function tied(p, scalp, pts, small) {
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
   scalp.add(mesh);
+  const locks = fringe(p, bend, small);
+  const front = locks && new THREE.Mesh(locks, material);
+  if (front) {
+    front.matrixAutoUpdate = front.matrixWorldAutoUpdate = false;
+    front.castShadow = front.receiveShadow = true;
+    scalp.add(front);
+  }
   const last = new THREE.Vector3(), point = last.clone(), velocity = last.clone(), delta = last.clone(), force = last.clone();
   const inverse = new THREE.Matrix3(), angle = new THREE.Euler(), speed = new THREE.Vector2();
   const tips = new THREE.Vector2();
   let ready = false;
   return {
     mesh,
-    dispose() { scalp.remove(mesh); mesh.geometry.dispose(); material.dispose(); },
+    dispose() {
+      if (front) { scalp.remove(front); locks.dispose(); }
+      scalp.remove(mesh); mesh.geometry.dispose(); material.dispose();
+    },
     place(dt) {
       const head = scalp.matrixWorld;
       point.copy(root).applyMatrix4(head);
@@ -202,6 +213,11 @@ export function tied(p, scalp, pts, small) {
       if (!bun) {
         mesh.morphTargetInfluences[0] = tips.x - angle.z;
         mesh.morphTargetInfluences[1] = tips.y - angle.x;
+      }
+      if (front) {
+        front.matrixWorld.copy(head);
+        front.morphTargetInfluences[0] = .55 * angle.z + .45 * tips.x;
+        front.morphTargetInfluences[1] = Math.max(0, .55 * angle.x + .45 * tips.y);
       }
       mesh.matrix.makeRotationFromEuler(angle).setPosition(root);
       mesh.matrixWorld.multiplyMatrices(head, mesh.matrix);
