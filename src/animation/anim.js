@@ -322,7 +322,9 @@ export class Rig {
       return;
     }
     if (s.cut || s.halt || s.gest?.n?.startsWith('pivot')) {
-      K.stride = 1;
+      // On a straight start or stop, get the arms driving on the first
+      // step and the hips down in time for the braking foot to land.
+      K.stride = s.cut?.stay || s.halt ? .6 : 1;
       K.room = s.cut?.room ?? 1; // A straight reversal leaves no room to carry the hips.
     } else K.stride = Math.max(0, K.stride - dt / .11);
     if (!K.stride) return;
