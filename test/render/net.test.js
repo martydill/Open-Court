@@ -75,3 +75,17 @@ test('the ball clears the cords on a central make, a wing shot and a dunk at eit
     }
   }
 });
+
+test('the recoil changes smoothly across the midpoint between hooks', () => {
+  const shot = angle => pose(14, { x: 0, z: 0, vx: 3 * Math.sin(angle), vz: 3 * Math.cos(angle), vy: -6 }, { x: 0, y: 1, z: rimZ });
+  const left = shot(Math.PI / HOOKS - .0001), right = shot(Math.PI / HOOKS + .0001);
+  for (let i = 0; i < SIZE; i++) assert.ok(Math.abs(left[i] - right[i]) < .0002);
+});
+
+test('a fast straight swish stretches the hem, then releases it without shifting the hooks', () => {
+  const shot = (vy, f) => pose(f, { x: 0, z: 0, vx: 0, vz: 0, vy }, { x: 0, y: 2.36, z: rimZ });
+  const hard = shot(-8, 14), soft = shot(-3, 14);
+  assert.deepEqual(hard.slice(0, 3 * HOOKS), soft.slice(0, 3 * HOOKS));
+  assert.ok(hard[SIZE - 2] < soft[SIZE - 2] - .03);
+  assert.deepEqual(shot(-8, 65), pose(0));
+});

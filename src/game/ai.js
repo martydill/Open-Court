@@ -9,7 +9,7 @@ export class AI {
   go(p, x, z, o = {}) { const dx = x - p.x, dz = z - p.z, d = hyp(dx, dz), k = clamp(d / (o.slow || 1.1), 0, 1); if (d < (o.stop || .18)) return { x: 0, z: 0, face: o.face || null, sprint: false }; return { x: dx / d * k, z: dz / d * k, face: o.face || null, sprint: !!o.sprint && d > 1.3 }; }
   // where and when the loose ball comes down to rebounding height
   land() {
-    const G = this.G, { x, y, z, vx, vy, vz } = G.ball; if (this.spotAt === G.t) return this.spot; this.spotAt = G.t; const s = { x, y, z, vx, vy, vz }, st = 1 / 60; let t = 0;
+    const G = this.G; if (this.spotAt === G.t) return this.spot; this.spotAt = G.t; const s = G.flight.forecast(), st = 1 / 60; let t = 0;
     while (t < 2.2) { G.flight.integrate(s, st, true); t += st; if (s.y < 2.25 && s.vy < 0 && !(hyp(s.x, Math.abs(s.z) - CT.HZ) < .3 && s.y > 2.4)) break; if (s.y < .3) break; } return this.spot = { x: clamp(s.x, EDGE.stay - CT.X, CT.X - EDGE.stay), z: clamp(s.z, EDGE.stay - CT.Z, CT.Z - EDGE.stay), t };
   }
   // after a basket the ball may roll out behind the baseline, and whoever fetches it goes over the line for it

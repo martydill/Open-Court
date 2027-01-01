@@ -90,3 +90,14 @@ describe('a replay', () => {
   test('looks from inside the building, at the hoop it happened at', () => { for (const team of [0, 1]) for (let v = 0; v <= 4; v++) for (const tall of [false, true]) { const s = running(), { now } = s.R, { cam } = s.app.director; s.app.director.tall = tall; Object.assign(now, { team, v }); const hoop = team ? -12.6 : 12.6; s.app.ball.position.set(0, 3, hoop); for (const t of [now.a, now.b]) { now.t = t; s.R.aim(now); assert.ok(Math.abs(cam.p.z - hoop) < 6 && cam.p.y > .3 && cam.p.y < 5, `${v}: ${cam.p.z}`); assert.ok(Math.hypot(cam.t.x, cam.t.z - hoop) < 2.5); } } });
   test('a new game drops it and what was recorded', () => { const s = running(); s.dunk(); s.R.clear(); assert.ok(!s.R.busy); assert.equal(s.R.recorder.n, 0); });
 });
+
+test('floor compression plays back with the ball, including when scrubbing backwards', () => {
+  const { rec, s } = recorder();
+  for (const [i, flat] of [0, .06, 0].entries()) {
+    s.ball.squash = flat;
+    record(rec, s, i, i);
+  }
+  rec.play(2 * DT); near(s.ball.squash, 0);
+  rec.play(DT); near(s.ball.squash, .06);
+  rec.play(.5 * DT); assert.ok(s.ball.squash > 0 && s.ball.squash < .06);
+});

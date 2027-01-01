@@ -35,7 +35,7 @@ export class Scramble {
   taken(p) { const q = this.poked, { G } = this; this.poked = null; if (q && q.p.team === p.team) { q.line.stl++; G.log.stolen({ name: q.line.pl.name, team: p.team }, q.from); G.emit('steal', { by: q.p.id }); G.say(tr('{name} with the steal', { name: q.p.name }), p.team ? '' : 'big'); } }
   // --------------------------------------------------------------- going to the floor
   // where the ball will be when a man who leaves his feet now has his hands down, worked out once a step
-  spot() { const { G } = this; if (this.soonAt === G.t) return this.soon; this.soonAt = G.t; const { x, y, z, vx, vy, vz } = G.ball, s = { x, y, z, vx, vy, vz }; for (let t = 0; t < MEET; t += 1 / 60) G.flight.integrate(s, 1 / 60, true); return this.soon = s; }
+  spot() { const { G } = this; if (this.soonAt === G.t) return this.soon; this.soonAt = G.t; const s = G.flight.forecast(); for (let t = 0; t < MEET; t += 1 / 60) G.flight.integrate(s, 1 / 60, true); return this.soon = s; }
   can(p) { return this.loose && !p.act && !p.off && !(p.stun > 0) && !p.ob; }
   // p throws himself at it. False if it isn't there to dive for. want: a kind to use whatever the distance
   dive(p, want) {
