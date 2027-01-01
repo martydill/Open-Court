@@ -123,3 +123,35 @@ test('a cut skips all three blur passes and starts the next shutter interval', (
   assert.equal(blur.draw(() => {}, frame, out, .04, 641, 361, false), out.texture);
   assert.equal(mat.smear.uniforms.uOpen.value, .5);
 });
+
+test('the live board borrows only the previous arena frame and releases it before post-processing', () => {
+  const screen = () => ({ feed: { value: null }, aspect: { value: 0 } });
+  const stage = { arena: { screen: screen() }, scene: {}, camera: {}, lights: { takeTurns() {} }, baskets: { thread() {} } };
+  const mat = { final: material('uT', 'uDof', 'uShade', 'tC'), steady: material('uShade'), shrink: material('uShade', 'tC') };
+  const expected = [];
+  const renderer = { info: { reset() {} }, shadowMap: {}, setRenderTarget() {},
+    render() { expected.push(stage.arena.screen.feed.value); } };
+  const picture = Object.assign(Object.create(Picture.prototype), {
+    renderer, stage, mat, main: target(), half: target(), level: 4, w: 640, h: 360,
+    lens: { uFocus: {}, uAper: {}, uFar: {} },
+    back: { uBg: {}, uIV: { value: { multiplyMatrices() {} } } },
+    reflect() { return null; },
+    finish() {
+      assert.equal(stage.arena.screen.feed.value, null);
+      assert.equal(stage.arena.screen.aspect.value, 0);
+    }
+  });
+  const frame = (live = true, dof = 0) => picture.draw({ fov: 42, ap: 0, dof }, 1, null, live);
+  const texture = picture.half.texture;
+  frame(); frame(); frame(false); frame(); frame(); frame(true, 1); frame(); frame();
+  stage.arena.screen = screen();
+  frame();
+  picture.w = 280;
+  frame();
+  assert.deepEqual(expected, [null, texture, null, null, texture, null, null, texture, null, null]);
+  picture.w = 640;
+  frame();
+  renderer.render = () => { throw new Error('interrupted frame'); };
+  assert.throws(frame, /interrupted/);
+  assert.equal(stage.arena.screen.feed.value, null);
+});

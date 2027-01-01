@@ -122,7 +122,8 @@ export class App {
   sync() { this.squad.sync(); this.ball.follow(this.G.ball); this.ball.mesh.visible = this.squad.officials.carry(this.ball) || !this.G.jumpBall.waiting; }
   draw(dt) {
     const { stage, squad, ball, markers, director: { cam }, picture, reactions: { hype }, time } = this, again = !!this.replay.now; squad.shade(ball.mesh, again); this.director.apply(time, dt); stage.view(cam, again ? 0 : .5, !!this.intro.now); squad.view(stage.camera, cam.fov, dt); listen(cam); crowd(hype, this.atmosphere.hush); stage.stir(hype, time, ball.position, this.reactions.play, calm);
-    const far = picture.quality.mirror > 2 || !again && cam.p.distanceTo(cam.t) > 6; picture.draw(cam, time, fn => markers.without(() => far ? squad.bald(fn) : fn()));
+    const live = !calm && !this.demo && this.mode === 'play' && !again && !stage.inGym;
+    const far = picture.quality.mirror > 2 || !again && cam.p.distanceTo(cam.t) > 6; picture.draw(cam, time, fn => markers.without(() => far ? squad.bald(fn) : fn()), live);
   }
   // cut short whatever is showing. False when there was nothing to skip.
   skip() { if (this.replay.now) { this.replay.end(true); return true; } if (this.mode === 'intro') { this.intro.end(); return true; } if (this.finale && this.G.over && this.reactions.waiting) { this.reactions.clear(); this.match.results(); return true; } return false; }

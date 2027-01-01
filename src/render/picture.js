@@ -52,6 +52,7 @@ export class Picture {
   get quality() { return LEVELS[this.level]; }
   set exposure(v) { this.mat.final.uniforms.uExp.value = v; this.meterTime = null; }
   resize() {
+    this.lastScreen = null;
     const w = innerWidth, h = innerHeight, { mirror } = this.quality, [W, H] = [this.w, this.h] = drawSize(w, h, devicePixelRatio, this.quality, this); this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
     const { samples, shadow, bloom, taps, hardwood, led } = effects(this.level, this.phone, this.twoSamples);
     this.stage.court.uHardwood.value = hardwood;
@@ -63,22 +64,34 @@ export class Picture {
   }
   // --------------------------------------------------------------- one frame
   // cam: what the camera director asks for. inMirror(fn) hides whatever shouldn't be reflected while fn draws.
-  draw(cam, time, inMirror) {
+  draw(cam, time, inMirror, live = false) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
     this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h, camera.position);
-    R.info.reset(); const floor = this.reflect(camera); lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
-    if (floor) {
-      this.gloss.frame(floor);
-      stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); }));
-      this.gloss.spread(this.run);
+    // The half-size colour buffer still holds the previous frame.
+    // Borrow it only while drawing the arena, never during post-processing.
+    const screen = stage.arena.screen;
+    const next = live && !shallow && this.w >= this.h ? screen : null;
+    if (next && next === this.lastScreen) {
+      screen.feed.value = this.half.texture;
+      screen.aspect.value = this.w / this.h;
     }
-    R.setRenderTarget(main);
-    const close = shallow && cam.ap > 0 && !cam.broadcast && !this.phone && this.level < 2 && this.hairline.find(camera, cam.f, this.w, this.h);
-    scene.matrixWorldAutoUpdate = !floor; // nothing has moved since the reflection
     try {
+      R.info.reset(); const floor = this.reflect(camera); lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
+      if (floor) {
+        this.gloss.frame(floor);
+        stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); }));
+        this.gloss.spread(this.run);
+      }
+      R.setRenderTarget(main);
+      const close = shallow && cam.ap > 0 && !cam.broadcast && !this.phone && this.level < 2 && this.hairline.find(camera, cam.f, this.w, this.h);
+      scene.matrixWorldAutoUpdate = !floor; // nothing has moved since the reflection
       if (close) this.hairline.draw(this, close);
       else R.render(scene, camera);
-    } finally { scene.matrixWorldAutoUpdate = true; }
+    } finally {
+      scene.matrixWorldAutoUpdate = true;
+      screen.feed.value = null;
+      screen.aspect.value = 0;
+    }
     // the shade is laid over the scene once, by the first pass that reads it
     const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
     let seen = main.texture;
@@ -89,6 +102,7 @@ export class Picture {
     }
     mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen;
     this.finish(shallow, cam.broadcast, time);
+    this.lastScreen = next;
     if (ultra) camera.updateProjectionMatrix();
   }
   // a camera as far below the floor as the real one is above it. Returns the part of the picture the floor is in, or null

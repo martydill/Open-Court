@@ -53,7 +53,7 @@ test('the two strips follow their own art, quality, reduced motion and home bask
     return { image: { width: 64, height: 8, getContext: () => ({ getImageData() { reads++; return { data }; } }) } };
   };
   const u = { uLower: { value: new Float32Array(24) }, uUpper: { value: new Float32Array(24) },
-    uT: {}, uHype: {}, uGoal: {}, uShow: {}, uFl: {}, uBall: { value: { copy() {} } }, uPlay: { value: { set() {} } } };
+    uDim: { value: .54 }, uCue: { value: { set() {} } }, uT: {}, uHype: {}, uGoal: {}, uShow: {}, uFl: {}, uBall: { value: { copy() {} } }, uPlay: { value: { set() {} } } };
   const lights = boardLights([map(0), map(1)], [0, 0, 1], u);
   const stage = Object.assign(Object.create(Stage.prototype), {
     arena: { crowdU: u, lightBoards: lights, walk() {} }, court: { uLedOn: {} }, zc: 0, ledSpill: true

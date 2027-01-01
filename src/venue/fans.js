@@ -5,6 +5,7 @@ import { unpack } from '../animation/anim.js';
 import { EXPRESSION, closeLips } from './expressions.js';
 import { PALETTE } from '../shaders.js';
 import { PANEL_LIGHT, LOWER_LIGHT } from './spill.js';
+import { HOUSE_LIGHT } from './sections.js';
 import { LANES } from './aisles.js';
 import { CREW, castSection, limbWeights, seated } from './seated.js';
 export { CREW };
@@ -47,7 +48,7 @@ export function buildFans(scene, D, seats, U, rnd, low) {
     flat varying vec3 vK;
     varying vec3 vSpill;
     #ifdef ARENA
-      ${PANEL_LIGHT}${LOWER_LIGHT}
+      ${PANEL_LIGHT}${LOWER_LIGHT}${HOUSE_LIGHT}
       uniform vec3 uBall;
       uniform vec4 uPlay;
       uniform float uShow;
@@ -197,6 +198,7 @@ export function buildFans(scene, D, seats, U, rnd, low) {
       vSpill=vec3(0.);
       #ifdef ARENA
         if(base.y<1.5) vSpill=courtsideLight(base.xyz+p,normalize(n+vec3(0.,.001,0.)));
+        vSpill+=houseLight(base.xyz,uT,uPlay.y)*(.10+.21*smoothstep(.55,1.55,p.y));
       #endif
       vH=p.y; vN=n; vU=uv; vTee=tee; vBody=step(fract(uv.x*4.),.6667); vL=light; vK=iT.yzw;
       gl_Position=low&&length(eye.xz)<.9?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(base.xyz+p,1.);

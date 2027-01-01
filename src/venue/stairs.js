@@ -1,6 +1,7 @@
 // The breaks in the stands: stairs with lit edges and a handrail, and the two tunnels the teams come out of, one by each bench.
 import * as THREE from 'three';
 import { PANEL_LIGHT, LOWER_LIGHT, UPPER_LIGHT } from './spill.js';
+import { HOUSE_LIGHT } from './sections.js';
 import { along, cutRows, LINES, STAIR, treadHalf, treadStart, TUNNEL } from './bowl.js';
 import { INSIDE, passage } from './tunnel.js';
 import { logo } from '../art/logos.js';
@@ -13,7 +14,7 @@ export function ushers(rows) {
   LINES.filter(l => l.tunnel).forEach((l, i) => { for (const s of [-1, 1]) put(l, -.5, s * (TUNNEL.w / 2 + .15), .01, 20 + i); }); LINES.filter(l => !l.tunnel).forEach((l, i) => { if (i % 2 === 0) put(l, rows[0].d + .25, 0, rows[0].y + .01, 22 + (i >> 2)); }); return out;
 }
 // rows: the bowl's rows, { d, y, u }. reach(i): how much light row i gets. teams: the hosts and the visitors. warm: the colour of the arena's lamps. uDim: how far the house lights are up
-export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }) {
+export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill, house }) {
   const pos = [], col = [], pile = [], idx = [];
   const quad = (a, b, c, d, k, glow = 0) => {
     const i = pos.length / 3;
@@ -56,8 +57,10 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pile, 2)); g.setIndex(idx); g.computeBoundingSphere();
   // tone: colour, and how much of it stays when the house lights go down
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { uDim, ...spill },
-    vertexShader: `${PANEL_LIGHT}${UPPER_LIGHT}${LOWER_LIGHT}
+    side: THREE.DoubleSide, uniforms: { uDim, ...spill, ...house },
+    vertexShader: `${PANEL_LIGHT}${UPPER_LIGHT}${LOWER_LIGHT}${HOUSE_LIGHT}
+      uniform float uT;
+      uniform vec4 uPlay;
       attribute vec4 tone; varying vec4 vC; varying vec3 vSpill; varying vec2 vPile;
       void main(){
         vC=tone; vPile=uv;
@@ -66,6 +69,8 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }
           vec3 spill=ribbonLight(position)+courtsideLight(position,vec3(0.,1.,0.));
           vSpill=(1.-tone.a)*(.12+min(tone.rgb,vec3(.18)))*spill;
         }
+        vec3 show=houseLight(position,uT,uPlay.y);
+        vSpill+=show*(.042+.56*tone.a);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `uniform float uDim; varying vec4 vC; varying vec3 vSpill; varying vec2 vPile;
