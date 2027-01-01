@@ -42,10 +42,10 @@ function coating() {
   return finish;
 }
 
-// Share the finish and draw call with the hooks and spring cover. Their
+// Share the finish and draw call with the cable sleeve and cover. Their
 // UVs stay below 2 so only the tube gets the bands of wear.
 export function enamel() {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0xda3d0a, roughness: .34, metalness: .1, clearcoat: .72, clearcoatRoughness: .16 });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xef4b0b, roughness: .39, metalness: .06, clearcoat: .5, clearcoatRoughness: .23 });
   m.defines.USE_UV = '';
   m.onBeforeCompile = s => {
     s.uniforms.tPaint = { value: coating() };

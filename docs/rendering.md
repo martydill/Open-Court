@@ -48,7 +48,9 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 
 ## Rim and glass
 
-The torus in `hoop.js` keeps its own UVs as the rim tilts. Its U starts at 2 so the spring cover and hooks can share the same draw without receiving the ring's scuffs. The wear texture in `enamel.js` repeats across both seams. The inside of the ring lies at V = .5 and the top at .75. The normal mip chain filters out the individual marks as the camera backs away.
+The torus in `hoop.js` keeps its own UVs as the rim tilts. Its U starts at 2 so the spring cover and cable sleeve can share the same draw without receiving the ring's scuffs. The wear texture in `enamel.js` repeats across both seams. The inside of the ring lies at V = .5 and the top at .75. The normal mip chain filters out the individual marks as the camera backs away.
+
+The backplate, spring housing and pin stay fixed. A broad plate follows the back half of the ring and rests directly on the housing. In profile the housing slopes back towards the glass as it descends to the padding. The plate, sleeve and twelve ties turn with the ring about the pin, 36 cm behind the centre at a height of 3 m. The ties meet the first row of the recorded net at a radius of 225.171 mm and a height of 3.036 m. Check from below at rest and at the maximum tilt of 0.4 radians. Each pair of cords should meet its loop and the back edge of the plate should clear the glass.
 
 The backboard uses the same haze map for coverage and roughness. Fingertip impressions belong in that map so they soften highlights. Keep the reflection separate from the transparent base colour and check both ends in a low replay.
 
