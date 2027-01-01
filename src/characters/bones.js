@@ -127,8 +127,6 @@ export function bones(p) {
     nose.bent *= 1.55;
     face.ears.tilt = .0045 * signed();
     face.ears.lobe = .0036 * signed();
-    const edits = refinement(p)?.bones;
-    if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   }
   if (WOMEN) {
     // Keep the individual proportions of each scan, with a gentler
@@ -172,7 +170,28 @@ export function bones(p) {
     face.ears.lobe *= .54;
     face.ears.size *= .64;
     face.ears.up *= .62;
+
+    // A shallow orbit and recessed brow together put both lids on
+    // the front plane of the face. Share the correction between the
+    // socket and brow, leaving a deep-set eye in place.
+    const { eyes, brow, cheek } = face;
+    const socket = eyes.deep + .45 * (brow.out + .0016);
+    // Keep the socket depths in order. Easing both terms with the
+    // same curve would push a shallow eye behind a deeper neighbour.
+    eyes.deep += .54 * Math.max(0, .00125 - socket);
+    brow.out += .0013 * sm(.00125, -.0025, socket);
+    brow.arch += .53 * Math.max(0, .0034 - brow.arch);
+    eyes.corner += .72 * Math.max(0, .00064 - eyes.corner);
+    eyes.fold += .52 * Math.max(0, .0012 - eyes.fold);
+    // Keep the high point of the cheek distinct from the pad beside
+    // the mouth. A full lower cheek needs less forward projection.
+    const full = sm(.002, .005, cheek.full);
+    cheek.full -= .00145 * full;
+    cheek.up += .0013 * full;
+    face.contour.hollow += .0014 * full;
   }
+  const edits = refinement(p)?.bones;
+  if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   return face;
 }
 // Add it to d, the difference between his head and the shared one at the points `at_` of the mesh P. shape(id): that difference for one of the scans, or nothing for the shared head itself

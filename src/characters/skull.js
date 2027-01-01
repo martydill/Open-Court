@@ -1,4 +1,5 @@
 import { WOMEN } from '../mode.js';
+import { refinement } from './likeness.js';
 // The shape of one man's skull: how long, wide and deep his head is, how it tapers to the jaw, and how its crown and back are rounded. This is what tells men apart from a distance, where nobody sees an eyebrow.
 // It bends the space the head is in, after everything else has been done to it, instead of moving points of the mesh. So whatever sits on the head, such as hair or a headband, can go through the same bend and still fits. Whatever goes by the height of a place on the head (the hairline, say) should go by where it was before.
 import { clamp, sm } from '../math.js';
@@ -46,6 +47,7 @@ export function skull(p) {
     out.cheek = .80 * out.cheek + .022;
     out.cran *= .78;
     out.up += .033;
+    Object.assign(out, refinement(p)?.frame);
   }
   return out;
 }

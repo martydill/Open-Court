@@ -68,6 +68,10 @@ export function bearing(p) {
     // Limit the lift where the inside of the cheek meets the lower
     // teeth. Leave room for the smile on top of this resting pose.
     m.corner = .00154 + .81 * (m.corner - .001) + .00048 * signed();
+    // A broad horizontal seam can overwhelm the bow. Ease the last
+    // part of the stretch and let the corners turn up at rest.
+    m.wide -= .41 * Math.max(0, m.wide);
+    m.corner += .58 * Math.max(0, .0021 - m.corner);
     // Let a slight resting smile reach the cheek as well as the lip.
     for (const side of rest) side.lift += .30 * Math.max(0, 1 - side.lift);
   }

@@ -57,6 +57,10 @@ Compare the [original](screenshots/player-close-before.jpg) and [updated](screen
 
 ## Heads and faces
 
+In the women’s league, Bakare, Nakamura, Dacosta, Dubois and Fontaine have individual adjustments in `likeness.js`. Apply the listed measurements after fitting the general proportions, before the mesh is dressed. Compare a straight portrait with a grin and a three-quarter view of the same player. Check the depth of the socket under the brow, the curve from cheek to chin and the turn at each corner of the mouth. Use the same pose and lens for both versions. Melina Nkemelu’s original proportions already give her a deep socket and a raised lip corner. The general corrections taper to zero there.
+
+For the swept styles on Dubois and Fontaine, `wisps` redistributes the existing guides towards the hairline. Vary the reach of small groups along the forehead so a straight edge in the texture breaks up. The headband mask and the total guide budget still apply. The roster edit and hairline tests in `test/render/women.test.js` cover these adjustments.
+
 Dorian Calder, Henrik Voss, Ares Marchand, Simon Lucero and Tobin Ashby have hand-shaped faces. Each entry in `src/characters/likeness.js` pairs the original name in `look.who` with the selected head. A trade or rename keeps the likeness. Choosing another head removes it. `bones.js` applies the listed dimensions in metres through `mould`, keeping the same vertices for the lip seal and all eleven expressions. `bearing.js`, `barber.js` and `complexion.js` take the resting expression, grooming and skin settings from the same entry. Any feature left out keeps the usual variation for that player.
 
 The smaller adjustments in `refinements` use the same original name and head check. Apply them after drawing the usual features, one part at a time. For instance, setting a brow's arch leaves its generated slope and asymmetry intact. Changing the order of the draws would also change unrelated features. A crop takes a comb direction and can have a taper at the sides. Only a fade takes the individual wave and part settings. Check trades, renames and changes of head in `test/likeness.test.js`.

@@ -41,7 +41,15 @@ if(uFine>.5){
     // baking a shadow under the cheekbone. Spread pigment at pore scale.
     float jaw=1.-smoothstep(.16,.39,p.y);
     tone+=vec3(.018,.086,.156)*jaw*(1.-lip);
-    pigment=mix(pigment,.5,.27);` :
+    // Preserve the hollows above and below the eye when the rim of
+    // the socket and the planes of the cheek are similarly bright.
+    vec2 socket=vec2(abs(vRest.x)-.032,vRest.y-1.873);
+    vec2 lid=socket/vec2(.025,.014);
+    vec2 temple=(socket-vec2(.016,-.044))/vec2(.027,.026);
+    float shadow=exp(-dot(lid,lid));
+    tone*=1.-uComplexion*(vec3(.114,.15,.132)*shadow
+      +vec3(.018,.067,.086)*exp(-dot(temple,temple)));
+    pigment=mix(pigment,.5,.27*(1.-uComplexion));` :
     `vec3 tone=vec3(1.,.99,.985)+vec3(.057,-.127,-.093)*flush
       +vec3(-.145,-.168,-.104)*orbital+vec3(.055,-.094,-.112)*(blood-.5);`}
     tone+=detail*((pigment-.5)*vec3(.135,.20,.216)
@@ -220,6 +228,17 @@ export const COURT_SKIN = `
   // the mouth. Use the smooth skin for the footprint and fine pores
   // to break up the reflection inside it.
   float film=open*(1.-cavity)*near;
+  // At high reflectance the court and camera fill can push the whole
+  // face into the shoulder of the tone curve. Bring down diffuse fill,
+  // keeping the glancing light over the brow, nose and cheek intact.
+  float exposure=uComplexion*(.18+.82*near)*openSkin;
+  float turn=1.-smoothstep(.26,.97,sky);
+  // Keep the last of the bounce inside the sockets and smile folds.
+  float fill=exposure*(.58+.42*smoothstep(.35,.85,ao))*(1.-.42*cavity);
+  reflectedLight.indirectDiffuse*=1.-fill*(.395+.135*turn);
+  reflectedLight.directDiffuse*=1.-fill*(.094+.14*turn);
+  gloss*=1.+.92*uComplexion;
+  reflectedLight.directSpecular*=1.+.41*exposure*oil;
   float arch=exp(-dot(a,a))*smoothstep(.050,.10,vRest.z);
   float sheen=pow(saturate(dot(n,second)),13.)+.72*pow(saturate(dot(n,h)),12.);
   reflectedLight.directSpecular+=vec3(.082,.072,.067)*arch*film*sheen
@@ -250,7 +269,7 @@ float lipSheen=0., lipBounce=0.;
     float h=(vRest.y-1.8035)*1000.;
     float fold=1000.*abs(vRest.x)-32.+h*(.17+.011*h);
     float crease=exp(-pow(abs(fold)*.25,2.)-pow(abs(h-14.)*.054,2.));
-    diffuseColor.rgb*=1.-smile*crease*vec3(.22,.31,.32);
+    diffuseColor.rgb*=1.-smile*crease*(1.-.44*uComplexion)*vec3(.22,.31,.32);
   }
   // The skin above the bow rolls away from the lamp. Keep it matte
   // even as the lip narrows during a smile.

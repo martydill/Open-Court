@@ -19,7 +19,8 @@ const { hem } = await import('../../src/characters/drape.js');
 const { Portraits } = await import('../../src/render/portraits.js');
 const { archLids, blinkFit, firm, level, soften, teeth } = await import('../../src/characters/expressions.js');
 const { alike, bones, mould } = await import('../../src/characters/bones.js');
-const { rest } = await import('../../src/characters/bearing.js');
+const { refinement } = await import('../../src/characters/likeness.js');
+const { bearing, rest } = await import('../../src/characters/bearing.js');
 const { lips, seal } = await import('../../src/characters/lips.js');
 const { Face } = await import('../../src/animation/face.js');
 const { Flesh } = await import('../../src/characters/flesh.js');
@@ -83,6 +84,36 @@ function decode(encoded, scales) {
   const a = unpack(encoded, ['int8']), n = a.length / scales.length;
   return scales.map((s, i) => Float32Array.from(a.subarray(i * n, (i + 1) * n), x => x * s));
 }
+
+test('individual face adjustments follow the original player and head through roster edits', () => {
+  const players = TEAMS.flatMap(t => t.roster);
+  const faces = players.filter(refinement);
+  assert.deepEqual(faces.map(p => p.name).sort(), ['Bakare', 'Dacosta', 'Dubois', 'Fontaine', 'Nakamura']);
+  for (const player of faces) {
+    const look = { ...player.look, who: [player.first, player.name] };
+    const traded = { ...player, key: '12-3', first: 'Jules', name: 'Young', look };
+    const edit = refinement(player);
+    assert.equal(refinement(traded), edit);
+    const shape = bones(traded), pose = bearing(traded);
+    assert.deepEqual(shape, bones(player));
+    assert.deepEqual(pose, bearing(player));
+    assert.deepEqual(skull(traded), skull(player));
+    // Apply the measurements after the general fit. Applying them
+    // before it would shift the sockets and scale the lips twice.
+    const check = (actual, expected) => {
+      for (const [key, value] of Object.entries(expected))
+        assert.equal(actual[key], value, player.name + ' ' + key);
+    };
+    check(skull(traded), edit.frame);
+    check(pose.mouth, edit.mouth);
+    assert.equal(pose.lid, edit.lid);
+    for (const part in edit.bones) check(shape[part], edit.bones[part]);
+    const changed = { ...traded, look: { ...look, head: 'k05' } };
+    assert.equal(refinement(changed), null);
+    assert.notDeepEqual(bones(changed).eyes, shape.eyes);
+    assert.notDeepEqual(bearing(changed).mouth, pose.mouth);
+  }
+});
 
 test('the lips meet in a portrait, part on a breath and frame the incisors during a grin', () => {
   const f = data('faces'), w = data('women'), at = unpack(f.vid, ['uint16']);
@@ -409,8 +440,8 @@ test('short hairs along the forehead curve in both directions and respect a head
   const pts = [[.016, 1.937, .085], [.025, 1.937, .085], [.019, 1.945, .085]]
     .map(p => ({ p, at: p, t: [0, 0, .001], n: [0, 0, 1], e: .002, k: 1, u: [.5, .7] }));
   for (const type of ['braids', 'swept']) {
-    const grow = band => strands(type, { pts, tris: [0, 1, 2] }, lots({ name: 'Bakare' }),
-      { tone: () => [.03, .02, .01], count: 256, band });
+    const grow = (band, wisps = 0) => strands(type, { pts, tris: [0, 1, 2] }, lots({ name: 'Bakare' }),
+      { tone: () => [.03, .02, .01], count: 256, band, wisps });
     const { a, c } = grow(false);
     let down = 0, up = 0;
     for (let i = 0; i < a.length; i += 3) {
@@ -422,6 +453,13 @@ test('short hairs along the forehead curve in both directions and respect a head
     assert.ok(down > 20 && up > 20, type);
     assert.deepEqual(grow(false).c, c);
     assert.equal(grow(true).a.length, 0);
+    if (type === 'swept') {
+      const loose = grow(false, 1);
+      assert.deepEqual(loose.a, a);
+      const reach = tips => Math.max(...a.map((root, i) => i % 3 === 1 ? root - tips[i] : 0));
+      assert.ok(reach(loose.c) > reach(c) + .002);
+      assert.equal(grow(true, 1).a.length, 0);
+    }
   }
 });
 
