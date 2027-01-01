@@ -199,6 +199,24 @@ describe('a running two-foot takeoff', () => {
 });
 
 describe('a drawn dunk', () => {
+  for (const style of ['windmill', 'plant-windmill']) test(style + ' gathers with both hands and carries the ball on a bent arm before reaching', () => {
+    for (const left of [false, true]) {
+      let gathered = false, carried = false, reached = false;
+      play(style, { left }, (G, p, a) => {
+        if (a.t < .45 || a.done) return;
+        const ball = [G.ball.x, G.ball.y, G.ball.z], distance = bone => len(sub(ball, at(p, bone)));
+        const arm = a.hand ? 'R' : 'L', [angle] = bend(p, arm);
+        if (a.t < .51) gathered ||= distance('L Hand') < .21 && distance('R Hand') < .21;
+        if (a.t >= .70 && a.t <= .81) {
+          assert.ok(angle > 45 && angle < 90, `elbow bent ${angle} degrees`);
+          assert.ok(distance(arm + ' Hand') < .21);
+          carried = true;
+        }
+        if (a.t > .91 && angle < 35 && distance(arm + ' UpperArm') > .70) reached = true;
+      });
+      assert.ok(gathered && carried && reached, left ? 'left' : 'right');
+    }
+  });
   for (const style of ['double', 'clutch1', 'pump']) test(style + ': the driving knee comes up with the dip and drops on the second reach', () => {
     for (const left of [false, true]) {
       let tucked = false, opened = false;
