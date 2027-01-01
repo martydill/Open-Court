@@ -5,6 +5,7 @@ Notes for changes to `src/app/`, `src/sound/`, `src/audio.js` and `src/broadcast
 ## Menus and input
 
 - The touch buttons follow the ball in flight. A pass to the user can start a shot on the catch. A loose ball offers Jump, Switch and sometimes Dive, even while the game still credits the shooting team with possession. The Screen button uses `called` for a standing request and `dn` for a finger on the button.
+- During opposing free throws, Jump returns when the last shot leaves the hand. Check the attempt count because a scheduled restart keeps the game in the free throw phase through the flight.
 - `Input.steer` reads direction before a gameplay button reaches `Controls.press`. A direction and a pass or dribble move can arrive between the same two frames. Poll gamepad buttons only in `read` to avoid dispatching them twice.
 - `shootButtons` tracks each held key and pointer separately. The gamepad counts as one source because its bindings are polled together. Only the last release ends a shot. Pausing clears drags but preserves the held shot. Changing games clears both.
 

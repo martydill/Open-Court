@@ -57,8 +57,11 @@ export class Hud {
     if (this.changed('called', called)) $('bR').classList.toggle('called', called);
     if (this.changed('out', this.app.shift.out)) $('hud').classList.toggle('bench', this.app.shift.out); // the first help waits until he is on the floor
 
-    const single = this.app.shift.out || G.phase === 'ft' || G.phase === 'tip' || G.coaching.now != null;
-    const hideShoot = !single && (helping || receiving && G.ball.pass.to !== c);
+    const ft = G.phase === 'ft' && G.freeThrows.cur;
+    const atLine = ft && (ft.p.team === 0 || ft.i < ft.n);
+    const waiting = atLine && ft.p.team === 1 && !this.app.shift.out;
+    const single = this.app.shift.out || atLine || G.phase === 'tip' || G.coaching.now != null;
+    const hideShoot = waiting || !single && (helping || receiving && G.ball.pass.to !== c);
     const hidePass = single || receiving || !!G.o.lock && !attack;
     const hideMove = single || receiving || loose && !dive || helping;
     if (this.changed('hideShoot', hideShoot)) $('bS').hidden = hideShoot;
