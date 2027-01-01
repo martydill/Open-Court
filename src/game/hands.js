@@ -98,6 +98,8 @@ export class Hands {
     if (f.exit && !f.exit.back && !p.hs) {
       // The old dribble hand guards the new lane for the first stride.
       this.G.arms.arm(f, j, [.38, -.28, .39], [.54, -.70, -.30], f.exit.k * .86, 17);
+      // After a hesitation that arm is still low at his side.
+      H[j].begin = f.exit.leavingPause;
       return;
     }
     if (A.gk > .25) { const shield = Math.cos((p.drp - .25) * TAU); H[j] = { p: W(g * (.36 + .045 * shield), (1.22 - .16 * A.gk - .055 * shield) * p.s, .46 + .04 * shield), f: dv(-g * .80, .12, .55), n: dv(-g * .10, -.35, .95), w: sm(.25, .7, A.gk) * .9, pole: [.42, -.60, -.15], rate: 7 }; return; }
@@ -170,7 +172,9 @@ export class Hands {
   }
   // Keep the other hand on the side of the ball through the gather.
   gather({ p, a, dv, H }, b, on) {
-    const i = 1 - a.hand, w = (a.D && a.D.base === 'shot' ? 1 : sm(a.t0, a.t0 + .10, a.t)) * on; if (w <= 0) return; const l = p.rig.shoulder(i), n = dv(-sign(i) * .92, .25, .10), d = b.map((v, k) => v - l[k]), m = Math.hypot(...n), c = d.reduce((s, v, k) => s + v * n[k], 0) / m / m, f = d.map((v, k) => v - n[k] * c), q = Math.hypot(...f) || 1;
+    // Let a low bounce come up into reach before the guide hand joins it.
+    const age = a.t - a.t0, reach = a.pickup ? sm(.04, .13, age) : sm(0, .10, age);
+    const i = 1 - a.hand, w = (a.D?.base === 'shot' ? 1 : reach) * on; if (w <= 0) return; const l = p.rig.shoulder(i), n = dv(-sign(i) * .92, .25, .10), d = b.map((v, k) => v - l[k]), m = Math.hypot(...n), c = d.reduce((s, v, k) => s + v * n[k], 0) / m / m, f = d.map((v, k) => v - n[k] * c), q = Math.hypot(...f) || 1;
     H[i] = { p: b.map((v, k) => v - n[k] / m * GRIP[0] - f[k] / q * GRIP[1]), f: f.map(v => v / q), n: n.map(v => v / m), w, on: GRIP, pole: [.60, -.60, -.15], rate: 34 };
   }
   // A drawn layup. One hand under or behind the ball all the way, and on along its path once it has gone; the other on the side of it until he goes up,
@@ -264,7 +268,16 @@ export class Hands {
       if (!main && rim?.D.free && (keep || a.hg)) { this.freeOnRim(pose, i, T); continue; }
       if (!main && !keep && !a.hg) {
         if (a.D.free) this.balance(H, a, p, dv);
-        if (a.back) { const sh = p.rig.shoulder(i), d = dv(g * .10, 0, .36); H[i] = { p: [sh[0] + d[0], sh[1] - .22, sh[2] + d[2]], f: dv(-g * .2, .25, 1), n: dv(-g * .8, -.5, .1), w: sm(0, .16, T), arc: true, pole: [.7, -.6, 0], rate: 16 }; } continue; // his back is to the glass, so that arm stays in front of him
+        if (a.back) {
+          // Keep the free arm in front on a reverse. Carry the end of
+          // its sweep into the new target while the arm is still extended.
+          const sh = p.rig.shoulder(i), d = dv(g * .10, 0, .36), from = H[i], u = sm(0, .16, T);
+          const blend = (key, to) => from ? to.map((v, j) => mix(from[key][j], v, u)) : to;
+          H[i] = { p: blend('p', [sh[0] + d[0], sh[1] - .22, sh[2] + d[2]]),
+            f: blend('f', dv(-g * .2, .25, 1)), n: blend('n', dv(-g * .8, -.5, .1)),
+            w: from ? 1 : u, arc: true, pole: [.7, -.6, 0], rate: 16 };
+        }
+        continue;
       } const phi = g * (a.two ? .47 : main ? .34 : .50), cp = Math.cos(phi), sp = Math.sin(phi); G.hoops.rimAt(h, a.ux, a.uz, lv[0], lv[2], phi, bar); const ix = cp * a.ux - sp * lv[0], iz = cp * a.uz - sp * lv[2], sh = p.rig.shoulder(i), hz = (bar[0] - sh[0]) * ix + (bar[2] - sh[2]) * iz, el = clamp(Math.atan2(bar[1] - sh[1], hz), .5, 1.75), [out, gb] = RIM_GRIP.map(v => v * p.s);
       const e = main ? mix(mix(-.95, .10, sm(.045, .15, T)), el, sm(.13, .30, T)) : el, cc = main ? mix(.035, gb, sm(.04, .16, T)) : gb, f = [ix * Math.cos(e), Math.sin(e), iz * Math.cos(e)], n = [ix * Math.sin(e), -Math.cos(e), iz * Math.sin(e)]; let P = [0, 1, 2].map(k => bar[k] - f[k] * cc - n[k] * out), w = main ? 1 : sm(0, .34, T), grip = main ? sm(.13, .24, T) * (keep || a.hg ? 1 : .4) : sm(.26, .36, T);
       const deep = main ? 1 - sm(.06, .15, T) : 0; if (deep > 0) { const at = [bar[0] + ix * .09, bar[1] + .105 * p.s, bar[2] + iz * .09], ff = [ix * .42, -.91, iz * .42], nn = [-ix * .91, -.42, -iz * .91]; P = P.map((v, m) => mix(v, at[m], deep)); for (let m = 0; m < 3; m++) { f[m] = mix(f[m], ff[m], deep); n[m] = mix(n[m], nn[m], deep); } }

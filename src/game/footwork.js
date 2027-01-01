@@ -27,6 +27,7 @@ export class Footwork {
       last = p.A.exit ??= {};
       last.age = q.t - q.d;
       last.back = !!p.bk;
+      last.pause = !!p.hs;
       last.side = q.b ?? p.sd;
     } else if (last) {
       last.age += dt;
@@ -35,7 +36,7 @@ export class Footwork {
     if (!last) return;
     const speed = last.back || a ? 1 : sm(.55, 2.8, f.sp);
     const k = speed * sm(-.12, .025, last.age) * (1 - sm(.045, .30, last.age));
-    if (k > 0) f.exit = { back: last.back, side: last.side, k };
+    if (k > 0) f.exit = { back: last.back, side: last.side, k, leavingPause: last.pause && last.age <= dt };
   }
   // does he mean to go another way, or to set off, sharply enough for a step of its own?
   turns({ p, sp }, D, dx, dz) { const to = hyp(p.tox || 0, p.toz || 0); if (to < 1.5 || D < PUSH.least) return false; return sp < .6 || sp > 1.6 && (p.tox * p.vx + p.toz * p.vz) / (to * sp) < PUSH.sharp; }

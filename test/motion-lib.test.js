@@ -35,6 +35,20 @@ describe('clips', () => {
     const L = lib(), a = [...L.shotRow(10 / 60, [])], b = [...L.shotRow(11 / 60, [])], m = L.shotRow(10.5 / 60, []);
     near(m, a.map((v, i) => (v + b[i]) / 2), 1e-6); assert.ok(L.shotRow(99, []).every(Number.isFinite));
   });
+  test('a hand turns continuously between frames on a behind-the-back dribble', () => {
+    const L = lib();
+    for (const name of ['behind', 'behind~']) {
+      const c = L.clips[name], hand = name === 'behind' ? 1 : 0;
+      const sample = i => L.grip(name, i * c.dur / (c.n - 1), hand);
+      for (let i = .5; i < c.n - 1; i++) {
+        const a = sample(i - .0001), b = sample(i + .0001);
+        for (const key of ['f', 'n']) {
+          near(a[key], b[key], .001);
+          near([Math.hypot(...a[key])], [1], .001);
+        }
+      }
+    }
+  });
   test('building the library is repeatable', () => { const a = new MoveLib(motionJson()); assert.deepEqual(a.Q, lib().Q); assert.deepEqual(a.R, lib().R); });
 });
 

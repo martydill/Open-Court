@@ -99,7 +99,7 @@ export const DUNKS = {
     legs: highKnee },
   // arm straight up behind his head and held there
   statue: { rel: 1.02, hang: .7, say: n => tr('{name}, Statue of Liberty', { name: n }), ball: [[.52, .1, .04, .36, -10], [.66, .33, .69, .19, -10], [.76, .24, .72, -.15, -10], [.9, .22, .75, -.13, -10]], lean: [[.5, 0], [.70, -.12], [.90, -.26], [1.02, .32], [1.34, 0]],
-    legs: windup,
+    legs: windup, roll: .43,
     free: [[.53, .23, .02, .36], [.70, .60, .04, .26], [.84, .72, -.23, -.18], [.98, .54, -.45, -.30], [1.20, .34, -.48, .12]],
     turn: [[.5, 0], [.75, -.18], [.89, -.10], [1.02, .34], [1.12, .32], [1.36, 0]] },
   // all the way round with the arm going the other way
@@ -153,12 +153,15 @@ const bow = [[.62, 0, 0, 0, 0], [.75, -.22, .46, -.05, .56], [.86, -.35, .93, -.
 const tuck = [[.62, 0, 0, 0, 0], [.72, .22, .56, .38, .61], [.81, .64, 1.17, .91, 1.39], [.95, .13, .72, .37, .85], [1.10, .11, .31, .24, .42], [1.28, 0, 0, 0, 0]];
 const turn = [[.62, 0, 0, 0, 0], [.76, .02, .52, .32, .73], [.85, .14, .80, .43, .99], [1.0, -.08, .52, .23, .62], [1.14, .14, .27, .22, .31], [1.29, 0, 0, 0, 0]];
 const sweep = [[.62, 0, 0, 0, 0], [.75, -.10, .32, .28, .56], [.86, -.19, .72, .55, 1.01], [1.0, .06, .48, .41, .65], [1.14, .22, .26, .26, .34], [1.29, 0, 0, 0, 0]];
+// Off two feet, wait for the block foot to roll off its toe before
+// lifting the thigh over the ball. On a turn the shin folds closer.
+const transfer = [[.60, 0, 0, 0, 0], [.75, -.12, .52, 1.94, .72], [.82, 0, .70, 1.98, .90], [.97, -.08, .68, .72, .86], [1.11, .22, .38, .31, .48], [1.29, 0, 0, 0, 0]];
+const folded = (rise, peak, knee = 1.10, bend = 1.20) => [transfer[0], [.66, -.02, .10, .28, .14], [.76, -.12, .52, rise, knee], [.82, 0, .70, peak, bend], ...transfer.slice(3)];
 const plants = {
   one: { legs: power }, two: { legs: power }, tomahawk: { legs: bow }, arch: { legs: bow },
   windmill: { legs: sweep }, mill2: { legs: power },
   spin360: { legs: turn, spin: [.57, .97, 2] }, mill360: { legs: turn, spin: [.56, .97, 2] },
-  // Fold around the ball only after the block foot has pushed off.
-  between: { legs: [[.60, 0, 0, 0, 0], [.75, -.12, .52, 1.94, .72], [.82, 0, .70, 1.98, .90], [.97, -.08, .68, .72, .86], [1.11, .22, .38, .31, .48], [1.29, 0, 0, 0, 0]] },
+  between: { legs: folded(1.94, 1.98, .72, .90) },
   double: { legs: tuck }, clutch1: { legs: tuck },
   reverse: { legs: turn }, reverse1: { legs: turn }, pump: { legs: tuck },
   scoop: { legs: sweep }, side: { legs: sweep }, cradle: { legs: sweep }, statue: { legs: bow }
@@ -220,7 +223,7 @@ variation('spin360', 'spinClutch', 82, 2.1, {
 variation('spin360', 'spinHawk', 80, 2.1, {
   say: n => tr('360 tomahawk by {name}', { name: n }),
   ball: [[.53, .12, -.04, .42, -40], [.66, .27, .43, .47, -20], [.76, .30, .71, .10, -10], [.84, .24, .59, -.20, 0], [.90, .24, .66, -.13, 0]],
-  lean: DUNKS.arch.lean, free: point
+  lean: DUNKS.arch.lean, free: point, roll: .43
 }, full);
 variation('mill360', 'spinMillTwo', 86, 2.1, {
   say: n => tr('Two-handed 360 windmill by {name}', { name: n }),
@@ -238,16 +241,13 @@ variation('clutch1', 'switchLow', 73, 2.1, {
   say: n => tr('{name} switches hands on the double clutch', { name: n }),
   free: null, swap: .76, ball: [[.52, -.14, .05, .42, -25], [.64, -.30, .43, .43, -10], [.76, 0, -.17, .48, -40], [.84, .39, .21, .48, -20], [.91, .28, .71, .14, -10]]
 }, { legs: tuck });
-// Fold the lower leg closer on the two-foot turn so the foot doesn't
-// whip around at full radius while the thigh lifts for the transfer.
-const folded = (rise, peak) => [[.60, 0, 0, 0, 0], [.75, -.12, .52, rise, 1.10], [.82, 0, .70, peak, 1.20], [.97, -.08, .68, .72, .86], [1.11, .22, .38, .31, .48], [1.29, 0, 0, 0, 0]];
 variation('between', 'spinBetween', 87, 2.1, {
   say: n => tr('{name} with a 360 between the legs', { name: n }),
-  spin: [.51, .98, 2], legs: plants.between.legs
+  spin: [.51, .98, 2], legs: transfer
 }, { legs: folded(1.94, 1.98), spin: [.55, 1.01, 2] });
 variation('between', 'reverseBetween', 85, 2.1, {
   say: n => tr('{name} goes between the legs in reverse', { name: n }),
-  spin: [.52, .90, 1], stand: .60, legs: plants.between.legs,
+  spin: [.52, .90, 1], stand: .60, legs: transfer,
   ball: [...DUNKS.between.ball.slice(0, 4), [.84, .55, -.34, .33, 104], [.89, .50, .31, .45, 99], [.95, .38, .76, .19, 147]],
   lean: [[.45, .06], [.76, .95], [.93, -.12], [1.02, -.38], [1.14, -.18], [1.34, 0]]
 }, { legs: folded(2.02, 2.08) });
@@ -316,6 +316,7 @@ variation('stand', 'standPump', 76, 1.6, {
   lean: [[0, 0], [.24, .14], [.37, -.09], [.47, .18], [.56, -.20], [.71, .28], [.95, 0]], say: DUNKS.double.say
 });
 variation('stand1', 'standHook', 71, 1.35, {
+  roll: .22,
   ball: [[.06, .07, -.28, .39, -45], [.28, .16, -.17, .39, -30], [.42, .52, .08, .43, 5], [.51, .66, .45, .13, 12], [.58, .36, .70, .03, -5]],
   turn: [[.28, 0], [.46, -.32], [.56, -.16], [.7, .30], [.94, 0]]
 });

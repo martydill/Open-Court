@@ -15,6 +15,30 @@ const recorder = () => { const s = scene(); return { s, rec: new Recorder(s.men,
 const showsTime = (s, t) => { near(s.men[0].bm[3], t); near(s.men[1].bm[0], 2 * t); near(s.ball.position.x, t); near(s.ball.position.y, 2 * t); near(s.ball.position.z, -t); near(s.ball.quaternion.x, Math.sin(t / 2)); near(s.ball.quaternion.w, Math.cos(t / 2)); near(s.baskets.tilt[0], t / 10); near(s.baskets.tilt[1], -t / 10); };
 
 describe('the recorder', () => {
+  test('enters and leaves a pose at the same speed even across a missed frame', () => {
+    const { s, rec } = recorder();
+    for (const i of [0, 1, 3, 4]) {
+      const t = i * DT, x = i * i / 10;
+      s.men[0].bm[0] = x; s.ball.position.set(x, i === 1 ? .12 : 1, 0);
+      rec.add({ t, p: s.men, hoops: { rim: [{ a: x }, { a: 0 }] } });
+    }
+    const read = i => { rec.play(i * DT); return [s.men[0].bm[0], s.ball.position.x, s.baskets.tilt[0]]; };
+    const h = .001, left = read(1 - h), key = read(1), right = read(1 + h);
+    key.forEach((x, i) => {
+      near(x, .1);
+      near((x - left[i]) / h, .3, .001);
+      near((right[i] - x) / h, .3, .001);
+    });
+    for (let i = 0; i <= 4; i += .05) {
+      rec.play(i * DT);
+      assert.ok(s.ball.position.y >= .12 - 1e-6 && s.ball.position.y <= 1 + 1e-6);
+    }
+  });
+  test('can hold a single fresh frame without sampling an old neighbour', () => {
+    const { s, rec } = recorder();
+    record(rec, s, 0, 10); rec.clear(); record(rec, s, 100, 100);
+    for (const t of [0, 100 * DT, 10]) { rec.play(t); showsTime(s, 100 * DT); }
+  });
   test('puts everything back where it was, between two frames as well', () => { const { s, rec } = recorder(); record(rec, s, 0, 60); for (const t of [0, .5, .5 + DT / 3, 1]) { rec.play(t); showsTime(s, t); } assert.ok(s.men.every(m => m.sk.boneTexture.needsUpdate)); });
   test('keeps the last frames only, across the place where it starts writing over the old ones', () => { const { s, rec } = recorder(), last = FRAMES + 100; record(rec, s, 0, last); assert.equal(rec.n, FRAMES); for (const i of [last, last - 50.5, last - 100, last - 101.5, last - FRAMES + 1]) { rec.play(i * DT); showsTime(s, i * DT); } });
   test('stops at either end of what it knows', () => { const { s, rec } = recorder(); record(rec, s, 100, 160); rec.play(0); showsTime(s, 100 * DT); rec.play(99); showsTime(s, 160 * DT); });
