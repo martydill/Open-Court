@@ -17,6 +17,8 @@ export class Stage {
     this.skin = { uBoards: { value: new THREE.Vector4() }, uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 }, uCourtFill: { value: 0 }, uGive: { value: 1 } }; // shared by the players' materials. uGive: how much more light fair skin gives back than its color says, which it needs under the lamps of the arena and not in the sun
     this.court = { uArena: { value: 1 }, uHardwood: { value: 7 }, uWear: { value: floorWear(phone) }, uHeel: { value: Array.from({ length: 20 }, () => v3(0, -9, 0)) }, uClay: this.skin.uClay, uRefl: { value: null }, uReflD: { value: null }, uSoft: { value: null }, uReach: { value: new THREE.Vector2(this.camera.near, this.camera.far) }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlob: { value: Array.from({ length: SHADOWS }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(13).fill(.30)] }, uBlobFar: { value: Array(10).fill(0) } }; // and by the floor's
     this.site = null; this.siteEnv = null; this.place = null; this.actors = () => []; // site: the last place to practice in that was built, and siteEnv the light in it. place: the one we are in, from places.js, or null in the arena. actors: everything that comes and goes, left out of the captured light
+    // Three supplies the current camera here, including each face of the environment map.
+    this.scene.onBeforeRender = (renderer, scene, camera) => this.see(camera);
     this.build(teams, host); this.zc = this.arena.zc; this.baskets = new Baskets(this.scene, pack, this.zc); this.baskets.attach(this.arena); this.lights = new Lights(this.scene, phone);
     this.renderer = renderer; this.pmrem = new THREE.PMREMGenerator(renderer); this.court.uRefl.value = new THREE.DataTexture(new Uint8Array(4), 1, 1); this.court.uRefl.value.needsUpdate = true; this.env = this.arenaLight(teams[host]); this.scene.environment = this.env.texture;
   }
@@ -95,8 +97,16 @@ export class Stage {
     this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && (intro || cam.p.y < 7.6); if (this.inGym) this.site.update(cam.p, this.time); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
   // for the picture reflected in the floor: no floor and no fans, but for those in the seats on the floor, and not even them on a phone
   mirrored(fn) { const { floor } = this, { fans, guests } = this.arena, low = guests && guests.under, far = [floor, fans && fans.group, guests && guests.group].filter(Boolean), was = far.map(o => o.visible); if (low) low.visible = guests.group.visible; for (const o of far) o.visible = false; fn(); if (low) low.visible = false; far.forEach((o, i) => { o.visible = was[i]; }); }
-  // leave out the people in the front rows who aren't in the picture, or, with under, in its reflection
-  see(camera, under) { const { fans, guests } = this.arena, f = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); if (under) { if (guests && guests.under) guests.lookUnder(f); } else for (const c of [fans, guests]) if (c) c.look(f); }
+  // mirrored() switches the courtside seats to a separate instance buffer.
+  see(camera) {
+    if (this.inGym) return;
+    const { fans, guests } = this.arena;
+    if (!fans?.group.visible && !guests?.group.visible && !guests?.under?.visible) return;
+    const f = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (fans?.group.visible) fans.look(f);
+    if (guests?.group.visible) guests.look(f);
+    if (guests?.under?.visible) guests.lookUnder(f);
+  }
   // where a spot on the court is in the window, in pixels, and whether it is in front of the camera
   project(x, y, z) { const p = v3(x, y, z + this.zc).project(this.camera); return [(p.x * .5 + .5) * innerWidth, (-p.y * .5 + .5) * innerHeight, p.z < 1]; }
 }

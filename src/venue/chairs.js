@@ -31,8 +31,18 @@ export function buildChairs(scene, zc, sides, rnd) {
   sides.forEach(({ team, e }, k) => { const [r, g, b] = tint(team); for (let i = 0; i < CHAIRS; i++) { const x = LINE + (rnd() - .5) * .03, z = e * (FIRST + i * PITCH) + (rnd() - .5) * .03, yaw = -Math.PI / 2 + (rnd() - .5) * .07; seats.push({ x, z, yaw, h: SEAT, e, i }); o.position.set(x, 0, z + zc); o.rotation.set(0, yaw, 0); o.scale.setScalar(1); o.updateMatrix(); for (const q of [S, B, F]) q[k].setMatrixAt(i, o.matrix); const v = .72 + rnd() * .12; c.setRGB(Math.max(.012, r * v), Math.max(.012, g * v), Math.max(.012, b * v)); S[k].setColorAt(i, c); B[k].setColorAt(i, c);
       for (const s of [1, -1]) { const p = new THREE.Object3D(); p.rotation.set(BACK.tilt, 0, 0); p.position.set(0, BACK.y, BACK.z); if (s < 0) p.rotateY(Math.PI); p.translateZ(.0268); p.updateMatrix(); badges[k].setMatrixAt(i * 2 + (s < 0 ? 1 : 0), p.matrix.premultiply(o.matrix)); } } });
   // ---- the clutter: a bottle by most chairs, towels on the empty ones, and a drinks cooler at the far end
-  const many = CHAIRS * 2, bots = each(bottle(), mat(.28, { transparent: true, opacity: .86 }), many), tops = each(cap(), mat(.5), many), tows = each(folded(), mat(.96), CHAIRS), none = new THREE.Matrix4().makeScale(0, 0, 0); for (const m of [...bots, ...tops]) for (let i = 0; i < many; i++) m.setMatrixAt(i, none);
-  seats.forEach((s, j) => { const k = Math.floor(j / CHAIRS), at = s.i * 2, bot = bots[k], top = tops[k], [r, g, b] = tint(sides[k].team); for (let q = 0; q < 2; q++) { if (rnd() > (q ? .22 : .72)) continue; const side = rnd() < .5 ? -1 : 1; o.position.set(s.x - .12 + rnd() * .25, 0, s.z + zc + side * (.31 + rnd() * .05)); o.rotation.set(0, rnd() * 6, 0); if (q && rnd() < .4) { o.rotation.set(Math.PI / 2, 0, rnd() * 6); o.position.y = .036; } o.scale.setScalar(.95 + rnd() * .12); o.updateMatrix(); bot.setMatrixAt(at + q, o.matrix); top.setMatrixAt(at + q, o.matrix); const w = rnd() < .5; bot.setColorAt(at + q, c.setRGB(...(w ? [.55, .60, .64] : [r * .9 + .02, g * .9 + .02, b * .9 + .02]))); top.setColorAt(at + q, c.setRGB(...(w ? [r + .02, g + .02, b + .02] : [.6, .6, .6]))); } });
+  const many = CHAIRS * 2, bots = each(bottle(), mat(.28, { transparent: true, opacity: .86 }), many), tops = each(cap(), mat(.5), many), tows = each(folded(), mat(.96), CHAIRS);
+  // Keep only real bottles in the draw range, with each cap at the same index.
+  for (const m of [...bots, ...tops]) m.count = 0;
+  seats.forEach((s, j) => {
+    const k = Math.floor(j / CHAIRS), bot = bots[k], top = tops[k], [r, g, b] = tint(sides[k].team);
+    for (let q = 0; q < 2; q++) {
+      if (rnd() > (q ? .22 : .72)) continue;
+      const at = bot.count++, side = rnd() < .5 ? -1 : 1;
+      top.count = bot.count; o.position.set(s.x - .12 + rnd() * .25, 0, s.z + zc + side * (.31 + rnd() * .05)); o.rotation.set(0, rnd() * 6, 0); if (q && rnd() < .4) { o.rotation.set(Math.PI / 2, 0, rnd() * 6); o.position.y = .036; } o.scale.setScalar(.95 + rnd() * .12); o.updateMatrix();
+      bot.setMatrixAt(at, o.matrix); top.setMatrixAt(at, o.matrix); const w = rnd() < .5; bot.setColorAt(at, c.setRGB(...(w ? [.55, .60, .64] : [r * .9 + .02, g * .9 + .02, b * .9 + .02]))); top.setColorAt(at, c.setRGB(...(w ? [r + .02, g + .02, b + .02] : [.6, .6, .6])));
+    }
+  });
   // a table at the far end with a big bright drinks cooler, cups and a pile of towels on it, and a chest of ice beside it
   const crate = sides.map(({ team, e }) => {
     const z = e * (FIRST + CHAIRS * PITCH + .34), loud = lin([team.col[1], team.col[2], team.col[0]].find(q => lum(q) > .10 && lum(q) < .55) || '#ff6a13'), l = [], add = (geo, c, x, y, w = 0) => l.push([geo.translate(x, y, w * e), c]), white = [.76, .76, .73], dark = [.008, .009, .011], drum = (r, h, r2 = r, n = 28) => new THREE.CylinderGeometry(r, r2, h, n);
@@ -41,7 +51,20 @@ export function buildChairs(scene, zc, sides, rnd) {
     const m = new THREE.Mesh(mixed(l), mat(.45, { vertexColors: true })); m.castShadow = m.receiveShadow = true; m.position.set(LINE + .08, 0, z + zc); scene.add(m); return m;
   });
   // towels lie on some of the chairs nobody is using
-  const leave = (k, empty) => { const [r, g, b] = lin(sides[k].team.col[0]), tow = tows[k]; for (let i = 0; i < CHAIRS; i++) { const s = seats[k * CHAIRS + i]; if (!empty.has(i) || (i * 7 + k * 3) % 5 > 2) { tow.setMatrixAt(i, none); continue; } o.position.set(s.x - .02, SEAT + .004, s.z + zc + ((i * 13) % 5 - 2) * .012); o.rotation.set(0, s.yaw + ((i * 29) % 7 - 3) * .10, 0); o.scale.setScalar(1); o.updateMatrix(); tow.setMatrixAt(i, o.matrix); tow.setColorAt(i, (i * 3 + k) % 4 ? c.setRGB(.60, .60, .58) : c.setRGB(r * .8 + .01, g * .8 + .01, b * .8 + .01)); } tow.instanceMatrix.needsUpdate = true; if (tow.instanceColor) tow.instanceColor.needsUpdate = true; };
+  const leave = (k, empty) => {
+    const [r, g, b] = tint(sides[k].team), tow = tows[k];
+    tow.count = 0;
+    for (let i = 0; i < CHAIRS; i++) {
+      if (!empty.has(i) || (i * 7 + k * 3) % 5 > 2) continue;
+      const s = seats[k * CHAIRS + i], at = tow.count++;
+      o.position.set(s.x - .02, SEAT + .004, s.z + zc + ((i * 13) % 5 - 2) * .012);
+      o.rotation.set(0, s.yaw + ((i * 29) % 7 - 3) * .10, 0); o.scale.setScalar(1); o.updateMatrix();
+      tow.setMatrixAt(at, o.matrix);
+      tow.setColorAt(at, (i * 3 + k) % 4 ? c.setRGB(.60, .60, .58) : c.setRGB(r * .8 + .01, g * .8 + .01, b * .8 + .01));
+    }
+    tow.visible = tow.count > 0;
+    if (tow.visible) tow.instanceMatrix.needsUpdate = tow.instanceColor.needsUpdate = true;
+  };
   sides.forEach((_, k) => leave(k, new Set(Array.from({ length: CHAIRS }, (_, i) => i)))); return { seats, leave, crate, lit: [cloth] };
 }
 

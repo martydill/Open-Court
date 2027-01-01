@@ -11,6 +11,8 @@ export class Steady {
   }
   resize(w, h) { for (const t of [this.moved, ...this.kept]) t.setSize(w, h); this.cut(); }
   cut() { this.fresh = true; }
+  // After blend, only kept[0] is needed as history. The next blend overwrites kept[1].
+  get spare() { return this.kept[1]; }
   // before the scene is drawn: shift the camera
   shift(camera, w, h) {
     const { p, d } = this; camera.getWorldPosition(p); camera.getWorldDirection(d); if (p.distanceTo(this.at) > JUMP || d.dot(this.way) < TURN || Math.max(camera.fov / this.fov, this.fov / camera.fov) > ZOOM) this.cut(); this.at.copy(p); this.way.copy(d); this.fov = camera.fov;
