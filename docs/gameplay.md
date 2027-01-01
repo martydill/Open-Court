@@ -4,7 +4,7 @@ Notes for changes to `src/game/`. How clubs and league files are kept is in [lea
 
 ## Movement
 
-`travel` in `src/game/gait.js` adds weight transfer to the pose before the rig plants the feet. Each player gets four values from the original name, position and weight. The shoulders follow the captured stride or dribble phase, so the ball, foot locks and game clocks stay independent. The tiredness reading changes the arm swing and how long the second foot takes to settle. Check both directions of the sharp cut and the first two tenths of a sprint stop.
+`travel` in `src/game/gait.js` adds weight transfer to the pose before the rig plants the feet. Each player gets four values from the original name, position and weight. The shoulders follow the captured stride or dribble phase, so the ball, foot locks and game clocks stay independent. Fatigue damps the arm swing and delays the second plant on jump shots and finishes. Blockers keep the captured timing so they can turn and chase. The extra running lean goes into `strideLean`, outside the release calculation in `Rig.free`. Check both directions of the sharp cut and the first two tenths of a sprint stop.
 
 For a small change of speed, `plant` in `balance.js` compares the requested and actual velocities along the player's facing. On a hard stop off the ball, the rib cage follows the hips a little later. Leave the dribbler's shoulders to the move itself. Check the mirrored hesitation into a crossover in `test/pops.test.js` when changing the stop. During a `feel` or `fend` hold, the hips absorb the initial contact before the weight moves across. These offsets go through the pose after movement and contact have been decided. Run the motion and replay tests when adjusting them.
 

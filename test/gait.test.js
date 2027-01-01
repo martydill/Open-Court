@@ -21,6 +21,7 @@ test('the same build and original name keep their gait across a rename', () => {
   assert.ok(frame(guard).sink > frame(centre).sink);
   assert.ok(frame(centre).armDrive > frame(guard).armDrive);
   assert.ok(frame(guard, { tf: 1 }).armDrive < frame(guard).armDrive);
+  assert.equal(frame(centre, { a: { name: 'block' } }, { touchdown: {} }).touchdown.settle, undefined);
   assert.ok(frame(guard, { tf: 1 }, { touchdown: {} }).touchdown.settle > frame(guard, {}, { touchdown: {} }).touchdown.settle);
 });
 
@@ -32,8 +33,9 @@ test('the lead knee takes the weight in either shuffle direction', () => {
 });
 
 test('the dribble follows the bounce clock and yields to a scripted gather', () => {
-  const f = { own: true, ball: { st: 'drib' } };
+  const f = { own: true, sp: 1, ball: { st: 'drib' } };
   assert.ok(frame(guard, f).sink > .02);
+  assert.equal(frame(guard, { ...f, sp: 6 }).sink, 0);
   assert.equal(frame(guard, { ...f, exit: {} }).sink, 0);
   assert.equal(frame(guard, { ...f, a: { name: 'shot' } }).twist, 0);
 });
@@ -41,8 +43,9 @@ test('the dribble follows the bounce clock and yields to a scripted gather', () 
 test('changing only the gait shifts the body but keeps a sharp cut on the same path', () => {
   const L = lib(), item = catalogue(L).find(i => i.id === 'cut-sharp');
   const take = pl => record(new Take(L, pl, item, false), ({ p }) =>
-    [p.x, p.z, p.rig.P[3 * L.C.Pelvis + 1]]);
+    [p.x, p.z, p.rig.free, p.rig.P[3 * L.C.Pelvis + 1]]);
   const a = take(guard), b = take({ ...guard, pos: 4 });
-  assert.deepEqual(a.map(v => v.slice(0, 2)), b.map(v => v.slice(0, 2)));
-  assert.ok(Math.max(...a.map((v, i) => Math.abs(v[2] - b[i][2]))) > .01);
+  // A shot started on any of these frames uses the same release lean.
+  assert.deepEqual(a.map(v => v.slice(0, 3)), b.map(v => v.slice(0, 3)));
+  assert.ok(Math.max(...a.map((v, i) => Math.abs(v[3] - b[i][3]))) > .01);
 });

@@ -25,7 +25,8 @@ export function gait(pl) {
 export function travel(f, pose) {
   const { p, own, a, tf, sp, vl, vf, push, way, stop } = f;
   if (pose.touchdown) {
-    pose.touchdown.settle = gait(p.pl).delay + .24 * tf;
+    // A blocker is already turning to chase. Keep his second plant on the clip clock.
+    if (a?.name !== 'block') pose.touchdown.settle = gait(p.pl).delay + .24 * tf;
     return;
   }
   if (a || f.lie || f.work || f.arm || f.hold || f.offer || f.take || f.cel || f.poise ||
@@ -38,9 +39,11 @@ export function travel(f, pose) {
     // with the shoulder. Keep the dribble period and wrist targets intact.
     const beat = TAU * (p.drp - .055 * delay);
     const dip = (.5 - .5 * Math.cos(beat)) * bounce;
-    pose.sink += .018 * low + .031 * dip;
+    // A full sprint already carries the knees close past one another.
+    const room = 1 - sm(3.6, 5.2, sp);
+    pose.sink += room * (.018 * low + .031 * dip);
     pose.twist += p.sd * .085 * Math.sin(beat) * bounce;
-    pose.shift += p.sd * .019 * dip;
+    pose.shift += p.sd * .019 * dip * room;
     return;
   }
 
@@ -49,7 +52,7 @@ export function travel(f, pose) {
   const step = Math.cos(TAU * (p.rig.phase - .41));
   pose.armDrive = swing * (1 - .22 * tired);
   pose.round += .23 * tired;
-  pose.pitch += (.092 * low - .026) * run + .085 * tired;
+  pose.strideLean = (.092 * low - .026) * run + .085 * tired;
   pose.twist += .115 * swing * step * run;
   pose.shift += .021 * step * run;
   pose.sink += .026 * low * run + .015 * tired;
@@ -64,15 +67,19 @@ export function travel(f, pose) {
     pose.sink += (.04 + .028 * low) * load;
     pose.round += .15 * load;
   } else if (push) {
-    // The chest turns before the pelvis follows. Release the loaded hip
+    // The chest turns before the pelvis follows. Carry the turn
     // later on heavier frames and let the far shoulder drive the exit.
     const side = f.c * way.ax - f.s * way.az;
     const release = sm(way.on, way.off + .045 * delay, way.t);
     const load = push * (1 - release), drive = push * release;
-    pose.sink += (.066 + .04 * low) * load;
-    pose.seat += .056 * load;
-    pose.shift += way.room * side * (.034 * drive - .031 * load);
+    // When cutting across a running stride the planted leg is already
+    // at its lateral limit. Keep the extra dip for a standing start.
+    if (way.stay) {
+      pose.sink += (.046 + .025 * low) * load;
+      pose.seat += .032 * load;
+      pose.shift += side * .02 * drive;
+    }
     pose.twist += side * (.26 * load - .11 * drive);
-    pose.bow += .12 * drive;
+    pose.bow += .105 * load + .12 * drive;
   }
 }
