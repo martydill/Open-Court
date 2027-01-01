@@ -2,6 +2,7 @@
 import { $, calm } from '../dom.js';
 import { CT } from '../game/court.js';
 import { clamp, hyp, mix } from '../math.js';
+import { chooseView, dunkView } from './dunkview.js';
 import { Recorder } from './recorder.js';
 import { Highlights } from './highlights.js';
 import { feat } from './stars.js';
@@ -23,7 +24,13 @@ export class Replay {
   start(r, hit, entry) { const { graphics, markers, hud } = this.app; this.now = { ...r, hit, entry }; graphics.hideStrip(); $('hud').classList.add('rep'); markers.hide(); hud.hideMeter(); this.cut(0); }
   // on to clip k. The bar with the name only comes again for another man, or for something else he did
   cut(k) {
-    const r = this.now, c = r.clips[k], was = r.by && feat(r.kind, r.box), line = feat(c.kind, c.box), same = k && r.by === c.by && line === was; Object.assign(r, c, { k, team: r.team, t: c.a }); if (c.v === 'dunk') { r.v = 1 + Math.floor(Math.random() * 4); r.b += r.hg || 0; } if (c.v > 8) r.look = this.clearest(r); if (!same) this.app.graphics.lower(c.team, c.by.num, `${c.by.first} ${c.by.name}`, line);
+    const r = this.now, c = r.clips[k], was = r.by && feat(r.kind, r.box), line = feat(c.kind, c.box), same = k && r.by === c.by && line === was; Object.assign(r, c, { k, team: r.team, t: c.a });
+    if (c.v === 'dunk') {
+      const { G, stage, director } = this.app;
+      r.b += r.hg || 0;
+      r.v = chooseView(this.recorder, G.p, { ...r, score: c.t }, stage.camera?.aspect || 16 / 9, director.tall, stage.zc, Math.random());
+    }
+    if (c.v > 8) r.look = this.clearest(r); if (!same) this.app.graphics.lower(c.team, c.by.num, `${c.by.first} ${c.by.name}`, line);
   }
   step(dt) {
     const r = this.now; r.t = Math.min(r.t + dt * r.sp, r.b); if (r.t >= r.b) { if (r.k < r.clips.length - 1) this.cut(r.k + 1); else this.end(); } this.recorder.play(r.t); this.app.stage.baskets.swing(r.team, r.t - r.hit, r.entry, this.app.ball.position); this.aim(r);
@@ -47,10 +54,12 @@ export class Replay {
     if (r.v === 10) { const up = r.kind === 'block', [x, z] = this.spot(r, u, r.look || LOOKS[0]); at(x, up ? 1.0 : 1.35, z + zc); cam.t.set(mix(r.x, b.x, .5), up ? clamp(b.y - .5, 1.3, 2.3) : 1.05, mix(r.z + zc, b.z, .5)); cam.fov = P ? 66 : 46; }
     else if (r.v === 9) { const [x, z] = this.spot(r, u, r.look || LOOKS[0]); at(x, 1.25, z + zc); cam.t.set(mix(r.x, b.x, .3), mix(1.4, clamp(b.y, 1.4, 3.4), .18), mix(r.z + zc, b.z, .3)); cam.fov = P ? 62 : 47; }
     else if (r.v === 0) { at(s * mix(5.6, 4.6, u), 1.15, hz - d * mix(4.2, 2.6, u)); to(.2, clamp(b.y * .55 + .5, 1.1, 2.3), .15); cam.fov = P ? 62 : 40; }
-    else if (r.v === 1) { at(s * mix(3.3, 2.5, u), mix(.7, 1.3, u), hz - d * mix(2.1, 1.5, u)); to(P ? .05 : .35, clamp(b.y - .55, 1.2, 2.5), P ? .05 : .3); cam.fov = P ? 70 : 50; }
-    else if (r.v === 2) { at(-s * mix(1.5, 1.1, u), mix(.55, .8, u), hz + d * mix(.9, 1.25, u)); to(.3, clamp(b.y - .35, 1.4, 2.8), .2); cam.fov = P ? 78 : 60; cam.roll = s * .05; }
-    else if (r.v === 3) { const a = mix(-.5, .55, u) * s; at(Math.sin(a) * 3.9, mix(1.5, 2.3, u), hz - d * Math.cos(a) * 3.9); to(.4, clamp(b.y - .5, 1.3, 2.4), .4); cam.fov = P ? 66 : 48; }
-    else { at(s * mix(2.2, 1.7, u), mix(4.3, 4.0, u), hz - d * mix(.6, .3, u)); to(.3, clamp(b.y - .7, 1.1, 2.4), .25); cam.fov = P ? 74 : 56; cam.roll = -s * .06; }
+    else {
+      const view = dunkView(r.v, s, r.team, u, { x: b.x, y: b.y, z: b.z - zc }, P);
+      at(view.x, view.y, view.z + zc);
+      cam.t.set(view.tx, view.ty, view.tz + zc);
+      cam.fov = view.fov; cam.roll = view.roll;
+    }
     director.shallow(6); cam.p.z -= zc; cam.t.z -= zc;
   }
 }
