@@ -79,7 +79,21 @@ function player(R, ti, i, used, prestige, col) {
   // looks
   const g = R(), grp = g < .42 ? 'deep' : g < .70 ? 'brown' : g < .93 ? 'light' : 'east', dkn = grp === 'deep' && R() < .52, head = WOMEN ? pick(faces[grp]) : dkn ? pick(['O2', 'c08', 'm04', 'D2', 'D4', 'a15', 'w01', 'a17', 'D1', 'O5']) : pick(DRAWN[grp]), h2 = WOMEN ? pick(faces[grp]) : pick(DRAWN[grp]), dark = grp === 'deep' || grp === 'brown', tint = WOMEN && dkn ? .72 + R() * .28 : dkn ? .40 + R() * .20 : grp === 'deep' ? .82 + R() * .5 : grp === 'brown' ? .62 + R() * .42 : grp === 'light' ? .84 + R() * .18 : .84 + R() * .14;
   n(); const f = (e = .02) => +(n() * e).toFixed(3), b = { leg: +(1 + n() * .03 + (arch === 'High flyer' ? .02 : 0)).toFixed(3), arm: +(1.01 + n() * .035).toFixed(3), th: f(), ca: f(), ar: f(.04), fa: f(), ch: f(), cz: f(), wa: f(), sh: f(), nk: f(), hd: +(1.0 - (s - 1) * .4 + n() * .01).toFixed(3) };
-  const hc = dark ? pick(['#2a211c', '#251d18', '#2c221c', '#1f1916']) : grp === 'east' ? '#1f1a18' : head === 'a16' ? '#8f7752' : head === 'a11' ? '#6a3f26' : pick(['#3a281c', '#4a3322', '#2a1f18', '#5a3d28']), st0 = dark ? pick(['fade', 'fade', 'fade', 'twist', 'twist', 'fro', 'top', 'braids', 'none', 'none']) : pick(['swept', 'swept', 'fade', 'fade', 'none']), st = WOMEN ? pick(dark ? ['braids', 'braids', 'swept', 'fro', 'twist', 'swept'] : ['swept', 'swept', 'swept', 'braids']) : st0 === 'none' && !BALD.includes(head) ? 'fade' : st0, hh = { fade: .005 + R() * .013, twist: .022 + R() * .022, fro: .030 + R() * .034, top: .026 + R() * .022, swept: .018 + R() * .016, braids: .012, none: 0 }[st], bleach = dark && st !== 'none' && R() < .05;
+  const hc = dark ? pick(['#2a211c', '#251d18', '#2c221c', '#1f1916']) : grp === 'east' ? '#1f1a18' : head === 'a16' ? '#8f7752' : head === 'a11' ? '#6a3f26' : pick(['#3a281c', '#4a3322', '#2a1f18', '#5a3d28']);
+  // Use the existing two draws for cut and style in the women’s league.
+  // The following length rolls also set the seed for the next player.
+  const st0 = dark ? pick(['fade', 'fade', 'fade', 'twist', 'twist', 'fro', 'top', 'braids', 'none', 'none']) : pick(['swept', 'swept', 'fade', 'fade', 'none']);
+  const st = WOMEN ? pick(dark
+    ? ['braids', 'braids', 'braids', 'swept', 'swept', 'swept', 'swept', 'fro', 'twist', 'swept', 'swept', 'swept']
+    : ['swept', 'swept', 'swept', 'swept', 'braids']) : st0 === 'none' && !BALD.includes(head) ? 'fade' : st0;
+  const hh = {
+    fade: .005 + R() * .013,
+    twist: WOMEN ? .013 + R() * .009 : .022 + R() * .022,
+    fro: WOMEN ? .017 + R() * .010 : .030 + R() * .034,
+    top: .026 + R() * .022,
+    swept: WOMEN ? .010 + R() * .010 : .018 + R() * .016,
+    braids: .012, none: 0
+  }[st], bleach = dark && st !== 'none' && R() < .05;
   const tone = lum(col[0]) < .75 ? col[0] : col[1], gear = () => pick([tone, BLK, WHT, tone, col[2]]), SL = [.145, .575], arm = [null, null], leg = [null, null]; if (R() < .34) { const k = R() < .3 ? 0 : 1; arm[k] = [...SL, lin(gear())]; if (R() < .25) arm[1 - k] = [...SL, arm[k][2]]; } else if (R() < .55) { const c = lin(gear()); arm[0] = R() < .7 ? [.535, .592, c] : [.245, .395, c]; if (R() < .5) arm[1] = [.535, .592, c]; } const lr = R(), lc = lin(gear()); if (lr < .16) leg[0] = leg[1] = [.17, .72, lc]; else if (lr < .34) { leg[0] = [.45, .665, lc]; if (R() < .5) leg[1] = leg[0]; } else if (lr < .46) leg[0] = leg[1] = [.17, .50, lc];
   const shoe = pick(colorways(tone, col[2])).map(lin); let last; do last = pick(LAST); while (used.n.has(last)); used.n.add(last); let first; do first = pick(FIRST); while (used.f.has(first + ti) || first === last); used.f.add(first + ti); let num; do num = String(pick([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 40, 41, 42, 44, 45, 50, 51, 52, 55])); while (used.k.has(num + '/' + ti)); used.k.add(num + '/' + ti);
   return { num, first, name: last.replace(/^Mc(.)/, (m, c) => 'Mc' + c.toUpperCase()), pos, arch, s, a: { spd: v[0], three: v[1], mid: v[2], fin: v[3], han: v[4], def: v[5], blk: v[6], dunk }, look: { head, h2, mix: +(R() * .45).toFixed(2), tint: +tint.toFixed(3), b, hair: WOMEN ? [st, +hh.toFixed(3), lin(hc)] : cut(st, hh, lin(bleach ? '#a68a5e' : head === 'D3' ? BLACKISH : hc), dark || head === 'D3', num + last), band: R() < .15 ? lin(gear()) : null, arm, leg, shoe, sock: pick([.20, .27, .33, .382, .382]), mood: +(.75 + R() * .6).toFixed(2) } };

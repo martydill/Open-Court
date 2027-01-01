@@ -9,6 +9,7 @@ const { inches, weigh, canRise } = await import('../../src/game/physique.js');
 const { read, write } = await import('../../src/game/leaguefile.js');
 const { paint } = await import('../../src/characters/complexion.js');
 const { bones, mould } = await import('../../src/characters/bones.js');
+const { tieDepth, tieStyle } = await import('../../src/characters/barber.js');
 const { bearing } = await import('../../src/characters/bearing.js');
 const { Face, EX } = await import('../../src/animation/face.js');
 const { bend, eased, skull } = await import('../../src/characters/skull.js');
@@ -44,6 +45,38 @@ test('the 15 markets have distinct clubs and complete, editable rosters', () => 
   const n = TEAMS.flatMap(t => t.roster).filter(p => dunkSkill(p) > 0).length;
   assert.ok(n > 0 && n < 8);
   assert.deepEqual(read(write()).notes, []);
+});
+
+test('most players wear a low ponytail and keep their tie after a rename', () => {
+  const roster = TEAMS.flatMap(t => t.roster);
+  let loose = 0, plaits = 0, buns = 0;
+  for (const p of roster) {
+    const [style, height] = p.look.hair;
+    assert.ok(height <= .027);
+    const tie = tieStyle(p);
+    if (!tie) {
+      assert.equal(style, 'fro');
+      continue;
+    }
+    const look = { ...p.look, who: [p.first, p.name] };
+    assert.deepEqual(tieStyle({ first: 'Another', name: 'Name', look }), tie);
+    assert.ok(tie.height >= 1.89 && tie.height < 1.95);
+    if (tie.bun) buns++;
+    else if (tie.braid) plaits++;
+    else loose++;
+  }
+  assert.ok(loose > roster.length / 2);
+  assert.ok(plaits > 0 && buns > 0 && loose + plaits >= .8 * roster.length);
+});
+
+test('the tie sits inside the fitted hair at the back of the head', () => {
+  const point = (x, y, z) => ({ at: [x, y, z], t: [0, 0, -.010] });
+  const pts = [point(.006, 1.91, -.100), point(-.006, 1.91, -.090),
+    point(0, 1.91, .11), point(.067, 1.91, -.05), point(0, 1.94, -.077)];
+  assert.ok(Math.abs(tieDepth(pts, 1.91) + .0935) < 1e-6);
+  assert.ok(tieDepth(pts, 1.94) > -.077);
+  assert.ok(tieDepth([], 1.91) < -.08);
+  assert.equal(tieStyle({ look: {} }), null);
 });
 
 test('matching an original name and head from the men’s league keeps women’s grooming', () => {
