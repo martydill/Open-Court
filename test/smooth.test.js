@@ -207,3 +207,51 @@ describe('changing direction', () => {
     }
   });
 });
+
+describe('carrying a stride into a change of direction', () => {
+  // Feed known poses through the same two-sample history as the gait mixer.
+  const pose = (y, turn, sign = 1) => {
+    const q = new Float32Array(L.n * 4);
+    for (let i = 0; i < L.n; i++) q[4 * i + 3] = sign;
+    for (const i of [L.C.Spine2, L.C['L Thigh']]) {
+      q[4 * i + 1] = sign * Math.sin(turn / 2);
+      q[4 * i + 3] = sign * Math.cos(turn / 2);
+    }
+    return { q, r: [0, y, 0] };
+  };
+  const push = { ...still, cut: { room: 1 } };
+  const moving = (h, sign = 1) => {
+    const r = rig();
+    r.sx = r.sz = 0;
+    r.carry(pose(1 - h, -h, sign), h, false, still);
+    r.carry(pose(1, 0), h, false, still);
+    return r;
+  };
+  for (const hz of [30, 60, 120]) test(`continues up into a stop at ${hz} Hz, even after a shorter step`, () => {
+    const dt = 1 / hz, r = moving(dt / 2), a = pose(1, 0);
+    r.carry(a, dt, false, { ...still, halt: {} });
+    assert.ok(a.r[1] > 1 && a.r[1] < 1 + dt);
+    assert.ok(a.q[L.C.Spine2 * 4 + 1] > a.q[L.C['L Thigh'] * 4 + 1]);
+    for (let t = 0; t < .15; t += dt) r.carry(pose(.95, .3), dt, false, still);
+    assert.deepEqual(r.kept.q, pose(.95, .3).q);
+  });
+  test('equivalent quaternion signs take the same short turn', () => {
+    const turn = (old, next) => {
+      const a = pose(.95, .4, next);
+      moving(DT, old).carry(a, DT, false, push);
+      return a.q;
+    };
+    const q = turn(1, 1);
+    assert.ok(q[4 * L.C.Spine2 + 1] > 0 && q[4 * L.C.Spine2 + 1] < Math.sin(.2));
+    for (const signs of [[1, -1], [-1, 1], [-1, -1]]) assert.equal(far(q, turn(...signs)), 0);
+  });
+  test('a reset or a move across the floor discards the old velocity', () => {
+    for (const [s, dt] of [[push, 0], [{ ...push, x: 3 }, DT]]) {
+      const r = moving(DT);
+      r.carry(pose(.7, .5), dt, false, s);
+      const a = pose(.8, .3);
+      r.carry(a, DT, false, push);
+      assert.deepEqual(a, pose(.8, .3));
+    }
+  });
+});
