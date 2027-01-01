@@ -12,13 +12,20 @@ export class Moves {
   // Only start a combination as the ordinary dribble comes up to the
   // hand. A held ball can still have the phase of an earlier bounce.
   phase(p) { return this.G.ball.st === 'drib' && !p.cr ? p.drp : 0; }
+  // A setup bounce takes about .36 seconds. When he slows down to
+  // sell a fake, a closing defender can take that space away.
+  room(p, e, near) {
+    if (!e) return near;
+    return Math.min(near, Math.hypot(e.x + .36 * e.vx - p.x, e.z + .36 * e.vz - p.z));
+  }
   cross(p, ask) {
     const G = this.G;
     if (p.act || p.cr || p.sp || p.bk || p.hs || p.used || G.ball.own !== p) return;
     const phase = this.phase(p), me = G.mine(p), i = me ? G.controls.stick : p.want || { x: 0, z: 0 };
     if (G.ball.st === 'hold') G.ball.st = 'drib';
     const m = hyp(i.x, i.z), left = m > .3 ? (Math.cos(p.yaw) * i.x - Math.sin(p.yaw) * i.z) / m : 0;
-    const c = { near: G.acting.nearest(p)[0], speed: hyp(p.vx, p.vz), han: p.a.han, sprint: me && i.sprint, toward: left * p.sd, still: m > .3 ? 0 : 1, ready: phase >= CATCH_PHASE };
+    const [near, defender] = G.acting.nearest(p);
+    const c = { near, room: me ? near : this.room(p, defender, near), speed: hyp(p.vx, p.vz), han: p.a.han, sprint: me && i.sprint, toward: left * p.sd, still: m > .3 ? 0 : 1, ready: phase >= CATCH_PHASE };
     const k = ask || (me ? offBounce(askedMove('change', c), c, phase) : chooseMove('change', c, () => G.rnd()));
     const M = MOVES[k], to = M.same ? p.sd : -p.sd;
     p.cr = { t: 0, d: M.d, a: p.sd, b: to, k }; p.side = to; G.fatigue.spend(p, M.cost);
@@ -72,7 +79,8 @@ export class Moves {
     const G = this.G;
     if (!this.free(p)) return;
     const me = G.mine(p), phase = this.phase(p);
-    const c = { near: G.acting.nearest(p)[0], han: p.a.han, speed: hyp(p.vx, p.vz), ready: !me && phase >= CATCH_PHASE };
+    const [near, defender] = G.acting.nearest(p);
+    const c = { near, room: me ? near : this.room(p, defender, near), han: p.a.han, speed: hyp(p.vx, p.vz), ready: !me && phase >= CATCH_PHASE };
     const base = ask || chooseMove('pause', c, G.acting.r);
     const k = !ask && me ? offBounce(base, c, phase) : base, m = MOVES[k];
     this.putDown(p); G.fatigue.spend(p, m.cost); p.hs = { t: 0, d: m.d, k, a: p.sd, b: p.sd }; G.contact.jolt(p, -p.vx * .3, -p.vz * .3, 1.4); G.emit('squeak', { x: p.x, z: p.z }); this.bite(p, ...m.bite); }

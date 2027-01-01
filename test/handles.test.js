@@ -192,6 +192,18 @@ describe('linked dribbles', () => {
     }
     for (const k in COMBOS) assert.ok(seen.has(k), k);
   });
+  test('the computer skips the setup bounce when a defender is closing', () => {
+    const choose = vz => {
+      const G = empty(), p = put(G.p[0], 0, 0, { vx: 2 });
+      put(G.p[5], 0, 1.6, { vz });
+      G.poss = 0; G.give(p, 'drib'); G.rnd = () => .5;
+      p.a = { ...p.a, han: 90 }; p.drp = .75; p.want = { x: p.sd, z: 0 };
+      G.moves.cross(p);
+      return p.cr.k;
+    };
+    assert.equal(choose(0), 'poundOut');
+    assert.equal(choose(-1), 'inout');
+  });
   test('Move from a hold or during free flight keeps the plain crossover', () => {
     for (const [st, phase, key] of [['hold', .76, 'cross'], ['drib', .4, 'cross'], ['drib', .76, 'poundCross']]) {
       const G = empty({ user: true }), p = put(G.p[0], 0, -8, { yaw: 0, sd: -1, vz: 2 });

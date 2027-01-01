@@ -14,6 +14,7 @@
 // single motion (0 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
 // a forward or a center. change: near metres to a defender, speed, han his rating, sprint,
 // toward how far he is pushing to the side the ball is on already (-1 to 1), still 1 if he isn't pushing anywhere. pause: near, han, speed. ready: the ball is back at the hand.
+// room: metres the defender leaves for a setup bounce.
 import { CATCH_PHASE, COMBOS, HANDLES } from './handles.js';
 import { HEAVES } from './heaves.js';
 import { tr } from '../i18n.js';
@@ -126,7 +127,7 @@ const open = (slot, c) => originals.filter(k => MOVES[k].slot === slot && suits(
 // roll chooses among the longer variations, so growing a family does
 // not make that family more common.
 function variation(key, c, fraction) {
-  if (!combinations[key] || c.near < (MOVES[key].slot === 'pause' ? 1.1 : 1.45)) return key;
+  if (!combinations[key] || (c.room ?? c.near) < (MOVES[key].slot === 'pause' ? 1.1 : 1.45)) return key;
   const options = combinations[key].filter(k => suits(MOVES[k], c));
   return options[Math.floor(fraction * options.length)] || key;
 }
