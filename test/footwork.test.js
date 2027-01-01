@@ -21,3 +21,22 @@ describe('pushing off', () => {
   test('to cut to his left he pushes off his right foot, and the other way about', () => { const k = m => watch('cut', undefined, m).find(f => f.down).k; assert.deepEqual([k(false), k(true)].sort(), [0, 1]); assert.equal(k(!!TEAMS[0].roster[0].left), 1); });
   test('running straight on he takes no such step', () => { for (const id of ['jog', 'sprint', 'back']) assert.ok(watch(id).every(f => !f.in), id); });
 });
+
+describe('changes of pace in the viewer', () => {
+  // Maximum change in displacement per frame at 60 Hz, in the runner's frame.
+  for (const [id, bone, limit] of [['cut-sharp', 'Hand', .040], ['stop', 'Head', .019], ['pivot', 'Pelvis', .016]]) {
+    test(`${id} keeps the ${bone} moving through the transition on either side`, () => {
+      for (const mirror of [false, true]) {
+        const take = new Take(L, TEAMS[0].roster[0], LIST.find(i => i.id === id), mirror), { p } = take;
+        let last, previous, peak = 0;
+        record(take, () => {
+          const at = p.rig.bone(bone === 'Hand' ? (mirror ? 'L Hand' : 'R Hand') : bone, [0, 0, 0]);
+          at[0] -= p.x; at[2] -= p.z;
+          if (previous) peak = Math.max(peak, Math.hypot(...at.map((x, j) => x - 2 * last[j] + previous[j])));
+          previous = last; last = at;
+        });
+        assert.ok(peak > 0 && peak < limit, `${bone} changed by ${peak} m in one frame`);
+      }
+    });
+  }
+});

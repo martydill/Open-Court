@@ -197,7 +197,7 @@ export class Rig {
     // Include extra jump height in the carried pose so an interrupted
     // finish comes down from its actual height. Plant still needs the lift.
     acc.r[1] = this.lift(acc.r[1]) + lift / this.s;
-    this.carry(acc, dt, upperOnly);
+    this.carry(acc, dt, upperOnly, s);
     // to world matrices
     const G = this.G, Y = this.Y || (this.Y = M3()), tm = this.tm || (this.tm = M3()), ax = this.ax || (this.ax = V()), Yy = axm([0, 1, 0], s.yaw, Y), Yt = this.turn ? axm([0, 1, 0], s.yaw + this.turn, this.Yt || (this.Yt = M3())) : Yy; for (let i = 0; i < L.n; i++) { q2m(acc.q, i * 4, tm, 0); mm(Yt, 0, tm, 0, G, i * 9); } this.twist();
     // The first strides still have a walk's long arms. Fold the elbows early
@@ -312,10 +312,51 @@ export class Rig {
     }
     return upperOnly;
   }
+  // A push, stop or pivot can change the gait mixture in a single step.
+  // Take the last two local poses through the turn, before planting the
+  // feet or reaching for the ball. A clip handoff already does this in carry.
+  stride(acc, s, dt, blending) {
+    const K = this.kept, ready = K.ready;
+    K.ready = dt > 0 && !blending && !this.aw && !s.lie && !s.falling && len2(s.x - this.sx, s.z - this.sz) <= .6;
+    if (!K.ready || !ready || !K.h) {
+      K.stride = 0;
+      return;
+    }
+    if (s.cut || s.halt || s.gest?.n?.startsWith('pivot')) {
+      // On a straight start or stop, get the arms driving on the first
+      // step and the hips down in time for the braking foot to land.
+      K.stride = s.cut?.stay || s.halt ? .6 : 1;
+      K.room = s.cut?.room ?? 1; // A straight reversal leaves no room to carry the hips.
+    } else K.stride = Math.max(0, K.stride - dt / .11);
+    if (!K.stride) return;
+
+    // Critically damped spring sampled at -h, 0 and dt. For equal steps the
+    // last two poses have weights 2u and -u², with u = exp(-rate * dt).
+    // The legs catch up much sooner so the next plant stays on time.
+    const { q, r } = acc, { q: last, o: old, h, room } = K;
+    const body = 30 / K.stride, leg = 185 / K.stride, ratio = dt / h;
+    const top = Math.exp(-body * dt), bottom = Math.exp(-leg * dt);
+    const speed = ratio * top * Math.exp(-body * h), hold = (1 + ratio) * top - speed;
+    const stepSpeed = ratio * bottom * Math.exp(-leg * h), stepHold = (1 + ratio) * bottom - stepSpeed;
+    for (let j = 0; j < 3; j++) r[j] += room * (hold * (K.r[j] - r[j]) + speed * (K.r[j] - K.prev[j]));
+    for (let i = 0; i < q.length; i += 4) {
+      const upper = this.L.upper[i / 4], lower = (1 - upper) * room;
+      const a = upper * hold + lower * stepHold, b = upper * speed + lower * stepSpeed;
+      // Both samples must lie on the same quaternion hemisphere as the last pose.
+      let to = 0, from = 0;
+      for (let j = i; j < i + 4; j++) {
+        to += last[j] * q[j];
+        from += last[j] * old[j];
+      }
+      const next = to < 0 ? a - 1 : 1 - a, prior = from < 0 ? b : -b;
+      for (let j = i; j < i + 4; j++) q[j] = next * q[j] + (a + b) * last[j] + prior * old[j];
+    }
+    this.norm(acc);
+  }
   // When one captured movement takes over from another at once, he goes on from the pose he was in, and at the speed he was moving: the difference in both is kept, and melts away. jumped: that has just happened.
   // How fast the new movement goes shows only a frame later (K.fresh), so for these two frames he simply goes on as he was. q and o: how he was in the last frame and the one before, h: the time between them, e and v: how far off he is, and how fast that grows
-  carry(acc, dt, upperOnly) {
-    const { q, r } = acc, n = q.length, m = n / 4 * 3, K = this.kept || (this.kept = { q: new Float32Array(n), o: new Float32Array(n), r: V(), h: 0, e: new Float32Array(m), v: new Float32Array(m), prev: V(), dr: V(), dv: V(), lower: false, t: 9, fresh: false }), { e, v } = K, { upper } = this.L;
+  carry(acc, dt, upperOnly, s) {
+    const { q, r } = acc, n = q.length, m = n / 4 * 3, K = this.kept || (this.kept = { q: new Float32Array(n), o: new Float32Array(n), r: V(), h: 0, e: new Float32Array(m), v: new Float32Array(m), prev: V(), dr: V(), dv: V(), lower: false, ready: false, stride: 0, room: 1, t: 9, fresh: false }), { e, v } = K, { upper } = this.L;
     if (dt > 0) {
       const leap = this.jumped && this.kin;
       // A change of dribbling hand leaves the stride alone. Finish blending
@@ -327,11 +368,13 @@ export class Rig {
       this.jumped = false;
       this.kin = true;
     }
-    const w = this.melts, k = melt(w, K.t), g = glide(w, K.t); if (k > .004) {
+    const w = this.melts, k = melt(w, K.t), g = glide(w, K.t), blending = k > .004;
+    if (blending) {
       for (let i = 0, j = 0; i < n; i += 4, j += 3) { const X = e[j] * k + v[j] * g, Y = e[j + 1] * k + v[j + 1] * g, Z = e[j + 2] * k + v[j + 2] * g, l = len3(X, Y, Z); if (l < 1e-5) continue; const leg = !upper[i / 4], o = leg ? len3(e[j], e[j + 1], e[j + 2]) : l, u = Math.sin(o / 2) / l * (leg ? k : 1), a = X * u, b = Y * u, c = Z * u, d = leg ? 1 + (Math.cos(o / 2) - 1) * k : Math.cos(l / 2) /* a leg goes straight from the one pose to the other: how it bends decides when his foot leaves the floor */, x = q[i], y = q[i + 1], z = q[i + 2], f = q[i + 3]; q[i] = d * x + a * f + b * z - c * y; q[i + 1] = d * y - a * z + b * f + c * x; q[i + 2] = d * z + a * y - b * x + c * f; q[i + 3] = d * f - a * x - b * y - c * z; }
       this.norm(acc);
       if (K.lower) for (let j = 0; j < 3; j++) r[j] += K.dr[j] * k + K.dv[j] * g;
     } else K.lower = false;
+    this.stride(acc, s, dt, blending);
     if (dt > 0) { K.o.set(K.q); K.prev.set(K.r); K.h = this.kin2 ? dt : 0; this.kin2 = true; } K.q.set(q); K.r.set(r);
   }
   // how far the pose q is from where he would be if he had gone on as he was, and, a frame after the change, how fast that grows
