@@ -3,6 +3,7 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY, PRESS, ROW } from './court.js';
 import { airY, liftAt } from './jumps.js';
 import { TIP } from './scramble.js';
+import { gathers } from '../animation/passes.js';
 import { tr } from '../i18n.js';
 import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
@@ -69,7 +70,20 @@ export class Flight {
   carried(b, p, dt) {
     b.px = b.x; b.py = b.y; b.pz = b.z; b.lead = null; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (l, y, f) => { b.x = p.x + c * l + s * f; b.y = y; b.z = p.z - s * l + c * f; }; // l to his left, f in front of him
     if (b.st === 'drib') this.G.dribble.step(p, dt, at); else if (b.st === 'hold' || b.st === 'pact') { this.held(b, p, at); this.grounded(b, p); this.gather(b, p, dt); } else if (b.st === 'act' && p.act) this.inAction(b, p, dt, at);
+    if (b.st === 'pact' && p.act?.name === 'pass') this.windup(b, p, dt);
     const v = hyp(b.x - b.px, b.z - b.pz) / dt; b.spin += clamp(v, 0, 12) * dt * (b.st === 'drib' ? 1.4 : .4); if (b.st === 'drib' || b.st === 'act') this.both = null;
+  }
+  // Let the wrists take the last bounce into the pass. Carry the
+  // displayed ball with the runner, easing it onto the throw before
+  // release. This offset only goes to the drawing and hand targets.
+  windup(b, p, dt) {
+    const a = p.act, end = Math.min(.15, a.rel - .025);
+    if (a.t >= end || !(dt > 0) || !gathers(a.kind)) return;
+    const was = b.drawn || [b.px, b.py, b.pz];
+    const to = [b.x, b.y, b.z], lead = b.lead || [0, 0, 0];
+    const velocity = [p.vx, 0, p.vz];
+    const carry = Math.exp(-dt * 24) * (1 - sm(.025, end, a.t));
+    b.lead = lead.map((d, i) => d + carry * clamp(was[i] + velocity[i] * dt - to[i] - d, -.21, .21));
   }
   // Off the floor or out of the air it comes to his hands in a moment, instead of being there at once. From farther away he has been put somewhere else, and has it already
   gather(b, p, dt) {
