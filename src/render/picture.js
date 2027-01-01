@@ -4,6 +4,7 @@ import * as S from '../shaders.js';
 import { clamp } from '../math.js';
 import { LEVELS, drawSize, effects, liveReflection } from './quality.js';
 import { Steady } from './steady.js';
+import { Hairline } from './hairline.js';
 import { Gloss } from './gloss.js';
 import { extent } from './order.js';
 import { Shade } from './shade.js';
@@ -21,6 +22,7 @@ export class Picture {
     this.twoSamples = [gl.RGBA16F, gl.DEPTH_COMPONENT24].every(format => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES).includes(2));
     this.main = target({ depthBuffer: true, samples: 4 }); this.main.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); this.half = target(); this.down = times(6, () => target()); this.up = times(5, () => target());
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.under = new THREE.PerspectiveCamera(); this.bias = new THREE.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1); this.materials(); this.steady = new Steady(squad, ball, target, this.mat.steady);
+    this.hairline = new Hairline(squad.players, this.main, this.half, this.lens);
     this.gloss = new Gloss(target, this.mat.spread, stage.court); this.shade = new Shade(target, this.mat.shade, this.mat.even); this.mat.steady.uniforms.tS.value = this.mat.shrink.uniforms.tS.value = this.mat.final.uniforms.tS.value = this.shade.texture;
     this.smear = new Smear(target, this.mat); for (const m of [this.mat.fast, this.mat.smear]) for (const k of ['tV', 'uShift', 'uBack']) m.uniforms[k].value = this.mat.steady.uniforms[k].value; // the same movement
     this.run = (m, to, w = this.w, h = this.h) => this.pass(m, to, w, h);
@@ -43,6 +45,7 @@ export class Picture {
   compilePasses() {
     const m = this.mat, passes = [m.spread, m.shrink, m.blur, m.fill, m.glowDown, m.glowUp, m.meter, m.final];
     if (this.quality.shade && !this.phone) passes.push(m.shade, m.even);
+    if (this.level < 2 && !this.phone) passes.push(this.hairline.blur, this.hairline.patch);
     if (this.ultra) passes.push(m.steady);
     this.renderer.compile(new THREE.Mesh(this.quad.geometry, passes), this.flatCam, this.flat);
   }
@@ -69,7 +72,13 @@ export class Picture {
       stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); }));
       this.gloss.spread(this.run);
     }
-    scene.matrixWorldAutoUpdate = !floor; R.setRenderTarget(main); R.render(scene, camera); scene.matrixWorldAutoUpdate = true; // nothing has moved since the reflection
+    R.setRenderTarget(main);
+    const close = shallow && cam.ap > 0 && !cam.broadcast && !this.phone && this.level < 2 && this.hairline.find(camera, cam.f, this.w, this.h);
+    scene.matrixWorldAutoUpdate = !floor; // nothing has moved since the reflection
+    try {
+      if (close) this.hairline.draw(this, close);
+      else R.render(scene, camera);
+    } finally { scene.matrixWorldAutoUpdate = true; }
     // the shade is laid over the scene once, by the first pass that reads it
     const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
     let seen = main.texture;
@@ -127,7 +136,7 @@ export class Picture {
     m.uniforms.px.value.set(1 / w, 1 / h);
     this.quad.material = m;
     r.setRenderTarget(to);
-    // Every pass replaces all pixels inside its scissor, with no depth test or blending.
+    // Full passes overwrite their scissor. The hair backdrop blends over the scene already there.
     r.autoClear = false;
     try { r.render(this.flat, this.flatCam); }
     finally { r.autoClear = clear; }
