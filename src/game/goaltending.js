@@ -51,8 +51,9 @@ export class Goaltending {
   }
   call(q) {
     const { G } = this, b = G.ball, s = b.shot, t = s.team, off = q.team === t, X = G.acting;
-    // Compare the broad live call with the swept edge of the ball on review.
-    const wide = !this.protectedBall() && !this.falling(CT.R + CT.B + .01);
+    // Only overturn a marginal live call. Without a descending trajectory,
+    // failing the narrower projection alone is no evidence of a miss.
+    const wide = this.falling() && !this.protectedBall() && !this.falling(CT.R + CT.B + .01);
     const automatic = G.per >= G.quarters && G.toGo <= 120;
     if (automatic) {
       G.officials.automatic();
