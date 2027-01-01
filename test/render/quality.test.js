@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { Pace, LEVELS, drawSize, shutter, effects, spreadBox } from '../../src/render/quality.js';
+import { Pace, LEVELS, drawSize, shutter, effects, liveReflection, spreadBox } from '../../src/render/quality.js';
 const million = ([w, h]) => w * h / 1e6, near = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} is not ${b}`), ultra = { ultra: true };
 describe('picture size', () => {
   test('usually no more than 2.4 million pixels, however big the window', () => { assert.deepEqual(drawSize(1920, 1080, 1, LEVELS[0]), [1920, 1080]); near(million(drawSize(2560, 1440, 1, LEVELS[0])), 2.4); near(million(drawSize(3840, 2160, 1, LEVELS[0])), 2.4); });
@@ -42,6 +42,15 @@ describe('rendering costs', () => {
         assert.ok(b.bloom >= 2 && b.taps > 0);
         return b;
       });
+    }
+  });
+  test('low skips the live mirror on hardwood and restores it when detail recovers', () => {
+    for (const level of [0, 2, 3, 4, 5, 6, 4, 3, 1]) {
+      const { hardwood } = effects(level, false, true);
+      assert.equal(liveReflection(hardwood, false, 1), level < 4);
+      assert.equal(liveReflection(hardwood, true, .5), true);
+      assert.equal(liveReflection(hardwood, true, 0), false);
+      assert.equal(liveReflection(hardwood, false, 0), false);
     }
   });
   test('reflection scissors include ripples, filtering and all nine horizontal steps', () => {

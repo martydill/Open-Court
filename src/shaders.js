@@ -1144,7 +1144,7 @@ export function patchCourt(m, u) {
       if(!lowWood) polish=.66*vn(q*vec2(1.4,.6))+.34*(fullWood?vn(q*vec2(12.,2.)):.5);
       float scuff=clamp(.13+.52*polish-.24*board+.12*traffic+.055*ink+.28*joint
                         +dot(wear,vec3(.85,1.25,1.45)),0.,1.);
-      float roughnessFactor=.135+.285*scuff;
+      float roughnessFactor=lowWood?.5:.135+.285*scuff;
       #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef STONE
@@ -1180,7 +1180,11 @@ export function patchCourt(m, u) {
       // painted ground only shines a little, and only seen from low down
       { vec3 V=normalize(cameraPosition-vW); vec4 rp=uReflM*vec4(vW,1.); reflectedLight.indirectSpecular=texture2D(uSoft,rp.xy/rp.w).rgb*pow(1.-clamp(V.y,0.,1.),3.)*uReflOn*occ*tight; }
       #else
-      { vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.);
+      if(lowWood){
+        // Keep the rough, prefiltered venue lighting. Small bright lamps alias in the low-resolution mirror.
+        reflectedLight.indirectSpecular*=uReflOn*mix(.14,1.,occ*tight);
+      }else{
+        vec3 V=normalize(cameraPosition-vW); float ndv=clamp(V.y,.02,1.);
         float F=.16+.78*pow(1.-ndv,2.65);
         vec4 rp=uReflM*vec4(vW,1.); vec2 uv=rp.xy/rp.w;
         // Sample depth before distorting the mirror. The reflected camera is
@@ -1191,41 +1195,33 @@ export function patchCourt(m, u) {
         float height=max(0.,cameraPosition.y*(1.-ratio)/max(.001,ratio));
         float blur=smoothstep(.025,.63,height);
         float spread=blur*(.6+.85*scuff);
-        float nearby=0.;
-        vec3 r;
-        if(lowWood){
-          // Mipmaps of the sharp mirror replace both spread passes. Keep the shoes in focus.
-          float lod=.1+.4*scuff+spread+1.6*smoothstep(.28,2.6,height);
-          r=min(textureLod(uRefl,uv,lod).rgb,vec3(3.));
-        }else{
-          // Small variations in the finish run along the boards. Suppress
-          // the ripple at contact and as individual strips become subpixel.
-          vec2 ripple=vec2(board*.0012,(polish-.5)*.0016);
-          if(fullWood) ripple+=nearBoard*(vec2(vn(q*vec2(17.5,3.)),vn(q*vec2(17.5,3.)+9.))-.5)*.0024;
-          uv+=ripple*blur;
-          // The broad pass carries averaged depth in alpha. Ease across
-          // reflected silhouettes without spreading the crowd over a shoe.
-          vec4 far4=texture2D(uSoft,uv);
-          float away=clamp(1.-vViewPosition.z*(uReach.x+far4.a*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
-          float meanHeight=cameraPosition.y*away/max(.001,1.-away);
-          // Use filtered depth for the silhouette too. Hard depth leaves
-          // a stair-step outline around an otherwise soft reflected leg.
-          nearby=1.-smoothstep(.10,2.25,meanHeight);
-          float soft=blur*mix(smoothstep(.10,.70,away),1.-nearby,.58);
-          float lod=.06+.48*scuff+spread;
-          vec2 px=1./vec2(textureSize(uRefl,0));
-          float stride=.32+2.25*spread;
-          r=far4.rgb;
-          if(soft<1.){
-            int radius=uHardwood/2;
-            r=vec3(0.); float wsum=0.;
-            for(int i=-radius;i<=radius;i++){
-              float w=exp(-float(i*i)*.16);
-              r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*stride*px.y),lod).rgb,vec3(3.))*w;
-              wsum+=w;
-            }
-            r=mix(r,far4.rgb*wsum,soft)/wsum;
+        // Small variations in the finish run along the boards. Suppress
+        // the ripple at contact and as individual strips become subpixel.
+        vec2 ripple=vec2(board*.0012,(polish-.5)*.0016);
+        if(fullWood) ripple+=nearBoard*(vec2(vn(q*vec2(17.5,3.)),vn(q*vec2(17.5,3.)+9.))-.5)*.0024;
+        uv+=ripple*blur;
+        // The broad pass carries averaged depth in alpha. Ease across
+        // reflected silhouettes without spreading the crowd over a shoe.
+        vec4 far4=texture2D(uSoft,uv);
+        float away=clamp(1.-vViewPosition.z*(uReach.x+far4.a*(uReach.y-uReach.x))/(uReach.x*uReach.y),0.,1.);
+        float meanHeight=cameraPosition.y*away/max(.001,1.-away);
+        // Use filtered depth for the silhouette too. Hard depth leaves
+        // a stair-step outline around an otherwise soft reflected leg.
+        float nearby=1.-smoothstep(.10,2.25,meanHeight);
+        float soft=blur*mix(smoothstep(.10,.70,away),1.-nearby,.58);
+        float lod=.06+.48*scuff+spread;
+        vec2 px=1./vec2(textureSize(uRefl,0));
+        float stride=.32+2.25*spread;
+        vec3 r=far4.rgb;
+        if(soft<1.){
+          int radius=uHardwood/2;
+          r=vec3(0.); float wsum=0.;
+          for(int i=-radius;i<=radius;i++){
+            float w=exp(-float(i*i)*.16);
+            r+=min(textureLod(uRefl,uv+vec2(0.,float(i)*stride*px.y),lod).rgb,vec3(3.))*w;
+            wsum+=w;
           }
+          r=mix(r,far4.rgb*wsum,soft)/wsum;
         }
         // Reflected light replaces some of the light from the wood. This
         // lets a dark jersey read against pale maple as well as the paint.

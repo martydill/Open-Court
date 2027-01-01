@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as S from '../shaders.js';
 import { clamp } from '../math.js';
-import { LEVELS, drawSize, effects } from './quality.js';
+import { LEVELS, drawSize, effects, liveReflection } from './quality.js';
 import { Steady } from './steady.js';
 import { Gloss } from './gloss.js';
 import { extent } from './order.js';
@@ -62,12 +62,11 @@ export class Picture {
   draw(cam, time, inMirror) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
     this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
-    R.info.reset(); const floor = stage.court.uReflOn.value > 0 ? this.reflect(camera) : null; lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera);
+    R.info.reset(); const floor = this.reflect(camera); lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera);
     if (floor) {
       stage.see(this.under, true); this.gloss.frame(floor);
       stage.mirrored(() => inMirror(() => { R.setRenderTarget(this.gloss.sharp); R.render(scene, this.under); }));
-      // Outdoor paint always samples the blurred reflection, even at the lowest quality.
-      if (stage.court.uHardwood.value > 1 || 'OPEN' in stage.floor.material.defines) this.gloss.spread(this.run);
+      this.gloss.spread(this.run);
     }
     scene.matrixWorldAutoUpdate = !floor; R.setRenderTarget(main); R.render(scene, camera); scene.matrixWorldAutoUpdate = true; // nothing has moved since the reflection
     // the shade is laid over the scene once, by the first pass that reads it
@@ -76,6 +75,8 @@ export class Picture {
   }
   // a camera as far below the floor as the real one is above it. Returns the part of the picture the floor is in, or null
   reflect(camera) {
+    const { court, floor } = this.stage;
+    if (!liveReflection(court.uHardwood.value, 'OPEN' in floor.material.defines, court.uReflOn.value)) return null;
     const c = this.under, look = this.look.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position), up = this.upVector.set(0, 1, 0).applyQuaternion(camera.quaternion); c.position.set(camera.position.x, -camera.position.y, camera.position.z); c.up.set(up.x, -up.y, up.z); c.lookAt(look.x, -look.y, look.z);
     c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse); c.updateMatrixWorld(); const m = this.stage.court.uReflM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), { zc: z, floor: { geometry: { parameters: { width, height } } } } = this.stage, box = extent(m, [-width / 2, width / 2], [z - height / 2, z + height / 2]); m.premultiply(this.bias); return box;
   }
