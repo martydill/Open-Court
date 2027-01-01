@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PANEL_LIGHT, LOWER_LIGHT, UPPER_LIGHT } from './spill.js';
 import { along, cutRows, LINES, STAIR, treadHalf, treadStart, TUNNEL } from './bowl.js';
+import { INSIDE, passage } from './tunnel.js';
 import { logo } from '../art/logos.js';
 import { canvas, ctex } from '../art/canvas.js';
 import { lin } from '../game/league.js';
@@ -13,7 +14,7 @@ export function ushers(rows) {
 }
 // rows: the bowl's rows, { d, y, u }. reach(i): how much light row i gets. teams: the hosts and the visitors. warm: the colour of the arena's lamps. uDim: how far the house lights are up
 export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }) {
-  const pos = [], col = [], quad = (a, b, c, d, k, glow = 0) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); col.push(...(p[3] || k), glow); } };
+  const pos = [], col = [], pile = [], quad = (a, b, c, d, k, glow = 0) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); pile.push(...(p[4] || [0, 0])); col.push(...(p[3] || k), glow); } };
   const put = (l, d, w, y, k) => { const [x, z] = along(l, d, w); return [x, y, z + zc, k]; }, gray = (k, c = [.92, .96, 1]) => c.map(v => v * k), low = cutRows(rows), cut = rows.findIndex(r => r.u);
   // a thin bar from one place to another, four-sided
   const bar = (a, b, t, k) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.hypot(...u), e = Math.abs(u[1]) > .9 * n ? [1, 0, 0] : [0, 1, 0], cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], unit = p => { const m = Math.hypot(...p); return p.map(v => v / m * t / 2); }, s = unit(cross(u, e)), f = unit(cross(u, s)), at = (p, i, j) => p.map((v, m) => m < 3 ? v + s[m] * i + f[m] * j : v); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j], m, all) => { const [p, q] = all[(m + 1) % 4]; quad(at(a, i, j), at(a, p, q), at(b, p, q), at(b, i, j), k.map(v => v * [.7, .85, 1.25, .85][m])); }); };
@@ -29,17 +30,13 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }
     if (l.tunnel) tunnel(l);
   }
   function tunnel(l) {
-    const team = teams[l.tunnel > 0 ? 0 : 1], club = lin(team.col[0]), h = TUNNEL.w / 2, D = rows[low].d - .1, end = D + TUNNEL.deep, first = rows[0].d - .5, wall = (d, k) => club.map(v => (v * .75 + .02) * k), side = r => r.y + WALL;
-    quad(put(l, -.12, -h, .012), put(l, -.12, h, .012), put(l, end, h, .012), put(l, end, -h, .012), wall(0, .8)); // the carpet
+    const team = teams[l.tunnel > 0 ? 0 : 1], club = lin(team.col[0]), h = TUNNEL.w / 2, D = rows[low].d - .1, first = rows[0].d - .5, wall = (d, k) => club.map(v => (v * .75 + .02) * k), side = r => r.y + WALL;
+    passage((d, w, y, k) => put(l, d, w, y, k), quad, bar, first, D, club, warm);
     for (const s of [-1, 1]) {
-      const w = s * h, o = s * (h + THICK), pts = [[first, WALL + .12], ...rows.slice(0, low).map(r => [r.d + .33, side(r)]), [D, side(rows[low - 1]) + .2]];
-      pts.slice(1).forEach(([b, yb], i) => { const [a, ya] = pts[i], k = wall(a, 1.25 - i / low * .5), kb = wall(b, 1.2 - i / low * .5), dark = v => v.map(c => c * .45); quad(put(l, a, w, 0, dark(k)), put(l, b, w, 0, dark(kb)), put(l, b, w, yb, kb), put(l, a, w, ya, k)); quad(put(l, a, o, 0), put(l, b, o, 0), put(l, b, o, yb), put(l, a, o, ya), dark(k)); quad(put(l, a, w, ya), put(l, b, w, yb), put(l, b, o, yb), put(l, a, o, ya), gray(.5)); });
-      quad(put(l, first, w, 0), put(l, first, o, 0), put(l, first, o, WALL + .12), put(l, first, w, WALL + .12), gray(.4));
-      // the passage behind it, lit from above
-      const near = warm.map((v, i) => v * .16 + club[i] * .35), far = warm.map((v, i) => v * .34 + club[i] * .20); quad(put(l, D, w, 0, near.map(v => v * .5)), put(l, end, w, 0, far.map(v => v * .6)), put(l, end, w, TUNNEL.h, far), put(l, D, w, TUNNEL.h, near), near, .5);
+      const w = s * INSIDE, o = s * (h + THICK), pts = [[first, WALL + .12], ...rows.slice(0, low).map(r => [r.d + .33, side(r)]), [D, side(rows[low - 1]) + .2]];
+      pts.slice(1).forEach(([b, yb], i) => { const [a, ya] = pts[i], k = wall(a, 1.25 - i / low * .5), kb = wall(b, 1.2 - i / low * .5), dark = v => v.map(c => c * .45); quad(put(l, a, w, 0, dark(k)), put(l, b, w, 0, dark(kb)), put(l, b, w, yb, kb), put(l, a, w, ya, k)); quad(put(l, a, o, 0), put(l, b, o, 0), put(l, b, o, yb), put(l, a, o, ya), dark(k)); quad(put(l, a, w, ya), put(l, b, w, yb), put(l, b, o, yb), put(l, a, o, ya), gray(.28)); });
+      quad(put(l, first, w, 0), put(l, first, o, 0), put(l, first, o, WALL + .12), put(l, first, w, WALL + .12), gray(.22));
     }
-    quad(put(l, D, -h, TUNNEL.h), put(l, D, h, TUNNEL.h), put(l, end, h, TUNNEL.h), put(l, end, -h, TUNNEL.h), gray(.05)); for (let i = 0; i < 3; i++) { const a = D + .7 + i * 1.5; quad(put(l, a, -.55, TUNNEL.h - .02), put(l, a, .55, TUNNEL.h - .02), put(l, a + .5, .55, TUNNEL.h - .02), put(l, a + .5, -.55, TUNNEL.h - .02), warm.map(v => v * 2.6), 1); }
-    quad(put(l, end, -h, 0), put(l, end, h, 0), put(l, end, h, TUNNEL.h), put(l, end, -h, TUNNEL.h), warm.map((v, i) => v * .20 + club[i] * .25), .5); for (const s of [-1, 1]) quad(put(l, end - .02, s * .04, 0), put(l, end - .02, s * .92, 0), put(l, end - .02, s * .92, 2.15), put(l, end - .02, s * .04, 2.15), gray(.045), .5); // doors at the far end
     // the front of the seats above, and the sign on it
     const top = rows[low].y + .95, e = h + THICK; quad(put(l, D, -e, TUNNEL.h), put(l, D, e, TUNNEL.h), put(l, D, e, top), put(l, D, -e, top), wall(0, .5)); quad(put(l, D, -e, top), put(l, D, e, top), put(l, D + .1, e, top), put(l, D + .1, -e, top), gray(.4)); sign(l, D - .03, TUNNEL.h + .06, top - .08, team);
   }
@@ -47,20 +44,29 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }
     const w = TUNNEL.w / 2 - .04, home = l.tunnel > 0, H = Math.round(1024 * (y1 - y0) / (w * 2)), map = ctex(canvas(1024, H, (g, W, H) => { g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H); g.strokeStyle = team.col[0]; g.lineWidth = 14; g.strokeRect(7, 7, W - 14, H - 14); const s = H * .74; logo(g, team, 40 + s / 2, H / 2, s); const x = 70 + s, wide = W - x - 40; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left'; if (home) { g.font = `700 ${H * .20}px "Saira Extra Condensed", sans-serif`; g.fillText('HOME OF THE', x, H * .24, wide); g.font = `${H * .46}px "${team.kit.font}", Anton, Impact, sans-serif`; g.fillText(team.nick.toUpperCase(), x, H * .63, wide); } else { g.font = `${H * .46}px Anton, Impact, sans-serif`; g.fillText('VISITORS', x, H * .54, wide); } })), at = (a, y) => { const [x, z] = along(l, d, a); return [x, y, z + zc]; };
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([at(-w, y0), at(w, y0), at(w, y1), at(-w, y1)].flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, color: new THREE.Color(1.5, 1.5, 1.5) })); scene.add(m);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(col, 4)); g.computeBoundingSphere();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pile, 2)); g.computeBoundingSphere();
   // tone: colour, and how much of it stays when the house lights go down
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { uDim, ...spill },
     vertexShader: `${PANEL_LIGHT}${UPPER_LIGHT}${LOWER_LIGHT}
-      attribute vec4 tone; varying vec4 vC; varying vec3 vSpill;
+      attribute vec4 tone; varying vec4 vC; varying vec3 vSpill; varying vec2 vPile;
       void main(){
-        vC=tone;
+        vC=tone; vPile=uv;
         vec3 spill=ribbonLight(position)+courtsideLight(position,vec3(0.,1.,0.));
         vSpill=(1.-tone.a)*(.12+min(tone.rgb,vec3(.18)))*spill;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-    fragmentShader: `uniform float uDim; varying vec4 vC; varying vec3 vSpill;
-      void main(){ gl_FragColor=vec4(vC.rgb*mix(uDim,1.,vC.a)+vSpill,1.); }`
+    fragmentShader: `uniform float uDim; varying vec4 vC; varying vec3 vSpill; varying vec2 vPile;
+      void main(){
+        vec3 light=vC.rgb*mix(uDim,1.,vC.a)+vSpill;
+        if(vPile.x>0.){
+          vec2 p=vPile*vec2(62.,96.);
+          float fade=1.-smoothstep(.45,1.65,length(fwidth(p)));
+          float grain=fract(52.982*fract(dot(floor(p),vec2(.06711,.00584))));
+          light*=1.+fade*.30*(grain-.5);
+        }
+        gl_FragColor=vec4(light,1.);
+      }`
   }));
   scene.add(mesh); return mesh;
 }
