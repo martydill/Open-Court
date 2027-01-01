@@ -14,7 +14,16 @@ export function ushers(rows) {
 }
 // rows: the bowl's rows, { d, y, u }. reach(i): how much light row i gets. teams: the hosts and the visitors. warm: the colour of the arena's lamps. uDim: how far the house lights are up
 export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }) {
-  const pos = [], col = [], pile = [], quad = (a, b, c, d, k, glow = 0) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); pile.push(...(p[4] || [0, 0])); col.push(...(p[3] || k), glow); } };
+  const pos = [], col = [], pile = [], idx = [];
+  const quad = (a, b, c, d, k, glow = 0) => {
+    const i = pos.length / 3;
+    for (const p of [a, b, c, d]) {
+      pos.push(p[0], p[1], p[2]);
+      pile.push(...(p[4] || [0, 0]));
+      col.push(...(p[3] || k), glow);
+    }
+    idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  };
   const put = (l, d, w, y, k) => { const [x, z] = along(l, d, w); return [x, y, z + zc, k]; }, gray = (k, c = [.92, .96, 1]) => c.map(v => v * k), low = cutRows(rows), cut = rows.findIndex(r => r.u);
   // a thin bar from one place to another, four-sided
   const bar = (a, b, t, k) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.hypot(...u), e = Math.abs(u[1]) > .9 * n ? [1, 0, 0] : [0, 1, 0], cross = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], unit = p => { const m = Math.hypot(...p); return p.map(v => v / m * t / 2); }, s = unit(cross(u, e)), f = unit(cross(u, s)), at = (p, i, j) => p.map((v, m) => m < 3 ? v + s[m] * i + f[m] * j : v); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j], m, all) => { const [p, q] = all[(m + 1) % 4]; quad(at(a, i, j), at(a, p, q), at(b, p, q), at(b, i, j), k.map(v => v * [.7, .85, 1.25, .85][m])); }); };
@@ -44,7 +53,7 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }
     const w = TUNNEL.w / 2 - .04, home = l.tunnel > 0, H = Math.round(1024 * (y1 - y0) / (w * 2)), map = ctex(canvas(1024, H, (g, W, H) => { g.fillStyle = '#07090b'; g.fillRect(0, 0, W, H); g.strokeStyle = team.col[0]; g.lineWidth = 14; g.strokeRect(7, 7, W - 14, H - 14); const s = H * .74; logo(g, team, 40 + s / 2, H / 2, s); const x = 70 + s, wide = W - x - 40; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'left'; if (home) { g.font = `700 ${H * .20}px "Saira Extra Condensed", sans-serif`; g.fillText('HOME OF THE', x, H * .24, wide); g.font = `${H * .46}px "${team.kit.font}", Anton, Impact, sans-serif`; g.fillText(team.nick.toUpperCase(), x, H * .63, wide); } else { g.font = `${H * .46}px Anton, Impact, sans-serif`; g.fillText('VISITORS', x, H * .54, wide); } })), at = (a, y) => { const [x, z] = along(l, d, a); return [x, y, z + zc]; };
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([at(-w, y0), at(w, y0), at(w, y1), at(-w, y1)].flat(), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide, color: new THREE.Color(1.5, 1.5, 1.5) })); scene.add(m);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pile, 2)); g.computeBoundingSphere();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pile, 2)); g.setIndex(idx); g.computeBoundingSphere();
   // tone: colour, and how much of it stays when the house lights go down
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { uDim, ...spill },
@@ -52,8 +61,11 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }
       attribute vec4 tone; varying vec4 vC; varying vec3 vSpill; varying vec2 vPile;
       void main(){
         vC=tone; vPile=uv;
-        vec3 spill=ribbonLight(position)+courtsideLight(position,vec3(0.,1.,0.));
-        vSpill=(1.-tone.a)*(.12+min(tone.rgb,vec3(.18)))*spill;
+        vSpill=vec3(0.);
+        if(tone.a<1. && uLedOn>0.){
+          vec3 spill=ribbonLight(position)+courtsideLight(position,vec3(0.,1.,0.));
+          vSpill=(1.-tone.a)*(.12+min(tone.rgb,vec3(.18)))*spill;
+        }
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `uniform float uDim; varying vec4 vC; varying vec3 vSpill; varying vec2 vPile;

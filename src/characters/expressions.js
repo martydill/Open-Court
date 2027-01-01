@@ -55,8 +55,8 @@ function even(E, names, at, P) {
 // Work on the shared expression before firm() fixes the teeth in place.
 function liftSmile(smile, i, x, y, z, jaw) {
   const a = Math.abs(x), h = y - MOUTH.y;
-  if (a > .074 || h < -.032 || y >= 1.854 || z < .065) return;
-  const front = sm(.065, .111, z) * sm(1.854, 1.842, y);
+  if (a > .074 || h < -.032 || y >= 1.865 || z < .065) return;
+  const front = sm(.065, .111, z) * sm(1.865, 1.846, y);
   const side = sm(.009, .029, a);
   const spread = sm(.054, .029, a);
   const band = front * spread * Math.exp(-((h / (.016 + .008 * side)) ** 2));
@@ -70,12 +70,27 @@ function liftSmile(smile, i, x, y, z, jaw) {
   const roll = Math.exp(-(((h + .013) / .008) ** 2)) * sm(.022, .007, a) * sm(.114, .128, z);
   smile[i + 1] += band * (arch + .00046 * wing + lower * (.00063 * middle - .00176 * wing))
     + .00165 * roll;
-  smile[i] -= Math.sign(x) * band * (.00245 * lower * wing + .00260 * side);
+  // Stretch the lip across the arch, keeping the centre over the
+  // incisors. Roll the inner margin upward more than the outer edge.
+  const edge = Math.exp(-((h / .0075) ** 2));
+  smile[i + 1] += band * (.00125 * edge * (1 - lower) - .00065 * lower * middle);
+  smile[i] += Math.sign(x) * band * (.00142 * side - .00185 * lower * wing);
   smile[i + 2] -= band * (.00045 + .00365 * side) + .00062 * roll;
 
-  const cheek = front * Math.exp(-(((a - .040) / .020) ** 2) - ((h - .042) / .019) ** 2);
-  smile[i + 1] += .0012 * cheek;
-  smile[i + 2] += .00054 * cheek;
+  // The lifted cheek bunches on the outside of the nasolabial fold.
+  // Follow the curve from the ala down towards the mouth corner.
+  const line = a - .032 + h * (.17 + 11 * h);
+  const pad = front * Math.exp(-(((h - .018) / .017) ** 2));
+  const crease = pad * Math.exp(-((line / .005) ** 2));
+  const mound = pad * Math.exp(-(((line - .011) / .011) ** 2));
+  // The shared smile already raises the outer cheek by about 7 mm.
+  // Preserve space between adjacent rows as they reach the lower lid.
+  const cheek = front * Math.exp(-(((a - .041) / .024) ** 2) - ((h - .034) / .021) ** 2);
+  const ala = front * Math.exp(-(((a - .014) / .008) ** 2) - ((h - .028) / .009) ** 2);
+  smile[i] += Math.sign(x) * (.00175 * ala + .0025 * cheek);
+  smile[i + 1] *= 1 - .26 * cheek;
+  smile[i + 1] += .0016 * mound + .0006 * ala;
+  smile[i + 2] += .0026 * cheek + .0018 * mound - .00165 * crease;
 }
 
 // E: the shapes, changed in place. names: which is which, at: which points of the mesh P they move. Everything goes by where a point is, so that no seam opens
@@ -87,9 +102,11 @@ export function soften(E, names, at, P) {
     // a smile goes out as much as up, and narrows the eyes from below
     const lid = focus[o + 1] * below; smile[o] *= 1 + .40 * mouth; smile[o + 1] = smile[o + 1] * (1 - .44 * mouth * sm(.006, .020, Math.abs(x))) + lid * (WOMEN ? .31 : .38);
     // The cheek rises and rounds under the outer eye, tapering off before the lid seam.
-    const cheek = Math.exp(-(((Math.abs(x) - .043) / .022) ** 2) - ((y - 1.839) / .016) ** 2) * front * sm(1.862, 1.850, y);
-    smile[o + 1] += .0032 * cheek;
-    smile[o + 2] += .0018 * cheek;
+    if (!WOMEN) {
+      const cheek = Math.exp(-(((Math.abs(x) - .043) / .022) ** 2) - ((y - 1.839) / .016) ** 2) * front * sm(1.862, 1.850, y);
+      smile[o + 1] += .0032 * cheek;
+      smile[o + 2] += .0018 * cheek;
+    }
     const inner = Math.exp(-(((Math.abs(x) - .016) / .014) ** 2) - ((y - 1.896) / .012) ** 2) * front * sm(1.881, 1.890, y);
     focus[o] -= .0014 * Math.sign(x) * inner * sm(0, .009, Math.abs(x));
     sad[o + 1] += .002 * inner;
