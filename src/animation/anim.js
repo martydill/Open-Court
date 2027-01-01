@@ -700,8 +700,9 @@ export class Rig {
       .85 * this.limbSpeed(a.Ha, j + 3), dunk && hand?.on ? this.limbSpeed(a.F, j) : 0);
     if (speed < 8) return;
     // As the dunk gather finishes, the hand follows the ball through
-    // its swing and any transfer to the other hand.
-    const gather = dunk && hand?.on ? 1 - sm(.96, .995, this.ik[i]) : 1;
+    // its swing and any transfer. A rim grip (wrap) still needs easing
+    // when the fingers let go and the arm swings down.
+    const gather = dunk && hand?.on && hand.wrap == null ? 1 - sm(.96, .995, this.ik[i]) : 1;
     const hold = .58 * sm(8, 13, speed) * gather;
     if (!hold) return;
     const at = n => [P[n * 3], P[n * 3 + 1], P[n * 3 + 2]];

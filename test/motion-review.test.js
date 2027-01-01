@@ -44,6 +44,7 @@ test('no single-frame limb reversal in a gather, shot, fall or recovery', () => 
   for (const [id, build, mirror] of [
     ['post-fade', 'tallest', false], ['held-low', 'tallest', true],
     ['dunk-plant-reverseStatue', 'thickest', true], ['dunk-plant-reverseStatue', 'guard', true],
+    ['dunk-spinHawk', 'guard', false], ['dunk-plant-spin360', 'guard', true],
     ['hook', 'thickest', false], ['drive-pair', 'guard', false],
     ['fall-seat', 'tallest', false], ['again-pair', 'thinnest', true], ['beat-pair', 'guard', false]
   ]) {
