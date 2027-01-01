@@ -6,7 +6,7 @@ import { english, tr } from '../i18n.js';
 // Each angle: direction, tilt, distance, lens, how far the aim leads the ball, aim height, and how closely it follows across and along the court. me: it follows your man more than the ball. film: only him, as film.js says, with this aperture. First set is upright phones, second is wide screens.
 export const VIEWS = {
   behind: [english('Behind##camera'), { yaw: 0, el: .513, d: 13.4, fov: 56, lead: 2.1, ty: .6, fx: .90, fz: 1 }, { yaw: 0, el: .340, d: 12.3, fov: 40, lead: 2.6, ty: .9, fx: .78, fz: 1 }],
-  close: [english('Close##camera'), { yaw: 0, el: .285, d: 8.9, fov: 60, lead: 3.2, ty: 1.0, fx: 1, fz: 1, me: 1 }, { yaw: 0, el: .190, d: 8.6, fov: 47, lead: 4.0, ty: 1.15, fx: 1, fz: 1, me: 1 }],
+  close: [english('Close##camera'), { yaw: 0, el: .285, d: 8.9, fov: 60, lead: 1.7, ty: 1.0, fx: 1, fz: 1, me: 1 }, { yaw: 0, el: .190, d: 8.6, fov: 47, lead: 1.7, ty: 1.15, fx: 1, fz: 1, me: 1 }],
   film: [english('Cinema'), { yaw: 0, el: .175, d: 6.6, fov: 60, lead: 1.5, ty: 1.25, fx: 1, fz: 1, film: 8 }, { yaw: 0, el: .15, d: 6.2, fov: 42, lead: 1.5, ty: 1.35, fx: 1, fz: 1, film: 8 }],
   side: [english('Side##camera'), { yaw: Math.PI / 2, el: .36, d: 14.6, fov: 56, lead: 0, ty: .8, fx: .62, fz: 1, fw: 1.5 }, { yaw: Math.PI / 2, el: .335, d: 15.2, fov: 35, lead: 0, ty: 1.0, fx: .30, fz: .88, fw: 2.9 }],
   broadcast: [english('Broadcast')], // its own mount and lens in broadcast.js

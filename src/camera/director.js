@@ -53,7 +53,26 @@ export class Director {
     this.passPost(cut, dt); this.seeThrough(was, cut, dt);
     this.push += (this.pushTo - this.push) * (1 - Math.exp(-dt * 7)); this.pushTo *= Math.exp(-dt * 1.5);
     if (tv) at.yaw = Math.atan2(cam.t.x - cam.p.x, cam.t.z - cam.p.z); // input follows the pan
-    else cam.fov *= 1 - .13 * this.push;
+    else {
+      if (v.n === 'close' && !demo && !F) this.frameRim(G.ctrl, G.hoop(G.ctrl.team));
+      cam.fov *= 1 - .13 * this.push;
+    }
+  }
+  // Open the lens on the way into shooting range. Leave a manually
+  // turned view alone when the basket is beside or behind the camera.
+  frameRim(c, hoop) {
+    const { cam, camera } = this, { p, t } = cam;
+    const approach = sm(11, 7.8, hyp(c.x, hoop - c.z));
+    if (!approach) return;
+    const dx = t.x - p.x, dz = t.z - p.z, r = hyp(dx, dz), d = p.distanceTo(t);
+    if (!r) return;
+    const along = ((hoop - p.z) * dz - p.x * dx) / r, high = CT.RIM - p.y;
+    const depth = (along * r - high * (p.y - t.y)) / d;
+    if (depth <= 0) return;
+    const side = Math.abs(p.x * dz + (hoop - p.z) * dx) / r;
+    const up = Math.abs(along * (p.y - t.y) + high * r) / d;
+    const need = Math.atan(Math.max(side / camera.aspect, up) / (.85 * depth)) * 360 / Math.PI;
+    cam.fov += approach * sm(0, 3, depth) * clamp(need - cam.fov, 0, 25);
   }
   // the cinematic angle keeps him sharp and lets the rest go soft; the others leave that to the picture
   focus(view, F) {
@@ -63,14 +82,18 @@ export class Director {
     const { G, demo } = this.app, { at, cam, film } = this, V = VIEWS[view.n][this.tall ? 1 : 2], b = G.ball, c = G.ctrl, o = b.own, m = V.me ? (o === c || !o ? .85 : .72) : o ? .25 : .35, bx = o ? o.x : b.x, bz = o ? o.z : b.z, q = this.ease(dt, 6), turn = this.ease(dt, 12);
     let k = this.ease(dt, 4), x = clamp(mix(bx, c.x, m), -7.9, 7.9) * V.fx, z = clamp(mix(bz, c.z, V.me ? m : .2), -14, 14) * V.fz + (V.fw || 0) * (G.poss ? -1 : 1);
     if (V.film) { const p = film.man(G, F); film.step(G, p, { yaw: view.yaw, cam: cam.p, F, cut: this.snap, tall: this.tall }, dt); k = this.ease(dt, 5); x = clamp(p.x + p.vx * .13, -7.9, 7.9); z = clamp(p.z + p.vz * .1, -14.4, 14.4); } else film.rest(dt, this.snap);
-    if (!demo && !V.film && o !== c) { // the man you control always stays in the picture
+    const close = view.n === 'close' && !demo && !F;
+    if (close) {
+      // Keep following the same body through a pass or release.
+      x = c.x; z = c.z; k = this.ease(dt, 16);
+    } else if (!demo && !V.film && o !== c) { // the man you control always stays in the picture
       const s = Math.sin(at.yaw), h = Math.cos(at.yaw), dx = c.x - x, dz = c.z - z, dep = dx * s + dz * h, lat = dx * h - dz * s, L = clamp(this.camera.aspect * (V.me ? 2.9 : 4.2), 1.5, V.me ? 4 : 6), e = Math.min(0, dep + (V.me ? -1 : .2)), l = lat - clamp(lat, -L, L); x += e * s + l * h; z += e * h - l * s; if (!this.snap && (e || l)) k = 1 - Math.exp(-dt * 7);
     }
-    if (!demo && !V.film && !F) { const was = [x, z]; for (let i = 0; i < 3; i++) [x, z] = this.inSight(c, x, z, V, V.el + view.el, view.zoom); if (!this.snap && (x !== was[0] || z !== was[1])) k = 1 - Math.exp(-dt * 7); }
+    if (!close && !demo && !V.film && !F) { const was = [x, z]; for (let i = 0; i < 3; i++) [x, z] = this.inSight(c, x, z, V, V.el + view.el, view.zoom); if (!this.snap && (x !== was[0] || z !== was[1])) k = 1 - Math.exp(-dt * 7); }
     if (F && view.n === 'side') z += G.dir(F.p.team) * 1.3; // shooter and hoop both in the picture
     at.x += (x - at.x) * k; at.z += (z - at.z) * k; const f = film.now, yaw = view.yaw + V.yaw + f.swing; at.yaw += near(at.yaw, yaw); at.yaw += turn * (yaw - at.yaw); for (const n of ['d', 'fov', 'lead', 'ty']) at[n] += (V[n] - at[n]) * q; at.el += (clamp(V.el + view.el, .10, 1.35) - at.el) * turn; this.zoom += (view.zoom - this.zoom) * q; this.snap = false;
     // At close range he can outrun the easing. Limit the lag using this frame's angle and zoom.
-    if (!demo && !F && view.n === 'close') [at.x, at.z] = this.inSight(c, at.x, at.z, at, at.el, this.zoom);
+    if (close) [at.x, at.z] = this.inSight(c, at.x, at.z, at, at.el, this.zoom);
     const s = Math.sin(at.yaw), h = Math.cos(at.yaw), d = at.d * this.zoom + f.back, el = Math.min(at.el + f.rise, 1.35), g = Math.cos(el) * d, [hx, hy] = film.hand(this.app.time), home = sm(-2, -13, at.z * h + at.x * s) * Math.abs(h), lead = at.lead - home * 1.5, ax = at.x + s * lead - h * f.shoulder, az = at.z + h * lead + s * f.shoulder, ty = at.ty + f.lift; cam.t.set(ax + h * hx, ty + hy, az - s * hx); cam.p.set(ax - s * g, at.ty + f.lift * .5 + Math.sin(el) * d, az - h * g);
   }
   // The place to aim from, moved only as far as it takes to have him in the picture: x, z if he is in it already
