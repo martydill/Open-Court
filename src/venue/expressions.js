@@ -72,7 +72,7 @@ export const EXPRESSION = `
       float lid=1.-smoothstep(.008,.047,length(eye*vec2(.8,1.)));
       vec2 face=q;
       face.y+=lid*(.008*upset-.009*shout);
-      float smile=(shout*.012-upset*.006)*smoothstep(.015,.055,side);
+      float smile=(shout*.007-upset*.006)*smoothstep(.015,.055,side);
       face.y+=smile*(1.-smoothstep(.01,.05,abs(q.y-.405)));
       vec3 scan=texture2D(tFaces,(tile+clamp((face-vec2(.25,.06))*2.,.01,.99))/vec2(4.,2.),-.45).rgb;
       // Blend the scans in the spectator's complexion.
@@ -92,11 +92,16 @@ export const EXPRESSION = `
       flesh*=1.-.32*socket;
       flesh=mix(flesh,vec3(.30,.126,.074)*tone,blink*lid);
       flesh=mix(flesh,pupil,slit*(1.-blink));
-      float open=.002+.021*shout+.0015*upset;
-      float y=q.y-.404+smile;
-      float mouth=1.-smoothstep(.79,1.12,length(vec2(side/(.049+.015*shout),y/open)));
-      float teeth=shout*(1.-smoothstep(-.009,-.003,y));
-      flesh=mix(flesh,mix(vec3(.029,.005,.005),vec3(.34,.30,.25),teeth),mouth);
+      // Let the upper lip shade the teeth and the corners recede.
+      float open=.002+(.011+.006*seed)*shout+.0015*upset;
+      float y=q.y-.404+smile-.003*shout;
+      vec2 lip=vec2(side/(.047+.009*shout),y/open);
+      float mouth=1.-smoothstep(.70,1.18,length(lip));
+      float light=1.-smoothstep(.28,.96,lip.x);
+      float teeth=shout*light*smoothstep(-1.,-.56,lip.y)*(1.-smoothstep(-.42,.01,lip.y));
+      vec3 inside=vec3(.035,.008,.007)+vec3(.135,.026,.024)*light*smoothstep(.10,.85,lip.y);
+      flesh*=1.-shout*.25*(1.-smoothstep(.9,1.56,length(lip)));
+      flesh=mix(flesh,mix(inside,vec3(.32,.275,.22),teeth),mouth);
       return mix(skin,flesh,weight);
     }
     // Change the colour of the fringe and hair cards together.
