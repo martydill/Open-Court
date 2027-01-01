@@ -24,7 +24,7 @@ export function handContact(pack) {
   const relative = new Float32Array(sides[0].length * 3);
   // j holds the displayed sphere. The next two texels hold independent
   // offsets for left and right, calculated afresh even on replay frames.
-  return (bm, j) => {
+  return (bm, j, grip) => {
     for (let s = 0; s < 2; s++) {
       const out = j + 4 + 4 * s, points = sides[s];
       bm[out] = bm[out + 1] = bm[out + 2] = 0;
@@ -53,6 +53,16 @@ export function handContact(pack) {
       }
       const scale = .105 / Math.max(.105, len3(x, y, z));
       bm[out] = x * scale; bm[out + 1] = y * scale; bm[out + 2] = z * scale;
+      if (!grip) continue;
+      // Each group starts in the palm. Follow the three segments from
+      // knuckle to tip after the whole hand has settled against the ball.
+      for (let root = 2; root < points.length; root += 5) {
+        for (let i = root; i < root + 3; i++) {
+          const k = i * 3;
+          grip.add(relative[k] + bm[out], relative[k + 1] + bm[out + 1], relative[k + 2] + bm[out + 2], points[i].radius,
+            relative[k + 3] + bm[out], relative[k + 4] + bm[out + 1], relative[k + 5] + bm[out + 2], points[i + 1].radius, bm[j + 3]);
+        }
+      }
     }
   };
 }

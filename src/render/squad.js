@@ -96,7 +96,8 @@ export class Squad {
     const P = this.app.G.p; this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); this.players.forEach((q, i) => { if (P[i].off) { q.mesh.visible = false; return; } const m = q.bm, room = q.mesh.boundingSphere; room.center.set(m[12] + m[4], m[13] + m[5], m[14] + m[6]); room.radius = ROOM; this.sphere.copy(room).translate(q.mesh.position); q.mesh.visible = !!q.key && this.frustum.intersectsSphere(this.sphere); });
     // Use the displayed ball, including replay interpolation. Its centre
     // goes after the cloth offsets, in the same space as the bones.
-    const { mesh: ball } = this.app.ball;
+    const { mesh: ball, grip } = this.app.ball;
+    grip.clear();
     this.players.forEach((q, i) => {
       if (P[i].off) { q.hair.visible = q.lash.visible = q.band.visible = false; return; }
       const j = q.x0 + 16 + 4 * NCL;
@@ -104,7 +105,7 @@ export class Squad {
       q.bm[j + 1] = ball.position.y;
       q.bm[j + 2] = ball.position.z - this.zc;
       q.bm[j + 3] = ball.visible ? CT.B : 0;
-      this.contact(q.bm, j);
+      this.contact(q.bm, j, q.mesh.visible ? grip : null);
       q.sk.boneTexture.needsUpdate = true;
       q.place(dt, camera.position, fov, this.app.mode === 'menu' && this.app.showcase.star === P[i]);
     });
