@@ -125,6 +125,10 @@ export class Movement {
         const fall = free ? sm(a.rel, a.rel + .09, a.t) * (1 - sm(a.land - .06, a.land + .03, a.t)) : 0;
         a.advance = dt * mix(a.air, clamp((a.land - a.rel) / .33, a.air, 1.22), fall);
         a.t += a.advance;
+      } else if (a.ft && G.controls.hold === a) {
+        // Give the user time to react to green before the automatic release.
+        // The meter and the hands slow together until the button comes up.
+        a.t += dt * a.rate * mix(1, .3, sm(.536, .576, a.t));
       } else a.t += dt * a.rate;
     }
     if (a.down?.entry) {

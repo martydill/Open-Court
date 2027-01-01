@@ -2,6 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { el, clearPage, press, pad, Element } from '../page.js';
+import { game, run, until } from '../helpers.js';
 const { Input } = await import('../../src/app/input.js'), { PAD } = await import('../../src/app/bindings.js');
 
 const near = (a, b, why) => assert.ok(Math.abs(a - b) < 1e-9, `${why || ''} ${a} is not ${b}`);
@@ -63,6 +64,32 @@ describe('buttons and keys', () => {
   });
   test('a gamepad button counts once until it comes up', () => { const p = start(); gamepad(undefined, PAD.shoot[0]); p.input.read(); p.input.read(); assert.deepEqual(p.log, ['shoot']); gamepad(); p.input.read(); assert.deepEqual(p.log, ['shoot', '-shoot']); gamepad(undefined, PAD.camera[0], PAD.timeout[0], PAD.pause[0]); p.input.read(); assert.deepEqual(p.log.slice(2).sort(), ['angle', 'pause', 'timeout']); gamepad(); p.input.read(); assert.equal(p.log.length, 5); });
   test('the right stick turns the camera', () => { const p = start(); gamepad([0, 0, .1, .1]); p.input.read(); assert.deepEqual(p.log, []); gamepad([0, 0, 1, -.5]); p.input.read(); assert.deepEqual(p.log, [['orbit', 7, -3.5]]); });
+});
+
+test('free throws register a quick tap, a release on green and a long hold on the same trip', () => {
+  const { app, input, key, up } = start(), G = app.G = game({ user: true }), p = G.p[0];
+  G.fouls.toLine(p, 3, 'Foul');
+  until(G, () => G.phase === 'ft');
+  key('Space'); // held while the referee still has the ball
+  until(G, () => G.controls.hold);
+  run(G, .1); up('Space');
+  until(G, () => p.st.fta === 1);
+  assert.equal(G.controls.meter.res, 'Early');
+
+  until(G, () => G.ball.own === p && !G.freeThrows.cur.due);
+  el('bS').fire('pointerdown', { pointerId: 3 });
+  until(G, () => G.controls.meter?.v >= 1 - G.controls.meter?.w);
+  run(G, .12); // time to lift a finger after seeing the bar reach green
+  el('bS').fire('pointerup', { pointerId: 3 });
+  until(G, () => p.st.fta === 2);
+  assert.equal(G.controls.meter.res, 'Perfect release');
+
+  until(G, () => G.ball.own === p && !G.freeThrows.cur.due);
+  gamepad(undefined, PAD.shoot[0]); input.read();
+  until(G, () => p.st.fta === 3, 2);
+  gamepad(); input.read();
+  assert.equal(G.controls.meter.res, 'Late');
+  assert.equal(G.controls.hold, null);
 });
 
 describe('a pause in the middle of a shot', () => {
