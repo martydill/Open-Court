@@ -76,6 +76,8 @@ Under **Contact**, the four on-ball scenes use the same movement, dribble, shot 
 
 `Duels.prepare` in `src/game/duels.js` samples the two players once per frame. An impact lasts up to 0.46 seconds and ends early if the shot or fall ends. `Duels.pose` adds each reaction after the hand targets have been assigned. Check the mirrored scenes too. A tucked elbow can clear the defender and still intersect the driver's own ribs, which the Contact checks in `test/solid/others.test.js` measure across different builds.
 
+At release, the ball loses its owner and the player contesting it may already be in a block animation. `Duels.against` follows the shooter from possession into flight for nearby defenders. Leave the swatting arm to `Arms`. For the other arm, `offHim` tests the jersey, head and both thighs. For a deep overlap the elbow guides the hand around the thigh, keeping it on the same side as the forearm. Check both the wrist and the palm through the release in `test/game/guard.test.js`.
+
 `Duels.impact` records which side of each player took the hit. As the players turn past each other, the defender keeps the same recovery foot in `p.reel.step`. In **Finish through contact**, watch the shooter's trailing leg swing after the shoulders recoil, then watch the defender step back and out while keeping the other foot down. The mirrored checks in `test/paired.test.js` cover the recovery step and the driver's weight shift on a charge.
 
 ## The rig

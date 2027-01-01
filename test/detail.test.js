@@ -103,20 +103,56 @@ test('highlights follow the folds without breaking up on the short edges', () =>
 });
 
 test('shorts clear the knees and every cloth spring has an anchor at either detail level', () => {
-  const cut = { ...original, pos: original.pos.slice(), nor: original.nor.slice() };
+  const cut = { ...original, pos: original.pos.slice(), nor: original.nor.slice(), si: original.si.slice(), sw: original.sw.slice() };
   const end = cut.ix.length, start = end - meta.groups[6];
   hem(cut.pos, cut.nor, cut.ix, [start, end]);
   const low = Math.min(...Array.from(cut.ix.subarray(start), v => cut.pos[3 * v + 1]));
   assert.ok(low > .64 && low < .67);
   for (const { mesh: m, groups: g } of [{ mesh: cut, groups: meta.groups }, refinePlayer(cut, meta.groups)]) {
     const last = m.ix.length, join = last - g[6];
-    const rig = new ClothRig(m.pos, m.si, m.sw, m.ix, [join - g[5], join], [join, last], H);
+    const shorts = new Shorts(m.pos, m.ix, [join, last], H);
+    const panel = shorts.fitLegs(m.si, m.sw, boneNames);
+    const rig = new ClothRig(m.pos, m.si, m.sw, m.ix, [join - g[5], join], [join, last], H, panel);
+    const counts = [0, 0];
+    let overlap = 0;
+    for (const [v, i] of shorts.all) {
+      const o = v * 4, leg = panel[v];
+      assert.equal(sum(m.sw.subarray(o, o + 4)), 255);
+      if (m.pos[v * 3 + 1] >= .74) continue;
+      counts[leg]++;
+      if (m.pos[v * 3] < 0 && !leg) overlap++;
+      assert.equal(rig.attr[o], leg + 1);
+      assert.ok(shorts.near[i].every(k => shorts.where[k].leg === leg));
+      for (let j = o; j < o + 4; j++) if (m.sw[j]) {
+        assert.equal(boneNames[m.si[j]], leg ? 'R Thigh' : 'L Thigh');
+      }
+    }
+    assert.ok(counts.every(n => n > 150) && overlap > 0);
     assert.equal(rig.an.length, NCL);
     for (const anchor of rig.an) {
       assert.ok(anchor.p.every(Number.isFinite));
       assert.ok(Math.abs(sum(anchor.w) - 1) < 1e-6);
     }
   }
+});
+
+test('a bent hip gathers only the near side of its own shorts leg', () => {
+  const end = mesh.ix.length - groups[6];
+  const rig = new ClothRig(mesh.pos, mesh.si, mesh.sw, mesh.ix, [end - groups[5], end], [end, mesh.ix.length], H);
+  const s = rig.state(), bm = new Float32Array(16 + 4 * NCL);
+  bm[5] = 1;
+  rig.an.forEach(({ p }, i) => s.x.set(p, 3 * i));
+  s.a.set(s.x);
+  // Front of the raised thigh faces up, back faces down.
+  s.n[3 * 10 + 1] = .9;
+  s.n[3 * 14 + 1] = -.9;
+  rig.put(s, bm, 16);
+  for (let i = 0; i < NCL; i++) assert.equal(bm[16 + 4 * i + 3], i === 2 ? 1 : 0);
+  s.n.fill(0);
+  s.x[3 * 26 + 1] += .036;
+  rig.put(s, bm, 16);
+  assert.ok(bm[16 + 4 * 18 + 3] > .5);
+  assert.equal(bm[16 + 4 * 2 + 3], 0);
 });
 
 test('the raised laces follow the foot and toe on each side', () => {

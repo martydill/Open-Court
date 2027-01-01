@@ -6,6 +6,9 @@ import { clamp, hyp, mix, sm } from '../math.js';
 // Leave room for the gather by leaning back from the driver. Keep that
 // angle through first contact, then let the ordinary recoil take over.
 const BRACE = .46;
+// During a finish the hip and ribs can pass the same hand in a few
+// frames. Keep the quicker response through the defender's recoil.
+const FINISH_RATE = 78;
 
 export class Duels {
   constructor(G) { this.G = G; this.current = null; }
@@ -70,10 +73,23 @@ export class Duels {
   // Keep a contesting arm outside the other jersey. Leave the ball hand
   // and both hands of a finisher or a player falling to their own clips.
   against(p) {
+    // A jumper can pass a second defender, or the set defender can
+    // leave his feet. Keep sight of the shooter through the release.
+    const b = this.G.ball, shooter = b.own || b.shot?.by;
+    if (shooter && shooter.team !== p.team && !shooter.off && (shooter.act?.name === 'layup' || shooter.act?.name === 'shot') &&
+        (!p.act || p.act.name === 'block') && !p.emo && !p.reel && !p.board && this.G.phase === 'live' && !this.G.o.solo) {
+      const d = hyp(p.x - shooter.x, p.z - shooter.z);
+      if (d < 1.22) {
+        const a = p.act;
+        // The swatting arm has its own path round the ball and shooting arm.
+        const skip = a && (a.goes || a.hit) ? (a.show?.side > 0 ? 0 : 1) : null;
+        return { rig: shooter.rig, x: shooter.x, z: shooter.z, k: 1 - sm(.88, 1.22, d), paired: true, raised: true, rate: FINISH_RATE, skip };
+      }
+    }
     const a = this.current;
     if (!a || p !== a.e && p !== a.p || p.act || p === a.p && a.kind !== 'drive') return null;
     const other = p === a.p ? a.e : a.p;
-    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, raised: a.kind === 'finish' || a.kind === 'contest', rate: 52, skip: p === a.p ? p.dw?.i : null };
+    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, raised: a.kind === 'finish' || a.kind === 'contest', rate: a.kind === 'finish' ? FINISH_RATE : 52, skip: p === a.p ? p.dw?.i : null };
   }
 
   pose(f) {
