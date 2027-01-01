@@ -9,6 +9,7 @@ import { CT, GRAVITY } from '../game/court.js';
 import { clearBall } from '../animation/trunk.js';
 import { DUNKS, HANGS } from '../animation/dunks.js';
 import { ENDS, KICKS } from '../animation/jumpers.js';
+import { COMBOS } from '../animation/handles.js';
 import { MOVES } from '../animation/moves.js';
 import { PASSES, CATCHES } from '../animation/passes.js';
 import { CONTESTS, HANDS_UP } from '../animation/contests.js';
@@ -86,6 +87,11 @@ const DRIBBLING = [
   beat('cross', 'Crossover', 0, S => change(S, 'cross'), { guarded: true }), beat('cross-run', 'Crossover on the run', 3.4, S => change(S, 'cross')), beat('behind', 'Behind the back', 3, S => change(S, 'behind')),
   beat('switch', 'Change of hands', 0, S => { const { p } = S; p.cr = { t: 0, d: MOVES.switch.d, a: p.sd, b: -p.sd, k: 'switch' }; }), beat('spin', 'Spin move', 3.6, S => S.G.moves.spin(S.p)),
   beat('legs', 'Between the legs', 0, S => change(S, 'legs'), { guarded: true }), beat('inout', 'In and out', 3.4, S => change(S, 'inout')), beat('double', 'Double crossover', 0, S => change(S, 'double'), { guarded: true }), beat('double-run', 'Double crossover on the run', 3, S => change(S, 'double')),
+  ...Object.entries(COMBOS).map(([k, { name, d, speed }]) => {
+    const m = MOVES[k], pause = m.slot === 'pause';
+    return beat(k, name, pause ? 3.5 : m.plant ? 0 : Math.min(speed, 2.5),
+      S => pause ? S.G.moves.hesitate(S.p, k) : change(S, k), { last: d + .42 });
+  }),
   beat('push', 'Push and pull', 3, S => change(S, 'push')), beat('hesitate', 'Hesitation', 4.6, S => S.G.moves.hesitate(S.p, 'hesitate')), beat('hang', 'Hesitation, ball hung high', 4.6, S => S.G.moves.hesitate(S.p, 'hang')), beat('stepback', 'Stepback', 2.4, S => { S.G.moves.stepback(S.p); S.halt(); })
 ];
 // --------------------------------------------------------------- jump shots

@@ -60,6 +60,15 @@ How a pass is thrown depends on the moment. With somebody in the way it often go
 
 **Off the dribble**, the Move button does what the moment allows. On its own it is a crossover. Pull the stick away from the hoop for a stepback, run straight at the hoop for a hesitation, and press twice for a spin. A player who handles the ball well has more. Standing still with a man on him, he puts it between his legs and goes the way you push by the time it is through. Pushing to the side the ball is already on, he fakes the crossover and keeps it (in and out), or at a walk crosses over and straight back. Sprinting to the other side, he goes behind his back, and the best, with a man on them, push the ball out ahead and snatch it across with the other hand. The double crossover and the push and pull fool a defender more often than a plain crossover but take twice as long; the ball is harder to steal between the legs or on an in and out. The computer picks from the same moves.
 
+**Link dribbles** by pressing Move just as a live bounce comes back to your hand. Give yourself about a step and a half of room. Earlier and later presses in that part of the bounce give different combinations. Press on the way down for the regular move.
+
+- Stand still with the stick centered for between-the-legs combinations.
+- Push across the body for crossovers. A skilled handler moving slowly can string three together.
+- Push toward the dribbling hand for a double crossover at a walk, or an in-and-out or one-handed V at a jog.
+- Run toward the hoop for a hesitation. The ball can come up from a low pound or from beside the hip.
+
+Keep steering through the last bounce to choose the exit. You can shoot or pass earlier. If the ball is still on its way up, the player waits for the catch.
+
 In the front court your player takes the ball in the hand on the side he is going to by himself: go left and he dribbles with his left, even if he is right-handed. He doesn't change over while a defender is standing right there.
 
 **On the way to the hoop**, how a player lays it in depends on the moment: a finger roll or a long stretch when the way is clear, a scoop or a double clutch round a man who could block it, a reverse when he comes from the side, and a power layup off both feet when he is already underneath.

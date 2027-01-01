@@ -13,7 +13,9 @@
 // make his own shot (-1 to 1), run his speed toward the hoop and cross his speed across it, spot 1 if he isn't dribbling, one how much his shot is a
 // single motion (0 to 1). finish: d, con, near, speed toward the hoop, side radians round from straight in front of it, fin and jmp his ratings, big 1 for
 // a forward or a center. change: near metres to a defender, speed, han his rating, sprint,
-// toward how far he is pushing to the side the ball is on already (-1 to 1), still 1 if he isn't pushing anywhere. pause: near, han.
+// toward how far he is pushing to the side the ball is on already (-1 to 1), still 1 if he isn't pushing anywhere. pause: near, han, speed. ready: the ball is back at the hand.
+// room: metres the defender leaves for a setup bounce.
+import { CATCH_PHASE, COMBOS, HANDLES } from './handles.js';
 import { HEAVES } from './heaves.js';
 import { tr } from '../i18n.js';
 const far = d => d > 4.2 ? .08 : d > 2.6 ? .30 : .44;
@@ -96,17 +98,63 @@ export const MOVES = {
   hesitate: { slot: 'pause', d: .56, cost: .05, bite: [2.3, .56, .24, .50], odds: 2 },
   hang: { slot: 'pause', d: .60, cost: .05, bite: [2.4, .60, .28, .56], when: { han: 68 }, odds: c => (c.han - 50) / 20 }
 };
+// A combination borrows the effect of one move. Only the final push
+// wrong-foots a defender. There is no extra burst for a setup bounce.
+const combinations = {};
+for (const [key, { parent, han, speed, d, late, same }] of Object.entries(COMBOS)) {
+  const base = MOVES[parent], H = HANDLES[key], split = H.feet?.stag > .5;
+  const when = { ...base.when, han, speed: [typeof base.when?.speed === 'number' ? base.when.speed : base.slot === 'pause' ? 1.5 : 0, speed] };
+  // The computer needs a defender to sell the double to. A player
+  // can also call for one deliberately on an empty practice court.
+  if (parent === 'double') delete when.near;
+  const plant = split || speed <= 2;
+  const move = MOVES[key] = { ...base, when, same, d, late, plant, cost: base.cost + .01 * (H.floor.length - 1) };
+  if (split) {
+    const i = H.touch.findIndex(t => t[0] === 1);
+    move.busy = [(H.touch[i - 1].at(-1)[0] - .09) / d, (H.touch[i][1][0] + .08) / d];
+  }
+  (combinations[parent] ??= []).push(key);
+}
 const PLAIN = { shot: 'jumper', layup: 'layup', block: 'block' };
 // the entry behind what a player is doing
 export const moveOf = a => MOVES[a.kind] || MOVES[PLAIN[a.name]];
 export const suits = (m, c) => Object.entries(m.when || {}).every(([k, w]) => Array.isArray(w) ? c[k] >= w[0] && c[k] <= w[1] : c[k] >= w);
 // One roll: whatever in a table suits the moment, as often as its odds say, or the first in it if nothing does
 export function oneOf(T, c, r) { const l = Object.keys(T).map(k => [k, suits(T[k], c) ? T[k].odds(c) : 0]); let u = r() * l.reduce((n, [, v]) => n + v, 0); for (const [k, v] of l) if (v > 0 && (u -= v) < 0) return k; return l[0][0]; }
-const open = (slot, c) => Object.keys(MOVES).filter(k => MOVES[k].slot === slot && suits(MOVES[k], c));
+const originals = Object.keys(MOVES).filter(k => !COMBOS[k]);
+const open = (slot, c) => originals.filter(k => MOVES[k].slot === slot && suits(MOVES[k], c));
+// Leave the short move available in traffic. The same fraction of a
+// roll chooses among the longer variations, so growing a family does
+// not make that family more common.
+function variation(key, c, fraction) {
+  if (!combinations[key] || (c.room ?? c.near) < (MOVES[key].slot === 'pause' ? 1.1 : 1.45)) return key;
+  const options = combinations[key].filter(k => suits(MOVES[k], c));
+  return options[Math.floor(fraction * options.length)] || key;
+}
+// Time Move to a rising dribble. Keep the normal controls on the way
+// down and the sprinting behind-the-back change at any phase.
+export function offBounce(key, c, phase) {
+  if (!(phase >= CATCH_PHASE && phase < 1) || key === 'behind') return key;
+  if (MOVES[key].slot === 'change') {
+    if (c.near < 1.45) return key;
+    if (c.still && c.speed <= 1.4 && c.han >= 70) key = 'legs';
+    if (c.toward > .35 && c.speed < 1.2 && c.han >= 74) key = 'double';
+  }
+  return variation(key, c, (phase - CATCH_PHASE) / (1 - CATCH_PHASE));
+}
 // the computer's pick from a slot. No roll when there is nothing to choose between
 export function chooseMove(slot, c, r) {
   const l = open(slot, c), w = l.map(k => { const o = MOVES[k].odds; return typeof o === 'function' ? o(c) : o; }), t = w.reduce((a, b) => a + b, 0); if (l.length < 2) return l[0];
-  let x = r() * t; for (let i = 0; i < l.length; i++) if ((x -= w[i]) <= 0) return l[i]; return l[0];
+  let x = r() * t;
+  for (let i = 0; i < l.length; i++) {
+    if (x <= w[i]) {
+      const key = l[i];
+      if (combinations[key] && c.ready !== false && x > .55 * w[i]) return variation(key, c, (x / w[i] - .55) / .45);
+      return key;
+    }
+    x -= w[i];
+  }
+  return l[0];
 }
 // the user's: what he asks for, if it is open to him
 export const askedMove = (slot, c) => open(slot, c).find(k => MOVES[k].ask && MOVES[k].ask(c)) || open(slot, c)[0];
