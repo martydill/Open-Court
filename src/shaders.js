@@ -1,6 +1,7 @@
 // Shared GLSL: skin, cloth, court, crowd and post-processing.
 import { EPIDERMIS, IRIS, CORNEA } from './characters/portrait.js';
 import { CUFF, PRESS, SLEEVE, KNIT_NORMAL, SOCK, GATHER, RIBS } from './characters/fabric.js';
+import { REACH, SEGMENTS } from './characters/grip.js';
 import { ROUND } from './characters/fit.js';
 import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
@@ -983,7 +984,7 @@ export function patchLash(m, u) {
 export function patchBall(m, u) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    const coords = 'varying vec4 vBall; flat varying mat3 vBallToView;';
+    const coords = 'varying vec4 vBall; flat varying mat3 vBallToView; varying vec3 vRadius;';
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + coords)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 point=vec4(position,1.);
@@ -991,10 +992,37 @@ export function patchBall(m, u) {
       #ifdef USE_INSTANCING
         point=instanceMatrix*point;
         vBallToView*=mat3(instanceMatrix);
+        vRadius=vec3(0.);
+      #else
+        vRadius=mat3(modelMatrix)*position;
       #endif
       vBall=vec4(normal,(modelMatrix*point).y);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       ${coords} uniform float uClay; ${NOISE}
+      // Only the vertex shader knows about instancing. A zero radius
+      // marks the practice rack, which shares this material.
+      uniform vec4 uGrip[${SEGMENTS * 2}];
+      uniform int uGripCount;
+      float fingerShade(vec3 n){
+        vec3 at=n*${CT.B};
+        float shade=0.;
+        for(int i=0;i<uGripCount;i++){
+          vec4 a=uGrip[2*i],b=uGrip[2*i+1];
+          vec3 axis=b.xyz-a.xyz;
+          float t=clamp(dot(at-a.xyz,axis)/max(dot(axis,axis),1.e-8),0.,1.);
+          vec4 finger=mix(a,b,t);
+          vec3 d=finger.xyz-at;
+          float r=finger.w, gap=max(length(finger.xyz)-${CT.B}-r,0.);
+          // A touching pad blocks a wide angle of the light. As the
+          // hand opens, the patch widens and loses its dark centre.
+          float width=1.18*r+.45*gap;
+          float coverage=width*width/(width*width+max(dot(d,d)-r*r,0.));
+          float close=1.-smoothstep(.001,${REACH},gap);
+          float above=smoothstep(-r,.45*r,dot(d,n));
+          shade=max(shade,coverage*coverage*close*above);
+        }
+        return shade;
+      }
       // Tangent pointing away from the nearest channel, and distance in ball radii.
       vec4 channel(vec3 p){
         vec3 g=vec3(sign(p.x),-.92*p.y,0.);
@@ -1068,7 +1096,15 @@ export function patchBall(m, u) {
       // Only the underside loses its reflected light at floor contact.
       float clearance=smoothstep(0.,.055,vBall.w);
       reflectedLight.indirectDiffuse*=mix(.08,1.,clearance);
-      reflectedLight.indirectSpecular*=clearance;`);
+      reflectedLight.indirectSpecular*=clearance;
+      float resolve=1.-smoothstep(.065,.18,pixel);
+      if(uGripCount>0&&resolve>0.&&dot(vRadius,vRadius)>0.){
+        float shade=resolve*fingerShade(normalize(vRadius));
+        reflectedLight.directDiffuse*=1.-.64*shade;
+        reflectedLight.indirectDiffuse*=1.-.86*shade;
+        reflectedLight.directSpecular*=1.-.94*shade;
+        reflectedLight.indirectSpecular*=1.-.94*shade;
+      }`);
   };
   return m;
 }

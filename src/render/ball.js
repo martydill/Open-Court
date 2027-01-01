@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as S from '../shaders.js';
 import { CT } from '../game/court.js';
+import { Grip } from '../characters/grip.js';
 import { canvas } from '../art/canvas.js';
 
 // Leave a clear border so the stamp fades cleanly through the mip levels.
@@ -28,7 +29,8 @@ function stamp() {
 export class BallMesh {
   constructor(scene, uClay, zc) {
     this.zc = zc; this.axis = new THREE.Vector3(); this.roll = new THREE.Quaternion(); this.spin = null;
-    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(CT.B, 64, 40), S.patchBall(new THREE.MeshStandardMaterial({ map: stamp() }), { uClay })); this.mesh.castShadow = this.mesh.receiveShadow = true; scene.add(this.mesh);
+    this.grip = new Grip();
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(CT.B, 64, 40), S.patchBall(new THREE.MeshStandardMaterial({ map: stamp() }), { uClay, uGrip: this.grip.ends, uGripCount: this.grip.count })); this.mesh.castShadow = this.mesh.receiveShadow = true; scene.add(this.mesh);
   }
   get position() { return this.mesh.position; }
   get quaternion() { return this.mesh.quaternion; }
