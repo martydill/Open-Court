@@ -29,15 +29,21 @@ function fibres() {
 }
 
 function bundle(r, braid, bun, small) {
-  const pos = [], nor = [], colors = [], index = [], uv = [], across = [], back = [];
+  const pos = [], nor = [], colors = [], index = [], uv = [], flow = [], across = [], back = [];
   const length = .25 + .105 * r(), count = bun ? 12 : braid ? 10 : 26;
   const sweep = (r() - .5) * .105, waveSize = .008 + .018 * r();
-  const steps = small ? 12 : braid && !bun ? 38 : 22, sides = small ? 5 : 7, ring = sides + 1;
+  const steps = small ? 12 : bun ? 60 : braid ? 84 : 28;
   // On larger screens, break up the outline with fine strands. Keep
   // the same main locks and random sequence at both levels of detail.
-  const loose = small || braid || bun ? 0 : 10;
+  const loose = small ? 0 : bun ? 36 : braid ? 0 : 108;
   for (let j = 0; j < count + loose; j++) {
-    const phase = j * 2.4, spread = Math.sqrt(j / count), wave = TAU * r();
+    // A loose strand covers about a pixel. A triangular section keeps
+    // its profile round in motion at the cost of three faces per step.
+    const sides = j >= count ? 3 : small ? 5 : bun ? 14 : 9, ring = sides + 1;
+    const phase = j * 2.4, wave = TAU * r();
+    // Scatter fine strands within the outer locks. Keep them close
+    // to the same gathering point at the elastic.
+    const spread = j < count ? Math.sqrt(j / count) : bun ? 1.43 + .28 * Math.sin(phase) : .94 + .22 * Math.sin(phase);
     const size = .76 + .24 * r(), shade = .68 + .92 * r(), path = [];
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, a = phase + t * (braid ? 2.1 : .8), curl = Math.sin(wave + 9 * t);
@@ -71,13 +77,16 @@ function bundle(r, braid, bun, small) {
         : (.015 - .005 * spread) * (1 - t ** 2) * (.64 + .36 * Math.sin(Math.PI * t));
       // A second vertex at the seam keeps the texture running along
       // the lock. The outer hairs come loose sooner than the centre.
-      const width = j >= count ? radius * .12 : bun || braid ? radius : radius * (1 - .65 * sm(.68, 1, spread) * sm(.1, .85, t));
+      const width = j >= count ? radius * (.024 + .013 * Math.cos(wave)) : bun || braid ? radius : radius * (1 - .65 * sm(.68, 1, spread) * sm(.1, .85, t));
       for (let k = 0; k <= sides; k++) {
         const a = TAU * (k % sides) / sides + (braid && !bun ? t * 19 : 0);
         const n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
         const tone = shade * (1.40 + .22 * Math.cos(3 * a + phase)) * (.70 + .44 * spread);
-        pos.push(p.x + n.x * width, p.y + n.y * width, p.z + n.z * width);
-        uv.push(k / sides + .013 * Math.sin(TAU * t + wave) + spread, t);
+        const groove = small ? 0 : Math.cos(4 * a + phase + TAU * t);
+        const strand = width * (1 + (bun ? .087 : .041) * groove);
+        pos.push(p.x + n.x * strand, p.y + n.y * strand, p.z + n.z * strand);
+        flow.push(dir.x, dir.y, dir.z);
+        uv.push(k / sides + .025 * Math.sin(TAU * t + wave) + spread, t);
         nor.push(n.x, n.y, n.z); colors.push(tone, tone, tone);
         if (!bun) {
           // A small second bend towards the ends. Leave the tie fixed.
@@ -92,7 +101,7 @@ function bundle(r, braid, bun, small) {
     }
   }
   const g = new THREE.BufferGeometry();
-  for (const [key, values] of [['position', pos], ['normal', nor], ['color', colors]]) g.setAttribute(key, new THREE.Float32BufferAttribute(values, 3));
+  for (const [key, values] of [['position', pos], ['normal', nor], ['color', colors], ['aFlow', flow]]) g.setAttribute(key, new THREE.Float32BufferAttribute(values, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   if (!bun) {
     g.morphTargetsRelative = true;
@@ -100,6 +109,34 @@ function bundle(r, braid, bun, small) {
   }
   g.setIndex(index); g.computeBoundingSphere();
   return g;
+}
+
+// Light stretches across the lock perpendicular to the strands.
+// The same filtered pattern modulates colour and reflected light.
+function sheen(shader) {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `
+    #include <common>
+    attribute vec3 aFlow;
+    varying vec3 vFlow;
+  `).replace('#include <begin_vertex>', `
+    #include <begin_vertex>
+    vFlow=normalMatrix*aFlow;
+  `);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
+    #include <common>
+    varying vec3 vFlow;
+  `).replace('#include <opaque_fragment>', `
+    vec3 view=normalize(vViewPosition), tangent=normalize(vFlow);
+    vec3 halfLight=normalize(view+vec3(-.55,.68,.51));
+    float across=dot(tangent,halfLight);
+    float light=pow(saturate(1.-across*across),17.);
+    float back=dot(tangent,normalize(view+vec3(.43,.28,.86)));
+    light+=.46*pow(saturate(1.-back*back),11.);
+    float front=saturate(dot(normal,halfLight));
+    float strands=smoothstep(.36,.98,sampledDiffuseColor.g);
+    outgoingLight+=vec3(.052,.046,.040)*light*front*front*(.21+1.5*strands);
+    #include <opaque_fragment>
+  `);
 }
 
 // The tie follows the skull exactly. A damped pendulum responds to changes
@@ -110,6 +147,7 @@ export function tied(p, scalp, bend, small) {
   const r = dice(p, 313), bun = style === 'twist' || Math.abs(r() - .5) < .13;
   const root = new THREE.Vector3(...bend(bun ? [0, 1.974, -.040] : [0, 1.963, -.055]));
   const material = kind(new THREE.MeshStandardMaterial({ map: fibres(), vertexColors: true, roughness: .72, color: new THREE.Color(...color) }), 'hair');
+  if (!small) material.onBeforeCompile = sheen;
   const mesh = new THREE.Mesh(bundle(r, style === 'braids', bun, small), material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;

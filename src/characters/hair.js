@@ -46,12 +46,15 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
       // Pulled back into the tie. Lay the front flat and gather the
       // volume behind the crown instead of lifting the fringe.
       const back = sm(.060, -.080, z), nape = back * sm(1.937, 1.808, y);
-      h = round(.026) * ((style === 'twist' ? .46 : .32) + .40 * back) * (1 - .76 * nape);
+      h = round(.026) * ((style === 'twist' ? .38 : .245) + .40 * back) * (1 - .76 * nape);
       d = [n[0], n[1] + .58 * (1 - top), n[2] - .55 * top];
     }
     else if (style === 'twist') { h = round(.035) * (.28 + .72 * sm(1.87, 1.95, y)); d = [n[0], n[1] + .15 * top, n[2]]; }
     else if (style === 'swept') { h = round(.034) * (.26 + .74 * top) * (1 + .22 * sm(.03, .08, z) * top); d = [n[0], n[1] + .30 * top, n[2] - .42 * top]; }
-    else if (style === 'braids') h = .25 + .75 * round(.02);
+    else if (style === 'braids') {
+      // The plait takes up hair gradually as it goes back over the scalp.
+      h = WOMEN ? (.055 + .81 * sm(0, .024, dist)) : .25 + .75 * round(.02);
+    }
     else if (cut) h = round(.016) * (.05 + .95 * trim(v)) * (.42 + .58 * top); // as close at the sides as the clippers go
     else h = (.25 + .75 * round(.045)) * (.28 + .72 * top) * (1 - .6 * fair); // shorter at the sides, and on heads shaved to a stubble
     // Lift the longer side of a part and lay the other side flatter.
@@ -145,7 +148,25 @@ const FIELD = {
     mid=mix(.55,mid-.067*ridge+.105*(clump-.5)+.078*(strand-.5),1.-far*.75);
     hairT=normalize(normalMatrix*(axis+turn*pitch/116.+lean*.32));`,
   // cornrows: plaits running from the hairline to the neck, with bare partings between
-  braids: `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; strand=.65*ln+.35*sd; tone=.66+.38*ln+.30*sd;`,
+  braids: WOMEN ? `
+    // Two sections cross alternately at the centre of each plait.
+    // Offset adjacent plaits along the comb line so the crossings
+    // do not form bands across the head. Filter twists at a distance.
+    vec2 w=comb(P);
+    float drift=(vn(w*vec2(4.,31.))-.5)*.14;
+    float u=12.*w.x+.5+drift, side=fract(u)-.5;
+    float lock=floor(u), width=abs(side)*2.;
+    float phase=w.y*122.+h11(lock)*3.+.95*abs(side)+.25*sign(side);
+    float arc=.5+.5*cos(6.283185*phase);
+    float twist=lod(arc,fw*220.);
+    float fibre=lod(vn(vec2(54.*u,phase*2.+vS)),fw*860.);
+    float ridge=sqrt(max(0.,1.-width*width*1.13));
+    row=mix(1.-smoothstep(.70,.95,width),.90,.83*far);
+    mid=ridge*(.71+.23*twist+.06*fibre);
+    dens=mid+.17*(fibre-.5)+.24*far;
+    th=.05+vS*.78;
+    strand=.68*fibre+.32*twist;
+    tone=.64+.50*fibre+.32*twist;` : `vec2 w=comb(P); float rw=w.x*10.+.5,rf=abs(fract(rw)-.5)*2.,pl=w.y*105.,v=abs(fract(pl+rf*.55)-.5)*2.,sd=abs(fract(pl*.5+rf*.4)-.5)*2.; float ln=lod(vn3(vec3(w.x*900.,w.y*260.,3.)),fw*800.); row=mix(1.-smoothstep(.62,.86,rf),.85,.8*far); mid=sqrt(max(0.,1.-rf*rf*1.35))*(.70+.30*mix(v,.5,far)); dens=mid+(ln-.5)*.12+.22*far; th=.06+vS*.80; strand=.65*ln+.35*sd; tone=.66+.38*ln+.30*sd;`,
   // combed back: strands lie along the head, gathered into locks
   swept: `vec2 w=comb(vQ);
     // Neighbouring locks curve together, but the fine strands drift apart.
@@ -174,6 +195,10 @@ const FIELD = {
 const LONG_HAIR = (type, under) => `
       // the hairline follows the one painted on the head
       vec3 lc=texture2D(tHead,vU,4.4).rgb; float ln=dot(lc,vec3(.3,.5,.2)),pt=1.-smoothstep(.26,.97,ln/uSkin); pt=max(pt,uFair*smoothstep(.35,.80,vM)*smoothstep(.96,.87,lc.b/max(lc.g,.002)/uGold)); float hm=vM*max(max(pt,smoothstep(1.955,1.985,P.y)),smoothstep(-.02,.03,-P.z)*smoothstep(1.830,1.865,P.y)); /* the crown and the back of the head always have hair, however faint the paint */ if(uTrim.x>.5) hm=vM*barbered(P,fw)*smoothstep(.35,.85,fadeAt(P)); else if(vS>.01) hm=max(hm,smoothstep(.0025,.0070,vL*vS)); /* hair that stands clear of the skin is never cut short */ if(uBand>.5) hm*=1.-smoothstep(1.922,1.925,P.y-.126*(P.z-.02))*(1.-smoothstep(1.949,1.952,P.y-.126*(P.z-.02)));
+      ${WOMEN ? `// Break up the line of the first roots using the same
+      // coordinates on each shell. Reduce the disturbance in the distance.
+      float roots=vn3(P*vec3(340.,194.,270.))-.5;
+      hm=clamp(hm+roots*.42*(1.-far)*4.*hm*(1.-hm),0.,1.);` : ''}
       // it thins out and gets shorter towards the edge
       float ed=vn3(P*vec3(1500.,420.,1500.))*.65+vn3(P*vec3(2900.,800.,2900.))*.35,aw=max(.06,min(fw*40.,.30)),edge=mix(smoothstep(ed*.60+.05,ed*.60+.65,hm),smoothstep(.25,.60,hm),far);
       th+=(1.-smoothstep(.05,.80,hm))*.85; float al=vS<.01?mix(smoothstep(ed*.60-.10,ed*.60+.70,hm),smoothstep(.10,.75,hm),far)*${type === 'braids' ? 'mix(.55,1.,row)' : '1.'}:max(smoothstep(th-aw,th+aw,dens),${type === 'braids' ? '0.' : 'step(s,.001)*smoothstep(.45,.75,hm)'})*edge*smoothstep(vS*.45-.08,vS*.45+.15,hm);
@@ -246,7 +271,13 @@ ${photo ? PHOTO(type, under) : LONG_HAIR(type, under)}`)
         : `r.directDiffuse+=l.color*wrap*wrap*BRDF_Lambert(m.diffuseContribution); float d=saturate(dot(n,h)); r.directSpecular+=l.color*saturate(nl)*(pow(d,12.)*(.005+m.diffuseContribution*.10)+pow(d,46.)*.036*strand*strand);`} }
       #undef RE_Direct
       #define RE_Direct RE_Direct_Hair`)
-      .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${photo ? '.30' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
+      .replace('#include <aomap_fragment>', `float ao=mix(.30,1.,open)*(.6+.6*mid); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${photo ? '.30' : combed ? '.45' : '.25'}; reflectedLight.directSpecular*=ao; reflectedLight.directDiffuse*=mix(.35,1.,open)*(.7+.5*mid);
+      ${WOMEN && combed ? `
+        vec3 halfLamp=normalize(geometryViewDir+vec3(-.50,.68,.54));
+        float align=dot(hairT,halfLamp)+.12;
+        float shimmer=vn3(vRest*vec3(2850.,410.,1010.))-.5;
+        float sheen=exp(-35.*pow(abs(align+.14*shimmer),2.))*(.20+.88*strand);
+        reflectedLight.directSpecular+=vec3(.093,.079,.068)*ao*open*sheen*uFace;` : ''}`).replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'hair-' + type + (under ? '-under' : ''); return m;
 }

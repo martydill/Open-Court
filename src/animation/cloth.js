@@ -1,10 +1,18 @@
 // Loose cloth: rings of points around each thigh and the torso, hung from the skinned uniform on soft springs.
 // They lag, swing, trail in the air and hang straight down when a leg comes up; the vertex shader spreads the result over the mesh.
+import { WOMEN } from '../mode.js';
 import { clamp, len3, sm, TAU } from '../math.js';
+// Women's jersey, in metres on the rest mesh. The front hangs from
+// the high chest to the tuck. Crossed arms and the collision surface
+// need the same clearance as the cloth, including above the lettering.
+export const jerseyFront = y => .033 * sm(1.205, 1.415, y) * sm(1.600, 1.433, y);
+export const jerseySide = y => .008 * sm(.82, .942, y) * sm(1.083, .958, y)
+  - .016 * sm(.990, 1.143, y) * sm(1.407, 1.227, y)
+  + .003 * sm(1.35, 1.447, y) * sm(1.56, 1.464, y);
 export const NCL = 52, EXTRA = 1 + NCL / 4; // extra matrices after the bones: one of face weights, then the cloth offsets
 // Distance from the original hem to the new one, and between the
 // moving rings. Sampling below the hem leaves springs with no anchors.
-export const HEM_LIFT = .054, LEG_STEP = (.98 - (.60 + HEM_LIFT)) / 2;
+export const HEM_LIFT = WOMEN ? .102 : .054, LEG_STEP = (.98 - (.60 + HEM_LIFT)) / 2;
 const LEG = [.98 - LEG_STEP, .98 - 2 * LEG_STEP];
 const RING = [[8, 0], [8, 16], [10, 32]], LEVEL = [LEG, LEG, [1.36, 1.17]];
 const S1 = { k: 520, c: 9, w: .5, gr: 3.5, inn: .005, out: .030, side: .035 }, S2 = { k: 170, c: 5.2, w: 1.5, gr: 8.5, inn: .009, out: .075, side: .080 }, J1 = { k: 900, c: 14, w: .2, gr: 1.4, inn: .003, out: .014, side: .010 }, J2 = { k: 330, c: 8, w: .8, gr: 3.2, inn: .005, out: .034, side: .024 };

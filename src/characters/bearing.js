@@ -38,7 +38,8 @@ export function bearing(p) {
   };
   // Use the usual blink track for any change in the height of the resting lid.
   if (WOMEN) {
-    expression.lid = .050 + .78 * expression.lid;
+    // The upper lid overlaps the top of the iris in a relaxed gaze.
+    expression.lid = .068 + .74 * expression.lid;
     // The fuller lips need less separation at rest. Keep the player's
     // open-mouth habit without holding the teeth exposed on every stride.
     expression.open *= .55;
@@ -56,11 +57,19 @@ export function bearing(p) {
   m.tilt = .0011 * signed();
   m.shift = .0012 * n();
   if (WOMEN) {
-    m.wide *= .82;
-    m.upper = .84 * m.upper + .215;
-    m.lower = .84 * m.lower + .15;
-    m.bow = .80 * m.bow + .0006;
-    m.corner -= .0002;
+    // Keep the width and fullness independent. The same compensating
+    // lift on all mouths used to flatten the corners of narrow lips.
+    m.wide = 1.18 * (m.wide - .04) + .018;
+    m.up = .79 * m.up - .0010;
+    m.out -= .0012;
+    m.upper = 1.12 * m.upper - .082;
+    m.lower = 1.06 * m.lower - .077;
+    m.bow = .57 * m.bow + .00093;
+    // Limit the lift where the inside of the cheek meets the lower
+    // teeth. Leave room for the smile on top of this resting pose.
+    m.corner = .00154 + .81 * (m.corner - .001) + .00048 * signed();
+    // Let a slight resting smile reach the cheek as well as the lip.
+    for (const side of rest) side.lift += .30 * Math.max(0, 1 - side.lift);
   }
   const edit = refinement(p);
   if (edit?.lid !== undefined) expression.lid = edit.lid;
@@ -83,6 +92,25 @@ export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
       // the two peaks of Cupid's bow above it, clear of the teeth.
       const bow = Math.exp(-(((Math.abs(x) - .006) / .005) ** 2)) - .65 * Math.exp(-((x / .004) ** 2));
       const peak = m.bow * bow * sm(.001, .006, h) * sm(.019, .010, h);
+      if (WOMEN) {
+        // The upper lip rolls forward over the contact line. The
+        // lower lip has two broad pads separated by a shallow groove.
+        // All distances are on the shared head before closing the jaw.
+        const a = Math.abs(x), front = sm(.115, .131, z) * near;
+        const upper = Math.exp(-(((h - .008) / .0055) ** 2));
+        const lower = Math.exp(-(((h + .007) / .0058) ** 2));
+        const centre = Math.exp(-((x / .006) ** 2));
+        const pads = Math.exp(-(((a - .007) / .008) ** 2));
+        const wing = sm(.024, .010, a);
+        d[o + 2] += front * (upper * (.00165 * wing + .00065 * centre)
+          + lower * (.00065 * pads - .00030 * centre)
+          - .00050 * wing * Math.exp(-((h / .0034) ** 2)));
+        // Blend the corners into the cheek. A narrow dark notch here
+        // exaggerates even a slight downturn at rest.
+        const end = Math.exp(-(((a - .027) / .005) ** 2) - (h / .005) ** 2) * near;
+        d[o + 1] += .00070 * end;
+        d[o + 2] -= .00077 * end;
+      }
       d[o] += m.shift * near;
       d[o + 1] += (peak + m.tilt * x / MOUTH.x) * near;
       d[o + 2] += (.5 * peak + .0025 * lip * flat * mid) * near;

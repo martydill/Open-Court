@@ -20,11 +20,54 @@ function curve(pts) {
   for (let i = 0; i < n; i++) { let m = i; for (let j = i + 1; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[m][i])) m = j; [A[i], A[m]] = [A[m], A[i]]; for (let j = 0; j < n; j++) if (j !== i) { const k = A[j][i] / A[i][i]; for (let q = i; q <= n; q++) A[j][q] -= k * A[i][q]; } }
   const c = A.map((r, i) => r[n] / r[i]); return x => { const u = x / CORNER; return c[0] + u * (c[1] + u * (c[2] + u * (c[3] + u * c[4]))); };
 }
-// Changes d, the difference between his head and the shared one, so that with the expression `shut` his lips touch. rows: from lips()
-export function seal(d, rows, at, P, shut) {
+// A fitted polynomial locates the lips but misses the central lobe.
+// Apply the same small wave to *both* edges after fitting, fading it
+// into the fleshy part of each lip. Leave the mouth lining attached.
+function contact(x, row, mouth) {
+  const a = Math.abs(x);
+  const dip = Math.exp(-((a / .0065) ** 3));
+  const peak = Math.exp(-(((a - .009) / .0064) ** 2))
+    + Math.exp(-(((a + .009) / .0064) ** 2));
+  const side = Math.exp(-(((a - .017) / .0056) ** 2));
+  const lift = .00049 + .105 * mouth.bow;
+  const wave = lift * (.75 * peak - .86 * dip - .22 * side) + .17 * mouth.tilt * x / CORNER * peak;
+  return wave * (row < 2 ? 1 : row === 2 ? .74 : .37);
+}
+
+// With the shut expression applied, both lips follow a single curve.
+export function seal(d, rows, at, P, shut, mouth) {
   const where = (s, q) => s.l.reduce((t, i) => t + P[at[i] * 3 + q] + d[i * 3 + q] + shut[i * 3 + q], 0) / s.l.length, line = (l, q) => curve(l.filter(s => s.edge && Math.abs(s.x) < CORNER - .001).map(s => [s.x, where(s, q)])), [up, low] = rows, [uy, ly, uz, lz] = [line(up, 1), line(low, 1), line(up, 2), line(low, 2)];
   const move = []; rows.forEach((l, below) => { for (const s of l) {
-    const k = sm(CORNER, CORNER - FADE, Math.abs(s.x)) * YIELD[s.row]; if (!(k > 0)) continue; const mid = (uy(s.x) + ly(s.x)) / 2, by = below ? mid + TUCK - ly(s.x) : mid - uy(s.x);
-    move.push([s, (s.edge ? mid + (below ? TUCK : 0) - where(s, 1) : by) * k, below ? Math.min(0, uz(s.x) - BACK - lz(s.x)) * k : 0]); // the edge goes to the line itself, and the lip behind it by as much as the edge does on average there
+    const a = Math.abs(s.x);
+    const k = sm(CORNER, CORNER - FADE, a) * YIELD[s.row];
+    // The last two rows turn into the cheek. Bring the top and bottom
+    // of the fold together here, including the lining on its far side.
+    const fold = mouth && s.row < 2 ? .83 * sm(.022, .026, a) * sm(.029, .0265, a) : 0;
+    if (!(k > 0 || fold > 0)) continue;
+    const mid = (uy(s.x) + ly(s.x)) / 2, by = below ? mid + TUCK - ly(s.x) : mid - uy(s.x);
+    const end = Math.sign(s.x) * .022, corner = (uy(end) + ly(end)) / 2;
+    const wave = mouth ? contact(s.x, s.row, mouth) : 0;
+    let correction = s.edge ? mid + (below ? TUCK : 0) - where(s, 1) : by;
+    if (mouth && s.edge) {
+      // A quartic through the middle tends to shoot up past the last
+      // lower lip sample. Ease into the cheek along a shorter arc.
+      const blend = sm(.019, .025, a);
+      const overlap = (.00071 + .00016 * sm(.012, .022, a)) * sm(.027, .024, a);
+      const line = mid + blend * (corner - mid);
+      correction = line + (below ? overlap : 0) - .0001 - where(s, 1);
+    }
+    // The outer rim just above the contact line can lift away under
+    // the peaks of the upper lip. Round that short transition.
+    if (mouth && !below && !s.edge && s.row === 1 && a < .015) {
+      const follow = .66 * sm(.015, .009, a);
+      correction += follow * (mid + .00039 - where(s, 1) - correction);
+    }
+    const tuck = below ? Math.min(0, uz(s.x) - BACK - lz(s.x)) * k : 0;
+    let y = correction * k + wave;
+    if (fold) {
+      const meet = corner + .00017;
+      y += fold * (meet - where(s, 1) - y);
+    }
+    move.push([s, y, tuck]);
   } }); for (const [s, y, z] of move) for (const i of s.l) { d[i * 3 + 1] += y; d[i * 3 + 2] += z; } return d;
 }

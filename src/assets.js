@@ -1,6 +1,7 @@
 // Fetches the data and pictures, and moves the loading bar as they arrive.
 import * as THREE from 'three';
 import { $ } from './dom.js';
+import { WOMEN } from './mode.js';
 import { clamp } from './math.js';
 import { portraits } from './venue/expressions.js';
 import { fanData } from './venue/fans.js';
@@ -31,7 +32,10 @@ export async function tex(u, srgb) {
 // everything the first picture needs. pack: motion clips, player geometry and face shapes; tx: surface textures by name.
 export async function loadAssets() {
   const plain = ['head_normal', 'body_normal', 'shoe_normal'], names = [...plain, 'wood', 'body_color', 'body_light', 'shoe_color'], tx = {};
-  const [game, moves, faces, people, fansT, crowd, portraitsT, ...T] = await Promise.all([json('assets/data/game.json'), json('assets/data/moves.json'), json('assets/data/faces.json'), json('assets/crowd/fans.json'), tex('assets/crowd/fans.webp', 1), tex('assets/crowd/crowd.webp', 1), portraits(tex).catch(() => null), ...names.map(n => tex(`assets/textures/${n}.jpg`, !plain.includes(n)))]);
+  // The expression tracks, vertex indices and body tints are shared.
+  // Only the neutral head shapes differ between rosters.
+  const [game, moves, faces, women, people, fansT, crowd, portraitsT, ...T] = await Promise.all([json('assets/data/game.json'), json('assets/data/moves.json'), json('assets/data/faces.json'), WOMEN && json('assets/data/women.json'), json('assets/crowd/fans.json'), tex('assets/crowd/fans.webp', 1), tex('assets/crowd/crowd.webp', 1), portraits(tex).catch(() => null), ...names.map(n => tex(`assets/textures/${n}.jpg`, !plain.includes(n)))]);
+  if (women) Object.assign(faces, women);
   names.forEach((n, i) => { tx[n] = T[i]; }); return { pack: { ...game, moves, faces }, tx, crowd, fans: fanData(people, fansT, portraitsT) };
 }
 // the two lettering fonts painted on canvases; give up after a while and use a fallback

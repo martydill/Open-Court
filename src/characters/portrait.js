@@ -1,3 +1,5 @@
+import { WOMEN } from '../mode.js';
+
 // Close shots. Scan coordinates stay attached to the skin when the jaw
 // opens. The eye has its own rotating UVs, in units of the iris radius.
 
@@ -32,8 +34,16 @@ if(uFine>.5){
       +(.46*nose+.25*lip)*(pigmentFlow+.26*gSw);
     float pigment=vn(p*87.+blood)*.57+vn(p*165.+11.)*.43;
     float detail=1.-smoothstep(.0009,.0033,pixelSkin);
-    vec3 tone=vec3(1.,.99,.985)+vec3(.057,-.127,-.093)*flush
-      +vec3(-.145,-.168,-.104)*orbital+vec3(.055,-.094,-.112)*(blood-.5);
+    ${WOMEN ? `// The scan already contains the colour change below the lower lid.
+    vec3 tone=vec3(1.,1.,.994)+vec3(.065,-.043,-.048)*flush
+      +vec3(-.028,-.013,.024)*orbital+vec3(.042,-.031,-.052)*(blood-.5);
+    // Keep the warmer cheeks and slightly cooler jaw distinct without
+    // baking a shadow under the cheekbone. Spread pigment at pore scale.
+    float jaw=1.-smoothstep(.16,.39,p.y);
+    tone+=vec3(-.024,.004,.038)*jaw*(1.-lip);
+    pigment=mix(pigment,.5,.27);` :
+    `vec3 tone=vec3(1.,.99,.985)+vec3(.057,-.127,-.093)*flush
+      +vec3(-.145,-.168,-.104)*orbital+vec3(.055,-.094,-.112)*(blood-.5);`}
     tone+=detail*((pigment-.5)*vec3(.135,.20,.216)
       -smoothstep(.73,.94,pigment)*vec3(.14,.18,.173))*(1.-lip);
     diffuseColor.rgb*=mix(vec3(1.),tone,face);
@@ -55,7 +65,7 @@ if(uFine>.5){
     }
     // The dry parts stay broad while sebum and the lip catch a tighter
     // light. The existing sweat film can still flow over both.
-    roughnessFactor=clamp(roughnessFactor-face*oil*(.070+.047*(pigment-.5)),.225,.92);
+    roughnessFactor=clamp(roughnessFactor-face*oil*(${WOMEN ? '.096' : '.070'}+.047*(pigment-.5)),.225,.92);
     gSh*=1.+face*(.46*oil-.15*orbital);
     gTransmission=max(gTransmission,face*(.15*cheek+.32*nose));
   }
@@ -83,7 +93,7 @@ export const IRIS = `
   #if NUM_DIR_LIGHTS > 0
   for(int i=0;i<NUM_DIR_LIGHTS;i++) lightLevel+=dot(directionalLights[i].color,vec3(.2126,.7152,.0722));
   #endif
-  float pu=clamp(uEye.y+.052-.15*smoothstep(4.,21.,lightLevel),.25,.50);
+  float pu=clamp(uEye.y+${WOMEN ? '.047' : '.052'}-.15*smoothstep(4.,21.,lightLevel),.25,.50);
   float width=.58*fwidth(r)+.006;
   float radialWidth=length(fwidth(radial));
   float sector=vn(radial*5.+seed);
@@ -104,9 +114,14 @@ export const IRIS = `
   // Entering light gathers on the far side of the recessed iris.
   float transmitted=mix(1.98,.33,smoothstep(-.80,.62,e.y));
   iris=transmitted*tint*max(.20,.16+1.86*fib)*(1.-.69*crypt);
-  iris*=1.-.89*smoothstep(.79+.065*sector,.975,r);
+  ${WOMEN ? `// The pigmented rim widens and softens as it merges
+  // with the sclera, especially near the shadow from the upper lid.
+  float boundary=r+.036*(strand-.5)*resolved;
+  iris*=1.-.78*smoothstep(.80+.062*sector,.99,boundary);
+  white*=mix(vec3(.88,.89,.94),vec3(1.10,1.09,1.06),smoothstep(.98,1.37,r));` :
+  'iris*=1.-.89*smoothstep(.79+.065*sector,.975,r);'}
   iris=mix(vec3(.0013,.0009,.00075),iris,smoothstep(pu-width,pu+width,r));
-  diffuseColor.rgb=mix(iris,white,smoothstep(.994-width,1.047+width,r));
+  diffuseColor.rgb=mix(iris,white,smoothstep(${WOMEN ? '.968-width,1.085+width,boundary' : '.994-width,1.047+width,r'}));
 `;
 
 // The reflection stays on the convex cornea as the iris moves beneath
@@ -137,6 +152,176 @@ export const CORNEA = `
   float cornea=1.-smoothstep(.8,1.26,length(gE));
   float sky=smoothstep(-.21,.72,r.y)*(1.-smoothstep(.68,.98,r.y));
   outgoingLight+=vec3(.027,.038,.054)*sky*cornea;
-  outgoingLight+=glint*smoothstep(.23,.76,r.z)*(1.-.87*side)
+  outgoingLight+=glint*${WOMEN ? 'mix(1.,.24,smoothstep(.01,.30,uFace))*' : ''}smoothstep(.23,.76,r.z)*(1.-.87*side)
     *mix(1.,(.24+.76*cornea)*(1.-.38*smoothstep(-.19,.30,high)),uFine);
 `;
+
+// Camera-facing fill on court. Use the smooth surface for diffuse light
+// scattered by the skin and the detailed surface for the oil on top.
+// Both head and body pass through this block so the neck has one response.
+export const COURT_SKIN = `
+{
+  float openSkin=(1.-gW)*(1.-hairy)*(1.-gSeam)*(1.-uClay);
+  float near=smoothstep(.025,.37,uFace);
+  vec3 n=normalize(mix(gSoft,geometryNormal,.27));
+  vec3 key=normalize(vec3(-.64,.57,.63));
+  float facing=saturate(dot(n,geometryViewDir));
+  float sky=saturate(dot(n,key)*.55+.45);
+  float through=saturate(dot(n,vec3(.5,-.52,.62))*.5+.5);
+  // A second, warm bounce under the brow and jaw. The light reaching
+  // cavities falls off with occlusion, preserving nostrils and lip edges.
+  float open=(.12+.88*ao)*openSkin;
+  // A broad bank at court level fills the frame as the portrait lamp
+  // fades. Apply to skin on the face, arms and legs together.
+  float arena=(1.-.93*smoothstep(.09,.32,uFace))*open;
+  float dark=1.-smoothstep(.06,.34,dot(diffuseColor.rgb,vec3(.25,.60,.15)));
+  float wash=.19+.33*dark;
+  reflectedLight.indirectDiffuse+=arena*diffuseColor.rgb*wash
+    *vec3(1.,.975,.966)*(.35+.41*facing+.57*sky);
+  reflectedLight.directSpecular*=1.-.29*arena;
+  vec3 wrap=vec3(.56,.47,.42)*sky*sky+vec3(.29,.208,.182)*through*through;
+  float value=dot(diffuseColor.rgb,vec3(.26,.62,.12));
+  float low=1.-smoothstep(.06,.40,value);
+  float cavity=1.-smoothstep(.02,.39,gCave);
+  reflectedLight.indirectDiffuse+=diffuseColor.rgb*open*wrap*(.20+.80*near)
+    *(.20+1.16*low)*(1.-.72*cavity);
+  // Light reflected by the jersey reaches the underside of the arm.
+  // The baked shadow here also includes the rest pose of the upper arm.
+  vec3 offset=(vec3(abs(vRest.x),vRest.yz)-vec3(.205,1.484,.026))/vec3(.071,.110,.096);
+  float bounce=exp(-dot(offset,offset))*openSkin;
+  reflectedLight.indirectDiffuse+=bounce*diffuseColor.rgb*vec3(.21,.18,.16);
+  // Broad, softly coloured sheen on the turning planes. Keep the
+  // reflection broken where fine pores interrupt the oil film.
+  vec3 h=normalize(key+geometryViewDir);
+  vec3 surface=normalize(mix(n,geometryNormal,.72));
+  float alignment=saturate(dot(surface,h));
+  float lobe=pow(alignment,27.);
+  // The thin film on the brow, upper cheek, and nose mirrors the
+  // near lamp. Its footprint follows the head as the player turns.
+  vec2 p=vec2(abs(vRest.x),vRest.y);
+  vec2 a=(p-vec2(.048,1.843))/vec2(.027,.021);
+  vec2 b=(p-vec2(.014,1.913))/vec2(.038,.023);
+  vec2 c=(p-vec2(.004,1.849))/vec2(.011,.032);
+  vec2 chin=(p-vec2(.003,1.769))/vec2(.022,.015);
+  float oil=saturate(.61*exp(-dot(a,a))+.74*exp(-dot(b,b))
+    +.24*exp(-dot(c,c))+.31*exp(-dot(chin,chin)))
+    *smoothstep(.043,.090,vRest.z);
+  vec3 second=normalize(geometryViewDir+normalize(vec3(.39,.33,.86)));
+  float gloss=pow(alignment,51.)+.60*pow(saturate(dot(surface,second)),55.);
+  // Broad frontal bank on the vertical planes, broken into smaller
+  // highlights by the relief map. Its angle changes across the cheek.
+  float frontLight=pow(saturate(dot(surface,geometryViewDir)),35.);
+  gloss+=.38*frontLight;
+  // Integrate the overhead bank over a wider angle on the cheek.
+  vec3 overhead=normalize(geometryViewDir+normalize(vec3(.02,.63,.78)));
+  gloss+=.24*pow(saturate(dot(surface,overhead)),48.);
+  float peach=pow(1.-facing,3.)*smoothstep(-.20,.74,n.y+.18);
+  // Broad reflected light on the zygomatic arch rolls off towards
+  // the mouth. Use the smooth skin for the footprint and fine pores
+  // to break up the reflection inside it.
+  float film=open*(1.-cavity)*near;
+  float arch=exp(-dot(a,a))*smoothstep(.050,.10,vRest.z);
+  float sheen=pow(saturate(dot(n,second)),13.)+.72*pow(saturate(dot(n,h)),12.);
+  reflectedLight.directSpecular+=vec3(.047,.041,.039)*arch*film*sheen
+    *(.5+.5*low)*clamp(gSh,.42,1.5);
+  float soften=mix(.39,.12,gSw)*open*(1.-oil);
+  reflectedLight.directSpecular*=1.-soften;
+  reflectedLight.indirectSpecular*=1.-soften;
+  reflectedLight.directSpecular+=film*(lobe*vec3(.029,.025,.022)
+    +oil*(.64+.36*low)*gloss*vec3(.18,.168,.159)
+    +peach*vec3(.034,.028,.021));
+}`;
+
+// The seam on the scan lies between the two inside edges. Its height
+// changes towards the corners. Keep the wet strip on the outward roll,
+// away from the rim that tucks underneath the other lip.
+export const LIP_SURFACE = `
+float lipSheen=0., lipBounce=0.;
+{
+  vec2 p=vec2((gQ.x-.48684)*1.1875,gQ.y);
+  float x=abs(p.x);
+  float low=.286-p.y-.66*x*x;
+  float pixel=min(.007,length(fwidth(p)));
+  float near=skinMask*smoothstep(.063,.104,vRest.z)*(1.-smoothstep(.080,.099,x));
+  // As the cheeks rise, the pad outside the mouth casts a soft
+  // shadow from the wing of the nose to the corner of the lip.
+  float smile=smoothstep(.22,.85,vExpression.y)*skinMask*smoothstep(.077,.108,vRest.z);
+  if(smile>0.){
+    float h=(vRest.y-1.805)*1000.;
+    float fold=1000.*abs(vRest.x)-32.+h*(.19+.012*h);
+    float crease=exp(-pow(abs(fold)*.30,2.)-pow(abs(h-12.)*.056,2.));
+    diffuseColor.rgb*=1.-smile*crease*vec3(.105,.153,.16);
+    float ridge=near*exp(-pow(abs(low+.031)*111.,2.));
+    gSh*=1.-.44*smile*ridge;
+    diffuseColor.rgb*=1.-.08*smile*ridge;
+  }
+  if(near>0. && abs(low)<.056){
+    float fine=1.-smoothstep(.0004,.0016,pixelSkin);
+    float lower=smoothstep(-.005,.003,low);
+    float taper=1.-smoothstep(.014,.092,x);
+    float bow=exp(-pow(abs(x-.022)*71.,2.))-.60*exp(-x*x*4200.);
+    float height=mix(.025+.0042*bow,.036,lower)*(.32+.68*taper);
+    float lip=near*(1.-smoothstep(.70,1.10,abs(low)/height));
+
+    // Short, branching grooves fan out from the centre. Vary pigment,
+    // roughness and normal with the same pattern so they stay aligned.
+    float u=p.x*(1.+low*4.)+.0036*(vn(p*73.)-.5)+.36*vRest.x;
+    float furrow=vn(vec2(241.*u,low*43.));
+    float ripple=vn(vec2(565.*u,low*118.));
+    float crest=(furrow-.5)*.52+(ripple-.5)*.48;
+    float dry=vn(vec2(70.*u,low*104.));
+    float detail=lip*fine;
+    vec3 colour=mix(vec3(.94,.92,.98),vec3(1.,.99,1.),lower);
+    diffuseColor.rgb*=mix(vec3(1.),colour,lip);
+    diffuseColor.rgb*=1.+detail*(.30*crest+.10*(dry-.5));
+    normal=normalize(normal+tbn[0]*(.34*detail*crest));
+    gSh*=1.+detail*(.68*crest+.30*(dry-.5));
+    roughnessFactor=mix(roughnessFactor,.41-.087*lower-.14*crest*fine,lip);
+
+    // The central shadow opens with the jaw. Keep a softer occlusion
+    // where the two corners remain in contact. Filter it at game scale.
+    float closed=1.-smoothstep(.035,.52,vOpen);
+    float width=mix(.0045,.0053,lower)+.39*pixel;
+    float d=max(0.,abs(low)-.0017)/width;
+    float edge=near*exp(-d*d)*(.42+.58*max(closed,1.-taper));
+    gSeam=saturate(edge*1.55);
+    lipBounce=near*exp(-pow(abs(low+.004)*118.,2.))*(.42+.58*closed);
+    gCave=mix(gCave,.30,edge);
+    diffuseColor.rgb*=1.-edge*vec3(.32,.45,.41);
+    gLip=.56*lip*(1.-lower)*(1.-edge);
+
+    float roll=(low-.016+.85*p.x*p.x)/.007;
+    float wet=vn(vec2(u*182.,low*287.));
+    lipSheen=lip*taper*exp(-roll*roll)*max(0.,.64+fine*(1.96*crest+2.46*(wet-.5)));
+  }
+}`;
+
+// A curved reflection of a pair of courtside lights. Project onto
+// the cornea in iris radii. Integrate over the pixel footprint to keep
+// the same intensity as the eye turns or recedes from the camera.
+export const EYE_LIGHT = `
+{
+  float front=smoothstep(.34,.96,dot(V,ball));
+  vec2 shift=vec2(dot(V,gTu),dot(V,gTv))*.42;
+  vec2 pupil=gE-shift;
+  float w=min(1.,length(fwidth(gE)));
+  vec2 lamp=pupil-vec2(-.351,.267);
+  lamp.y+=.26*lamp.x;
+  vec2 radius=vec2(.022,.011)+.20*w*w;
+  float key=exp(-dot(lamp,lamp/radius))*.0138/sqrt(radius.x*radius.y);
+  vec2 fill=pupil-vec2(.423,.142);
+  float area=.0064+.27*w*w;
+  float pin=exp(-dot(fill,fill)/area)*.0064/area;
+  float visible=front*cornea*smoothstep(.02,.36,uFace);
+  outgoingLight+=visible*(key*vec3(2.65,2.56,2.43)+pin*vec3(.38,.41,.48));
+  // Dim diffuse reflection of the lower bowl, interrupted by the
+  // dark, recessed pupil. Keep it much weaker than the two lamps.
+  float bowl=exp(-pow(abs(length(pupil)-.81)*7.,2.))*(1.-smoothstep(-.65,-.15,pupil.y));
+  // A dim strip of sky in the upper cornea and a broken line of
+  // light at the tear film below the iris. Both move with the eye.
+  float horizon=exp(-pow(abs(pupil.y-.37+.18*pupil.x*pupil.x)*6.,2.));
+  float lower=exp(-pow(abs(length(pupil)-.90)*10.,2.))
+    *(1.-smoothstep(-.90,-.55,pupil.y))*(.3+.7*vn(12.*pupil));
+  outgoingLight+=visible*(vec3(.011,.014,.018)*bowl+vec3(.023,.034,.048)*horizon
+    +vec3(.075,.072,.066)*lower);
+}`;

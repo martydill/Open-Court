@@ -69,7 +69,7 @@ export function bones(p) {
   // Soft tissue covers more of the orbital rim and cheek on a fuller
   // face. Keep this separate from the width and length of the skull.
   face.relief = clamp(.91 - .32 * fat - 46 * face.cheek.full, .48, 1.18);
-  if (WOMEN) face.relief *= .76;
+  if (WOMEN) face.relief *= .53;
   const portrait = likeness(p);
   if (portrait) {
     face.relief *= .52;
@@ -133,35 +133,50 @@ export function bones(p) {
   if (WOMEN) {
     // Keep the individual proportions of each scan, with a gentler
     // transition from the cheekbone to the narrower lower face.
-    face.jaw = face.jaw * .64 - .0029;
-    face.angle = .55 * face.angle - .0016;
-    face.chin.wide = .65 * face.chin.wide - .0018;
-    face.chin.down = .68 * face.chin.down - .0035;
-    face.chin.out = .60 * face.chin.out - .003;
+    face.jaw = face.jaw * .50 - .0028;
+    face.angle = .50 * face.angle - .0006;
+    face.chin.wide = .86 * face.chin.wide + .0014;
+    face.chin.down = .74 * face.chin.down + .0007;
+    face.chin.out = .60 * face.chin.out - .0036;
     face.contour.taper *= .45;
     // Round the transition below the cheekbone. Spare the lip corners
     // and let the fullness fall off towards the ear.
-    face.contour.hollow = .35 * face.contour.hollow - .0024;
+    face.contour.hollow = .50 * face.contour.hollow - .0014;
     face.contour.depth *= .58;
-    face.cheek.up *= .50;
-    face.cheek.bone *= .55;
-    face.cheek.full = .85 * face.cheek.full + .0026;
-    face.cheek.out = .50 * face.cheek.out - .0012;
-    face.brow.out = .50 * face.brow.out - .003;
-    face.brow.up += .003;
-    face.brow.arch += .001;
+    face.cheek.up *= .78;
+    face.cheek.bone *= .51;
+    face.cheek.full = .91 * face.cheek.full + .0014;
+    face.cheek.out = .75 * face.cheek.out - .0014;
+    face.brow.out = .66 * face.brow.out - .0032;
+    face.brow.temple *= .48;
+    face.brow.up += .0033;
+    face.brow.arch = 1.2 * face.brow.arch + .0026;
     face.brow.slope += .002;
-    face.nose.out -= .0021;
-    face.nose.hump -= .0012;
-    face.nose.down -= .002;
-    face.nose.slim += .075;
-    face.eyes.deep -= .0004;
-    face.eyes.slant += .024;
+    face.nose.out = .94 * face.nose.out - .0024;
+    face.nose.hump -= .0009;
+    face.nose.down = .88 * face.nose.down - .0002;
+    // Let the base width vary independently of the tip and bridge.
+    face.nose.slim = .039 + .069 * (2 * r() - 1);
+    face.nose.flare *= 1.14;
+    face.nose.turn = .89 * face.nose.turn - .0006;
+    // Place both lids with the globe. Spread the difference between
+    // the inner and outer corners across the entire orbital region.
+    face.eyes.deep = 1.28 * face.eyes.deep - .0015;
+    face.eyes.apart = 1.58 * face.eyes.apart - .0013;
+    face.eyes.slant = 1.42 * face.eyes.slant + .012;
+    face.eyes.fold = .00087 + .00066 * (2 * r() - 1);
+    face.eyes.corner = .00028 + .00155 * (2 * r() - 1);
+    face.eyes.roll = .00105 + .00075 * (2 * r() - 1);
+    // The front edge of the lobe shares a narrow strip with the jaw.
+    // A large vertical offset here can turn those triangles inside out.
+    face.ears.lobe *= .54;
+    face.ears.size *= .64;
+    face.ears.up *= .62;
   }
   return face;
 }
 // Add it to d, the difference between his head and the shared one at the points `at_` of the mesh P. shape(id): that difference for one of the scans, or nothing for the shared head itself
-export function mould(d, at_, P, b, shape) {
+export function mould(d, at_, P, b, shape, headEnd = Infinity) {
   const n = at_.length;
   { const [who, share] = b.from.whole, D = shape(who); for (let i = 0; i < n; i++) { const v = at_[i] * 3, k = P[v + 1] < 1.72 ? 0 : share * free(P[v + 1], P[v + 2]); if (k) for (let q = 0; q < 3; q++) d[i * 3 + q] += ((D ? D[i * 3 + q] : 0) - d[i * 3 + q]) * k; } }
   const [who, share] = b.from.mouth; if (share) {
@@ -205,10 +220,77 @@ export function mould(d, at_, P, b, shape) {
         f += prominence * (cheek.out + s * odd.cheek);
         h += prominence * cheek.up;
       }
+      if (WOMEN) {
+        // On the shared mesh the arch can project past the eye. Set it
+        // back under the socket, fading out before the moving lid rim.
+        const malar = at(m, y, z, [.045, 1.845, .111], [.032, .027, .056]);
+        f -= .0031 * malar * sm(1.869, 1.846, y) * sm(.011, .028, m);
+        // Carry the lower lid into the cheek. Stop at the tear duct
+        // and the rim, keeping the surface of the moving eye clear.
+        if (at_[i] < headEnd) {
+          const lid = at(m, y, z, [.034, 1.856, .114], [.023, .010, .024]);
+          // Round the front of the arch into the fat pad. The ridge of
+          // the cheek sits out towards the ear, clear of the lower lid.
+          const ridge = at(m, y, z, [.031, 1.845, .116], [.023, .017, .031]);
+          f += (.0016 * lid - .0028 * ridge) * sm(1.865, 1.857, y);
+        }
+        // Chin pad under a shallow fold, with a softer corner where
+        // the lip meets the cheek. The lip closure stays independent.
+        const fold = at(m, y, z, [.015, 1.786, .116], [.024, .006, .024]);
+        const corner = at(m, y, z, [.036, 1.802, .099], [.019, .022, .030]);
+        f += .0028 * corner - .0012 * fold;
+        // Round the mandibular body between the chin and the angle of
+        // the jaw, preserving the different jaw widths across the roster.
+        const edge = at(m, y, z, [.036, 1.788, .091], [.017, .021, .028]);
+        a += s * .0015 * edge * side;
+        h -= .002 * edge * side;
+        // Continue the lower contour across the chin pad, clear of
+        // the lip seam. Soften the corner below the ear in profile.
+        const lower = at(m, y, z, [.029, 1.776, .102], [.015, .014, .028]);
+        a += s * .0022 * lower * sm(.005, .021, m);
+        h -= .0017 * lower;
+        h += .0026 * at(m, y, z, [.051, 1.779, .045], [.019, .016, .025]);
+        const pad = at(m, y, z, [.047, 1.815, .087], [.024, .034, .049]) * side;
+        const jaw = at(m, y, z, [.059, 1.804, .048], [.022, .021, .021]) * side;
+        a += s * (.0016 * pad + .0012 * jaw);
+        f += .0024 * pad + .002 * jaw;
+        // Thicken the cheek beside the nasal fold, leaving the moving
+        // corners of the mouth clear of the teeth.
+        const cheekPad = at(m, y, z, [.042, 1.825, .105], [.022, .022, .030]);
+        f += .0035 * cheekPad;
+        // Ease the base of the nose into the two columns of the upper
+        // lip. End the groove above the line of contact.
+        const philtrum = well(y - 1.818, .008) * sm(.104, .123, z);
+        f += philtrum * (.00094 * well(m - .005, .0038) - .00055 * well(m, .003));
+        const ala = at(m, y, z, [.014, 1.830, .135], [.008, .008, .019]);
+        h -= .00105 * ala;
+        f += .0006 * ala;
+      }
       // Ease the underside into the throat, leaving the neck seam fixed.
       h += .0024 * at(m, y, z, [.026, 1.759, .059], [.034, .016, .029]) * sm(.01, .04, z);
     }
-    { const k = at(m, y, z, [.030, 1.893, .118], [.026, .008, .04]) * (1 - eye * .7); f += brow.out * k; h += brow.up * k; f += brow.slope * sm(1.905, 1.945, y) * sm(1.985, 1.955, y) * sm(.02, .08, z); a -= s * brow.temple * at(m, y, z, [.066, 1.905, .060], [.018, .020, .030]); }
+    if (WOMEN && at_[i] < headEnd && m < .070 && z > .070 && y > 1.848 && y < 1.914) {
+      // Shape the fold above the tarsal plate and bring the outer part
+      // of the lower lid up towards the corner. The moving rim and the
+      // sphere behind it keep their depth throughout a blink.
+      const lateral = m - .033, fall = well(lateral, .016) * sm(.105, .115, z);
+      const crease = 1.884 - 18 * lateral * lateral;
+      const upper = fall * sm(1.876, 1.881, y);
+      f += upper * (.00125 * well(y - crease + .0036, .0033)
+        - eyes.fold * well(y - crease, .0024) + .0016 * well(y - crease - .008, .007));
+      const canthus = well(lateral - .016, .009) * well(y - 1.871, .012) * sm(.080, .105, z);
+      // Most of the rise is lateral to the pupil. The medial end of
+      // the lid rolls into the tear duct and sits lower.
+      const roll = well(lateral - .003, .014) * well(y - 1.865, .005)
+        * sm(.105, .115, z);
+      h += eyes.corner * canthus + eyes.roll * roll;
+      f += .00065 * roll - .00032 * well(y - 1.860, .0035) * fall;
+      // Raise the lateral brow and retain some fat above the socket.
+      const tail = at(m, y, z, [.048, 1.892, .107], [.014, .012, .026]);
+      h += .0023 * tail;
+      f += .0019 * tail;
+    }
+    { const k = at(m, y, z, [.030, 1.893, .118], [.026, WOMEN ? .014 : .008, .04]) * (1 - eye * .7); f += brow.out * k; h += brow.up * k; f += brow.slope * sm(1.905, 1.945, y) * sm(1.985, 1.955, y) * sm(.02, .08, z); a -= s * brow.temple * at(m, y, z, [.066, 1.905, .060], [.018, .020, .030]); }
     { // the nose: its tip and wings, its bridge, and its root between the eyes
       const tip = at(m, y, z, [0, 1.835, .145], [.020, .013, .040]), ridge = at(m, y, z, [0, 1.855, .135], [.010, .012, .03]), root = at(m, y, z, [0, 1.872, .125], [.011, .012, .03]); a += x * (nose.wide * tip * 1.15 + nose.root * Math.max(ridge * .8, root)); a -= x * nose.slim * sm(.040, .021, m) * sm(1.812, 1.828, y) * sm(1.882, 1.850, y) * sm(.085, .110, z); f += nose.out * tip + nose.hump * ridge + nose.out * .35 * root; h += -nose.down * tip + nose.up * tip * sm(.004, .012, m); a += nose.bent * Math.max(tip, ridge * .8);
       if (nose.flare !== undefined && m < .042 && z > .09 && y > 1.81 && y < 1.865) {

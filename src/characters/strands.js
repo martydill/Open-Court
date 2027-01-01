@@ -5,12 +5,13 @@ import { clamp, sm } from '../math.js';
 import { RIM } from '../shaders.js';
 import { dice } from './complexion.js';
 import { COMB } from './barber.js';
+import { WOMEN } from '../mode.js';
 
 // n: guide budget. wide: root width in metres. long: its length, shortest and longest. curl: whether it is a curl, which has no direction. from: how far up in the mass it begins, 0 at the skin and 1 on the outside
 export const LOCKS = {
   crop: { n: 13200, wide: .000175, long: [.009, .019], from: [0, .45] }, swept: { n: 10200, wide: .000175, long: [.022, .048], from: [.86, 1] },
   short: { n: 11600, wide: .000155, long: [.0014, .0030], from: [.36, .98], curl: true }, coil: { n: 19600, bundle: 4, wide: .00019, long: [.003, .007], from: [.76, .98], curl: true },
-  twist: { n: 24600, bundle: 2, wide: .000205, long: [.0048, .0105], from: [.71, .96], curl: true }, braids: { n: 2100, wide: .00018, long: [.0020, .0050], from: [.7, 1], curl: true }
+  twist: { n: 24600, bundle: 2, wide: .000205, long: [.0048, .0105], from: [.71, .96], curl: true }, braids: { n: WOMEN ? 7800 : 2100, wide: .00018, long: [.0020, .0050], from: [.7, 1], curl: true }
 };
 const OVER = .0022; // how far a hair may hang over the edge of the others
 
@@ -25,6 +26,9 @@ export function grain(d, S, cell = 4) {
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, along = (d, n) => { const k = dot(d, n); return unit([d[0] - n[0] * k, d[1] - n[1] * k, d[2] - n[2] * k]); };
 // Every hair as a curve through three points, with the way out of the head and a colour. root: what growHair says about each point: p at rest, at and t on his own head (where it is, and how far the hair stands out), n the way out of the hair, k surely hair, e metres from its edge, u place in the picture; and tris. r: dice. grain: from above, for straight hair. tone(u, p): the colour of the hair at that place in the picture and on the head. grows(u, p): whether any grows there; the mesh alone is too coarse to say. band: he wears a headband
 export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb = 0, count = LOCKS[type].n } = {}) {
+  // Concentrate a share of the existing budget on the transition from
+  // a dense lock to the short, fine hairs at the temples and hairline.
+  const gathered = WOMEN && (type === 'braids' || type === 'swept');
   const K = LOCKS[type], n = tris.length / 3, sum = new Float64Array(n), out = { a: [], b: [], c: [], up: [], tint: [], bend: [] }; let all = 0;
   for (let i = 0; i < n; i++) {
     const [a,b,c] = [0,1,2].map(q => pts[tris[i*3+q]]);
@@ -34,7 +38,7 @@ export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb
     const x = edge(b), y = edge(c);
     const area = Math.hypot(x[1]*y[2]-x[2]*y[1], x[2]*y[0]-x[0]*y[2], x[0]*y[1]-x[1]*y[0]);
     const e = Math.min(a.e, b.e, c.e);
-    all += area * Math.max(a.k, b.k, c.k) * (1 + (K.bundle ? 1.15 : 1.6) * Math.exp(-((e / .009) ** 2)));
+    all += area * Math.max(a.k, b.k, c.k) * (1 + (gathered ? 5.5 : K.bundle ? 1.15 : 1.6) * Math.exp(-((e / .009) ** 2)));
     sum[i] = all;
   }
   const pick = () => { const s = r() * all; let lo = 0, hi = n - 1; while (lo < hi) { const m = lo + hi >> 1; if (sum[m] < s) lo = m + 1; else hi = m; } return lo; };
@@ -73,7 +77,21 @@ export function strands(type, { pts, tris }, r, { grain, tone, grows, band, comb
       }
       continue;
     }
-    if (K.curl) { // up, over and back down, any way round
+    if (gathered && e < .012 && p[2] > .013 && w2 < .84) {
+      // Follow the scalp tangent. The shorter hairs at the very edge
+      // curl back across the forehead. The longer ones feed the tie.
+      const alongHair = along(COMB, up);
+      const across = [up[1]*alongHair[2]-up[2]*alongHair[1], up[2]*alongHair[0]-up[0]*alongHair[2], up[0]*alongHair[1]-up[1]*alongHair[0]];
+      const temple = sm(.048, .076, Math.abs(p[0]));
+      const turn = Math.sin(410*p[0] + 74*p[1]) * .65 + (w3 - .5)*.72;
+      const out = e < .006 && w1 < .60 + .20*temple;
+      const length = (.003 + .009*w2) * (out ? .96 : 1);
+      const lift = .0005 + .0017*w4;
+      const sign = out ? -1 : 1;
+      mid = root.map((x, j) => x + length*(.46*sign*alongHair[j]+.67*turn*across[j])+lift*up[j]);
+      tip = root.map((x, j) => x + length*(sign*alongHair[j]+.39*turn*across[j])
+        + (.14*lift - length*length/.19 - (out ? .73*h : 0))*up[j]);
+    } else if (K.curl) { // up, over and back down, any way round
       const s = long * Math.min(1, .35 + h / .004), g = w3 * 6.2832, x = along([Math.cos(g), Math.sin(g) * .6, Math.sin(g)], up), y = [up[1] * x[2] - up[2] * x[1], up[2] * x[0] - up[0] * x[2], up[0] * x[1] - up[1] * x[0]]; mid = root.map((o, j) => o + up[j] * s * .9 + x[j] * s * .5); tip = root.map((o, j) => o + up[j] * s * (.1 + .5 * w4) + x[j] * s * .7 + y[j] * s * .6);
     } else {
       let d = type === 'swept' ? along(COMB, up) : along([p[0], -.25 * Math.hypot(p[0], p[2] + .03) - .01, p[2] + .03], up);
@@ -115,7 +133,10 @@ export function buildStrands(type, S) {
 }
 // u: uClay, uRim, uFace, uBend, uPix: how wide a pixel is a metre away, and uNear: how plainly they show, 0 to 1
 export function patchStrands(m, type, u) {
-  const K = LOCKS[type]; m.side = THREE.DoubleSide; m.transparent = m.depthWrite = m.forceSinglePass = true; // softer than what a pixel's samples can show, but with a depth, or the blur behind him would take them
+  const K = LOCKS[type]; m.side = THREE.DoubleSide; m.transparent = m.forceSinglePass = true;
+  // Fine flyaways blend over the opaque shells. Writing the depth of
+  // a nearly transparent tip brings the stands behind it into focus.
+  m.depthWrite = !WOMEN;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uWide: { value: K.wide } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -176,7 +197,13 @@ export function patchStrands(m, type, u) {
       #undef RE_Direct
       #define RE_Direct RE_Direct_Strand`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.45,.95,open); reflectedLight.indirectSpecular*=.35*open; reflectedLight.directDiffuse*=mix(.55,1.,open); reflectedLight.directSpecular*=open;')
-      .replace('#include <opaque_fragment>', RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', (WOMEN ? `
+        // Offset the highlight along neighbouring fibres. Keep it
+        // narrow enough that it separates strands in a dark lock.
+        vec3 halfLamp=normalize(normalize(vViewPosition)+vec3(-.50,.68,.54));
+        float align=dot(hairT,halfLamp)+.075+.17*(vTint.w-.5);
+        float sheen=exp(-55.*align*align);
+        outgoingLight+=vec3(.055,.046,.041)*sheen*open*uFace*(.45+vTint.w);` : '') + RIM('diffuseColor.rgb*.8+.02', 'open*.7') + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'strands-' + (K.bundle ? 'lock' : K.curl ? 'curl' : 'straight'); return m;
 }

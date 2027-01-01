@@ -2,6 +2,7 @@
 // on it, so it follows the same expression shapes as the skin underneath.
 import * as THREE from 'three';
 import { sm } from '../math.js';
+import { WOMEN } from '../mode.js';
 import { bearded, dice, fullBeard, paint, shaves } from './complexion.js';
 import { likeness } from './likeness.js';
 
@@ -12,7 +13,7 @@ export function grooming(p) {
   const portrait = likeness(p);
   if (portrait) return portrait;
   const { head } = p.look, marks = paint(p);
-  const arch = lowBrows.has(head) ? .593 : highBrows.has(head) ? .602 : .598;
+  const arch = WOMEN ? .602 : lowBrows.has(head) ? .593 : highBrows.has(head) ? .602 : .598;
   // Include hair that's already in the photograph, unless it was shaved.
   if (fullBeard(head)) marks.beard = [1, 1, 1, 1];
   else if (bearded(head) && !shaves(p)) marks.beard = [1, 1, ...marks.beard.slice(2)];
@@ -38,7 +39,7 @@ function density(x, y, { low, beard }) {
 // then sweep towards the temple and narrow to a tail above the outer lid.
 function browDensity(x, y, arch) {
   const a = Math.abs(x), curve = arch - 1.85 * (a - .12) ** 2;
-  const width = .017 - .009 * sm(.12, .21, a);
+  const width = (WOMEN ? .013 : .017) - .009 * sm(.12, .21, a);
   return sm(.037, .069, a) * sm(.214, .164, a) * sm(width, .003, Math.abs(y - curve));
 }
 
@@ -69,7 +70,7 @@ export function stubble(p, P, N, uv, tris, { hair, paint }) {
         // Project along the brow ridge and lift just clear of the skin.
         const rise = (.23 - (dx * nx + dy * ny) / norm) / norm;
         dx += rise * nx; dy += rise * ny; dz = rise * nz;
-        size = .0021 + rand() * .00189;
+        size = (WOMEN ? .0016 : .0021) + rand() * .00189;
       } else {
         const out = (.44 + .47 * rand()) / norm, lip = l > .28 && Math.abs(h) < .14;
         dx = nx * out + (lip ? Math.sign(h) * .85 : -h) + (rand() - .5) * .84;

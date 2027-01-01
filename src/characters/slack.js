@@ -1,9 +1,10 @@
 // Room in the shirt. On the player model it lies on the trunk like a coat of paint; here it hangs from the chest and shoulders, stands off his sides and back, and gathers above
 // the waistband it is tucked into, in soft folds of his own, worked out from his name. Plain maths, no three.js.
+import { WOMEN } from '../mode.js';
 import { sm, TAU } from '../math.js';
 import { dice } from './complexion.js';
 const Z0 = .02, LOW = [1.158, 1.199], HIGH = [1.29, 1.465]; // the middle of the trunk; the slack begins just above the waistband, is widest between these and gone at the chest
-const ROOM = .019, FRONT = .76, FOLD = .0056; // how far it stands off, in metres, how much of that in front, where arms are crossed, and how deep the folds are
+const ROOM = WOMEN ? .013 : .019, FRONT = .76, FOLD = WOMEN ? .0046 : .0056; // how far it stands off, in metres, how much of that in front, where arms are crossed, and how deep the folds are
 // p: a player. How many folds go round, where they begin, how much they slant and how deep they are, for three sets
 export function billow(p) { const r = dice(p, 59); return [5, 8, 11].map((n, i) => ({ n: n + Math.floor(r() * 3), at: r() * TAU, lean: (r() - .5) * 14, deep: (.6 + r() * .8) / (1 + i * .6) })); }
 export class Slack {
@@ -39,13 +40,13 @@ export class Slack {
       const middle = ridge(h - .064 - .045 * seam + .027 * bias - .007 * curl, .023);
       const high = ridge(h - .136 - .040 * seam - .032 * Math.sin(2 * a + folds[2].at), .022);
       const rolls = low + (.77 + .31 * curl) * middle + (.33 + .57 * seam) * high;
-      const pleat = FOLD * darts * (.52 + .48 * seam) + .0098 * rolls;
+      const pleat = FOLD * darts * (.52 + .48 * seam) + (WOMEN ? .0064 : .0098) * rolls;
       // Ease into the clearance limit instead of flattening every peak.
       const d = k * room * (ROOM + .0108 * Math.tanh(pleat / .0108));
       Q[i * 3] += p.x * d;
       Q[i * 3 + 1] -= k * (.016 + .004 * bias + .004 * rolls) * sm(1.38, 1.21, y);
       Q[i * 3 + 2] += p.z * d;
-      shade[i] = k * (.31 * sm(.001, -.010, pleat) + .22 * sm(1.226, 1.180, y));
+      shade[i] = k * (WOMEN ? .55 : 1) * (.31 * sm(.001, -.010, pleat) + .22 * sm(1.226, 1.180, y));
     });
     if (ao) for (const [v, i] of this.all) ao[v] = Math.round(ao[v] * (1 - shade[i]));
     const M = this.normals(Q); for (const [v, i] of this.all) { if (!this.where[i].k && !(pos[i * 3 + 1] < HIGH[1] + .02)) continue; const n = [0, 1, 2].map(q => N[v * 3 + q] / 127 + M[i * 3 + q] - N0[i * 3 + q]), l = 127 / Math.max(1e-6, Math.hypot(...n)); for (let q = 0; q < 3; q++) { P[v * 3 + q] += Q[i * 3 + q] - pos[i * 3 + q]; N[v * 3 + q] = Math.round(n[q] * l); } }

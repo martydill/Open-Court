@@ -1,14 +1,83 @@
 // Puts right, once at loading, what is overdone in the expression shapes that all players share. As they came, a smile was crooked, went up and hardly out and left the eyes cold, a frown was a clown's,
 // a hard look shut the eyes, effort was a snarl, and closed lips pushed the lower one up into a pout.
 import { len3, sm } from '../math.js';
+import { WOMEN } from '../mode.js';
 export const MOUTH = { y: 1.8035, z: .131, x: .0245 }; // where the lips meet on every head: height, how far forward, and how far out the corners are, in metres
 const EYE = 1.8716; // how high the middle of the eyes is
+
+// The upper lid of the shared head peaks outside the pupil and hangs
+// low on the inside. Round the arch over the iris, leaving both corners
+// in place. Only the moving lid has vertical travel in the blink track.
+// Transfer the lift to every neutral scan and pay it back on closing.
+export function archLids(scans, blink, at, P) {
+  for (let i = 0; i < at.length; i++) {
+    const j = 3 * i + 1, v = 3 * at[i], travel = -blink[j];
+    if (travel < .0001) continue;
+    const x = Math.abs(P[v]), y = P[v + 1];
+    const arch = Math.exp(-(((x - .031) / .0108) ** 2));
+    // The two layers at the outer corner sit a fraction of a
+    // millimetre apart. Lift the upper one in proportion to its travel.
+    const spread = sm(.038, .044, x);
+    const lift = .00205 * arch * sm(.0001, .0015 + .0022 * spread, travel) * sm(1.891, 1.875, y);
+    for (const d of scans) d[j] += lift;
+    blink[j] -= lift;
+  }
+}
+// Pairs on the inner rim, from the tear duct to the outside of the iris.
+// The eyelashes attach farther apart and cannot serve as contact points.
+// The neutral blink was fitted before each player's resting expression.
+// Measure the remaining travel separately for each eye once per fitting.
+const CONTACT = [
+  [[2910, 3818], [4157, 4520], [3806, 2915]],
+  [[2506, 2514], [4223, 4814], [2507, 2512]]
+];
+export function blinkFit(P, blink, nth) {
+  return CONTACT.map(eye => {
+    let extra = 0;
+    for (const [upper, lower] of eye) {
+      const drop = blink[3 * nth.get(lower) + 1] - blink[3 * nth.get(upper) + 1];
+      const gap = P[3 * upper + 1] - P[3 * lower + 1];
+      // Allow a small overlap between samples on the curved margins.
+      if (drop > .001) extra = Math.max(extra, (gap + .00036) / drop - 1);
+    }
+    return Math.min(.16, extra);
+  });
+}
+
 // Both halves of a face do the same: the shared smile was a third higher on his left. What is uneven about a man is his own, and comes from bearing.js. Eyelids are left alone, because they were fitted to the eyeballs
 function even(E, names, at, P) {
   const C = .003, rows = new Map(), row = y => Math.floor(y / C), seen = []; at.forEach((v, i) => { if (P[v * 3 + 1] < 1.72 || P[v * 3 + 2] < 0) return; const k = row(P[v * 3 + 1]); seen.push(i); if (!rows.has(k)) rows.set(k, []); rows.get(k).push(i); });
   const pairs = []; for (const i of seen) { const v = at[i] * 3, x = -P[v], y = P[v + 1], z = P[v + 2]; let best = -1, m = C; for (let k = row(y) - 1; k <= row(y) + 1; k++) for (const j of rows.get(k) || []) { const w = at[j] * 3, d = len3(P[w] - x, P[w + 1] - y, P[w + 2] - z); if (d < m) { m = d; best = j; } } if (best >= 0) pairs.push([i, best, .5 * sm(.0028, .0012, m)]); }
   names.forEach((n, e) => { if (n === 'blink' || n === 'down') return; const d = E[e], o = d.slice(); for (const [i, j, k] of pairs) for (let q = 0; q < 3; q++) d[i * 3 + q] += ((q ? o[j * 3 + q] : -o[j * 3]) - o[i * 3 + q]) * k; });
 }
+// The upper lip clears the incisors while the lower lip follows their
+// curve. The sides of the mouth turn back into the cheek as they rise.
+// Work on the shared expression before firm() fixes the teeth in place.
+function liftSmile(smile, i, x, y, z, jaw) {
+  const a = Math.abs(x), h = y - MOUTH.y;
+  if (a > .074 || h < -.032 || y >= 1.854 || z < .065) return;
+  const front = sm(.065, .111, z) * sm(1.854, 1.842, y);
+  const side = sm(.009, .029, a);
+  const spread = sm(.054, .029, a);
+  const band = front * spread * Math.exp(-((h / (.016 + .008 * side)) ** 2));
+  const middle = Math.exp(-((a / .009) ** 2));
+  const wing = Math.exp(-(((a - .016) / .008) ** 2));
+  // The jaw track distinguishes the upper and lower lip where the
+  // two rims turn into the mouth at the same height.
+  const lower = sm(-.002, -.009, jaw);
+  const arch = .00155 + .00028 * middle + .00342 * side - .00092 * sm(.021, .029, a);
+  // Thin the lower lip from below as it stretches over the teeth.
+  const roll = Math.exp(-(((h + .013) / .008) ** 2)) * sm(.022, .007, a) * sm(.114, .128, z);
+  smile[i + 1] += band * (arch + .00046 * wing + lower * (.00063 * middle - .00176 * wing))
+    + .00165 * roll;
+  smile[i] -= Math.sign(x) * band * (.00245 * lower * wing + .00260 * side);
+  smile[i + 2] -= band * (.00045 + .00365 * side) + .00062 * roll;
+
+  const cheek = front * Math.exp(-(((a - .040) / .020) ** 2) - ((h - .042) / .019) ** 2);
+  smile[i + 1] += .0012 * cheek;
+  smile[i + 2] += .00054 * cheek;
+}
+
 // E: the shapes, changed in place. names: which is which, at: which points of the mesh P they move. Everything goes by where a point is, so that no seam opens
 export function soften(E, names, at, P) {
   even(E, names, at, P);
@@ -16,7 +85,7 @@ export function soften(E, names, at, P) {
   for (let i = 0; i < at.length; i++) {
     const o = i * 3, v = at[i] * 3, x = P[v], y = P[v + 1], z = P[v + 2], mouth = sm(1.850, 1.835, y), lids = sm(1.888, 1.880, y), below = sm(EYE + .001, EYE - .004, y), front = sm(.085, .110, z), u = (Math.abs(x) - MOUTH.x) / .013, w = (y - MOUTH.y) / .014, corner = Math.exp(-u * u - w * w) * front, middle = Math.exp(-((x / .017) ** 2) - ((y - MOUTH.y) / .013) ** 2) * front;
     // a smile goes out as much as up, and narrows the eyes from below
-    const lid = focus[o + 1] * below; smile[o] *= 1 + .40 * mouth; smile[o + 1] = smile[o + 1] * (1 - .44 * mouth * sm(.006, .020, Math.abs(x))) + lid * .38;
+    const lid = focus[o + 1] * below; smile[o] *= 1 + .40 * mouth; smile[o + 1] = smile[o + 1] * (1 - .44 * mouth * sm(.006, .020, Math.abs(x))) + lid * (WOMEN ? .31 : .38);
     // The cheek rises and rounds under the outer eye, tapering off before the lid seam.
     const cheek = Math.exp(-(((Math.abs(x) - .043) / .022) ** 2) - ((y - 1.839) / .016) ** 2) * front * sm(1.862, 1.850, y);
     smile[o + 1] += .0032 * cheek;
@@ -29,6 +98,17 @@ export function soften(E, names, at, P) {
     for (let q = 0; q < 3; q++) sad[o + q] *= 1 - .55 * mouth; // disappointed, not in tears
     for (let q = 0; q < 3; q++) focus[o + q] *= 1 - .55 * lids; // a hard look is in the brow. The eyes stay open
     shut[o + 1] -= .0012 * middle; // the lips meet a little lower, halfway between where the two were
+    if (WOMEN) {
+      liftSmile(smile, o, x, y, z, S.jaw[o + 1]);
+      // The lips part at the centre first. Keep the corners attached
+      // to the cheek during a breath and ease the pull of the jaw.
+      const side = sm(.005, .026, Math.abs(x)) * sm(.035, .026, Math.abs(x));
+      const rim = side * sm(.105, .122, z) * sm(.019, .005, Math.abs(y - MOUTH.y));
+      S.part[o + 1] *= 1 - .58 * rim;
+      shut[o + 1] *= 1 - .39 * rim;
+      const hinge = sm(.003, -.004, y - MOUTH.y);
+      S.jaw[o + 1] *= 1 - .38 * rim * hinge;
+    }
   } return E;
 }
 // The teeth and the tongue, which are pieces of their own inside the head: [upper, lower], each as [which of `at`, how firmly it is held (less where the gums are sewn to the lips), whether it is in front]. ix: the triangles of the head, up to end

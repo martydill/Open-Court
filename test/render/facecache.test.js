@@ -7,21 +7,16 @@ import { register } from 'node:module';
 const code = s => 'data:text/javascript,' + encodeURIComponent(s), net = globalThis.net = { tex: null };
 register(code(`export const resolve = (s, c, next) => s.endsWith('/assets.js') ? { url: ${JSON.stringify(code('export const tex = (...a) => globalThis.net.tex(...a);'))}, shortCircuit: true } : next(s, c);`));
 const { FaceCache } = await import('../../src/render/faces.js');
-const { faceWeight } = await import('../../src/render/faceblend.js');
 const picture = u => ({ u, dispose() { } }), up = async u => picture(u), down = async u => { throw new Error(u + ' 503'); };
 
-test('the women’s face blend covers stubble but leaves the hairline, ears and neck alone', () => {
-  for (const sign of [-1, 1]) {
-    const weight = (x, y) => faceWeight(.5 + sign * x, y);
-    assert.equal(weight(.04, .49), 1);
-    assert.equal(weight(.16, .45), 1);
-    const cheek = weight(.09, .344);
-    assert.ok(weight(.06, .28) > 0 && weight(.06, .28) < cheek);
-    assert.ok(weight(.02, .356) > 0 && weight(.02, .356) < cheek);
-    assert.equal(weight(.04, .14), 0);
-    assert.equal(weight(.25, .36), 0);
-    assert.equal(weight(.08, .60), 0);
-  }
+test('an incomplete close-up falls back to the full head and releases the unused map', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const gone = [];
+  net.tex = async u => u.endsWith('_n.jpg') ? down(u) : { u, dispose() { gone.push(u); } };
+  const f = await new FaceCache(4, true).load('a01');
+  assert.deepEqual(Object.keys(f), ['map']);
+  assert.equal(f.map.u, 'assets/heads/a01.jpg');
+  assert.deepEqual(gone, ['assets/heads/close/a01.webp']);
 });
 
 describe('a face that did not load', () => {

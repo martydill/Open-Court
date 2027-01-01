@@ -20,25 +20,117 @@ export function proportions(p) {
   out.cheek = Math.min(out.cheek, out.cran + .040); // hold back the cheekbones on a narrow skull
   return { ...out, dome: n() * .0026, rise: n() * .0026, back: n() * .0036 };
 }
+// The turn just below the ear and the arc below the mouth are independent.
+// Distances in metres. A fuller jaw can end in a small, rounded chin.
+// Each row sets the angle width, lower cheek, chin width, chin lift and temple inset.
+const OUTLINE = {
+  oval:    [.0028, .0044, .0027, .0031, .0019],
+  long:    [.0028, .0039, .0029, .0014, .0024],
+  round:   [.0032, .0058, .0036, .0039, .0017],
+  square:  [.0040, .0049, .0041, .0017, .0012],
+  heart:   [.0017, .0039, .0017, .0024, .0007],
+  diamond: [.0020, .0028, .0021, .0023, .0030]
+};
 // Fit the proportions to the shared scan only after bones.js has used
 // the relative measurements to choose the individual features.
 export function skull(p) {
   const out = proportions(p);
   if (WOMEN) {
-    out.low = .62 * out.low - .104;
-    out.jaw = .80 * out.jaw - .052;
-    out.cheek = .70 * out.cheek - .012;
-    out.cran += .018;
+    // The scans already supply the jaw angle and some of the height
+    // difference below the eyes. Leave room for the individual profile.
+    out.outline = OUTLINE[out.face];
+    // Leave the distance below the lower lip in the scan. A second
+    // shortening here used to crowd the mouth against the chin.
+    out.low = .66 * out.low - .017;
+    out.jaw = .62 * out.jaw - .062;
+    out.cheek = .80 * out.cheek + .022;
+    out.cran *= .78;
+    out.up += .033;
   }
   return out;
 }
 // Where a face is measured (the lowest and highest y, and the furthest back), the width in metres from which it is held back, and the most it can come to
 const WIDEST = { cheek: [1.840, 1.860, .03, .147, .157], jaw: [1.785, 1.810, -.02, .126, .139] };
 // The same skull, but with cheeks and jaw no wider than looks right. Some scans are broad already, and a broad shape on top of that looks swollen. P: his head before it is bent, rest: the shared one, which says where on the face a point is, at: which points to go by
-export function eased(k, P, rest, at) {
-  const out = { ...k }; for (const m in WIDEST) { const [low, high, back, from, most] = WIDEST[m]; let a = 9, b = -9; for (const v of at) { const x = P[v * 3], y = rest[v * 3 + 1]; if (y > low && y < high && rest[v * 3 + 2] > back) { a = Math.min(a, x); b = Math.max(b, x); } } const w = b - a, slim = SLIM[m] * 2 * past(w / 2), want = w * (1 + k[m]) - slim, room = most - from; if (want > from) out[m] = (from + room * (1 - Math.exp((from - want) / room)) + slim) / w - 1; } return out;
+export function eased(k, P, rest, at, headCount = P.length / 3) {
+  const out = { ...k }; for (const m in WIDEST) { const [low, high, back, from, most] = WIDEST[m]; let a = 9, b = -9; for (const v of at) { const x = P[v * 3], y = rest[v * 3 + 1]; if (y > low && y < high && rest[v * 3 + 2] > back) { a = Math.min(a, x); b = Math.max(b, x); } } const w = b - a, slim = SLIM[m] * 2 * past(w / 2), want = w * (1 + k[m]) - slim, room = most - from; if (want > from) out[m] = (from + room * (1 - Math.exp((from - want) / room)) + slim) / w - 1; }
+  if (WOMEN) balanceHeight(out, P, rest, at, headCount);
+  return out;
+}
+
+// Measure after the scan, the individual features and the skull bend.
+// A compressed scan can otherwise put the lower lip right above the
+// tip of the chin. Use the central lid margins and the underside of the
+// chin pad so the measurements ignore both the eyeballs and the neck.
+function balanceHeight(k, P, rest, at, headCount) {
+  const place = bend(k);
+  let span = 0, level = 0, samples = 0, base = Infinity;
+  for (const v of at) {
+    if (v >= headCount) continue; // Skip the separate eyeballs and lashes.
+    const j = v * 3, m = Math.abs(rest[j]), y = rest[j+1], z = rest[j+2];
+    const rim = Math.abs(m-.033) < .003 && Math.abs(y-1.872) < .006 && z > .112;
+    const pad = m < .010 && y > 1.740 && y < 1.772 && z > .103;
+    if (!rim && !pad) continue;
+    const [x, h] = place([P[j], P[j+1], P[j+2]]);
+    if (pad) base = Math.min(base, h);
+    else { span += 2 * Math.abs(x); level += h; samples++; }
+  }
+  if (!samples || !Number.isFinite(base)) return;
+  // Allow wide-set eyes on a short face and vice versa. Correct only
+  // part of the difference, retaining the scan's individual proportions.
+  const spacing = .65 * span / samples + .35 * .063;
+  const height = level / samples - base;
+  const target = spacing * (1.84 + k.low);
+  k.low += clamp(.66 * (target - height), -.005, .007) / .111;
 }
 const soft = t => t > 0 ? t * t / (t + .010) : 0, bell = (d, r) => Math.exp(-(d / r) * (d / r)); // soft: grows from 0 without a corner
+
+// Work on the dressed head, where the cheek and jaw already carry
+// the scan's depth. Fade behind the ear and below the collar seam.
+function outline(k, x, y, z, g, o) {
+  const [angle, cheek, width, lift, inset] = k.outline;
+  const m = Math.abs(x), side = Math.sign(x);
+  if (y < 1.885) {
+    // Run a curved border from just in front of the ear down to
+    // the chin. Drop the back corner and carry it around the jaw.
+    const rim = 1.800 - .29 * (z - .035), fade = sm(0, .32, g);
+    const jaw = fade * sm(.003, .035, z) * sm(.088, .032, z)
+      * sm(.021, .053, m) * bell(y - rim, .029);
+    const mass = fade * sm(.024, .049, m) * sm(.023, .069, z)
+      * sm(.112, .060, z) * bell(y - 1.812, .032);
+    const pad = fade * bell(m - .026, .020) * sm(.050, .095, z)
+      * bell(y - 1.778, .021) * sm(.004, .018, m);
+    // In front of the masseter the jaw turns towards the chin. Carry
+    // the underside forward in a continuous arc. The previous separate
+    // bulges under the ear and at the chin left a notch between them.
+    const border = fade * bell(m - .036, .023) * bell(z - .092, .035)
+      * bell(y - 1.778 - .38 * (m - .034), .023);
+    o[0] += side * ((angle - .0027) * jaw + (cheek - .0024) * mass
+      + .60 * width * pad + .00175 * border * sm(.006, .024, m));
+    o[1] -= (.0012 + .34 * angle) * jaw + .0016 * mass + .0026 * border;
+    // Fill the plane in front of the masseter as it turns into the
+    // side of the mouth, without widening the lip seam.
+    const curve = fade * sm(.017, .042, m) * sm(.049, .085, z)
+      * bell(y - 1.813, .024);
+    o[2] += .0013 * mass + .0011 * pad + .58 * cheek * curve + .0026 * border;
+    // Give the chin a broad front below the labiomental fold. Its
+    // height varies separately from the position of the lips.
+    const front = fade * sm(.052, .098, z) * sm(.056, .016, m);
+    const chin = front * sm(1.798, 1.764, y);
+    o[1] += (lift - .002) * chin - .0013 * chin * bell(m, .019);
+    o[2] += front * (.0023 * bell(y - 1.766, .015) - .0011 * bell(y - 1.788, .007));
+    // Bring the underside of the jaw up to meet the throat.
+    const under = fade * sm(1.787, 1.756, y)
+      * sm(.012, .057, z) * sm(.052, .019, m);
+    o[1] += .003 * under * sm(.113, .069, z);
+    o[2] -= .0038 * under * sm(.093, .060, z);
+  }
+  // Round the forehead above the lateral brow. The eye and lashes
+  // pass through the rigid socket guard in bend().
+  const temple = sm(.036, .067, m) * sm(.008, .049, z) * bell(y - 1.910, .035);
+  o[0] += side * (.0018 - inset) * temple;
+  o[2] += .0034 * bell(y - 1.919, .032) * sm(.033, .117, z);
+}
 function push(k, x, y, z, o) {
   const g = free(y, z); if (!g) { o[0] = o[1] = o[2] = 0; return; }
   const a = sm(WOMEN ? 1.779 : 1.795, 1.852, y), b = sm(1.872, 1.922, y), front = sm(-.045, .030, z), blend = l => (1 - a) * l.jaw * front + a * ((1 - b) * l.cheek + b * l.cran);
@@ -53,8 +145,9 @@ function push(k, x, y, z, o) {
     // Move the lips, teeth and jaw together. The eye guard in bend()
     // keeps the socket and both lids on the same sphere.
     const lower = sm(1.857, 1.807, y), chin = sm(1.807, 1.765, y);
-    o[2] -= g * sm(.018, .095, z) * (.005 * lower + .004 * chin);
-    o[1] += g * sm(.015, .060, z) * sm(.012, .057, Math.abs(x)) * .003 * lower;
+    o[2] -= g * sm(.018, .095, z) * (.002 * lower + .0047 * chin);
+    o[1] -= g * sm(.015, .060, z) * sm(.012, .057, Math.abs(x)) * .0012 * lower;
+    if (k.outline) outline(k, x, y, z, g, o);
   }
 }
 // Bends one place. An eye moves as one piece with its lids, because it has to stay round to turn. Returns a function that adds to a point, a list of three numbers.
@@ -63,5 +156,94 @@ export function bend(k) {
   return ([x, y, z]) => {
     if (y < 1.72 || Math.abs(x) > .16) return [x, y, z]; push(k, x, y, z, o); const m = Math.abs(x), w = sm(1.9, 1.0, Math.hypot((m - EYE[0]) / .0215, (y - EYE[1]) / .0185)) * sm(.045, .075, z) * sm(.003, .013, m);
     e[0] = eye[0] * Math.sign(x); e[1] = eye[1]; e[2] = eye[2]; return [x + o[0] + (e[0] - o[0]) * w, y + o[1] + (e[1] - o[1]) * w, z + o[2] + (e[2] - o[2]) * w];
+  };
+}
+
+// Smooth the surface itself where the different sculpts meet. Restrict
+// motion to the normal so the skin doesn't slide across the features.
+// Precompute once on the welded head. All copies across a UV seam must
+// receive the same correction, including in the rest-position attribute.
+export function fairing(rest, normals, triangles, weld) {
+  const points = new Map();
+  for (let v = 0; v < weld.length; v++) {
+    if (v !== weld[v]) continue;
+    const i = v * 3, x = Math.abs(rest[i]), y = rest[i + 1], z = rest[i + 2];
+    if (y < 1.736 || y > 1.960 || z < .010) continue;
+    // The brow stretches differently on each scan. Fair the forehead
+    // before subdividing to avoid carrying a crease up to the hairline.
+    const forehead = sm(1.885, 1.902, y) * sm(1.960, 1.937, y) * sm(.020, .068, z);
+    // Leave the moving lid margins, nose, mouth and the ear root alone.
+    const side = sm(.026, .044, x) * sm(.010, .039, z) * sm(.078, .063, x);
+    const chin = sm(1.796, 1.780, y) * sm(.050, .080, z);
+    const underEye = sm(.016, .030, x) * sm(.065, .096, z) * sm(1.827, 1.853, y);
+    // Blend the temple into the cheekbone outside the lateral canthus.
+    const temple = sm(.048, .062, x) * sm(.079, .070, x) * sm(.016, .046, z)
+      * sm(1.842, 1.860, y) * sm(1.922, 1.900, y);
+    const weight = Math.max(temple, forehead, Math.max(side, chin, underEye)
+      * sm(1.736, 1.757, y) * sm(1.863, 1.852, y));
+    if (weight > .001) points.set(v, { i, weight, neighbours: new Set(), copies: [] });
+  }
+  for (let v = 0; v < weld.length; v++) points.get(weld[v])?.copies.push(v * 3);
+  for (let t = 0; t < triangles.length; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const p = points.get(weld[triangles[t + k]]);
+      if (!p) continue;
+      for (const j of [1, 2]) p.neighbours.add(3 * weld[triangles[t + (k + j) % 3]]);
+    }
+  }
+  const surface = [...points.values()].filter(p => p.neighbours.size >= 3);
+  for (const p of surface) {
+    const { i } = p;
+    p.edges = [...p.neighbours].map(j => {
+      const d = Math.hypot(rest[i] - rest[j], rest[i + 1] - rest[j + 1], rest[i + 2] - rest[j + 2]);
+      return { j, w: 1 / Math.max(.001, d) };
+    });
+    const total = p.edges.reduce((sum, edge) => sum + edge.w, 0);
+    for (const edge of p.edges) edge.w /= total;
+    p.neighbours = null;
+  }
+  // Measure the nearly vertical edges across the fold below the lip.
+  // A short jaw and a low borrowed mouth can compress this fold to zero.
+  const fold = [], pad = [];
+  for (const { i, edges } of surface) {
+    if (Math.abs(rest[i]) > .012 || rest[i+2] < .125 ||
+        rest[i+1] < 1.779 || rest[i+1] > 1.782) continue;
+    for (const { j } of edges) {
+      const dy = rest[j+1] - rest[i+1];
+      if (dy > .0025 && dy < .005 && Math.abs(rest[j]-rest[i]) < .002)
+        fold.push({ a: i+1, b: j+1, dy });
+    }
+  }
+  for (let i = 0; i < 3 * weld.length; i += 3) {
+    const k = sm(.036, .012, Math.abs(rest[i])) * sm(.063, .113, rest[i+2])
+      * sm(1.737, 1.766, rest[i+1]) * sm(1.791, 1.773, rest[i+1]);
+    if (k > 0) pad.push({ y: i+1, k });
+  }
+  return (P, off) => {
+    // Restore space below the mouth without changing the moving lip.
+    // The falloff over 18 mm has a peak slope of 1 per 12 mm.
+    let drop = 0;
+    for (const { a, b, dy } of fold) drop = Math.max(drop, .012 * (.24 - (P[b]-P[a])/dy));
+    if (drop > 0) for (const { y, k } of pad) {
+      const shift = Math.min(.004, drop) * k;
+      P[y] -= shift;
+      off[y] -= shift;
+    }
+    for (let pass = 0; pass < 4; pass++) {
+      for (const p of surface) {
+        const i = p.i;
+        let d = 0;
+        for (const { j, w } of p.edges) {
+          d += w * (normals[i] * (P[j] - P[i]) + normals[i + 1] * (P[j + 1] - P[i + 1])
+            + normals[i + 2] * (P[j + 2] - P[i + 2]));
+        }
+        p.step = .54 * p.weight * clamp(d, -.0014, .0014);
+      }
+      for (const p of surface) for (const i of p.copies) for (let k = 0; k < 3; k++) {
+        const delta = p.step * normals[p.i + k];
+        P[i + k] += delta;
+        off[i + k] += delta;
+      }
+    }
   };
 }
