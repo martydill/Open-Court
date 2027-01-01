@@ -67,7 +67,13 @@ export class Squad {
   // --------------------------------------------------------------- every frame
   // copy the poses from the game
   sync() {
-    const { G, stage } = this.app, S = this.seen, dt = G === S.G ? clamp(G.t - S.t, 0, .2) : 0; if (G !== S.G) { S.G = G; for (const q of this.players) q.cl.on = false; } S.t = G.t; if (this.queue.length) this.dress(this.queue.shift());
+    const { G, stage } = this.app, S = this.seen, dt = G === S.G ? clamp(G.t - S.t, 0, .2) : 0; if (G !== S.G) { S.G = G; for (const q of this.players) q.cl.on = false; } S.t = G.t;
+    if (this.queue.length) {
+      const i = this.queue.shift();
+      // A late face from the previous game must not overwrite a model
+      // being dressed off camera for the next menu lineup.
+      if (this.app.mode !== 'menu' || G.p[i].team === 0) this.dress(i);
+    }
     for (const c of this.coaches) { c.mesh.visible = !stage.inGym; if (!stage.inGym) c.update(dt, G.ball, G.p); }
     this.sideline.sync(G, dt); this.officials.sync(G, dt); this.press.sync(G, dt);
     G.p.forEach((p, i) => { if (p.off) return; const q = this.players[i]; if (!p.face) p.face = new Face(p, q.mood); if (dt > 0) p.face.update(G, dt); p.rig.write(q.bm); q.bm.set(p.face.w, q.x0); effort(p.rig, q.brawn, q.bm, q.x0); q.wet.value = p.wet || 0; q.cloth.step(q.cl, q.bm, dt, q.x0 + 16); q.sk.boneTexture.needsUpdate = true; });
