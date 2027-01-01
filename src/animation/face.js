@@ -131,6 +131,12 @@ export class Face {
         g[I.smile] = J * (.89 - .20 * sweet);
         g[I.jaw] = Math.max(g[I.jaw] * (1 - J), J * open * (.085 + .025 * Math.sin(.7 * this.br)));
         g[I.part] *= 1 - .88 * J;
+        if (B.mouth.roll) {
+          // Let the lips part over the incisors once the cheeks rise.
+          // More lift at the corners alone pulls the grin into a V.
+          g[I.smile] -= .035 * J;
+          g[I.part] += .08 * J * open;
+        }
       } else {
         const y = emo ? .5 + .5 * Math.sin(this.br * .7) : .5;
         g[I.smile] = (cool ? .45 : roar ? .50 : 1) * J * (1 - .6 * sweet);

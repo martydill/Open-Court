@@ -2,7 +2,7 @@ Open Court - third-party material
 
 Motion: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), subject 124 takes 05, 06 and 12 (basketball jump shot, layup and standing), subject 06 takes 02, 10, 12 and 13 (dribbling), subject 102 takes 10, 20, 21, 24, 25, 27, 28, 29, 32, 33 (basketball movement) and subject 76 take 04 (defensive stance). The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed).
 
-The facial surface reference was derived from MakeHuman base.obj and adult female macro targets (github.com/makehumancommunity/makehuman, CC0 1.0).
+The facial surfaces and feature shapes were derived from MakeHuman base.obj, adult female macro targets and head, cheek, chin, eyelid, nose and mouth targets (github.com/makehumancommunity/makehuman, CC0 1.0).
 
 Avatars, coaches, head shapes, facial expressions, skin textures, crowd motion and player reactions: Microsoft Rocketbox Avatar Library (github.com/microsoft/Microsoft-Rocketbox), modified. Licence:
 
