@@ -182,6 +182,10 @@ For an overhead swing, `roll` gives the time when the palm starts turning from t
 
 On a reverse, continue the free arm’s sweep into the pose after release. At the rim the jump clock can return to the exact catch height after the hips have already dropped below it. Start the stretch from their last visible height and ease into the swing. The speed checks in `test/looks.test.js` compare consecutive displacements so a sudden reversal shows up even if each step is short.
 
+For a drop from the rim, `Movement.action` resumes the frozen jump slowly and accelerates it toward the landing. In `Posing.sink`, let the arm stretch fade over that same interval. The vertical part of the swing carries into the drop and its correction reaches zero at the plant. Watch a release on the backswing from the side. The second foot should follow the actual direction of travel even when the chest still faces the glass.
+
+In `Rig.touchdown`, sample descent speed before the knees compress. A release from the rim has a known velocity at the floor, so use it instead of sampling halfway through the short drop. Weight, descent speed and horizontal speed govern the extra bend at the knees and the time to the lowest point. Cap the extra compression at 4.2 cm. Keep these measurements out of the game simulation. `test/landings.test.js` compares the same build at two weights on jumpers, rebounds, layups and rim drops.
+
 When he drops from a hang, release the grip in `Hands.onRim` and lower the wrists with the shoulders. Leaving the hands fixed to the rim until the arms fade out makes the elbows buckle at landing. `test/looks.test.js` checks how far the joints turn between pictures, as well as the distance from the fingers to the ball.
 
 On the long jump (`fly`), look for the elbow folding as the ball comes back by his ear, then straightening as the dunking shoulder comes forward. The free arm sweeps back to balance the reach. On one-handed lobs and putbacks, `lobArm` keeps that hand away from the incoming ball. Check both hands with Mirror in the viewer. On a tomahawk, finish the shoulder turn before release so the hand can follow the ball down through the ring.

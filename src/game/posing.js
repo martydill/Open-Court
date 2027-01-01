@@ -78,10 +78,11 @@ export class Posing {
   sink(f, dt) {
     const { p, a, H } = f, S = p.s;
     if (a.dropped) {
-      f.lift -= (a.sag || 0) * (1 - sm(0, .28, a.dt));
-      // The clip resumes partway through a fall. Let the hips pick
-      // up speed again before joining it at the landing.
-      f.lift += 2.6 * a.dt * (1 - clamp(a.dt / .14, 0, 1)) ** 2;
+      // The clip now accelerates from the grip. Fade the arm stretch
+      // over this particular drop, reaching the original pose at plant.
+      const { vy, duration } = a.fall;
+      f.lift += vy * a.dt * Math.max(0, 1 - a.dt / duration);
+      f.lift -= (a.sag || 0) * (1 - sm(0, duration, a.dt));
       return;
     }
     // The catch puts the jump clock back at the grip height. Start

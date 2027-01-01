@@ -31,26 +31,107 @@ export class Dunking {
     const lift = clamp(liftFor(high), -.35, .95), off = D.stand || SHORT; let hang = 0; if (!G.mine(p)) hang = A.r() < (free > 2.6 ? .5 : .16) * (D.hang ?? 1) ? .45 + A.r() * .6 : 0;
     return { name: 'layup', drib: G.ball.st === 'drib', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: (D.two ? side : left) ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .12, lift, high, descent, reach: p.s * p.rig.armL, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
   }
-  // hanging on the rim after a dunk. True while he is up there, and the clip waits for him.
+  // Project the final stride onto the approach. The derivative of the
+  // approach curve at the ring is .88, in clip time. Convert to m/s.
+  speed(a) {
+    const run = (a.ex - a.x) * a.ux + (a.ez - a.z) * a.uz;
+    return Math.max(0, .88 * run * a.air / (a.rel - a.t0));
+  }
+  // A running finish with room above the ring drives the ball harder.
+  // Contact costs power even when the shooter finishes through it.
+  power(a) {
+    const hit = a.body ? sm(1.5, 5, a.body.v) * (1 - a.body.k) : 0;
+    return clamp(.76 + .22 * sm(0, 4, this.speed(a)) + .14 * sm(.08, .31, a.high)
+      + (a.two ? .065 : 0) - .22 * hit, .65, 1.18);
+  }
+  // Freeze the jump at full reach. A grip catches the descent, never
+  // the ascent, and the original release button still controls the drop.
   hang(p, a, dt) {
-    const G = this.G; if (a.D.spin) a.yaw = this.facing(a, a.t); const held = a.user && G.controls.held; let on = false;
-    // top: how high his hips are when he hangs with his arms all but straight. He stops there exactly, not at the first frame past it, and once he has fallen by he can't catch the rim. With his back to the glass he swings further from it, so he hangs higher.
-    const hips = t => p.rig.lift(G.L.root(a.clip, t, [0, 0, 0])[1]) * p.s + liftAt(a.descent, t), top = CT.RIM - (a.back ? HANG - .03 : HANG) - (1.2 + .62 * (p.rig.armL - 1)) * p.s; if (a.done && !a.hg && hips(a.t) < top - .05) a.late = true;
+    const G = this.G;
+    if (a.D.spin) a.yaw = this.facing(a, a.t);
+    if (!a.done || a.lost) return false;
+    if (a.dropped) {
+      a.th *= Math.exp(-dt * 7);
+      return false;
+    }
+    const hips = t => p.rig.lift(G.L.root(a.clip, t, [0, 0, 0])[1]) * p.s + liftAt(a.descent, t);
+    const top = CT.RIM - (a.back ? HANG - .03 : HANG) - (1.2 + .62 * (p.rig.armL - 1)) * p.s;
     a.descent.top = top;
-    if (a.done && !a.lost && !a.dropped && !a.late && (a.hang > 0 || held || a.hg)) {
-      if (hips(a.t) < top + .001 && (a.user ? held && a.hg < 1.7 : a.hg < a.hang)) {
-        if (!a.hg) { let lo = a.t - (a.advance ?? dt * a.air), hi = a.t; if (hips(lo) > top) { for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (hips(m) > top) lo = m; else hi = m; } a.t = hi; } }
-        on = true; if (!a.hg) { a.hx = p.x; a.hz = p.z; G.emit('hang', { by: p.id }); } a.hg += dt; G.misconduct.hanging(p); const m = dt * .34 * Math.exp(-a.hg * 3.4); a.hx += a.ux * m; a.hz += a.uz * m; a.th = .50 * Math.sin(4.3 * a.hg) * Math.exp(-.85 * a.hg);
-      } else if (a.hg) { a.dropped = true; a.dt = 0; G.emit('drop', { by: p.id }); }
-    } if (!on && a.th) a.th *= Math.exp(-dt * 7); return on;
+    const held = a.user ? G.controls.held && a.hg < 1.7 : a.hg < a.hang;
+    if (!a.hg) {
+      const lo0 = a.t - (a.advance ?? dt * a.air);
+      if (hips(a.t) < top - .05 && (!held || hips(lo0) < top)) a.late = true;
+      if (a.late || !held || hips(a.t) > top + .001) return false;
+      let lo = lo0, hi = a.t;
+      if (hips(lo) > top) {
+        for (let i = 0; i < 12; i++) {
+          const m = (lo + hi) / 2;
+          if (hips(m) > top) lo = m; else hi = m;
+        }
+        a.t = hi;
+      }
+      a.hx = p.x; a.hz = p.z;
+      // The shoulders absorb some of the approach. Use a shorter
+      // effective pendulum than the full distance to the hips.
+      const length = 1.19 * p.s, speed = this.speed(a);
+      const impulse = Math.min(2.62, speed * (a.two ? .76 : .81)) * (a.back ? .84 : 1);
+      a.swing = { length, omega: impulse / length, speed: impulse };
+      G.emit('hang', { by: p.id });
+    } else if (!held) {
+      // Project the tangent at release onto the court and the vertical.
+      // Solve the flight time to the landing pose with gravity in m/s².
+      const { length, omega, speed } = a.swing;
+      const vy = length * omega * Math.sin(a.th);
+      const height = Math.max(.15, top - hips(a.land));
+      const duration = (vy + Math.sqrt(vy * vy + 2 * GRAVITY * height)) / GRAVITY;
+      a.fall = { start: a.t, speed, vy, duration };
+      a.dropped = true; a.dt = 0;
+      G.emit('drop', { by: p.id });
+      return false;
+    }
+    a.hg += dt;
+    G.misconduct.hanging(p);
+    this.swing(a, dt);
+    return true;
+  }
+  swing(a, dt) {
+    const q = a.swing, gravity = GRAVITY / (.68 * q.length);
+    // Short symplectic steps keep the grip stable across frame rates.
+    const steps = Math.max(1, Math.ceil(dt * 240)), h = dt / steps;
+    const drag = Math.exp(-(a.two ? 2.45 : 2.15) * h);
+    for (let i = 0; i < steps; i++) {
+      q.omega = (q.omega - gravity * Math.sin(a.th) * h) * drag;
+      a.th += q.omega * h;
+    }
+    // As the elbows straighten the body settles under the grip. Carry
+    // the derivative of that motion into an early release as well.
+    const stretch = Math.exp(-3.4 * a.hg);
+    q.offset = .10 * (1 - stretch) + q.length * Math.sin(a.th);
+    q.speed = .34 * stretch + q.length * q.omega * Math.cos(a.th);
   }
   // A lower jumper has less distance to fall to the same grip. Below it everyone drops from the rim.
   rimLift(p, a) {
     const { descent } = a, full = liftAt(descent, a.t), y = p.rig.lift(this.G.L.root(a.clip, a.t, [0, 0, 0])[1]) * p.s + full;
     return mix(full, liftAt(a), clamp((y - descent.top) / (descent.start - descent.top), 0, 1));
   }
-  // his weight on the rim
-  bendRim(p, a, dt) { const G = this.G, R = G.hoops.rim[G.hoops.at(G.hoop(p.team))]; a.rt = (a.rt || 0) + dt; if (a.dropped) a.dt += dt; if (a.rt < .10 || a.hg && !a.dropped) R.load = a.hg ? 1 : .6; if (!a.hitR && a.rt > .035) { a.hitR = 1; R.v += a.two ? 4.4 : 3.4; G.emit('rim', { v: 4 }); } }
+  // One impulse on the throw-down. Once the grip holds, the hinge
+  // carries body weight and the extra tension at the bottom of the arc.
+  bendRim(p, a, dt) {
+    const G = this.G, R = G.hoops.rim[G.hoops.at(G.hoop(p.team))];
+    a.rt = (a.rt || 0) + dt;
+    const mass = clamp((p.pl.lb || 215) / 215, .65, 1.45);
+    if (a.hg && !a.dropped) {
+      const { length, omega } = a.swing;
+      const tension = Math.cos(a.th) + length * omega ** 2 / GRAVITY;
+      R.load = mass * clamp(tension, .65, 1.5);
+    } else if (a.rt < .10 && !a.dropped) R.load = .6 * mass * this.power(a);
+    if (!a.hitR && a.rt > .035) {
+      a.hitR = 1;
+      const hit = (a.two ? 4.4 : 3.4) * Math.sqrt(mass) * this.power(a);
+      R.v += hit;
+      G.emit('rim', { v: hit });
+    }
+  }
   // seconds from the start of the dunk to time t in its clip
   seconds(a, t) { const u = Math.max(a.t0, a.off0); return t <= u ? (t - a.t0) / a.rate : (u - a.t0) / a.rate + (t - u) / a.air; }
   // the drawn place of the ball at time t in the clip, with him at (x, z), and the middle of his shoulders. k: read the ball's keys at another time

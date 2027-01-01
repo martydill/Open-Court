@@ -4,12 +4,13 @@ import { clamp, sm, TAU } from '../math.js';
 import { HANDLES } from '../animation/handles.js';
 import { curve } from '../animation/dunks.js';
 import { drawn } from './dribble.js';
+import { GRAVITY } from './court.js';
 
 export function balance(f, pose) {
   const { p, a, take, arm, cel, sp, own, ball, vl, vf } = f;
   // The rebound clip keeps running on its own clock after the catch.
   const jump = a || (arm?.hands === 'chin' && arm.q.a);
-  if (jump && pose.act && !f.lie && !p.emo) landing(jump, pose);
+  if (jump && pose.act && !f.lie && !p.emo) landing(jump, pose, p.pl?.lb);
   if (f.impact && !f.lie) pose.nod = f.impact;
   if (f.bump && !f.lie) absorb(f, pose);
   if (a?.dunk || f.lie || p.emo) return;
@@ -238,15 +239,19 @@ function pivot({ post, sp, sd }, pose) {
 
 // Time in seconds relative to first sole contact. The action clock marks
 // the end of flight, but the captured feet still have a little way to go.
-function landing(a, pose) {
+function landing(a, pose, pounds = 215) {
   const block = a.name === 'block', finish = a.name === 'layup';
   if (!block && !finish && a.name !== 'shot') return;
   if (!a.land || a.fake || a.ft || a.down || a.hg && !a.dropped) return;
   const offset = block ? .055 : finish ? .018 : -.018;
-  const t = (a.t - a.land) / (a.dunk ? a.air : a.rate) - offset;
+  const elapsed = a.dropped ? a.dt - a.fall.duration : (a.t - a.land) / (a.dunk ? a.air : a.rate);
+  const t = elapsed - offset;
   if (t < -.21) return;
   const side = block ? a.show?.rival || a.show?.side || 1 : a.hand ? -1 : 1;
-  pose.touchdown = { t, side };
+  // A short drop is still accelerating when the step is planned. Use
+  // the velocity at the floor rather than the slower midair sample.
+  const down = a.dropped ? GRAVITY * a.fall.duration - a.fall.vy : null;
+  pose.touchdown = { t, side, down, mass: clamp(pounds / 215, .65, 1.45) };
   // The block clip already has its own deep crouch. Keep the shoulder
   // and ball work of a rebound independent of the foot taking the load.
   if (block) return;

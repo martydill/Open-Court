@@ -315,7 +315,10 @@ export class Hands {
       // As the shoulders travel forward, drive the wrist deeper through the hoop.
       if (deep && !keep && !a.hg) {
         const reach = Math.min(.14, Math.max(0, (p.x - a.ex) * a.ux + (p.z - a.ez) * a.uz));
-        P[0] += a.ux * reach * deep; P[1] -= .03 * deep; P[2] += a.uz * reach * deep;
+        // From a standing jump there is little forward carry. Finish
+        // the downward stroke with the wrist as the ring starts to give.
+        const follow = a.D.base === 'shot' ? .029 * sm(.015, .078, T) : 0;
+        P[0] += a.ux * reach * deep; P[1] -= (.03 + follow) * deep; P[2] += a.uz * reach * deep;
       }
       if (!a.lastH) a.lastH = []; if (main && a.lastH[i] && !a.lastH[i].left) { a.lastH[i].left = true; a.lastH[i].p = p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]); } /* where it really was, which may be short of the place it was sent to */ if (main && T < .06 && a.lastH[i]) { const k = 1 - Math.pow(1 - T / .06, 1.6), q = a.lastH[i]; P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } // on from where the dunk left it
       if (!main && a.D.free) { const k = sm(0, .34, T); this.balance(H, a, p, dv); const q = H[i]; if (k < 1) { P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } w = 1; } // from where it was held out

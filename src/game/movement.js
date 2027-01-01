@@ -132,7 +132,16 @@ export class Movement {
     if (!hang && !a.fake) {
       // Keep the approach and rim catch on their original clock. Once clear
       // of the rim, run through the drop faster, easing out at the plant.
-      if (a.dunk && a.t > a.off0) {
+      if (a.dunk && a.dropped) {
+        // Start from rest on the jump clock and accelerate through the
+        // descent. The last partial step continues into the landing.
+        const { start, duration } = a.fall;
+        a.dt += dt;
+        const u = Math.min(1, a.dt / duration);
+        const t = start + (a.land - start) * u * u + a.air * Math.max(0, a.dt - duration);
+        a.advance = t - a.t;
+        a.t = t;
+      } else if (a.dunk && a.t > a.off0) {
         const free = a.done && !a.hg && (a.miss || !(a.hang > 0 || a.user && G.controls.held));
         const fall = free ? sm(a.rel, a.rel + .09, a.t) * (1 - sm(a.land - .06, a.land + .03, a.t)) : 0;
         a.advance = dt * mix(a.air, clamp((a.land - a.rel) / .33, a.air, 1.22), fall);
@@ -161,13 +170,25 @@ export class Movement {
   // a set path to the spot under the rim, then on with what speed is left
   layup(p, a, own, dt) {
     const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
-    else if (a.hg && !a.dropped) { p.x = a.hx + a.ux * 1.19 * p.s * Math.sin(a.th); p.z = a.hz + a.uz * 1.19 * p.s * Math.sin(a.th); }
-    else if (a.dunk && !a.hg && (a.lost || a.late || !(a.hang > 0 || a.user && G.controls.held))) {
+    else if (a.hg && !a.dropped) {
+      const { offset } = a.swing;
+      p.x = a.hx + a.ux * offset; p.z = a.hz + a.uz * offset;
+    } else if (a.dropped) {
+      // Keep the signed speed through flight, even on the backswing.
+      // Brake over the first .12 seconds on the floor.
+      const { speed, duration } = a.fall;
+      const travel = t => {
+        const brake = clamp(t - duration, 0, .12);
+        return speed * (Math.min(t, duration) + brake * (1 - brake / .24));
+      };
+      const step = travel(a.dt) - travel(a.dt - dt);
+      p.x += a.ux * step; p.z += a.uz * step;
+    } else if (a.dunk && (a.lost || a.late || !(a.hang > 0 || a.user && G.controls.held))) {
       const prev = a.t - a.advance;
       if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
       const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);
       p.x += a.ux * travel; p.z += a.uz * travel;
-    } else { const k = a.dunk ? (a.hg ? 0 : .20) : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
+    } else { const k = a.dunk ? .20 : .55, f = Math.exp(-(a.t - a.rel) * (a.dunk ? 5 : 2.4)) * k; p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt; }
     p.z = clamp(p.z, -14.6, 14.6);
     const carry = a.down?.entry ? 1 : .5;
     p.vx = (p.x - px) / dt * carry; p.vz = (p.z - pz) / dt * carry;
