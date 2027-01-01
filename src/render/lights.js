@@ -4,10 +4,10 @@ import { lin } from '../game/league.js';
 const WIDE = 9.5; // metres from the middle to the edge of the area with shadows
 // Metres of penumbra per metre of separation. In the arena each shadow
 // represents a bank of overhead fixtures. Practice retains its smaller sources.
-const BANK = .089, SOFT = .035;
+const BANK = .106, RETURN = .142, SOFT = .035;
 const lamp = () => { const l = new THREE.DirectionalLight(); l.userData.o = new THREE.Vector3(); return l; };
-const HALL = { key: [null, 5.75, 5, 14, -3.7], back: [null, 4.45, -5, 13.6, 3.7], fill: [0xf1f6ff, 2.45, -10, 6, -4] };
-const PRACTICE_FILL = [-5, 9, -10];
+const HALL = { key: [null, 7.65, 8, 12.2, -5.4], back: [null, 4.85, -7.2, 11.4, 5.7], fill: [0xfff6ee, 1.62, -10, 5, -4] };
+const PRACTICE = { key: [5, 14, -3.7], back: [-5, 13.6, 3.7], fill: [-5, 9, -10] };
 export class Lights {
   constructor(scene, phone) {
     this.key = lamp(); this.back = lamp(); this.fill = lamp();
@@ -28,13 +28,15 @@ export class Lights {
     this.colour();
     for (const n of ['key', 'back', 'fill']) {
       const l = this[n], [color, power, ...from] = (place || HALL)[n];
-      const o = from.length ? from : n === 'fill' ? PRACTICE_FILL : HALL[n].slice(2);
+      const o = from.length ? from : PRACTICE[n];
       if (color != null) l.color.set(color);
       l.intensity = power; l.userData.o.set(...o);
     }
     this.spread = place ? SOFT : BANK;
-    this.key.shadow.intensity = place ? 1 : .87;
-    this.back.shadow.intensity = place ? 1 : .80;
+    // The wider bank behind the players fills in the key shadow.
+    this.backSpread = place ? SOFT : RETURN;
+    this.key.shadow.intensity = place ? 1 : .94;
+    this.back.shadow.intensity = place ? 1 : .76;
     this.updateShadows();
   }
   dim(k) { this.fill.intensity = HALL.fill[1] * (1 - .7 * k); }
@@ -51,7 +53,7 @@ export class Lights {
     for (const { shadow } of [this.key, this.back]) {
       const c = shadow.camera; c.left = c.bottom = -w; c.right = c.top = w; c.updateProjectionMatrix();
       shadow.normalBias = fine ? .010 : .028; shadow.bias = fine ? -.0003 : -.0006;
-      shadow.radius = this.spread * (c.far - c.near) / (2 * w);
+      shadow.radius = (shadow === this.back.shadow ? this.backSpread : this.spread) * (c.far - c.near) / (2 * w);
       shadow.needsUpdate = true;
     }
   }

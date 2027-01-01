@@ -57,6 +57,10 @@ The backboard uses the same haze map for coverage and roughness. Fingertip impre
 
 ## The arena
 
+The arena key is more directional than the wide bank behind the players. Each shadow radius follows the size of its own light bank through camera changes. Keep the sum of their intensities projected onto the floor close to the previous exposure. Indoor practice courts retain their original lamp positions.
+
+Under the players, warm reflected light changes toward the home colour in the painted lane. The boundary softens with height. Contact shading gives more weight to nearby objects overhead using the existing depth samples. Check a hand over a jersey and a chin over a collar. The final pass compresses bright RGB values together before tone mapping.
+
 - `Stage.arenaLight` sets the home tint, house lights and court before taking the environment picture. `Lights.updateShadows` converts the spread of each bank of fixtures from metres to shadow coordinates. Recalculate it after changing venues as well as when switching to close shots. The arena keeps the short contact shadows under the soles even when the longer shadows soften. Check a match, a visit to the gym and a return to play with `test/render/lighting.test.js`.
 - `uArena` controls the falloff across the apron and the broadcast grade in `FINAL_FRAG`. Live play gets the least sharpening, grain, vignette and bloom. The shallow-focus cameras keep some of the stronger treatment. Practice uses the original grade. Compare at a fixed quality level with the same side view, then look at the white lines against the apron and at the shadows on dark jerseys.
 
