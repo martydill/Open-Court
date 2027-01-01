@@ -25,11 +25,11 @@ export class Dribble {
   hand(p, u, v, o) {
     const L = this.G.L, A = p.A, side = p.sd, k = (u % 1 + 1) % 1 * 48, a = Math.floor(k) % 48, b = (a + 1) % 48, w = k - Math.floor(k), get = (n, c) => { const B = L.ball[n]; return B[a * 3 + c] * (1 - w) + B[b * 3 + c] * w; }, S = p.s, W = [0, 1, 2].map(c => mix(mix(get('dbA', c), get('dbB', c), A.dv), mix(get('dlA', c), get('dlB', c), A.dv), A.gk)), out = -W[0]; // captured with the right hand, so x is negative
     W[0] = side * clamp(out, .24, .46); W[1] -= (1.0 - A.hip) * .95; W[2] += clamp(v * .05, 0, .30); const e = curve(PITCH, u % 1, 1), g = curve(PITCH, u % 1, 2), h = curve(PITCH, u % 1, 3), dx = -side * .20, dz = .98, f = [dx * Math.cos(e), Math.sin(e), dz * Math.cos(e)], n = [dx * Math.sin(e), -Math.cos(e), dz * Math.sin(e)];
-    o.w = W.map(x => x * S); o.f = f; o.n = n; o.b = [0, 1, 2].map(c => W[c] * S + n[c] * g + f[c] * h); return o;
+    o.w = W.map(x => x * S); o.f = f; o.n = n; o.grip = [g, h]; o.b = [0, 1, 2].map(c => W[c] * S + n[c] * g + f[c] * h); return o;
   }
   // `at` puts the ball at a spot measured from the player: to his left, up, in front
   step(p, dt, at) {
-    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; p.dw.step = dt; this.settle(p, dt);
+    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = p.dw.grip = null; p.dw.step = dt; this.settle(p, dt);
     if (p.sp || p.cr || p.hs) p.dw.post = 0;
     if (p.sp) { this.spin(p, at); return; }
     const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (drawn(p)) this.handle(p, v, here, at); else if (p.cr) this.captured(p, v, here, at); else this.bounce(p, dt, v, at);
@@ -148,6 +148,7 @@ export class Dribble {
       ? this.flight(ball(wrist(PHR), release), ball(wrist(PHC), catchHand), u, PHR, PHF, PHC, per)
       : ball(w, D);
     D.w = D.w.map((v, i) => mix(v, w[i], k));
+    D.grip = D.grip.map((v, i) => mix(v, DRIBBLE_GRIP[i], k));
     this.G.flight.lead(p, shown.map((v, i) => (v - B[i]) * k));
   }
   bounce(p, dt, v, at) {
