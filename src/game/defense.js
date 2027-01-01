@@ -90,7 +90,7 @@ export class Defense {
   // behind with the clock running out, the nearest man fouls whoever has the ball
   stopClock(p, { h }) {
     const G = this.G, b = G.ball; if (b.own !== h || b.st === 'act' || !G.tactics.mustFoul(p.team)) return null; const far = q => hyp(q.x - h.x, q.z - h.z), l = G.team(p.team).filter(q => !q.act && q.stun <= 0).sort((a, c) => far(a) - far(c)); if (l[0] !== p) return null;
-    if (far(p) < 1.05 && b.t > .35 && this.noSteal <= 0) { p.rt = .38; p.rhit = true; G.fouls.reachIn(p, h); return null; } return G.ai.go(p, h.x + h.vx * .2, h.z + h.vz * .2, { sprint: true, slow: .3, stop: .05, face: [h.x, h.z] });
+    if (far(p) < 1.05 && b.t > .35 && this.noSteal <= 0) { p.rt = .38; p.rhit = true; G.fouls.reachIn(p, h, false, true); return null; } return G.ai.go(p, h.x + h.vx * .2, h.z + h.vz * .2, { sprint: true, slow: .3, stop: .05, face: [h.x, h.z] });
   }
   // his man, or somebody near him, is shooting: get a hand up, perhaps jump
   closeOut(p, { h, hz, hd, sk }) {

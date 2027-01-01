@@ -50,3 +50,20 @@ describe('the playbook', () => {
   test('so is the man it is for', () => { const { G, C } = book(); assert.deepEqual(row('plF').map(b => b.kids[0]), ['Whoever suits it', ...G.team(0).map(p => p.name)]); assert.equal(lit('plF'), 0); row('plF')[3].onclick(); assert.equal(C.calls[0].play, G.p[2].key); assert.equal(lit('plF'), 3); assert.equal(name(row('plL')[0]), `A screen for ${G.p[2].name}`); row('plF')[0].onclick(); assert.equal(C.calls[0].play, null); });
   test('every drawing stays inside its frame, and shows a pass or somebody going at the basket', () => { for (const p of PLAYS) { const svg = drawing(p); assert.doesNotMatch(svg, /NaN|undefined/, p.id); if (!p.steps.some(s => s.drive)) assert.match(svg, /class="pass"/, p.id); const [x0, y0, w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number), inside = (x, y, r) => assert.ok(x >= x0 + r && x <= x0 + w - r && y >= y0 + r && y <= y0 + h - r, `${p.id} ${x} ${y}`); for (const [, d] of svg.matchAll(/class="(?:run|pass)" d="([^"]+)"/g)) for (const [, x, y] of d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)) inside(+x, +y, 0); for (const [, x, y] of svg.matchAll(/class="(?:man|star)" cx="([^"]+)" cy="([^"]+)"/g)) inside(+x, +y, .4); } });
 });
+
+test('the coach can choose either eligible throw-in spot during a timeout', () => {
+  const { G, panel } = start();
+  G.per = 4; G.clock = 30; G.ball.z = -8; G.ball.st = 'hold';
+  panel.timeout();
+  assert.ok(!el('chSpot').hidden); assert.ok(G.next.s.z > 0);
+  el('chSpot').onclick(); assert.ok(G.next.s.z < 0);
+  el('chSpot').onclick(); assert.ok(G.next.s.z > 0);
+});
+
+test('the challenge button is available only until the whistle is resolved', () => {
+  const { G, panel } = start('pause');
+  G.dead('Out of bounds', 1); G.officials.offer(0, false);
+  panel.open(false); assert.ok(!el('chReview').hidden);
+  el('chReview').onclick(); assert.ok(el('chReview').hidden);
+  assert.equal(G.msg.txt, 'Call confirmed');
+});

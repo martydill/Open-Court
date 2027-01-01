@@ -9,12 +9,20 @@ export class Goaltending {
   // seen: the last shot anybody has thought about. late: who means to go for it although it is too late, when, and where he will meet it
   constructor(G) { this.G = G; this.seen = null; this.late = null; }
   // Is there a shot above the ring that is coming down on it and hasn't touched it yet? A dunk, a free throw or a shot that will miss everything doesn't count
-  falling() {
+  falling(radius = WIDE) {
     const { G } = this, b = G.ball; if (!this.up() || b.vy >= 0 || b.y <= CT.RIM) return false;
-    const t = (b.vy + Math.sqrt(b.vy * b.vy + 2 * GRAVITY * (b.y - CT.RIM))) / GRAVITY; return hyp(b.x + b.vx * t, b.z + b.vz * t - Math.sign(b.z) * CT.HZ) < WIDE;
+    const t = (b.vy + Math.sqrt(b.vy * b.vy + 2 * GRAVITY * (b.y - CT.RIM))) / GRAVITY; return hyp(b.x + b.vx * t, b.z + b.vz * t - Math.sign(b.z) * CT.HZ) < radius;
   }
   // a shot in the air that nothing has happened to
   up() { const { G } = this, b = G.ball, s = b.shot; return !G.o.solo && G.phase === 'live' && b.st === 'free' && !!s && !s.ft && !s.late && !s.dunk && !s.hit && !s.done && !s.scored; }
+  protectedBall() {
+    const G = this.G, b = G.ball, s = b.shot;
+    if (G.phase !== 'live' || b.st !== 'free' || !s || s.late || s.done || s.scored || G.o.solo) return false;
+    const r = hyp(b.x, Math.abs(b.z) - CT.HZ);
+    if (s.hit) return b.y >= CT.RIM && r <= CT.R + CT.B;
+    if (s.glass && b.y > CT.RIM && r < WIDE) return true;
+    return s.ft && b.y > CT.RIM && b.vy < 0 && r < WIDE;
+  }
   // as high as q, who is in the air, has his fingers now
   fingers(q) { return 2.38 * q.s + airY(q.act) * 1.15 + TIPS; }
   reaches(q) { const b = this.G.ball, a = q.act; return !q.off && !!a && a.name === 'block' && this.fingers(q) > b.y && hyp(q.x - b.x, q.z - b.z) < .62; }
@@ -38,12 +46,39 @@ export class Goaltending {
   // --------------------------------------------------------------- the call
   // Every step. True if somebody touched it. The user touches whatever he jumps into; the others keep their hands away, but for the one who got it wrong
   step() {
-    this.think(); if (this.late && this.late.s !== this.G.ball.shot) this.late = null; if (this.late) this.leap(); if (!this.falling()) return false;
+    this.think(); if (this.late && this.late.s !== this.G.ball.shot) this.late = null; if (this.late) this.leap(); if (!this.falling() && !this.protectedBall()) return false;
     const q = this.G.p.find(q => this.reaches(q) && (this.G.mine(q) || this.late && this.late.q === q)); if (!q) return false; this.call(q); return true;
   }
   call(q) {
-    const { G } = this, b = G.ball, s = b.shot, t = s.team, off = q.team === t, X = G.acting; s.done = true; this.late = null; G.emit('goaltend', { by: q.id, off }); if (!off) G.scoring.fieldGoal(t, s, true); G.log.write(q.team, off ? tr('Offensive goaltending on {name}', { name: q.name }) : tr('Goaltending on {name}', { name: q.name }));
+    const { G } = this, b = G.ball, s = b.shot, t = s.team, off = q.team === t, X = G.acting;
+    // Only overturn a marginal live call. Without a descending trajectory,
+    // failing the narrower projection alone is no evidence of a miss.
+    const wide = this.falling() && !this.protectedBall() && !this.falling(CT.R + CT.B + .01);
+    const automatic = G.per >= G.quarters && G.toGo <= 120;
+    if (automatic) {
+      G.officials.automatic();
+      if (wide) {
+        this.late = null;
+        s.done = true;
+        G.dead(tr('Official review'), t, b, G.sc);
+        G.next.tip = true;
+        return;
+      }
+    }
+    const line = s.line || s.by.st, stats = { ...line }, score = G.score[t], start = G.log.list.length;
+    const passer = G.passing.last?.from?.st, assists = passer?.ast;
+    s.done = true; this.late = null; G.emit('goaltend', { by: q.id, off }); if (!off) { if (s.ft) G.scoring.freeThrow(s); else G.scoring.fieldGoal(t, s, true); } G.log.write(q.team, off ? tr('Offensive goaltending on {name}', { name: q.name }) : tr('Goaltending on {name}', { name: q.name }));
     const x = b.x - q.x, z = b.z - q.z, l = hyp(x, z) || 1; Object.assign(b, { vx: x / l * 2.6, vz: z / l * 2.6 - Math.sign(b.z) * 1.6, vy: 1.4, t: 0, last: q.team }); X.react(q, 'deny', .8, 1.6);
     G.dead(off ? tr('Offensive goaltending on {name}. No basket', { name: q.name }) : tr('Goaltending on {name}. The basket counts', { name: q.name }), 1 - t, { x: 2.3, z: G.hoop(t) * 1.1 });
+    if (!automatic && !G.fouls.pending) G.officials.offer(q.team, wide, () => {
+      G.score[t] = score;
+      Object.assign(line, stats);
+      if (passer) passer.ast = assists;
+      s.given = s.scored = false;
+      if (s.mark) s.mark.made = false;
+      G.log.list.splice(start, 2);
+      G.log.open = s; G.log.missed();
+      G.next.tip = true;
+    });
   }
 }

@@ -30,7 +30,7 @@ export class Scramble {
   }
   // e gets a hand on the pass q, but can't hold it
   tipped(e, q) { const { G } = this, b = G.ball, from = q.from === q.to ? null : q.from; this.free(e, Math.atan2(b.vx, b.vz) + G.gs() * 1.1, 1.8 + G.rnd() * 2, .4 + G.rnd() * 1.2, from); G.passing.last = null; G.emit('poke', { by: e.id }); G.say(tr('{name} tips the pass', { name: e.name }), e.team ? '' : 'big'); q.to.catchT = 0; }
-  free(p, an, v, up, from) { const b = this.G.ball; Object.assign(b, { st: 'free', own: null, pass: null, shot: null, steal: null, t: 0, last: p.team, vx: Math.sin(an) * v, vz: Math.cos(an) * v, vy: up }); this.poked = { p, line: p.st, from }; this.asked.clear(); }
+  free(p, an, v, up, from) { const b = this.G.ball; Object.assign(b, { st: 'free', own: null, pass: null, shot: null, steal: null, t: 0, last: p.team, vx: Math.sin(an) * v, vz: Math.cos(an) * v, vy: up }); b.brush = null; this.poked = { p, line: p.st, from }; this.asked.clear(); }
   // p has it now. If one of his side had knocked it loose, that was a steal
   taken(p) { const q = this.poked, { G } = this; this.poked = null; if (q && q.p.team === p.team) { q.line.stl++; G.log.stolen({ name: q.line.pl.name, team: p.team }, q.from); G.emit('steal', { by: q.p.id }); G.say(tr('{name} with the steal', { name: q.p.name }), p.team ? '' : 'big'); } }
   // --------------------------------------------------------------- going to the floor
