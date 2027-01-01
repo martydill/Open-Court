@@ -13,8 +13,8 @@ register(code(`export const resolve = (s, c, next) => s.endsWith('/assets.js')
 const { FaceCache } = await import('../../src/render/faces.js');
 const { HEADS, TEAMS } = await import('../../src/game/league.js');
 const { complexion } = await import('../../src/characters/complexion.js');
-const { bend, EYE, fairing, skull } = await import('../../src/characters/skull.js');
-const { registerHead, radius } = await import('../../src/characters/anatomy.js');
+const { bend, EYE, fairing, SHAPES, skull } = await import('../../src/characters/skull.js');
+const { features, fitFeatures, registerHead, radius } = await import('../../src/characters/anatomy.js');
 const { hem } = await import('../../src/characters/drape.js');
 const { Portraits } = await import('../../src/render/portraits.js');
 const { archLids, blinkFit, firm, level, soften, teeth } = await import('../../src/characters/expressions.js');
@@ -38,6 +38,43 @@ const heads = Object.values(HEADS).flat();
 const game = data('game'), { geo } = game;
 const read = k => unpack(geo.data[k], geo.shape[k]);
 const P = Float32Array.from(read('pos'), x => geo.meta.pos[0] + x / 65535 * geo.meta.pos[1]);
+
+test('distinct registered surfaces survive the common fit on the same scan', () => {
+  const rest = Float32Array.of(.054, 1.811, .091, .038, 1.779, .099, .060, 1.842, .091, 0, 1.760, .112);
+  const fit = registerHead(rest, 4), frame = skull(TEAMS[0].roster[0]);
+  const offsets = face => {
+    const off = new Float32Array(rest.length);
+    fit(rest.slice(), off, { ...frame, face });
+    return off;
+  };
+  const surfaces = Object.keys(SHAPES).map(offsets);
+  assert.equal(new Set(surfaces.map(s => s.join())).size, surfaces.length);
+  assert.ok(offsets('round')[0] > offsets('diamond')[0] + .002);
+  assert.ok(offsets('square')[3] > offsets('heart')[3] + .0005);
+  assert.ok(offsets('long')[10] < offsets('round')[10] - .002);
+});
+
+test('local shapes mirror the horizontal offset and leave the other side of the head fixed', () => {
+  for (const [part, x, y, z] of [['eyes', .036, 1.880, .114], ['nose', .009, 1.835, .139],
+    ['mouth', .008, 1.811, .131]]) {
+    const results = new Set();
+    for (let i = 0; i < 4; i++) {
+      const fields = features(() => 0, { [part]: i }).filter(f => f.part === part);
+      const move = (x, z) => {
+        const d = [0, 0, 0];
+        fitFeatures(d, 0, fields, x, y, z);
+        return d;
+      };
+      const [a, b, c] = move(x, z), other = move(-x, z);
+      assert.equal(a + other[0], 0);
+      assert.deepEqual(other.slice(1), [b, c]);
+      assert.deepEqual(move(x, .04), [0, 0, 0]);
+      assert.ok(Math.hypot(a, b, c) < .003);
+      results.add([a, b, c].join());
+    }
+    assert.equal(results.size, 4, part);
+  }
+});
 
 test('the anatomical fit rounds both cheeks without moving the mouth, eye, throat or separate eye meshes', () => {
   const rest = Float32Array.of(.051, 1.828, .111, -.051, 1.828, .111,
@@ -126,6 +163,7 @@ test('the cheek, chin and lip fit follows the original face through a rename', (
     for (const player of [p, renamed]) {
       assert.equal(!!skull(player).contour, !keep, p.name);
       assert.equal(!!bearing(player).mouth.roll, !keep, p.name);
+      assert.equal(!!bones(player).features, !keep, p.name);
     }
   }
   assert.deepEqual(original.sort(), ['Cisse', 'Nkemelu', 'Yorke']);

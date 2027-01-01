@@ -1,7 +1,7 @@
 import { WOMEN } from '../mode.js';
 // What a man's own skin is like, on top of the bumps of the head he shares with others: pores, lines, pits and scars. Always the same for the same man, whichever club he plays for. look.who: the name he had before the user gave him another.
 import { clamp } from '../math.js';
-import { likeness, refinement } from './likeness.js';
+import { likeness, refinement, usesContour } from './likeness.js';
 import { HEADS } from '../game/league.js';
 const SCARS = [[.15, .60, 1.2, .034], [.21, .40, .5, .050], [.05, .165, .2, .036], [.09, .71, -.5, .044], [.15, .36, -.9, .036]]; // through an eyebrow, on a cheekbone, the chin, the forehead and the cheek: x, y, slant, length
 // Every amount is about 0 to 1 unless it says otherwise. The shader that presses them into the skin is SKIN_FRAG in shaders.js.
@@ -118,5 +118,11 @@ export function iris(p, light) {
   const eye = likeness(p)?.iris;
   if (eye) return eye;
   const r = dice(p, 73), kinds = light ? LIGHT : BROWN; let k = r() * kinds.reduce((t, l) => t + l[0], 0); const [, color, ring] = kinds.find(l => (k -= l[0]) < 0) || kinds[0], v = .82 + r() * .4;
-  return { color: color.map(x => x * v), ring: ring.map(x => x * v), size: (WOMEN ? .978 : .95) + r() * .07, pupil: .34 + r() * .08, red: .06 + r() ** 2 * .58, seed: r() * 40, inset: .10 + .12 * r() };
+  const fitted = usesContour(p);
+  return {
+    color: color.map(x => x * v), ring: ring.map(x => x * v),
+    size: (fitted ? 1.008 : WOMEN ? .978 : .95) + r() * .07,
+    pupil: (fitted ? .381 : .34) + r() * .08,
+    red: .06 + r() ** 2 * .58, seed: r() * 40, inset: .10 + .12 * r()
+  };
 }

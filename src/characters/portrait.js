@@ -62,6 +62,12 @@ if(uFine>.5){
     vec2 pad=(socket-vec2(.008,-.033))/vec2(.024,.017);
     float warmth=uContour*exp(-dot(pad,pad))*pigmentFlow;
     tone+=vec3(.15,.019,.029)*warmth;
+    // The source skins include the original socket shadow. Reduce its
+    // contrast over the new orbital rim, leaving the lash roots dark.
+    vec2 socketPad=(socket-vec2(.0,.004))/vec2(.032,.022);
+    float socketSkin=uContour*exp(-dot(socketPad,socketPad));
+    tone+=vec3(.096,.11,.10)*socketSkin;
+    gCave=mix(gCave,.5,.30*socketSkin);
     pigment=mix(pigment,.5,.27*(1.-uComplexion));` :
     `vec3 tone=vec3(1.,.99,.985)+vec3(.057,-.127,-.093)*flush
       +vec3(-.145,-.168,-.104)*orbital+vec3(.055,-.094,-.112)*(blood-.5);`}
@@ -242,6 +248,15 @@ export const COURT_SKIN = `
   // the mouth. Use the smooth skin for the footprint and fine pores
   // to break up the reflection inside it.
   float film=open*(1.-cavity)*near;
+  // The new cheek planes wrap further around the sides of the face.
+  // Soften the transition into shadow at the nose and the lower lid
+  // with the broad bounce from the opposite side of the court.
+  float turnIn=1.-smoothstep(.22,.94,sky);
+  vec2 midFace=(p-vec2(.023,1.842))/vec2(.052,.064);
+  float scatter=uContour*film*exp(-dot(midFace,midFace))*smoothstep(.06,.10,vRest.z);
+  reflectedLight.indirectDiffuse+=scatter*diffuseColor.rgb*vec3(.34,.25,.23)
+    *(.36+turnIn+.54*low);
+  gloss*=1.-.65*scatter*exp(-dot(c,c));
   // At high reflectance the court and camera fill can push the whole
   // face into the shoulder of the tone curve. Bring down diffuse fill,
   // keeping the glancing light over the brow, nose and cheek intact.
@@ -343,7 +358,7 @@ float lipSheen=0., lipBounce=0.;
     float wet=vn(vec2(u*182.,low*287.));
     lipSheen=gK*lip*taper*(1.+.44*uComplexion)*exp(-roll*roll)*max(0.,.58+fine*(1.5*crest+1.8*(wet-.5)));
     float rim=(low-.010+.69*x*x+.002*crest)/.004;
-    lipSheen+=uContour*detail*taper*exp(-rim*rim)*(.33+1.4*wet*wet);
+    lipSheen+=uContour*detail*taper*exp(-rim*rim)*(.17+.94*wet*wet);
     lipBounce+=near*ends*exp(-d*d)*.94;
   }
 }`;

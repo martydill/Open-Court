@@ -5,7 +5,8 @@ import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
 import { age, bearded, shaves } from './complexion.js';
 import { EYE, free, proportions } from './skull.js';
-import { likeness, refinement } from './likeness.js';
+import { likeness, refinement, usesContour } from './likeness.js';
+import { features, fitFeatures } from './anatomy.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
 // Whom he can take after: the scans themselves, not the faces scripts/heads.py made out of them, and only of about the same colouring. A man who has shaved off the goatee in his picture also needs a mouth, from somebody without a beard.
 const SCANS = l => l.filter(h => !/^k\d/.test(h)), DARK = SCANS([...new Set([...HEADS.deep, ...HEADS.brown])]);
@@ -190,7 +191,9 @@ export function bones(p) {
     cheek.up += .0013 * full;
     face.contour.hollow += .0014 * full;
   }
-  const edits = refinement(p)?.bones;
+  const edit = refinement(p);
+  if (usesContour(p)) face.features = features(r, edit?.features);
+  const edits = edit?.bones;
   if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   return face;
 }
@@ -380,6 +383,8 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
       a += s * ears.lobe * .38 * lobe;
     }
     d[o] += a * g; d[o + 1] += h * g; d[o + 2] += f * g;
+    if (b.features && at_[i] < headEnd && m < .060 && y > 1.774 && y < 1.898 && z > .083)
+      fitFeatures(d, o, b.features, x, y, z);
   } return d;
 }
 // Whose mouth he has, as the id of a head, if his own came with a goatee that he has shaved off. null: his own
