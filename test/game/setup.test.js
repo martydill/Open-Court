@@ -6,7 +6,7 @@ import { DIFF } from '../../src/game/ratings.js';
 import { game, put, HOOP, CT, DT, dist, rolls } from '../helpers.js';
 
 describe('a new game', () => {
-  test('defaults to the Tide against the Climbers, on Pro, with the user playing', () => {
+  test('defaults to the Tide against the Blizzard, on Pro, with the user playing', () => {
     const G = game({ user: undefined }); assert.deepEqual(G.T, [TEAMS[0], TEAMS[15]]); assert.equal(G.D, DIFF.Pro); assert.equal(G.clock, 180); assert.equal(G.per, 1);
     assert.deepEqual(G.score, [0, 0]); assert.equal(G.over, false); assert.equal(G.phase, 'live'); assert.equal(G.sc, 24);
   });
