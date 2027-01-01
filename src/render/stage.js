@@ -107,8 +107,8 @@ export class Stage {
   see(camera) {
     if (this.inGym) return;
     const { fans, guests } = this.arena;
-    if (!fans?.group.visible && !guests?.group.visible && !guests?.under?.visible) return;
     const f = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.arena.showRig(f);
     if (fans?.group.visible) fans.look(f);
     if (guests?.group.visible) guests.look(f);
     if (guests?.under?.visible) guests.lookUnder(f);

@@ -83,8 +83,9 @@ export class Picture {
     const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
     let seen = main.texture;
     if (ultra) {
+      const cut = steady.fresh;
       seen = steady.blend(R, camera, this.run);
-      if (this.trails) seen = this.smear.draw(this.run, seen, steady.spare, time, this.w, this.h);
+      if (this.trails) seen = this.smear.draw(this.run, seen, steady.spare, time, this.w, this.h, cut);
     }
     mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen;
     this.finish(shallow, cam.broadcast, time);

@@ -57,12 +57,13 @@ describe('the people in the front rows', () => {
   });
 });
 
-test('only the visible crowd buffers follow each camera, and none follow practice', async () => {
+test('the overhead rig and visible crowd buffers follow each arena camera', async () => {
   const { Stage } = await import('../../src/render/stage.js');
   const calls = [], group = { visible: true }, under = { visible: false };
   const stage = Object.assign(Object.create(Stage.prototype), {
     arena: {
       floor: { visible: true },
+      showRig: f => calls.push(['rig', f]),
       fans: { group: { visible: true }, look: f => calls.push(['stands', f]) },
       guests: { group, under, look: f => calls.push(['seats', f]), lookUnder: f => calls.push(['mirror', f]) }
     },
@@ -72,11 +73,15 @@ test('only the visible crowd buffers follow each camera, and none follow practic
   view('cube');
   stage.mirrored(() => view('floor'));
   view('game');
+  stage.arena.fans.group.visible = group.visible = false;
+  view('empty');
   stage.place = {};
   view('practice');
   assert.deepEqual(calls, [
-    ['stands', 'cube'], ['seats', 'cube'], ['mirror', 'floor'],
-    ['stands', 'game'], ['seats', 'game']
+    ['rig', 'cube'], ['stands', 'cube'], ['seats', 'cube'],
+    ['rig', 'floor'], ['mirror', 'floor'],
+    ['rig', 'game'], ['stands', 'game'], ['seats', 'game'],
+    ['rig', 'empty']
   ]);
 });
 
