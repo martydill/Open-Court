@@ -19,6 +19,8 @@ export function effects(level, phone, twoSamples) {
     shadow: low ? 1024 : high && !phone ? 2048 : 1536,
     bloom: high ? 6 : low ? 3 : 4,
     led: high,
+    // Medium merges the individual ceiling lights into wide reflections.
+    sheen: high ? 1 : low ? 0 : .6,
     // Near-reflection samples also select the hardwood shader's detail tier.
     hardwood: high ? 7 : low ? 1 : 3,
     taps: high ? 42 : low ? 12 : 24

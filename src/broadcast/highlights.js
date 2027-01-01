@@ -9,6 +9,13 @@ export class Highlights {
   clear() { this.play = null; this.last = -Infinity; } // play: the block, steal or fake that may lead to something. last: when a basket or a block was last picked
   // an event of the game that isn't a basket. Returns what to show, if play has stopped for it
   note(G, e) {
+    if (e.n === 'review' && G.phase === 'dead' && G.p[e.by] && e.at != null && G.t - e.at < 5) {
+      const p = G.p[e.by];
+      this.play = null;
+      const clip = this.scene({ kind: 'review', team: p.team, id: p.id, by: p.pl, box: copy(p.st), t: e.at, x: e.x, z: e.z });
+      clip.a = Math.max(0, e.at - 1.4); clip.sp = .4;
+      return { team: p.team, clips: [clip] };
+    }
     if (LEAD[e.n]) { const p = G.p[e.by]; this.play = { kind: e.n, team: p.team, id: p.id, by: p.pl, box: copy(G.bench.box[p.pl.key]), t: G.t, x: p.x, z: p.z }; return null; }
     const m = this.play; if (e.n !== 'whistle') return null; this.play = null; if (!m || m.kind !== 'block' || G.phase !== 'dead' || G.brk || G.over || G.t - m.t > STOPPED || G.t - this.last < REST) return null; this.last = G.t; return { team: m.team, clips: [this.scene(m)] };
   }

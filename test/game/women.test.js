@@ -7,9 +7,9 @@ globalThis.location = { search: '?mode=women' };
 const { TEAMS, FIRST } = await import('../../src/game/league.js');
 const { inches, weigh, canRise } = await import('../../src/game/physique.js');
 const { read, write } = await import('../../src/game/leaguefile.js');
-const { paint } = await import('../../src/characters/complexion.js');
+const { complexion, paint, visualYears } = await import('../../src/characters/complexion.js');
 const { bones, mould } = await import('../../src/characters/bones.js');
-const { tieDepth, tieStyle } = await import('../../src/characters/barber.js');
+const { fringeStyle, tieDepth, tieStyle } = await import('../../src/characters/barber.js');
 const { bearing } = await import('../../src/characters/bearing.js');
 const { Face, EX } = await import('../../src/animation/face.js');
 const { bend, eased, skull } = await import('../../src/characters/skull.js');
@@ -45,6 +45,41 @@ test('the 15 markets have distinct clubs and complete, editable rosters', () => 
   const n = TEAMS.flatMap(t => t.roster).filter(p => dunkSkill(p) > 0).length;
   assert.ok(n > 0 && n < 8);
   assert.deepEqual(read(write()).notes, []);
+});
+
+test('undated portraits stay in their twenties while league portraits follow the season age', () => {
+  const years = new Set();
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const year = visualYears(p);
+    years.add(year);
+    assert.ok(year >= 20 && year < 30, p.name);
+    const traded = { ...p, first: 'New', name: 'Name', look: { ...p.look, who: [p.first, p.name] } };
+    assert.equal(visualYears(traded), year);
+    const older = { ...traded, age: 36 };
+    assert.equal(visualYears(older), 36);
+    assert.ok(complexion(older).young < complexion(p).young);
+    assert.equal(complexion(older).seed, complexion(p).seed);
+  }
+  assert.equal(years.size, 10);
+});
+
+test('loose locks follow the original cut and stay clear of a headband', () => {
+  const styles = new Set();
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const cut = fringeStyle(p);
+    const look = { ...p.look, who: [p.first, p.name] };
+    assert.deepEqual(fringeStyle({ first: 'New', name: 'Name', look }), cut);
+    if (p.first === 'Melina' || !tieStyle(p)) {
+      assert.equal(cut, null);
+      continue;
+    }
+    styles.add(cut.style);
+    assert.equal(fringeStyle({ look: { ...look, band: 1 } }).style, 'temple');
+    assert.ok(cut.length > .10 && cut.length < .18);
+    if (cut.style === 'plait') assert.equal(look.hair[0], 'braids');
+    if (cut.style === 'part') assert.equal(look.hair[0], 'swept');
+  }
+  assert.deepEqual([...styles].sort(), ['curl', 'part', 'plait', 'temple']);
 });
 
 test('most players wear a low ponytail and keep their tie after a rename', () => {

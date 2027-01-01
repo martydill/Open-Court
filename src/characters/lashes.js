@@ -18,15 +18,18 @@ export function eyeballs(P, ix, S) {
 }
 const middle = (P, l) => [0, 1, 2].map(q => l.reduce((t, v) => t + P[v * 3 + q], 0) / l.length);
 // roots: from lashRoots. balls: from eyeballs. expr: the expression shapes, weights: how strongly each shows (kept up to date by whoever owns it)
-export function buildLashes(lids, expr, weights, balls, closure) {
+export function buildLashes(lids, expr, weights, balls, closure, uContour) {
   const roots = [...lids.map(l => ({ ...l, shade: 1 })), ...lids.map(l => ({ ...l, shade: 0 }))], cols = (UPPER.length - 1) * FINE + 1, n = roots.length * cols * ROWS, ball = [0, 1].map(() => new THREE.Vector4()), pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3), at = new Float32Array(n * 4), pair = new Float32Array(n * 3), ix = [];
   roots.forEach(({ v, up, shade }, r) => { for (let c = 0; c < cols; c++) for (let k = 0; k < ROWS; k++) { const i = (r * cols + c) * ROWS + k, a = Math.min(v.length - 2, Math.floor(c / FINE)); pair.set([v[a], v[a + 1], c / FINE - a], i * 3); at.set([c / (cols - 1), k / (ROWS - 1), up, shade], i * 4); if (c && k) ix.push(i, i - 1, i - ROWS, i - 1, i - ROWS - 1, i - ROWS); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('aAt', new THREE.BufferAttribute(at, 4)); g.setAttribute('aPair', new THREE.BufferAttribute(pair, 3)); g.setIndex(ix);
-  const color = new THREE.Color(), mesh = new THREE.Mesh(g, patchLash(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, color }), { uClosure: closure, tEx: { value: expr }, uW: { value: weights }, uBall: { value: ball } })); mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false; mesh.visible = false;
+  const color = new THREE.Color(), mesh = new THREE.Mesh(g, patchLash(new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, color }), { uContour, uClosure: closure, tEx: { value: expr }, uW: { value: weights }, uBall: { value: ball } })); mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false; mesh.visible = false;
   // P: this man's head. col: the colour of his hair
   mesh.fit = (P, col) => {
-    const A = pos.array; balls.forEach((b, i) => { const m = middle(P, b.on); ball[i].set(...b.c.map((x, q) => x + m[q] - b.was[q]), b.r); }); roots.forEach(({ v, up, side, shade }, r) => { for (let c = 0; c < cols; c++) { const a = Math.min(v.length - 2, Math.floor(c / FINE)), f = c / FINE - a, u = c / (cols - 1), out = (u - (WOMEN && up ? .27 : .38)) * 1.1 * side, len = shade ? 0 : (up ? UPPER_LENGTH : .0033) * (.55 + .45 * Math.sin(Math.PI * Math.min(1, .12 + u * .85))); for (let k = 0; k < ROWS; k++) {
-      const t = k / (ROWS - 1), i = ((r * cols + c) * ROWS + k) * 3, rise = up ? -.10 * t + (WOMEN ? .94 : .62) * t * t : -.55 * t + .12 * t * t; // upper lashes dip, then curl up
+    // Longer at the outer corner. Fan the tips away from the moving
+    // lid while keeping the root and the shadow fixed on its rim.
+    const contour = uContour.value, upper = UPPER_LENGTH + .0022 * contour;
+    const A = pos.array; balls.forEach((b, i) => { const m = middle(P, b.on); ball[i].set(...b.c.map((x, q) => x + m[q] - b.was[q]), b.r); }); roots.forEach(({ v, up, side, shade }, r) => { for (let c = 0; c < cols; c++) { const a = Math.min(v.length - 2, Math.floor(c / FINE)), f = c / FINE - a, u = c / (cols - 1), out = (u - (WOMEN && up ? .27 : .38)) * 1.1 * side, len = shade ? 0 : (up ? upper * (1 + (.33 * u - .11) * contour) : .0033) * (.55 + .45 * Math.sin(Math.PI * Math.min(1, .12 + u * .85))); for (let k = 0; k < ROWS; k++) {
+      const t = k / (ROWS - 1), i = ((r * cols + c) * ROWS + k) * 3, rise = up ? -.10 * t + (WOMEN ? .94 + .18 * contour : .62) * t * t : -.55 * t + .12 * t * t; // upper lashes dip, then curl up
       for (let q = 0; q < 3; q++) A[i + q] = P[v[a] * 3 + q] * (1 - f) + P[v[a + 1] * 3 + q] * f; A[i] += out * len * t; A[i + 1] += rise * len; A[i + 2] += (t - .18 * t * t) * len * .9 + (shade ? 0 : .0002); } } }); pos.needsUpdate = true; mesh.material.color.setRGB(...col.map(x => Math.min(.05, x * .35)));
   };
   return mesh;

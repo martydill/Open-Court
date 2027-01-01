@@ -4,7 +4,7 @@ import { WOMEN } from '../mode.js';
 import { clamp, sm } from '../math.js';
 import { age } from './complexion.js';
 import { MOUTH } from './expressions.js';
-import { likeness, refinement } from './likeness.js';
+import { likeness, refinement, usesContour } from './likeness.js';
 const LIFT = .0026; // how far a full closed smile raises the corners
 const TIP = .0017; // how far the very ends of the mouth are raised, in metres
 // Ways to look at rest: how usual, then how strongly the expressions in animation/face.js show, at least and at most. A minus turns one round. lift: the corners of the mouth and the cheeks over them, 1 for a smile with the lips closed. lid: how far the eyes are closed; open: how far the mouth is.
@@ -72,6 +72,14 @@ export function bearing(p) {
     // part of the stretch and let the corners turn up at rest.
     m.wide -= .41 * Math.max(0, m.wide);
     m.corner += .58 * Math.max(0, .0021 - m.corner);
+    if (usesContour(p)) {
+      m.roll = 1 + .32 * signed();
+      // How far the resting smile carries across the upper lip. Keep
+      // this independent of thickness and the width of the mouth.
+      m.sweep = .5 + .5 * signed();
+      expression.lid *= 1 - .38 * young;
+      m.up += .00068 * young;
+    }
     // Let a slight resting smile reach the cheek as well as the lip.
     for (const side of rest) side.lift += .30 * Math.max(0, 1 - side.lift);
   }
@@ -118,6 +126,21 @@ export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
         const turn = Math.exp(-(((a - .030) / .0048) ** 2) - (h / .007) ** 2) * near;
         d[o + 1] += .00070 * end + stretch * (.0014 * turn - .00052 * wing);
         d[o + 2] -= (.00077 - .00065 * stretch) * end;
+        if (m.roll) {
+          // Broaden the central tubercle and follow the round lower
+          // lip out to a thin edge. Move both sides of the seam together.
+          const middle = Math.exp(-((x / .016) ** 2));
+          const edge = sm(.009, .023, a) * sm(.033, .025, a);
+          const line = Math.exp(-((h / .011) ** 2)) * near;
+          // Follow the arc through the outer third instead of lifting
+          // just the tip. Keep the cheek attached above the mouth.
+          const arc = Math.exp(-(((a - .024) / .011) ** 2));
+          d[o + 1] += line * (.00096 * middle - .00024 * edge
+            - .00028 * centre + .00030 * pads - .12 * h * edge
+            - (.00122 - .00102 * m.sweep) * arc);
+          d[o + 2] += front * (m.roll * (.00112 * lower * middle + .00057 * upper * centre)
+            - .00088 * upper * wing - .00037 * edge * (upper + lower)) + .00104 * end;
+        }
       }
       d[o] += m.shift * near;
       d[o + 1] += (peak + m.tilt * x / MOUTH.x) * near;

@@ -84,6 +84,8 @@ On a standing contest, `Arms.handUp` takes the stagger out of the stance while `
 - `EDGE` in `src/game/court.js` is how close to a line the middle of a man may come. `mind` in `src/game/movement.js` slows everybody down before it, and the computer's man with the ball a little earlier; `sideline` blows the whistle for one who has the ball and a foot on the line. That goes by where he is, not by how his feet are drawn, so that poses still change no game. A place that somebody is sent to should be at least `EDGE.stay` inside the lines.
 - After a basket the ball often rolls out behind the baseline. Whoever goes for it (`fetches` in `src/game/ai.js`) may cross the line, as far as `verge` allows. If it lies farther out than that, the referee has another one after `LOST` seconds in `game.js`, and the picture cuts to the throw-in, because everybody is put in his place at once.
 - In a held ball with a man on the floor, the ball is where his hands are, step by step, while he goes on sliding. The other man goes along with it, no faster than `HAUL`.
+- `rotation.js` samples the wrist around release using the action clock. Use the same clip timing for a free throw and a jumper. A dribble uses the palm and the ball’s visible travel to turn the seams. That turn ends on the gather.
+- `Flight.forecast()` copies velocity and spin for rebound, goaltending and loose-ball predictions. `rebound` replaces the axis on impact so a prediction cannot turn the live ball. Rim and glass friction depend on the speed of the leather at the contact point. Check both shot outcomes and the replay recordings when changing them.
 - `Hoops.swish` saves where the ball entered relative to the hoop and how fast it was moving before `Flight` slowed it down. The renderer uses that snapshot to steer the net. Only the existing ball physics affects the shot and the score.
 
 ## Celebrations
@@ -102,3 +104,11 @@ On a standing contest, `Arms.handUp` takes the stagger out of the stance while `
 ## A career game
 
 - `G.o.lock` is the key of the only man the user may be in a game, and `G.o.mins` is how much of it the coach means to play him. `G.me` is null while he sits, and then the computer plays everybody. `Shift` in `src/app/shift.js` has the game go by quickly until he is back on; `G.unseen` leaves out the poses meanwhile, which changes nothing about the game.
+
+## Whistles and reviews
+
+`Officials` tracks the current dribble, changes of possession, special fouls and challenges. The inputs stand in for intent. Sprint with a reach commits to an intentional play, while a normal reach uses the steal logic. A second move in the held part of a hesitation represents carrying. Traveling uses displacement and a sustained sprint after the dribble ends. These are simulation decisions made independently of rendered feet or fingers.
+
+`Game.made` remembers whether the game clock should run until the ensuing inbound is touched. The shot clock stays at 24 during that interval. A shot in the air accumulates elapsed time separately in case it misses the rim and the offense recovers it. `Officials.late` compares the release key with the time left at the start of the frame to resolve close calls. `Fouls.closing` uses the period clock, while the AI's late-game tactics use time left in the game.
+
+The challenge belongs to one stoppage. Offer it after setting the restart, because `Game.stop` clears the previous call. A review uses gameplay evidence captured at the whistle. It does not read broadcast footage. Last touches, reach-ins, vertical contests and marginal goaltending have correction paths. Other calls with conclusive evidence stand. Team fouls, disqualification, field goals, assists, turnovers and restart clocks must agree with the corrected play. Test these with `test/game/officials.test.js`. The coaching buttons are covered in `test/app/coachpanel.test.js`.

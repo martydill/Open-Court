@@ -5,7 +5,8 @@ import { clamp, sm } from '../math.js';
 import { HEADS } from '../game/league.js';
 import { age, bearded, shaves } from './complexion.js';
 import { EYE, free, proportions } from './skull.js';
-import { likeness, refinement } from './likeness.js';
+import { likeness, refinement, usesContour } from './likeness.js';
+import { features, fitFeatures } from './anatomy.js';
 const well = (d, r) => Math.exp(-(d / r) * (d / r)), at = (x, y, z, [a, b, c], [p, q, r]) => well(x - a, p) * well(y - b, q) * well(z - c, r); // how near a place is to the middle of something, 1 to 0
 // Whom he can take after: the scans themselves, not the faces scripts/heads.py made out of them, and only of about the same colouring. A man who has shaved off the goatee in his picture also needs a mouth, from somebody without a beard.
 const SCANS = l => l.filter(h => !/^k\d/.test(h)), DARK = SCANS([...new Set([...HEADS.deep, ...HEADS.brown])]);
@@ -190,7 +191,20 @@ export function bones(p) {
     cheek.up += .0013 * full;
     face.contour.hollow += .0014 * full;
   }
-  const edits = refinement(p)?.bones;
+  const edit = refinement(p);
+  if (usesContour(p)) {
+    face.features = features(r, edit?.features);
+    // Carry the fullness of the cheek up to the lower lid. A second
+    // hollow beneath the eye made even the fullest scans look gaunt.
+    face.contour.hollow -= .0015 * young;
+    face.relief *= 1 - .52 * young;
+    face.eyes.deep -= .0011 * young;
+    face.brow.out -= .0011 * young;
+    face.cheek.pad = .0021 * young;
+    face.chin.wide += .0017 * sm(.001, -.002, face.chin.wide);
+    face.chin.down -= .0013 * young;
+  }
+  const edits = edit?.bones;
   if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   return face;
 }
@@ -368,6 +382,13 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
         - .0018 * well(y - 1.785, .006) + .0014 * well(y - 1.798, .005));
       a += k * s * sm(.002, .016, m) * .0016 * well(m - .021, .017) * well(y - 1.770, .013);
     }
+    if (cheek.pad && y < 1.865 && y > 1.794 && z > .06) {
+      // Blend the inner cheek into the side of the nose. Stay clear of
+      // the moving lid margin, the nostrils and both lip corners.
+      const pad = well(m - .031, .023) * well(y - 1.842 - .19 * (m - .031), .023);
+      f += cheek.pad * pad * sm(.060, .097, z) * sm(.010, .022, m)
+        * sm(1.865, 1.854, y) * sm(1.794, 1.821, y);
+    }
     a += s * eyes.apart * eye; f -= eyes.deep * eye; h += (eyes.slant * (m - EYE[0]) + odd.eye * s) * eye;
     { const e = sm(.0725, .0800, m) * sm(1.812, 1.826, y) * sm(1.918, 1.905, y) * sm(-.045, -.030, z) * sm(.034, .022, z); if (e) { const back = sm(.018, -.018, z); a += s * (ears.out + odd.ear * s) * e * (.25 + .75 * back); h += ((y - 1.862) * ears.size + ears.up) * e; f += (z - .012) * ears.size * e; } }
     // The top of the ear and the lobe pivot around the canal. Keep the
@@ -380,6 +401,8 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
       a += s * ears.lobe * .38 * lobe;
     }
     d[o] += a * g; d[o + 1] += h * g; d[o + 2] += f * g;
+    if (b.features && at_[i] < headEnd && m < .060 && y > 1.774 && y < 1.898 && z > .083)
+      fitFeatures(d, o, b.features, x, y, z);
   } return d;
 }
 // Whose mouth he has, as the id of a head, if his own came with a goatee that he has shaved off. null: his own

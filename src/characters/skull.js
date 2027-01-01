@@ -1,5 +1,5 @@
 import { WOMEN } from '../mode.js';
-import { refinement } from './likeness.js';
+import { refinement, usesContour } from './likeness.js';
 // The shape of one man's skull: how long, wide and deep his head is, how it tapers to the jaw, and how its crown and back are rounded. This is what tells men apart from a distance, where nobody sees an eyebrow.
 // It bends the space the head is in, after everything else has been done to it, instead of moving points of the mesh. So whatever sits on the head, such as hair or a headband, can go through the same bend and still fits. Whatever goes by the height of a place on the head (the hairline, say) should go by where it was before.
 import { clamp, sm } from '../math.js';
@@ -32,6 +32,17 @@ const OUTLINE = {
   heart:   [.0017, .0039, .0017, .0024, .0007],
   diamond: [.0020, .0028, .0021, .0023, .0030]
 };
+// From the front, the widest part of the cheek can sit well above the
+// fullness beside the mouth. Fit the two independently of the jaw angle.
+// Lower cheek width, cheek projection, chin taper and rise at the sides (m).
+const CONTOUR = {
+  oval:    [.0019, .0027, .0028, .0023],
+  long:    [.0014, .0020, .0020, .0017],
+  round:   [.0024, .0034, .0017, .0021],
+  square:  [.0031, .0029, .0014, .0015],
+  heart:   [.0008, .0026, .0043, .0036],
+  diamond: [.0004, .0032, .0036, .0029]
+};
 // Fit the proportions to the shared scan only after bones.js has used
 // the relative measurements to choose the individual features.
 export function skull(p) {
@@ -40,6 +51,7 @@ export function skull(p) {
     // The scans already supply the jaw angle and some of the height
     // difference below the eyes. Leave room for the individual profile.
     out.outline = OUTLINE[out.face];
+    if (usesContour(p)) out.contour = CONTOUR[out.face];
     // Leave the distance below the lower lip in the scan. A second
     // shortening here used to crowd the mouth against the chin.
     out.low = .66 * out.low - .017;
@@ -126,6 +138,29 @@ function outline(k, x, y, z, g, o) {
       * sm(.012, .057, z) * sm(.052, .019, m);
     o[1] += .003 * under * sm(.113, .069, z);
     o[2] -= .0038 * under * sm(.093, .060, z);
+    if (k.contour) {
+      const [full, depth, taper, rise] = k.contour;
+      // Carry the high cheek forward below the socket, then around to
+      // the ear. Leave the lip corners free to move with the expression.
+      const high = sm(.061, .102, z) * sm(.011, .030, m) * bell(m - .039, .023)
+        * bell(y - 1.837 - .24 * (m - .038), .021) * sm(1.870, 1.850, y);
+      const sidewall = sm(.016, .056, z) * sm(.031, .057, m) * bell(y - 1.819, .026);
+      o[0] += side * (full * sidewall + .0019 * sm(-.036, -.082, k.jaw) * mass);
+      o[1] += .0014 * high;
+      o[2] += depth * high + .0013 * curve;
+      // Round the underside around a projecting centre. Narrowing the
+      // whole jaw instead would hollow the cheek just below the mouth.
+      const arc = fade * sm(.043, .083, z) * sm(.008, .028, m) * sm(.060, .035, m)
+        * bell(y - 1.769 - .39 * (m - .030), .021);
+      const tip = front * bell(m, .019) * bell(y - 1.770, .015);
+      // A narrow lower jaw already turns in towards the centre. Keep
+      // the soft tissue over the outside of the chin and round the
+      // underside into that arc instead of projecting a second point.
+      const narrow = sm(-.040, -.096, k.jaw);
+      o[0] -= side * (taper - .58 * narrow * (taper - .0014)) * arc;
+      o[1] += (rise - .0008 * narrow) * arc + .0009 * chin * bell(m, .028);
+      o[2] += .00038 * tip - .0014 * arc;
+    }
   }
   // Round the forehead above the lateral brow. The eye and lashes
   // pass through the rigid socket guard in bend().

@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { clamp } from '../math.js';
 import { playback } from '../animation/playback.js';
-export const FRAMES = 420; const GAP = .0125, REST = 9; // FRAMES: seven seconds at 60 a second, enough for a steal and the dunk it led to. GAP: the least time between two, or a fast screen would fill it too soon. REST: numbers per frame besides the bones: the ball's place and turn, and how far each rim is bent
+export const FRAMES = 420; const GAP = .0125, REST = 10; // FRAMES: seven seconds at 60 a second, enough for a steal and the dunk it led to. GAP: the least time between two, or a fast screen would fill it too soon. REST: numbers per frame besides the bones: the ball's place, turn and compression, and how far each rim is bent
 export class Recorder {
   // others: the people round the floor, who remember their own poses
   constructor(players, ball, baskets, others) { this.players = players; this.others = others; this.ball = ball; this.baskets = baskets; this.size = players[0].bm.length; this.time = new Float32Array(FRAMES); this.feet = new Float32Array(FRAMES * players.length * 2); this.bones = Array.from({ length: FRAMES }, () => null); this.rest = new Float32Array(FRAMES * REST); this.qa = new THREE.Quaternion(); this.qb = new THREE.Quaternion(); this.clear(); }
   clear() { this.n = 0; this.i = this.i || 0; } // frames held, and where the next one goes
   add(G) {
-    const last = this.time[(this.i + FRAMES - 1) % FRAMES]; if (this.n && G.t >= last && G.t - last < GAP) return; const { i, size, ball: { position: p, quaternion: q } } = this, m = this.bones[i] || (this.bones[i] = new Float32Array(this.players.length * size)); this.players.forEach((s, k) => m.set(s.bm, k * size)); for (const o of this.others) o.remember(i); this.time[i] = G.t; this.players.forEach((s, k) => { const p = G.p[k]; this.feet.set([p.x, p.z], (i * this.players.length + k) * 2); }); this.rest.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w, G.hoops.rim[0].a, G.hoops.rim[1].a], i * REST); this.i = (i + 1) % FRAMES; this.n = Math.min(FRAMES, this.n + 1);
+    const last = this.time[(this.i + FRAMES - 1) % FRAMES]; if (this.n && G.t >= last && G.t - last < GAP) return; const { i, size, ball: { position: p, quaternion: q } } = this, m = this.bones[i] || (this.bones[i] = new Float32Array(this.players.length * size)); this.players.forEach((s, k) => m.set(s.bm, k * size)); for (const o of this.others) o.remember(i); this.time[i] = G.t; this.players.forEach((s, k) => { const p = G.p[k]; this.feet.set([p.x, p.z], (i * this.players.length + k) * 2); }); this.rest.set([p.x, p.y, p.z, q.x, q.y, q.z, q.w, G.hoops.rim[0].a, G.hoops.rim[1].a, this.ball.squash || 0], i * REST); this.i = (i + 1) % FRAMES; this.n = Math.min(FRAMES, this.n + 1);
   }
   nearest(t) {
     let i = 0, best = Infinity;
@@ -47,6 +47,7 @@ export class Recorder {
     const v = k => sample(R[prev * REST + k], R[a * REST + k], R[b * REST + k], R[next * REST + k], true);
     ball.position.set(v(0), v(1), v(2));
     ball.quaternion.copy(this.qa.fromArray(R, a * REST + 3)).slerp(this.qb.fromArray(R, b * REST + 3), w);
+    ball.squash = v(9);
     this.baskets.tilt[0] = v(7); this.baskets.tilt[1] = v(8);
   }
 }

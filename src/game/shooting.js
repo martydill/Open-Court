@@ -9,6 +9,7 @@ import { JUMPERS, armOf, bendOf, setOf, tipOf, turnOf } from '../animation/jumpe
 import { LAYUPS } from '../animation/layups.js';
 import { guardArm, sweep } from './post.js';
 import { MOVES, askedMove, chooseMove, moveOf, suits } from '../animation/moves.js';
+import { backspin } from './rotation.js';
 import { tr } from '../i18n.js';
 import { distance } from '../units.js';
 const arm = sweep(curve);
@@ -107,7 +108,7 @@ export class Shooting {
   // line: where it goes in the box score, even if somebody else has come on in his place before it lands
   launch(p) {
     const G = this.G; if (p.act.ft) return G.freeThrows.launch(p); const a = p.act, k = G.defense.contest(p), three = G.is3(a.x, a.z, p.team);
-    const P = this.chance(p, a, k.c, three) * this.through(p, a), over = G.toGo <= 0, late = !G.o.solo && (over || G.sc <= 0); if (!late && G.defense.blocks(p, a, three)) return;
+    const P = this.chance(p, a, k.c, three) * this.through(p, a), over = G.toGo <= 0, late = G.officials.late(a); if (!late && G.defense.blocks(p, a, three)) return;
     const foul = G.o.solo || late ? null : this.fouledBy(p, a, three);
     const make = a.make ?? this.onTarget(foul && !a.dunk ? P * .42 : P, a.dunk);
     const aim = a.miss || this.aim(p, make), h = G.hoop(p.team), b = G.ball;
@@ -151,7 +152,7 @@ export class Shooting {
   }
   // send it on an arc through (tx, rim height, tz), or straight down for a dunk
   throwAt(p, a, tx, tz) {
-    const G = this.G, b = G.ball, dx = tx - b.x, dz = tz - b.z, D = Math.max(.12, hyp(dx, dz)), dy = CT.RIM - b.y; b.ax = [dz / D, 0, -dx / D]; b.w = -14; if (a.dunk) {
+    const G = this.G, b = G.ball, dx = tx - b.x, dz = tz - b.z, D = Math.max(.12, hyp(dx, dz)), dy = CT.RIM - b.y; b.ax = [dz / D, 0, -dx / D]; b.w = backspin(a); if (a.dunk) {
       if (!b.shot.make) { G.dunks.reject(a, tx, tz); return; }
       b.x = 0; b.z = G.hoop(p.team); b.y = clamp(b.y, CT.RIM + .09, CT.RIM + .17); b.vx = b.vz = 0; b.vy = -7.6; G.emit('dunk', { by: p.id }); return;
     }

@@ -3,7 +3,7 @@ import { WOMEN } from '../mode.js';
 // Everything goes by a place on the head at rest, in metres, so it is the same on the skin (BARBER in shaders.js) and in the hair that stands on it (hair.js). Always the same for the same man.
 import { sm } from '../math.js';
 import { age, dice, fullBeard, whiskers } from './complexion.js';
-import { likeness, refinement } from './likeness.js';
+import { likeness, refinement, usesContour } from './likeness.js';
 const CURLY = new Set(['fade', 'twist', 'fro', 'top', 'braids']);
 // How usual, where the hair is shaved to the skin, how far above that it has its full length, how much lower both are at the back, and how crisp the hairline is at least
 const FADES = { low: [.846, .062, .050, .5], mid: [.862, .062, .034, .6], high: [.880, .052, .016, .7], taper: [.832, .042, .060, .3], even: [.70, .01, 0, 0] };
@@ -108,4 +108,15 @@ export function shaven(l, brow, crown, cut) {
   // the hair on his neck throws a shade some way down, and only below that is there plain skin on every head
   const foot = bare(90, 180, 1.700, 1.738, temple), nape = bare(84, 150, 1.765, 1.795, foot, .6);
   return { sides: [front(temple, 32, 42, 1.838, 1.872), front(bare(42, 56, 1.872, 1.905, temple), 32, 42, 1.872, 1.905), nape, front(bare(47, 82, 1.793, 1.838, some), 36, 48, 1.798, 1.822), foot], off, band };
+}
+
+// The short locks left out when gathering the hair. Pick the part and
+// curl independently of the ponytail so that both survive a roster edit.
+export function fringeStyle(p) {
+  const cut = p.look.hair?.[0];
+  if (!usesContour(p) || !['swept', 'braids', 'twist'].includes(cut)) return null;
+  const r = dice(p, 951), pick = r();
+  const style = p.look.band ? 'temple' : cut === 'braids' ? (pick < .53 ? 'temple' : 'plait')
+    : cut === 'twist' || pick > .73 ? 'curl' : pick < .56 ? 'part' : 'temple';
+  return { style, part: (r() - .5) * .048, length: .103 + .068 * r(), wave: r() };
 }

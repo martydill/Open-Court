@@ -25,11 +25,11 @@ export class Dribble {
   hand(p, u, v, o) {
     const L = this.G.L, A = p.A, side = p.sd, k = (u % 1 + 1) % 1 * 48, a = Math.floor(k) % 48, b = (a + 1) % 48, w = k - Math.floor(k), get = (n, c) => { const B = L.ball[n]; return B[a * 3 + c] * (1 - w) + B[b * 3 + c] * w; }, S = p.s, W = [0, 1, 2].map(c => mix(mix(get('dbA', c), get('dbB', c), A.dv), mix(get('dlA', c), get('dlB', c), A.dv), A.gk)), out = -W[0]; // captured with the right hand, so x is negative
     W[0] = side * clamp(out, .24, .46); W[1] -= (1.0 - A.hip) * .95; W[2] += clamp(v * .05, 0, .30); const e = curve(PITCH, u % 1, 1), g = curve(PITCH, u % 1, 2), h = curve(PITCH, u % 1, 3), dx = -side * .20, dz = .98, f = [dx * Math.cos(e), Math.sin(e), dz * Math.cos(e)], n = [dx * Math.sin(e), -Math.cos(e), dz * Math.sin(e)];
-    o.w = W.map(x => x * S); o.f = f; o.n = n; o.b = [0, 1, 2].map(c => W[c] * S + n[c] * g + f[c] * h); return o;
+    o.w = W.map(x => x * S); o.f = f; o.n = n; o.grip = [g, h]; o.b = [0, 1, 2].map(c => W[c] * S + n[c] * g + f[c] * h); return o;
   }
   // `at` puts the ball at a spot measured from the player: to his left, up, in front
   step(p, dt, at) {
-    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; p.dw.step = dt; this.settle(p, dt);
+    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = p.dw.grip = null; p.dw.step = dt; this.settle(p, dt);
     if (p.sp || p.cr || p.hs) p.dw.post = 0;
     if (p.sp) { this.spin(p, at); return; }
     const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (drawn(p)) this.handle(p, v, here, at); else if (p.cr) this.captured(p, v, here, at); else this.bounce(p, dt, v, at);
@@ -78,7 +78,7 @@ export class Dribble {
       this.G.flight.lead(p, path.map((v, i) => v - B[i]));
       D.o = { ...hand(-g), k: u < down ? sm(off, down, u) : 1 - sm(down, on, u) };
     } else if (reach) this.G.flight.lead(p, spot(g).map((v, i) => (v - B[i]) * reach));
-    if ((q.pt ?? 0) < down && u >= down) this.G.emit('bounce', { v: 6, x: p.x, z: p.z });
+    if ((q.pt ?? 0) < down && u >= down) this.G.flight.bounce(this.G.ball, 6, p.x, p.z);
     q.pt = u; Object.assign(D, h, { touch: !flying }); p.drp = 0;
   }
   // a change of hands that comes from a clip, which has the ball and the hands as well as the body. Clips go from right to left.
@@ -87,7 +87,7 @@ export class Dribble {
     const place = t => { const r = L.root(clip, t, [0, 0, 0]), b = L.ballAt(clip, t, [0, 0, 0]); return [(b[0] - r[0]) * S, CT.B + (b[1] - CT.B) * S * tall, (b[2] - r[2]) * S]; }; // he may stand taller than the man in the clip
     let B = place(t); const k = 1 - sm(0, .16, t); if (k > 0) B = B.map((x, m) => mix(x, q.s[m], k)); // from where the ball was
     const hold = (t, B, i) => { const { f, n } = L.grip(clip, t, i); D.i = i; D.f = f; D.n = n; D.w = B.map((x, m) => x - n[m] * .142 - f[m] * .085); }; // the hand under the ball at B
-    const [[from, , off], [to, on]] = C.hold, side = s => s === 'L' ? 0 : 1, down = (off + on) / 2; D.touch = t <= off || t >= on; p.A.ds = 1; if (t >= down) p.sd = q.b; if ((q.pt ?? 0) < down && t >= down) G.emit('bounce', { v: 4, x: p.x, z: p.z }); q.pt = t;
+    const [[from, , off], [to, on]] = C.hold, side = s => s === 'L' ? 0 : 1, down = (off + on) / 2; D.touch = t <= off || t >= on; p.A.ds = 1; if (t >= down) p.sd = q.b; if ((q.pt ?? 0) < down && t >= down) G.flight.bounce(G.ball, 4, p.x, p.z); q.pt = t;
     if (t <= off) hold(t, B, side(from)); else if (t >= on) hold(t, B, side(to)); else if (t > down) hold(on, place(on), side(to)); else D.w = null; // the other hand goes to where the ball will come up
     if (t > last) { const u = (t - last) / (C.dur - last), e = sm(.2, 1, u), o = this.hand(p, p.drp = PHC + u * .22, v, {}), blend = (x, y) => x.map((a, m) => mix(a, y[m], e)); B = blend(B, o.b); D.w = blend(D.w, o.w); D.f = blend(D.f, o.f); D.n = blend(D.n, o.n); } at(B[0], B[1], B[2]); // and on into the next bounce
   }
@@ -128,7 +128,7 @@ export class Dribble {
           D.o = { ...h, k: 1 - sm(down, on, t) };
           h = to;
         }
-        if ((q.pt ?? 0) < down && t >= down) G.emit('bounce', { v: 4, x: p.x, z: p.z });
+        if ((q.pt ?? 0) < down && t >= down) G.flight.bounce(G.ball, 4, p.x, p.z);
       }
     }
     const e = k ? 0 : 1 - sm(0, K[0][0], t); if (e > 0) { [B, P] = [B, P].map(b => b.map((x, m) => mix(x, q.s[m], e))); if (e > .4) D.touch = false; const o = q.from; if (o && o.i === h.i) { const to = (x, y) => x.map((a, m) => mix(a, y[m], e)); const w = to(h.w, o.w), sh = this.shoulder(p, hand(n)), k = Math.max(1, NEAR * S * p.rig.armL / Math.hypot(...w.map((x, m) => x - sh[m]))); h = { ...h, w: w.map((x, m) => sh[m] + (x - sh[m]) * k), f: to(h.f, o.f), n: to(h.n, o.n) }; } } // from where the ball was, and his hand, with his elbow not folded up all the way
@@ -148,6 +148,7 @@ export class Dribble {
       ? this.flight(ball(wrist(PHR), release), ball(wrist(PHC), catchHand), u, PHR, PHF, PHC, per)
       : ball(w, D);
     D.w = D.w.map((v, i) => mix(v, w[i], k));
+    D.grip = D.grip.map((v, i) => mix(v, DRIBBLE_GRIP[i], k));
     this.G.flight.lead(p, shown.map((v, i) => (v - B[i]) * k));
   }
   bounce(p, dt, v, at) {
@@ -164,6 +165,6 @@ export class Dribble {
       D.post = clamp(from + dt / (p.post ? .22 : -.16), 0, 1);
       if (D.post) this.post(p, u, per, B, release, catchHand);
     }
-    if (was < PHF && u >= PHF) G.emit('bounce', { v: 4.6 - A.gk, x: p.x, z: p.z }); D.i = p.sd > 0 ? 0 : 1; D.touch = u <= PHR || u >= PHC; at(B[0], B[1], B[2]);
+    if (was < PHF && u >= PHF) G.flight.bounce(G.ball, 4.6 - A.gk, p.x, p.z); D.i = p.sd > 0 ? 0 : 1; D.touch = u <= PHR || u >= PHC; at(B[0], B[1], B[2]);
   }
 }

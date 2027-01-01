@@ -9,9 +9,9 @@ export class Misconduct {
   // techs, flagrants: how many each man has, by player key. gripe: who is about to say too much, and when
   constructor(G) { this.G = G; this.techs = {}; this.flagrants = {}; this.gripe = null; }
   // --------------------------------------------------------------- flagrant fouls
-  // How bad was it when e hit p, who was shooting? 0 is an ordinary foul, 1 unnecessary, 2 too much altogether. Only a man going to the basket gets hit like that
+  // How bad was it when e hit p, who was shooting? 0 is an ordinary foul, 1 unnecessary, 2 too much altogether. Hard collisions away from the shot are graded too
   grade(e, p, a = p.act) {
-    const { G } = this, x = p.x - e.x, z = p.z - e.z, d = hyp(x, z) || 1, v = ((e.vx - p.vx) * x + (e.vz - p.vz) * z) / d; if (!a || a.name !== 'layup' || v < HARD) return 0;
+    const { G } = this, x = p.x - e.x, z = p.z - e.z, d = hyp(x, z) || 1, v = ((e.vx - p.vx) * x + (e.vz - p.vz) * z) / d; if (!a || !['layup', 'collision', 'shot'].includes(a.name) || v < HARD) return 0;
     const hard = clamp((v - HARD) / 3, 0, 1), r = G.rnd(), k = (.02 + .25 * hard) * rash(e); return r < k * .15 * (1 + hard) ? 2 : r < k ? 1 : 0;
   }
   // it goes against him; returns what the referee says about it, up to the shots
@@ -22,9 +22,9 @@ export class Misconduct {
   keep(t, x, sc) { const { G } = this; return { t, s: { k: 'side', x: (x < 0 ? -1 : 1) * (CT.X + .6), z: G.hoop(t) - G.dir(t) * LANE.o }, sc: Math.max(sc, 14) }; }
   // --------------------------------------------------------------- technical fouls
   // One shot for the best shooter on the other side, then whatever would have happened next. own: it is the man's own doing, and two of those are enough
-  technical(e, txt, own = true) {
+  technical(e, txt, own = true, camping = false) {
     const { G } = this, then = this.after(), n = own ? this.techs[e.key] = (this.techs[e.key] || 0) + 1 : 0, off = n > 1, p = G.team(1 - e.team).filter(q => !G.bench.out.has(q.key)).reduce((a, q) => !a || q.a.ft > a.a.ft ? q : a, null) || G.team(1 - e.team)[0];
-    this.gripe = null; G.log.write(e.team, own ? txt : tr('Defensive 3 seconds on {name}', { name: e.name })); G.emit('technical', { i: e.id, own }); if (off) this.eject(e); G.fouls.toLine(p, 1, off ? tr('Second technical, {name} is ejected', { name: e.name }) : txt, then); G.emit('whistle');
+    this.gripe = null; G.log.write(e.team, camping ? tr('Defensive 3 seconds on {name}', { name: e.name }) : txt); G.emit('technical', { i: e.id, own }); if (off) this.eject(e); G.fouls.toLine(p, 1, off ? tr('Second technical, {name} is ejected', { name: e.name }) : txt, then); G.emit('whistle');
   }
   // how the game would have gone on
   after() {
@@ -32,7 +32,7 @@ export class Misconduct {
     return { t, s: I ? { k: I.k, x: I.x, z: I.z } : G.inbounds.spot(b.x, b.z), sc: I ? G.sc : Math.max(G.sc, 14) };
   }
   // three seconds in the lane without guarding anybody. The team's fault as much as his
-  camping(e) { this.technical(e, tr('Defensive 3 seconds on {name}. One shot', { name: e.name }), false); }
+  camping(e) { this.technical(e, tr('Defensive 3 seconds on {name}. One shot', { name: e.name }), false, true); }
   // still swinging on the rim, with nobody underneath to land on. Called while he is up there
   hanging(p) {
     const { G } = this, a = p.act; if (G.o.solo || a.warned || a.hg < HANG || !this.quiet() && G.phase !== 'made' && G.phase !== 'inb') return; a.warned = true; if (G.p.some(q => q !== p && !q.off && hyp(q.x - p.x, q.z - p.z) < .9)) return;

@@ -16,6 +16,23 @@ describe('the plan', () => {
 describe('with the ball', () => {
   test('ahead with the clock running out, nobody shoots', () => { const [G, p] = ball(12, [4, 2]); G.offense.handler(p, DT); assert.equal(p.act, null); const [H, q] = ball(12, [2, 6]); H.offense.handler(q, DT); assert.equal(q.act.name, 'shot', 'the same man behind does'); });
   test('level, he waits and then goes', () => { const f = clock => { const [G, p] = ball(clock, [2, 2]); G.offense.handler(p, DT); return p.act && p.act.name; }; assert.equal(f(15), null); assert.equal(f(3), 'shot'); });
+  test('a play for the star respects the clock unless the user called it', () => {
+    for (const user of [false, true]) {
+      const [G, p] = ball(15, [4, 2], 8, { user });
+      G.coaching.call(0, { play: p.key });
+      G.ball.t = 1;
+      G.coaching.screenFor(0);
+      assert.equal(G.picks.cur?.h === p, user);
+      if (!user) {
+        G.score = [2, 4];
+        G.coaching.screenFor(0);
+        assert.ok(!G.picks.cur, 'waiting for the last shot');
+        G.clock = 6;
+        G.coaching.screenFor(0);
+        assert.equal(G.picks.cur?.h.id, p.id);
+      }
+    }
+  });
   test('a lead really is run out', () => { const G = game({ seed: 4 }); G.setup(1, 'top'); G.per = 4; G.clock = 15; G.score = [0, 40]; until(G, () => G.over, 40); assert.deepEqual(G.score, [0, 40]); assert.equal(G.p[5].st.fga + G.p[6].st.fga, 0); });
   test('from half-way he lets fly before the buzzer', () => { const [G, p] = ball(.8, [2, 2], 14); G.offense.handler(p, DT); assert.equal(p.act.name, 'shot'); });
   test('a covered man stalling gives the ball to a free one', () => { const [G, p] = ball(12, [4, 2], 8); put(G.p[5], 0, p.z + .9); const q = put(G.p[1], 5, p.z); G.offense.handler(p, DT); assert.equal(p.act.name, 'pass'); assert.equal(p.act.to.id, q.id); });
@@ -41,5 +58,27 @@ describe('patience', () => {
   test('the same shot is refused early and taken late', () => { const f = sc => { const [G, p] = ball(120, [0, 0], 7.6); p.a.three = 78; put(G.p[5], 0, p.z + 1.9); G.sc = sc; G.offense.fake = () => false; G.offense.decide(p, G.spacing.openness(p)); return !!p.act; }; assert.equal(f(22), false); assert.equal(f(8), true); });
   test('what he settles for only ever goes down', () => { const G = empty(), p = G.p[0]; let was = 9; for (let left = 24; left >= 0; left--) { const v = G.offense.least(p, left); assert.ok(v < was); was = v; } });
   test('a fast break does not wait', () => { const [G, p] = ball(120, [0, 0], 9); assert.equal(G.offense.numbers(p), true); for (let i = 5; i < 9; i++) put(G.p[i], i - 7, HOOP - 3); assert.equal(G.offense.numbers(p), false); });
-  test('a possession lasts, but the shot clock is seldom a problem', () => { let n = 0, late = 0, played = 0; for (const seed of [21, 22, 23]) { const G = game({ seed, len: 180 }); G.unseen = true; let poss = null, last = null, clock = G.clock; until(G, () => G.over, 1500, () => { played += Math.max(0, clock - G.clock); clock = G.clock; if (G.poss !== poss) { poss = G.poss; n++; } if (G.msg !== last) { last = G.msg; if (last && last.txt === 'Shot clock violation') late++; } G.ev.length = 0; }); } assert.ok(played / n > 7, `${(played / n).toFixed(1)} s each`); assert.ok(late <= 3, `${late}`); }); // three games, as one alone can be a second and a half off
+  test('a possession lasts, but the shot clock is seldom a problem', () => {
+    let n = 0, late = 0, played = 0;
+    for (const seed of [21, 22, 23]) {
+      const G = game({ seed, len: 180 });
+      G.unseen = true;
+      let poss = null, period = null, last = null, clock = G.clock;
+      until(G, () => G.over, 1500, () => {
+        played += Math.max(0, clock - G.clock);
+        clock = G.clock;
+        // On an and-one, poss switches to the inbounding team, back to
+        // the shooter and then back again before the next live possession.
+        if (G.phase === 'live' && (G.poss !== poss || G.per !== period)) {
+          poss = G.poss;
+          period = G.per;
+          n++;
+        }
+        if (G.msg !== last) { last = G.msg; if (last && last.txt === 'Shot clock violation') late++; }
+        G.ev.length = 0;
+      });
+    }
+    assert.ok(played / n > 7, `${(played / n).toFixed(1)} s each`);
+    assert.ok(late <= 3, `${late}`);
+  });
 });

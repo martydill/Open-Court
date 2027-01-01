@@ -27,7 +27,7 @@ export class Baskets {
     net.a = a;
     this.rims[k].rotation.x = -a;
     if (!f && !a) { net.set(frames); return; }
-    netPose(this.bent, frames, f, this.center(k), k ? -1 : 1, a, entry, ball);
+    netPose(this.bent, frames, f, this.center(k), k ? -1 : 1, a, entry, ball, this.hit);
     net.set(this.bent);
   }
   center(k) { return k ? 2 * this.zc - this.rimZ : this.rimZ; }

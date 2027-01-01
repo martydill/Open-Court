@@ -15,6 +15,7 @@ import { behindBench, buildCourtside } from './courtside.js';
 import { cutRows, edge, HX, HZ, ROUND, seatAt } from './bowl.js';
 import { boardLights, boardMaterial } from './led.js';
 import { LOWER, PANEL_LIGHT, UPPER_LIGHT, ribbon } from './spill.js';
+import { ROOF } from './banks.js';
 import { buildRig, hang } from './rigging.js';
 import { LANES, routes, walk } from './aisles.js';
 import { buildStairs, ushers } from './stairs.js';
@@ -121,7 +122,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const { arrow, fans: guests } = buildCourtside(scene, zc, { team, fans: tex.fans, crowdU, ledM, shade: 2.2, plain: phone, bench: phone && out.bench.seats }, dice(59)); out.arrow = arrow; out.guests = guests; buildClutter(scene, zc, { team, away, sits: new Press(phone).men.filter(m => m.kind === 'photo'), cushion: CUSHION, plain: phone }, dice(83));
 
   // ---- roof, truss and the lighting rig
-  const H = 17.5, box = (w, h, d, x, y, z, into, ry = 0, rz = 0) => { const b = new THREE.BoxGeometry(w, h, d); if (rz) b.rotateZ(rz); if (ry) b.rotateY(ry); b.translate(x, y, z); into.push(b); };
+  const H = ROOF, box = (w, h, d, x, y, z, into, ry = 0, rz = 0) => { const b = new THREE.BoxGeometry(w, h, d); if (rz) b.rotateZ(rz); if (ry) b.rotateY(ry); b.translate(x, y, z); into.push(b); };
   const merge = gs => { const P = [], Nn = []; gs.forEach(g => { const n = g.index ? g.toNonIndexed() : g; P.push(...n.attributes.position.array); Nn.push(...n.attributes.normal.array); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); return g; };
   const flatC = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c.map(x => x * k)), side: THREE.DoubleSide }), addG = (list, m) => { if (list.length) scene.add(new THREE.Mesh(merge(list), m)); }, rf = A0.roof; let sky = [.0012, .0016, .0022];
   out.showRig = buildRig(scene, zc, H, warm, club, rf);
