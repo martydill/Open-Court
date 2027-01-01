@@ -61,7 +61,7 @@ export class Picture {
   // cam: what the camera director asks for. inMirror(fn) hides whatever shouldn't be reflected while fn draws.
   draw(cam, time, inMirror) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
-    this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h);
+    this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h, camera.position);
     R.info.reset(); const floor = this.reflect(camera); lights.takeTurns(quality.mirror > 2); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; stage.see(camera);
     if (floor) {
       stage.see(this.under, true); this.gloss.frame(floor);

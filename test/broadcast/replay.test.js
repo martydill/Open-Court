@@ -37,6 +37,23 @@ describe('what is worth another look', () => {
 });
 
 describe('a replay', () => {
+  test('uses the incoming shot from the wipe and the ball at the replay time', () => {
+    const s = start(), { G, R, app } = s;
+    record(R.recorder, { men: app.squad.players, ball: app.ball }, 98 * 60, 100.5 * 60);
+    s.dunk();
+    G.hoops.swish(0, 100, { x: .05, y: 3, z: 12.7, vx: -2, vy: -5, vz: 1 });
+    s.wait(1);
+    G.hoops.swish(0, 102, { x: 0, y: 3, z: 12.7, vx: 1, vy: -3, vz: 0 });
+    s.cover();
+    R.now.t = 100.05;
+    R.step(0);
+    const [side, ago, entry, ball] = app.stage.baskets.swung;
+    assert.equal(side, 0);
+    near(ago, .05);
+    assert.equal(entry.vx, -2);
+    assert.equal(ball, app.ball.position);
+    near(ball.x, 100.05);
+  });
   test('waits a moment, and until he has let go of the rim', () => { const s = start(); s.dunk(); s.by.act = { hg: .8, dropped: false }; s.wait(3); assert.deepEqual(s.log, []); s.by.act.dropped = true; s.wait(.9); assert.deepEqual(s.log, []); s.wait(.1); assert.deepEqual(s.log, ['wipe 0']); assert.equal(s.R.now, null, 'not before the wipe covers the screen'); s.cover(); assert.equal(s.R.now.kind, 'dunk'); assert.equal(s.R.now.hg, .8); assert.ok(el('hud').classes.has('rep')); });
   test('names him, with his numbers as they were then', () => { const s = start(); s.by.st.pts = 12; s.dunk(); s.by.st.pts = 15; s.wait(1); s.cover(); assert.deepEqual(s.app.bar, [0, s.by.pl.num, `${s.by.pl.first} ${s.by.pl.name}`, '12 points']); });
   const running = () => { const s = start(); record(s.R.recorder, { men: s.app.squad.players, ball: s.app.ball }, 98 * 60, 100.5 * 60); s.dunk(); s.wait(1); s.cover(); return s; };

@@ -114,7 +114,7 @@ export class App {
       this.input.read();
       if (this.mode === 'pause' || this.shift.running) return; // a gamepad press can stop play in this frame
     }
-    if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
+    if (!this.demo) reactions.due(dt); this.eachStep(dt, h => { this.G.step(h); if (this.night) this.night.watch(this.G); this.announcer.watch(this.G); reactions.events(); }); this.sync(); if (!this.demo) replay.recorder.add(this.G); this.stage.baskets.follow(this.G, this.ball.position); replay.wait(dt); this.film(dt); this.hud.update(); this.draw(dt);
   }
   // a slow frame is played as several short steps
   eachStep(dt, fn) { if (!(dt > 0)) return; const n = Math.ceil(dt / STEP); for (let i = 0; i < n; i++) fn(dt / n); }
