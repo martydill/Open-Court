@@ -15,8 +15,9 @@ export class Stage {
   // teams: yours and theirs. host: 0 or 1, whose building it is.
   constructor(renderer, { pack, tx, crowd, fans }, teams, host, phone) {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, .15, 140); this.scene.background = new THREE.Color(0x020304); this.tex = { wood: tx.wood, crowd, fans }; this.rimZ = pack.net.rim[2]; this.phone = phone; this.frustum = new THREE.Frustum(); this.m4 = new THREE.Matrix4();
-    this.skin = { uBoards: { value: new THREE.Vector4() }, uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 }, uCourtFill: { value: 0 }, uGive: { value: 1 } }; // shared by the players' materials. uGive: how much more light fair skin gives back than its color says, which it needs under the lamps of the arena and not in the sun
+    this.skin = { uBoards: { value: new THREE.Vector4() }, uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 }, uCourtFill: { value: 0 }, uBanks: { value: 0 }, uGive: { value: 1 } }; // shared by the players' materials. uGive: how much more light fair skin gives back than its color says, which it needs under the lamps of the arena and not in the sun
     this.ledSpill = false;
+    this.sheen = 0;
     this.skin.led = { uLedOn: { value: 0 }, uLower: { value: new Float32Array(24) }, uZc: { value: 0 } };
     // Keep all 14 casters eligible until Squad.shade first places them.
     const bands = new Int32Array(64).fill((1 << 14) - 1);
@@ -74,11 +75,31 @@ export class Stage {
     this.court.uArena.value = place ? 0 : 1;
     this.court.uLedOn.value = 0;
     lights.setUp(place);
-    this.camera.far = place && place.far || 140; this.camera.updateProjectionMatrix(); this.court.uReach.value.y = this.camera.far; if (built) { if (this.site.daylight) this.site.daylight.bake(this.renderer); this.siteEnv = this.capture(5); } this.court.uReflOn.value = place ? place.shine : 1; this.skin.uGive.value = !place ? 1 : place.open ? 0 : .5; scene.environment = (place ? this.siteEnv : this.env).texture; scene.environmentIntensity = place ? place.env : .84; this.skin.uRim.value.set(...(place ? [place.rim, place.rim, place.rim] : lights.rim(2.3)));
+    this.camera.far = place && place.far || 140;
+    this.camera.updateProjectionMatrix();
+    this.court.uReach.value.y = this.camera.far;
+    if (built) {
+      if (this.site.daylight) this.site.daylight.bake(this.renderer);
+      this.siteEnv = this.capture(5);
+    }
+    this.court.uReflOn.value = place ? place.shine : 1;
+    this.skin.uGive.value = !place ? 1 : place.open ? 0 : .5;
+    scene.environment = (place ? this.siteEnv : this.env).texture;
+    if (place) {
+      scene.environmentIntensity = place.env;
+      this.skin.uRim.value.set(place.rim, place.rim, place.rim);
+    } else this.house(0);
   }
   // --------------------------------------------------------------- the introductions
   // turn the house lights down: 0 is full light, 1 is dark but for the spotlight
-  house(k) { this.court.uSpot.value.w = k; this.arena.crowdU.uDim.value = .54 * (1 - .72 * k); if (this.inGym) return; this.scene.environmentIntensity = .74 * (1 - .62 * k); this.skin.uRim.value.set(...this.lights.rim(2.72 + 2.2 * k)); this.lights.dim(k); }
+  house(k) {
+    this.court.uSpot.value.w = k;
+    this.arena.crowdU.uDim.value = .47 * (1 - .72 * k);
+    if (this.inGym) return;
+    this.scene.environmentIntensity = .68 * (1 - .62 * k);
+    this.skin.uRim.value.set(...this.lights.rim(3.3 + 2.2 * k));
+    this.lights.dim(k);
+  }
   spotlight(x, z, r, k) { this.court.uSpot.value.set(x, z + this.zc, r, k); }
   // --------------------------------------------------------------- every frame
   stir(hype, time, ball, play, calm) {
@@ -99,10 +120,11 @@ export class Stage {
   // hide what is in the camera's way and light what it looks at
   view(cam, ahead, intro = false) {
     // In a close-up there is a soft lamp by the camera, and the shadows are drawn finer over a smaller area. near: 1 when a head fills the picture, 0 when he is some way off.
-    const size = cam.p.distanceTo(cam.t) * cam.fov / 45, near = sm(4, 1, size); this.skin.uFace.value = (this.inGym ? .14 : .40) * near;
+    const size = cam.p.distanceTo(cam.t) * cam.fov / 45, near = sm(4, 1, size); this.skin.uFace.value = (this.inGym ? .14 : .44) * near;
     // The group shot is too wide for the portrait lamp. Keep some fill through play
     // and compensate for the house lights dimming during introductions.
-    this.skin.uCourtFill.value = this.inGym ? 0 : .12 + .12 * sm(8, 2, size) + .16 * this.court.uSpot.value.w;
+    this.skin.uCourtFill.value = this.inGym ? 0 : .14 + .14 * sm(8, 2, size) + .16 * this.court.uSpot.value.w;
+    this.skin.uBanks.value = this.inGym ? 0 : this.sheen;
     this.lights.focus(size);
     this.baskets.clearView(cam); this.arena.sb.visible = !this.inGym && (intro || cam.p.y < 7.6); if (this.inGym) this.site.update(cam.p, this.time); this.lights.aim(cam.t.x * .8, cam.t.z + this.zc + ahead); }
   // for the picture reflected in the floor: no floor and no fans, but for those in the seats on the floor, and not even them on a phone

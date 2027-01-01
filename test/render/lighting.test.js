@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../page.js';
+import { effects, PRESETS } from '../../src/render/quality.js';
 const { Stage } = await import('../../src/render/stage.js');
 
 function makeStage() {
   return Object.assign(Object.create(Stage.prototype), {
-    skin: { uFace: {}, uCourtFill: {} }, court: { uSpot: { value: { w: 0 } } },
+    skin: { uFace: {}, uCourtFill: {}, uBanks: {} }, court: { uSpot: { value: { w: 0 } } },
     lights: { focus() {}, aim() {} }, baskets: { clearView() {} }, arena: { sb: {} },
     site: { update() {} }, zc: 0
   });
@@ -35,6 +36,22 @@ test('dimming the arena increases skin fill without brightening the shared lamp 
   assert.equal(spotlight.portrait, close.portrait);
   for (const place of [{ open: true }, { open: false }]) assert.equal(view(1, 1, place).fill, 0);
   assert.deepEqual(view(1), close);
+});
+
+test('reflections of overhead lights follow quality changes and stay out of practice', () => {
+  const stage = makeStage();
+  const sheen = (tier, place = null) => {
+    stage.place = place;
+    stage.sheen = effects(PRESETS[tier], true, true).sheen;
+    stage.view({ p: { distanceTo: () => 1, y: 2 }, t: { x: 0, z: 0 }, fov: 45 }, 0);
+    return stage.skin.uBanks.value;
+  };
+  const high = sheen('high'), medium = sheen('medium');
+  assert.ok(high > medium && medium > 0);
+  assert.equal(sheen('low'), 0);
+  assert.equal(sheen('high', { open: false }), 0);
+  assert.equal(sheen('high', { open: true }), 0);
+  assert.equal(sheen('high'), high);
 });
 
 test('the hanging scoreboard stays visible as the opening camera descends', () => {
@@ -103,6 +120,31 @@ test('after the introduction the house lights return to match levels', () => {
   stage.house(0);
   assert.equal(lights.fill.intensity, fill);
   assert.equal(stage.arena.crowdU.uDim.value, crowd);
+});
+
+test('returning from practice restores the same lighting as the opening tip', () => {
+  const stage = makeStage(), gym = placeOf('gym');
+  stage.lights = rig();
+  stage.lights.rim = k => [k, k, k];
+  stage.scene = {};
+  stage.camera = { updateProjectionMatrix() {} };
+  stage.arena.crowdU = { uDim: {} };
+  stage.site = { place: gym };
+  stage.siteEnv = stage.env = {};
+  stage.swap = site => { stage.place = site && site.place; };
+  Object.assign(stage.court, { uArena: {}, uLedOn: {}, uReach: { value: {} }, uReflOn: {} });
+  stage.skin.uGive = {};
+  stage.skin.uRim = { value: { set(...rgb) { this.rgb = rgb; } } };
+  const levels = () => [stage.scene.environmentIntensity, stage.skin.uRim.value.rgb,
+    stage.lights.fill.intensity, stage.arena.crowdU.uDim.value, stage.court.uSpot.value.w];
+  stage.lights.setUp(null);
+  stage.house(0);
+  const tip = levels();
+  stage.house(.8);
+  stage.enter(gym.id);
+  assert.equal(stage.scene.environmentIntensity, gym.env);
+  stage.enter();
+  assert.deepEqual(levels(), tip);
 });
 
 test('broadcast meters successive live frames and starts fresh after a replay or a change of venue', async () => {

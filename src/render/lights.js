@@ -4,9 +4,9 @@ import { lin } from '../game/league.js';
 const WIDE = 9.5; // metres from the middle to the edge of the area with shadows
 // Metres of penumbra per metre of separation. In the arena each shadow
 // represents a bank of overhead fixtures. Practice retains its smaller sources.
-const BANK = .106, RETURN = .142, SOFT = .035;
+const BANK = .136, RETURN = .178, SOFT = .035;
 const lamp = () => { const l = new THREE.DirectionalLight(); l.userData.o = new THREE.Vector3(); return l; };
-const HALL = { key: [null, 7.65, 8, 12.2, -5.4], back: [null, 4.85, -7.2, 11.4, 5.7], fill: [0xfff6ee, 1.62, -10, 5, -4] };
+const HALL = { key: [null, 8.20, 8.8, 12.2, -6.1], back: [null, 5.15, -8.6, 11.4, 6.8], fill: [0xfff6ee, 1.32, -10, 5, -4] };
 const PRACTICE = { key: [5, 14, -3.7], back: [-5, 13.6, 3.7], fill: [-5, 9, -10] };
 export class Lights {
   constructor(scene, phone) {
@@ -21,7 +21,7 @@ export class Lights {
     this.keyC = new THREE.Color(); this.backC = new THREE.Color();
   }
   // take on the home club's arena light
-  tint(hex) { const c = lin(hex), k = 1 / Math.max(...c); this.keyC.setRGB(...c.map(x => (x * k) ** .8)); this.backC.set(0xdcebff).lerp(this.keyC, .35); }
+  tint(hex) { const c = lin(hex), k = 1 / Math.max(...c); this.keyC.setRGB(...c.map(x => (x * k) ** .8)); this.backC.set(0xd4e6ff).lerp(this.keyC, .24); }
   colour() { this.key.color.copy(this.keyC); this.back.color.copy(this.backC); }
   // place: somewhere to practice, from venue/practice/places.js, or nothing for the arena
   setUp(place) {

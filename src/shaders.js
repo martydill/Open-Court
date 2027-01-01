@@ -9,6 +9,7 @@ import { FACE } from './characters/barber.js';
 import { LONG } from './characters/tattoos.js';
 import { NCL, LEG_STEP, HEM_LIFT } from './animation/cloth.js';
 import { EFFORT, FULL, TIGHT } from './animation/effort.js';
+import { BANK_SHEEN } from './venue/banks.js';
 import { PANEL_LIGHT, LOWER_LIGHT } from './venue/spill.js';
 import { ROW } from './game/court.js';
 import { SHEET } from './art/ink.js';
@@ -68,6 +69,7 @@ const AO_FRAG = `
    // Recover the floor position in world space, including in the mirror.
    vec3 world=cameraPosition-vViewPosition*mat3(viewMatrix);
    vec2 court=world.xz-vec2(0.,uBoards.w);
+   ${BANK_SHEEN}
    vec2 edge=abs(court)-vec2(${ROW.x},${ROW.z});
    float distanceIn=max(edge.x,edge.y);
    float boards=smoothstep(-3.5,-.4,distanceIn)*(1.-smoothstep(.1,1.5,distanceIn));
@@ -839,7 +841,7 @@ export function patchSurface(m, kind, u) {
     f = f.replace('#include <common>', `#include <common>
       ${PANEL_LIGHT}${LOWER_LIGHT}
       ${kind === 'skin' ? '#define FACES_LAMP(d) (max(dot(geometryNormal,d),dot(gSoft,d))>-mix(.29,.32,gThin))' : ''}
-      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye; uniform float uInset;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform float uGive,uCourtFill,uComplexion,uContour; uniform vec4 uBoards; uniform vec3 uArmC[2],uLegC[2],uBandC; float gW=0.,gSw=0.,gSh=1.,gThin=0.,gTransmission=0.,gCave=.5,gLip=0.,gSeam=0.; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen; uniform float uYoung;' + CLOSE + INKED + CREASED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${head ? CREASES + BARBER + 'float gCut=0.,gBare=0.,gFw=0.;' : kind === 'skin' ? TATTOO + TENSE + CUFF : ''}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
+      varying float vAO; varying vec3 vRest; uniform vec3 uRim; uniform float uFace; uniform float uWet; uniform float uAO; uniform float uClay; uniform float uCut; uniform vec3 uTone,uTr,uPi; uniform float uTrW; ${kind === 'skin' || kind === 'eye' ? 'uniform float uFine;' : ''} ${kind === 'eye' ? 'uniform vec3 uIris,uRing; uniform vec4 uEye; uniform float uInset;' : ''} ${uni ? 'varying float vEdge,vFold; uniform sampler2D tWr; uniform vec3 uLay;' : ''} ${kind === 'skin' ? WEAR + 'uniform float uGive,uCourtFill,uBanks,uComplexion,uContour; uniform vec4 uBoards; uniform vec3 uArmC[2],uLegC[2],uBandC; float gLoad=0.,gW=0.,gSw=0.,gSh=1.,gThin=0.,gTransmission=0.,gCave=.5,gLip=0.,gSeam=0.; vec3 gSoft; float nape(vec3 p){ return max(smoothstep(.050,.070,abs(p.x)),1.-smoothstep(-.03,0.,p.z)); }' + (head ? 'varying float vOpen; uniform float uYoung;' + CLOSE + INKED + CREASED : `uniform vec3 uJoin[${ROUND.length}]; varying float vJoin; vec3 joinAt(vec3 p){ float a=atan(abs(p.x),-p.z); vec3 c=uJoin[0]; ${ROUND.slice(1).map((r, i) => `c=mix(c,uJoin[${i + 1}],smoothstep(${ROUND[i].toFixed(4)},${r.toFixed(4)},a));`).join(' ')} return c; }`) : ''} ${NOISE}${head ? CREASES + BARBER + 'float gCut=0.,gBare=0.,gFw=0.;' : kind === 'skin' ? TATTOO + TENSE + CUFF : ''}${kind === 'skin' ? BEADS + 'float grain(vec3 p){ return 1.-abs(vn3(p)*2.-1.)*.7-abs(vn3(p*vec3(1.9,.8,1.9)+9.)*2.-1.)*.5; }' : ''}`);
     f = f.replace('#include <aomap_fragment>', AO_FRAG);
     if (kind === 'cloth') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + HIGH_TOP + SOCK);
     if (kind === 'skin') {
@@ -902,6 +904,7 @@ export function patchSurface(m, kind, u) {
         float pool=max(brow*smoothstep(.015,.060,vRest.z),max(temple,shoulder));
         float film=smoothstep(.56-.32*uWet,.87-.27*uWet,sn+.22*pool);
         gSw=skinMask*uWet*mix(film,1.,.38*pool*uHeat.x);
+        ${head ? '' : 'gLoad=saturate(vTight+.28*vBend)*shoulder;'}
         ${FLUSH}
         diffuseColor.rgb*=1.-gSw*vec3(.06,.09,.11);
         gSh*=1.+.38*pool*gSw;
@@ -1583,7 +1586,10 @@ export function patchCourt(m, u) {
         float ratio=vViewPosition.z*(uReach.x+(1.-depth)*(uReach.y-uReach.x))/(uReach.x*uReach.y);
         float height=max(0.,cameraPosition.y*(1.-ratio)/max(.001,ratio));
         float blur=smoothstep(.025,.63,height);
-        float spread=blur*(.6+.85*scuff);
+        // The finish spreads reflected players more on worn strips.
+        // Keep a sharp contact at the sole even at a grazing angle.
+        float varnish=uArena*(1.-scuff);
+        float spread=blur*(.6+.85*scuff+uArena*.38*(scuff-.48));
         // Small variations in the finish run along the boards. Suppress
         // the ripple at contact and as individual strips become subpixel.
         vec2 ripple=vec2(board*.0012,(polish-.5)*.0016);
@@ -1598,6 +1604,7 @@ export function patchCourt(m, u) {
         // a stair-step outline around an otherwise soft reflected leg.
         float nearby=1.-smoothstep(.10,2.25,meanHeight);
         float soft=blur*mix(smoothstep(.10,.70,away),1.-nearby,.58);
+        soft=mix(soft,soft*soft,.58*varnish*nearby);
         float lod=.06+.48*scuff+spread;
         vec2 px=1./vec2(textureSize(uRefl,0));
         float stride=.32+2.25*spread;
@@ -1614,7 +1621,11 @@ export function patchCourt(m, u) {
         }
         // Reflected light replaces some of the light from the wood. This
         // lets a dark jersey read against pale maple as well as the paint.
-        float coat=min(.95,F*(1.35-.78*scuff))*uReflOn;
+        // At court level the lacquer reflects much more of the stands.
+        // Seen from above, preserve the wood beneath the ceiling lights.
+        float grazing=1.-smoothstep(.08,.62,ndv);
+        float finish=1.+varnish*(.42*nearby+.18*grazing)-.18*uArena*(1.-nearby)*(1.-grazing);
+        float coat=min(.95,F*(1.35-.78*scuff)*finish)*uReflOn;
         float through=1.-coat*(.37+.48*nearby)*(1.-.36*ink);
         reflectedLight.indirectDiffuse*=through;
         reflectedLight.directDiffuse*=through;
@@ -1782,15 +1793,19 @@ void main(){vec3 s=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){float w
 // One pixel holds exposure compensation in stops. Meter the centre of the
 // court before bloom, limiting the influence of dark seats and lamp glints.
 export const METER_FRAG = `uniform sampler2D tC,tLast;
-uniform float uExp,uDt;
+uniform float uExp,uDt,uArena;
 void main(){
- float sum=0.;
+ float sum=0.,weight=0.;
  for(int y=0;y<10;y++)for(int x=0;x<16;x++){
    vec2 uv=vec2(.125,.20)+(vec2(x,y)+.5)*vec2(.75/16.,.60/10.);
    float l=dot(texture2D(tC,uv).rgb,vec3(.2126,.7152,.0722))*uExp;
-   sum+=log2(clamp(l,.06,1.6));
+   // Favour the play over the dark stands along the top of the frame.
+   vec2 offset=(uv-vec2(.5,.46))*vec2(2.,2.8);
+   float w=1.-.72*uArena*smoothstep(.06,.92,dot(offset,offset));
+   sum+=w*log2(clamp(l,.06,1.6));
+   weight+=w;
  }
- float want=clamp((log2(.38)-sum/160.)*.30,-.22,.22);
+ float want=clamp((log2(mix(.38,.36,uArena))-sum/weight)*.30,-.22,.22);
  float last=texture2D(tLast,vec2(.5)).r;
  float ev=uDt<0.?want:mix(last,want,1.-exp(-uDt*(want<last?2.4:1.2)));
  gl_FragColor=vec4(ev,0.,0.,1.);
@@ -1839,11 +1854,21 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  // white jersey and the red channel of warm skin keep their gradation.
  float peak=max(col.r,max(col.g,col.b));
  float excess=max(peak-1.05,0.);
- col*=1.-uArena*.34*excess/(1.75+excess);
+ col*=1.-uArena*.42*excess/(1.64+excess);
  col=aces(col);
  col=mix(col,col*.99+vec3(.003,.0035,.004),broadcast);
  float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,mix(1.10,1.,broadcast));
  col=mix(col,col*vec3(.965,1.0,1.045)+vec3(0.,.003,.007),(1.-l)*mix(.75,.35,broadcast));
  col=mix(col,col*mix(vec3(1.02,1.,.97),vec3(1.01,1.,.99),broadcast),l);
+ // Deepen the stands and separate midtones while preserving both
+ // endpoints. Keep the warmth off white jerseys and the court lines.
+ if(uArena>.5){
+   float y=dot(col,vec3(.2126,.7152,.0722));
+   float shadow=1.-smoothstep(.015,.21,y);
+   float middle=4.*y*(1.-y);
+   col*=1.+.075*middle-.18*shadow;
+   col*=vec3(1.)+vec3(-.055,.008,.092)*shadow+vec3(.022,.003,-.019)*middle;
+   col=mix(col,vec3(dot(col,vec3(.2126,.7152,.0722))),.17*smoothstep(.67,.99,y));
+ }
  col=mix(col*12.92,1.055*pow(max(col,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,col));
  col+=(h21(gl_FragCoord.xy+fract(uT*7.13)*311.)-.5)*mix(.022,.007,broadcast)*(1.-.5*l);gl_FragColor=vec4(col,1.);}`;

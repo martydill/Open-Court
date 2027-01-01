@@ -6,11 +6,22 @@ export class Gloss {
   // target(options) makes something to draw on. mat: the material that spreads. court: what the floor's material reads.
   constructor(target, mat, court) {
     this.sharp = target({ depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.sharp.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); this.half = target(); this.soft = target(); this.mat = mat;
-    court.uRefl.value = this.sharp.texture; court.uReflD.value = this.sharp.depthTexture; court.uSoft.value = this.soft.texture;
+    court.uRefl.value = this.sharp.texture; this.depth = court.uReflD; court.uSoft.value = this.soft.texture;
   }
-  resize(w, h, cap) { this.sharp.setSize(w, h); const lines = cap ? Math.min(h, HEIGHT) : HEIGHT; this.size = [Math.max(2, Math.round(lines * w / h)), lines]; this.half.setSize(...this.size); this.soft.setSize(...this.size); }
+  resize(w, h, cap) {
+    // Low can draw the floor without drawing its reflection. Binding the
+    // disposed depth texture then would recreate it at the old dimensions
+    // and break the framebuffer when the live reflection returns.
+    this.depth.value = null;
+    this.sharp.setSize(w, h);
+    const lines = cap ? Math.min(h, HEIGHT) : HEIGHT;
+    this.size = [Math.max(2, Math.round(lines * w / h)), lines];
+    this.half.setSize(...this.size);
+    this.soft.setSize(...this.size);
+  }
   // Only the part of the reflection that the floor shows has to be drawn. box: from extent. Around it goes a margin as wide as the floor's ripples, the smaller copies and the spreading reach.
   frame([x0, y0, x1, y1]) {
+    this.depth.value = this.sharp.depthTexture;
     this.half.scissorTest = this.soft.scissorTest = true;
     this.half.scissor.set(...spreadBox([x0, y0, x1, y1], ...this.size, WIDE));
     this.soft.scissor.set(...spreadBox([x0, y0, x1, y1], ...this.size));
