@@ -1,8 +1,9 @@
 // Contact shading: men who stand close take light from one another. Worked out at half size from the depths of the picture, and smoothed.
 // Whatever reads the finished scene first lays it over (shaded in shaders.js), so this only has to leave it in `texture`.
+import * as THREE from 'three';
 export class Shade {
   // target(options) makes something to draw on. mat: the material that finds it, even: the one that smooths it.
-  constructor(target, mat, even) { this.a = target(); this.b = target(); this.mat = mat; this.even = even; this.n = 0; }
+  constructor(target, mat, even) { this.a = target({ format: THREE.RGFormat }); this.b = target({ format: THREE.RGFormat }); this.mat = mat; this.even = even; this.n = 0; }
   get texture() { return this.a.texture; }
   resize(w, h) { for (const t of [this.a, this.b]) t.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); }
   // turning: a new pattern every frame, for a picture that is steadied from frame to frame

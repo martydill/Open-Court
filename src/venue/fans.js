@@ -17,10 +17,10 @@ export function fanData(J, map) { // once, when the game loads
 }
 export const STAFF = [5, 6]; // for people at work, who don't cheer: black shirts, or the polos of the hosts' bench and the visitors'
 const STANDS = [7, 9, 10]; // the men who look right on their feet all evening: one hand down, the other up by the ear
-// seats: [x, y, z, yaw, light, side, team, stands] with side = which stretch of the building, so stretches out of view are skipped, and team: 2 the hosts' colours, 3 the visitors', CREW or one of STAFF. stands: he is on his feet; everybody on that side is, then
+// seats: [x, y, z, yaw, light, side, team, stands] with side = which stretch of the building, for choosing the cast, and team: 2 the hosts' colours, 3 the visitors', CREW or one of STAFF. stands: he is on his feet; everybody on that side is, then
 // Aisle seats also have [8] the route number and [9] its highest point.
 // iA.z is a cheering threshold (9 for staff), -1 for a standing figure,
-// or -2 minus the route number. Use a separate culling box for each route.
+// or -2 minus the route number.
 // low: they are close enough to the floor to be reflected in it, and are kept a second time for that. Returns the group, how many there are, look(frustum) to leave out whoever isn't in the picture, and the same for the reflection
 export function buildFans(scene, D, seats, U, rnd, low) {
   const { J, geo } = D, mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: U.uBall ? { ARENA: 1 } : {}, uniforms: {
@@ -192,35 +192,71 @@ export function buildFans(scene, D, seats, U, rnd, low) {
      float tm=smoothstep(.86,.76,t.a)*step(.02,vTee+vBody); vec3 tc=vK.x>5.5?uTa:vK.x>4.5?uTm:vK.x>3.5?vec3(.045,.048,.056):vK.x>2.5?uTa:vK.x>1.5?uTm:cloth(vK.z); tc*=min(1.,.34/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.010)*(.45+min(gr,.5)*1.6),vK.x>.5?tm*.94:0.);
      vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF); k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*uDim*vL*(lit+face*vec3(.095,.074,.063))*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
   const poses = U.uBall ? seated(seats) : new Map();
-  const crowds = geo.map(() => []), sec = new Map(); seats.forEach(q => { const s = q[8] == null ? q[5] : 64 + q[8]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
+  const crowds = geo.map(() => ({ rooms: [], data: [] })), sec = new Map(); seats.forEach(q => { const s = q[8] == null ? q[5] : 64 + q[8]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
   for (const L of sec.values()) {
     const cast = L[0][8] != null ? [0, 4, ...STANDS] : L[0][7] ? STANDS : geo.map((g, i) => i).sort(() => rnd() - .5).slice(0, 6);
     const by = castSection(L, poses, cast.length, rnd);
-    by.forEach((Q, c) => { if (!Q.length) return; const m = geo[cast[c]], P = [], A = [], T = [], B = [], box = new THREE.Box3();
+    by.forEach((Q, c) => {
+      const m = geo[cast[c]], { rooms, data } = crowds[cast[c]];
       for (const q of Q) {
         const [x, y, z, yaw, light, , team, stands, trip, landing] = q, w = rnd();
-        P.push(x, y, z, yaw);
-        A.push(.95 + rnd() * .1, rnd() * 9, trip != null ? -2 - trip : stands ? -1 : team >= CREW ? 9 : rnd(), stands ? 0 : rnd());
-        T.push(light * (.85 + rnd() * .3), team || (w < .46 ? 2 : w < .50 ? 3 : w < .86 ? 1 : 0), rnd(), rnd());
         const [pose, lag] = poses.get(q) || [0, 0];
-        B.push(m.at, m.n, pose, lag);
-        box.expandByPoint(new THREE.Vector3(x, y + 1, z));
-        if (landing) box.expandByPoint(new THREE.Vector3(landing[0], landing[1] + 1, landing[2]));
+        data.push(x, y, z, yaw,
+          .95 + rnd() * .1, rnd() * 9, trip != null ? -2 - trip : stands ? -1 : team >= CREW ? 9 : rnd(), stands ? 0 : rnd(),
+          light * (.85 + rnd() * .3), team || (w < .46 ? 2 : w < .50 ? 3 : w < .86 ? 1 : 0), rnd(), rnd(),
+          m.at, m.n, pose, lag);
+        // Leave room to stand and cheer, including at the far end of an aisle walk.
+        const room = new THREE.Sphere(new THREE.Vector3(x, y + 1, z), 1.6);
+        if (landing) room.union(new THREE.Sphere(new THREE.Vector3(landing[0], landing[1] + 1, landing[2]), 1.6));
+        rooms.push(room);
         n++;
       }
-      const room = box.getBoundingSphere(new THREE.Sphere()); room.radius += 1.6; crowds[cast[c]].push({ n: Q.length, room, iP: P, iA: A, iT: T, iB: B }); }); }
+    });
+  }
+  for (const crowd of crowds) crowd.data = new Float32Array(crowd.data);
   const made = () => new Figures(geo, crowds, mat), all = made(), out = { group: all.group, n, look: f => all.look(f) }; scene.add(all.group); if (low) { const under = made(); under.group.visible = false; scene.add(under.group); Object.assign(out, { under: under.group, lookUnder: f => under.look(f) }); } return out;
 }
-const PARTS = [['iP', 4], ['iA', 4], ['iT', 4], ['iB', 4]];
-// Everybody with the same figure is drawn in one go, whichever stretch of the stands he is in. Only those in stretches that are in the picture are handed over, and handed over again when that changes.
-// crowds: for each figure the stretches it is in, as { n: how many, room: what they keep within, iP, iA, iT, iB: their numbers one after the other }
+// One buffer per figure, so a pan needs at most one upload per figure.
+// The main view and the reflection share the original seats but pack them independently.
+const STRIDE = 16; // iP, iA, iT and iB
 export class Figures {
   constructor(geo, crowds, mat) {
-    this.group = new THREE.Group(); this.all = []; crowds.forEach((list, i) => { if (!list.length) return; const m = geo[i], g = new THREE.InstancedBufferGeometry(), n = list.reduce((a, s) => a + s.n, 0); g.index = m.idx; for (const [k, a] of [['position', m.n0], ['uv', m.uv], ['n0', m.n0], ['n1', m.n1], ['tee', m.tee]]) g.setAttribute(k, a);
-      for (const [k, z] of PARTS) { const a = new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(s => s[k])), z); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } g.instanceCount = n; const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; this.group.add(mesh); let at = 0; this.all.push({ mesh, whole: PARTS.map(([k]) => g.attributes[k].array.slice()), list: list.map(({ n, room }) => { at += n; return { from: at - n, n, room, on: true }; }) }); });
+    this.group = new THREE.Group();
+    this.all = [];
+    crowds.forEach(({ rooms, data }, i) => {
+      if (!rooms.length) return;
+      const m = geo[i], g = new THREE.InstancedBufferGeometry();
+      g.index = m.idx;
+      for (const [k, a] of [['position', m.n0], ['uv', m.uv], ['n0', m.n0], ['n1', m.n1], ['tee', m.tee]]) g.setAttribute(k, a);
+      const buffer = new THREE.InstancedInterleavedBuffer(data.slice(), STRIDE);
+      buffer.setUsage(THREE.DynamicDrawUsage);
+      for (const [k, size, offset] of [['iP', 4, 0], ['iA', 4, 4], ['iT', 4, 8], ['iB', 4, 12]]) {
+        g.setAttribute(k, new THREE.InterleavedBufferAttribute(buffer, size, offset));
+      }
+      g.instanceCount = rooms.length;
+      const mesh = new THREE.Mesh(g, mat);
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+      this.all.push({ mesh, rooms, data, buffer, order: Int32Array.from(rooms, (_, j) => j) });
+    });
   }
-  // frustum: what the camera sees
   look(frustum) {
-    for (const { mesh, whole, list } of this.all) { let same = true; for (const s of list) { const on = frustum.intersectsSphere(s.room); if (on !== s.on) { s.on = on; same = false; } } if (same) continue; let n = 0; const g = mesh.geometry; for (const s of list) if (s.on) { PARTS.forEach(([k, z], i) => g.attributes[k].array.set(whole[i].subarray(s.from * z, (s.from + s.n) * z), n * z)); n += s.n; } for (const [k] of PARTS) g.attributes[k].needsUpdate = true; g.instanceCount = n; mesh.visible = n > 0; }
+    for (const { mesh, rooms, data, buffer, order } of this.all) {
+      let n = 0, changed = false;
+      for (let i = 0; i < rooms.length; i++) {
+        if (!frustum.intersectsSphere(rooms[i])) continue;
+        // A shorter visible prefix needs only a count change. Keep the tail
+        // intact so those seats can come back without another upload.
+        if (order[n] !== i) {
+          order[n] = i;
+          for (let j = 0; j < STRIDE; j++) buffer.array[n * STRIDE + j] = data[i * STRIDE + j];
+          changed = true;
+        }
+        n++;
+      }
+      if (changed) buffer.needsUpdate = true;
+      mesh.geometry.instanceCount = n;
+      mesh.visible = n > 0;
+    }
   }
 }

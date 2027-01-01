@@ -16,12 +16,68 @@ describe('the parts of a man in his shadow', () => {
 });
 
 describe('the people in the front rows', () => {
-  // three stretches of 2, 1 and 3 people, each of whom has a number for every place
-  const crowd = () => { const sizes = { iP: 4, iA: 4, iT: 4, iB: 4 }, attributes = Object.fromEntries(Object.entries(sizes).map(([k, z]) => [k, { array: Float32Array.from({ length: 6 * z }, (_, i) => Math.floor(i / z)) }])), all = [{ mesh: { visible: true, geometry: { attributes, instanceCount: 6 } }, whole: Object.values(attributes).map(a => a.array.slice()), list: [[0, 2], [2, 1], [3, 3]].map(([from, n], room) => ({ from, n, room, on: true })) }]; return { all, look: Figures.prototype.look, who: () => Object.entries(sizes).map(([k, z]) => Array.from({ length: all[0].mesh.geometry.instanceCount }, (_, i) => attributes[k].array[i * z + z - 1])) }; };
+  const seats = [0, 1, 2, 3, 4, 5];
+  const records = ids => ids.flatMap(i => Array.from({ length: 16 }, (_, j) => i * 100 + j));
+  const crowd = (data = Float32Array.from(records(seats))) => {
+    const mesh = { visible: true, geometry: { instanceCount: seats.length } }, buffer = { array: data.slice() };
+    const all = [{ mesh, rooms: seats, data, buffer, order: Int32Array.from(seats) }];
+    return { all, mesh, buffer, look: Figures.prototype.look, visible: () => Array.from(buffer.array.slice(0, mesh.geometry.instanceCount * 16)) };
+  };
   const sees = (...l) => ({ intersectsSphere: k => l.includes(k) });
-  test('are the ones in the picture, whole and in their order', () => { const c = crowd(); for (const [see, want] of [[[0, 2], [0, 1, 3, 4, 5]], [[1], [2]], [[0, 1, 2], [0, 1, 2, 3, 4, 5]]]) { c.look(sees(...see)); for (const l of c.who()) assert.deepEqual(l, want); } });
-  test('are handed over only when that changes', () => { const c = crowd(), a = c.all[0].mesh.geometry.attributes.iP; c.look(sees(0, 1, 2)); assert.ok(!a.needsUpdate); c.look(sees(1)); assert.ok(a.needsUpdate); a.needsUpdate = false; c.look(sees(1)); assert.ok(!a.needsUpdate); });
-  test('are not drawn when none of them is', () => { const c = crowd(); c.look(sees()); assert.equal(c.all[0].mesh.visible, false); c.look(sees(2)); assert.equal(c.all[0].mesh.visible, true); assert.deepEqual(c.who()[0], [3, 4, 5]); });
+  test('keep every attribute in seat order across pans and cuts', () => {
+    const c = crowd();
+    for (const ids of [[0, 1, 3, 4, 5], [2], [1, 3, 5], [0, 2, 4], seats]) {
+      c.look(sees(...ids));
+      assert.deepEqual(c.visible(), records(ids));
+    }
+  });
+  test('changing just the count or holding the camera still costs no upload', () => {
+    const c = crowd();
+    c.look(sees(0, 1, 2));
+    assert.ok(!c.buffer.needsUpdate);
+    c.look(sees(1, 3, 4));
+    assert.ok(c.buffer.needsUpdate);
+    c.buffer.needsUpdate = false;
+    for (const ids of [[1, 3, 4], [1], [], [1, 3, 4]]) {
+      c.look(sees(...ids));
+      assert.deepEqual(c.visible(), records(ids));
+      assert.ok(!c.buffer.needsUpdate);
+    }
+  });
+  test('disappear and return independently in the floor and the main view', () => {
+    const data = Float32Array.from(records(seats)), main = crowd(data), mirror = crowd(data);
+    main.look(sees(2, 4));
+    mirror.look(sees());
+    assert.equal(mirror.mesh.visible, false);
+    mirror.look(sees(3, 4, 5));
+    assert.equal(mirror.mesh.visible, true);
+    assert.deepEqual(mirror.visible(), records([3, 4, 5]));
+    assert.deepEqual(main.visible(), records([2, 4]));
+    assert.deepEqual(Array.from(data), records(seats));
+  });
+});
+
+test('only the visible crowd buffers follow each camera, and none follow practice', async () => {
+  const { Stage } = await import('../../src/render/stage.js');
+  const calls = [], group = { visible: true }, under = { visible: false };
+  const stage = Object.assign(Object.create(Stage.prototype), {
+    arena: {
+      floor: { visible: true },
+      fans: { group: { visible: true }, look: f => calls.push(['stands', f]) },
+      guests: { group, under, look: f => calls.push(['seats', f]), lookUnder: f => calls.push(['mirror', f]) }
+    },
+    m4: { multiplyMatrices: (p, v) => v }, frustum: { setFromProjectionMatrix: m => m }
+  });
+  const view = name => stage.see({ matrixWorldInverse: name });
+  view('cube');
+  stage.mirrored(() => view('floor'));
+  view('game');
+  stage.place = {};
+  view('practice');
+  assert.deepEqual(calls, [
+    ['stands', 'cube'], ['seats', 'cube'], ['mirror', 'floor'],
+    ['stands', 'game'], ['seats', 'game']
+  ]);
 });
 
 test('all six views of the empty building share one shadow update and restore the renderer', async () => {

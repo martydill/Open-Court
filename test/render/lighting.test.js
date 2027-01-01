@@ -110,7 +110,7 @@ test('broadcast meters successive live frames and starts fresh after a replay or
   const meter = { uniforms: { tLast: {}, uDt: {} } }, grade = { tMeter: {}, uBroadcast: {}, uExp: {} };
   const half = { texture: 'scene' }, readings = [];
   const picture = Object.assign(Object.create(Picture.prototype), {
-    mat: { meter, final: { uniforms: grade } }, half, bloom: 0,
+    mat: { meter, final: { uniforms: grade } }, half, down: [{ texture: 'blur' }], bloom: 0,
     meters: [{ texture: 'a' }, { texture: 'b' }], meterTime: null,
     pass(material, target) {
       if (material === meter) readings.push([meter.uniforms.tLast.value, target.texture, meter.uniforms.uDt.value]);
