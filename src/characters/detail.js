@@ -58,7 +58,7 @@ export function refinePlayer(mesh, sizes) {
   split(5, .011, v => mesh.pos[v * 3 + 1] < 1.47);
   split(6, .022); // shorts
   mesh = laceShoes(mesh, groups);
-  const finish = WOMEN ? surfaceFit(mesh, groups[0]) : null;
+  const finish = surfaceFit(mesh, groups[0]);
   return { mesh, groups, first, parents, surface, seams, finish, scalp };
 }
 
@@ -98,6 +98,8 @@ export function fitHead(detail, pos, nor, skull, image) {
     const scale = changed ? 127 / Math.sqrt(length || 1) : 1;
     for (let k = 0; k < 3; k++) nor[o + k] = Math.round(normal[k]*scale);
   }
-  detail.finish?.(pos, nor, skull);
+  // Smooth the fitted surface before restoring measured relief. The
+  // women's silhouette also uses this fit on the low resolution scans.
+  if (image || WOMEN) detail.finish(pos, nor, skull);
   if (image) contour(detail, pos, nor, relief(image));
 }

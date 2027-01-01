@@ -208,6 +208,26 @@ test('integrating the scan recovers a ridge, ignores tilt and respects the textu
   assert.ok(Math.abs(h[96*304+152] - .5*peak) < 1e-5);
 });
 
+test('the close face fit preserves texture space, the eyelids and the lip seal', () => {
+  const pos = mesh.pos.slice(), nor = mesh.nor.slice(), off = new Float32Array(pos.length);
+  detail.finish(pos, nor, off);
+  let rounded = 0, fixed = 0;
+  for (const v of detail.surface) {
+    const i = 3*v, x = Math.abs(mesh.pos[i]), y = mesh.pos[i+1];
+    for (let k = i; k < i+3; k++) assert.ok(Math.abs(pos[k]-off[k]-mesh.pos[k]) < 1e-6);
+    const d = Math.hypot(off[i], off[i+1], off[i+2]);
+    if (Math.hypot((x-.033)/.019,(y-1.871)/.009)<1 ||
+        Math.hypot(x/.031,(y-1.803)/.014)<1) {
+      assert.equal(d, 0);
+      fixed++;
+    }
+    if (d > .00004) rounded++;
+    assert.ok(d < .002);
+    assert.ok(Math.abs(Math.hypot(...nor.subarray(i,i+3)) - 127)<2);
+  }
+  assert.ok(rounded > 300 && fixed > 300);
+});
+
 test('the scan displaces both generations of skin while leaving eye and mouth closures alone', () => {
   const pos = mesh.pos.slice(), nor = mesh.nor.slice();
   const field = Float32Array.from({ length: 304*256 }, (_,i) => Math.sin((i%304)*.12));

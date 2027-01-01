@@ -130,14 +130,13 @@ export const IRIS = `
   // Entering light gathers on the far side of the recessed iris.
   float transmitted=mix(1.98,.33,smoothstep(-.80,.62,e.y));
   iris=transmitted*tint*max(.20,.16+1.86*fib)*(1.-.69*crypt);
-  ${WOMEN ? `// The pigmented rim widens and softens as it merges
+  // The pigmented rim widens and softens as it merges
   // with the sclera, especially near the shadow from the upper lid.
   float boundary=r+.036*(strand-.5)*resolved;
   iris*=1.-.78*smoothstep(.80+.062*sector,.99,boundary);
-  white*=mix(vec3(.88,.89,.94),vec3(1.10,1.09,1.06),smoothstep(.98,1.37,r));` :
-  'iris*=1.-.89*smoothstep(.79+.065*sector,.975,r);'}
+  white*=mix(vec3(.88,.89,.94),vec3(1.10,1.09,1.06),smoothstep(.98,1.37,r));
   iris=mix(vec3(.0013,.0009,.00075),iris,smoothstep(pu-width,pu+width,r));
-  diffuseColor.rgb=mix(iris,white,smoothstep(${WOMEN ? '.968-width,1.085+width,boundary' : '.994-width,1.047+width,r'}));
+  diffuseColor.rgb=mix(iris,white,smoothstep(.968-width,1.085+width,boundary));
 `;
 
 // The reflection stays on the convex cornea as the iris moves beneath
@@ -168,7 +167,7 @@ export const CORNEA = `
   float cornea=1.-smoothstep(.8,1.26,length(gE));
   float sky=smoothstep(-.21,.72,r.y)*(1.-smoothstep(.68,.98,r.y));
   outgoingLight+=vec3(.027,.038,.054)*sky*cornea;
-  outgoingLight+=glint*${WOMEN ? 'mix(1.,.24,smoothstep(.01,.30,uFace))*' : ''}smoothstep(.23,.76,r.z)*(1.-.87*side)
+  outgoingLight+=glint*mix(1.,.24,smoothstep(.01,.30,uFace))*smoothstep(.23,.76,r.z)*(1.-.87*side)
     *mix(1.,(.24+.76*cornea)*(1.-.38*smoothstep(-.19,.30,high)),uFine);
 `;
 
@@ -186,20 +185,22 @@ export const COURT_SKIN = `
   float through=saturate(dot(n,vec3(.5,-.52,.62))*.5+.5);
   // A second, warm bounce under the brow and jaw. The light reaching
   // cavities falls off with occlusion, preserving nostrils and lip edges.
+  // The men's source maps retain more of the original fill light.
   float open=(.12+.88*ao)*openSkin;
+  float fillGain=${WOMEN ? '1.' : '.48'};
   // A broad bank at court level fills the frame as the portrait lamp
   // fades. Apply to skin on the face, arms and legs together.
   float arena=(1.-.93*smoothstep(.09,.32,uFace))*open;
   float dark=1.-smoothstep(.06,.34,dot(diffuseColor.rgb,vec3(.25,.60,.15)));
   float wash=.19+.33*dark;
-  reflectedLight.indirectDiffuse+=arena*diffuseColor.rgb*wash
+  reflectedLight.indirectDiffuse+=arena*diffuseColor.rgb*wash*fillGain
     *vec3(1.,.975,.966)*(.35+.41*facing+.57*sky);
   reflectedLight.directSpecular*=1.-.29*arena;
   vec3 wrap=vec3(.56,.47,.42)*sky*sky+vec3(.29,.208,.182)*through*through;
   float value=dot(diffuseColor.rgb,vec3(.26,.62,.12));
   float low=1.-smoothstep(.06,.40,value);
   float cavity=1.-smoothstep(.02,.39,gCave);
-  reflectedLight.indirectDiffuse+=diffuseColor.rgb*open*wrap*(.20+.80*near)
+  reflectedLight.indirectDiffuse+=diffuseColor.rgb*open*fillGain*wrap*(.20+.80*near)
     *(.20+1.16*low)*(1.-.72*cavity);
   // Light reflected by the jersey reaches the underside of the arm.
   // The baked shadow here also includes the rest pose of the upper arm.
@@ -267,9 +268,9 @@ export const COURT_SKIN = `
 export const LIP_SURFACE = `
 float lipSheen=0., lipBounce=0.;
 {
-  vec2 p=vec2((gQ.x-.48684)*1.1875,gQ.y);
+  vec2 p=vec2((gQ.x-${WOMEN ? '.48684' : '.4848'})*1.1875,gQ.y);
   float x=abs(p.x);
-  float low=.286-p.y-.66*x*x;
+  float low=${WOMEN ? '.286-p.y-.66*x*x' : '.2845-p.y-.40*x*x'};
   float pixel=min(.007,length(fwidth(p)));
   float near=skinMask*smoothstep(.063,.104,vRest.z)*(1.-smoothstep(.080,.099,x));
   // As the cheeks rise, the pad outside the mouth casts a soft
@@ -287,7 +288,7 @@ float lipSheen=0., lipBounce=0.;
   gSh*=1.-.76*ridge;
   diffuseColor.rgb*=1.-(.22+.09*smile)*ridge;
   if(near>0. && abs(low)<.056){
-    float fine=1.-smoothstep(.0004,.0016,pixelSkin);
+    float fine=gK*(1.-smoothstep(.0004,.0016,pixelSkin));
     float lower=smoothstep(-.005,.003,low);
     float taper=1.-smoothstep(.014,.092,x);
     float bow=exp(-pow(abs(x-.022)*71.,2.))-.60*exp(-x*x*4200.);
@@ -307,7 +308,7 @@ float lipSheen=0., lipBounce=0.;
     diffuseColor.rgb*=1.+detail*(.30*crest+.10*(dry-.5));
     normal=normalize(normal+tbn[0]*(.34*detail*crest));
     gSh*=1.+detail*(.68*crest+.30*(dry-.5));
-    roughnessFactor=mix(roughnessFactor,.41-.087*lower-.14*crest*fine,lip);
+    roughnessFactor=mix(roughnessFactor,.41-.087*lower-.14*crest*fine,lip*gK);
 
     // The central shadow opens with the jaw. Keep a softer occlusion
     // where the two corners remain in contact. Filter it at game scale.
@@ -327,7 +328,7 @@ float lipSheen=0., lipBounce=0.;
 
     float roll=(low-.015+.85*p.x*p.x)/.0068;
     float wet=vn(vec2(u*182.,low*287.));
-    lipSheen=lip*taper*(1.+.44*uComplexion)*exp(-roll*roll)*max(0.,.58+fine*(1.5*crest+1.8*(wet-.5)));
+    lipSheen=gK*lip*taper*(1.+.44*uComplexion)*exp(-roll*roll)*max(0.,.58+fine*(1.5*crest+1.8*(wet-.5)));
   }
 }`;
 

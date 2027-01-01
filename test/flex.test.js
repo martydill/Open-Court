@@ -66,7 +66,7 @@ test('resting muscle definition follows the build and stops before hands and fee
   assert.ok(mesh.pos.length / 3 < 65536);
   assert.ok(mesh.pos.length / 3 - n1 < 3000);
   for (const sign of [-1, 1]) {
-    let shoulder = 0, upper = 0, fore = 0, calf = 0, count = 0;
+    let shoulder = 0, upper = 0, fore = 0, calf = 0, thigh = 0, count = 0;
     for (const v of skin) {
       const [x, y] = at(mesh.pos, v);
       if (sign * x <= 0) continue;
@@ -76,8 +76,10 @@ test('resting muscle definition follows the build and stops before hands and fee
       if (y > 1.55) shoulder = Math.max(shoulder, d);
       if (y > 1.4 && y < 1.55) upper = Math.max(upper, d);
       if (y > 1.15 && y < 1.38) fore = Math.max(fore, d);
+      if (y > .65 && y < .735) thigh = Math.max(thigh, d);
       if (y > .265 && y < .625) { count++; calf = Math.max(calf, d); }
     }
+    assert.ok(thigh > .002 && thigh < .007, String(thigh));
     assert.ok(count > 1000 && shoulder > .005 && upper > .004 && fore > .003 && calf > .005,
       [count, shoulder, upper, fore, calf].join(', '));
   }
