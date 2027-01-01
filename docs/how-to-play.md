@@ -10,6 +10,8 @@ The women’s league has 15 fictional clubs in the 2026 WNBA markets. Each club 
 
 Choose **Graphics quality** in **Options** or on the pause screen. **Low** reduces resolution, simplifies reflections and turns off antialiasing. **Medium** adds detail and smoother edges. **High** uses full effects and draws up to 2.4 million pixels. **Ultra** raises the limit to 8.3 million pixels, steadies fine edges across frames and adds motion blur unless your system requests reduced motion.
 
+Enable **CRT mode** in **Options** or on the pause screen for curved glass, scanlines, a soft glow and fine TV static. The static stays still if your system requests reduced motion. The score and menus stay sharp. Your browser remembers the setting.
+
 **Automatic performance scaling** starts on. The game lowers detail when frames are slow and works back up to your preset when performance improves. To force Ultra even if the frame rate drops, select **Ultra** and uncheck **Automatic performance scaling**. Your browser remembers both settings.
 
 **Full screen** is the button with four corners: at the top right of the main menu, by the pause and camera buttons during a game, and on the pause screen. Press it again to leave. In Chrome and Edge, Esc still pauses and goes back, and holding it down leaves full screen; in other browsers Esc leaves full screen and pauses the game. An iPhone may not have the button, as not every browser there can do it.

@@ -1,4 +1,5 @@
 // The building: scene, camera, arena or a place to practice, baskets, and the light in it.
+import { tubeScale } from './crt.js';
 import { floorWear } from '../art/wear.js';
 import * as THREE from 'three';
 import { showCue } from '../venue/sections.js';
@@ -140,5 +141,9 @@ export class Stage {
     if (guests?.under?.visible) guests.lookUnder(f);
   }
   // where a spot on the court is in the window, in pixels, and whether it is in front of the camera
-  project(x, y, z) { const p = v3(x, y, z + this.zc).project(this.camera); return [(p.x * .5 + .5) * innerWidth, (-p.y * .5 + .5) * innerHeight, p.z < 1]; }
+  project(x, y, z) {
+    const p = v3(x, y, z + this.zc).project(this.camera);
+    const scale = this.crt ? tubeScale(p.x, p.y) : 1;
+    return [(p.x * scale * .5 + .5) * innerWidth, (-p.y * scale * .5 + .5) * innerHeight, p.z < 1];
+  }
 }

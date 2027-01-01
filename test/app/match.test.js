@@ -73,8 +73,22 @@ describe('the choices on the menu', () => {
   // the buttons and boxes as the page has them, listened to
   function menu() {
     const p = start({ mode: 'menu' }), row = (id, l) => el(id).append(...l.map(v => { const b = new Element('button'); b.dataset.v = v; return b; })); row('diff', ['Rookie', 'Pro', 'All-Star']); row('len', ['240', '720', '1440', '2880']); for (const id of ['quality', 'quality2']) row(id, ['low', 'medium', 'high', 'ultra']);
-    Object.assign(p.app, { pace: { preset: 'medium', automatic: true }, setGraphics(preset, automatic) { this.pace = { preset, automatic }; }, director: { angles: { show() { } } } }); p.M.menus.cards = () => { }; p.M.listen(); const on = id => el(id).children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v), tick = (id, v) => { el(id).checked = v; el(id).onchange({ target: el(id) }); }; return { ...p, on, tick };
+    Object.assign(p.app, { picture: {}, pace: { preset: 'medium', automatic: true }, setGraphics(preset, automatic) { this.pace = { preset, automatic }; }, director: { angles: { show() { } } } }); p.M.menus.cards = () => { }; p.M.listen(); const on = id => el(id).children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.v), tick = (id, v) => { el(id).checked = v; el(id).onchange({ target: el(id) }); }; return { ...p, on, tick };
   }
+  test('CRT mode follows both menus and survives a new visit', () => {
+    storage.kept.clear();
+    const a = menu();
+    assert.equal(a.app.picture.crt, false);
+    a.tick('crt', true);
+    assert.equal(el('crt2').checked, true);
+    assert.equal(a.app.picture.crt, true);
+    const b = menu();
+    assert.equal(b.app.picture.crt, true);
+    b.tick('crt2', false);
+    assert.equal(el('crt').checked, false);
+    assert.equal(b.app.picture.crt, false);
+    storage.kept.clear();
+  });
   test('graphics choices stay in sync in both menus', () => {
     const { app, tick, on } = menu();
     assert.deepEqual(on('quality'), ['medium']); assert.equal(el('scaling2').checked, true);

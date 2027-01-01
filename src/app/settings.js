@@ -17,7 +17,7 @@ export function loadChoice(fresh) {
   const offset = Math.floor(TEAMS.length / 2), c = { me: 0, op: offset, home: true, kit: { me: 'auto', op: 'auto' }, line: {}, ...(fresh ? {} : store('league') || {}) }; if (!TEAMS[c.me]) c.me = 0; if (!TEAMS[c.op] || c.op === c.me) c.op = (c.me + offset) % TEAMS.length; return c;
 }
 // how games are played, and what is shown and heard. Anything missing, or that isn't a choice any more, is as it was on a first visit
-const OPTIONS = { diff: ['Pro', 'Rookie', 'All-Star'], len: [USUAL, ...QUARTERS].map(gameOf), sound: [true, false], replays: [true, false], announcer: [false, true], rumble: [true, false], fatigue: [true, false], fouls: [true, false], subs: [true, false], court: PLACES.map(p => p.id) }; // the first of each is what a first visit has
+const OPTIONS = { diff: ['Pro', 'Rookie', 'All-Star'], len: [USUAL, ...QUARTERS].map(gameOf), sound: [true, false], replays: [true, false], announcer: [false, true], crt: [false, true], rumble: [true, false], fatigue: [true, false], fouls: [true, false], subs: [true, false], court: PLACES.map(p => p.id) }; // the first of each is what a first visit has
 // How loud each kind of sound is, 0 to 100, and all of them together
 export const VOLUMES = { all: 80, court: 80, crowd: 80, music: 80, signals: 80 };
 export function loadVolumes(fresh) { const had = !fresh && store('volumes') || {}; return Object.fromEntries(Object.entries(VOLUMES).map(([k, v]) => [k, Number.isFinite(had[k]) ? Math.round(Math.min(100, Math.max(0, had[k]))) : v])); }
