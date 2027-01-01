@@ -221,7 +221,12 @@ export class Movement {
     const before = a.coast || 0;
     a.coast = before + (coast(a.t) - coast(prev)) * dt * a.air / a.advance;
     const distance = t => 1.35 * Math.tanh(speed * t / 1.35);
-    return distance(a.coast) - distance(before);
+    // The derivative of the run-out gives the speed still available
+    // if the player reaches back for the rim on the next step.
+    const end = distance(a.coast);
+    const braking = clamp((a.land + brake / 2 - a.t) / brake, 0, 1);
+    a.freeSpeed = speed * a.air * (1 - (end / 1.35) ** 2) * braking;
+    return end - distance(before);
   }
   along(a, t) { const q = clamp((t - a.t0) / (a.rel - a.t0), 0, 1), e = a.D && !a.dunk ? this.G.finishing.gone(a, t) : q * (1.12 - .12 * q); return [mix(a.x, a.ex, e), mix(a.z, a.ez, e)]; }
   approach(p, a) {

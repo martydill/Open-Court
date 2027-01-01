@@ -63,6 +63,60 @@ test('releasing the button before full reach keeps the remaining speed', () => {
   assert.equal(events(G, 'land').length, 1);
 });
 
+test('a grab on either of the last two frames carries the free descent into the swing', () => {
+  // At 60 Hz the two-foot takeoff can still catch at +17 frames.
+  // The reverse reaches the same limit two frames sooner.
+  for (const [style, last] of [['plant-two', 17], ['reverse', 15]]) {
+    for (const press of [last - 1, last, last + 1]) {
+      const { G, p, a } = finish(3.4, 215, style);
+      G.controls.held = false;
+      until(G, () => a.done, 3);
+      const hips = () => p.rig.bone('Pelvis', [0, 0, 0]);
+      let prev = hips(), speed;
+      for (let frame = 1; frame < press; frame++) {
+        G.step(DT);
+        const next = hips();
+        speed = (next[2] - prev[2]) / DT;
+        prev = next;
+      }
+      G.controls.held = true;
+      const head = () => p.rig.bone('Head', [0, 0, 0])[2];
+      let lastHead = head();
+      if (press <= last) {
+        until(G, () => a.hg > .05, .3, () => {
+          const next = hips(), v = (next[2] - prev[2]) / DT;
+          assert.ok(v > speed * .75 && v <= speed + .05, style + ' changed speed on the catch');
+          assert.ok(next[1] - prev[1] < .035, style + ' popped up to the rim');
+          const z = head();
+          assert.ok(Math.abs(z - lastHead) < .10, style + ' snapped the torso back');
+          lastHead = z;
+          speed = v;
+          prev = next;
+        });
+        G.controls.held = false;
+      }
+      until(G, () => !p.act, 2);
+      const caught = press <= last ? 1 : 0;
+      assert.equal(events(G, 'hang').length, caught);
+      assert.equal(events(G, 'drop').length, caught);
+      assert.equal(events(G, 'land').length, 1);
+    }
+  }
+});
+
+test('a standing reverse eases into the grip before the elbows straighten', () => {
+  const { G, p, a } = finish(1.5, 215, 'standrev');
+  G.controls.held = false;
+  until(G, () => a.done, 3);
+  for (let frame = 1; frame < 10; frame++) G.step(DT);
+  G.controls.held = true;
+  let height = p.rig.py;
+  until(G, () => a.hg > .06, .4, () => {
+    assert.ok(p.rig.py - height < .035, 'jumped up to the hanging pose');
+    height = p.rig.py;
+  });
+});
+
 test('the hinge carries body weight and dynamic tension without a second strike', () => {
   function watch(lb) {
     const { G, a } = finish(3.4, lb);

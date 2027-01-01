@@ -322,7 +322,11 @@ export class Hands {
       }
       if (!a.lastH) a.lastH = []; if (main && a.lastH[i] && !a.lastH[i].left) { a.lastH[i].left = true; a.lastH[i].p = p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]); } /* where it really was, which may be short of the place it was sent to */ if (main && T < .06 && a.lastH[i]) { const k = 1 - Math.pow(1 - T / .06, 1.6), q = a.lastH[i]; P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } // on from where the dunk left it
       if (!main && a.D.free) { const k = sm(0, .34, T); this.balance(H, a, p, dv); const q = H[i]; if (k < 1) { P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } w = 1; } // from where it was held out
-      const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - .12); if (a.dropped) {
+      // While he can still grab the bar, let the wrists trail above
+      // the shoulders. Otherwise a late catch starts down at his chest.
+      const reachBack = a.user && !a.lost && !a.miss && !a.hg ? .09 * (1 - sm(.26, .52, T)) : 0;
+      const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - .12 - reachBack);
+      if (a.dropped) {
         // After the fingers open the wrists descend with the shoulders.
         // Bring the arms down in front while he still has room to land.
         const u = sm(0, .30, go), d = dv(g * .10, .65 - .75 * u, .48 * Math.sin(2 * u));
@@ -331,7 +335,7 @@ export class Hands {
         grip *= 1 - sm(0, .07, go);
         w *= 1 - sm(.16, .36, go);
       } else if (go > 0) { const u = sm(0, .26, go), d = dv(g * .10, 0, .40), rs = [sh[0] + d[0], sh[1] - .02, sh[2] + d[2]], md = [bar[0] - ix * .24, bar[1] - .10, bar[2] - iz * .24], v1 = (1 - u) * (1 - u), v2 = 2 * u * (1 - u), v3 = u * u; P = P.map((v, m) => v * v1 + md[m] * v2 + rs[m] * v3); grip *= 1 - sm(0, .07, go); w *= 1 - sm(.24, .52, go); } // let go: back over the rim and down
-      H[i] = { p: P, f, n, w, on: a.dropped ? null : [out, cc], released: go > 0, wrap: grip, arc: true, pole: a.back ? [.8, -.1, .3] : [.55, -.25, .42].map((v, m) => mix(v, OVER[m], deep)), rate: main ? 45 : 20 }; F[i] = .35; if (!main && rim && rim.slap > 0) G.antics.slap(pose, i, rim);
+      H[i] = { p: P, f, n, w, on: a.dropped ? null : [out, cc], released: go > 0, wrap: grip, quick: a.regrip && keep ? 55 : 0, arc: true, pole: a.back ? [.8, -.1, .3] : [.55, -.25, .42].map((v, m) => mix(v, OVER[m], deep)), rate: main ? 45 : 20 }; F[i] = .35; if (!main && rim && rim.slap > 0) G.antics.slap(pose, i, rim);
     }
   }
   // --------------------------------------------------------------- without the ball

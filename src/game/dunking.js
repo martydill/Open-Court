@@ -44,6 +44,16 @@ export class Dunking {
     return clamp(.76 + .22 * sm(0, 4, this.speed(a)) + .14 * sm(.08, .31, a.high)
       + (a.two ? .065 : 0) - .22 * hit, .65, 1.18);
   }
+  // A late grab can go straight into the swing or spend a few frames
+  // with bent elbows. Both start with the speed left in free flight.
+  catchSpeed(a) {
+    if (a.freeSpeed == null) return a.gripSpeed ?? this.speed(a);
+    const speed = a.freeSpeed;
+    a.freeSpeed = null;
+    a.coast = 0;
+    a.regrip = true;
+    return speed;
+  }
   // The hands reach the rim before the arms straighten. Keep travelling
   // through that interval, shedding speed as the shoulders take the load.
   // Integrate only the part of this frame after ball release.
@@ -51,17 +61,20 @@ export class Dunking {
     const prev = a.t - a.advance;
     if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
     const step = Math.min(dt, (a.t - a.rel) / a.air);
-    const entry = this.speed(a), speed = a.gripSpeed ?? entry;
-    const carry = Math.min(1.05, entry * .32) * (a.back ? .84 : 1);
+    const entry = this.speed(a), speed = this.catchSpeed(a);
+    const carry = Math.min(speed, Math.min(1.05, entry * .32) * (a.back ? .84 : 1));
     const rate = 16, decay = Math.exp(-rate * step);
     const distance = carry * step + (speed - carry) * (1 - decay) / rate;
     a.gripSpeed = carry + (speed - carry) * decay;
     p.x += a.ux * distance; p.z += a.uz * distance;
+    a.th = this.gripAngle(p, a);
+  }
+  gripAngle(p, a) {
     // The hips start to lead the chest as they pass under the hands.
     // Project the hand placement in Hands.onRim onto the approach.
     const bar = (CT.R + .009) * Math.cos(a.two ? .47 : .34);
     const fromBar = p.x * a.ux + (p.z - this.G.hoop(p.team)) * a.uz + bar;
-    a.th = Math.asin(clamp(fromBar / (1.19 * p.s), 0, .38));
+    return Math.asin(clamp(fromBar / (1.19 * p.s), 0, .38));
   }
   // Freeze the jump at full reach. A grip catches the descent, never
   // the ascent, and the original release button still controls the drop.
@@ -91,8 +104,9 @@ export class Dunking {
       }
       // Start the pendulum at the current position and tangent. A late
       // catch can arrive straight from a free descent.
+      if (a.freeSpeed != null) a.th = this.gripAngle(p, a);
+      const speed = this.catchSpeed(a);
       const length = 1.19 * p.s, offset = length * Math.sin(a.th);
-      const speed = a.gripSpeed ?? Math.min(1.05, this.speed(a) * .32);
       a.hx = p.x - a.ux * offset; a.hz = p.z - a.uz * offset;
       a.swing = { length, omega: speed / (length * Math.cos(a.th)), speed };
       G.emit('hang', { by: p.id });
