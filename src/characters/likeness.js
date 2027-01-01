@@ -232,7 +232,7 @@ const refinements = {
 const women = {
   'Eden Bakare': {
     head: 'b02',
-    frame: { cran: -.012, cheek: .009, jaw: -.053, low: -.017, up: .003 },
+    frame: { cran: -.012, cheek: .012, jaw: -.038, low: -.004, up: .003 },
     bones: {
       cheek: { bone: .00065, up: .0015, out: .0011, full: .0032 },
       chin: { wide: .0012, down: .0003, out: -.0031, cleft: .00024 },
@@ -240,31 +240,31 @@ const women = {
       brow: { arch: .0030, out: -.00125, up: .0029 },
       nose: { out: .0008, wide: .006, down: .0008, round: .025, flare: .00065 }
     },
-    mouth: { wide: -.024, upper: -.15, lower: -.17, corner: .00228, up: -.00268, tilt: .00010, bow: .00054 },
+    mouth: { wide: -.081, upper: -.069, lower: -.145, corner: .00205, up: -.00205, tilt: .00010, bow: .00073 },
     lid: .092, paint: { brows: .86 }
   },
   'Lauren Nakamura': {
     head: 'k11',
-    frame: { cheek: .022, low: .008, jaw: -.060, deep: -.025 },
+    frame: { cheek: .022, low: .023, jaw: -.060, deep: -.025 },
     bones: {
       chin: { wide: .0011, down: .0012, out: -.0015, cleft: .00023 },
       eyes: { apart: -.001, deep: .00127, corner: .0012, fold: .00089 },
       brow: { up: .0029, arch: .0026 },
       nose: { down: .0008, turn: -.00045, flare: .00075, hump: -.0014 }
     },
-    mouth: { wide: -.047, out: -.00038, corner: .0022, lower: -.09, up: -.0027, bow: .0008 },
+    mouth: { wide: -.064, out: -.00062, corner: .0021, lower: -.06, up: -.0023, bow: .00068 },
     lid: .096, paint: { brows: .91 }
   },
   'Alana Dacosta': {
     head: 'k12',
-    frame: { cheek: .014, low: -.022, jaw: -.054, deep: -.013 },
+    frame: { cheek: .034, low: -.008, jaw: -.029, deep: -.013 },
     bones: {
-      cheek: { full: .003, out: .0011, up: .0019 },
+      cheek: { full: .0041, out: .0014, up: .0016 },
       chin: { wide: .00082, down: .00091, out: -.0014 },
       eyes: { deep: .0018, apart: -.0007, slant: .023, fold: .0015, corner: .00097 },
       nose: { down: .0011, out: -.0006, slim: .030, flare: .00036 }
     },
-    mouth: { wide: -.006, corner: .00205, up: -.0028, upper: -.046, lower: -.11, tilt: .0002 },
+    mouth: { wide: -.006, corner: .00172, up: -.0028, upper: -.087, lower: -.24, tilt: .0002, bow: .00056 },
     lid: .132
   },
   'Azra Dubois': {
@@ -277,15 +277,25 @@ const women = {
       eyes: { apart: -.0011, deep: .00145, slant: .029, corner: .0011, roll: .00045 },
       nose: { slim: .018, out: -.0002, turn: -.00033, down: .0001 }
     },
-    mouth: { wide: -.052, corner: .00215, upper: -.102, lower: -.12, bow: .00081 },
+    mouth: { wide: -.035, corner: .00195, upper: -.135, lower: -.17, bow: .00104 },
     lid: .129, paint: { brows: .96, lips: .28 }
+  },
+  'Azra Ellery': {
+    head: 'c03',
+    frame: { cheek: .032, jaw: -.078, low: .011 },
+    bones: {
+      cheek: { full: .0026, up: .0012, out: .0009 },
+      chin: { wide: -.0003, out: -.0026, down: .00038 }
+    },
+    mouth: { wide: -.034, corner: .00198, up: -.00183, tilt: .0006, bow: .00064 },
+    lid: .193, paint: { lips: .29 }
   },
   'Diana Fontaine': {
     head: 'k27', wisps: 1,
-    frame: { jaw: -.058, deep: -.019, up: -.022, low: -.034 },
+    frame: { jaw: -.072, deep: -.019, up: -.022, low: -.003 },
     bones: {
       cheek: { out: .0005, up: .0016 },
-      chin: { wide: .001, out: -.00024, down: -.00071 },
+      chin: { wide: -.0006, out: -.0017, down: .00082 },
       brow: { arch: .0022, up: .0032 },
       eyes: { deep: .00116, slant: .022, corner: .00078, apart: -.0002 },
       nose: { turn: .00031, flare: -.0003, round: .039, out: -.0021, hump: -.00060 }
@@ -297,3 +307,6 @@ const women = {
 
 export const likeness = p => WOMEN ? null : matched(p, portraits);
 export const refinement = p => matched(p, WOMEN ? women : refinements);
+// Keep the original Melina portraits, including after a roster rename.
+const original = new Set(['Melina Nkemelu', 'Melina Yorke', 'Melina Cisse']);
+export const usesContour = p => WOMEN && !original.has((p.look?.who || [p.first, p.name]).join(' '));

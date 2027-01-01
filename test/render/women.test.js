@@ -88,7 +88,7 @@ function decode(encoded, scales) {
 test('individual face adjustments follow the original player and head through roster edits', () => {
   const players = TEAMS.flatMap(t => t.roster);
   const faces = players.filter(refinement);
-  assert.deepEqual(faces.map(p => p.name).sort(), ['Bakare', 'Dacosta', 'Dubois', 'Fontaine', 'Nakamura']);
+  assert.deepEqual(faces.map(p => p.name).sort(), ['Bakare', 'Dacosta', 'Dubois', 'Ellery', 'Fontaine', 'Nakamura']);
   for (const player of faces) {
     const look = { ...player.look, who: [player.first, player.name] };
     const traded = { ...player, key: '12-3', first: 'Jules', name: 'Young', look };
@@ -110,8 +110,44 @@ test('individual face adjustments follow the original player and head through ro
     for (const part in edit.bones) check(shape[part], edit.bones[part]);
     const changed = { ...traded, look: { ...look, head: 'k05' } };
     assert.equal(refinement(changed), null);
-    assert.notDeepEqual(bones(changed).eyes, shape.eyes);
+    const other = bones(changed);
+    for (const part in edit.bones) assert.notDeepEqual(other[part], shape[part]);
     assert.notDeepEqual(bearing(changed).mouth, pose.mouth);
+  }
+});
+
+test('the cheek, chin and lip fit follows the original face through a rename', () => {
+  const original = [];
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const keep = p.first === 'Melina';
+    if (keep) original.push(p.name);
+    const renamed = { ...p, first: keep ? 'Eden' : 'Melina',
+      look: { ...p.look, who: [p.first, p.name] } };
+    for (const player of [p, renamed]) {
+      assert.equal(!!skull(player).contour, !keep, p.name);
+      assert.equal(!!bearing(player).mouth.roll, !keep, p.name);
+    }
+  }
+  assert.deepEqual(original.sort(), ['Cisse', 'Nkemelu', 'Yorke']);
+});
+
+test('the cheeks project above the smile and the chin turns in below it', () => {
+  for (const player of TEAMS.flatMap(t => t.roster)) {
+    const k = skull(player);
+    if (!k.contour) continue;
+    const before = bend({ ...k, contour: null }), after = bend(k);
+    const shift = point => {
+      const base = before(point);
+      return after(point).map((v, i) => v - base[i]);
+    };
+    for (const side of [-1, 1]) {
+      const cheek = shift([side * .040, 1.838, .106]);
+      const chin = shift([side * .030, 1.770, .102]);
+      assert.ok(cheek[2] > .001 && cheek[2] < .004, player.name);
+      assert.ok(side * chin[0] < -.001 && chin[1] > .001, player.name);
+    }
+    // Keep the centre of the lip seal within a hundredth of a millimetre.
+    assert.ok(Math.hypot(...shift([0, 1.8035, .131])) < .00001, player.name);
   }
 });
 
