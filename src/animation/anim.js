@@ -641,7 +641,7 @@ export class Rig {
   // Feet stay where they land. While a foot carries weight it is pinned to the floor and the leg bends to suit; when it lifts, the
   // difference melts away during the swing. Without this, any mismatch between stride and speed shows up as skating.
   plant(s, dt, lift) {
-    const L = this.L, C = L.C, P = this.P, S = this.s, F = this.ft || (this.ft = [0, 1].map(() => ({ on: false, x: 0, z: 0, ox: 0, oz: 0, px: 0, pz: 0, up: 0, rt: 9, amp: 0, h: undefined, set: undefined, from: undefined, go0: undefined, go: undefined, recover: null, st: undefined, fl: undefined, ex: undefined, ez: undefined, eh: undefined, vx: 0, vz: 0, push: false, tv: 0, cl: 0, dn: 0, roll: undefined }))), mvd = len2(s.x - (this.sx ?? s.x), s.z - (this.sz ?? s.z)), v = dt > 0 ? mvd / dt : 0; this.sx = s.x; this.sz = s.z; const cut = mvd > .6 || !this.ftOn; this.ftOn = true; this.bv = (this.bv || 0) + (Math.min(v, 9) - (this.bv || 0)) * (1 - Math.exp(-dt * 14)); const bv = this.bv; let need = 0, gs = 0, gn = 0; const mx = dt > 0 ? (s.x - (this.lx ?? s.x)) / dt : 0, mz = dt > 0 ? (s.z - (this.lz0 ?? s.z)) / dt : 0; this.lx = s.x; this.lz0 = s.z;
+    const L = this.L, C = L.C, P = this.P, S = this.s, F = this.ft || (this.ft = [0, 1].map(() => ({ on: false, x: 0, z: 0, ox: 0, oz: 0, px: 0, pz: 0, up: 0, rt: 9, amp: 0, h: undefined, set: undefined, from: undefined, go0: undefined, go: undefined, recover: null, st: undefined, fl: undefined, ex: undefined, ez: undefined, eh: undefined, vx: 0, vz: 0, push: false, tv: 0, cl: 0, dn: 0, track: null, roll: undefined }))), mvd = len2(s.x - (this.sx ?? s.x), s.z - (this.sz ?? s.z)), v = dt > 0 ? mvd / dt : 0; this.sx = s.x; this.sz = s.z; const cut = mvd > .6 || !this.ftOn; this.ftOn = true; this.bv = (this.bv || 0) + (Math.min(v, 9) - (this.bv || 0)) * (1 - Math.exp(-dt * 14)); const bv = this.bv; let need = 0, gs = 0, gn = 0; const mx = dt > 0 ? (s.x - (this.lx ?? s.x)) / dt : 0, mz = dt > 0 ? (s.z - (this.lz0 ?? s.z)) / dt : 0; this.lx = s.x; this.lz0 = s.z;
     // On the descent from a block or rebound the captured feet trail the hips.
     // Bring the ankles under him before either sole is planted.
     const block = this.act?.name === 'block' ? this.aw : 0;
@@ -712,8 +712,13 @@ export class Rig {
     const bt = this.ht || 0;
     const brake = .115 * sm(0, .14, bt) * (1 - sm(.28, .45, bt)) * (1 - sm(0, .13, this.sb));
     this.sk ||= 0; follow(this, 'sk', ((s.sink || 0) * (1 - this.aw) + land) * S, land ? 15 : 10, dt, !!s.drib); this.pd = (this.pd || 0) + (clamp(need, 0, .07 * S) - (this.pd || 0)) * (1 - Math.exp(-dt * 16)); const drop = Math.max(this.pd, this.sk, S * load * this.aw, S * brake); if (Math.abs(drop) > .0008) for (let i = 0; i < L.n; i++) P[i * 3 + 1] -= drop;
+    const stride = interrupted || landing || this.aw > 0 || s.act || s.gest || s.recovery || s.base?.jab || lift > .01 ? 0
+      : sm(.25, .9, bv) * (1 - sm(3.3, 4.6, bv));
+    // A foot travelling sideways has to clear the wood along its whole
+    // outside edge. The centre of the toe alone can miss that edge.
+    const clearance = SCUFF + stride * (1 - sm(2.75, 3.3, bv)) * (.005 + .007 * sm(.55, 2, Math.abs(s.vl)));
     // a foot on its way somewhere clears the floor, by more the faster it goes, or its toes would scrape along
-    for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k], t = C[q + ' Toe0'] * 3, go = f.on || cut || dt <= 0 || f.ex == null ? 0 : len2(P[t] + ox(f) - f.ex, P[t + 2] + oz(f) - f.ez) / dt, want = lift > .02 ? 0 : SCUFF * S * sm(.25, 1.4, go), up = Math.max(0, want - this.sole(q) - drop - f.up); f.cl = cut ? 0 : (f.cl || 0) + (up - (f.cl || 0)) * (1 - Math.exp(-dt * (up > (f.cl || 0) ? 60 : 28))); f.up += f.cl; const off = clamp(this.sole(q) + drop + f.up, 0, .08 * S), dn = f.on ? slow * off : 0; f.dn = cut ? 0 : (f.dn || 0) + (dn - (f.dn || 0)) * (1 - Math.exp(-dt * 26)); f.dn = Math.min(f.dn, off); f.up -= f.dn; }
+    for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k], t = C[q + ' Toe0'] * 3, go = f.on || cut || dt <= 0 || f.ex == null ? 0 : len2(P[t] + ox(f) - f.ex, P[t + 2] + oz(f) - f.ez) / dt, want = lift > .02 ? 0 : clearance * S * sm(.25, 1.4, go), up = Math.max(0, want - this.sole(q) - drop - f.up); f.cl = cut ? 0 : (f.cl || 0) + (up - (f.cl || 0)) * (1 - Math.exp(-dt * (up > (f.cl || 0) ? 60 : 28))); f.up += f.cl; const off = clamp(this.sole(q) + drop + f.up, 0, .08 * S), dn = f.on ? slow * off : 0; f.dn = cut ? 0 : (f.dn || 0) + (dn - (f.dn || 0)) * (1 - Math.exp(-dt * 26)); f.dn = Math.min(f.dn, off); f.up -= f.dn; }
     if (landing) {
       const k = landing.side > 0 ? 0 : 1;
       F[k].up = Math.max(F[k].up, landing.up * S);
@@ -806,6 +811,10 @@ export class Rig {
     } else this.takeoff = null;
     for (let k = 0; k < 2; k++) { const t = C[k ? 'R Toe0' : 'L Toe0'] * 3, f = F[k]; if (dt > 0) { f.vx = cut || f.ex == null ? 0 : (P[t] - f.ex) / dt; f.vz = cut || f.ex == null ? 0 : (P[t + 2] - f.ez) / dt; } f.ex = P[t]; f.ez = P[t + 2]; f.eh = f.h + f.up; }
     const still = Math.max(0, 1 - this.wm * 1.6) * (this.gn && this.gn.startsWith('shakeleg') ? 1 - this.gw : 1); for (let k = 0; k < 2; k++) this.rest(k ? 'R' : 'L', F[k], still, cut ? 0 : dt);
+    // Release before the trailing shoe crosses under the planted ankle.
+    const l = C['L Foot'] * 3, r = C['R Foot'] * 3;
+    const room = stride * sm(.19, .33, len2(P[l] - P[r], P[l + 2] - P[r + 2]) / S);
+    for (let k = 0; k < 2; k++) this.tread(k ? 'R' : 'L', F[k], room, dt);
     if (s.recovery && !cut && !s.halt && !s.cut) this.recoveryStep(s);
     if (!cut && !s.act && s.gest?.n?.startsWith('pivot')) this.pivotStep(s.gest);
     else this.pivot = null;
@@ -898,6 +907,55 @@ export class Rig {
     for (let k = 0; k < 3; k++) { A[0][k] = P[c + k] - P[e + k] - (G[g + 1 + k * 3] * y0 + G[g + 2 + k * 3] * .063) * S; A[1][k] = -G[h + 1 + k * 3] * y1 * S; A[2][k] = A[1][k] + G[h + 2 + k * 3] * .063 * S; }
     for (let k = 1; k < 3; k++) if (A[k][1] < A[j][1]) j = k;
     const R = f.roll || (f.roll = { ok: false, j: 0, at: [V(), V(), V()] }); const k = 1 - sm(4,8, Math.abs(this.yr || 0)); if (R.ok && f.on) { f.x -= (A[R.j][0] - R.at[R.j][0]) * k; f.z -= (A[R.j][2] - R.at[R.j][2]) * k; } R.ok = f.on; R.j = j; for (let k = 0; k < 3; k++) R.at[k].set(A[k]); }
+  // The lock above tracks the ankle and toe bones from the clip. The sole
+  // can still move when the knee reaches its limit or the heel starts to
+  // roll. Carry a small correction from the actual patch touching the wood.
+  tread(q, f, weight, dt) {
+    if (!weight || !(dt > 0)) { f.track = null; return; }
+    const S = this.s, { C, H } = this.L, { G, P } = this;
+    const a = C[q + ' Foot'] * 3, b = C[q + ' Toe0'] * 3;
+    const r = f.track ||= { last: null, next: [V(), V(), V()], x: 0, z: 0, vx: null, vz: null };
+    const p = r.next, last = r.last, side = q === 'L' ? 1 : -1;
+    // Heel, ball of the foot and toe tip, in the rest mesh.
+    for (let i = 0; i < 3; i++) {
+      const j = i ? b : a, h = H[q + (i ? ' Toe0' : ' Foot')];
+      const x = side * (i === 0 ? .130 : i === 1 ? .165 : .175) - h[0];
+      const z = (i === 0 ? -.08 : i === 1 ? .12 : .19) - h[2];
+      for (let k = 0; k < 3; k++) {
+        const g = (j + k) * 3;
+        p[i][k] = P[j + k] + (x * G[g] - h[1] * G[g + 1] + z * G[g + 2]) * S;
+      }
+    }
+    if (last) {
+      let j = 0;
+      for (let i = 1; i < 3; i++) if (Math.max(p[i][1], last[i][1]) < Math.max(p[j][1], last[j][1])) j = i;
+      const near = 1 - sm(.007, .022, Math.max(p[j][1], last[j][1]) / S);
+      const dx = last[j][0] - p[j][0], dz = last[j][2] - p[j][2];
+      const lock = near * (1 - sm(1.6, 4, len2(dx, dz) / (S * dt)));
+      const release = Math.exp(-dt * 24 * (1 - lock));
+      r.x = (r.x + dx * lock) * release;
+      r.z = (r.z + dz * lock) * release;
+      // As the foot leaves the wood the swing can reverse in one
+      // frame. Follow the last ankle velocity for a fraction of that
+      // frame, letting a firm plant stop it immediately.
+      if (r.vx != null && lock < 1) {
+        const x = r.px + dt * r.vx - P[a] - r.x * weight;
+        const z = r.pz + dt * r.vz - P[a + 2] - r.z * weight;
+        const keep = .52 * (1 - lock) * sm(2, 5, len2(x, z) / (dt * S));
+        r.x += x * keep;
+        r.z += z * keep;
+      }
+      const limit = .034 * S, dist = len2(r.x, r.z);
+      if (dist > limit) { r.x *= limit / dist; r.z *= limit / dist; }
+      if (dist > .0002) this.leg2(q, r.x * weight, 0, r.z * weight);
+      r.vx = (P[a] - r.px) / dt;
+      r.vz = (P[a + 2] - r.pz) / dt;
+    }
+    r.px = P[a];
+    r.pz = P[a + 2];
+    r.next = last || [V(), V(), V()];
+    r.last = p;
+  }
   // Standing still, a foot lies flat on the floor. The captured poses leave many a few centimetres above it, or tipped on an edge.
   // If the leg is too short to reach, the heel comes up until the ball of the foot is down. Only the leg moves: the hips, and so the hands and the ball, stay where they were. A foot well off the floor is taking a step and is left alone.
   // still: 1 when he stands, 0 when his legs are busy. f.fl eases towards it, so no foot snaps down or up.
