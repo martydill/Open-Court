@@ -99,6 +99,45 @@ function play(style, { left = false, x = 0, man = 0, jump, user = false, hung = 
 const sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a), unit = a => a.map(v => v / (len(a) || 1)), at = (p, n) => p.rig.bone(n, [0, 0, 0]), bend = (p, q) => { const u = unit(sub(at(p, q + ' Forearm'), at(p, q + ' UpperArm'))), f = unit(sub(at(p, q + ' Hand'), at(p, q + ' Forearm'))); return [Math.acos(Math.max(-1, Math.min(1, u[0] * f[0] + u[1] * f[1] + u[2] * f[2]))) * 180 / Math.PI, u, f]; };
 const axis = (p, j) => { const i = p.rig.L.C.Spine2 * 9; return [p.rig.G[i + j], p.rig.G[i + 3 + j], p.rig.G[i + 6 + j]]; }, inFront = (p, v) => { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), d = sub(v, at(p, 'Spine2')); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; };
 describe('momentum after a dunk', () => {
+  // Measure the finished pose relative to the direction of the throw-down.
+  function turned(p, a, bone) {
+    const { G, L } = p.rig, i = L.C[bone] * 9;
+    const angle = Math.atan2(G[i + 2], G[i + 8]) - a.y0 - (a.back ? Math.PI : 0);
+    return a.sdir * Math.atan2(Math.sin(angle), Math.cos(angle));
+  }
+  for (const style of ['spin360', 'mill360', 'plant-spinTwo', 'plant-spinBetween', 'reverse', 'standReverseOne']) {
+    test(style + ' turns through release and slows before landing', () => {
+      for (const left of [false, true]) {
+        let before, release, mid, land;
+        play(style, { left, x: .7, user: true }, (G, p, a) => {
+          const u = (a.t - a.rel) / (a.land - a.rel);
+          const hips = turned(p, a, 'Pelvis');
+          if (u >= -.12) before ??= hips;
+          if (a.done) release ??= hips;
+          if (u >= .5) mid ??= hips;
+          if (u >= 1) {
+            land ??= hips;
+            assert.ok(turned(p, a, 'Spine2') > (a.back ? .15 : .40), 'the shoulders follow the hips');
+            assert.ok(Math.abs(hips - land) < .05, 'steady over the planted feet');
+          }
+        });
+        assert.ok(before < release && Math.abs(release) < .10, 'still turning at the rim');
+        assert.ok(mid - release > land - mid && land > mid && land < 1, 'eases to a stop');
+      }
+    });
+  }
+  test('catching the rim absorbs the rest of a 360 without restarting it on the drop', () => {
+    let peak = 0, dropped = false;
+    play('spinTwo', { user: true, held: .65 }, (G, p, a) => {
+      G.antics.hanging = () => null;
+      if (!a.done) return;
+      const hips = turned(p, a, 'Pelvis');
+      peak = Math.max(peak, hips);
+      if (a.hg > .5) assert.ok(Math.abs(hips) < .05);
+      if (a.dropped) dropped = true;
+    });
+    assert.ok(peak > .15 && dropped);
+  });
   for (const style of ['one', 'plant-two', 'reverse', 'stand']) test(style + ' carries the approach through release and slows on landing', () => {
     let last, approach, release, landing, finish;
     play(style, { x: .7, user: true }, (G, p, a) => {
