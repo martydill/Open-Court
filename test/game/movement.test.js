@@ -88,3 +88,34 @@ test('a bump after coming to rest uses the same recovery as a bump before steeri
   idle.p.vx = stopped.p.vx = 1;
   assert.equal(idle.move(0, 0), stopped.move(0, 0));
 });
+
+test('the first push builds, then eases into full speed without overshooting', () => {
+  const { p, move } = court();
+  const start = move(1, 0, true);
+  move(1, 0, true, 2);
+  const step = () => {
+    const before = p.vx;
+    return move(1, 0, true) - before;
+  };
+  const toe = step();
+  assert.ok(toe > start);
+  move(1, 0, true, 12);
+  const middle = step();
+  move(1, 0, true, 6);
+  const late = step();
+  assert.ok(late > 0 && late < .8 * middle && middle < toe);
+  assert.equal(move(1, 0, true, 10), p.tox);
+});
+
+test('a right angle cut sheds the old stride before driving across it', () => {
+  for (const side of [-1, 1]) {
+    const { p, move } = court();
+    const top = move(0, 1, true, 40);
+    move(side, 0, true, 4);
+    assert.ok(side * p.vx > 0 && top - p.vz > 1.25 * Math.abs(p.vx));
+    assert.ok(p.vz > .7 * top);
+    move(side, 0, true, 40);
+    assert.equal(p.vx, side * top);
+    assert.equal(p.vz, 0);
+  }
+});

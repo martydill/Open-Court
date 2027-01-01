@@ -29,7 +29,7 @@ export class Dribble {
   }
   // `at` puts the ball at a spot measured from the player: to his left, up, in front
   step(p, dt, at) {
-    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; this.settle(p, dt);
+    const G = this.G, b = G.ball, A = p.A, v = hyp(p.vx, p.vz); if (!p.dw) p.dw = {}; p.dw.o = null; p.dw.step = dt; this.settle(p, dt);
     if (p.sp || p.cr || p.hs) p.dw.post = 0;
     if (p.sp) { this.spin(p, at); return; }
     const here = this.local(p, b); if (G.t - (A.dt || -9) > .05) { A.d0 = here; A.ds = 0; } A.dt = G.t; A.ds += dt; if (drawn(p)) this.handle(p, v, here, at); else if (p.cr) this.captured(p, v, here, at); else this.bounce(p, dt, v, at);

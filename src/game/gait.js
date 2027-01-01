@@ -33,16 +33,26 @@ export function travel(f, pose) {
       f.screen || f.ag || f.rest || p.emo || p.reel || p.post || p.sp || p.cr || p.bk || p.hs || p.stun > 0) return;
 
   const { low, swing, delay, bounce } = gait(p.pl);
+  if (own && f.ball.st !== 'drib') return;
+  // A planting foot already moves the hips. Blend the ordinary stride
+  // back in as the drive out of a move or the first bounce wears off.
+  const stride = (1 - (f.firstBounce || 0)) * (1 - (f.exit ? f.exit.k ?? 1 : 0));
+  const free = stride * (1 - (push || 0)) * (1 - (stop || 0));
+  const drive = (f.drive || 0) * free, bank = (f.bank || 0) * free;
+  pose.strideLean = .105 * Math.max(0, drive);
+  pose.seat -= .045 * drive;
+  pose.sink += .029 * Math.max(0, -drive);
+  pose.shift += .034 * bank;
+  pose.twist += .065 * bank;
   if (own) {
-    if (f.ball.st !== 'drib' || f.firstBounce || f.exit) return;
     // Dip into the bounce with the ball, then lead the returning hand
     // with the shoulder. Keep the dribble period and wrist targets intact.
     const beat = TAU * (p.drp - .055 * delay);
-    const dip = (.5 - .5 * Math.cos(beat)) * bounce;
+    const dip = (.5 - .5 * Math.cos(beat)) * bounce * stride;
     // A full sprint already carries the knees close past one another.
     const room = 1 - sm(3.6, 5.2, sp);
-    pose.sink += room * (.018 * low + .031 * dip);
-    pose.twist += p.sd * .085 * Math.sin(beat) * bounce;
+    pose.sink += room * (.018 * low * stride + .031 * dip);
+    pose.twist += p.sd * .085 * Math.sin(beat) * bounce * stride;
     pose.shift += p.sd * .019 * dip * room;
     return;
   }
@@ -52,7 +62,7 @@ export function travel(f, pose) {
   const step = Math.cos(TAU * (p.rig.phase - .41));
   pose.armDrive = swing * (1 - .22 * tired);
   pose.round += .23 * tired;
-  pose.strideLean = (.092 * low - .026) * run + .085 * tired;
+  pose.strideLean += (.092 * low - .026) * run + .085 * tired;
   pose.twist += .115 * swing * step * run;
   pose.shift += .021 * step * run;
   pose.sink += .026 * low * run + .015 * tired;
