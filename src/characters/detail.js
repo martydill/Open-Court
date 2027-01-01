@@ -1,6 +1,8 @@
 // A second set of triangles for close shots. The original vertices keep
 // their indices, so both levels use the same skin, poses and cloth.
+import { WOMEN } from '../mode.js';
 import { contour, relief } from './scan.js';
+import { surfaceFit } from './surface.js';
 import { finer } from './finer.js';
 import { laceShoes } from './laces.js';
 
@@ -18,13 +20,28 @@ export function refinePlayer(mesh, sizes) {
     return p[i + 2] > .076 && p[i + 1] > 1.785 && p[i + 1] < 1.924 && Math.abs(p[i]) < .065;
   };
   split(0, (a, b) => face(a) && face(b) ? .0048 : .010, v => mesh.pos[v * 3 + 1] > 1.747, (id, a, b) => parents.push([a, b]));
+  // Use the first refinement for hair roots near the temples. The
+  // outer layer of the hair gets its own subdivision in growHair.
+  const scalp = WOMEN ? mesh.ix.slice(0, groups[0]) : null;
   // Sample individual scan contours across the forehead, nose, cheeks
   // and jaw. Each successive pass can reuse points from the last one.
   const skin = v => {
     const i = 3 * v, p = mesh.pos;
     return p[i+2] > .063 && p[i+1] > 1.753 && p[i+1] < 1.945 && Math.abs(p[i]) < .078;
   };
-  split(0, .0024, skin, (id, a, b) => parents.push([a, b]));
+  const remember = (id, a, b) => parents.push([a, b]);
+  if (WOMEN) {
+    // The lower left UV island covers the teeth, tongue and mouth
+    // interior. Keep its first split and spend the remaining points
+    // on the silhouette, especially below the ear and beside the brow.
+    const outer = v => {
+      const i = v * 3, p = mesh.pos;
+      return p[i+1] > 1.749 && p[i+1] < 1.95 && p[i+2] > .012 &&
+        (mesh.uv[2*v] >= .21 || mesh.uv[2*v+1] >= .44);
+    };
+    split(0, (a, b) => skin(a) && skin(b) ? .0024 : .004, outer, remember);
+    split(0, .0039, outer, remember);
+  } else split(0, .0024, skin, remember);
   const surface = [...new Set(mesh.ix.subarray(0, groups[0]))].filter(skin);
   // Duplicate vertices along UV seams must finish in the same place
   // even when the two charts disagree about depth.
@@ -41,7 +58,8 @@ export function refinePlayer(mesh, sizes) {
   split(5, .011, v => mesh.pos[v * 3 + 1] < 1.47);
   split(6, .022); // shorts
   mesh = laceShoes(mesh, groups);
-  return { mesh, groups, first, parents, surface, seams };
+  const finish = WOMEN ? surfaceFit(mesh, groups[0]) : null;
+  return { mesh, groups, first, parents, surface, seams, finish, scalp };
 }
 
 // Carry each player's own changes (including the skull bend) onto the
@@ -80,5 +98,6 @@ export function fitHead(detail, pos, nor, skull, image) {
     const scale = changed ? 127 / Math.sqrt(length || 1) : 1;
     for (let k = 0; k < 3; k++) nor[o + k] = Math.round(normal[k]*scale);
   }
+  detail.finish?.(pos, nor, skull);
   if (image) contour(detail, pos, nor, relief(image));
 }

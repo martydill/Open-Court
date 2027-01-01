@@ -3,6 +3,8 @@
 import { clamp, mix, sm, TAU } from '../math.js';
 import { CT } from '../game/court.js';
 import { curve } from './dunks.js';
+import { WOMEN } from '../mode.js';
+import { jerseyFront } from './cloth.js';
 const sign = i => i ? -1 : 1; export const EASE = .55; // seconds to get into one of these and out of it again
 /* A stance is made of
    feet: metres between his ankles, how far the leading foot is ahead, and how far each turns out, in radians
@@ -114,7 +116,8 @@ export function juggling(i, t, g) { const n = Math.floor(t / BEAT), u = t - n * 
 // how far into it he is, from 0 to 1; late: a hand that waits for the other, and lets go first
 export const into = (g, late = 0) => sm(0, EASE, g.t - late) * sm(late, EASE + late, g.len - g.t);
 // How much further out the front of his shirt is at height u than on the man the crossed arms were drawn on: chest and waist, and what he carries over his belt.
-export const swell = (b, u) => .045 * (b.deep - .974) + .125 * (b.waist - .953) + .034 * Math.exp(-(((u - 1.17) / .15) ** 2)) * (b.fat + .105) + .020 * Math.exp(-(((u - 1.40) / .13) ** 2)) * b.barrel;
+export const swell = (b, u) => .045 * (b.deep - .974) + .125 * (b.waist - .953) + .034 * Math.exp(-(((u - 1.17) / .15) ** 2)) * (b.fat + .105) + .020 * Math.exp(-(((u - 1.40) / .13) ** 2)) * b.barrel
+  + (WOMEN ? jerseyFront(u) : 0);
 // Places on his body, in world space: at and dir go by the way he faces, chest and hips by his own trunk, whatever it is doing and however thick it is, face by his head and elbow by one of his elbows, as they were a frame ago.
 // They are measured on a player; a figure with a skeleton of its own (see characters/bench.js) has them in the same places on him, unless raw is set.
 export function places(rig, { x, z, yaw }, raw) {

@@ -22,9 +22,12 @@ export function age(p) {
 // Group scans by the mean change between neighbouring texels on the
 // forehead and cheeks, summed over colour and normal maps (8-bit values).
 // The softer the scan, the more detail to restore when preparing the face.
-const soft = new Set('m05 k21 a11 k25 a01 k31 k29 D1 p06 k26 m03 p07 D5 p08 p05 a02 k16 a20 b06 k22 a09 a08 a21 k28 k27 b02'.split(' ')); // below 3
-const crisp = new Set('k24 k06 b04 a06 k18 D3 k02 c03 k11 k08 k30 D4 a14 k03 b07 k04 O4 m01'.split(' ')); // above 6
+const soft = new Set((WOMEN ? 'k24 k06 k02 k01 a01 D4' :
+  'm05 k21 a11 k25 a01 k31 k29 D1 p06 k26 m03 p07 D5 p08 p05 a02 k16 a20 b06 k22 a09 a08 a21 k28 k27 b02').split(' ')); // below 3
+const crisp = new Set((WOMEN ? 'm02 k12' :
+  'k24 k06 b04 a06 k18 D3 k02 c03 k11 k08 k30 D4 a14 k03 b07 k04 O4 m01').split(' ')); // above 6
 function detailFor(head, pores) {
+  if (WOMEN) return soft.has(head) ? .65 : crisp.has(head) ? .20 : .42;
   if (head === 'O3') return 1;
   if (head === 'O2') return .8;
   if (head === 'hero') return clamp((.8 - pores) * 1.5, 0, .45);
@@ -93,9 +96,10 @@ export function paint(p, pale) {
   marks.lips *= .62;
   if (WOMEN) {
     marks.beard = [0, 0, 0, 0]; marks.thick = 0;
-    // The blended brows are already dark. Keep the natural differences
-    // in density and let some of the skin show through lighter hair.
-    marks.brows = .36 + .66 * marks.brows;
+    // The scan already defines each arch. The strands supply the
+    // remaining density without filling in the skin between them.
+    marks.brows = .30 + .56 * marks.brows;
+    marks.flush *= .55;
     if (marks.arch[3]) marks.arch[3] = .72;
     marks.rings *= .52;
   }
@@ -114,5 +118,5 @@ export function iris(p, light) {
   const eye = likeness(p)?.iris;
   if (eye) return eye;
   const r = dice(p, 73), kinds = light ? LIGHT : BROWN; let k = r() * kinds.reduce((t, l) => t + l[0], 0); const [, color, ring] = kinds.find(l => (k -= l[0]) < 0) || kinds[0], v = .82 + r() * .4;
-  return { color: color.map(x => x * v), ring: ring.map(x => x * v), size: .95 + r() * .07, pupil: .34 + r() * .08, red: .06 + r() ** 2 * .58, seed: r() * 40, inset: .10 + .12 * r() };
+  return { color: color.map(x => x * v), ring: ring.map(x => x * v), size: (WOMEN ? .978 : .95) + r() * .07, pupil: .34 + r() * .08, red: .06 + r() ** 2 * .58, seed: r() * 40, inset: .10 + .12 * r() };
 }

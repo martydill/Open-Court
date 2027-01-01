@@ -9,7 +9,7 @@ const PASSES = 60, IN = .6, OUT = -.64; // a step that smooths, then one that sw
 const AROUND = 48, DOWN = 40, Y = [.58, 1.06]; // the model's folds are kept as a map of each leg: how many places round it and down it, between these heights
 const MOST = .010; // no point is smoothed further than this
 const HOLLOW = [.0004, .0030]; // how much lower than the cloth round it a place has to lie to be in shadow, at first and altogether, in metres
-const WIDE = WOMEN ? -.004 : .007, FLARE = [.99, .66], INNER = .2; // how much wider the legs are cut than on the model, in metres at the hem, between which heights they widen, and how much of that on the inside, where the two would meet
+const WIDE = WOMEN ? .002 : .007, FLARE = [.99, .66], INNER = .2; // how much wider the legs are cut than on the model, in metres at the hem, between which heights they widen, and how much of that on the inside, where the two would meet
 // The ways cloth folds on a standing man, all in metres: how many on each leg, or round the hips; height of the middle, half its length, half its width, how high it stands, and how far it leans to the side for each metre down
 const KINDS = [
   { hips: false, n: [3, 5], y: [.69, .80], long: [.12, .21], wide: [.020, .034], high: [.0060, .0115], lean: [-.35, .35] }, // falls: down the leg to the hem
@@ -126,7 +126,7 @@ export class Shorts {
   // give one man's copy of the mesh his own folds: P positions, N normals as signed bytes, A how open each point is to the light (0 to 255), d: from drape()
   apply(P, N, A, { folds, cast }) {
     const { plain, pos, out, N0, near } = this, Q = plain.slice(), sets = [0, 1, 2].map(l => folds.filter(f => f.on === l));
-    const up = Float64Array.from(this.where, ({ leg, a, b, y, k, seam }) => { const c = cast[leg]; let h = this.worn(c.from, (c.way > 0 ? a : .5 - a) + c.turn, y + c.drop) * c.deep, g = 0; for (const f of sets[leg]) h += lift(f, a, y); for (const f of sets[2]) g += lift(f, b, y); return (h * seam + g * (.2 + .8 * seam)) * k; }), level = h => h.map((_, i) => near[i].reduce((s, o) => s + h[o], 0) / near[i].length), about = level(level(up));
+    const up = Float64Array.from(this.where, ({ leg, a, b, y, k, seam }) => { const c = cast[leg]; let h = this.worn(c.from, (c.way > 0 ? a : .5 - a) + c.turn, y + c.drop) * c.deep, g = 0; for (const f of sets[leg]) h += lift(f, a, y); for (const f of sets[2]) g += lift(f, b, y); return (h * seam + g * (.2 + .8 * seam)) * k * (WOMEN ? .84 : 1); }), level = h => h.map((_, i) => near[i].reduce((s, o) => s + h[o], 0) / near[i].length), about = level(level(up));
     up.forEach((h, i) => { for (let q = i * 3; q < i * 3 + 3; q++) Q[q] += out[q] * h; });
     // Uneven triangles can alternate bright and dark across a single
     // fold. Average the dressed normals along the fabric, including

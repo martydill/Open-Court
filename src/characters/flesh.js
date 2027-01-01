@@ -4,6 +4,7 @@ import { WOMEN } from '../mode.js';
 // game/physique.js, and each works both ways. They move skin and uniform together. Plain maths, no three.js.
 import { clamp, sm } from '../math.js';
 import { FULL } from '../animation/effort.js';
+import { jerseyFront, jerseySide } from '../animation/cloth.js';
 /* slope: shoulders that fall away from a thick neck, or square ones. taper: a broad back over a narrow waist, or straight up and down.
    calf: calves that sit high under the knee, or long low ones. top: muscle above the hips rather than below, or the other way round.
    barrel: ribs that are deep and round, or a flat chest. seat: broad hips and a full seat, or narrow ones. cut: resting muscle relief. */
@@ -67,7 +68,8 @@ function normals(P, ix, weld) {
 export class Flesh {
   constructor(pos, si, sw, ix, groups, bones, H) {
     const n = pos.length / 3, pump = new Float32Array(n * 3), flex = new Float32Array(n * 3), [mus, fat, slope, taper, calf, top, barrel, seat, cut] = SHAPES.map(() => new Float32Array(n * 3)), part = bones.map(b => /^. (UpperArm|ArmRoot)/.test(b) ? 1 : /^. Fore/.test(b) ? 2 : /Thigh$/.test(b) ? 3 : /Calf$/.test(b) ? 4 : /^(Pelvis|Spine|Neck)|Clavicle$/.test(b) ? 5 : 0), W = new Float32Array(6);
-    const jersey = WOMEN ? new Float32Array(n * 3) : null;
+    const contour = WOMEN ? new Float32Array(n * 3) : null;
+    const skin = WOMEN ? new Set(ix.subarray(...groups[1])) : null;
     const skull = new Set(ix.subarray(...groups[0])), hard = new Set([...ix.subarray(...groups[2]), ...ix.subarray(...groups[3])]); // hard: shoes and eyes keep their shape
     const limb = (s, a, b) => { const A = H[`${s} ${a}`], d = H[`${s} ${b}`].map((v, k) => v - A[k]), l = Math.hypot(...d); return { A, l, d: d.map(v => v / l) }; }, L = SIDES.map(s => [null, limb(s, 'UpperArm', 'Forearm'), limb(s, 'Forearm', 'Hand'), limb(s, 'Thigh', 'Calf'), limb(s, 'Calf', 'Foot')]);
     for (const l of L) { const u = l[1].d, f = l[2].d, k = dot(f, u), r = f.map((v, i) => v - u[i] * k), m = Math.hypot(...r); l.front = r.map(v => v / m); const o = [u[1] * l.front[2] - u[2] * l.front[1], u[2] * l.front[0] - u[0] * l.front[2], u[0] * l.front[1] - u[1] * l.front[0]], g = Math.sign(o[0] * (l === L[0] ? 1 : -1) + o[1]) || 1; l.out = o.map(v => v * g); }
@@ -105,6 +107,14 @@ export class Flesh {
           p1 = back * sm(.20, .25, y) * sm(.60, .56, y) * (.012 * bump(t, .24 - .05 * sg * c[0], .145)
             * (.78 + .22 * Math.abs(c[0])) + .0035 * bump(t, .68, .17) * bump(c[0], 0, .29));
         }
+        if (contour && k === 3) {
+          // The outer quad peaks higher than the inner one. The latter
+          // turns in just above the patella on the planted leg.
+          const a = Math.atan2(sg * c[0], c[2]);
+          relief += .010 * bump(t, .60, .25) * ridge(a, .95, .80)
+            + .009 * bump(t, .82, .13) * ridge(a, -.65, .58)
+            + .006 * bump(t, .52, .26) * ridge(a, 0, .63);
+        }
         if (k >= 3) {
           // Carry the kneecap across both thigh and calf weights. Narrow
           // the ridge below it into the tendon above the shin.
@@ -119,22 +129,58 @@ export class Flesh {
           relief += .0055 * bump(dy, .006, .037) * ridge(angle, 0, .56)
             + .0024 * bump(dy, -.042, .032) * ridge(angle, 0, .32);
         }
+        // The bony landmarks and muscle insertions still show on a
+        // less defined limb. Restore relief without inflating the girth.
+        if (contour) {
+          const definition = k === 1 ? .61 : k === 3 ? .64 : .47;
+          for (let i = 0; i < 3; i++) contour[o + i] += m[i] * definition * relief * W[k];
+        }
         for (let i = 0; i < 3; i++) { cut[o + i] += m[i] * relief * W[k]; flex[o + i] += m[i] * p2 * W[k]; pump[o + i] += m[i] * p1 * W[k]; mus[o + i] += c[i] * a * W[k]; fat[o + i] += c[i] * b * W[k]; calf[o + i] += c[i] * h * W[k]; top[o + i] += c[i] * u * W[k]; } }
       const up = 1 - sm(1.66, 1.745, y); // the neck stretches evenly to the head, which stays put, or it tears
       // The fade into the neck leaves about half the lift at the strap.
       slope[o + 1] = (.020 * bump(ax, .095, .055) - .012 * bump(ax, .23, .080)) * sm(1.50, 1.61, y) * up; taper[o] = sg * .009 * sm(.10, .20, ax) * sm(1.40, 1.54, y);
       const w = W[5], front = sm(-.01, .08, z), back = sm(0, -.07, z), side = sm(.05, .16, ax), hip = Math.min(1, w + W[3]); // the outside of the hips goes with the thighs
+      if (contour) {
+        // Round out the thigh above the patella and take the abrupt
+        // swell out of the lower calf. The sock follows the same curve.
+        const shin = W[4] * sm(.135, .24, y) * sm(.610, .506, y);
+        const leg = W[3] * sm(.52, .68, y) * sm(.860, .735, y);
+        const l = L[sg > 0 ? 0 : 1];
+        for (const [bone, weight, change] of [
+          [l[4], shin, .048 * bump(y, .490, .083) - .083 * bump(y, .365, .093)],
+          [l[3], leg, .093 * bump(y, .686, .103)]
+        ]) {
+          if (!weight) continue;
+          const t = (y - bone.A[1]) / bone.d[1];
+          contour[o] += weight * change * (x - bone.A[0] - t * bone.d[0]);
+          contour[o+2] += weight * change * (z - bone.A[2] - t * bone.d[2]);
+        }
+        // Keep the open top edge of the skin inside the shorter shorts
+        // when a bent knee lifts one corner of the hem.
+        if (skin.has(v) && y < .86) {
+          const rise = .079 * sm(.612, .742, y);
+          contour[o+1] += rise;
+          contour[o] += rise * l[3].d[0] / l[3].d[1];
+          contour[o+2] += rise * l[3].d[2] / l[3].d[1];
+        }
+        // The waist, seat and thigh reach their widest points at
+        // different levels. Fit both garments before adding the folds.
+        const waist = bump(y, 1.167, .135) * sm(1.39, 1.31, y);
+        contour[o] += sg * hip * side * jerseySide(y);
+        contour[o+1] += .026 * hip * sm(.89, 1.083, y) * sm(1.408, 1.205, y);
+        contour[o+2] += hip * (-.015 * front * waist + .008 * back * waist
+          - .009 * back * sm(1.28, 1.13, y) * bump(y, .982, .105) * bump(ax, .092, .10));
+      }
       seat[o] += hip * sg * .018 * bump(y, 1.00, .09) * side; seat[o + 2] -= hip * .020 * bump(y, 1.00, .09) * bump(ax, .08, .09) * back; if (w < .01 || y < .85) continue;
       // Carry the same contours through skin and shirt. Broad pectoral
       // planes meet at a shallow sternum, with the lower edge rising
       // towards the armpit. Keep the collar, armholes and tuck fixed.
       const trunk = w * sm(1.18, 1.32, y) * sm(1.615, 1.54, y) * sm(.21, .155, ax);
-      if (jersey) {
-        // A supported, rounded contour under the jersey. Fade to the
-        // unaltered collar and armholes and taper into the lower ribs.
-        const ribs = bump(y, 1.315, .177), hips = bump(y, 1.015, .095);
-        jersey[o] = sg * w * side * (.012 * hips - .009 * ribs);
-        jersey[o + 2] = trunk * front * (.024 * bump(ax, .065, .090) + .011 * bump(x, 0, .125)) * bump(y, 1.435, .090);
+      if (contour) {
+        // The fabric bridges the chest and rolls around the ribs.
+        // Blend out at the armhole and lay it flat at the waistband.
+        const wrap = 1 - sm(.076, .175, ax);
+        contour[o + 2] += w * front * jerseyFront(y) * wrap * (.92 + .08 * bump(ax, .065, .038));
       }
       const chest = bump(ax, .082, .075) * bump(y, 1.463 + .18 * ax, .063);
       const sternum = bump(ax, 0, .021) * bump(y, 1.492, .083);
@@ -159,12 +205,12 @@ export class Flesh {
     }
     const key = new Map(), weld = new Int32Array(n); for (let i = 0; i < n; i++) { const k = [0, 1, 2].map(q => Math.round(pos[i * 3 + q] * 2e4)).join(); if (!key.has(k)) key.set(k, i); weld[i] = key.get(k); }
     const N0 = normals(pos, ix, weld), turned = d => normals(pos.map((v, i) => v + d[i]), ix, weld).map((v, i) => v - N0[i]); this.pump = { d: pump, turn: turned(pump) }; this.flex = { d: flex, turn: turned(flex) }; this.shapes = [mus, fat, slope, taper, calf, top, barrel, seat, cut].map((d, i) => ({ k: SHAPES[i], d, turn: turned(d) }));
-    if (jersey) this.shapes.push({ k: 'jersey', d: jersey, turn: turned(jersey) });
+    if (contour) this.shapes.push({ k: 'contour', d: contour, turn: turned(contour) });
   }
   // shape one man's copy of the mesh: P positions, N normals as signed bytes, b: how much of each shape
   apply(P, N, b) {
     const n = new Float32Array(N.length); for (let i = 0; i < n.length; i++) n[i] = N[i] / 127;
-    for (const { k, d, turn } of this.shapes) { const a = k === 'jersey' ? 1 : b[k]; if (!a) continue; for (let i = 0; i < P.length; i++) { P[i] += d[i] * a; n[i] += turn[i] * a; } }
+    for (const { k, d, turn } of this.shapes) { const a = k === 'contour' ? 1 : b[k]; if (!a) continue; for (let i = 0; i < P.length; i++) { P[i] += d[i] * a; n[i] += turn[i] * a; } }
     for (let o = 0; o < n.length; o += 3) { const l = 127 / Math.max(1e-6, Math.hypot(n[o], n[o + 1], n[o + 2])); for (let q = o; q < o + 3; q++) N[q] = Math.round(clamp(n[q] * l, -127, 127)); }
   }
 }

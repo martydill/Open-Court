@@ -11,7 +11,7 @@ const { paint } = await import('../../src/characters/complexion.js');
 const { bones, mould } = await import('../../src/characters/bones.js');
 const { bearing } = await import('../../src/characters/bearing.js');
 const { Face, EX } = await import('../../src/animation/face.js');
-const { bend, skull } = await import('../../src/characters/skull.js');
+const { bend, eased, skull } = await import('../../src/characters/skull.js');
 const { likeness, refinement } = await import('../../src/characters/likeness.js');
 const { dunkSkill } = await import('../../src/game/ratings.js');
 const { shape, setRating } = await import('../../src/game/rosters.js');
@@ -72,6 +72,47 @@ test('the lower face tapers from the cheeks and keeps each player’s profile', 
   assert.ok(Math.max(...widths) - Math.min(...widths) > .006);
 });
 
+test('the jaw curves up from the chin to the cheek on both sides of the face', () => {
+  for (const side of [-1, 1]) {
+    const points = Float32Array.of(0, 1.753, .110, side * .035, 1.762, .094,
+      side * .049, 1.776, .080, side * .065, 1.800, .048);
+    const sites = [0, 1, 2, 3];
+    for (const p of TEAMS.flatMap(t => t.roster)) {
+      const d = mould(new Float32Array(points.length), sites, points, bones(p), () => null);
+      const place = bend(skull(p)), face = points.map((v, i) => v + d[i]);
+      const [chin, pad, jaw, cheek] = sites.map(i => place(face.subarray(i * 3, i * 3 + 3)));
+      const angle = (a, b) => Math.atan2(b[1] - a[1], side * (b[0] - a[0]));
+      assert.ok(chin[1] < pad[1] && pad[1] < jaw[1] && jaw[1] < cheek[1], p.name);
+      // The underside is shallow. Either jaw segment can be steeper,
+      // but a kink of more than 12 degrees shows up in the silhouette.
+      assert.ok(angle(chin, pad) < angle(pad, jaw), p.name);
+      assert.ok(Math.abs(angle(pad, jaw) - angle(jaw, cheek)) < Math.PI / 15, p.name);
+    }
+  }
+});
+
+test('the fitted chin compensates for scan height without moving the lids or neck', () => {
+  const k = skull(TEAMS[0].roster[0]), original = bend(k);
+  const rest = Float32Array.of(-.033, 1.872, .115, .033, 1.872, .115, 0, 1.759, .110, 0, 1.700, .032,
+    .033, 1.872, .116); // the last point belongs to a separate eye mesh
+  const at = [0, 1, 2, 3, 4];
+  for (const shift of [-.010, .010]) {
+    const scan = rest.slice();
+    scan[7] += shift;
+    scan[12] += .030;
+    const fit = eased(k, scan, rest, at, 4);
+    assert.deepEqual(fit, eased(k, scan, rest, at.slice(0, 4)));
+    const place = bend(fit), chin = scan.subarray(6, 9);
+    const change = place(chin)[1] - original(chin)[1];
+    assert.ok(change * shift < 0 && Math.abs(change) < Math.abs(shift));
+    for (const i of [0, 3, 9]) {
+      const point = scan.subarray(i, i + 3);
+      assert.deepEqual(place(point), original(point));
+    }
+  }
+  assert.deepEqual(eased(k, rest, rest, [0, 1]), k);
+});
+
 test('individual jaw shapes and resting lids survive fitting to the women’s roster', () => {
   const square = [], tapered = [];
   for (const p of TEAMS.flatMap(t => t.roster)) {
@@ -84,6 +125,29 @@ test('individual jaw shapes and resting lids survive fitting to the women’s ro
   // tapered faces. Measuring after narrowing the scan flattens both.
   assert.ok(square.filter(x => x > 0).length > square.length / 2);
   assert.ok(tapered.filter(x => x < 0).length > tapered.length / 2);
+});
+
+test('the cheeks lead a grin and the jaw stays relaxed for the rest of the celebration', () => {
+  const G = empty(), p = G.p[0], face = new Face(p);
+  p.cel = { k: 'hype', len: 3, t: 0 };
+  face.sigh = face.idle = face.bl = 10;
+  const weight = name => face.w[EX.indexOf(name)];
+  const advance = t => {
+    while (p.cel.t < t) {
+      p.cel.t += DT;
+      face.update(G, DT);
+    }
+  };
+  advance(.15);
+  assert.ok(weight('smile') > .12);
+  assert.ok(weight('jaw') < .01 && weight('shut') > .95);
+  for (const t of [.9, 1.4, 2, 2.6]) {
+    advance(t);
+    assert.ok(weight('smile') > .65);
+    assert.ok(weight('jaw') > .04 && weight('jaw') < .12);
+    assert.ok(weight('shut') < .1);
+    assert.ok(weight('blink') > face.b.lid);
+  }
 });
 
 test('the lips relax between breaths during a run and settle after it', () => {
@@ -170,4 +234,29 @@ test('matchups and edits stay independent of the original league', () => {
     store('rosters', { changed: true });
     assert.ok(!data.has('opencourt.rosters'));
   } finally { delete globalThis.localStorage; }
+});
+
+test('every fitted head and its eyes share a scale, and the portrait keeps a closed resting mouth', () => {
+  const p = empty().p[0], { rig } = p, face = new Face(p);
+  const bones = rig.L.bones.flatMap(({ n, k }, i) => n === 'Head' || k === 4 ? [i] : []);
+  for (const name of ['Head', 'LEye', 'REye', 'MJaw']) assert.ok(bones.some(i => rig.L.bones[i].n === name));
+  const smiles = new Set();
+  for (const pl of TEAMS.flatMap(t => t.roster)) {
+    const build = pl.look.b, saved = build.hd;
+    p.pl = pl;
+    rig.shape(build);
+    assert.equal(saved, build.hd);
+    assert.ok(rig.hd > saved && rig.hd < 1.1 * saved);
+    for (const i of bones) {
+      for (const axis of [0, 4, 8]) assert.equal(rig.st[i][axis], Math.fround(rig.hd));
+    }
+    face.portrait([0, 1.8, 3]);
+    const smile = face.w[EX.indexOf('smile')];
+    assert.ok(smile >= 0 && smile < .3);
+    smiles.add(smile);
+    assert.equal(face.w[EX.indexOf('jaw')], 0);
+    assert.equal(face.w[EX.indexOf('shut')], 1);
+    assert.equal(face.w[EX.indexOf('blink')], rig.eye[2]);
+  }
+  assert.ok(smiles.size > 10);
 });

@@ -1,6 +1,8 @@
 // Skin, sleeves and socks share the same rest coordinates. Distances
 // are in metres. Leave the broad changes of shape to the mesh and pick
 // up the finer rolls in the normal, where there are pixels to show them.
+import { WOMEN } from '../mode.js';
+
 export const CUFF = `
  uniform float uSock;
  uniform vec4 uFlexion;
@@ -19,6 +21,8 @@ export const PRESS = `{
   float pinch=1.-smoothstep(.002,.022,abs(d+.003));
   float height=.0024*band(t,r,.004)+.0021*ridge-.0027*pinch;
   if(!up) height-=.0023*(1.-smoothstep(.002,.018,abs(t-uSock)));
+  ${WOMEN ? `// Keep the lower part of the calf sleeve inside the sock.
+  if(!up) height=mix(-.0025,height,smoothstep(uSock-.019,uSock+.006,t));` : ''}
   transformed+=normal*height;
 }`;
 

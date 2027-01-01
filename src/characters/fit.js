@@ -1,6 +1,7 @@
 // Makes the uniform sit on the body, once, on the shared mesh: the shoulder straps lie on the skin, and the skin beside an edge isn't darkened by the cloth.
 // Also matches the neck to the head, which has a picture of its own. Plain maths, no three.js.
 import { clamp, sm } from '../math.js';
+import { WOMEN } from '../mode.js';
 const all = (ix, [a, b]) => [...new Set(ix.subarray(a, b))];
 
 // The point of triangle a b c nearest to p, as how much of each corner it is
@@ -27,12 +28,61 @@ export function fillGaps(P, N, ix, [from, to], low = 1.6, high = 1.76, most = 8)
 }
 
 // Across the forehead, above the eyebrows, the head's mesh is torn: two rows of points lie up to a millimetre apart, and light falls differently on either side. Puts each pair in one place, with one normal. Returns the pairs.
+// The seams in front of the ears have uneven spacing along the jaw.
+// Only join the two open edges, leaving the ear and the collar alone.
+const cheekSeam = (P, i) => Math.abs(P[i]) > .045 && P[i + 1] > 1.76 && P[i + 1] < 1.92
+  && P[i + 2] > .046 && P[i + 2] < .062;
 export function knit(P, N, ix, [from, to]) {
-  const id = new Map(), of = v => { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!id.has(k)) id.set(k, []); const l = id.get(k); if (!l.includes(v)) l.push(v); return k; }, here = v => P[v * 3 + 2] > .085 && P[v * 3 + 1] > 1.89 && P[v * 3 + 1] < 1.91, E = new Map();
+  const id = new Map(), of = v => { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); if (!id.has(k)) id.set(k, []); const l = id.get(k); if (!l.includes(v)) l.push(v); return k; }, here = v =>
+    (P[v * 3 + 2] > .085 && P[v * 3 + 1] > 1.89 && P[v * 3 + 1] < 1.91)
+    || (WOMEN && cheekSeam(P, v * 3)), E = new Map();
   for (let i = from; i < to; i += 3) for (let q = 0; q < 3; q++) { const a = ix[i + q], b = ix[i + (q + 1) % 3]; if (here(a) && here(b)) { const k = [of(a), of(b)]; if (k[0] !== k[1]) { k.sort(); const j = k.join('|'); E.set(j, [(E.get(j)?.[0] || 0) + 1, k]); } } }
   const rim = [...new Set([...E.values()].filter(e => e[0] === 1).flatMap(e => e[1]))], out = [], done = new Set(), far = (a, b) => Math.hypot(...[0, 1, 2].map(q => P[a * 3 + q] - P[b * 3 + q]));
-  for (const a of rim) { if (done.has(a)) continue; let best = null, m = .0011; for (const b of rim) { const l = b === a || done.has(b) ? 1 : far(id.get(a)[0], id.get(b)[0]); if (l < m) { m = l; best = b; } } if (!best) continue; done.add(a).add(best); const all = [...id.get(a), ...id.get(best)]; for (const F of [P, N]) for (let q = 0; q < 3; q++) { const v = (F[all[0] * 3 + q] + F[id.get(best)[0] * 3 + q]) / 2; for (const w of all) F[w * 3 + q] = v; } out.push(all); }
+  for (const a of rim) { if (done.has(a)) continue; let best = null, m = WOMEN && P[id.get(a)[0] * 3 + 1] < 1.80 ? .003 : .0011; for (const b of rim) { const l = b === a || done.has(b) ? 1 : far(id.get(a)[0], id.get(b)[0]); if (l < m) { m = l; best = b; } } if (!best) continue; done.add(a).add(best); const all = [...id.get(a), ...id.get(best)]; for (const F of [P, N]) for (let q = 0; q < 3; q++) { const v = (F[all[0] * 3 + q] + F[id.get(best)[0] * 3 + q]) / 2; for (const w of all) F[w * 3 + q] = v; } out.push(all); }
   return out;
+}
+
+// The point between two short edges needs the same motion as the
+// opposite long edge. Its neutral position belongs to the scan.
+export function cheekJoins(P, gaps) {
+  const joins = [];
+  for (let i = 0; i < gaps.length; i += 3) {
+    const tri = [gaps[i], gaps[i + 1], gaps[i + 2]];
+    if (!tri.every(v => cheekSeam(P, v * 3))) continue;
+    const [a, mid, b] = tri.sort((a, b) => P[a * 3 + 1] - P[b * 3 + 1]);
+    const diff = v => [0, 1, 2].map(q => P[v * 3 + q] - P[a * 3 + q]);
+    const edge = diff(b), offset = diff(mid);
+    if (edge[1] < .012) continue;
+    const dot = x => x.reduce((s, v, q) => s + v * edge[q], 0);
+    const t = dot(offset) / dot(edge);
+    if (t > .1 && t < .9 && Math.hypot(...offset.map((x, q) => x - t * edge[q])) < .0004)
+      joins.push({ a, mid, b, t });
+  }
+  return joins;
+}
+
+// Replace each narrow filler and the triangle across its long edge
+// with a pair sharing the other diagonal. Otherwise the subdivision
+// bows the long side away from the cheek when the jaw turns.
+export function triangulateCheeks(P, ix, end, gaps) {
+  const same = (a, b) => a === b || (P[3*a] === P[3*b] &&
+    P[3*a+1] === P[3*b+1] && P[3*a+2] === P[3*b+2]);
+  const start = end - gaps.length;
+  for (const { a, mid, b } of cheekJoins(P, gaps)) {
+    const slot = start + 3 * Math.floor(gaps.indexOf(mid) / 3);
+    for (let i = 0; i < start; i += 3) {
+      const tri = ix.subarray(i, i + 3);
+      const j = tri.findIndex(v => same(v, a));
+      if (j < 0) continue;
+      const next = (j + 1) % 3, prev = (j + 2) % 3;
+      if (!same(tri[next], b) && !same(tri[prev], b)) continue;
+      const side = same(tri[next], b) ? next : prev;
+      ix.set(tri, slot);
+      ix[slot + j] = mid;
+      ix[i + side] = mid;
+      break;
+    }
+  }
 }
 
 // write bone shares back as four bytes that add up to 255. W: a Map of bone to share. A fifth bone is let go gradually: were it just dropped, points side by side could drop different ones and part
@@ -140,7 +190,15 @@ export const settle = (P, N, si, sw, ix, skins, shirt, edge) => lay(P, N, si, sw
 // The shading baked into the skin is black under the uniform, and that blackness used to run out past its edges. Hidden skin takes the shade of the open skin near it.
 // hid: 0 in the open to 1 well under cloth
 export function openShade(P, ao, ix, skin, hid) {
-  const V = all(ix, skin).filter(v => P[v * 3 + 1] > .5), open = V.filter(v => hid[v] < .02), out = ao.slice(); for (const v of V) { if (hid[v] < .02) continue; let s = 0, w = 0; for (const o of open) { const d = (P[v * 3] - P[o * 3]) ** 2 + (P[v * 3 + 1] - P[o * 3 + 1]) ** 2 + (P[v * 3 + 2] - P[o * 3 + 2]) ** 2; if (d > .0144) continue; const k = 1 / (d * d + 1e-8); s += ao[o] * k; w += k; } if (w) out[v] = Math.max(ao[v], Math.round(ao[v] + (s / w - ao[v]) * Math.min(1, hid[v] * 2))); } return out;
+  const V = all(ix, skin).filter(v => P[v * 3 + 1] > .5), open = V.filter(v => hid[v] < .02), out = ao.slice(); for (const v of V) { if (hid[v] < .02) continue; let s = 0, w = 0; for (const o of open) { const d = (P[v * 3] - P[o * 3]) ** 2 + (P[v * 3 + 1] - P[o * 3 + 1]) ** 2 + (P[v * 3 + 2] - P[o * 3 + 2]) ** 2; if (d > .0144) continue; const k = 1 / (d * d + 1e-8); s += ao[o] * k; w += k; } if (w) out[v] = Math.max(ao[v], Math.round(ao[v] + (s / w - ao[v]) * Math.min(1, hid[v] * 2))); }
+  // The narrower shoulder span exposes some of the baked shadow
+  // under the arm. Retain a soft contact shadow in the axilla itself.
+  if (WOMEN) for (const v of V) {
+    const x = Math.abs(P[v * 3]), y = P[v * 3 + 1];
+    const arm = sm(.14, .20, x) * sm(.35, .27, x) * sm(1.34, 1.49, y) * sm(1.63, 1.55, y);
+    out[v] += Math.max(0, 162 - out[v]) * arm;
+  }
+  return out;
 }
 
 // How close each point of the body is to where the head's mesh begins: 255 there, 0 from `reach` metres away. edge: points along the join
