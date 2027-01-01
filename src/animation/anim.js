@@ -202,7 +202,7 @@ export class Rig {
     // The first strides still have a walk's long arms. Fold the elbows early
     // on push-off and a little at full speed, adding shoulder swing opposite the driving knee.
     this.pump = (this.pump || 0) + ((s.push || 0) - (this.pump || 0)) * (1 - Math.exp(-dt * 23));
-    const drive = (.80 * this.pump * (1 - W.run) + .26 * W.run * this.wm) * (1 - this.aw) * (1 - this.dw) * (1 - this.gw);
+    const drive = (s.armDrive ?? 1) * (.80 * this.pump * (1 - W.run) + .26 * W.run * this.wm) * (1 - this.aw) * (1 - this.dw) * (1 - this.gw);
     if (drive > .004) {
       ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw);
       const swing = (.47 * this.pump + .42 * W.run) * drive * Math.cos(2 * Math.PI * (this.phase - .41));
@@ -601,13 +601,14 @@ export class Rig {
       const speed = len2(d.vx, d.vz), across = c * d.vx - n * d.vz;
       // Step to the outside on a drift, back on the opposite foot on a fade.
       const backwards = n * d.vx + c * d.vz < -.35;
+      d.settle = mark.settle;
       d.side = Math.abs(across) > .35 ? Math.sign(across) : backwards ? -mark.side : mark.side;
       d.run = sm(.18, 1.5, speed);
       const reach = .165 * d.run / (speed || 1);
       d.x = d.vx * reach;
       d.z = d.vz * reach;
     }
-    const end = .062 + .105 * d.run;
+    const end = .062 + .105 * d.run + .038 * (d.settle || 0);
     const step = sm(-.025, end, t);
     // A blocker is still reaching on the way down. Let him finish
     // that reach before transferring his weight.
