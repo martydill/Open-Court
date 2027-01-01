@@ -716,7 +716,7 @@ export class Rig {
       : sm(.25, .9, bv) * (1 - sm(3.3, 4.6, bv));
     // A foot travelling sideways has to clear the wood along its whole
     // outside edge. The centre of the toe alone can miss that edge.
-    const clearance = SCUFF + stride * (1 - sm(2.75, 3.3, bv)) * (.006 + .019 * sm(.55, 2, Math.abs(s.vl)));
+    const clearance = SCUFF + stride * (1 - sm(2.75, 3.3, bv)) * (.005 + .007 * sm(.55, 2, Math.abs(s.vl)));
     // a foot on its way somewhere clears the floor, by more the faster it goes, or its toes would scrape along
     for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k], t = C[q + ' Toe0'] * 3, go = f.on || cut || dt <= 0 || f.ex == null ? 0 : len2(P[t] + ox(f) - f.ex, P[t + 2] + oz(f) - f.ez) / dt, want = lift > .02 ? 0 : clearance * S * sm(.25, 1.4, go), up = Math.max(0, want - this.sole(q) - drop - f.up); f.cl = cut ? 0 : (f.cl || 0) + (up - (f.cl || 0)) * (1 - Math.exp(-dt * (up > (f.cl || 0) ? 60 : 28))); f.up += f.cl; const off = clamp(this.sole(q) + drop + f.up, 0, .08 * S), dn = f.on ? slow * off : 0; f.dn = cut ? 0 : (f.dn || 0) + (dn - (f.dn || 0)) * (1 - Math.exp(-dt * 26)); f.dn = Math.min(f.dn, off); f.up -= f.dn; }
     if (landing) {
