@@ -9,8 +9,9 @@ import { buildHoop } from './hoop.js';
 import { bowlChairs, buildChairs } from './chairs.js';
 import { FLOOR, recede } from '../render/order.js';
 import { behindBench, buildCourtside } from './courtside.js';
-import { cutRows, edge, HX, HZ, seatAt } from './bowl.js';
-import { boardMaterial } from './led.js';
+import { cutRows, edge, HX, HZ, ROUND, seatAt } from './bowl.js';
+import { boardLights, boardMaterial } from './led.js';
+import { LOWER, PANEL_LIGHT, UPPER_LIGHT, ribbon } from './spill.js';
 import { buildRig, hang } from './rigging.js';
 import { LANES, routes, walk } from './aisles.js';
 import { buildStairs, ushers } from './stairs.js';
@@ -30,7 +31,8 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const base = rimZ + 1.6, zc = base - 14.325, out = { update: [], lights: [] };
   // ---- court
   const mid = ctex(centerArt(team, phone ? 768 : 1024)), art = ctex(courtArt(team, phone ? 1400 : 2048));
-  const floorM = patchCourt(new THREE.MeshStandardMaterial({ map: tex.wood, roughness: 1, envMapIntensity: 1 }), Object.assign(U, { uWood: { value: tex.wood }, uLogo: { value: mid }, uArt: { value: art }, uTint: { value: new THREE.Vector3(...WOODS[team.court.wood]) }, uRimZ: { value: rimZ }, uZc: { value: zc } }));
+  U.uZc.value = zc;
+  const floorM = patchCourt(new THREE.MeshStandardMaterial({ map: tex.wood, roughness: 1, envMapIntensity: 1 }), Object.assign(U, { uWood: { value: tex.wood }, uLogo: { value: mid }, uArt: { value: art }, uTint: { value: new THREE.Vector3(...WOODS[team.court.wood]) }, uRimZ: { value: rimZ } }));
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 42), floorM); floor.rotation.x = -Math.PI / 2; floor.position.z = zc; floor.receiveShadow = true; floor.renderOrder = FLOOR; world.add(floor); out.floor = floor;
 
   // ---- bowl: rounded-rectangle rings extruded into rows
@@ -51,7 +53,21 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   if (shape === 'club') { const [P] = ring(top.d + .72, 72); P.forEach((q, i) => { if (i % 6 === 5) return; const n = P[(i + 1) % 72], h = [.55, .8, .35, 1, .65][i * 7 % 5], c = mixc(warm, club, i % 6 === 0 ? .55 : .12).map(x => x * h * .30); for (const l of [0, 1]) quad([q[0], top.y + .55 + l * 2.25, q[1]], [n[0], top.y + .55 + l * 2.25, n[1]], [n[0], top.y + 2.35 + l * 2.25, n[1]], [q[0], top.y + 2.35 + l * 2.25, q[1]], c); }); }
   strip(last.d + .8, last.y, last.d + .8, wallY, shape === 'low' ? dimc(seatC, .16) : [.003, .003, .004]);
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); bg.setIndex(idx); bg.computeVertexNormals();
-  scene.add(new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  const upper = ribbon(shape, up, last);
+  const spill = {
+    uLedOn: U.uLedOn, uZc: U.uZc, uLower: U.uLower, uUpper: { value: new Float32Array(24) },
+    uRibbon: { value: new THREE.Vector4(ROUND + upper.d, upper.bottom, upper.top, upper.brightness) }
+  };
+  // The long concrete faces span several panels. Evaluate the falloff
+  // per pixel here so neighbouring ads don't blend across a whole wall.
+  scene.add(new THREE.Mesh(bg, new THREE.ShaderMaterial({
+    vertexColors: true, side: THREE.DoubleSide, uniforms: spill,
+    vertexShader: `varying vec3 vWall,vTone;
+      void main(){ vWall=position; vTone=color; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `${PANEL_LIGHT}${UPPER_LIGHT}
+      varying vec3 vWall,vTone;
+      void main(){ gl_FragColor=vec4(vTone+(.13+min(vTone,vec3(.08)))*ribbonLight(vWall),1.); }`
+  })));
 
   // ---- crowd: instanced billboards playing captured sit / clap / cheer frames
   const R = dice(77), I = { p: [], a: [], t: [] };
@@ -64,6 +80,7 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   const cg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1.6, 2.4); cg.index = pl.index; cg.attributes.position = pl.attributes.position; cg.attributes.uv = pl.attributes.uv; cg.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(I.p), 4)); cg.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(I.a), 4)); cg.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(I.t), 3)); cg.instanceCount = I.p.length / 4;
   const trips = routes(rows, front, zc, reach), tripData = () => ({ value: new Float32Array(LANES * 4) });
   const crowdU = {
+    ...spill,
     uBall: { value: V(0, 1, zc) }, uPlay: { value: new THREE.Vector4(0, 0, 5, 0) },
     uGoal: { value: -1 }, uShow: { value: 1 }, uAt: tripData(), uGait: tripData(), uFeet: tripData(),
     map: { value: tex.crowd }, uT: { value: 0 }, uHype: { value: 0 }, uFl: { value: 0 }, uDim: { value: 1 }, uClay: U.uClay, uTm: { value: new THREE.Vector3(...club) }, uTa: { value: new THREE.Vector3(...lin(lum(away.col[0]) < .02 ? away.col[1] : away.col[0])) } };
@@ -71,28 +88,31 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
     for (const trip of trips) walk(trip, calm ? -trip.delay : time, crowdU.uAt.value, crowdU.uGait.value, crowdU.uFeet.value);
   };
   out.walk(0, true);
-  const crowdM = new THREE.ShaderMaterial({ uniforms: crowdU, side: THREE.DoubleSide, alphaToCoverage: true, vertexShader: `attribute vec4 iP,iA;attribute vec3 iT;varying vec2 vU;varying vec3 vL;varying float vH;varying float vSd;varying float vX;varying float vUp;uniform float uT,uHype;
+  const crowdM = new THREE.ShaderMaterial({ uniforms: crowdU, side: THREE.DoubleSide, alphaToCoverage: true, vertexShader: `${PANEL_LIGHT}${UPPER_LIGHT}
+    varying vec3 vSpill; attribute vec4 iP,iA;attribute vec3 iT;varying vec2 vU;varying vec3 vL;varying float vH;varying float vSd;varying float vX;varying float vUp;uniform float uT,uHype;
     void main(){ float up=step(iA.z,uHype*1.15-.08); float tt=uT*(8.+iA.y*.35)+iA.y*3.; float f=mod(floor(tt),16.);f=f>8.?16.-f:f; float sit=floor(mod(uT*.23+iA.y,3.)); float fr=mix(sit,3.+f,up);
      float cx=mod(iA.x,2.)*12.+fr, cy=floor(iA.x*.5); vU=vec2((cx+clamp(uv.x,.01,.99))/24.,1.-(cy+1.-clamp(uv.y,.006,.994))/12.);
      vec3 c=iP.xyz; vec3 d=normalize(vec3(cameraPosition.x-c.x,0.,cameraPosition.z-c.z)); vec3 n=vec3(-sin(iP.w),0.,-cos(iP.w)); d=normalize(mix(n,d,.72)); vec3 r=vec3(d.z,0.,-d.x);
-     float hop=up*abs(sin(uT*6.5+iA.y*2.))*.10*step(.45,iT.y); vec3 w=c+(r*position.x+vec3(0.,position.y+1.10+hop,0.))*iA.w; vH=uv.y; vUp=up; vX=uv.x; vSd=iT.z; vL=vec3(iT.x); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader: `uniform sampler2D map;uniform float uFl,uT,uClay,uDim;uniform vec3 uTm,uTa;varying vec2 vU;varying vec3 vL;varying float vH,vSd,vX,vUp;${NOISE}${PALETTE}
+     float hop=up*abs(sin(uT*6.5+iA.y*2.))*.10*step(.45,iT.y); vec3 w=c+(r*position.x+vec3(0.,position.y+1.10+hop,0.))*iA.w; vSpill=ribbonLight(w); vH=uv.y; vUp=up; vX=uv.x; vSd=iT.z; vL=vec3(iT.x); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+    fragmentShader: `varying vec3 vSpill; uniform sampler2D map;uniform float uFl,uT,uClay,uDim;uniform vec3 uTm,uTa;varying vec2 vU;varying vec3 vL;varying float vH,vSd,vX,vUp;${NOISE}${PALETTE}
     void main(){vec4 c=texture2D(map,vU);float a=smoothstep(.25,.6,c.a);if(a<.3)discard;vec3 k=c.rgb*c.rgb*(1.25-.25*c.rgb);// Keep some warmth in the faces of the seated and standing crowd.
      float head=1.-smoothstep(.055,.11,length(vec2((vX-.5)*.68,vH-mix(.55,.70,vUp))));
      float skin=head*smoothstep(.012,.10,k.r-k.b);
      k*=1.+skin*vec3(.085,.052,.038);
      k=mix(k,vec3(dot(k,vec3(.33))),mix(.16-.10*skin,1.,uClay));{ float gr=dot(k,vec3(.33)),bn=step(1.5,vSd),fk=fract(vSd*7.31),fan=step(.22,fk); float tee=smoothstep(.0,.015,vH-mix(.285,.385,vUp))*(1.-smoothstep(.0,.012,vH-mix(.482,.612,vUp)))*max(bn,fan); vec3 tc=vSd>3.||(bn<.5&&fk>.955)?uTa:bn>.5||fk>.60?uTm:cloth(fract(vSd*31.7)); tc*=min(1.,.30/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.012)*(.35+gr*3.2),tee*mix(.86,.96,bn)); } k*=mix(.35,1.12,smoothstep(.12,.72,vH));k=mix(vec3(dot(k,vec3(.33))),k,mix(.58,1.,smoothstep(.1,1.3,vL.x)));vec3 l=vL*mix(vec3(.80,.92,1.10),vec3(1.12,1.,.86),fract(vSd));
-     float tw=step(.9996,h11(vSd*917.+floor(uT*13.)))*uFl*smoothstep(.085,.0,length(vec2((vX-.5)*1.6,(vH-.47)*2.4))); gl_FragColor=vec4(k*l*uDim+tw*vec3(14.,16.,18.),a);}` });
+     float tw=step(.9996,h11(vSd*917.+floor(uT*13.)))*uFl*smoothstep(.085,.0,length(vec2((vX-.5)*1.6,(vH-.47)*2.4))); gl_FragColor=vec4(k*(l*uDim+.35*vSpill)+tw*vec3(14.,16.,18.),a);}` });
   const crowd = new THREE.Mesh(cg, crowdM); crowd.frustumCulled = false; scene.add(crowd); out.fans = tex.fans ? buildFans(scene, tex.fans, front, crowdU, R) : null; out.crowdU = crowdU; out.crowd = crowd;
 
-  buildStairs(scene, zc, { rows, reach, teams: [team, away], warm, uDim: crowdU.uDim });
+  buildStairs(scene, zc, { rows, reach, teams: [team, away], warm, uDim: crowdU.uDim, spill });
 
   // ---- LED boards: courtside and the ribbon between decks. Every other stretch is the club's, and the rest are sponsors, four on each
   const words = [team.city.toUpperCase(), team.words[0], team.nick.toUpperCase(), team.words[1]], shadeC = (h, k) => '#' + [1, 3, 5].map(i => Math.round(Math.min(255, parseInt(h.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join(''), LC = [TEAL, shadeC(TEAL, .45), ORG, shadeC(TEAL, .7)];
   const [led, high] = sponsorsOf(team).map(paid => ctex(canvas(4096, 128, (g, w, h) => { let x = 0; const seg = w / 8; for (let n = 0; n < 8; n++) { if (n % 2) { paintSponsor(g, paid[n >> 1], x, seg, h, canvas); x += seg; continue; } const i = n >> 1, c = LC[i % 4]; g.fillStyle = c; g.fillRect(x, 0, seg + 1, h); const ink = lum(c) > .36 ? '#10151a' : i % 4 === 1 ? shadeC(ORG, 1.25) : '#ffffff'; g.fillStyle = ink; g.font = `80px ${FONT(team)}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(words[(i * 3) % 4], x + seg / 2 + 44, h / 2 + 6, seg * .70); logo(g, team, x + 58, h / 2, 104); x += seg; } }), true));
+  out.lightBoards = boardLights([led, high], lin(ORG), crowdU);
   const ledM = (k, sc, map = led) => boardMaterial(map, k, sc, lin(ORG), crowdU);
-  const band = (d, y0, y1, k, sc, map, gaps) => { const P = edge(d), p = [], u = [], ix = []; P.forEach((q, i) => { const n = P[(i + 1) % P.length]; if (gaps && q[3]) return; const o = p.length / 3; p.push(q[0], y0, q[1] + zc, n[0], y0, n[1] + zc, n[0], y1, n[1] + zc, q[0], y1, q[1] + zc); const a = q[2] / P.around, b = (n[2] || P.around) / P.around; u.push(a, 0, b, 0, b, 1, a, 1); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); scene.add(new THREE.Mesh(g, ledM(k, sc, map))); };
-  band(-.05, .06, .86, 1.15, 3, led, true); if (up) { if (shape === 'club') band(up.d - .56, up.y - .5, up.y + .7, 1.9, 3, high); else band(up.d - .56, up.y - 1.6 * (shape === 'steep' ? .95 : 1.6), up.y - .1 - (shape === 'steep' ? .35 : .9), 1.9, 3, high); } else band(last.d + .74, last.y + 1.2, last.y + 2.6, 1.7, 3, high);
+  const band = ({ d, bottom: y0, top: y1, brightness }, map, gaps) => { const P = edge(d), p = [], u = [], ix = []; P.forEach((q, i) => { const n = P[(i + 1) % P.length]; if (gaps && q[3]) return; const o = p.length / 3; p.push(q[0], y0, q[1] + zc, n[0], y0, n[1] + zc, n[0], y1, n[1] + zc, q[0], y1, q[1] + zc); const a = q[2] / P.around, b = (n[2] || P.around) / P.around; u.push(a, 0, b, 0, b, 1, a, 1); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); scene.add(new THREE.Mesh(g, ledM(brightness, 3, map))); };
+  band(LOWER, led, true);
+  band(upper, high, false);
   // ---- the scorer's table and the seats on the floor
   const { arrow, fans: guests } = buildCourtside(scene, zc, { team, fans: tex.fans, crowdU, ledM, shade: 2.2, plain: phone, bench: phone && out.bench.seats }, dice(59)); out.arrow = arrow; out.guests = guests; buildClutter(scene, zc, { team, away, sits: new Press(phone).men.filter(m => m.kind === 'photo'), cushion: CUSHION, plain: phone }, dice(83));
 

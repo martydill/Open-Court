@@ -50,8 +50,9 @@ export class Picture {
   set exposure(v) { this.mat.final.uniforms.uExp.value = v; this.meterTime = null; }
   resize() {
     const w = innerWidth, h = innerHeight, { mirror } = this.quality, [W, H] = [this.w, this.h] = drawSize(w, h, devicePixelRatio, this.quality, this); this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
-    const { samples, shadow, bloom, taps, hardwood } = effects(this.level, this.phone, this.twoSamples);
+    const { samples, shadow, bloom, taps, hardwood, led } = effects(this.level, this.phone, this.twoSamples);
     this.stage.court.uHardwood.value = hardwood;
+    this.stage.ledSpill = led;
     if (this.main.samples !== samples) { this.main.dispose(); this.main.samples = samples; }
     this.stage.lights.resize(shadow); this.bloom = bloom; this.mat.blur.uniforms.uTaps.value = taps;
     this.main.setSize(W, H); this.gloss.resize(Math.ceil(W / mirror), Math.ceil(H / mirror), this.level >= 2); this.shade.resize(...(this.quality.shade && !this.phone ? [W, H] : [4, 4])); this.smear.resize(...(this.ultra ? [W, H] : [4, 4])); for (const t of [this.half, this.dof, this.dof2]) t.setSize(W >> 1, H >> 1); this.down.forEach((t, i) => { const a = Math.max(2, W >> i + 1), b = Math.max(2, H >> i + 1); t.setSize(a, b); if (this.up[i]) this.up[i].setSize(a, b); });

@@ -1,5 +1,6 @@
 // The breaks in the stands: stairs with lit edges and a handrail, and the two tunnels the teams come out of, one by each bench.
 import * as THREE from 'three';
+import { PANEL_LIGHT, LOWER_LIGHT, UPPER_LIGHT } from './spill.js';
 import { along, cutRows, LINES, STAIR, treadHalf, treadStart, TUNNEL } from './bowl.js';
 import { logo } from '../art/logos.js';
 import { canvas, ctex } from '../art/canvas.js';
@@ -11,7 +12,7 @@ export function ushers(rows) {
   LINES.filter(l => l.tunnel).forEach((l, i) => { for (const s of [-1, 1]) put(l, -.5, s * (TUNNEL.w / 2 + .15), .01, 20 + i); }); LINES.filter(l => !l.tunnel).forEach((l, i) => { if (i % 2 === 0) put(l, rows[0].d + .25, 0, rows[0].y + .01, 22 + (i >> 2)); }); return out;
 }
 // rows: the bowl's rows, { d, y, u }. reach(i): how much light row i gets. teams: the hosts and the visitors. warm: the colour of the arena's lamps. uDim: how far the house lights are up
-export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim }) {
+export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim, spill }) {
   const pos = [], col = [], quad = (a, b, c, d, k, glow = 0) => { for (const p of [a, b, c, a, c, d]) { pos.push(p[0], p[1], p[2]); col.push(...(p[3] || k), glow); } };
   const put = (l, d, w, y, k) => { const [x, z] = along(l, d, w); return [x, y, z + zc, k]; }, gray = (k, c = [.92, .96, 1]) => c.map(v => v * k), low = cutRows(rows), cut = rows.findIndex(r => r.u);
   // a thin bar from one place to another, four-sided
@@ -48,5 +49,18 @@ export function buildStairs(scene, zc, { rows, reach, teams, warm, uDim }) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(col, 4)); g.computeBoundingSphere();
   // tone: colour, and how much of it stays when the house lights go down
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uDim }, vertexShader: 'attribute vec4 tone; varying vec4 vC; void main(){ vC=tone; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float uDim; varying vec4 vC; void main(){ gl_FragColor=vec4(vC.rgb*mix(uDim,1.,vC.a),1.); }' })); scene.add(mesh); return mesh;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { uDim, ...spill },
+    vertexShader: `${PANEL_LIGHT}${UPPER_LIGHT}${LOWER_LIGHT}
+      attribute vec4 tone; varying vec4 vC; varying vec3 vSpill;
+      void main(){
+        vC=tone;
+        vec3 spill=ribbonLight(position)+courtsideLight(position,vec3(0.,1.,0.));
+        vSpill=(1.-tone.a)*(.12+min(tone.rgb,vec3(.18)))*spill;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `uniform float uDim; varying vec4 vC; varying vec3 vSpill;
+      void main(){ gl_FragColor=vec4(vC.rgb*mix(uDim,1.,vC.a)+vSpill,1.); }`
+  }));
+  scene.add(mesh); return mesh;
 }

@@ -1,6 +1,21 @@
 // Each painted strip has eight panels. Keep a logo still long enough to
 // read it, then stagger the wipe by panel around the bowl.
 import * as THREE from 'three';
+import { illuminate, panelColours, STAGGER, PERIOD, WIPE } from './spill.js';
+
+// The same clock drives the boards and the light they cast. Read each
+// painted canvas just once, before it becomes a texture.
+export function boardLights(maps, accent, { uLower, uUpper, uT, uShow, uGoal }) {
+  const [low, high] = maps.map(({ image }) => {
+    const { width, height } = image;
+    return panelColours(image.getContext('2d').getImageData(0, 0, width, height).data, width, height);
+  });
+  return () => {
+    const t = uShow.value * uT.value, goal = uShow.value ? uGoal.value : -1;
+    illuminate(uLower.value, low, accent, t, goal);
+    illuminate(uUpper.value, high, accent, t, goal);
+  };
+}
 
 export function boardMaterial(map, brightness, repeats, accent, { uT, uGoal, uShow }) {
   return new THREE.ShaderMaterial({
@@ -21,11 +36,11 @@ export function boardMaterial(map, brightness, repeats, accent, { uT, uGoal, uSh
         vec2 uv=vUv*vec2(panels,1.);
         float slot=floor(uv.x);
         vec2 p=vec2(fract(uv.x),uv.y);
-        float clock=uT*uShow + .11*mod(slot,8.);
-        float cycle=floor(clock/5.);
-        float t=mod(clock,5.);
+        float clock=uT*uShow + ${STAGGER}*mod(slot,8.);
+        float cycle=floor(clock/${PERIOD}.);
+        float t=mod(clock,${PERIOD}.);
         float line=p.x+.18*(p.y-.5);
-        float sweep=(t-4.)*1.34-line-.17;
+        float sweep=(t-${PERIOD - 1}.)*${WIPE}-line-.17;
         float page=slot+cycle;
         // Sample both sides of the seam with the same gradients so text
         // doesn't smear at the cut. Leave a small gutter between panels.

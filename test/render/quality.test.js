@@ -22,13 +22,14 @@ describe('motion blur', () => {
 describe('rendering costs', () => {
   test('the best two levels keep the full effects and phones keep their shadow limit', () => {
     for (const level of [0, 1]) {
-      assert.deepEqual(effects(level, false, true), { samples: 4, shadow: 2048, bloom: 6, hardwood: 7, taps: 42 });
+      assert.deepEqual(effects(level, false, true), { samples: 4, shadow: 2048, bloom: 6, led: true, hardwood: 7, taps: 42 });
       assert.equal(effects(level, true, true).shadow, 1536);
     }
   });
   test('hardwood keeps full detail at the top and restores it when quality recovers', () => {
     const levels = [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1, 0];
     for (const phone of [true, false]) for (const two of [true, false]) {
+      assert.deepEqual(levels.map(i => effects(i, phone, two).led), levels.map(i => i < 2));
       assert.deepEqual(levels.map(i => effects(i, phone, two).hardwood), [7, 7, 3, 3, 1, 1, 1, 1, 1, 3, 3, 7, 7]);
     }
   });
