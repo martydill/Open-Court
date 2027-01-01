@@ -282,3 +282,55 @@ test('the padded opening stays on the original ankle edge and skin weights on bo
     assert.equal(tops.length, 26);
   }
 });
+// Move all anchors together to isolate inertia from the animation.
+function clothTrial() {
+  const end = mesh.ix.length - groups[6];
+  const rig = new ClothRig(mesh.pos, mesh.si, mesh.sw, mesh.ix, [end - groups[5], end], [end, mesh.ix.length], H);
+  const state = rig.state(), offset = boneNames.length * 16, bm = new Float32Array(offset + NCL * 4);
+  for (let i = 0; i < offset; i += 16) bm[i] = bm[i + 5] = bm[i + 10] = bm[i + 15] = 1;
+  return (z, dt) => {
+    for (let i = 0; i < offset; i += 16) bm[i + 14] = z;
+    rig.step(state, bm, dt, offset);
+    return bm.slice(offset);
+  };
+}
+
+test('the loose hem trails a sprint, swings past a stop and settles', () => {
+  const move = clothTrial();
+  move(0, 0);
+  let cloth;
+  for (let i = 1; i <= 60; i++) cloth = move(i / 12, 1 / 60);
+  const back = 14 * 4 + 2, front = 10 * 4 + 2;
+  assert.ok(cloth[back] < -.016 && cloth[back] < cloth[front]);
+  assert.ok(cloth[front] >= -.00901);
+  assert.deepEqual(move(5, 0), cloth);
+  const stopped = move(5, 1 / 60);
+  assert.ok(stopped[front] > .01);
+  for (let i = 0; i < 120; i++) cloth = move(5, 1 / 60);
+  assert.ok(cloth.every(x => Math.abs(x) < .002));
+});
+
+test('cloth follows the same straight run at 30, 60 and 120 Hz and resets after a cut', () => {
+  const trials = [30, 60, 120].map(rate => {
+    const move = clothTrial();
+    move(0, 0);
+    let cloth;
+    for (let i = 1; i <= rate / 2; i++) cloth = move(4 * i / rate, 1 / rate);
+    assert.ok(move(-9, 0).every(x => Math.abs(x) < .0001));
+    return cloth;
+  });
+  for (const trial of trials.slice(1)) {
+    assert.ok(trial.every((x, i) => Math.abs(x - trials[0][i]) < .0001));
+  }
+});
+
+test('the sides of a running leg shear in opposite directions and stay within the recorded range', () => {
+  const move = clothTrial();
+  move(0, 0);
+  let cloth;
+  for (let i = 1; i <= 20; i++) cloth = move(.08 * i, 1 / 60);
+  const outer = cloth[8 * 4 + 3], inner = cloth[12 * 4 + 3];
+  assert.ok(outer * inner < 0);
+  assert.ok(Math.abs(outer + inner) < .15);
+  for (let i = 0; i < NCL; i++) assert.ok(Math.abs(cloth[4 * i + 3]) <= 1);
+});

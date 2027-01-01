@@ -112,10 +112,20 @@ const SWING = (bones, n = '') => `
  vec4 clT${n}(int j){ int w=textureSize(${bones},0).x; j+=CL0; return texelFetch(${bones},ivec2(j%w,j/w),0); }
  vec3 clD${n}(float th,float v,vec3 outward){ int N=aCl.x>2.5?10:8, b=aCl.x>2.5?32:(aCl.x>1.5?16:0); float a=fract(th)*float(N),f=fract(a); int i=int(a)%N,k=(i+1)%N; f=f*f*(3.-2.*f);
   vec4 upper=mix(clT${n}(b+i),clT${n}(b+k),f);
-  vec3 d=upper.xyz*v*(2.-v)+mix(clT${n}(b+N+i),clT${n}(b+N+k),f).xyz*.5*v*(v-1.);
+  vec4 lower=mix(clT${n}(b+N+i),clT${n}(b+N+k),f);
+  vec3 d=upper.xyz*v*(2.-v)+lower.xyz*.5*v*(v-1.);
+  // Diagonal creases lean with the pull between the two panels.
+  // Their ends taper away from the tuck, waistband and trim.
+  float shear=lower.w, angle=th*6.283185;
+  bool shorts=aCl.x<2.5;
+  float free=shorts?smoothstep(.28,1.27,v)*(1.-smoothstep(1.82,2.06,v))
+                   :smoothstep(.54,1.25,v)*(1.-smoothstep(1.67,2.,v));
+  float phase0=(shorts?6.:8.)*angle+1.4*sin(3.*angle+.8*v)-shear*(v-1.)*8.;
+  float crease=sin(phase0)+.32*sin(2.*phase0-.64);
+  d+=outward*free*abs(shear)*(.0045+.006*crease);
   if(upper.w>0.){
     // Excess length buckles above the tuck or across a bent thigh.
-    float angle=th*6.283185, squeeze=upper.w;
+    float squeeze=upper.w;
     float phase=v*13.6+2.9*sin(2.*angle+.6*v)+1.4*sin(4.*angle-v)+1.65*squeeze;
     float gather=smoothstep(.40,1.13,v)*(1.-smoothstep(1.74,2.,v));
     if(aCl.x<2.5){
@@ -1715,7 +1725,7 @@ export function motionVert(kind, CL0) {
     for(int i=0;i<4;i++)if(skinWeight[i]>0.){
       mat4 b=bone${n}(skinIndex[i]);
       r+=b*p*skinWeight[i];
-      ${cloth ? 'if(dot(aSupport,aSupport)>0.){vec3 v=mat3(b)*aSupport; radius+=v*skinWeight[i]; squareRadius+=dot(v,v)*skinWeight[i];} if(abs(position.x)>.455||aCl.x>2.5)posedNormal+=mat3(b)*normal*skinWeight[i];' : ''}
+      ${cloth ? 'if(dot(aSupport,aSupport)>0.){vec3 v=mat3(b)*aSupport; radius+=v*skinWeight[i]; squareRadius+=dot(v,v)*skinWeight[i];} if(abs(position.x)>.455||aCl.x>.5)posedNormal+=mat3(b)*normal*skinWeight[i];' : ''}
     }
     ${cloth ? `if(squareRadius>0.)r.xyz+=restoreRadius(radius,squareRadius);
     if(abs(position.x)>.455)r.xyz=contact(r.xyz,posedNormal,${bones},CL0);
