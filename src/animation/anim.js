@@ -541,7 +541,7 @@ export class Rig {
       const lift = .032 * s * sm(.58, 1.65, speed) * (1 - sm(.025, .06, Math.abs(pitch)));
       f.clearance = blend ? f.clearance + (lift - f.clearance) * blend : 0;
     }
-    // Keep weight on the lower shoe during a gather.
+    // Keep the supporting sole within 14 mm of the court on every build.
     const left = this.sole('L'), right = this.sole('R');
     const lower = right < left ? 1 : 0;
     for (let i = 0; i < 2; i++) {
@@ -551,7 +551,7 @@ export class Rig {
       const bank = f.on && (!pose.act || pose.act.low === 0) && !support ? Math.abs(this.G[L.C[q + ' Toe0'] * 9 + 3]) : 0;
       const edge = .042 * s * bank * sm(.22, .4, bank) * sm(3.3, 4.6, this.bv);
       const y = i ? right : left;
-      const height = Math.max(edge, i === lower ? Math.min(.014 * s, f.clearance) : f.clearance);
+      const height = Math.max(edge, i === lower ? Math.min(.014, f.clearance) : f.clearance);
       if (height < .002) continue;
       if (y < height) this.leg2(q, 0, height - y, 0);
     }
@@ -699,14 +699,25 @@ export class Rig {
     const speed = Math.max(this.limbSpeed(a.F, j, ratio), .85 * this.limbSpeed(a.Ha, j + 3, ratio),
       .85 * this.limbSpeed(a.Ha, j + 3), dunk && hand?.on ? this.limbSpeed(a.F, j) : 0);
     if (speed < 8) return;
-    const hold = .58 * sm(8, 13, speed);
+    // As the dunk gather finishes, the hand follows the ball through
+    // its swing and any transfer to the other hand.
+    const gather = dunk && hand?.on ? 1 - sm(.96, .995, this.ik[i]) : 1;
+    const hold = .58 * sm(8, 13, speed) * gather;
+    if (!hold) return;
     const at = n => [P[n * 3], P[n * 3 + 1], P[n * 3 + 2]];
     const U = at(a.U), F = at(a.F), W = at(a.Ha);
     const ease = (v, off) => v.map((x, k) => x + hold * (P[k] + last[off + k] + .32 * ratio * (last[off + k] - prev[off + k]) - x));
     const f = ease(F, j), w = ease(W, j + 3);
+    // An overlay such as an overhead pass has no action clip carrying
+    // the wrist. Keep the elbow easing but limit wrist lag to 3 cm.
+    if (hand?.exact && hand.on && !dunk && !this.act) {
+      const lag = gap(W, w);
+      if (lag > .03) for (let k = 0; k < 3; k++) w[k] = W[k] + (w[k] - W[k]) * (.03 / lag);
+    }
     const l1 = gap(F, U), l2 = gap(W, F);
     joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD)));
-    this.move(i, U, F, W, f, w, !hand?.on);
+    // A targeted wrist already has its orientation from wrist().
+    this.move(i, U, F, W, f, w, !hand);
   }
   // The last word on an arm, whatever put it there: no shoulder forced, no elbow shut flat, and no hand turned past what the wrist allows.
   limit(i) {

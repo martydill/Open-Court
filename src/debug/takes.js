@@ -621,7 +621,8 @@ export class Take {
 export function record(t, look = () => null) {
   while (t.t < -STEP / 2) { t.step(); if (t.t < -STEP / 2) look(t); } const { loop } = t.item, frames = [look(t)], poses = loop && [pose(t)], most = loop && Math.round(loop[1] / STEP) + 1; while (!t.ended && !(loop && frames.length > most)) { t.step(); frames.push(look(t)); if (loop) poses.push(pose(t)); }
   if (!loop) return frames;
-  const [start, end] = loopRange(poses, Math.round(loop[0] / STEP));
+  // Keep more than half a second even for a short captured cycle.
+  const [start, end] = loopRange(poses, Math.max(Math.floor(.5 / STEP) + 1, Math.round(loop[0] / STEP)));
   return frames.slice(start, end);
 }
 // where his joints and the ball are, measured from the spot he is on
