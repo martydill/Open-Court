@@ -4,6 +4,8 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 
 ## The picture
 
+- CRT mode uses the existing bloom and neighbouring pixels in the final pass. Keep the scanlines and RGB mask in output pixels after colour grading, outside the temporal history. The shader bends the image and scanlines together. `Stage.project` uses the inverse in `crt.js` to align taps and the shot meter. Check the round trip with `test/render/crt.test.js`. Reduced motion freezes the noise in this pass.
+
 - For portraits, keep `EPIDERMIS` after the scan normals and before the sweat beads. `IRIS` shades the recessed iris, then `CORNEA` adds the reflections over the lit eye. Both come from `src/characters/portrait.js`. Check at least a dark and a light iris under the same lamps and compare the two eyes as the camera moves.
 - In women’s mode, `uComplexion` measures the tinted base scan at the cheeks. Use one reading for the face and body, including when the close-up map arrives. Bright skin under the camera light can lose the turn of the cheek as it approaches white. Reduce the diffuse fill there, easing off inside the eye sockets and smile folds. Keep the specular highlights independent of that correction. Check both sides of the jaw and the neck against the jersey as the player turns.
 - When drawing a women’s roster portrait on a phone, `Portraits.step` borrows the single `closeUp` cache. The job can return to the queue while a feature is loading. Use the regular cache if the scan fails. Test successive faces, then return to gameplay to check that the portrait sheet is released.

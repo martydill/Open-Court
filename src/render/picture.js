@@ -16,7 +16,7 @@ export class Picture {
     this.renderer = renderer; this.stage = stage; this.smallScreen = phone; this.w = this.h = 0; // ultra: more pixels, steadied from frame to frame. Call resize() after changing it.
     this.meters = times(2, () => target()); for (const m of this.meters) m.setSize(1, 1);
     this.meterTime = null;
-    this.trails = true; // trails: whether Ultra blurs what moves fast
+    this.reducedMotion = false; // Keep CRT static still and omit Ultra motion blur.
     this.look = new THREE.Vector3(); this.upVector = new THREE.Vector3();
     const gl = renderer.getContext();
     this.twoSamples = [gl.RGBA16F, gl.DEPTH_COMPONENT24].every(format => gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES).includes(2));
@@ -38,7 +38,7 @@ export class Picture {
       steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), tS: val(null), uShade: val(0) }),
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim, uDof }), blur: pass(S.DOF_FRAG, { uTaps: val(42), tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(down[0].texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
       meter: pass(S.METER_FRAG, { tC: val(half.texture), tLast: val(null), uExp, uDt: val(0) }),
-      final: pass(S.FINAL_FRAG, { ...scene, tMeter: val(null), uBroadcast: val(0), tB: val(up[0].texture), uT: val(0), uExp, uArena: stage.court.uArena, uFlash: val(0), uDof, tH: val(half.texture), ...shared, ...dim }) };
+      final: pass(S.FINAL_FRAG, { ...scene, uCRT: val(false), tMeter: val(null), uBroadcast: val(0), tB: val(up[0].texture), uT: val(0), uExp, uArena: stage.court.uArena, uFlash: val(0), uDof, tH: val(half.texture), ...shared, ...dim }) };
   }
   // These full-screen passes are outside the arena scene. Queue their shaders
   // while the starters' faces load, before the first frame needs them.
@@ -50,6 +50,7 @@ export class Picture {
     this.renderer.compile(new THREE.Mesh(this.quad.geometry, passes), this.flatCam, this.flat);
   }
   get quality() { return LEVELS[this.level]; }
+  set crt(on) { this.stage.crt = this.mat.final.uniforms.uCRT.value = on; }
   set exposure(v) { this.mat.final.uniforms.uExp.value = v; this.meterTime = null; }
   resize() {
     this.lastScreen = null;
@@ -65,7 +66,7 @@ export class Picture {
   // --------------------------------------------------------------- one frame
   // cam: what the camera director asks for. inMirror(fn) hides whatever shouldn't be reflected while fn draws.
   draw(cam, time, inMirror, live = false) {
-    const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = time;
+    const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = stage.crt && this.reducedMotion ? 0 : time;
     this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h, camera.position);
     // The half-size colour buffer still holds the previous frame.
     // Borrow it only while drawing the arena, never during post-processing.
@@ -98,7 +99,7 @@ export class Picture {
     if (ultra) {
       const cut = steady.fresh;
       seen = steady.blend(R, camera, this.run);
-      if (this.trails) seen = this.smear.draw(this.run, seen, steady.spare, time, this.w, this.h, cut);
+      if (!this.reducedMotion) seen = this.smear.draw(this.run, seen, steady.spare, time, this.w, this.h, cut);
     }
     mat.shrink.uniforms.tC.value = mat.final.uniforms.tC.value = seen;
     this.finish(shallow, cam.broadcast, time);

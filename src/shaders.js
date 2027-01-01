@@ -1,4 +1,5 @@
 // Shared GLSL: skin, cloth, court, crowd and post-processing.
+import { CRT_BEND } from './render/crt.js';
 import { EPIDERMIS, IRIS, CORNEA, COURT_SKIN, LIP_SURFACE, EYE_LIGHT } from './characters/portrait.js';
 import { BEADS, FLUSH, droplets } from './characters/perspiration.js';
 import { CUFF, PRESS, SLEEVE, KNIT_NORMAL, SOCK, GATHER, RIBS } from './characters/fabric.js';
@@ -1772,23 +1773,25 @@ void main(){
  float ev=uDt<0.?want:mix(last,want,1.-exp(-uDt*(want<last?2.4:1.2)));
  gl_FragColor=vec4(ev,0.,0.,1.);
 }`;
-export const FINAL_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tB,tH,tMeter;uniform float uBroadcast;uniform vec2 px;uniform float uT,uExp,uArena,uFlash,uDof;${COC}${BACK}${SHADED}${NOISE}
+export const FINAL_FRAG = `uniform bool uCRT;varying vec2 vUv;uniform sampler2D tC,tD,tB,tH,tMeter;uniform float uBroadcast;uniform vec2 px;uniform float uT,uExp,uArena,uFlash,uDof;${COC}${BACK}${SHADED}${NOISE}
 vec3 aces(vec3 v){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
 void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
- vec4 s0=texture2D(tC,vUv);vec3 s=s0.rgb;vec3 n=vec3(0.);for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);n+=min(texture2D(tC,vUv+o*px).rgb,vec3(6.));}
+ vec2 uv=uCRT?.5+c*(1.+4.*${CRT_BEND}*r2):vUv;
+ vec4 s0=texture2D(tC,uv);vec3 s=s0.rgb;vec3 n=vec3(0.);for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);n+=min(texture2D(tC,uv+o*px).rgb,vec3(6.));}
  // Use a neutral broadcast grade in play. Keep some of the film
  // treatment on shallow-focus shots and the full grade in practice.
  float broadcast=uArena*(1.-.45*uDof);
  float crisp=uSteady>0.?1.8:1.;vec3 sh=max(s+clamp((s-n*.25)*mix(.55,.10,broadcast)*crisp,-.25*crisp*s-.02,.25*crisp*s+.02),0.);
- float occlusion=shadeAt(vUv);
+ if(uCRT)sh=mix(s,n*.25,.32);
+ float occlusion=shadeAt(uv);
  sh=shaded(sh,occlusion);
  vec3 col=sh;
  if(uDof>0.){
-   vec4 d=texture2D(tH,vUv);
+   vec4 d=texture2D(tH,uv);
    float cz=0.,coverage=0.;
    for(int i=0;i<4;i++){
      vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;
-     float radius=abs(coc(lin(texture2D(tD,vUv+o).r)));
+     float radius=abs(coc(lin(texture2D(tD,uv+o).r)));
      cz+=radius*.25;
      coverage+=smoothstep(.55,1.9,radius)*.25;
    }
@@ -1800,16 +1803,16 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
    // colour and blend the four samples by their in-focus coverage.
    if(uFocus<4.){
      float close=1.-smoothstep(3.,4.,uFocus);
-     float centre=uSteady>0.?abs(s0.a):abs(coc(lin(texture2D(tD,vUv).r)));
+     float centre=uSteady>0.?abs(s0.a):abs(coc(lin(texture2D(tD,uv).r)));
      // The half-resolution blur also carries the far stands. Keep
      // it from eating into the edge of a focused ear or jaw.
      float edge=mix(coverage,smoothstep(.55,1.9,centre),.42);
      k=mix(k,uDof*smoothstep(.12,1.,edge),close);
      sh=mix(sh,shaded(s,occlusion),close*4.*coverage*(1.-coverage));
    }` : ''}
- vec3 dc=vec3(texture2D(tH,vUv+ca).r,d.g,texture2D(tH,vUv-ca).b);col=mix(sh,dc,k); }
- if(uBg>0.){ float o=uSteady>0.?s0.a:beyond(vUv,texture2D(tD,vUv).r); if(o>.03){ float r=uBg*sqrt(o); vec3 q=texture2D(tH,vUv).rgb*.6; float w=.6; for(int i=0;i<10;i++){ float a=float(i)*2.39996+.4,m=sqrt((float(i)+.7)/10.7)*r; vec4 t=texture2D(tH,vUv+vec2(cos(a),sin(a))*m*px); float g=smoothstep(.0,.55,t.a/o); float hi=max(t.r,max(t.g,t.b)); g*=1.+min(hi*.5,2.); q+=t.rgb*g; w+=g; } col=mix(col,q/w,smoothstep(.03,.14,o)); } }
- col+=texture2D(tB,vUv).rgb*mix(.052,.026,broadcast);col*=uExp*(1.+uFlash);
+ vec3 dc=vec3(texture2D(tH,uv+ca).r,d.g,texture2D(tH,uv-ca).b);col=mix(sh,dc,k); }
+ if(uBg>0.){ float o=uSteady>0.?s0.a:beyond(uv,texture2D(tD,uv).r); if(o>.03){ float r=uBg*sqrt(o); vec3 q=texture2D(tH,uv).rgb*.6; float w=.6; for(int i=0;i<10;i++){ float a=float(i)*2.39996+.4,m=sqrt((float(i)+.7)/10.7)*r; vec4 t=texture2D(tH,uv+vec2(cos(a),sin(a))*m*px); float g=smoothstep(.0,.55,t.a/o); float hi=max(t.r,max(t.g,t.b)); g*=1.+min(hi*.5,2.); q+=t.rgb*g; w+=g; } col=mix(col,q/w,smoothstep(.03,.14,o)); } }
+ col+=texture2D(tB,uv).rgb*(uCRT?.105:mix(.052,.026,broadcast));col*=uExp*(1.+uFlash);
  if(uBroadcast>.5)col*=exp2(texture2D(tMeter,vec2(.5)).r);
  col*=1.-smoothstep(.12,.62,r2)*mix(.52,.18,max(broadcast,uBroadcast));
  // Ease all three channels together into the highlight shoulder. A
@@ -1823,4 +1826,20 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  col=mix(col,col*vec3(.965,1.0,1.045)+vec3(0.,.003,.007),(1.-l)*mix(.75,.35,broadcast));
  col=mix(col,col*mix(vec3(1.02,1.,.97),vec3(1.01,1.,.99),broadcast),l);
  col=mix(col*12.92,1.055*pow(max(col,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,col));
- col+=(h21(gl_FragCoord.xy+fract(uT*7.13)*311.)-.5)*mix(.022,.007,broadcast)*(1.-.5*l);gl_FragColor=vec4(col,1.);}`;
+ float grain=h21(gl_FragCoord.xy+fract(uT*7.13)*311.)-.5;
+ col+=grain*(uCRT?.092:mix(.022,.007,broadcast)*(1.-.5*l));
+ if(uCRT){
+   // Bright phosphors spread into the gaps between scanlines.
+   float pitch=max(3.,1./(360.*px.y));
+   float scan=cos(6.2831853*uv.y/(px.y*pitch));
+   // Occasional bright specks in the signal, underneath the phosphor mask.
+   col+=.16*smoothstep(.477,.5,grain);
+   vec3 mask=cos(2.0943951*(floor(gl_FragCoord.x)-vec3(0.,1.,2.)));
+   col=(col*1.035+.012)*(1.+.065*mask)*(1.-(.17-.09*l)*scan);
+   // Rounded glass with a darker rim, in units of the shorter side.
+   vec2 edge=(.5-abs(uv-.5))*max(px.x,px.y)/px;
+   float rim=.085-length(max(.085-edge,vec2(0.)));
+   col+=vec3(.055,.065,.075)*exp(-130.*abs(rim-.009));
+   col*=smoothstep(0.,.006,rim)*(1.-.33*smoothstep(.13,.5,r2));
+ }
+ gl_FragColor=vec4(col,1.);}`;
