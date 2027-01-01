@@ -29,7 +29,7 @@ function contact(x, row, mouth) {
   const peak = Math.exp(-(((a - .009) / .0064) ** 2))
     + Math.exp(-(((a + .009) / .0064) ** 2));
   const side = Math.exp(-(((a - .017) / .0056) ** 2));
-  const lift = .00049 + .105 * mouth.bow;
+  const lift = mouth.roll ? .00049 + .17 * mouth.bow : .00049 + .105 * mouth.bow;
   const wave = lift * (.75 * peak - .86 * dip - .22 * side) + .17 * mouth.tilt * x / CORNER * peak;
   return wave * (row < 2 ? 1 : row === 2 ? .74 : .37);
 }

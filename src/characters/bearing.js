@@ -74,6 +74,9 @@ export function bearing(p) {
     m.corner += .58 * Math.max(0, .0021 - m.corner);
     if (usesContour(p)) {
       m.roll = 1 + .32 * signed();
+      // How far the resting smile carries across the upper lip. Keep
+      // this independent of thickness and the width of the mouth.
+      m.sweep = .5 + .5 * signed();
       expression.lid *= 1 - .38 * young;
       m.up += .00068 * young;
     }
@@ -129,10 +132,14 @@ export function rest(d, at, P, E, names, { rest: face, mouth: m }) {
           const middle = Math.exp(-((x / .016) ** 2));
           const edge = sm(.009, .023, a) * sm(.033, .025, a);
           const line = Math.exp(-((h / .011) ** 2)) * near;
-          d[o + 1] += line * (.00092 * middle - .00055 * edge
-            - .00053 * centre + .00044 * pads - .16 * h * edge);
+          // Follow the arc through the outer third instead of lifting
+          // just the tip. Keep the cheek attached above the mouth.
+          const arc = Math.exp(-(((a - .024) / .011) ** 2));
+          d[o + 1] += line * (.00096 * middle - .00024 * edge
+            - .00028 * centre + .00030 * pads - .12 * h * edge
+            - (.00122 - .00102 * m.sweep) * arc);
           d[o + 2] += front * (m.roll * (.00112 * lower * middle + .00057 * upper * centre)
-            - .00110 * upper * wing - .00058 * edge * (upper + lower)) + .00073 * end;
+            - .00088 * upper * wing - .00037 * edge * (upper + lower)) + .00104 * end;
         }
       }
       d[o] += m.shift * near;

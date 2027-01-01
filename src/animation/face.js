@@ -132,10 +132,12 @@ export class Face {
         g[I.jaw] = Math.max(g[I.jaw] * (1 - J), J * open * (.085 + .025 * Math.sin(.7 * this.br)));
         g[I.part] *= 1 - .88 * J;
         if (B.mouth.roll) {
-          // Let the lips part over the incisors once the cheeks rise.
-          // More lift at the corners alone pulls the grin into a V.
+          // Let the upper lip clear the incisors before the jaw
+          // follows. Too much jaw travel leaves a dark gap under the
+          // front teeth, especially when the lower lip is already low.
           g[I.smile] -= .035 * J;
-          g[I.part] += .08 * J * open;
+          g[I.jaw] *= 1 - .19 * open;
+          g[I.part] += (.037 + .026 * B.mouth.sweep) * J * open;
         }
       } else {
         const y = emo ? .5 + .5 * Math.sin(this.br * .7) : .5;
@@ -156,7 +158,8 @@ export class Face {
     g[I.shut] = clamp(1 - g[I.jaw] * 5 - g[I.part] * 2 - release - g[I.effort] * 2, 0, 1);
     for (let i = 1; i < NE; i++) { const r = i === I.down ? 30 : i === I.jaw || i === I.effort ? 13 : i === I.brow || i === I.focus ? 11 : i === I.smile ? 5 : 7; w[i] += (g[i] - w[i]) * (1 - Math.exp(-dt * r)); }
     // A little of a squint while concentrating or straining. Leave room for a full blink.
-    const squint = (WOMEN ? .13 : .105) * clamp(w[I.smile], 0, 1) + .075 * clamp(w[I.focus], 0, 1) + .09 * clamp(w[I.effort], 0, 1);
+    const cheek = B.mouth.roll ? .13 + .078 * sm(.32, .76, w[I.smile]) : WOMEN ? .13 : .105;
+    const squint = cheek * clamp(w[I.smile], 0, 1) + .075 * clamp(w[I.focus], 0, 1) + .09 * clamp(w[I.effort], 0, 1);
     // Let the blink take over completely from a raised lid.
     if (w[I.down] < 0) w[I.down] *= 1 - bk;
     const down = Math.max(0, w[I.down]);
