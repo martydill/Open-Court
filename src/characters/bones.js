@@ -192,7 +192,18 @@ export function bones(p) {
     face.contour.hollow += .0014 * full;
   }
   const edit = refinement(p);
-  if (usesContour(p)) face.features = features(r, edit?.features);
+  if (usesContour(p)) {
+    face.features = features(r, edit?.features);
+    // Carry the fullness of the cheek up to the lower lid. A second
+    // hollow beneath the eye made even the fullest scans look gaunt.
+    face.contour.hollow -= .0015 * young;
+    face.relief *= 1 - .52 * young;
+    face.eyes.deep -= .0011 * young;
+    face.brow.out -= .0011 * young;
+    face.cheek.pad = .0021 * young;
+    face.chin.wide += .0017 * sm(.001, -.002, face.chin.wide);
+    face.chin.down -= .0013 * young;
+  }
   const edits = edit?.bones;
   if (edits) for (const [part, values] of Object.entries(edits)) Object.assign(face[part], values);
   return face;
@@ -370,6 +381,13 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
       f += front * well(m, .023) * (.0032 * well(y - 1.769, .014)
         - .0018 * well(y - 1.785, .006) + .0014 * well(y - 1.798, .005));
       a += k * s * sm(.002, .016, m) * .0016 * well(m - .021, .017) * well(y - 1.770, .013);
+    }
+    if (cheek.pad && y < 1.865 && y > 1.794 && z > .06) {
+      // Blend the inner cheek into the side of the nose. Stay clear of
+      // the moving lid margin, the nostrils and both lip corners.
+      const pad = well(m - .031, .023) * well(y - 1.842 - .19 * (m - .031), .023);
+      f += cheek.pad * pad * sm(.060, .097, z) * sm(.010, .022, m)
+        * sm(1.865, 1.854, y) * sm(1.794, 1.821, y);
     }
     a += s * eyes.apart * eye; f -= eyes.deep * eye; h += (eyes.slant * (m - EYE[0]) + odd.eye * s) * eye;
     { const e = sm(.0725, .0800, m) * sm(1.812, 1.826, y) * sm(1.918, 1.905, y) * sm(-.045, -.030, z) * sm(.034, .022, z); if (e) { const back = sm(.018, -.018, z); a += s * (ears.out + odd.ear * s) * e * (.25 + .75 * back); h += ((y - 1.862) * ears.size + ears.up) * e; f += (z - .012) * ears.size * e; } }

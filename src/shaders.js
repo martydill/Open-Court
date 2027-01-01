@@ -480,7 +480,7 @@ const CREASED = `
 `;
 // Where age shows on a face, and where a shaved-off goatee was. All heads share one layout, so the same place on each is the same place on a face. uShave: 1 when he has shaved off the goatee in his picture. part: 1 in the middle of a feature, 0 outside it.
 const KIN = `
- uniform sampler2D tMouth; uniform float uShave,uYoung;
+ uniform sampler2D tMouth; uniform float uShave,uYoung,uContour;
  float part(vec2 u,vec2 c,vec2 r){ vec2 q=pow(abs(u-c)/r,vec2(2.6)); return 1.-smoothstep(.62,1.,pow(q.x+q.y,1./2.6)); }
  // where the picture of somebody without a goatee covers his own
  float chin(vec2 u){ return uShave*part(u,vec2(.4860,.205),vec2(.200,.215)); }
@@ -531,6 +531,21 @@ export const PAINT_FRAG = `
   // Soften lines on younger faces, leaving some of the scan's middle frequencies
   // around the cheeks. Flattening those too erases the shape below the lid.
   { float calm=uYoung*creased(p); if(calm>0.){ float l=lit(tBase,vUv); c*=pow(clamp(l,.72,1.5),calm*(l>1.?.60:.32)); } }
+  ${WOMEN ? `// Separate the baked cheek and under-eye shadows from skin detail.
+  // Balance just the lower frequencies against the player's own cheeks.
+  // The fine residual still carries pores, freckles and the lip texture.
+  if(uContour>.5 && p.y<.79 && m.x<.36){
+    float calm=uYoung*creased(p);
+    vec3 base=textureLod(tBase,vUv,3.1).rgb;
+    vec3 broad=textureLod(tBase,vUv,5.3).rgb;
+    vec3 target=mix(broad,cheekLight(),.52);
+    vec3 gain=clamp((target+.012)/(base+.012),vec3(.72),vec3(1.65));
+    c*=1.+.80*calm*(gain-1.);
+    // Retain the roll of the lips while taking the white streaks
+    // left by the original lamp out of the lower lip.
+    float lip=(1.-smoothstep(.76,1.,lips))*smoothstep(.004,.012,abs(p.y-.285));
+    c+=lip*.53*(base-textureLod(tBase,vUv,.8).rgb);
+  }` : ''}
   // the scans have a dark smudge under each corner of the mouth, which makes every face look sour
   { vec2 q=(m-vec2(.108,.276))/vec2(.034,.026); float k=exp(-dot(q,q)); if(k>.02){ const vec3 L=vec3(.3,.5,.2); vec3 w=cheekLight(); float l=lit(tBase,vUv); c*=pow(clamp(l,1.,1.6),.75*k); c=mix(c,w*dot(c,L)/dot(w,L),.6*k*smoothstep(1.,1.15,lips)); } } // in the color of the cheeks, or an orange speck is left
   // the photographs have shadows in them, in the hollows of the eyes, under the nose and under the lip. The game casts its own, so there the skin is made as light as that of the cheeks
@@ -729,7 +744,7 @@ if(uFine>.5 && uFace>0.){
   float detail=1.-smoothstep(.00065,.0025,length(fwidth(vRest)));
   float depth=0.;
   if(detail>0. && vRest.z>.04 && gK>0.)
-    depth=folds(vRest*1000.)*detail*gK*(1.-hairy)*smoothstep(.04,.075,vRest.z);
+    depth=folds(vRest*1000.)*(1.-.59*uContour*uYoung)*detail*gK*(1.-hairy)*smoothstep(.04,.075,vRest.z);
   // A shallow depression changes both the highlight and the light in its hollow.
   // Take derivatives outside the per-pixel branch at the edge of the face.
   vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
@@ -1247,7 +1262,7 @@ export function patchLash(m, u) {
        vec4 b=position.x>0.?uBall[0]:uBall[1]; float t=aAt.y; transformed.y+=t*(aAt.z>.5?${WOMEN ? '-.0048' : '-.0066'}:.0029); vec2 d=transformed.xy-b.xy; float r=b.w+.0005; transformed.z=mix(transformed.z,b.z+sqrt(max(1e-8,r*r-dot(d,d))),smoothstep(0.,.24,t)); }
       else if(aAt.z>.5) transformed.y+=mv.y*.75*aAt.y;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec4 vAt; ${NOISE}
+      varying vec4 vAt; uniform float uContour; ${NOISE}
       float hairs(float x,float t,float seed){ float i=floor(x),f=fract(x)-.5,h=h11(i+seed),l=.55+.45*h11(i+seed+5.); float w=mix(.13,${WOMEN ? '.26' : '.20'},vAt.z)*(1.-t/l),a=fwidth(x)*.75+1e-4; return t>l||h11(i+seed+9.)>mix(.72,.94,vAt.z)?0.:smoothstep(w+a,w-a,abs(f+(h-.5)*.45))*min(1.,2.2*w/max(a,.3)+.15); }`)
       .replace('#include <map_fragment>', `
       if(vAt.w>.5){ float t=vAt.y,up=vAt.z,k=1.-t,end=smoothstep(.02,.16,vAt.x)*smoothstep(.98,.84,vAt.x);
@@ -1259,7 +1274,7 @@ export function patchLash(m, u) {
           *(.26+.74*smoothstep(.38,.72,vn(vec2(vAt.x*21.,2.))));
         diffuseColor=vec4(mix(vec3(.042,.014,.012),vec3(.87,.92,.96),wet),
           max(mix(.29*k*k,.75*pow(k,1.35),up),wet*.78)); }
-      else { float up=vAt.z,n=up>.5?${WOMEN ? '43.' : '62.'}:44.,t=vAt.y,bend=(h11(floor(vAt.x*9.))-.5)*.10*t; float a=max(hairs((vAt.x+bend*.12)*n,t,3.),hairs(vAt.x*n*.77+t*.9,t,41.)*.9); float root=(1.-smoothstep(.0,.16,t))*.55*up; diffuseColor.a=max(a*${WOMEN ? 'mix(.32,.80,up)' : 'mix(.55,.92,up)'},root)*smoothstep(0.,.05,vAt.x)*smoothstep(1.,.96,vAt.x); if(diffuseColor.a<.02) discard; }`);
+      else { float up=vAt.z,n=up>.5?${WOMEN ? '(43.+19.*uContour)' : '62.'}:44.,t=vAt.y,bend=(h11(floor(vAt.x*9.))-.5)*.10*t; float a=max(hairs((vAt.x+bend*.12)*n,t,3.),hairs(vAt.x*n*.77+t*.9,t,41.)*.9); float root=(1.-smoothstep(.0,.16,t))*.55*up; diffuseColor.a=max(a*${WOMEN ? 'mix(.32,.80+.16*uContour,up)' : 'mix(.55,.92,up)'},root)*smoothstep(0.,.05,vAt.x)*smoothstep(1.,.96,vAt.x); if(diffuseColor.a<.02) discard; }`);
   };
   m.customProgramCacheKey = () => 'lash'; return m;
 }

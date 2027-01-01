@@ -237,12 +237,12 @@ const women = {
     bones: {
       cheek: { bone: .00065, up: .0015, out: .0011, full: .0032 },
       chin: { wide: .0012, down: .0003, out: -.0031, cleft: .00024 },
-      eyes: { deep: .00104, apart: -.0017, slant: .044, corner: .00102, fold: .0011 },
+      eyes: { deep: .00004, apart: -.0017, slant: .044, corner: .00102, fold: .0011 },
       brow: { arch: .0024, out: -.00235, up: .0013 },
       nose: { out: .00115, wide: -.018, slim: .098, down: -.0011, round: .013, flare: .00024 }
     },
-    mouth: { wide: -.081, upper: -.069, lower: -.145, corner: .00205, up: -.00205, tilt: .00010, bow: .00073 },
-    lid: .126, paint: { brows: .79 }
+    mouth: { wide: -.081, upper: -.069, lower: -.145, corner: .00205, up: -.00085, tilt: .00010, bow: .00073 },
+    lid: .064, paint: { brows: .79 }
   },
   'Lauren Nakamura': {
     head: 'k11',
@@ -250,12 +250,12 @@ const women = {
     frame: { cheek: .022, low: .002, jaw: -.047, deep: -.025 },
     bones: {
       chin: { wide: .0023, down: .00048, out: -.0015, cleft: .00023 },
-      eyes: { apart: .00014, deep: .0019, slant: .028, corner: .00061, fold: .00089 },
+      eyes: { apart: .00014, deep: .00090, slant: .028, corner: .00061, fold: .00089 },
       brow: { up: .00095, arch: .0017 },
       nose: { down: .0018, turn: -.0001, out: -.0013, flare: .00028, hump: -.0014 }
     },
-    mouth: { wide: -.064, out: -.00062, corner: .0021, lower: -.06, up: -.0023, bow: .00068 },
-    lid: .116, paint: { brows: .85 }
+    mouth: { wide: -.064, out: -.00062, corner: .0021, lower: -.06, up: -.00110, bow: .00068 },
+    lid: .070, paint: { brows: .85 }
   },
   'Alana Dacosta': {
     head: 'k12',
@@ -264,11 +264,11 @@ const women = {
     bones: {
       cheek: { full: .0041, out: .0014, up: .0016 },
       chin: { wide: .00082, down: .00091, out: -.0014 },
-      eyes: { deep: .0018, apart: -.0007, slant: .023, fold: .0015, corner: .00097 },
+      eyes: { deep: .00080, apart: -.0007, slant: .023, fold: .0015, corner: .00097 },
       nose: { down: .0004, out: .0014, slim: .071, flare: -.00026 }
     },
-    mouth: { wide: -.006, corner: .00172, up: -.0028, upper: -.087, lower: -.24, tilt: .0002, bow: .00056 },
-    lid: .145, paint: { brows: .75 }
+    mouth: { wide: -.006, corner: .00172, up: -.00160, upper: -.087, lower: -.24, tilt: .0002, bow: .00056 },
+    lid: .081, paint: { brows: .75 }
   },
   'Azra Dubois': {
     head: 'k29', wisps: .78,
@@ -278,11 +278,11 @@ const women = {
       cheek: { up: .0013, bone: .00085, out: .0008 },
       chin: { down: .0002, out: -.00195, wide: .00045 },
       brow: { out: -.0015, arch: .0026, up: .0033 },
-      eyes: { apart: -.00035, deep: .0021, slant: .051, corner: .0011, roll: .00045 },
+      eyes: { apart: -.00035, deep: .00110, slant: .051, corner: .0011, roll: .00045 },
       nose: { slim: .075, out: .00057, turn: .0011, down: -.0006 }
     },
     mouth: { wide: -.035, corner: .00195, upper: -.135, lower: -.17, bow: .00104 },
-    lid: .151, paint: { brows: .86, lips: .33 }
+    lid: .073, paint: { brows: .86, lips: .33 }
   },
   'Azra Ellery': {
     head: 'c03',
@@ -292,11 +292,11 @@ const women = {
       cheek: { full: .0026, up: .0012, out: .0009 },
       chin: { wide: .0024, out: -.0026, down: -.0003 },
       brow: { up: .0016, out: -.0024, arch: .0022 },
-      eyes: { apart: -.0019, deep: .0019, slant: .036, roll: .00135 },
+      eyes: { apart: -.0019, deep: .00090, slant: .036, roll: .00135 },
       nose: { out: -.0019, down: .00072, turn: -.0004, slim: .064, flare: -.00048 }
     },
-    mouth: { wide: -.056, corner: .00217, up: -.00183, tilt: .0006, bow: .00064 },
-    lid: .165, paint: { brows: .78, lips: .5 }
+    mouth: { wide: -.056, corner: .00217, up: -.00063, tilt: .0006, bow: .00064 },
+    lid: .092, paint: { brows: .78, lips: .5 }
   },
   'Diana Fontaine': {
     head: 'k27', wisps: 1,
@@ -306,11 +306,11 @@ const women = {
       cheek: { out: .0005, up: .0016 },
       chin: { wide: -.0006, out: -.0017, down: .00082 },
       brow: { arch: .0022, up: .0032 },
-      eyes: { deep: .00116, slant: .022, corner: .00078, apart: -.0002 },
+      eyes: { deep: .00016, slant: .022, corner: .00078, apart: -.0002 },
       nose: { turn: -.00038, flare: -.00017, round: .009, out: .00048, hump: -.00060, down: .0012 }
     },
-    mouth: { wide: -.048, up: -.0028, out: -.00049, corner: .0029, tilt: -.00018, bow: .00071 },
-    lid: .132, paint: { brows: .83, lips: -.12 }
+    mouth: { wide: -.048, up: -.00160, out: -.00049, corner: .0029, tilt: -.00018, bow: .00071 },
+    lid: .067, paint: { brows: .83, lips: -.12 }
   }
 };
 

@@ -16,7 +16,7 @@ export const CUTS = {
 const LIGHT = Float64Array.from({ length: 256 }, (_, i) => (i / 255) ** 2.2), spotOf = (x, y, z) => ((Math.round(x * 2e4) + 65536) * 131072 + Math.round(y * 2e4) + 65536) * 131072 + Math.round(z * 2e4) + 65536;
 
 // Hair grows where the face texture has hair painted. P, N: the head's points and normals, tris: its triangles, im: the face texture. gentle: hair that starts lower at its edge, without a step. bend: what gives the head its shape (skull.js). P is from before that, because heights on the head mean something here; the hair goes through it at the end. cut: from barber.js, if he has been to one; then that says where there is hair.
-export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, cut = null, comb = 0) {
+export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, cut = null, comb = 0, gathered = false) {
   const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, S, S); const px = g.getImageData(0, 0, S, S).data;
   const look = (u, v) => { const x = clamp(Math.floor(u * S), 0, S - 1), y = clamp(Math.floor((1 - v) * S), 0, S - 1), i = (y * S + x) * 4; return [LIGHT[px[i]], LIGHT[px[i + 1]], LIGHT[px[i + 2]]]; }, paint = v => look(uv[v * 2], uv[v * 2 + 1]), lum = c => c[0] * .3 + c[1] * .5 + c[2] * .2;
   const used = [...new Set(tris)], mean = f => { const s = [0, 0, 0], l = used.filter(f); for (const v of l) paint(v).forEach((x, k) => { s[k] += x / l.length; }); return s; };
@@ -73,6 +73,9 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
       tuft = .006 * front * round(.024) * (.65 * Math.abs(comb) + part);
       d = [n[0] + comb * front, n[1], n[2] - .34 * front];
     }
+    // Flatten hair where it is pulled tight across the crown. Leave
+    // the gathered volume behind the head around the elastic.
+    if (gathered) h *= 1 - (style === 'swept' ? .66 : .34) * sm(-.083, .024, z) * (.62 + .38 * top);
     let height = hgt * h + tuft;
     if (gentle && style !== 'braids') height *= .12 + .88 * sm(0, .020, dist);
     const l = height / Math.max(1e-6, Math.hypot(...d)); return { p: [x, y, z], t: d.map(q => q * l), m: M[v], k: hair[spot[v]], e: dist, u: [uv[v * 2], uv[v * 2 + 1]], n: [0, 0, 0] };

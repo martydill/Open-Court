@@ -145,7 +145,7 @@ function outline(k, x, y, z, g, o) {
       const high = sm(.061, .102, z) * sm(.011, .030, m) * bell(m - .039, .023)
         * bell(y - 1.837 - .24 * (m - .038), .021) * sm(1.870, 1.850, y);
       const sidewall = sm(.016, .056, z) * sm(.031, .057, m) * bell(y - 1.819, .026);
-      o[0] += side * full * sidewall;
+      o[0] += side * (full * sidewall + .0019 * sm(-.036, -.082, k.jaw) * mass);
       o[1] += .0014 * high;
       o[2] += depth * high + .0013 * curve;
       // Round the underside around a projecting centre. Narrowing the
@@ -153,8 +153,12 @@ function outline(k, x, y, z, g, o) {
       const arc = fade * sm(.043, .083, z) * sm(.008, .028, m) * sm(.060, .035, m)
         * bell(y - 1.769 - .39 * (m - .030), .021);
       const tip = front * bell(m, .019) * bell(y - 1.770, .015);
-      o[0] -= side * taper * arc;
-      o[1] += rise * arc - .0012 * chin * bell(m, .028);
+      // A narrow lower jaw already turns in towards the centre. Keep
+      // the soft tissue over the outside of the chin and round the
+      // underside into that arc instead of projecting a second point.
+      const narrow = sm(-.040, -.096, k.jaw);
+      o[0] -= side * (taper - .58 * narrow * (taper - .0014)) * arc;
+      o[1] += (rise - .0008 * narrow) * arc + .0009 * chin * bell(m, .028);
       o[2] += .00038 * tip - .0014 * arc;
     }
   }

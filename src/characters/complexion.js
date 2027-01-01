@@ -11,6 +11,9 @@ export const dice = (p, z) => { for (const c of (p.look?.who || [p.first, p.name
 export function visualYears(p) {
   if (Number.isFinite(p.age)) return p.age;
   const v = dice(p, 97)();
+  // The undated women's roster represents players in their twenties.
+  // Keep existing ages in range and spread the upper tail back across it.
+  if (v >= .88 && usesContour(p)) return 20 + Math.floor(10 * (v - .88) / .12);
   return v < .88 ? 20 + Math.floor(10 * v / .88) : 30 + Math.floor(7 * (v - .88) / .12);
 }
 // Keep the fine differences in the twenties. The folds of the older scans
@@ -61,6 +64,11 @@ export function complexion(p) {
   skin.bumps *= 1 - .46 * skin.young;
   skin.oil = .17 + skin.oil * .48;
   if (WOMEN) { skin.bumps = 0; skin.pores *= .78; skin.relief *= .8; }
+  if (usesContour(p)) {
+    skin.relief *= 1 - .23 * skin.young;
+    skin.uneven *= 1 - .40 * skin.young;
+    skin.pits *= 1 - .45 * skin.young;
+  }
   return Object.assign(skin, likeness(p)?.skin);
 }
 // What is painted on the head's picture for one man: his beard, eyebrows, freckles and moles. PAINT_FRAG in shaders.js does it.
@@ -103,7 +111,12 @@ export function paint(p, pale) {
     if (marks.arch[3]) marks.arch[3] = .72;
     marks.rings *= .52;
   }
-  return Object.assign(marks, likeness(p)?.paint, refinement(p)?.paint);
+  Object.assign(marks, likeness(p)?.paint, refinement(p)?.paint);
+  if (usesContour(p)) {
+    marks.brows += .21;
+    marks.patchy *= .60;
+  }
+  return marks;
 }
 // Skin can be as dark on two men and still look more golden, redder or cooler. What to multiply his tint by, so that it stays as bright.
 export function undertone(p, pale) {
@@ -120,9 +133,9 @@ export function iris(p, light) {
   const r = dice(p, 73), kinds = light ? LIGHT : BROWN; let k = r() * kinds.reduce((t, l) => t + l[0], 0); const [, color, ring] = kinds.find(l => (k -= l[0]) < 0) || kinds[0], v = .82 + r() * .4;
   const fitted = usesContour(p);
   return {
-    color: color.map(x => x * v), ring: ring.map(x => x * v),
+    color: color.map(x => x * v * (fitted ? .78 : 1)), ring: ring.map(x => x * v),
     size: (fitted ? 1.008 : WOMEN ? .978 : .95) + r() * .07,
-    pupil: (fitted ? .381 : .34) + r() * .08,
+    pupil: (fitted ? .433 : .34) + r() * .08,
     red: .06 + r() ** 2 * .58, seed: r() * 40, inset: .10 + .12 * r()
   };
 }

@@ -72,7 +72,11 @@ export function bearing(p) {
     // part of the stretch and let the corners turn up at rest.
     m.wide -= .41 * Math.max(0, m.wide);
     m.corner += .58 * Math.max(0, .0021 - m.corner);
-    if (usesContour(p)) m.roll = 1 + .32 * signed();
+    if (usesContour(p)) {
+      m.roll = 1 + .32 * signed();
+      expression.lid *= 1 - .38 * young;
+      m.up += .00068 * young;
+    }
     // Let a slight resting smile reach the cheek as well as the lip.
     for (const side of rest) side.lift += .30 * Math.max(0, 1 - side.lift);
   }

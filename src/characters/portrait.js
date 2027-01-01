@@ -66,7 +66,10 @@ if(uFine>.5){
     // contrast over the new orbital rim, leaving the lash roots dark.
     vec2 socketPad=(socket-vec2(.0,.004))/vec2(.032,.022);
     float socketSkin=uContour*exp(-dot(socketPad,socketPad));
-    tone+=vec3(.096,.11,.10)*socketSkin;
+    tone+=vec3(.14,.19,.19)*socketSkin;
+    tone+=uContour*uYoung*(vec3(.077,.066,.075)*shadow
+      +vec3(.035,.056,.066)*exp(-dot(temple,temple)));
+    tone+=lidArc*uContour*vec3(.096,.14,.11)*fold;
     gCave=mix(gCave,.5,.30*socketSkin);
     pigment=mix(pigment,.5,.27*(1.-uComplexion));` :
     `vec3 tone=vec3(1.,.99,.985)+vec3(.057,-.127,-.093)*flush
@@ -248,14 +251,24 @@ export const COURT_SKIN = `
   // the mouth. Use the smooth skin for the footprint and fine pores
   // to break up the reflection inside it.
   float film=open*(1.-cavity)*near;
-  // The new cheek planes wrap further around the sides of the face.
-  // Soften the transition into shadow at the nose and the lower lid
-  // with the broad bounce from the opposite side of the court.
+  // Diffuse light from the court fills the shadow under the jaw,
+  // across the skin join, falling off before the collar.
+  float throat=exp(-pow(abs(vRest.y-1.735)/.069,2.))*smoothstep(-.026,.036,vRest.z);
+  reflectedLight.indirectDiffuse+=uContour*open*throat*near*diffuseColor.rgb*vec3(.44,.43,.41);
   float turnIn=1.-smoothstep(.22,.94,sky);
   vec2 midFace=(p-vec2(.023,1.842))/vec2(.052,.064);
   float scatter=uContour*film*exp(-dot(midFace,midFace))*smoothstep(.06,.10,vRest.z);
   reflectedLight.indirectDiffuse+=scatter*diffuseColor.rgb*vec3(.34,.25,.23)
     *(.36+turnIn+.54*low);
+  // Fill the turn from the cheek to the nostril and down to the
+  // mouth corner. Keep the nostril itself and the lip seam occluded.
+  vec2 fold=(p-vec2(.024,1.820))/vec2(.017,.027);
+  fold.x+=.43*fold.y;
+  float wing=exp(-dot(fold,fold))*smoothstep(.013,.021,p.x);
+  vec2 orbit=(p-vec2(.029,1.871))/vec2(.034,.016);
+  float hollow=exp(-dot(orbit,orbit));
+  reflectedLight.indirectDiffuse+=uContour*film*smoothstep(.068,.113,vRest.z)
+    *diffuseColor.rgb*(.62*wing+.52*hollow)*vec3(1.,.95,.90);
   gloss*=1.-.65*scatter*exp(-dot(c,c));
   // At high reflectance the court and camera fill can push the whole
   // face into the shoulder of the tone curve. Bring down diffuse fill,
@@ -274,8 +287,11 @@ export const COURT_SKIN = `
   float sheen=pow(saturate(dot(n,second)),13.)+.72*pow(saturate(dot(n,h)),12.);
   // Soft reflection below the eye and over the rounded chin pad.
   float curved=arch+.47*exp(-dot(chin,chin))*smoothstep(.085,.116,vRest.z);
-  reflectedLight.directSpecular+=uContour*curved*film*sheen*vec3(.057,.048,.045);
-  reflectedLight.directSpecular+=vec3(.082,.072,.067)*arch*film*sheen
+  // A single broad reflection across the cheek instead of a bright
+  // stripe following the orbital ridge into the side of the nose.
+  reflectedLight.directSpecular+=uContour*curved*film*sheen*vec3(.024,.021,.020);
+  gloss*=1.-uContour*(.48*arch+.46*exp(-dot(c,c)));
+  reflectedLight.directSpecular+=vec3(.082,.072,.067)*arch*film*sheen*(1.-.54*uContour)
     *(.5+.5*low)*clamp(gSh,.42,1.5);
   float soften=mix(.39,.12,gSw)*open*(1.-oil);
   reflectedLight.directSpecular*=1.-soften;
@@ -325,12 +341,12 @@ float lipSheen=0., lipBounce=0.;
     float ripple=vn(vec2(565.*u,low*118.));
     float crest=(furrow-.5)*.52+(ripple-.5)*.48;
     float dry=vn(vec2(70.*u,low*104.));
-    float detail=lip*fine;
+    float detail=lip*fine*(1.-.43*uContour);
     vec3 colour=mix(vec3(.98,.97,1.),vec3(1.08,1.12,1.16),lower);
     // The red of the lip thins and warms towards the cheek. Avoid a
     // hard line where the vermilion border turns into the mouth.
     float ends=uContour*smoothstep(.038,.084,x);
-    colour+=uContour*vec3(.17,.014,.060)*(1.-.66*lower)+ends*vec3(.22,.19,.15);
+    colour+=uContour*vec3(.27,.005,.094)*(1.-.26*lower)+ends*vec3(.22,.19,.15);
     diffuseColor.rgb*=mix(vec3(1.),colour,lip);
     diffuseColor.rgb*=1.+detail*(.30*crest+.10*(dry-.5));
     normal=normalize(normal+tbn[0]*(.34*detail*crest));
@@ -358,7 +374,7 @@ float lipSheen=0., lipBounce=0.;
     float wet=vn(vec2(u*182.,low*287.));
     lipSheen=gK*lip*taper*(1.+.44*uComplexion)*exp(-roll*roll)*max(0.,.58+fine*(1.5*crest+1.8*(wet-.5)));
     float rim=(low-.010+.69*x*x+.002*crest)/.004;
-    lipSheen+=uContour*detail*taper*exp(-rim*rim)*(.17+.94*wet*wet);
+    lipSheen+=uContour*detail*taper*exp(-rim*rim)*(.35+1.8*wet*wet);
     lipBounce+=near*ends*exp(-d*d)*.94;
   }
 }`;
