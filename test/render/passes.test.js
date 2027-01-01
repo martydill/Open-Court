@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import '../page.js';
 const { Picture } = await import('../../src/render/picture.js');
 const { Steady } = await import('../../src/render/steady.js');
+const { Motion } = await import('../../src/render/motion.js');
 const { Smear } = await import('../../src/render/smear.js');
 
 const target = () => ({ texture: {}, width: 320, height: 180 });
@@ -87,4 +88,38 @@ test('motion blur can overwrite old history while the next frame reads the unblu
     assert.equal(shown, skip ? seen : last);
     last = seen;
   }
+});
+
+test('a cut keeps the new pose for the next frame without drawing motion', () => {
+  const mesh = {}, hair = { instanceCount: 6 }, poses = [], camera = { value: { copy() {} } };
+  let position = 1;
+  const twin = {
+    of: mesh, hair: true, known: true, mesh: { visible: true, geometry: hair },
+    follow() {}, remember() { poses.push(position); }
+  };
+  const motion = Object.assign(Object.create(Motion.prototype), {
+    twins: new Map([[mesh, twin]]), hair: [], shared: { uNow: camera, uOld: camera },
+    cast() { this.include(mesh, 'hair'); }
+  });
+  motion.draw(null, null, null, null, null, true);
+  assert.deepEqual(poses, [1]);
+  position = 2;
+  const renderer = {
+    setRenderTarget() {},
+    render() { assert.deepEqual(poses, [1]); assert.equal(hair.instanceCount, 1); }
+  };
+  motion.draw(renderer, null, null, null, null, false);
+  assert.deepEqual(poses, [1, 2]);
+  assert.equal(hair.instanceCount, 6);
+  renderer.render = () => { throw new Error('failed motion'); };
+  assert.throws(() => motion.draw(renderer, null, null, null, null, false), /failed motion/);
+  assert.equal(hair.instanceCount, 6);
+});
+
+test('a cut skips all three blur passes and starts the next shutter interval', () => {
+  const mat = { fast: material(), fastest: material('tC'), smear: material('tC', 'tF', 'uOpen') };
+  const blur = new Smear(target, mat), frame = {}, out = target();
+  assert.equal(blur.draw(assert.fail, frame, out, .02, 641, 361, true), frame);
+  assert.equal(blur.draw(() => {}, frame, out, .04, 641, 361, false), out.texture);
+  assert.equal(mat.smear.uniforms.uOpen.value, .5);
 });

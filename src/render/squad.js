@@ -9,13 +9,13 @@ import { effort } from '../animation/effort.js';
 import { Face } from '../animation/face.js';
 import { json, tex } from '../assets.js';
 import { clamp } from '../math.js';
+import { BLOB_RADIUS, shadowBands } from './floor-shadows.js';
 import { FaceCache } from './faces.js';
 import { kin } from '../characters/bones.js';
 import { SkinPress } from './skinpress.js';
 import { Sideline } from './sideline.js';
 import { Officials } from './officials.js';
 import { PressRow } from './press.js';
-const BLOB = 1.5; // metres from the middle of a dark spot, over the floor, to where it has faded out; a little more than patchCourt in shaders.js looks
 const ROOM = 2.4; // metres from his middle that a man keeps within, whatever he does
 export class Squad {
   static loadCoaches(teams) { return teams.map(t => loadSuit(t.coach, json, tex).catch(e => { console.warn(e); return null; })); }
@@ -80,22 +80,33 @@ export class Squad {
   }
   // the soft dark spots on the floor: one under the ball, two under each player's feet and one under his hips, and one under each referee
   shade(ball, replay) {
-    const { uBlob: { value: B }, uBlobFar: { value: far }, uHeel: { value: heels } } = this.app.stage.court, o = this.o;
+    const { uBlob: { value: B }, uBlobFar: { value: far }, uBlobBands: { value: bands }, uHeel: { value: heels } } = this.app.stage.court, o = this.o;
     if (ball.visible) B[0].copy(ball.position); else B[0].set(0, -9, 99);
     // The recorder moves the ball mesh directly. The rigs still describe live play.
-    if (replay) return;
-    this.app.G.p.forEach((p, i) => {
-      const feet = [B[1 + i * 2], B[2 + i * 2]], hips = B[21 + i]; if (p.off) { for (const b of [...feet, hips]) b.set(0, -9, 99); return; }
-      feet.forEach((b, k) => {
-        const side = k ? 'R ' : 'L ', rig = p.rig;
+    if (replay) return shadowBands(bands, B);
+    const players = this.app.G.p;
+    for (let i = 0; i < players.length; i++) {
+      const { off, rig } = players[i], first = 2 * i + 1, hips = B[21 + i];
+      if (off) {
+        B[first].set(0, -9, 99); B[first + 1].set(0, -9, 99); hips.set(0, -9, 99);
+        continue;
+      }
+      rig.bone('Pelvis', o);
+      hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc);
+      let reach = 0;
+      for (let k = 0; k < 2; k++) {
+        const side = k ? 'R ' : 'L ', toe = B[first + k];
         rig.bone(side + 'Toe0', o);
-        b.set(o[0], o[1] + .05, o[2] + this.zc);
+        toe.set(o[0], o[1] + .05, o[2] + this.zc);
+        reach = Math.max(reach, Math.hypot(toe.x - hips.x, toe.z - hips.z));
         rig.bone(side + 'Foot', o);
         // The ankle sits above the sole even when the heel is planted.
         heels[2 * i + k].set(o[0], o[1] - rig.L.H[side + 'Foot'][1] * rig.s, o[2] + this.zc);
-      });
-      p.rig.bone('Pelvis', o); hips.set(o[0], Math.max(.55, o[1] - .15), o[2] + this.zc); far[i] = (BLOB + Math.max(...feet.map(b => Math.hypot(b.x - hips.x, b.z - hips.z)))) ** 2;
-    }); this.officials.shade(B, 31);
+      }
+      far[i] = (BLOB_RADIUS + reach) ** 2;
+    }
+    this.officials.shade(B, 31);
+    shadowBands(bands, B);
   }
   // skip whoever is out of the picture, and settle the hair of the rest. three goes by the same spheres (boundingSphere) to leave men out of the reflection and out of each lamp's shadows
   view(camera, fov, dt) {

@@ -17,7 +17,9 @@ export class Stage {
     this.skin = { uBoards: { value: new THREE.Vector4() }, uClay: { value: 0 }, uAO: { value: 1 }, uRim: { value: v3(1, 1, 1) }, uFace: { value: 0 }, uCourtFill: { value: 0 }, uGive: { value: 1 } }; // shared by the players' materials. uGive: how much more light fair skin gives back than its color says, which it needs under the lamps of the arena and not in the sun
     this.ledSpill = false;
     this.skin.led = { uLedOn: { value: 0 }, uLower: { value: new Float32Array(24) }, uZc: { value: 0 } };
-    this.court = { ...this.skin.led, uArena: { value: 1 }, uHardwood: { value: 7 }, uWear: { value: floorWear(phone) }, uHeel: { value: Array.from({ length: 20 }, () => v3(0, -9, 0)) }, uClay: this.skin.uClay, uRefl: { value: null }, uReflD: { value: null }, uSoft: { value: null }, uReach: { value: new THREE.Vector2(this.camera.near, this.camera.far) }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlob: { value: Array.from({ length: SHADOWS }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(13).fill(.30)] }, uBlobFar: { value: Array(10).fill(0) } }; // and by the floor's
+    // Keep all 14 casters eligible until Squad.shade first places them.
+    const bands = new Int32Array(64).fill((1 << 14) - 1);
+    this.court = { ...this.skin.led, uArena: { value: 1 }, uHardwood: { value: 7 }, uWear: { value: floorWear(phone) }, uHeel: { value: Array.from({ length: 20 }, () => v3(0, -9, 0)) }, uClay: this.skin.uClay, uRefl: { value: null }, uReflD: { value: null }, uSoft: { value: null }, uReach: { value: new THREE.Vector2(this.camera.near, this.camera.far) }, uReflM: { value: new THREE.Matrix4() }, uReflOn: { value: 1 }, uSpot: { value: new THREE.Vector4(0, 0, 2.6, 0) }, uBlob: { value: Array.from({ length: SHADOWS }, () => v3(0, -9, 0)) }, uBlobR: { value: [.13, ...Array(20).fill(.125), ...Array(13).fill(.30)] }, uBlobFar: { value: Array(10).fill(0) }, uBlobBands: { value: bands } }; // and by the floor's
     this.site = null; this.siteEnv = null; this.place = null; this.actors = () => []; // site: the last place to practice in that was built, and siteEnv the light in it. place: the one we are in, from places.js, or null in the arena. actors: everything that comes and goes, left out of the captured light
     // Three supplies the current camera here, including each face of the environment map.
     this.scene.onBeforeRender = (renderer, scene, camera) => this.see(camera);
@@ -107,8 +109,8 @@ export class Stage {
   see(camera) {
     if (this.inGym) return;
     const { fans, guests } = this.arena;
-    if (!fans?.group.visible && !guests?.group.visible && !guests?.under?.visible) return;
     const f = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.arena.showRig(f);
     if (fans?.group.visible) fans.look(f);
     if (guests?.group.visible) guests.look(f);
     if (guests?.under?.visible) guests.lookUnder(f);
