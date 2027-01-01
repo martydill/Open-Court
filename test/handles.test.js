@@ -1,8 +1,8 @@
 // The drawn dribble moves, in src/animation/handles.js: nothing is forced, the ball goes from hand to floor to hand and never through a leg, and each one fits the moment.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { HANDLES } from '../src/animation/handles.js';
-import { MOVES, askedMove, chooseMove, suits } from '../src/animation/moves.js';
+import { COMBOS, HANDLES } from '../src/animation/handles.js';
+import { MOVES, askedMove, chooseMove, offBounce, suits } from '../src/animation/moves.js';
 import { strain } from '../src/animation/joints.js';
 import { DT, HOOP, empty, game, put, until } from './helpers.js';
 
@@ -18,10 +18,16 @@ const off = (p, b) => Math.min(...['L', 'R'].flatMap(q => [['Thigh', 'Calf'], ['
 // makes the move at this speed, from this hand and this far through a bounce, and calls each(G, p, t) every step until it is over
 function handle(k, { side = -1, speed = 0, man = 0, phase = 0, yaw = 0 } = {}, each = () => { }) {
   const G = empty({}), p = put(G.p[man], 0, -8, { off: false, sd: side, yaw }), way = [Math.sin(yaw), Math.cos(yaw)]; G.poss = 0; G.give(p, 'drib'); G.movement.wish = () => ({ x: speed ? way[0] : 0, z: speed ? way[1] : 0, face: speed ? null : [p.x + way[0], p.z + way[1]], sprint: false }); G.movement.topSpeed = () => speed; p.vx = way[0] * speed; p.vz = way[1] * speed;
+  // Only the handler is in this drill. No need to pose nine bystanders.
+  for (const other of G.p) other.off = other !== p;
   const step = () => { G.movement.step(p, DT); G.t += DT; G.flight.step(DT); G.poseAll(DT); }; for (let i = 0; i < 60 || i < 160 && Math.abs(p.drp - phase) > .04; i++) { p.sd = side; step(); }
-  p.sd = side; if (MOVES[k].slot === 'pause') G.moves.hesitate(p, k); else if (!MOVES[k].slot) p.cr = { t: 0, d: MOVES[k].d, a: side, b: -side, k }; else { G.moves.cross(p, k); p.cr.go = null; } const q = p.cr || p.hs; G.ev.length = 0; assert.equal(q.k, k); for (let i = 0; i < 90 && (p.cr || p.hs) === q; i++) { step(); if ((p.cr || p.hs) === q) each(G, p, q.t); } return { G, p, q };
+  p.sd = side; if (MOVES[k].slot === 'pause') G.moves.hesitate(p, k); else if (!MOVES[k].slot) p.cr = { t: 0, d: MOVES[k].d, a: side, b: -side, k }; else { G.moves.cross(p, k); p.cr.go = null; } const q = p.cr || p.hs; G.ev.length = 0; assert.equal(q.k, k); for (let i = 0; i < Math.ceil(q.d / DT) + 2 && (p.cr || p.hs) === q; i++) { step(); if ((p.cr || p.hs) === q) each(G, p, q.t); } return { G, p, q };
 }
-const speeds = k => !MOVES[k].slot ? [0, 5] : !MOVES[k].when ? [MOVES[k].slot === 'pause' ? 1.5 : 0, 5] : (MOVES[k].when.speed ? [].concat(MOVES[k].when.speed) : [1.5]).length > 1 ? [0, MOVES[k].when.speed[1]] : [1.5, 5];
+function speeds(k) {
+  const { slot, when } = MOVES[k];
+  if (Array.isArray(when?.speed)) return when.speed;
+  return [slot === 'pause' || when?.speed ? 1.5 : 0, 5];
+}
 function everywhere(k, each) { for (const speed of speeds(k)) for (const side of [-1, 1]) for (const man of [0, 4]) for (const phase of [0, .35, .7]) { const tag = `${k}, ${side > 0 ? 'left' : 'right'}, player ${man}, at ${speed} m/s, ${phase} of a bounce`; handle(k, { side, speed, man, phase }, (G, p, t) => each(G, p, t, `${tag}, ${t.toFixed(2)}`, tag)); } }
 
 describe('drawn dribbles', () => {
@@ -31,14 +37,16 @@ describe('drawn dribbles', () => {
       for (const l of [keys, H.low, H.bend]) l.forEach((r, i) => assert.ok(!i || r[0] > l[i - 1][0], k)); keys.forEach(r => assert.equal(r.length, 7, k)); assert.ok(keys.at(-1)[0] < M.d, k); assert.ok(H.touch[0][0] === 0 && !!M.same === (H.touch.at(-1)[0] === 0) || M.slot === 'pause', `${k}: ends in the hand the table says`); assert.ok(!M.late || M.late < M.d, k);
     }
   });
-  for (const k of Object.keys(HANDLES)) test(`${k}: no joint is forced, and a hand that has the ball is on it`, () => {
-    everywhere(k, (G, p, t, tag) => {
+  for (const k of Object.keys(HANDLES)) test(`${k}: joints, hand contact, continuous ball path and bounces`, () => {
+    let was = null, now = '';
+    everywhere(k, (G, p, t, tag, run) => {
+      const b = G.ball, pos = [b.x - p.x, b.y, b.z - p.z];
+      if (run === now) assert.ok(Math.hypot(...sub(pos, was)) < .25, `${tag}: jumps`);
+      was = pos; now = run;
+      assert.ok(b.y > BALL - .005, `${tag}: in the floor`);
       for (const i of [0, 1]) { const m = arm(p, i), q = i ? 'R' : 'L'; assert.ok(m.elbow < 137, `${tag}: ${q} elbow jammed at ${m.elbow.toFixed(0)}`); assert.ok(m.cost < .6, `${tag}: ${q} shoulder strained by ${m.cost.toFixed(2)}`); assert.ok(knee(p, q) > -12 && knee(p, q) < 142, `${tag}: ${q} knee at ${knee(p, q).toFixed(0)}`); }
-      if (t > .14 && p.dw.touch) { const b = G.ball, [x, y, z] = b.drawn || [b.x, b.y, b.z], g = gap(p, p.dw.i, { x, y, z }); assert.ok(g < .06, `${tag}: ${(g * 100).toFixed(0)} cm from his hand`); }
+      if (t > .14 && p.dw.touch) { const [x, y, z] = b.drawn || [b.x, b.y, b.z], g = gap(p, p.dw.i, { x, y, z }); assert.ok(g < .06, `${tag}: ${(g * 100).toFixed(0)} cm from his hand`); }
     });
-  });
-  for (const k of Object.keys(HANDLES)) test(`${k}: the ball never jumps, and bounces as often as it should`, () => {
-    let was = null, now = ''; everywhere(k, (G, p, t, tag, run) => { const b = G.ball, at = [b.x - p.x, b.y, b.z - p.z]; if (run === now) assert.ok(Math.hypot(...at.map((v, i) => v - was[i])) < .25, `${tag}: jumps`); was = at; now = run; assert.ok(b.y > BALL - .005, `${tag}: in the floor`); });
     const { G } = handle(k); assert.equal(G.ev.filter(e => e.n === 'bounce').length, HANDLES[k].floor.length);
   });
   // on the run a knee can come up under the ball, but standing there is no excuse
@@ -109,10 +117,89 @@ describe('when he makes them', () => {
     assert.equal(askedMove('change', now({ still: 1, speed: 0 })), 'legs'); assert.equal(askedMove('change', now({ still: 1, speed: 0, near: 6 })), 'cross'); assert.equal(askedMove('change', now({ toward: 1 })), 'inout'); assert.equal(askedMove('change', now({ toward: 1, speed: 1 })), 'double'); assert.equal(askedMove('change', now({ toward: -1 })), 'cross');
     assert.equal(askedMove('change', now({ toward: -1, sprint: true })), 'push'); assert.equal(askedMove('change', now({ toward: -1, sprint: true, near: 6 })), 'behind'); assert.equal(askedMove('change', now({ sprint: true })), 'behind'); assert.equal(askedMove('change', now({ toward: 1, han: 50 })), 'cross');
   });
-  test('the computer uses them all', () => { const seen = new Set(); for (const c of [now(), now({ speed: 0 }), now({ speed: 2 })]) for (let i = 0; i < 100; i++) seen.add(chooseMove('change', c, () => (i + .5) / 100)); for (const k of CHANGES) assert.ok(seen.has(k), k); });
+  test('the computer uses them all without a second roll or a change of family', () => {
+    const seen = new Set();
+    for (const slot of ['change', 'pause']) for (const speed of [0, 2, 3]) {
+      for (let i = 0; i < 1000; i++) {
+        let rolls = 0;
+        const r = () => { rolls++; return (i + .5) / 1000; };
+        const basic = chooseMove(slot, now({ speed, ready: false }), r);
+        const move = chooseMove(slot, now({ speed, ready: true }), r);
+        assert.equal(rolls, 2);
+        assert.equal(COMBOS[move]?.parent || move, basic);
+        seen.add(move);
+      }
+    }
+    for (const k of Object.keys(HANDLES)) if (MOVES[k].slot) assert.ok(seen.has(k), k);
+  });
   test('he goes when the move is done, not before, and the way the user pushes by then', () => {
     const G = empty({ user: true }), p = put(G.p[0], 0, -8, { yaw: 0, sd: -1 }); G.poss = 0; G.give(p, 'drib'); G.poseAll(DT); G.moves.cross(p, 'legs'); assert.equal(p.vx, 0); assert.ok(!p.burst); G.controls.stick = { x: -1, z: 0, sprint: false }; until(G, () => p.burst > 0, 1); assert.ok(p.vx < -1.5); assert.ok(p.cr && p.cr.t >= MOVES.legs.late);
   });
   test('he goes nowhere if he has lost the ball, or gone up with it, by then', () => { for (const f of [G => G.give(G.p[1], 'hold'), (G, p) => { p.act = { name: 'shot', t: 0 }; }]) { const G = empty({}), p = put(G.p[0], 0, 5, { yaw: 0 }); G.poss = 0; G.give(p, 'drib'); G.moves.cross(p, 'inout'); p.cr.t = MOVES.inout.late; f(G, p); G.moves.go(p); assert.equal(p.vx, 0); assert.equal(p.cr.go, null); assert.ok(!p.burst); } });
   test('whoever falls for it does so as he goes', () => { const G = empty({}), p = put(G.p[0], 0, 5, { yaw: 0 }), e = put(G.p[5], 0, 6); G.poss = 0; G.give(p, 'drib'); G.rnd = () => 0; G.moves.cross(p, 'inout'); assert.ok(!(e.stun > 0)); p.cr.t = MOVES.inout.late; G.moves.go(p); assert.ok(e.stun >= MOVES.inout.bite[2]); });
+});
+
+describe('linked dribbles', () => {
+  test('the second and third changes start with a real catch and stay live until the push', () => {
+    for (const side of [-1, 1]) {
+      const seen = [], H = HANDLES.tripleCross;
+      const { p } = handle('tripleCross', { side }, (G, p, t) => {
+        if (t < H.touch[0][1][0]) return;
+        const holding = H.touch.findIndex(([, first, ...rest], i) => t >= first[0] && (i === H.touch.length - 1 || t <= rest.at(-1)[0]));
+        assert.equal(G.moves.busy(p), holding < 0);
+        assert.equal(p.dw.touch, holding >= 0);
+        if (holding >= 0 && seen.at(-1) !== p.sd) seen.push(p.sd);
+      });
+      assert.deepEqual(seen, [side, -side, side, -side]);
+      assert.equal(p.sd, -side);
+    }
+  });
+  test('the ball goes through the split, then across the front of the lead foot', () => {
+    for (const side of [-1, 1]) {
+      const hits = [];
+      handle('legsCross', { side }, (G, p) => {
+        if (G.ev.filter(e => e.n === 'bounce').length === hits.length) return;
+        const foot = at(p, (side < 0 ? 'L' : 'R') + ' Foot');
+        hits.push(G.dribble.local(p, G.ball)[2] - G.dribble.local(p, { x: foot[0], y: foot[1], z: foot[2] })[2]);
+      });
+      assert.equal(hits.length, 2);
+      assert.ok(hits[0] < -.08 && hits[1] > .08, hits.join(', '));
+    }
+  });
+  test('the V in front runs across the chest, the one at the side runs along the hip', () => {
+    for (const k of ['frontV', 'sideV']) {
+      const x = [], z = [];
+      handle(k, { side: 1, speed: 1.5 }, (G, p, t) => {
+        if (t < .12 || t > HANDLES[k].touch.at(-1).at(-1)[0]) return;
+        const [out, , forward] = G.dribble.local(p, G.ball);
+        x.push(out); z.push(forward);
+        assert.equal(p.sd, 1);
+      });
+      const span = a => Math.max(...a) - Math.min(...a);
+      if (k === 'frontV') assert.ok(span(x) > .38 && span(z) < .24);
+      else assert.ok(span(z) > .34 && span(x) < .20);
+    }
+  });
+  test('the stick and a rising bounce can reach every combination', () => {
+    const seen = new Set();
+    for (const speed of [0, 2, 3]) for (const toward of [-1, 0, 1]) for (const sprint of [false, true]) {
+      const c = { speed, toward, sprint, near: 1.7, han: 95, still: !speed && !toward };
+      for (const k of [askedMove('change', c), 'hesitate', 'hang']) {
+        assert.equal(offBounce(k, c, .38), k);
+        assert.equal(offBounce(k, { ...c, near: .9 }, .75), k);
+        for (let i = 66; i < 100; i++) seen.add(offBounce(k, c, i / 100));
+      }
+    }
+    for (const k in COMBOS) assert.ok(seen.has(k), k);
+  });
+  test('Move from a hold or during free flight keeps the plain crossover', () => {
+    for (const [st, phase, key] of [['hold', .76, 'cross'], ['drib', .4, 'cross'], ['drib', .76, 'poundCross']]) {
+      const G = empty({ user: true }), p = put(G.p[0], 0, -8, { yaw: 0, sd: -1, vz: 2 });
+      G.poss = 0; G.ctrl = p; G.give(p, st);
+      p.a = { ...p.a, han: 97 }; p.drp = phase;
+      G.controls.stick = { x: 1, z: 0 };
+      G.moves.cross(p);
+      assert.equal(p.cr.k, key);
+    }
+  });
 });

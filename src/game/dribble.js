@@ -3,9 +3,9 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { CT } from './court.js';
 import { curve } from '../animation/dunks.js';
 import { MOVES } from '../animation/moves.js';
-import { HANDLES } from '../animation/handles.js';
+import { CATCH_PHASE, COMBOS, HANDLES } from '../animation/handles.js';
 // release, floor and catch within one bounce; hand pitch (fingers up is positive) and how far the ball sits off the palm and along the fingers
-const PHR = .27, PHF = .44, PHC = .66, PITCH = [[0, .22, .142, .10], [.12, .02, .142, .105], [.21, -.38, .132, .125], [.27, -.80, .105, .16], [.36, -1.02, .10, .16], [.52, -.42, .115, .145], [.66, .02, .125, .13], [.78, .25, .142, .105], [1, .22, .142, .10]];
+const PHR = .27, PHF = .44, PHC = CATCH_PHASE, PITCH = [[0, .22, .142, .10], [.12, .02, .142, .105], [.21, -.38, .132, .125], [.27, -.80, .105, .16], [.36, -1.02, .10, .16], [.52, -.42, .115, .145], [.66, .02, .125, .13], [.78, .25, .142, .105], [1, .22, .142, .10]];
 // Ball centre measured out from the palm and along the fingers, in metres.
 export const DRIBBLE_GRIP = [.13, .11];
 // Post dribble: phase, wrist below the shoulder and ahead of it. Follow
@@ -100,6 +100,9 @@ export class Dribble {
       const sh = this.shoulder(p, hand(n)), P = place(K, t), far = Math.hypot(...P.map((x, m) => x - sh[m])), B = far > REACH * S * p.rig.armL ? P.map((x, m) => sh[m] + (x - sh[m]) * REACH * S * p.rig.armL / far) : P, N = unit([g * curve(K, t, 4), curve(K, t, 5), curve(K, t, 6)]), a = unit(B.map((x, m) => x - sh[m])), f = [a[0], a[1], a[2] + .55], d = f[0] * N[0] + f[1] * N[1] + f[2] * N[2], F = unit(f.map((x, m) => x - N[m] * d)); return { i: hand(n) > 0 ? 0 : 1, B, P, f: F, n: N, w: B.map((x, m) => x - N[m] * .13 - F[m] * .11) };
     };
     let k = 0; while (k < T.length - 1 && t >= T[k + 1][1][0]) k++; const [n, ...K] = T[k], off = K[K.length - 1][0], next = T[k + 1], fly = next && t > off; let h = grip(K, Math.min(t, off), n), B = h.B, P = h.P; D.touch = !fly;
+    // A combination can change hands twice before the last push. A
+    // spin or gather between bounces starts from the most recent catch.
+    if (COMBOS[q.k]) p.sd = hand(n);
     // Only target the receiving hand once it starts reaching. Even a
     // zero-weight target can redirect a hand still leaving the old pose.
     const ready = off - .14;
