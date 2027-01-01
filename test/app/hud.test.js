@@ -56,6 +56,21 @@ describe('the touch buttons', () => {
     G.give(G.p[5]); again(); assert.ok(el('bP').hidden && !el('bM').hidden && !el('bS').hidden);
   });
   test('at the line there is only Shoot', () => { const G = mine(), { again } = show(G); assert.ok(!el('bP').hidden); G.freeThrows.setup({ p: G.p[0], n: 1 }); again(); assert.ok(el('bP').hidden && el('bM').hidden && !el('bS').hidden); G.phase = 'live'; again(); assert.ok(!el('bP').hidden && !el('bM').hidden); });
+  test('Jump stays hidden until the opponent releases the last free throw', () => {
+    for (const then of [null, { t: 1 }]) {
+      const G = mine(), { again } = show(G), p = G.p[5];
+      G.freeThrows.setup({ p, n: 2, then });
+      const check = hidden => { again(); assert.equal(el('bS').hidden, hidden); assert.equal(el('bP').hidden, hidden); };
+      check(true);
+      until(G, () => p.st.fta === 1);
+      check(true);
+      until(G, () => G.ball.own === p);
+      check(true);
+      until(G, () => p.st.fta === 2);
+      check(false);
+      assert.equal(words()[0], 'Jump');
+    }
+  });
   test('are others in practice', () => { const G = game({ user: true, solo: true }), { again } = show(G); assert.deepEqual(words(), ['Shoot', 'Spot', 'Move']); assert.ok(el('bR').hidden); Object.assign(G.ball, { own: null, st: 'free' }); again(); assert.deepEqual(words(), ['Jump', 'Ball', 'Move']); });
   test('the screen button stays lit while somebody is coming to screen', () => { const G = mine(), { again } = show(G); assert.ok(!el('bR').classes.has('called')); G.controls.press('screen'); assert.ok(G.picks.cur); again(); assert.ok(el('bR').classes.has('called')); G.picks.clear(); again(); assert.ok(!el('bR').classes.has('called')); });
   test('on defense the same button is for screens, and your own man has the ring', () => { const G = mine(), { again, marks } = show(G); assert.equal(text('bR'), 'Screen'); G.give(put(G.p[6], 0, -5), 'drib'); G.ctrl = G.p[1]; again(); assert.equal(text('bR'), 'Screens'); assert.ok(!el('bR').hidden); assert.equal(marks.mate, G.p[6]); G.matchups.assign(0, G.p[8], G.p[1]); again(); assert.equal(marks.mate, G.p[8]); G.phase = 'dead'; again(); assert.equal(marks.mate, null); assert.ok(el('bR').hidden); });

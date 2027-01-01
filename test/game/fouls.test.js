@@ -77,7 +77,19 @@ describe('free throws', () => {
     const missed = () => { const G = line(2); run(G, .5); launch(G, [.999]); G.ball.shot.done = true; return G; }; let G = missed(); Object.assign(G.ball, { x: 2, y: .12, z: HOOP + 1.9, vx: 0, vy: 0, vz: 0 }); until(G, () => !G.freeThrows.cur.gone, 9); assert.ok(G.freeThrows.cur.due === false && G.freeThrows.cur.i === 1);
     G = missed(); until(G, () => !G.freeThrows.cur.gone, 10, G => { Object.assign(G.ball, { x: 0, y: 9, z: 0, vx: 0, vy: 0, vz: 0 }); }); assert.equal(G.ball.own, G.p[0]);
   });
-  test('nobody jumps until the ball is at the rim', () => {
+  test('the user can jump as soon as the opponent releases the last live free throw', () => {
+    const G = line(2, { user: true }, 5);
+    until(G, () => G.p[5].st.fta === 1);
+    G.controls.press('shoot');
+    assert.equal(G.ctrl.act, null);
+    G.controls.release('shoot');
+    until(G, () => G.p[5].st.fta === 2, 15);
+    assert.ok(G.freeThrows.inAir());
+    G.controls.press('shoot');
+    assert.equal(G.ctrl.act?.name, 'block');
+    assert.ok(G.ctrl.act.both);
+  });
+  test('computer players wait until the ball is at the rim', () => {
     const G = launch(line(1), [.999]), q = G.p[5]; assert.equal(G.phase, 'live'); assert.equal(G.freeThrows.inAir(), true); G.defense.jump(q); assert.equal(q.act, null);
     G.ball.shot.hit = true; assert.equal(G.freeThrows.inAir(), false); G.defense.jump(q); assert.equal(q.act.name, 'block');
   });
