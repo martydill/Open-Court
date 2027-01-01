@@ -68,6 +68,13 @@ export class Flight {
   }
   // --------------------------------------------------------------- in somebody's hands
   carried(b, p, dt) {
+    // Before replacing the last two dribble samples, keep the speed of
+    // the bounce relative to the runner. Only the visible pickup uses it.
+    const a = p.act, step = p.dw?.step;
+    if (b.st === 'act' && a?.name === 'shot' && a.drib && !a.post && a.sp > .6 &&
+        a.pickup === undefined && b.py != null && step > 0) {
+      a.bounce = [(b.x - b.px) / step - a.mv[0], (b.y - b.py) / step, (b.z - b.pz) / step - a.mv[1]];
+    }
     b.px = b.x; b.py = b.y; b.pz = b.z; b.lead = null; const c = Math.cos(p.yaw), s = Math.sin(p.yaw), at = (l, y, f) => { b.x = p.x + c * l + s * f; b.y = y; b.z = p.z - s * l + c * f; }; // l to his left, f in front of him
     if (b.st === 'drib') this.G.dribble.step(p, dt, at); else if (b.st === 'hold' || b.st === 'pact') { this.held(b, p, at); this.grounded(b, p); this.gather(b, p, dt); } else if (b.st === 'act' && p.act) this.inAction(b, p, dt, at);
     if (b.st === 'pact' && p.act?.name === 'pass') this.windup(b, p, dt);
@@ -126,7 +133,9 @@ export class Flight {
     // plants, incoming lobs and post shots have their own paths.
     const age = a.t - (a.t0 ?? 0);
     const running = a.name === 'layup' ? a.t0 < .4 && a.D?.base !== 'shot' && !a.D?.lob : !a.post && a.sp > .6;
-    if (a.drib && running && age < .11) {
+    const end = a.name === 'shot' ? .155 : .11;
+    // The descending half of a pump fake also crosses the pickup time.
+    if (a.drib && running && age < end && !(a.fake && a.fake.up <= 0)) {
       // An immediate shot after a reset has no previous bounce at his feet.
       if (a.pickup === undefined) {
         const last = b.drawn || [b.px, b.py, b.pz];
@@ -135,8 +144,15 @@ export class Flight {
       if (!a.pickup) return;
       const [x, y, z] = a.pickup;
       const from = [x + p.x - a.x, y, z + p.z - a.z];
-      const w = 1 - sm(0, .11, age);
+      const w = 1 - sm(0, end, age);
       b.lead = [b.x, b.y, b.z].map((v, i) => mix(b.lead?.[i] || 0, from[i] - v, w));
+      if (a.bounce) {
+        // A cubic tangent carries a rising bounce through the first
+        // frames and reaches the shot with no offset or residual speed.
+        const glide = age / a.rate * (1 - age / end) ** 2;
+        for (let i = 0; i < 3; i++) b.lead[i] += clamp(a.bounce[i], -3, i === 1 ? 6 : 3) * glide;
+        b.lead[1] = Math.max(CT.B - b.y, b.lead[1]);
+      }
     }
   }
   // --------------------------------------------------------------- on its way to a teammate

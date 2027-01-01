@@ -99,6 +99,16 @@ export class Posing {
   // p.hl: his speed a moment ago, his best speed lately, seconds since he began, and the way he was going
   pullUp(f, dt) {
     const { p, a, sp } = f, h = p.hl || (p.hl = { v: sp, top: 0, t: 9, dx: 0, dz: 1, ahead: 0 }), slowing = dt > 0 ? (h.v - sp) / dt : 0; h.top = Math.max(sp, h.top - 5 * dt); h.v = sp; h.t += dt;
+    // Read the change in court velocity before turning it into the new
+    // body frame. Looking toward the rim alone is not an acceleration.
+    // A full stop has its own knee load timed to the lead shoe below.
+    if (dt > 0 && h.vx != null && !a && !p.halts) {
+      const x = (p.vx - h.vx) / dt, z = (p.vz - h.vz) / dt;
+      f.drive = clamp((f.s * x + f.c * z) / 16, -1, 1);
+      f.bank = clamp((f.c * x - f.s * z) / 16, -1, 1);
+    }
+    h.vx = a || p.off ? null : p.vx;
+    h.vz = p.vz;
     if (a || p.sp || p.stun > 0 || p.off || p.emo) h.t = 9; else if (h.t > 1 && p.halts && sp > .5 && sp < 5.2 && slowing > 9 && h.top > (p.hs ? 2.2 : 4.2)) { h.t = h.top = 0; h.dx = p.vx / sp; h.dz = p.vz / sp; h.ahead = clamp(f.vf / sp, 0, 1); }
     if (h.t < .5 && !p.halts && sp > .8) h.t = .5; f.stop = sm(0, .12, h.t) * (1 - sm(.42, .85, h.t)); // off again: he comes out of it at once
     if (h.t < .5) { const d = sp / (2 * (p.strideRate ?? 17)); f.halt = { t: h.t, x: p.x + p.vx * d, z: p.z + p.vz * d, dx: h.dx, dz: h.dz, yaw: p.yaw + clamp(wrap((p.heads ?? p.yaw) - p.yaw), -2.4, 2.4), spread: mix(.38, .50, h.ahead) }; }

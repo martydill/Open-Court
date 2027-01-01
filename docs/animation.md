@@ -34,6 +34,8 @@ In **Loose balls**, watch which hand braces a one-handed dive and which knee com
 
 In **Dribbling**, compare **Crossover into a drive** with **Hesitation into a crossover and drive**. Watch the free arm come forward as the player stays low through the first stride. In **Shots**, compare **Hesitation into a pull-up** with **Stepback jump shot**. Scrub from the last bounce into the gather. The hips should stay low until the legs extend for the shot. Use Mirror to check the other hand.
 
+For a jump shot off a moving dribble, `balance` projects the approach velocity onto the shooter's turning shoulders. The hips counter the last step as the torso squares up. `Flight.carried` uses the duration of the last bounce sample to measure its velocity relative to the runner. The displayed ball keeps part of that speed through the pickup and meets the captured motion with zero extra velocity at .155 on the shot clock. A pump fake only uses the pickup on the way up. In `test/gait.test.js`, check the change in displacement across successive frames of each pull-up with either hand.
+
 Under **Passes and catches**, compare **Catch in stride and drive** with **Catch, one bounce and pull up**. Watch the free hand shield the first bounce. On the pull-up, scrub back from takeoff to see the trailing foot catch up and the forefeet settle before the knees extend.
 
 Under **Handling the ball**, mirror **Pivot**. The heel should turn around the ball of the planted foot while the other shoe lifts clear. `Rig.pivotStep` holds that point in court space. When braking out of a run, `Rig.stepping` carries the incoming shoe velocity into the stop so the foot can finish its stride. The checks in `test/body.test.js` follow the shoes through both turns and gathers.

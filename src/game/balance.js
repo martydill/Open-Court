@@ -59,10 +59,15 @@ export function balance(f, pose) {
   }
   if (a?.name === 'shot' && !a.ft && !a.fake && a.t < .36) {
     if (a.drib) {
-      // Keep forward momentum through the gather, then lift from the dip.
+      // The last stride can be across the basket or away from it.
+      // Follow its direction as the shooter squares up over the plant.
+      const [x, z] = a.mv, speed = Math.hypot(x, z) || 1;
       const gather = sm(.8, 4, a.sp) * (1 - sm(.10, .30, a.t));
-      pose.gatherLean = .17 * gather;
-      pose.nod = [-.13 * gather, 0, 0];
+      const forward = (f.s * x + f.c * z) / speed, side = (f.c * x - f.s * z) / speed;
+      pose.gatherLean = (.055 + .115 * forward) * gather;
+      pose.seat += .057 * forward * gather;
+      pose.shift -= .053 * side * gather;
+      pose.nod = [-.13 * forward * gather, -.075 * side * gather, 0];
     }
     if (a.post) {
       // Keep the hips behind the eyes as the shot clip turns to the rim.
@@ -281,7 +286,7 @@ function respond({ ag, sp }, pose) {
 
 // Over the outside shoe on the way into the turn, then past it. Use the
 // direction of the impulse in the player's frame, including a reversal.
-function plant({ p, c, s, way, stop, push, own, sp }, pose) {
+function plant({ p, c, s, way, stop, push, own }, pose) {
   if (stop) {
     const h = p.hl, load = stop * (1 - sm(.25, .53, h.t));
     const side = c * h.dx - s * h.dz;
@@ -299,16 +304,7 @@ function plant({ p, c, s, way, stop, push, own, sp }, pose) {
     pose.round += .22 * h.ahead * carry;
     return;
   }
-  if (!push) {
-    // Smaller changes of pace don't trigger a planted cut. Follow the
-    // requested change of speed without affecting the shot lean.
-    if (own || p.tox == null || p.toz == null) return;
-    const start = clamp((p.tox - p.vx) * s + (p.toz - p.vz) * c, -3, 3) / 3;
-    const k = sm(.4, 2.4, sp);
-    pose.bow += .105 * k * Math.max(0, start);
-    pose.seat += .053 * k * Math.max(0, -start);
-    return;
-  }
+  if (!push) return;
   const side = c * way.ax - s * way.az, forward = s * way.ax + c * way.az;
   const leave = way.stay ? sm(0, .14, way.t) : sm(way.on - .035, way.off, way.t);
   const load = push * (1 - leave) * way.room, drive = push * leave * way.room;

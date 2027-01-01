@@ -58,22 +58,34 @@ export class Movement {
   }
   // Metres per second squared. A hard cut first sheds the old stride, then
   // pushes off as speed falls. The same limit applies to both axes together.
-  stride(p, w, speed, target, dot) {
+  stride(p, w, speed, target, angle) {
     const agility = clamp(1 + .10 * (p.a.spd - 6.2) - .0012 * ((p.pl.lb || 220) - 220), .85, 1.15);
     const braking = 18.5 * agility;
     if (p.halts) return braking;
-    const first = 1 - sm(.5, 3.8, speed);
-    const push = (12 + (w.sprint ? 6 : 3) * first + (w.shuffle ? 2 : 0)) * agility;
-    const angle = dot / (speed * target || 1);
+    // Load the first step, push hardest off the toe, then shorten the
+    // impulse as the runner settles into the requested pace.
+    const first = (.72 + .28 * sm(0, .75, speed)) * (1 - sm(.75, 3.8, speed));
+    const drive = 12 + (w.sprint ? 6 : 3) * first + (w.shuffle ? 2 : 0);
+    const push = drive * (1 - .44 * sm(.68, 1, speed / target)) * agility;
     const cut = sm(.15, 1, 1 - angle) * sm(.4, 2, speed);
     return mix(push, braking, Math.max(cut, sm(0, 1, speed - target)));
   }
   accelerate(p, w, top, dt) {
-    const tx = w.x * top, tz = w.z * top, dv = hyp(tx - p.vx, tz - p.vz), target = hyp(tx, tz), dot = tx * p.vx + tz * p.vz;
+    let tx = w.x * top, tz = w.z * top;
+    const target = hyp(tx, tz), dot = tx * p.vx + tz * p.vz;
     p.halts = target < .3;
     const dec = dot < 0 || p.halts, tired = 1 - .25 * this.G.fatigue.tired(p);
-    p.strideRate = w.manual && !p.post && !p.sp && !p.hs && !p.act
-      ? this.stride(p, w, hyp(p.vx, p.vz), target, dot) * tired : null;
+    p.strideRate = null;
+    if (w.manual && !p.post && !p.sp && !p.hs && !p.act) {
+      const speed = hyp(p.vx, p.vz), angle = dot / (speed * target || 1);
+      p.strideRate = this.stride(p, w, speed, target, angle) * tired;
+      // Brake across the old stride before opening up the new one. Give
+      // the plant predictor the very same direction as the applied force.
+      const turn = sm(2, 5, speed) * sm(.25, 1, 1 - angle);
+      tx *= 1 - .38 * turn;
+      tz *= 1 - .38 * turn;
+    }
+    const dv = hyp(tx - p.vx, tz - p.vz);
     const acc = (p.strideRate ?? (dec ? 17 : 12.5) * tired) * dt;
     p.tox = tx; p.toz = tz;
     if (dv > acc) { p.vx += (tx - p.vx) / dv * acc; p.vz += (tz - p.vz) / dv * acc; if (dec && dv > 5.2 && !p.sq) { p.sq = .8; this.G.emit('squeak', { x: p.x, z: p.z }); } } else { p.vx = tx; p.vz = tz; } p.sq = Math.max(0, (p.sq || 0) - dt);
