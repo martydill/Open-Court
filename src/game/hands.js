@@ -83,7 +83,28 @@ export class Hands {
   // --------------------------------------------------------------- with the ball
   // one hand on the ball, the other out to the side or up against a defender
   dribbling(f) {
-    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j); H[i] = { p: W(...D.w), f: dv(...D.f), n: dv(...D.n), w: 1, on: D.touch ? DRIBBLE_GRIP : null, pole: [.05, -.30, -.95], rate: 26 }; F[i] = D.touch ? 1 : .45; if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
+    const { p, W, dv, H, F } = f, A = p.A, D = p.dw, i = D.i, j = 1 - i, g = sign(j);
+    const wrist = W(...D.w), fingers = dv(...D.f), palm = dv(...D.n);
+    let on = D.touch ? DRIBBLE_GRIP : null, roll = 0;
+    if (D.grip) {
+      // The bounce moves from the palm to the pads. As the wrist tips
+      // over, leave room for the knuckles and keep the ball on its path.
+      const [out, along] = D.grip;
+      // On a smaller hand move the wrist forward and lift the palm a
+      // little, keeping the last push within reach of the shorter fingers.
+      const forward = Math.max(0, along - .16 * p.s);
+      const space = Math.max(0, .139 + .5 * forward - out);
+      for (let k = 0; k < 3; k++) wrist[k] += fingers[k] * forward - palm[k] * space;
+      if (D.touch) on = [out + space, along - forward];
+      roll = sm(.115, .16, along);
+    }
+    // A guarded bounce is lower. Keep the elbow outside the ribs as
+    // the wrist follows through under the shoulder.
+    const elbow = .05 + (D.grip ? .12 * A.gk : 0);
+    H[i] = { p: wrist, f: fingers, n: palm, w: 1, on, roll, pole: [elbow, -.30, -.95], rate: 26 };
+    // Spread the fingers while the ball is still on the way up.
+    F[i] = D.touch ? 1 : D.grip ? mix(.45, 1, sm(.45, .63, p.drp)) : .45;
+    if (D.o) { const o = D.o; H[j] = { p: W(...o.w), f: dv(...o.f), n: dv(...o.n), w: o.k, pole: [.05, -.30, -.95], rate: 18 }; F[j] = .45; return; } if (p.cr) return;
     if (f.firstBounce) {
       // Peel the guide hand off the catch and take it across the first
       // stride as a shield, without following the dribble to the floor.
@@ -150,7 +171,17 @@ export class Hands {
   }
   shooting(f) {
     const { a, H, ball: b } = f, bp = [b.x, b.y, b.z]; f.F = [1, 1];
-    if (a.k) { const k = a.k, o = 1 - a.hand; H[a.hand] = { p: [0, 1, 2].map(i => bp[i] - k.n[i] * .142 - k.h[i] * .085), f: k.h, n: k.n, w: 1, on: GRIP, pole: k.pole, rate: 34 }; H[o] = { p: [0, 1, 2].map(i => bp[i] + k.go[i]), f: k.gh, n: k.gn, w: 1 - .4 * sm(a.rel - .05, a.rel, a.t), c: a.kind === 'hook' || a.t > a.rel - .04 ? null : bp, pole: [.50, -.80, .30], rate: 26 }; const { p } = f, h = H[o]; a.guide = { p: [h.p[0] - p.x, h.p[1], h.p[2] - p.z], f: h.f, n: h.n, w: h.w, pole: h.pole }; }
+    if (a.k) {
+      const k = a.k, o = 1 - a.hand;
+      // Let the ball roll off the pads during the final wrist snap.
+      // Only move the hand. The release and the shot forecast share
+      // the same ball path in Shooting.motion.
+      const roll = a.kind === 'hook' || a.fake ? 0 : sm(a.rel - .11, a.rel, a.t);
+      const on = [GRIP[0], GRIP[1] + .048 * roll];
+      H[a.hand] = { p: bp.map((v, i) => v - k.n[i] * on[0] - k.h[i] * on[1]),
+        f: k.h, n: k.n, w: 1, on, roll, pole: k.pole, rate: 34 };
+      H[o] = { p: [0, 1, 2].map(i => bp[i] + k.go[i]), f: k.gh, n: k.gn, w: 1 - .4 * sm(a.rel - .05, a.rel, a.t), c: a.kind === 'hook' || a.t > a.rel - .04 ? null : bp, pole: [.50, -.80, .30], rate: 26 }; const { p } = f, h = H[o]; a.guide = { p: [h.p[0] - p.x, h.p[1], h.p[2] - p.z], f: h.f, n: h.n, w: h.w, pole: h.pole };
+    }
     if (a.dunk) this.dunking(f, bp); else if (a.D) this.finishing(f, { b: bp, sh: a.sh }); else if (a.name === 'layup') this.layupGuide(f, bp);
   }
   // As the shooting arm goes up, the guide hand peels off in front of the

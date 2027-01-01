@@ -35,6 +35,8 @@ function nearest(a, b, c, d) {
 const BUNCHED = [.05, .75], HOLLOW = .6, LESS = .3, FULLER = [.70, -.008];
 function fuller(u) { const y = nz(V().map((_, k) => (k === 1 ? 1 : 0) - u[k] * u[1])), a = y.map((v, k) => Math.sin(HOLLOW) * ((k === 2 ? 1 : 0) - u[k] * u[2]) + Math.cos(HOLLOW) * v); return [Float32Array.from({ length: 9 }, (_, i) => a[i / 3 | 0] * a[i % 3] * FULLER[0]), a.map(v => v * FULLER[1])]; }
 export const RIM_GRIP = [.030, .100]; // where a bar lies in a hand that hangs from it
+// Clearance at the pads as the ball rolls off the hand, thumb first.
+const PEEL = [.015, .001, 0, .006, .012];
 const BALL = .12; // how big the ball is, from its middle
 const CLEAR = .16; // how near its middle a wrist comes
 const ROUND = .018, RING = .2376; // from the middle of the rim's steel to the middle of a finger on it, and the radius of the ring, in metres
@@ -1199,8 +1201,37 @@ export class Rig {
   // Fingers on a ball lie on it: each bone in turn swings toward the middle of the ball, or away from it, until its far end rests on the leather. X: how that bone is turned within the hand, changed in place,
   // i: which it is, five fingers of three with the thumb first, w: how much of it. Everything here is measured from the wrist, in the hand's own frame. The ball is where reach found it, for this hand
   cup(s, i, X, w) {
-    const L = this.L, H = L.fH[s], J = this.cj, c = this.cc, k = i % 3, d = this.cd, o = this.cv, ax = this.cx, Z = this.cz, R = (BALL + [.013, .011, .010][k]) / this.s, a = k ? H[i - 1] : L.H[s ? 'R Hand' : 'L Hand']; if (!i) { const m = L.arm[s].Ha * 9, G = this.G, b = this.by(s); for (let j = 0; j < 3; j++) c[j] = (G[m + j] * b[0] + G[m + 3 + j] * b[1] + G[m + 6 + j] * b[2]) / this.s; }
-    if (!k) for (let j = 0; j < 3; j++) J[j] = H[i][j] - a[j]; const n = k < 2 ? H[i + 1] : H[i], f = k < 2 ? H[i] : H[i - 1], part = k < 2 ? 1 : .85; for (let j = 0; j < 3; j++) { o[j] = (n[j] - f[j]) * part; ax[j] = c[j] - J[j]; } mv(X, 0, o, d); const l = len(d), D = len(ax), at = Math.acos(clamp(dt3(d, ax) / (l * D), -1, 1)), to = Math.acos(clamp((D * D + l * l - R * R) / (2 * D * l), -1, 1)), by = Math.min(clamp(at - to, -.7, k ? .95 : .60) * w, this.ball ? Math.max(-1.1, at - to) : 1);
+    const L = this.L, H = L.fH[s], J = this.cj, c = this.cc, k = i % 3;
+    const d = this.cd, o = this.cv, ax = this.cx, Z = this.cz;
+    const a = k ? H[i - 1] : L.H[s ? 'R Hand' : 'L Hand'];
+    if (!i) {
+      const arm = L.arm[s], m = arm.Ha * 9, G = this.G, b = this.by(s), h = this.hk?.[s];
+      // A receiver shapes the hand around the expected catch. Hand over
+      // to the displayed ball in the last few centimetres of its flight.
+      const ready = h?.cup != null && h.on && h.c ? (this.ball ? sm(.005, .035, gap(this.ball, h.c)) : 1) : 0;
+      for (let j = 0; j < 3; j++) {
+        const actual = G[m + j] * b[0] + G[m + 3 + j] * b[1] + G[m + 6 + j] * b[2];
+        const expected = ready ? arm.pn[j] * h.on[0] + arm.hd[j] * h.on[1] : actual;
+        c[j] = (actual + (expected - actual) * ready) / this.s;
+      }
+      this.contact = this.ball && !ready;
+    }
+    if (!k) for (let j = 0; j < 3; j++) J[j] = H[i][j] - a[j];
+    const n = k < 2 ? H[i + 1] : H[i], f = k < 2 ? H[i] : H[i - 1], part = k < 2 ? 1 : .85;
+    for (let j = 0; j < 3; j++) { o[j] = (n[j] - f[j]) * part; ax[j] = c[j] - J[j]; }
+    mv(X, 0, o, d);
+    const l = len(d), D = len(ax) || 1e-6;
+    // Open the outside fingers from the knuckles out. Leave the
+    // index and middle fingers in contact for the last push.
+    const roll = this.hk?.[s]?.roll || 0;
+    const lift = PEEL[Math.floor(i / 3)] * roll * w * (k + 1) / 3;
+    const R = (BALL + [.013, .011, .010][k] + lift) / this.s;
+    const at = Math.acos(clamp(dt3(d, ax) / (l * D), -1, 1));
+    const to = Math.acos(clamp((D * D + l * l - R * R) / (2 * D * l), -1, 1));
+    // Avoid curling after a ball beyond reach. A finger that would
+    // intersect it must still open fully, even on a loose ball.
+    w *= 1 - sm(.005, .045, D - l - R);
+    const by = Math.min(clamp(at - to, -.7, k ? .95 : .60) * w, this.contact ? Math.max(-1.1, at - to) : 1);
     cr(d, ax, o); if (len(o) > 1e-6) { nz(o); axm(o, by, Z); mm(Z, 0, X, 0, X, 0); mv(Z, 0, d, d); } for (let j = 0; j < 3; j++) J[j] += d[j];
   }
   // From his wrist to the middle of the ball. ball: where that is drawn, if it is anywhere near him: then his fingers give way to it, too, when that hand has nothing to do with it
