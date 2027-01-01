@@ -16,6 +16,8 @@ For a hitch, compare single steps with quarter speed. The viewer records 60 pose
 
 ### Cuts, turns and recoveries
 
+In a sprint, compare a guard with a centre. The guard rides lower and the centre swings his arms farther. The shoulder leads into a sharp cut. Delay the extra knee bend on a stop until the lead shoe has touched down. Check `test/gait.test.js`, `test/footwork.test.js` and the braking checks in `test/body.test.js`.
+
 In **Moving**, compare **Backdoor cut**, **V-cut to the wing**, **Curl around a screen** and **Relocate for the return pass**. The viewer stages the routes with a fixed passer position. In play, `Hands.offer` uses the direction of the ball, the push off the floor and the stop. The runner opens one hand toward the ball and brings both hands up when braking. A catch, screen or contact takes priority.
 
 In **Post**, step through the drop steps and **Turnaround fadeaway**. The head leads the shoulders through the pivot. In **Shots**, compare the feet on a leaner with the shorter jump of a quick shot. `balance.js` times the bend on landing from the landing time in the shot clip. A sideways drift continues into a stride.

@@ -10,6 +10,7 @@ import { HANDLES } from '../animation/handles.js';
 import { drawn } from './dribble.js';
 import { STANDS, TRICKS, into } from '../animation/idles.js';
 import { balance } from './balance.js';
+import { travel } from './gait.js';
 import { react } from './reactions.js';
 import { Hands } from './hands.js';
 import { Footwork } from './footwork.js';
@@ -53,7 +54,7 @@ export class Posing {
       const lag = (1 - clamp(a.hg / .14, 0, 1)) ** 2;
       pose.x = mix(p.x, a.hx, lag); pose.z = mix(p.z, a.hz, lag);
     }
-    balance(f, pose); react(G, f, pose); p.rig.update(pose, dt); G.flight.settle(p, origin);
+    balance(f, pose); travel(f, pose); react(G, f, pose); p.rig.update(pose, dt); G.flight.settle(p, origin);
   }
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
   frame(p) {

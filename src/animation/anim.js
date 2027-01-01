@@ -157,7 +157,7 @@ export class Rig {
     this.pivot = this.takeoff = this.jab = this.pump = this.shuffle = this.parts = this.limbs = this.dt = this.yaw0 = this.lag = this.ahead = this.hips = this.pyaw = this.yr = this.dip = this.dw = this.dm = this.dph = this.kept = this.jumped = this.kin = this.kin2 = this.kt = this.melts = this.turn = this.tl = this.gup = this.sq = this.tws = this.bw = this.shr = this.rnd = this.rise = this.br = this.bz = this.bm0 = this.b = this.hsm = undefined;
     this.ra = this.apart = this.ft = this.ftOn = this.sx = this.sz = this.bv = this.lx = this.lz0 = this.sb = this.xd = this.pr = this.sk = this.seated = this.shf = this.pd = this.hl = this.ht = this.hk = this.ho = this.slid = this.eb = this.wq = this.pvx = this.pvz = this.sj = this.yl = this.swv = this.stops = this.stopped = this.tal = this.offs = this.hi = this.hst = this.rs = this.more = this.plain = undefined;
     this.Y = this.Yt = this.tm = this.ax = this.sm = this.gm = this.gm2 = this.t0 = this.t1 = this.v0 = this.v1 = this.ru0 = this.ru1 = this.rz = this.rd0 = this.rd1 = this.lt = this.ld = this.lp = this.lu0 = this.lu1 = this.lw0 = this.lw1 = this.lz = this.rt = this.rd = this.rp = this.re = this.ru = this.rf = this.rh = this.rm = this.rm2 = this.hf = this.hn = this.hm = this.wa = this.wb = this.wc = undefined; // to work in
-    this.gz = this.twn = this.twl = this.hng = this.lay = this.py = this.vy = this.vyaw = undefined;
+    this.armDrive = this.gz = this.twn = this.twl = this.hng = this.lay = this.py = this.vy = this.vyaw = undefined;
     this.wv = this.wx = this.wy = this.wz = this.FP = this.fq = this.hh = this.p1 = this.p2 = this.sw = undefined; // the same, for write()
   }
   // body proportions: longer or shorter limbs change the skeleton, girth stretches the skin around each bone
@@ -202,7 +202,9 @@ export class Rig {
     // The first strides still have a walk's long arms. Fold the elbows early
     // on push-off and a little at full speed, adding shoulder swing opposite the driving knee.
     this.pump = (this.pump || 0) + ((s.push || 0) - (this.pump || 0)) * (1 - Math.exp(-dt * 23));
-    const drive = (.80 * this.pump * (1 - W.run) + .26 * W.run * this.wm) * (1 - this.aw) * (1 - this.dw) * (1 - this.gw);
+    this.armDrive ??= 1;
+    this.armDrive += ((s.armDrive ?? 1) - this.armDrive) * (1 - Math.exp(-dt * 12));
+    const drive = this.armDrive * (.80 * this.pump * (1 - W.run) + .26 * W.run * this.wm) * (1 - this.aw) * (1 - this.dw) * (1 - this.gw);
     if (drive > .004) {
       ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw);
       const swing = (.47 * this.pump + .42 * W.run) * drive * Math.cos(2 * Math.PI * (this.phase - .41));
@@ -219,7 +221,7 @@ export class Rig {
     // A shooter carries the last stride into the gather. Only the clip's
     // own lean feeds the release calculation through free.
     const lt = (s.pitch || 0) * (1 - this.aw) + (s.actLean || 0) * this.aw;
-    follow(this, 'lean', lt + (s.gatherLean || 0) * this.aw, s.quick || 8, dt, !!s.drib);
+    follow(this, 'lean', lt + (s.strideLean || 0) * (1 - this.aw) + (s.gatherLean || 0) * this.aw, s.quick || 8, dt, !!s.drib);
     this.free += (lt - (s.lent || 0) * (1 - this.aw) - this.free) * (1 - Math.exp(-dt * (s.lent == null && s.quick || 8))); if (Math.abs(this.lean) > .004) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); for (const [b, k] of PITCHED) { axm(ax, this.lean * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
     // his chest turned out of line with his hips, to throw or to catch: s.twist, to his left, in radians
     this.tws ||= 0; follow(this, 'tws', (s.twist || 0) * (1 - this.aw), s.quick || 9, dt, !!s.drib); if (Math.abs(this.tws) > .004) { ax[0] = ax[2] = 0; ax[1] = 1; for (const [b, k] of TWISTED) { axm(ax, this.tws * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
@@ -498,7 +500,10 @@ export class Rig {
       distance = Math.max(distance, len3(p[0] - P[c], p[1] - P[c + 1], p[2] - P[c + 2]));
     }
     const l = Math.max(.01, distance / this.s), g = Math.sign(more);
-    const v = Math.min(Math.abs(more) * l / this.dt, FLING, Math.max(0, go[i] * g) + SURGE * this.dt);
+    // Take another beat to open the arms from a running swing into a
+    // defensive stance or a hold. A hand sent to the ball still goes at once.
+    const acceleration = h?.calm ? 126 : SURGE;
+    const v = Math.min(Math.abs(more) * l / this.dt, FLING, Math.max(0, go[i] * g) + acceleration * this.dt);
     go[i] = g * v;
     return g * v * this.dt / l;
   }
@@ -602,13 +607,14 @@ export class Rig {
       const speed = len2(d.vx, d.vz), across = c * d.vx - n * d.vz;
       // Step to the outside on a drift, back on the opposite foot on a fade.
       const backwards = n * d.vx + c * d.vz < -.35;
+      d.settle = mark.settle;
       d.side = Math.abs(across) > .35 ? Math.sign(across) : backwards ? -mark.side : mark.side;
       d.run = sm(.18, 1.5, speed);
       const reach = .165 * d.run / (speed || 1);
       d.x = d.vx * reach;
       d.z = d.vz * reach;
     }
-    const end = .062 + .105 * d.run;
+    const end = .062 + .105 * d.run + .038 * (d.settle || 0) * (1 - d.run);
     const step = sm(-.025, end, t);
     // A blocker is still reaching on the way down. Let him finish
     // that reach before transferring his weight.
