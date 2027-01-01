@@ -122,6 +122,9 @@ The rendered joints have two corrections. `flesh.js` shapes the elbow tip and th
 
 ## Clothes
 
+- `src/characters/tension.js` reads the two elbows and ankles from the bone matrices in `place`, after live posing or replay interpolation. Positive ankle flexion closes the gap at the front of the shin. The opposite motion gathers the sock over the heel. `test/tension.test.js` checks the sides independently and turns the whole body to catch accidental dependence on the camera or the court.
+- `src/characters/fabric.js` measures the compression cuff in rest metres for both the mesh and its material. The shoe cut sets the starting height for the sock folds. Look along the top of a sleeve in a portrait and down at a planted foot beside a raised heel. The rolled edge should catch light while the fine knit fades at broadcast distance.
+
 - The jersey knit follows the cloth UVs. Its staggered holes fade at the binding and as a pixel approaches the spacing between holes. Sweat darkens the cloth and lowers its roughness, with the strongest patches high on the chest.
 
 - `src/characters/slack.js` gives the shirt room above the waistband, in folds of each man's own. Three staggered ridges bunch diagonally above the tuck. Each has a narrower trough underneath. Lower the ridges with the loose hem and shade the troughs on the welded mesh so both sides of each texture seam agree. The radial clearance stays below 30 mm. Their phase comes from the same three folds as the long ones so the pattern follows the player across kits. Keep it small in front (`FRONT`), because crossed arms and hands on the hips go by the shirt as it was modelled.
