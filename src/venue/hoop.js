@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { canvas, ctex } from '../art/canvas.js';
 import { logo } from '../art/logos.js';
 import { lum, lin } from '../game/league.js';
+import { CT } from '../game/court.js';
+import { HOOKS } from '../render/net.js';
 import { enamel as finish, prints } from './enamel.js';
-import { clamp, dice } from '../math.js';
+import { clamp, dice, sm } from '../math.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), AHEAD = V(0, 0, 1);
 
 // --------------------------------------------------------------- shapes
@@ -108,27 +110,101 @@ function drawClock(g, shot, time) {
 }
 
 // --------------------------------------------------------------- the rim
-// The rim, and the plate it hangs from. It is the same on every basket, because the nets were recorded hanging from this one. front: what the plate is added to
+// The mount stays on the glass. Everything else turns about the pin along
+// the x axis, including the ties at the top of the recorded net.
 export function buildRim(hoop, front, rimZ, enamel, iron) {
-  const Z = rimZ + .381, F = front.add.bind(front), P = (x, y, z) => V(x, y, Z + z), both = fn => { fn(-1); fn(1); };
-  // ---- the plate the rim hangs from. Its top is level with the top of the ring, and its bolts are under the cover, as on an NBA rim.
-  F(enamel, slab(.27, .175, .013, .005, 1), 0, 3.057 - .175 / 2, Z - .0075);
-  both(s => F(enamel, slab(.012, .10, .034, .004, 1), s * .093, 3.0, Z - .029)); F(enamel, rod(P(-.099, 3.0, -.027), P(.099, 3.0, -.027), .0065)); // ears that hold the hinge pin
+  const pivot = .36, height = 3, gauge = .009, radius = CT.R + gauge;
+  const both = fn => { fn(-1); fn(1); };
+  const fixed = (m, g, x = 0, y = 0, z = 0) => front.add(m, g, x, y, rimZ + z);
+  const ring = new Parts(), rg = new THREE.Group();
+  rg.name = 'rim';
+  rg.position.set(0, height, rimZ + pivot);
+  const add = (m, g, x = 0, y = 0, z = 0) => ring.add(m, g, x, y - height, z - pivot);
 
-  // ---- the rim, built around its hinge so that it can bend. It hangs 12 hooks for the net.
-  const ring = new Parts(), rg = new THREE.Group(); rg.name = 'rim'; rg.position.set(0, 3.0, rimZ + .36); const E = (m, g, x = 0, y = 0, z = 0) => ring.add(m, g, x, y - 3.0, z - .36), RR = .2376; // z counts from the middle of the ring
-  const tube = new THREE.TorusGeometry(RR, .009, 20, 128).rotateX(Math.PI / 2);
+  // The spring cover slopes back from the rim to a short foot above the
+  // pad. Draw its side profile in (z, y), then extrude across the board.
+  fixed(enamel, slab(.194, .134, .013, .005), 0, 2.990, .373);
+  const cover = new THREE.Shape();
+  cover.moveTo(.268, 3.000);
+  cover.lineTo(.319, 2.934);
+  cover.lineTo(.365, 2.934);
+  cover.lineTo(.365, 3.015);
+  cover.lineTo(.306, 3.015);
+  cover.closePath();
+  const housing = new THREE.ExtrudeGeometry(cover, { depth: .156, bevelSize: .005, bevelThickness: .005, bevelSegments: 3 });
+  fixed(enamel, housing.rotateY(-Math.PI / 2), .078);
+  // The upper lip follows the plate so the fixed cover stays below the
+  // top surface even at the full breakaway angle.
+  const lip = new THREE.Shape();
+  lip.moveTo(.252, 3.018);
+  lip.lineTo(.267, 2.999);
+  lip.lineTo(.318, 3.018);
+  lip.closePath();
+  add(enamel, new THREE.ExtrudeGeometry(lip, { depth: .164, bevelSize: .002, bevelThickness: .002, bevelSegments: 2 }).rotateY(-Math.PI / 2), .082);
+  both(s => {
+    fixed(enamel, rod(V(s * .080, height, pivot), V(s * .087, height, pivot), .013, 20));
+    fixed(iron, bolt(V(s * .087, height, pivot), V(s, 0, 0), .006, .002));
+  });
+
+  // Keep the playing surface and the dunker's grip on the same circle.
+  const tube = new THREE.TorusGeometry(radius, gauge, 20, 128).rotateX(Math.PI / 2);
   const uv = tube.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) + 2);
-  E(enamel, tube, 0, 3.048, 0);
-  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; E(enamel, new THREE.TorusGeometry(.0085, .0024, 6, 12).rotateY(-a), Math.cos(a) * (RR - .008), 3.0395, Math.sin(a) * (RR - .008)); }
-  { // the plate from the ring back to the spring box, cut to the curve of the ring
-    const s = new THREE.Shape(), a0 = .52; s.moveTo(-.075, .338); s.lineTo(.075, .338); s.lineTo(Math.sin(a0) * RR, Math.cos(a0) * RR); for (let i = 1; i <= 14; i++) { const a = a0 - 2 * a0 * i / 14; s.lineTo(Math.sin(a) * RR, Math.cos(a) * RR); } s.closePath(); const hole = new THREE.Path(); hole.absellipse(0, .272, .026, .012, 0, Math.PI * 2, true); s.holes.push(hole);
-    E(enamel, new THREE.ExtrudeGeometry(s, { depth: .005, bevelEnabled: true, bevelSize: .0012, bevelThickness: .0012, bevelSegments: 1, curveSegments: 16 }).rotateX(Math.PI / 2), 0, 3.0505, 0);
+  add(enamel, tube, 0, CT.RIM);
+  netTies(add, enamel, iron);
+
+  // The broad breakaway plate flares into the rear arc of the rim.
+  // Its inner edge sits outside the cable so the ties can hang freely.
+  const top = new THREE.Shape(), arc = 1.44, inner = .241, outer = .245;
+  top.moveTo(-.086, .363);
+  top.lineTo(.086, .363);
+  top.lineTo(.086, .27);
+  top.quadraticCurveTo(.087, .246, .124, .22);
+  top.bezierCurveTo(.193, .174, .234, .118, outer * Math.sin(arc), outer * Math.cos(arc));
+  top.absarc(0, 0, inner, Math.PI / 2 - arc, Math.PI / 2 + arc);
+  top.lineTo(-outer * Math.sin(arc), outer * Math.cos(arc));
+  top.bezierCurveTo(-.234, .118, -.193, .174, -.124, .22);
+  top.quadraticCurveTo(-.087, .246, -.086, .27);
+  top.closePath();
+  const slot = new THREE.Path();
+  slot.absarc(-.014, .285, .01, Math.PI / 2, 3 * Math.PI / 2);
+  slot.absarc(.014, .285, .01, -Math.PI / 2, Math.PI / 2);
+  top.holes.push(slot);
+  const plate = new THREE.ExtrudeGeometry(top, { depth: .036, bevelSize: .001, bevelThickness: .001, bevelSegments: 2, curveSegments: 16 });
+  // Taper the reinforcement into the round tube on each side. In the
+  // extrusion's coordinates y runs towards the glass and z downwards.
+  const p = plate.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = sm(.03, .214, p.getY(i));
+    p.setZ(i, .005 + (p.getZ(i) - .005) * (.12 + .88 * t));
   }
-  E(enamel, slab(.150, .078, .062, .008), 0, 3.008, .318); E(iron, slab(.118, .004, .040, .001, 1), 0, 2.968, .318); // the spring box
-  both(s => { const a = .98; E(enamel, hose([V(s * Math.sin(a) * RR, 3.043, Math.cos(a) * RR), V(s * .155, 3.012, .205), V(s * .105, 2.984, .268), V(s * .066, 2.980, .312)], .0072, 18, 10)); });
-  ring.into(rg); hoop.add(rg);
+  plate.computeVertexNormals();
+  add(enamel, plate.rotateX(Math.PI / 2), 0, CT.RIM + .005);
+  add(iron, slab(.064, .006, .035, .002, 1), 0, 3.039, .285);
+  add(iron, bolt(V(0, 3.043, .285), UP, .008, .004));
+  ring.into(rg);
+  hoop.add(rg);
+}
+
+// A cable runs through an interrupted sleeve welded under the ring.
+// In each gap a loop wraps round the cable and meets the two free cords.
+function netTies(add, enamel, iron) {
+  const step = 2 * Math.PI / HOOKS, gap = .035, r = .235, y = 3.036;
+  const anchor = .225171; // radius of the first row in game.json
+
+  const cotton = new THREE.MeshStandardMaterial({ color: 0xf5f5f2, roughness: .95 });
+  const sleeve = new THREE.TorusGeometry(r, .0052, 8, 10, step - 2 * gap).rotateX(Math.PI / 2);
+  const wire = rod(V(r, y, -.01), V(r, y, .01), .002, 8);
+  const tie = hose([
+    V(anchor, y, -.002), V(r, y + .004, -.002), V(r + .005, y, 0),
+    V(r, y - .005, .002), V(anchor, y, .002)
+  ], .003, 12, 7);
+  for (let i = 0; i < HOOKS; i++) {
+    const a = i * step;
+    add(enamel, sleeve.clone().rotateY(a - gap), 0, y);
+    add(iron, wire.clone().rotateY(a));
+    add(cotton, tie.clone().rotateY(a));
+  }
 }
 // what a rim is painted with, and the steel in it
 export const rimPaint = () => [finish(), new THREE.MeshStandardMaterial({ color: 0x6b747b, roughness: .45, metalness: .6, vertexColors: true })];
