@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, dice as seeded, sm, TAU } from '../math.js';
 import { dice } from './complexion.js';
+import { tieDepth, tieStyle } from './barber.js';
 import { kind } from '../render/order.js';
 
 // The same strip wraps around each lock at a different offset. Mipmaps
@@ -28,60 +29,69 @@ function fibres() {
   return grain;
 }
 
-function bundle(r, braid, bun, small) {
+function bundle(r, { braid, bun, length }, small) {
   const pos = [], nor = [], colors = [], index = [], uv = [], flow = [], across = [], back = [];
-  const length = .25 + .105 * r(), count = bun ? 12 : braid ? 10 : 26;
-  const sweep = (r() - .5) * .105, waveSize = .008 + .018 * r();
-  const steps = small ? 12 : bun ? 60 : braid ? 84 : 28;
+  const count = bun ? 12 : braid ? 9 : 38;
+  const sweep = (r() - .5) * .061, waveSize = .004 + .011 * r(), fan = .012 + .008 * r();
   // On larger screens, break up the outline with fine strands. Keep
   // the same main locks and random sequence at both levels of detail.
-  const loose = small ? 0 : bun ? 36 : braid ? 0 : 108;
-  for (let j = 0; j < count + loose; j++) {
-    // A loose strand covers about a pixel. A triangular section keeps
-    // its profile round in motion at the cost of three faces per step.
-    const sides = j >= count ? 3 : small ? 5 : bun ? 14 : 9, ring = sides + 1;
+  const loose = small ? 0 : bun ? 36 : braid ? 18 : 90;
+  for (let j = 0; j < count + loose + (bun ? 0 : 1); j++) {
+    const band = j === count + loose, loop = bun || band;
+    const fine = !band && j >= count;
+    const steps = band ? 24 : small ? (braid ? 28 : 12) : bun ? 60 : braid ? 84 : 28;
+    const sides = fine ? 3 : small ? 5 : bun ? 14 : braid ? 9 : 7, ring = sides + 1;
     const phase = j * 2.4, wave = TAU * r();
-    // Scatter fine strands within the outer locks. Keep them close
-    // to the same gathering point at the elastic.
-    const spread = j < count ? Math.sqrt(j / count) : bun ? 1.43 + .28 * Math.sin(phase) : .94 + .22 * Math.sin(phase);
-    const size = .76 + .24 * r(), shade = .68 + .92 * r(), path = [];
+    const spread = !fine ? Math.sqrt(j / count) : bun ? 1.43 + .28 * Math.sin(phase) : .94 + .22 * Math.sin(phase);
+    const size = braid ? .93 + .07 * r() : .76 + .24 * r(), shade = .68 + .92 * r(), path = [];
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps, a = phase + t * (braid ? 2.1 : .8), curl = Math.sin(wave + 9 * t);
-      if (bun) {
-        // Wind each lock through the centre and back over the outside.
-        // Tilt the roll towards the crown so its base meets the scalp.
-        const b = TAU * t, turn = 2 * b + phase, rad = .027 + .018 * spread * Math.cos(turn);
-        const up = rad * Math.sin(b), depth = .023 * spread * Math.sin(turn);
-        path.push(new THREE.Vector3(rad * Math.cos(b), .026 + .8 * up + .6 * depth, -.031 + .6 * up - .8 * depth));
+      const t = i / steps, a = phase + t * .8, curl = Math.sin(wave + 9 * t);
+      if (band) {
+        // Round elastic in the same draw as the locks.
+        path.push(new THREE.Vector3(.016 * Math.cos(TAU * t), .002 + .016 * Math.sin(TAU * t), -.023));
+      } else if (bun) {
+        const b = TAU * t, turn = 2 * b + phase, rad = .022 + .014 * spread * Math.cos(turn);
+        const up = rad * Math.sin(b), depth = .018 * spread * Math.sin(turn);
+        path.push(new THREE.Vector3(rad * Math.cos(b), .004 + .98 * up + .20 * depth, -.020 + .20 * up - .98 * depth));
       } else {
-        // One narrow tie, then a fan of locks falling in a common arc.
-        // Outer locks separate at the tips. Braids interleave more tightly.
-        const w = spread * (.013 + .027 * Math.sin(Math.PI * t) + .016 * t);
-        const plait = braid ? .0034 * Math.sin((small ? 4 : 12) * TAU * t + phase) : .012 * curl * t;
-        const drift = sweep * t + waveSize * Math.sin(7 * t) * t;
-        const fall = length * size * t ** 1.55;
-        path.push(new THREE.Vector3(drift + w * Math.cos(a) + plait,
-          .070 * Math.sin(Math.PI * t) * Math.exp(-2 * t) - fall + w * Math.sin(a) * (1 - t),
-          -.005 - .135 * (1 - Math.exp(-6 * t)) + .032 * t + w * Math.sin(a) * t + .014 * t * curl
+        // Open out beyond the elastic, turning the cross section from
+        // vertical to horizontal as the locks fall behind the neck.
+        const f = sm(.04, .54, t), turn = 1.57 * f;
+        const w = spread * (.008 + fan * Math.sin(Math.PI * t) + .012 * t);
+        let x = w * Math.cos(a) + .011 * curl * t, y = w * Math.sin(a) + .010 * t * curl;
+        if (braid) {
+          // Three sections crossing alternately over and under.
+          const b = TAU * (4 * t + j / 3), plait = (.010 - .004 * t) * sm(.035, .16, t);
+          x = plait * Math.sin(b) + .005 * spread * Math.cos(a);
+          y = .62 * plait * Math.sin(2 * b) + .005 * spread * Math.sin(a);
+        }
+        const drift = (sweep + waveSize * Math.sin(7 * t)) * t * f;
+        // A plait has less loft. Its weight brings the lower half
+        // back towards the shoulder blades.
+        const fall = length * size * t ** (braid ? 1.36 : 1.55);
+        const reach = braid ? .076 : .100;
+        path.push(new THREE.Vector3(drift + x,
+          .032 * Math.sin(Math.PI * t) * Math.exp(-2 * t) - fall + y * Math.cos(turn),
+          -reach * (1 - Math.exp(-.62 * t / reach)) + .031 * t * f - y * Math.sin(turn)
           + waveSize * Math.sin(fall * 40) * t));
       }
     }
     const base = pos.length / 3;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps, p = path[i];
-      const prev = i ? i - 1 : bun ? steps - 1 : 0, next = i < steps ? i + 1 : bun ? 1 : steps;
+      const prev = i ? i - 1 : loop ? steps - 1 : 0, next = i < steps ? i + 1 : loop ? 1 : steps;
       const dir = new THREE.Vector3().subVectors(path[next], path[prev]).normalize();
-      const u = new THREE.Vector3().crossVectors(dir, bun ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0)).normalize();
+      const u = new THREE.Vector3().crossVectors(dir, loop ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0)).normalize();
       const v = new THREE.Vector3().crossVectors(dir, u);
-      const radius = bun ? .014 : braid ? .010 * (1 - .35 * t) * Math.min(1, (1 - t) * 30)
-        : (.015 - .005 * spread) * (1 - t ** 2) * (.64 + .36 * Math.sin(Math.PI * t));
+      const radius = band ? .0038 : bun ? .0115 : braid ? .009 * (1 - .44 * t) * (1 - sm(.88, 1, t))
+        : (.012 - .004 * spread) * (1 - t ** 2) * (.77 + .23 * Math.sin(Math.PI * t));
       // A second vertex at the seam keeps the texture running along
       // the lock. The outer hairs come loose sooner than the centre.
-      const width = j >= count ? radius * (.024 + .013 * Math.cos(wave)) : bun || braid ? radius : radius * (1 - .65 * sm(.68, 1, spread) * sm(.1, .85, t));
+      const width = fine ? radius * (.024 + .013 * Math.cos(wave)) : loop || braid ? radius : radius * (1 - .65 * sm(.68, 1, spread) * sm(.1, .85, t));
       for (let k = 0; k <= sides; k++) {
-        const a = TAU * (k % sides) / sides + (braid && !bun ? t * 19 : 0);
+        const a = TAU * (k % sides) / sides + (braid && !band ? t * 19 : 0);
         const n = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v, Math.sin(a));
-        const tone = shade * (1.40 + .22 * Math.cos(3 * a + phase)) * (.70 + .44 * spread);
+        const tone = band ? .28 : shade * (1.40 + .22 * Math.cos(3 * a + phase)) * (.70 + .44 * spread);
         const groove = small ? 0 : Math.cos(4 * a + phase + TAU * t);
         const strand = width * (1 + (bun ? .087 : .041) * groove);
         pos.push(p.x + n.x * strand, p.y + n.y * strand, p.z + n.z * strand);
@@ -90,7 +100,7 @@ function bundle(r, braid, bun, small) {
         nor.push(n.x, n.y, n.z); colors.push(tone, tone, tone);
         if (!bun) {
           // A small second bend towards the ends. Leave the tie fixed.
-          const flex = .28 * length * size * t * t;
+          const flex = band ? 0 : .28 * length * size * t * t;
           across.push(flex, 0, 0);
           back.push(0, 0, -flex);
         }
@@ -133,22 +143,27 @@ function sheen(shader) {
     float back=dot(tangent,normalize(view+vec3(.43,.28,.86)));
     light+=.46*pow(saturate(1.-back*back),11.);
     float front=saturate(dot(normal,halfLight));
-    float strands=smoothstep(.36,.98,sampledDiffuseColor.g);
-    outgoingLight+=vec3(.052,.046,.040)*light*front*front*(.21+1.5*strands);
+    // Preserve the broader groups of fibres as the fine grain
+    // disappears into the mipmaps. The band is matte.
+    float strands=smoothstep(.48,.83,sampledDiffuseColor.g);
+    float acrossLock=.5+.5*cos(56.54867*vMapUv.x+1.8*sin(5.*vMapUv.y));
+    float grain=mix(strands,acrossLock,.31*(1.-smoothstep(.014,.043,fwidth(vMapUv.x))));
+    outgoingLight+=vec3(.058,.050,.044)*light*front*(.08+1.86*grain)*smoothstep(.31,.74,vColor.g);
     #include <opaque_fragment>
   `);
 }
 
 // The tie follows the skull exactly. A damped pendulum responds to changes
 // in velocity, including the movement of the tie when the head turns.
-export function tied(p, scalp, bend, small) {
-  const [style, , color] = p.look.hair || [];
-  if (!['braids', 'swept', 'twist'].includes(style)) return null;
-  const r = dice(p, 313), bun = style === 'twist' || Math.abs(r() - .5) < .13;
-  const root = new THREE.Vector3(...bend(bun ? [0, 1.974, -.040] : [0, 1.963, -.055]));
+export function tied(p, scalp, pts, small) {
+  const tie = tieStyle(p);
+  if (!tie) return null;
+  const { bun, braid, height } = tie;
+  const root = new THREE.Vector3(0, height, tieDepth(pts, height));
+  const color = p.look.hair[2];
   const material = kind(new THREE.MeshStandardMaterial({ map: fibres(), vertexColors: true, roughness: .72, color: new THREE.Color(...color) }), 'hair');
   if (!small) material.onBeforeCompile = sheen;
-  const mesh = new THREE.Mesh(bundle(r, style === 'braids', bun, small), material);
+  const mesh = new THREE.Mesh(bundle(dice(p, 314), tie, small), material);
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false;
   scalp.add(mesh);
@@ -172,7 +187,7 @@ export function tied(p, scalp, bend, small) {
         speed.x -= impulse * (force.z - .44 * force.y);
         speed.y += impulse * force.x;
         const steps = Math.ceil(dt * 120), h = dt / steps;
-        const follow = bun ? 0 : 1 - Math.exp(-h * (style === 'braids' ? 14 : 10));
+        const follow = bun ? 0 : 1 - Math.exp(-h * (braid ? 14 : 10));
         for (let i = 0; i < steps; i++) {
           speed.x -= (angle.x * 78 + speed.x * 7) * h;
           speed.y -= (angle.z * 64 + speed.y * 6) * h;

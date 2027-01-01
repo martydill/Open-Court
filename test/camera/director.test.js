@@ -19,6 +19,23 @@ describe('following play', () => {
   test('and from the two angles that stay with him, when he doesn’t', () => assert.deepEqual(lost(['close', 'film'], WIDE, FAR), []));
   test('and from the others too', () => assert.deepEqual(lost(ALL, WIDE, FAR), []));
   test('and with the camera turned, tilted or zoomed', () => { for (const view of ALL.filter(v => v !== 'film')) for (const yaw of [0, .8, 2, -2.5]) for (const tilt of [-.2, 0, .3]) for (const zoom of [.7, 1.4]) for (const [x, z] of [[-7, 13], [7, -13], [0, 6]]) { store('view', { n: view, yaw, el: tilt, zoom }); const s = start(), [me, mate] = s.G.p; holds(s.G, mate, -x, -z * .8); s.G.ctrl = me; put(me, x, z); s.cut(); s.play(1.5); const at = sees(s.cam, me, 1.78); assert.ok(!at.behind && at.h <= 1 && at.v <= 1, `${view} turned ${yaw} tilted ${tilt} zoom ${zoom}, he at ${x} ${z}: ${JSON.stringify(at)}`); } });
+  test('Close centres a sprinting handler and shows the rim before the gather', () => {
+    for (const fps of [30, 60, 120]) for (const aspect of [.46, 1.78]) for (const zoom of [.7, 1]) for (const wing of [-1, 0, 1]) {
+      const { G, cam, D, cut } = start({ view: 'close', aspect }), p = G.p[0];
+      const rim = { x: 0, z: HOOP };
+      holds(G, p, 6 * wing, 0); G.ctrl = p; D.angles.play.zoom = zoom; cut();
+      p.vx = -4 * wing; p.vz = 8;
+      for (let frame = 1; frame <= 1.5 * fps; frame++) {
+        p.x += p.vx / fps; p.z += p.vz / fps;
+        if (zoom === 1 && frame === fps) Object.assign(G.ball, { own: null, shot: { team: 0 }, x: p.x, z: p.z });
+        D.play(1 / fps);
+        const player = sees(cam, p, aspect), ring = sees(cam, rim, aspect, 3.05);
+        const detail = () => JSON.stringify({ fps, aspect, zoom, wing, frame, player, ring });
+        assert.ok(!player.behind && Math.max(player.h, player.v) < .45, detail());
+        if (flat(p, rim) <= 7.5) assert.ok(!ring.behind && Math.max(ring.h, ring.v) < .9, detail());
+      }
+    }
+  });
   test('at full zoom Close keeps up with a sprint across the court or back towards the camera', () => {
     for (const aspect of [.46, 1.78]) for (const across of [false, true]) for (const dribbling of [true, false]) {
       const s = start({ view: 'close', aspect }), [me, mate] = s.G.p;
@@ -28,7 +45,7 @@ describe('following play', () => {
         const distance = frame * DT * 8;
         put(me, across ? -6 + distance : -6, across ? 6 : 6 - distance); s.play(DT);
         const at = sees(s.cam, me, aspect);
-        assert.ok(!at.behind && at.h <= 1 && at.v <= 1, JSON.stringify({ aspect, across, dribbling, frame, at }));
+        assert.ok(!at.behind && at.h <= .45 && at.v <= .45, JSON.stringify({ aspect, across, dribbling, frame, at }));
       }
     }
   });

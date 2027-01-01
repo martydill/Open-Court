@@ -26,7 +26,13 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
   const { sides, off, band } = shaven(used.map(v => ({ at: [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], c: paint(v) })), brow, crown, cut || {});
   // how surely each point is scalp, going by its place on the head and by the paint (softened, as the shader does)
   const L = 48; c.width = c.height = L; g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, L, L); const soft = g.getImageData(0, 0, L, L).data, ink = v => { const i = (clamp(Math.floor((1 - uv[v * 2 + 1]) * L), 0, L - 1) * L + clamp(Math.floor(uv[v * 2] * L), 0, L - 1)) * 4; return [LIGHT[soft[i]], LIGHT[soft[i + 1]], LIGHT[soft[i + 2]]]; }, gold = brow[2] / Math.max(.002, brow[1]), yellow = c => sm(.96, .87, c[2] / Math.max(.002, c[1]) / gold); // fair hair is yellower than skin
-  const scalp = v => { const ax = Math.abs(P[v * 3]), y = P[v * 3 + 1], z = P[v * 3 + 2], line = 1.865 + sm(.045, .085, z) * (.055 + sm(.055, .03, ax) * .012) - sm(-.008, -.026, z) * .080 - sm(-.05, -.09, z) * .012, b = -.010 - .010 * fair, ear = ax > .062 && y < 1.884 ? Math.max(sm(b, b - .008, z), sm(.030, .036, z)) : 1; return sm(line - .030, line - .010, y) * ear; };
+  const scalp = v => { const ax = Math.abs(P[v * 3]), y = P[v * 3 + 1], z = P[v * 3 + 2], line = 1.865 + sm(.045, .085, z) * (.055 + sm(.055, .03, ax) * .012) - sm(-.008, -.026, z) * .080 - sm(-.05, -.09, z) * .012, b = -.010 - .010 * fair, ear = ax > .062 && y < 1.884 ? Math.max(sm(b, b - .008, z), sm(.030, .036, z)) : 1;
+    // End pulled hair above the moving neck. Leave the hair a little
+    // lower behind the ears, tapering towards the middle of the nape.
+    const edge = WOMEN && (style === 'swept' || style === 'twist')
+      ? Math.max(line, 1.832 - .014 * sm(.008, .046, ax)) : line;
+    return sm(edge - .030, edge - .010, y) * ear;
+  };
   const all = P.length / 3, M = new Float64Array(all); for (const v of used) M[v] = scalp(v); const trim = v => lengthAt([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], cut), sure = v => { const m = M[v]; if (cut) return Math.min(m, clamp(edgeAt([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]], cut) / .012 + .5, 0, 1), style === 'fade' ? 1 : sm(.1, .7, trim(v))); const c = ink(v); return m * Math.max(1 - sm(.26, .97, lum(c) / skin), fair * sm(.35, .80, m) * yellow(c), sm(1.955, 1.985, P[v * 3 + 1]), sm(.02, -.03, P[v * 3 + 2]) * sm(1.830, 1.865, P[v * 3 + 1])); };
   // how far each point is from the edge of the hair, going over the skin: hair rises from its edge, wherever that is
   // All of this is by a point's number; spot: the first of those in the same place, which speaks for them
@@ -101,7 +107,7 @@ export function growHair(style, hgt, P, N, uv, tris, im, gentle, bend = p => p, 
       // shells, fine shells and roots all sample the same clumps.
       const crown = sm(1.887, 1.958, y) * sm(.003, .022, q.e);
       const tuft = Math.sin(x * 184 + z * 126) * Math.cos(132 * y - 208 * z);
-      const lift = style === 'twist' ? .78 : swept ? .14 : .27;
+      const lift = WOMEN ? (swept ? .04 : .14) : style === 'twist' ? .78 : swept ? .14 : .27;
       const scale = 1 + crown * Math.min(1, .032 / hgt) *
         (lift + (swept ? .12 : .28) * lock + (swept ? .06 : .19) * tuft);
       for (let i = 0; i < 3; i++) q.t[i] *= scale;
@@ -237,7 +243,7 @@ export function patchHair(m, u, type, under) {
       // nearest twist: the way to its middle, and a number of its own
       vec4 cell(vec3 p){ vec3 i=floor(p),f=fract(p); float d=9.; vec4 r=vec4(0.); for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){ vec3 g=vec3(x,y,z),o=vec3(h31(i+g),h31(i+g+7.3),h31(i+g+13.1)),e=g+o*.7+.15-f; float k=dot(e,e); if(k<d){ d=k; r=vec4(e,o.x); } } return r; }
       // Longitude around the comb direction separates locks. The strands
-      // from the nape and forehead converge at the same point on the crown.
+      // from the nape and forehead converge at the back of the head.
       const vec3 COMB=vec3(${pulled ? COMB.join(',') : '0.,-.148,-.989'});
       vec2 comb(vec3 p){ p.y-=${centre}; float k=dot(p,COMB); return vec2(atan(p.x,p.y-COMB.y*k),k+.537); }
       vec2 crown(vec3 p){ p-=vec3(0.,1.90,-.03); return vec2(atan(p.x,p.z),.095*acos(clamp(p.y/length(p),-1.,1.))+.537); }`)

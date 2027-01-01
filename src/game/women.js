@@ -3,20 +3,20 @@
 const markets = [
   // city, club, code, conference, division, palette, hall, coach, rallying cry
   ['New York', 'Breakers', 'NY', 0, 0, '153053 55e5ca f5feff', 'Pier One', 'Lena Barlow', 'BREAK THE WAVE'],
-  ['Uncasville', 'Beacons', 'CON', 0, 0, '49275a ffaa45 fff3ca', 'Riverlight Hall', 'Daphne Mills', 'SHINE BRIGHT'],
-  ['Chicago', 'Crosswinds', 'CHI', 0, 1, '174673 ffdc61 e2f5fc', 'Lakeshore Center', 'Tessa Ng', 'CATCH THE WIND'],
-  ['Washington', 'Cranes', 'WAS', 0, 2, '9c2541 172646 f3eee6', 'Potomac Hall', 'Morgan Niles', 'TAKE FLIGHT'],
+  ['Uncasville', 'Sentinels', 'CON', 0, 0, '49275a ffaa45 fff3ca', 'Riverlight Hall', 'Daphne Mills', 'HOLD THE LINE'],
+  ['Chicago', 'Tempest', 'CHI', 0, 1, '174673 ffdc61 e2f5fc', 'Lakeshore Center', 'Tessa Ng', 'BRACE FOR IMPACT'],
+  ['Washington', 'Harriers', 'WAS', 0, 2, '9c2541 172646 f3eee6', 'Potomac Hall', 'Morgan Niles', 'TAKE FLIGHT'],
   ['Toronto', 'Fireballs', 'TOR', 0, 0, '522b9e fa5955 f3efff', 'Orbit Centre', 'Céline Morel', 'BLAZE A TRAIL'],
-  ['Indianapolis', 'Rivets', 'IND', 0, 1, '17274e f19d26 e8e9f2', 'The Foundry', 'Jody Sutton', 'FORGED TOGETHER'],
-  ['Atlanta', 'Kits', 'ATL', 0, 2, '6f1834 f96b43 fff0d5', 'Peachtree Arena', 'Keisha Warner', 'RUN WILD'],
+  ['Indianapolis', 'Steel', 'IND', 0, 1, '17274e f19d26 e8e9f2', 'The Foundry', 'Jody Sutton', 'FORGED TOGETHER'],
+  ['Atlanta', 'Vixens', 'ATL', 0, 2, '6f1834 f96b43 fff0d5', 'Peachtree Arena', 'Keisha Warner', 'RUN WILD'],
   ['San Francisco', 'Express', 'SF', 1, 0, '164642 fd9551 f3f8eb', 'Bay Terminal', 'Mika Diaz', 'ALL ABOARD'],
   ['Minneapolis', 'Snow Owls', 'MIN', 1, 1, '302761 88d6f4 f9fffe', 'Frost Fieldhouse', 'Reese Owens', 'WIN THE NIGHT'],
-  ['Portland', 'Dahlias', 'POR', 1, 0, '79254c fe90ac f1dd85', 'Rosewood Hall', 'Alicia Osei', 'LET IT BLOOM'],
+  ['Portland', 'Blackthorns', 'POR', 1, 0, '79254c fe90ac f1dd85', 'Rosewood Hall', 'Alicia Osei', 'FEAR THE THORNS'],
   ['Phoenix', 'Flare', 'PHX', 1, 2, '491c56 ff732a ffe574', 'Solstice Center', 'Rita Kern', 'BRING THE HEAT'],
   ['Seattle', 'Terrapins', 'SEA', 1, 0, '074238 86e4ab ffda69', 'Sound Pavilion', 'Kendra Jordan', 'SHELL SHOCK'],
   ['Las Vegas', 'Eclipse', 'LV', 1, 2, '211c35 dabc76 f06ca5', 'Neon Forum', 'Sofia Dixon', 'LIGHTS OUT'],
-  ['Dallas', 'Rollers', 'DAL', 1, 1, '185283 89d7bc fffbda', 'Railway Arena', 'Janice Webb', 'KEEP ROLLING'],
-  ['Los Angeles', 'Macaws', 'LA', 1, 2, '902843 fbd436 49dfc9', 'Sunset Pavilion', 'Eva Soto', 'MAKE SOME NOISE']
+  ['Dallas', 'Renegades', 'DAL', 1, 1, '185283 89d7bc fffbda', 'Railway Arena', 'Janice Webb', 'BREAK THE RULES'],
+  ['Los Angeles', 'Kestrels', 'LA', 1, 2, '902843 fbd436 49dfc9', 'Sunset Pavilion', 'Eva Soto', 'HUNT THE SKY']
 ];
 export function womenClubs(catalogue) {
   return markets.map(([city, nick, code, c, d, colors, hall, name, cry], i) => {

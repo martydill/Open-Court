@@ -49,6 +49,14 @@ if(uFine>.5){
     float shadow=exp(-dot(lid,lid));
     tone*=1.-uComplexion*(vec3(.114,.15,.132)*shadow
       +vec3(.018,.067,.086)*exp(-dot(temple,temple)));
+    // The narrow roll of the lower lid catches light just above
+    // the orbital crease. Follow the arc out towards the temple.
+    float along=(q.x-.130)/.071;
+    float rim=q.y-.505-.018*along*along-.004*along;
+    float lidArc=(1.-smoothstep(.48,1.,abs(along)))*detail*uComplexion;
+    float roll=exp(-pow(abs(rim+.006)*180.,2.));
+    float fold=exp(-pow(abs(rim+.015)*134.,2.));
+    tone+=lidArc*(vec3(.23,.118,.091)*roll-vec3(.10,.156,.143)*fold);
     pigment=mix(pigment,.5,.27*(1.-uComplexion));` :
     `vec3 tone=vec3(1.,.99,.985)+vec3(.057,-.127,-.093)*flush
       +vec3(-.145,-.168,-.104)*orbital+vec3(.055,-.094,-.112)*(blood-.5);`}
@@ -238,7 +246,9 @@ export const COURT_SKIN = `
   float fill=exposure*(.58+.42*smoothstep(.35,.85,ao))*(1.-.42*cavity);
   reflectedLight.indirectDiffuse*=1.-fill*(.395+.135*turn);
   reflectedLight.directDiffuse*=1.-fill*(.094+.14*turn);
-  gloss*=1.+.92*uComplexion;
+  // Diffuse the bright stripe on the bridge without losing the
+  // narrower highlights on the curved sides of the nose.
+  gloss*=1.+uComplexion*(.92-.82*exp(-dot(c,c)));
   reflectedLight.directSpecular*=1.+.41*exposure*oil;
   float arch=exp(-dot(a,a))*smoothstep(.050,.10,vRest.z);
   float sheen=pow(saturate(dot(n,second)),13.)+.72*pow(saturate(dot(n,h)),12.);
@@ -303,9 +313,13 @@ float lipSheen=0., lipBounce=0.;
     // The central shadow opens with the jaw. Keep a softer occlusion
     // where the two corners remain in contact. Filter it at game scale.
     float closed=1.-smoothstep(.035,.52,vOpen);
-    float width=mix(.0045,.0053,lower)+.39*pixel;
+    float corner=smoothstep(.040,.087,x)*uComplexion;
+    float width=mix(.0045,.0053,lower)*(1.-.32*corner)+.39*pixel;
     float d=max(0.,abs(low)-.0017)/width;
     float edge=near*exp(-d*d)*(.42+.58*max(closed,1.-taper));
+    // Keep the shadow of the touching lips, but fade the occlusion
+    // at the ends where the colour of the cheek shows through.
+    edge*=1.-.57*corner;
     gSeam=saturate(edge*1.55);
     lipBounce=near*exp(-pow(abs(low+.004)*118.,2.))*(.42+.58*closed);
     gCave=mix(gCave,.30,edge);
@@ -314,7 +328,7 @@ float lipSheen=0., lipBounce=0.;
 
     float roll=(low-.015+.85*p.x*p.x)/.0068;
     float wet=vn(vec2(u*182.,low*287.));
-    lipSheen=gK*lip*taper*exp(-roll*roll)*max(0.,.58+fine*(1.5*crest+1.8*(wet-.5)));
+    lipSheen=gK*lip*taper*(1.+.44*uComplexion)*exp(-roll*roll)*max(0.,.58+fine*(1.5*crest+1.8*(wet-.5)));
   }
 }`;
 

@@ -79,6 +79,12 @@ export function buildRig(scene, zc, H, warm, club, roof) {
     o.position.set(x, y, z + zc); o.lookAt(x * .19, 0, z * .6 + zc); o.updateMatrix(); banks.setMatrixAt(i, o.matrix);
   });
   scene.add(banks);
+  // A sphere around either spans most of the court. Both stay overhead and cast no shadows.
+  const steelBox = new THREE.Box3().setFromObject(truss), lightBox = new THREE.Box3().setFromObject(banks);
+  return frustum => {
+    truss.visible = frustum.intersectsBox(steelBox);
+    banks.visible = frustum.intersectsBox(lightBox);
+  };
 }
 
 // Keep the suspension with the video board so both clear the overhead camera.

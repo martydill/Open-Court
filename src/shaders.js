@@ -999,6 +999,11 @@ export function patchSurface(m, kind, u) {
           float enamel=(.26+.29*tooth)*(1.-.31*neck);
           vec3 crown=vec3(1.,.961,.902)*enamel+outgoingLight*.45;
           crown*=1.-.16*join-.12*(1.-smoothstep(0.,.0027,gap));
+          // The thinner biting edges transmit cooler light. Let the
+          // lateral incisors fall back progressively under the lip.
+          float tip=1.-smoothstep(.119,.125,u+.0007*sin(toothUV.y*640.));
+          float side=smoothstep(.010,.022,t);
+          crown*=1.-uComplexion*(vec3(.112,.062,.012)*tip+vec3(.14,.16,.19)*side);
           outgoingLight=mix(outgoingLight,crown,light);
         }
         // Warm light through the lips just inside the mouth. Keep it
@@ -1387,6 +1392,7 @@ export function patchBall(m, u) {
 export const COURT_PARS = `
  ${PANEL_LIGHT}${LOWER_LIGHT}
  uniform int uHardwood; // 7 full, 3 medium, 1 low
+ uniform ivec4 uBlobBands[16];
  uniform vec3 uHeel[20]; uniform sampler2D uWear,uWood,uLogo,uArt,uRefl,uSoft,uReflD; uniform vec2 uReach; uniform vec3 uTint; uniform mat4 uReflM; uniform vec3 uBlob[34]; uniform float uBlobR[34],uBlobFar[10]; uniform vec4 uSpot; uniform float uRimZ,uClay,uReflOn,uArena; varying vec3 vW;
  #ifdef OPEN
  uniform vec3 uLine; uniform float uWorn,uPool;
@@ -1488,22 +1494,40 @@ export function patchCourt(m, u) {
       #endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       float occ=1.; float tight=1.; // the ball, then the men: two feet and the hips of each, unless he is too far off for any of them to count; then one for each referee
-      for(int m=0;m<14;m++){ bool man=m>0&&m<11; if(man){ vec2 h=uBlob[20+m].xz-vW.xz; if(dot(h,h)>uBlobFar[m-1]) continue; } for(int k=man?0:2;k<3;k++){ int i=m>0?(k<2?m*2-1+k:20+m):0; vec3 d=uBlob[i]-vW;float q2=dot(d.xz,d.xz);if(q2>2.2)continue;float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);occ*=1.-o;
-        if(i==0 && q2<.04){
-          float lift=max(0.,d.y-${CT.B});
-          float radius=.078+.38*lift;
-          tight*=1.-.94*(1.-smoothstep(0.,radius*radius,q2))*(1.-smoothstep(0.,.12,lift));
+      // Intersect the two strips and visit their set bits in the original order.
+      ivec2 stripXZ=clamp(ivec2(floor(vW.xz))+16,ivec2(0),ivec2(31));
+      int casters=uBlobBands[stripXZ.x>>2][stripXZ.x&3] & uBlobBands[8+(stripXZ.y>>2)][stripXZ.y&3];
+      while(casters!=0){
+        int m=int(log2(float(casters & -casters))+.5);
+        casters &= casters-1;
+        bool man=m>0&&m<11;
+        if(man){
+          vec2 h=uBlob[20+m].xz-vW.xz;
+          if(dot(h,h)>uBlobFar[m-1]) continue;
         }
-        if(i<21 && i>0 && q2<.25){
-          vec3 heel=uHeel[i-1]-vW;
-          vec2 axis=d.xz-heel.xz;
-          float t=clamp(-dot(heel.xz,axis)/max(dot(axis,axis),.0001),-.10,1.15);
-          float lift=max(0.,mix(heel.y,d.y-.05,clamp(t,0.,1.)));
-          float dist=length(heel.xz+t*axis);
-          float contact=1.-smoothstep(.024,.087+.42*lift,dist);
-          tight*=1.-.93*contact*(1.-smoothstep(.0,.16,lift));
+        for(int k=man?0:2;k<3;k++){
+          int i=m>0?(k<2?m*2-1+k:20+m):0;
+          vec3 d=uBlob[i]-vW;
+          float q2=dot(d.xz,d.xz);
+          if(q2>2.2)continue;
+          float l=length(d),o=clamp(max(d.y,.02)/l*uBlobR[i]*uBlobR[i]/(l*l)*1.05,0.,.95);
+          occ*=1.-o;
+          if(i==0 && q2<.04){
+            float lift=max(0.,d.y-${CT.B});
+            float radius=.078+.38*lift;
+            tight*=1.-.94*(1.-smoothstep(0.,radius*radius,q2))*(1.-smoothstep(0.,.12,lift));
+          }
+          if(i<21 && i>0 && q2<.25){
+            vec3 heel=uHeel[i-1]-vW;
+            vec2 axis=d.xz-heel.xz;
+            float t=clamp(-dot(heel.xz,axis)/max(dot(axis,axis),.0001),-.10,1.15);
+            float lift=max(0.,mix(heel.y,d.y-.05,clamp(t,0.,1.)));
+            float dist=length(heel.xz+t*axis);
+            float contact=1.-smoothstep(.024,.087+.42*lift,dist);
+            tight*=1.-.93*contact*(1.-smoothstep(.0,.16,lift));
+          }
         }
-      }}
+      }
       reflectedLight.indirectDiffuse*=occ; occ*=mix(1.,tight,.6); float oc=max(abs(vW.x)-8.4,abs(vW.z-uZc)-15.1),pool=1.-.55*smoothstep(0.,4.5,oc);
       #ifdef OPEN
       pool=mix(1.,1.-.8*smoothstep(-1.,8.,oc),uPool);

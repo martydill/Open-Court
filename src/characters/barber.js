@@ -11,7 +11,35 @@ const USUAL = { fade: [['low', 3], ['mid', 3.2], ['high', 1.3], ['taper', 2.2], 
 export const FACE = { corner: 46.5, bottom: 1.852, nape: 1.788 }; // where the corners of the hairline are, in degrees round from the nose, and how low hair grows at the sideburns and the nape
 // Direction from the centre of the head towards the tie. Used by both
 // the combed shells and the individual hairs seen in a close-up.
-export const COMB = WOMEN ? [0, .8, -.6] : [0, -.148, -.989];
+export const COMB = WOMEN ? [0, .28, -.96] : [0, -.148, -.989];
+
+// Gather the hair behind the ears, with a little variation in how high
+// it sits. These draws belong to the player, independent of the team.
+export function tieStyle(p) {
+  const cut = p.look.hair?.[0];
+  if (!WOMEN || !['swept', 'braids', 'twist'].includes(cut)) return null;
+  const r = dice(p, 313), bun = cut === 'twist' || r() < (cut === 'swept' ? .075 : .11);
+  return {
+    bun, braid: !bun && cut === 'braids',
+    height: bun ? 1.916 + .026 * r() : 1.897 + .038 * r(),
+    length: .196 + .083 * r()
+  };
+}
+
+// Average the fitted scalp around the tie. Start a few millimetres
+// inside the hair so the base stays hidden as the tail swings.
+export function tieDepth(pts, height) {
+  let depth = 0, weight = 0;
+  for (const { at: [x, y, z], t } of pts) {
+    if (z > -.04) continue;
+    const w = 1 - (x * x + (y - height) ** 2) / (.018 * .018);
+    if (w <= 0) continue;
+    depth += (z + .45 * t[2]) * w;
+    weight += w;
+  }
+  return weight ? depth / weight + .006 : -.088 + .35 * (height - 1.90);
+}
+
 // Match hairTone in the shader. Keep dark roots and vary how far the
 // bleach reaches down the sides instead of a hard line on the strands.
 export function bleached([x, y, z], color) {
