@@ -36,7 +36,7 @@ Under **Handling the ball**, mirror **Pivot**. The heel should turn around the b
 
 ### Defense, rebounds and passing
 
-On a pass, keep the last grip through the first part of the gather. The palm and fingers turn around the moving ball before the elbow extends. On a chest catch, step through the last 130 ms before contact. Both hands show a target before the fingers close. The receiver gives farther with a fast pass than with a soft one.
+On a straight pass, keep the last grip through the first part of the gather. The palm and fingers turn around the moving ball before the elbow extends. On a chest catch, step through the last 130 ms before contact. Both hands show a target before the fingers close. The receiver gives farther with a fast pass than with a soft one.
 
 - In **Defense and rebounds**, use **Close out and contest** to check both sides of the stop. The hips move back under the rising hand. During the plant, `Rig.plant` guides each knee over its shoe so the stagger of the contest stance cannot pull it sideways.
 - In **Rebound and outlet pass**, follow the eyes from the ball to the open floor. The rebounder protects the ball with both elbows out and sits back over the landing before stepping into the overhead pass.

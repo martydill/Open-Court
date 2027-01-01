@@ -63,6 +63,13 @@ export const PASSES = {
     twist: [[0, 0], [.13, -.24], [.42, -.05]], lean: [[0, .10], [.13, .18], [.42, .08]], sink: [[0, .06], [.13, .10], [.42, .03]], feet: [.42, -.25], pace: .82, safe: .9, when: { d: [0, 3.4] }, odds: c => 1.6 + (c.rim ? 1 : 0)
   }
 };
+// Straight passes and pushes off the dribble can gather the last bounce
+// in front. Throws around the body need the full turn from the first frame.
+export function gathers(kind) {
+  const { way } = PASSES[kind];
+  return !way || way === 'dribble';
+}
+
 // which of them he throws. No man in the way, nobody near, not on the move: mostly a plain one
 export function choosePass(c, r) { const l = Object.keys(PASSES).filter(k => suits(PASSES[k], c)), w = l.map(k => { const { odds: o } = PASSES[k]; return typeof o === 'function' ? o(c) : o; }); let x = r() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < l.length; i++) if ((x -= w[i]) <= 0) return l[i]; return l[0]; }
 

@@ -3,6 +3,7 @@ import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY, PRESS, ROW } from './court.js';
 import { airY, liftAt } from './jumps.js';
 import { TIP } from './scramble.js';
+import { gathers } from '../animation/passes.js';
 import { tr } from '../i18n.js';
 import { clearBall } from '../animation/trunk.js';
 const AHEAD = [0, .06, .12]; // seconds
@@ -77,7 +78,7 @@ export class Flight {
   // release. This offset only goes to the drawing and hand targets.
   windup(b, p, dt) {
     const a = p.act, end = Math.min(.15, a.rel - .025);
-    if (a.t >= end || !(dt > 0)) return;
+    if (a.t >= end || !(dt > 0) || !gathers(a.kind)) return;
     const was = b.drawn || [b.px, b.py, b.pz];
     const to = [b.x, b.y, b.z], lead = b.lead || [0, 0, 0];
     const velocity = [p.vx, 0, p.vz];

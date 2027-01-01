@@ -2,7 +2,7 @@
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { GRAVITY } from './court.js';
 import { curve } from '../animation/dunks.js';
-import { PASSES, CATCHES, chooseCatch } from '../animation/passes.js';
+import { PASSES, CATCHES, gathers, chooseCatch } from '../animation/passes.js';
 const MID = [0, 1.50, .04]; // the middle of a man's shoulders as he stands, to his left, up and in front of him
 const GRIP = [.142, .085], BOTH = [0, 1], TAKE = .20, sign = i => i ? -1 : 1; // TAKE: seconds in which a caught ball comes in to where he holds it
 const ROOM = .44, HIGH = .16, DOWN = .30, WIDE = 1.05, ROUND = 1.6, FAR = .72, FORE = .04, MOVE = .30; // how far from the middle of his shoulders he takes a ball, in metres, one over his head and one by his knees; how far to the side of where his chest faces with both hands, and with one, in radians; the farthest he is sent for it; and how far in front of his chest it always is, however he leans, unless that would move it further than MOVE
@@ -24,7 +24,7 @@ export class Throws {
     // The last dribble can leave a palm on top of the ball. Roll it
     // behind the ball during the gather, leaving full speed for release.
     const turn = sm(0, Math.min(.11, a.rel * .65), t);
-    const slip = mix(1.95, 2.6, turn);
+    const slip = gathers(a.kind) ? mix(1.95, 2.6, turn) : 2.6;
     const hold = (i, n) => { const s = joint(i), o = dv(0, .12, .20), f = flat(unit(at.map((v, j) => v - s[j])).map((v, j) => v + o[j]), n); return { p: at.map((v, j) => v - n[j] * GRIP[0] - f[j] * GRIP[1]), f, n }; }; // the fingers follow the arm
     if (D.two) {
       for (const i of BOTH) {
@@ -84,7 +84,7 @@ export class Throws {
     return { t, at: [c * dx - s * dz, low ? b.pass.y : clamp(b.y + b.vy * t - GRAVITY * t * t / 2, .35, 2.3 * p.s), s * dx + c * dz] };
   }
   // he has it: remember where, so that it comes in from there
-  caught(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z, h = [c * x - s * z, b.y, s * x + c * z], q = b.pass && b.pass.to === p && b.pass.take, near = q && hyp(...q.to.map((v, i) => v - h[i])) < .3, kind = b.pass && b.pass.to !== p ? 'one' : near ? q.kind : this.kind(p, { at: h }, b.pass); p.got = { t: 0, speed: hyp(b.vx - p.vx, b.vz - p.vz), at: near ? q.at : this.before(p, h, kind), h, kind, cut: !!b.pass && b.pass.to !== p }; const off = p.got.at.map((v, i) => v - h[i]); if (near && hyp(...off) < .6) this.G.flight.lead(p, off); } // where his hands were waiting, if that is about right
+  caught(p, b) { const c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = b.x - p.x, z = b.z - p.z, h = [c * x - s * z, b.y, s * x + c * z], q = b.pass && b.pass.to === p && b.pass.take, near = q && hyp(...q.to.map((v, i) => v - h[i])) < .3, kind = b.pass && b.pass.to !== p ? 'one' : near ? q.kind : this.kind(p, { at: h }, b.pass); p.got = { t: 0, speed: hyp(b.vx - p.vx, b.vz - p.vz), run: sm(.4, 2, hyp(p.vx, p.vz)), at: near ? q.at : this.before(p, h, kind), h, kind, cut: !!b.pass && b.pass.to !== p }; const off = p.got.at.map((v, i) => v - h[i]); if (near && hyp(...off) < .6) this.G.flight.lead(p, off); } // where his hands were waiting, if that is about right
   // The ball on its way in, from where he caught it (q.h). It is drawn between the hands that waited for it (q.at), which go by how he stands
   bring(p, b, at) {
     const q = p.got;
@@ -95,8 +95,11 @@ export class Throws {
     // Give with the catch as the elbows bend, then let the hold take
     // over. Move the drawn ball and the two hand targets together.
     const pace = sm(4, 14, q.speed ?? 9);
-    const peak = .04 + .025 * pace;
-    const give = q.cut ? 0 : (.10 + .15 * pace) * sm(0, peak, q.t) * (1 - sm(peak, .17, q.t));
+    // A receiver already in stride keeps the ball out in front so the
+    // guide arm can guard the next bounce.
+    const run = q.run ?? 0, peak = .04 + .025 * pace * (1 - run);
+    const amount = mix(.10 + .15 * pace, .12, run);
+    const give = q.cut ? 0 : amount * sm(0, peak, q.t) * (1 - sm(peak, .17 - .04 * run, q.t));
     this.G.flight.lead(p, q.at.map((v, i) => (v - q.h[i]) * k - (i === 1 ? 0 : v * give)));
   }
   // his hands turn from the way he caught it to the way he holds it

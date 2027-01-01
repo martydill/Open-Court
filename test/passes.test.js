@@ -83,8 +83,8 @@ describe('catches', () => {
 describe('passing from a dribble and taking the return', () => {
   test('a firm pass takes the elbows farther back but leaves the game ball alone', () => {
     const G = game(), p = G.p[0];
-    function hold(speed, t, cut = false) {
-      p.got = { at: [0, 1.5, .45], h: [0, 1.5, .45], speed, t, cut };
+    function hold(speed, t, cut = false, run = 0) {
+      p.got = { at: [0, 1.5, .45], h: [0, 1.5, .45], speed, t, cut, run };
       const b = G.ball;
       b.x = p.x; b.y = 1.3; b.z = p.z; b.lead = null;
       G.throws.bring(p, b, (x, y, z) => { b.x = p.x + x; b.y = y; b.z = p.z + z; });
@@ -93,6 +93,7 @@ describe('passing from a dribble and taking the return', () => {
     const soft = hold(4, .06), hard = hold(14, .06);
     assert.deepEqual(soft[0], hard[0]);
     assert.ok(hard[1] > soft[1] + .04);
+    assert.ok(hold(14, .06, false, 1)[1] < hard[1]);
     assert.equal(hold(14, .18)[1], 0);
     assert.equal(hold(14, .06, true)[1], 0);
   });
@@ -118,7 +119,7 @@ describe('passing from a dribble and taking the return', () => {
 test('the last bounce eases into the pass without moving the release', () => {
   const G = game(), p = G.p[0], b = { x: 0, y: 1.3, z: .42, drawn: [0, .97, .32] };
   p.vx = p.vz = 0;
-  p.act = { name: 'pass', t: .02, rel: .24 };
+  p.act = { name: 'pass', kind: 'push', t: .02, rel: .13 };
   G.flight.windup(b, p, DT);
   assert.deepEqual([b.x, b.y, b.z], [0, 1.3, .42]);
   assert.ok(b.lead[1] < 0 && b.lead[1] > -.21);
