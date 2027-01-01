@@ -171,14 +171,28 @@ export class Posing {
     // Let the hips lead the turn. The shoulders follow part way while the hands stay fixed on the bar.
     const up = a.hg && !a.dropped, first = a.D.ball[0][0], turn = rim?.turn || 0;
     const bend = sm(0, .12, a.hg) * (a.dropped ? 1 - sm(0, .12, a.dt) : 1);
-    const square = (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - sm(a.rel + .20, a.rel + .34, a.t));
+    // On a spin the hips carry on first. Let the shoulders follow as the hands leave the iron.
+    const release = a.D.spin ? sm(a.rel - .04, a.rel + .12, a.t) : sm(a.rel + .20, a.rel + .34, a.t);
+    const square = (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - release);
     return {
       square: square * (1 - Math.abs(turn) * (rim?.D.free ? .65 : .38)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * mix(1, .6, sm(.12, .32, a.high)),
       tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, tuck * (a.down ? .36 : .12) + (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), tuck * .22 + .25 * bend + (rim ? rim.D.knees[1] * rim.up : 0), rim?.D.legs), stand: !!a.ft || a.D.base === 'shot' && a.t < .38, turn: this.dunkTurn(a) + turn, actLean: lean * (a.hg ? .3 : 1) };
   }
   // The captured jump is a layup: he turns his side to the rim on the way up and his back to it coming down. For a dunk he comes round to face it as
   // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.
-  dunkTurn(a) { const up = a.arc[0], ahead = a.D.turn ? curve(a.D.turn, a.t, 1) * (a.hand ? 1 : -1) : a.two || a.D.spin || a.D.swap ? 0 : (a.hand ? .32 : -.32) * (1 - sm(a.land - .25, a.land, a.t)); return (ahead - this.G.L.facing(a.clip, Math.min(a.t, a.land))) * sm(up - .12, up + .16, a.t); }
+  dunkTurn(a) {
+    const up = a.arc[0], ahead = a.D.turn ? curve(a.D.turn, a.t, 1) * (a.hand ? 1 : -1) : a.two || a.D.spin || a.D.swap ? 0 : (a.hand ? .32 : -.32) * (1 - sm(a.land - .25, a.land, a.t));
+    const turn = (ahead - this.G.L.facing(a.clip, Math.min(a.t, a.land))) * sm(up - .12, up + .16, a.t);
+    if (!a.D.spin) return turn;
+    // Trail the ball as the main spin slows, then bring the dunking shoulder
+    // through just ahead of release. Leave the grip and approach on p.yaw.
+    const [, end, halves] = a.D.spin, square = a.rel - .02;
+    const u = Math.min(1, (a.t - square) / (a.land - square - .04));
+    const coast = sm(end - .09, end, a.t) * u * (2 - u);
+    // The clip pauses on a catch. Let the grip take up the remaining turn.
+    const settle = a.hg ? sm(0, .35, a.hg + (a.dt || 0)) : a.down ? sm(a.rel, a.land, a.t) : 0;
+    return turn + a.sdir * .30 * halves * coast * (1 - settle);
+  }
   // thigh and knee, the same for both legs or, with two more numbers in the key, his free side's and then his dunking side's
   // Use the legs drawn for this hang, or a pose from HANGS. Blend back to the landing as he drops.
   dunkLegs(a, thigh, knee, legs) {
