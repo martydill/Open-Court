@@ -46,3 +46,21 @@ test('turning the whole player leaves the folds alone, bending one elbow only ti
   read(m, out);
   assert.ok(out.every((n, i) => Math.abs(n - prior[i]) < .0001));
 });
+
+test('the two knees and shoulder blades follow the displayed bones independently', () => {
+  const m = rest(), load = new Float32Array(4), out = new Float32Array(4);
+  read(m, out, load);
+  assert.deepEqual([...load.slice(0, 2)], [0, 0]);
+  const restArm = load[2];
+  assert.ok(restArm < .002);
+  rotate(m, 'L Calf', Math.PI / 2);
+  rotate(m, 'R UpperArm', 2);
+  read(m, out, load);
+  assert.equal(load[0], 1);
+  assert.equal(load[1], 0);
+  assert.equal(load[2], restArm);
+  assert.ok(load[3] > .8);
+  rotate(m, 'Spine2', 2);
+  read(m, out, load);
+  assert.ok(Math.abs(load[3] - restArm) < 1e-6, 'an arm down relative to the torso relaxes the shoulder');
+});

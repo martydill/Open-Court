@@ -172,11 +172,33 @@ if(abs(position.x)>.455){
         +(mat3(boneMatZ)*normal)*skinWeight.z+(mat3(boneMatW)*normal)*skinWeight.w;
   transformed=contact(transformed,n,boneTexture,${CL0});
 }`;
+// Use the same rest mesh offsets for colour, shadows and both poses
+// of the motion pass. The last texel after the cloth is free after
+// the ball and the two hand corrections.
+const MUSCLE = `
+attribute vec3 aPump,aFlex;
+vec3 loading(highp sampler2D bones, int base){
+  int w=textureSize(bones,0).x, side=position.x>0.?0:1;
+  bool leg=position.y<1.05;
+  int index=${EFFORT}+side+(leg?2:0),j=base-4+index/4;
+  float pump=texelFetch(bones,ivec2(j%w,j/w),0)[index%4];
+  float tight=max(0.,pump-${FULL.toFixed(3)})*${(1 / (TIGHT - FULL)).toFixed(4)};
+  j=base+${NCL}+3;
+  vec4 load=texelFetch(bones,ivec2(j%w,j/w),0);
+  // The second shape carries a bent knee, the shoulder blade on the
+  // trunk and a deliberate flex farther out on the arm.
+  float flex=leg?load[side]:mix(load[side+2],tight,smoothstep(.155,.205,abs(position.x)));
+  return vec3(min(pump,${FULL.toFixed(3)}),flex,tight);
+}
+vec3 contraction(vec3 weights){return aPump*weights.x+aFlex*weights.y;}`;
 export function patchDepth(m, CL0) {
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
    #define CL0 ${CL0}
    #ifdef USE_SKINNING
-   ${CLOTH}${SUPPORT}
+   ${CLOTH}${SUPPORT}${MUSCLE}
+   #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
+   #ifdef USE_SKINNING
+   transformed+=contraction(loading(boneTexture,CL0));
    #endif`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
    #ifdef USE_SKINNING
    ${BEND(CL0)}
@@ -676,11 +698,14 @@ export function patchSurface(m, kind, u) {
         ivec2 q=ivec2(id%width,id/width+i*6); exP+=w*texelFetch(tEx,q,0).xyz; objectNormal+=w*texelFetch(tEx,q+ivec2(0,3),0).xyz; } } objectNormal=normalize(objectNormal); }`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed+=exP;`);
-    // muscles at work, on the skin and on the socks over it: how hard each one does is kept behind the face's weights, see animation/effort.js
-    if (kind === 'skin' && !head || kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aPump,aPumpN,aFlex,aFlexN;' + (kind === 'skin' ? ' varying float vTight;' : '')).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      float pump=0.,flex=0.; { int bw=textureSize(boneTexture,0).x,j=${CL0 - 4 + (EFFORT >> 2)},i=${EFFORT % 4}+(position.y>1.05?0:2)+(position.x>0.?0:1); j+=i/4; pump=texelFetch(boneTexture,ivec2(j%bw,j/bw),0)[i%4]; flex=max(0.,pump-${FULL.toFixed(3)})*${(1 / (TIGHT - FULL)).toFixed(4)}; pump=min(pump,${FULL.toFixed(3)}); objectNormal=normalize(objectNormal+aPumpN*pump+aFlexN*flex); ${kind === 'skin' ? 'vTight=position.y>1.05?flex:0.;' : ''} }`)
+    if (kind === 'skin' && !head || kind === 'cloth' || uni) s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\n' + MUSCLE + 'attribute vec3 aPumpN,aFlexN;' + (kind === 'skin' ? ' varying float vTight;' : ''))
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      vec3 load=loading(boneTexture,${CL0});
+      objectNormal=normalize(objectNormal+aPumpN*load.x+aFlexN*load.y);
+      ${kind === 'skin' ? 'vTight=position.y>1.05?load.z:0.;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      transformed+=aPump*pump+aFlex*flex;`);
+      transformed+=contraction(load);`);
     if (kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       { transformed-=normal*mix(.007,.0025,smoothstep(1.52,1.57,position.y))*aUn;
         ${PRESS} }`)
@@ -1446,7 +1471,7 @@ export function motionVert(kind, CL0) {
   ${cloth ? SWING(bones, n) : ''}
   vec4 pose${n}(){
     vec4 p=vec4(position,1.),r=vec4(0.);
-    ${cloth ? 'vec3 radius=vec3(0.),posedNormal=vec3(0.); float squareRadius=0.;' : ''}
+    ${cloth ? `p.xyz+=contraction(loading(${bones},CL0)); vec3 radius=vec3(0.),posedNormal=vec3(0.); float squareRadius=0.;` : ''}
     for(int i=0;i<4;i++)if(skinWeight[i]>0.){
       mat4 b=bone${n}(skinIndex[i]);
       r+=b*p*skinWeight[i];
@@ -1456,7 +1481,7 @@ export function motionVert(kind, CL0) {
     if(abs(position.x)>.455)r.xyz=contact(r.xyz,posedNormal,${bones},CL0);
     if(aCl.x>.5)r.xyz+=clD${n}(aCl.y,aCl.z,posedNormal)*aCl.w;` : ''}return modelMatrix*vec4(r.xyz,1.);}`;
   const stiff = `vec4 p=vec4(position${kind === 'hair' ? '+aT' : ''},1.),now=modelMatrix*p,old=uWas*p;`, boned = cloth || kind === 'coach';
-  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `${SUPPORT}attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
+  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `${SUPPORT}${MUSCLE}attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
 void main(){${boned ? 'vec4 now=pose1(),old=pose0();' : stiff}vNow=uNow*now;vOld=uOld*old;gl_Position=projectionMatrix*viewMatrix*now;}`;
 }
 // The second half: find where this bit of the picture was in the last one (tH) and blend the two. What was there counts only as far as it looks like something near here now, so nothing leaves a trail.

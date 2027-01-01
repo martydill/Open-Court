@@ -92,15 +92,30 @@ export class Flesh {
               + .004 * bump(t, .62, .17) * round(angle, 1.32, .55)
               - .0025 * bump(t, .78, .11) * round(angle, 0, .76);
           } else p1 = .62 * tensed.fore(t, angle);
-          p2 = tensed[s](t, angle) - FULL * p1; /* in place of what bending the elbow does */ }
+          p2 = tensed[s](t, angle) - FULL * p1; // replace the shape from bending the elbow
+          // A deliberate flex draws the distal tendons. Bending the
+          // elbow alone leaves them slack. Stop before the grip.
+          if (k === 2) p2 += .0028 * bump(t, .77, .17)
+            * (ridge(angle, .42, .21) + ridge(angle, -.35, .19)) * sm(.85, .74, t);
+        }
         else if (k === 4) {
           relief = lower(t, Math.atan2(sg * c[0], -c[2]));
-          p1 = .008 * bump(t, .22, .13) * sm(.2, -.7, c[2]) * (.75 + .25 * Math.abs(c[0]));
+          const back = sm(.2, -.7, c[2]);
+          // The inner head finishes lower and the Achilles stays narrow.
+          p1 = back * sm(.20, .25, y) * sm(.60, .56, y) * (.012 * bump(t, .24 - .05 * sg * c[0], .145)
+            * (.78 + .22 * Math.abs(c[0])) + .0035 * bump(t, .68, .17) * bump(c[0], 0, .29));
         }
         if (k >= 3) {
           // Carry the kneecap across both thigh and calf weights. Narrow
           // the ridge below it into the tendon above the shin.
           const dy = y - arm[4].A[1], angle = Math.atan2(c[0], c[2]);
+          // Push the two sides of the quadriceps above the kneecap.
+          // Compress the hollow behind the bent knee and show the tendon.
+          const side = sg * angle;
+          p2 = .013 * bump(dy, .14, .10) * ridge(side, .57, .64)
+            + .010 * bump(dy, .085, .061) * ridge(side, -.65, .49)
+            + .004 * bump(dy, -.035, .052) * ridge(side, 0, .44)
+            - .006 * bump(dy, .01, .056) * sm(.1, -.72, c[2]);
           relief += .0055 * bump(dy, .006, .037) * ridge(angle, 0, .56)
             + .0024 * bump(dy, -.042, .032) * ridge(angle, 0, .32);
         }
@@ -125,6 +140,12 @@ export class Flesh {
       const sternum = bump(ax, 0, .021) * bump(y, 1.492, .083);
       const rib = bump(y, 1.402 + .22 * ax, .024) * bump(ax, .082, .09);
       const blade = bump(ax, .105, .054) * bump(y, 1.49, .086);
+      // A raised shoulder pulls the blade up and round the ribs,
+      // carrying the jersey with it. Fade before the collar and sleeve.
+      const draw = trunk * back * blade * sm(.185, .14, ax);
+      flex[o] += sg * .008 * draw;
+      flex[o + 1] += .010 * draw;
+      flex[o + 2] -= .012 * draw;
       const spine = bump(ax, 0, .033) * bump(y, 1.44, .16);
       cut[o + 2] += trunk * (front * (.004 * chest - .0013 * sternum - .0014 * rib)
         - back * (.0045 * blade - .0018 * spine));

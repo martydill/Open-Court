@@ -18,11 +18,19 @@ export function tension(bones) {
     const bone = name => bones.indexOf(side + name) * 16, s = i ? -1 : 1;
     return {
       arm: angle(bone('UpperArm'), bone('Forearm'), s * .720, -.694, .022, s * .633, -.680, .369),
+      knee: angle(bone('Thigh'), bone('Calf'), 0, -1, 0, 0, -1, 0),
+      reach: angle(bones.indexOf('Spine2') * 16, bone('UpperArm'), 0, 1, 0, s * .720, -.694, .022),
       ankle: angle(bone('Calf'), bone('Foot'), 0, 1, 0, 0, 0, 1)
     };
   });
-  return (matrices, out) => {
+  return (matrices, out, load) => {
     for (let i = 0; i < 2; i++) {
+      // Measure against the chest rather than world up. Bowing at
+      // the waist with both arms down should leave the back at rest.
+      if (load) {
+        load[i] = sm(.97, .05, sides[i].knee(matrices));
+        load[i + 2] = sm(-.72, .45, sides[i].reach(matrices));
+      }
       out[i] = sm(.94, -.35, sides[i].arm(matrices));
       out[i + 2] = clamp(2 * sides[i].ankle(matrices), -1, 1);
     }
