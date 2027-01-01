@@ -239,3 +239,26 @@ test('a chart boundary stays closed when the two sides measure different relief'
   assert.deepEqual(pos.slice(0,3), pos.slice(3));
   assert.deepEqual(nor.slice(0,3), nor.slice(3));
 });
+
+test('the padded opening stays on the original ankle edge and skin weights on both shoes', () => {
+  const start = groups[0] + groups[1], shoe = new Set(mesh.ix.subarray(start, start + groups[2]));
+  const pads = [...shoe].filter(v => mesh.uv[2*v] > 2);
+  assert.equal(pads.length, 2 * 26 * 8);
+  for (const side of [-1, 1]) {
+    const foot = pads.filter(i => mesh.pos[3*i] * side > 0);
+    assert.equal(foot.length, pads.length / 2);
+    const tops = foot.filter(i => mesh.uv[2*i+1] === 0);
+    for (const v of tops) {
+      const h = mesh.uv[2*v] - 2;
+      assert.ok(h > .085 && h < .13);
+      assert.ok(Math.abs(mesh.pos[v*3+1] - (h - .008)) < .00001);
+      for (let j = 1; j < 8; j++) {
+        const w = v+j;
+        assert.deepEqual(mesh.si.subarray(4*v,4*v+4), mesh.si.subarray(4*w,4*w+4));
+        assert.deepEqual(mesh.sw.subarray(4*v,4*v+4), mesh.sw.subarray(4*w,4*w+4));
+        assert.ok(mesh.pos[3*w+1] >= h - .019 && mesh.pos[3*w+1] <= h + .003);
+      }
+    }
+    assert.equal(tops.length, 26);
+  }
+});

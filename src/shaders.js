@@ -238,7 +238,16 @@ const SHOE = `
  }
  float highLine(vec3 p){ float s=footAt(p).x; return .196+.014*(1.-smoothstep(.0,.20,s))+.010*smoothstep(.28,.42,s); }`;
 const SHOE_PAINT = `
- float gRough=.5,gBump=1.;
+ uniform vec4 uFlexion;
+ float gRough=.5,gBump=1.,gRelief=0.;
+ // Height in metres, measured on the undeformed shoe. Differentiate
+ // against the drawn surface so the ridges turn with the moving foot.
+ vec3 shoeNormal(vec3 n,vec3 view){
+   vec3 dx=dFdx(view),dy=dFdy(view),u=cross(dy,n),v=cross(n,dx);
+   float det=dot(dx,u);
+   vec3 slope=sign(det)*(u*dFdx(gRelief)+v*dFdy(gRelief))/max(1.e-10,abs(det));
+   return normalize(n-slope/min(1.e4,max(1.,length(slope)*1.35)));
+ }
  float edge(float d){ float a=fwidth(d)*.8+1e-5; return smoothstep(-a,a,d); } // 1 where d is above 0
  float tri(float x){ return abs(fract(x)-.5)*2.; }
  // where the second colour goes on the side of the shoe
@@ -264,13 +273,22 @@ const SHOE_PAINT = `
    return vec2(channel,thread*dash);
  }
  void shoePaint(inout vec3 C){
+  if(vMapUv.x>5.){
+    float across=vMapUv.y*(768./2048.);
+    float liner=smoothstep(.24,.46,across);
+    float weave=cos((vRest.x+vRest.z)*2600.)*cos(across*84.);
+    C=mix(uS1*.62,uS2*.064+.009,liner)*(.86+.14*weave);
+    C*=1.-.68*smoothstep(.58,1.,across);
+    gBump=0.; gRough=.87;
+    return;
+  }
   if(vMapUv.x < -2.){
     // Raised flat braid. The two axes follow the length and width.
     vec2 uv=(vMapUv*vec2(448.,768.)+vec2(1216.,0.))/2048.;
     float t=uv.x+2., across=uv.y-.5;
     float weft=t*58.+abs(across)*5.;
     float fibre=cos(weft*6.283185)*(1.-smoothstep(.18,.55,fwidth(weft)));
-    float light=.30+.60*smoothstep(0.,.21,min(t,1.-t));
+    float light=.24+.59*smoothstep(0.,.23,min(t,1.-t));
     C=uS4*light*(1.-1.1*across*across+.10*fibre);
     gRough=.83+.05*fibre; gBump=0.;
     return;
@@ -299,9 +317,31 @@ const SHOE_PAINT = `
   vec2 stitch=max(welt,stay)*detail;
   // Contact shade on the tongue beneath the overlapping strips.
   float tongue=smoothstep(554.,568.,q.y)*(1.-smoothstep(635.,647.,q.y))*(1.-smoothstep(-4.,2.,rail));
-  up*=1.-detail*.26*tongue-.45*stitch.x;
+  // Leave the crossing lace strips in relief against a darker tongue.
+  up*=1.-detail*tongue*(.39+.24*lace)-.45*stitch.x;
   up=mix(up,uS1*.74+uS4*.26,stitch.y);
   gRough=mix(gRough,.81,stitch.y);
+  // A curved heel counter and toe guard rise out of the quarter.
+  float quarter=(s-.225)*.29-(h-.055)*.42;
+  float guard=(.902-s)*.29-7.2*w*w-.13*(h-.055);
+  float border=min(quarter,guard);
+  float overlay=1.-smoothstep(-.0018,.0018,border);
+  float leather=detail*(1.-tongue)*(1.-sole)*smoothstep(.033,.046,h);
+  vec2 row=seam(border+.0038,h+abs(w)*.42);
+  float channel=1.-smoothstep(.0,.0026,abs(border-.0016));
+  up*=1.-leather*(.13*overlay+.44*channel+.34*row.x);
+  up=mix(up,.65*uS1+.35*uS4,row.y*leather);
+  // Creases spread across the upper over the ball of the foot.
+  float bend=vRest.x>0.?uFlexion.z:uFlexion.w;
+  float flex=clamp(.44-.56*bend,.13,1.);
+  float wave=s*.29+.42*abs(w)+.08*h;
+  float line=sin(wave*392.+sin(wave*121.)*.78);
+  float valley=pow(.5+.5*line,4.);
+  float fold=flex*smoothstep(.52,.66,s)*(1.-smoothstep(.74,.86,s))*smoothstep(.034,.060,h);
+  up*=1.-leather*fold*valley*.37;
+  gRough=mix(gRough,.42,leather*overlay*.34);
+  gRelief=leather*(.00115*overlay-.00042*channel-.00032*row.x-.0018*valley*fold);
+  gRelief-=.00058*stitch.x;
   // sole
   vec3 b=uS3; float side=edge(h-.0035);
   if(bottom==1) b=mix(b,uS2,edge(.0028-abs(h-.0185))*side);
@@ -309,6 +349,18 @@ const SHOE_PAINT = `
   if(bottom==3) b=mix(b,uS2,edge(vn3(vRest*330.)-.72)*side);
   if(bottom==4) b=mix(b,uS2,edge(.40-s-(h-.015)*5.)*side);
   if(bottom==5) b*=mix(1.,.50,edge(tri(s*26.)-.62)*side*edge(.024-h)*edge(h-.006));
+  // A moulded lip around the foam, with rubber chevrons that
+  // continue round the turned-up tip and under the shoe.
+  float rise=.011*smoothstep(.84,1.,s)+.005*(1.-smoothstep(.0,.09,s));
+  float deck=h-rise;
+  float stripe=1.-smoothstep(.0004,.0017,abs(deck-.0205));
+  float roll=1.-smoothstep(.0008,.003,abs(deck-.015));
+  float rubber=1.-smoothstep(.007,.009,deck);
+  float lug=tri((.29*s+abs(w)*.68+deck*.42)/.012);
+  float tread=smoothstep(.54,.88,lug)*(1.-smoothstep(.24,.69,fwidth(lug)));
+  float groove=1.-smoothstep(.0007,.002,abs(deck-.008));
+  b*=1.-detail*(.45*stripe+.56*groove+rubber*(.12+.58*tread)-.13*roll);
+  gRelief+=sole*detail*(.00044*roll-.0006*groove-.00042*stripe-.0008*tread*rubber);
   sole*=1.-st; C=mix(up,b*clamp(l*2.1+.1,0.,1.1),sole); gRough=mix(gRough,mix(.86,.64,side),sole); gBump=mix(gBump,1.,sole);
   if(cut==0){
     float rim=lowLine(vRest)-h;
@@ -634,6 +686,14 @@ export function patchSurface(m, kind, u) {
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n' + BEND(CL0));
     if (uni || kind === 'skin' && !head) s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
       ${SEATED}`);
+    if (kind === 'shoe') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHOE).replace('#include <begin_vertex>', `#include <begin_vertex>
+      if(uv.x>2. && uMake.x<.5) transformed.y+=min(0.,lowLine(position)-(uv.x-2.));
+    `).replace('#include <skinning_vertex>', `#include <skinning_vertex>
+      // Compress the foam above the tread only while this part of the sole is planted.
+      float foam=smoothstep(.003,.018,position.y)*(1.-smoothstep(.023,.056,position.y));
+      float planted=1.-smoothstep(.016,.048,transformed.y-position.y);
+      transformed.y-=foam*planted*.0019;
+    `);
     if (kind === 'cloth') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + SHOE + SOCK + 'uniform float uCut;').replace('#include <begin_vertex>', `#include <begin_vertex>
       if(uMake.x>1.5) transformed+=normal*.0065*(1.-smoothstep(-.004,.022,position.y-highLine(position)));
       ${GATHER}`);
@@ -829,7 +889,7 @@ export function patchSurface(m, kind, u) {
         ${kind === 'shoe' ? 'shoePaint(diffuseColor.rgb);' : ''}
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46),uClay);`);
       if (kind === 'shoe') f = f.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + SHOE + SHOE_PAINT).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
-        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(mix(nonPerturbedNormal,normal,gBump));');
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=shoeNormal(normalize(mix(nonPerturbedNormal,normal,gBump)),-vViewPosition);');
     }
     if (kind === 'eye') {
       f = f.replace('#include <map_fragment>', `#include <map_fragment>

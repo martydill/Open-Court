@@ -1,3 +1,5 @@
+import { padCollars } from './collar.js';
+
 // The five exposed passes of the flat lace, in pixels of shoe_color.jpg.
 // Lay them over the tongue after subdivision so every point gets the
 // weights of the surface below, including the hinge at the ball of the foot.
@@ -72,6 +74,7 @@ export function laceShoes(mesh, groups) {
       }
     }
   }
+  padCollars(mesh, from, to, { pos, nor, uv, si, sw, ix });
   const join = (a, b) => {
     const out = new a.constructor(a.length + b.length);
     out.set(a); out.set(b, a.length);
