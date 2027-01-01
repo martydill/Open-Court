@@ -344,7 +344,7 @@ const fake = (id, name, bite) => take('Defense and rebounds', id, name, { paired
 const rebound = (id, name, tip, again = false) => take('Defense and rebounds', id, name, { paired: true, ball: true }, S => {
   const { G, p } = S, g = S.left ? -1 : 1;
   S.at(-g * .24, CT.HZ - 1.36);
-  const e = opponent(S, g * .89, .04);
+  const e = opponent(S, g * (again ? 1 : .89), again ? .27 : .04);
   e.yaw = -.65 * g;
   const delay = again ? .62 : 0;
   S.open(); S.drop(g * .30, .31, .79 + delay);
@@ -366,7 +366,7 @@ const race = (id, name, kind) => take('Moving', id, name, { paired: true, ball: 
   const wish = G.movement.wish;
   G.movement.wish = q => q !== e ? wish(q) : {
     x: 0, z: outlet || S.t > (beat ? .52 : .42) ? 1 : 0, sprint: true,
-    face: beat && S.t < .57 ? [p.x, p.z] : null
+    face: beat && S.t < .50 ? [p.x, p.z] : null
   };
   const go = () => {
     G.moves.putDown(p);
@@ -410,6 +410,8 @@ const pair = (id, name, screen, exit) => take('Contact', id, name, { paired: tru
   e.A.seed = .5; e.rig.phase = 0; e.rig.idleT = 1;
   p.A.next = e.A.next = 1e9;
   if (screen) {
+    // Approach on the outside foot so the inside knee can clear the screen.
+    e.rig.phase = .48;
     const h = S.mate(-g * 1.65, -1.2);
     G.picks.cur = { by: p, h, st: 'set', t: 0, all: 0, x: p.x, z: p.z, side: g, roll: exit === 'roll', out: exit === 'pop' ? [4 * g, 7] : null };
     if (exit) {
@@ -444,7 +446,8 @@ const pair = (id, name, screen, exit) => take('Contact', id, name, { paired: tru
       G.ball.x = P.h.x; G.ball.z = P.h.z; G.ball.y = 1;
     }
     const d = Math.hypot(e.x, e.z - p.z);
-    if (d < .64) { e.x *= .64 / d; e.z = p.z + (e.z - p.z) * .64 / d; }
+    const room = screen ? .69 : .64;
+    if (d < room) { e.x *= room / d; e.z = p.z + (e.z - p.z) * room / d; }
     e.vx = (e.x - x) / STEP; e.vz = (e.z - z) / STEP;
     G.t += STEP; G.dt = STEP; G.poseAll(STEP);
   };
@@ -465,7 +468,7 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
     if (q !== e || G.falls.falling(e)) return move(q, dt);
     const t = S.t, x = e.x, z = e.z;
     if (post) {
-      e.x = -g * .14; e.z = p.z + 1.2 - .57 * sm(-.35, .35, t);
+      e.x = -g * .11; e.z = p.z + 1.2 - .51 * sm(-.35, .35, t);
     } else if (drive) {
       e.x = g * (1.12 - .48 * sm(0, .52, t) + .5 * sm(.97, 1.45, t));
       e.z = p.z + .58 - .92 * sm(.16, 1.34, t);
@@ -473,8 +476,8 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
       // The scripted defender must give ground on impact, as he would
       // in live play. Step back and sideways to let the shooter pass.
       const step = impact == null ? 0 : Math.min(1, (t - impact.t) / .18);
-      const give = .42 * step * (2 - step);
-      e.x = g * .145 + (impact?.side || 0) * give;
+      const give = .43 * step * (2 - step);
+      e.x = g * .20 + (impact?.side || 0) * give;
       e.z = CT.HZ - 1.72 + give;
     } else {
       e.x = g * .07; e.z = CT.HZ - 5.4;
@@ -482,16 +485,17 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
     e.vx = (e.x - x) / dt; e.vz = (e.z - z) / dt;
     e.yaw = drive ? -g * 1.22 : Math.PI;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
-    if (finish && p.act?.name === 'layup' && d < .54 && impact == null) {
+    if (finish && p.act?.name === 'layup' && d < .57 && impact == null) {
       G.contact.meet(p, e, dx / d, dz / d);
       if (p.act.body?.e === e) impact = { t, side: Math.sign(dx) };
     }
     if (finish || kind === 'charge') e.set = 1;
     if (kind === 'charge' && d < .64 && !p.chT) {
-      // Guarantee the whistle in this take only.
+      // Guarantee the whistle and check the driver’s forward momentum
+      // while the defender falls. This only affects the staged take.
       const rnd = G.rnd;
       G.rnd = () => 0;
-      try { G.contact.charged(p, e); } finally { G.rnd = rnd; }
+      try { if (G.contact.charged(p, e)) p.vz *= .18; } finally { G.rnd = rnd; }
       S.halt();
     }
   };
@@ -616,15 +620,40 @@ export class Take {
 // A loop ends where he is most nearly back in the pose he began in.
 export function record(t, look = () => null) {
   while (t.t < -STEP / 2) { t.step(); if (t.t < -STEP / 2) look(t); } const { loop } = t.item, frames = [look(t)], poses = loop && [pose(t)], most = loop && Math.round(loop[1] / STEP) + 1; while (!t.ended && !(loop && frames.length > most)) { t.step(); frames.push(look(t)); if (loop) poses.push(pose(t)); }
-  if (loop) frames.length = seam(poses, Math.round(loop[0] / STEP)); return frames;
+  if (!loop) return frames;
+  // Keep more than half a second even for a short captured cycle.
+  const [start, end] = loopRange(poses, Math.max(Math.floor(.5 / STEP) + 1, Math.round(loop[0] / STEP)));
+  return frames.slice(start, end);
 }
 // where his joints and the ball are, measured from the spot he is on
 function pose({ p, seen, G: { ball: b } }) { const { P } = p.rig, l = Float32Array.from(P); for (let i = 0; i < l.length; i += 3) { l[i] -= p.x; l[i + 2] -= p.z; } return seen ? [...l, b.x - p.x, b.y, b.z - p.z] : l; }
-// the frame from least on that is most like the first, going by two frames in a row, so that he is moving the same way too
-export function seam(poses, least) {
-  const far = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - b[i]) ** 2; return s; }; let best = poses.length - 1, d = Infinity;
-  for (let k = Math.max(1, least); k < poses.length - 1; k++) { const e = far(poses[k], poses[0]) + far(poses[k + 1], poses[1]); if (e < d - 1e-9) { d = e; best = k; } } return best;
+// Compare two consecutive poses to match both position and direction.
+// The largest joint error matters as much as the overall match. When
+// bounce and stride have different periods, allow a little extra lead
+// so neither a hand nor a planted shoe jumps at the cut.
+function loopRange(poses, least, lead = 90) {
+  function error(a, b, budget) {
+    let sum = 0, peak = 0;
+    for (let i = 0; i < a.length; i += 3) {
+      const d = (a[i] - b[i]) ** 2 + ((a[i + 1] || 0) - (b[i + 1] || 0)) ** 2 + ((a[i + 2] || 0) - (b[i + 2] || 0)) ** 2;
+      sum += d;
+      peak = Math.max(peak, d);
+      if (sum + 12 * peak >= budget) return Infinity;
+    }
+    return sum + 12 * peak;
+  }
+  let best = [0, poses.length - 1], cost = Infinity;
+  for (let start = 0; start <= lead && start + least + 1 < poses.length; start++) {
+    for (let end = start + Math.max(1, least); end + 1 < poses.length; end++) {
+      const first = error(poses[start], poses[end], cost);
+      if (first >= cost) continue;
+      const d = first + error(poses[start + 1], poses[end + 1], cost - first);
+      if (d < cost - 1e-9) { cost = d; best = [start, end]; }
+    }
+  }
+  return best;
 }
+export function seam(poses, least) { return loopRange(poses, least, 0)[1]; }
 
 // Match words in any order across the heading and the animation name.
 export function searchAnimations(list, query) {
