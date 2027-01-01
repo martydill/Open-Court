@@ -53,11 +53,10 @@ if(uFine>.5 && uHeat.z>0. && pixelSkin<.004){
   height=.00056*cap+.00007*trail;
 }`;
 
-// The cheeks warm before the neck and shoulders. Multiply the scan in
-// linear light, retaining the contrast of birthmarks and tattoo ink.
+// Keep the exertion tint away from the cheeks. The scan already has
+// its own pigment there and the portrait shader handles that region.
 export const FLUSH = `
-float cheek=1.-smoothstep(.32,1.,length((vec2(abs(vRest.x),vRest.y)-vec2(.044,1.835))/vec2(.041,.037)));
-float faceHeat=max(cheek*smoothstep(.043,.080,vRest.z),.55*temple);
+float faceHeat=.30*temple*smoothstep(1.855,1.89,vRest.y);
 float throat=smoothstep(1.52,1.70,vRest.y)*(1.-smoothstep(1.73,1.80,vRest.y));
 float warm=skinMask*uHeat.x*max(faceHeat,.48*max(throat,shoulder))*(.73+.54*sn);
 float fairSkin=smoothstep(.08,.36,dot(diffuseColor.rgb,vec3(.3,.5,.2)));
