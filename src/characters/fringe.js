@@ -10,8 +10,8 @@ import { fringeStyle } from './barber.js';
 const LOCKS = {
   temple: { steps: 6, thick: 3, loose: 9, radius: .00076, spread: .0021, swing: .0021, taper: .28 },
   plait: { steps: 33, thick: 3, loose: 6, radius: .00153, spread: .0018, swing: .0010, taper: .87 },
-  curl: { steps: 24, thick: 5, loose: 21, radius: .00118, spread: .0023, swing: .0057, taper: .28 },
-  part: { steps: 13, thick: 17, loose: 45, radius: .00055, spread: .0032, swing: .0017, taper: .10 }
+  curl: { steps: 24, thick: 7, loose: 26, radius: .00086, spread: .0027, swing: .0057, taper: .86 },
+  part: { steps: 13, thick: 13, loose: 52, radius: .00041, spread: .0028, swing: .0016, taper: .10 }
 };
 
 // Guide points in the shared head space, in millimetres. Leave the root
@@ -23,12 +23,12 @@ function guide({ style, part, length, wave }, side, drop, layer, bend) {
     [62, 1916, 43], [73, 1897, 53], [78, 1877, 50],
     [81, 1859, 46], [78, 1836 - wave * 30, 52]
   ] : style === 'part' ? [
-    [24 + x + layer * 9, 1956, 66],
-    [28 + x + layer * 10, 1956 + layer * 6, 96 - .43 * x - layer * 13],
-    [47 + x + layer * 12, 1929 + layer * 8, 108 - .65 * x - layer * 22],
-    [64 + 9 * layer, 1905 + layer * 4, 105 - layer * 20],
-    [78 + 5 * layer, 1872, 87 - layer * 20],
-    [82 + wave * 5, 1828, 63 - layer * 13], [76 + 8 * wave, low, 76 - layer * 8]
+    [33 + x, 1957, 60],
+    [38 + x + layer * 10, 1954, 86 - .5 * x - layer * 14],
+    [49 + x + layer * 10, 1930 + layer * 9, 101 - .64 * x - layer * 20],
+    [64 + 7 * layer, 1906 + layer * 10, 97 - layer * 28],
+    [75 + 6 * layer, 1882 + layer * 8, 89 - layer * 39],
+    [86 + wave * 4, 1842, 72 - layer * 35], [80 + 7 * wave, low, 65 - layer * 24]
   ] : [
     [38, 1950, 55], [45, 1945, 91], [52, 1920, 109],
     [64, 1892, 110], [72, 1852, 102], [77, 1819, 88], [72, low, 87]
@@ -45,30 +45,39 @@ export function fringe(p, bend, small) {
   const cut = fringeStyle(p);
   if (!cut) return null;
   const locks = LOCKS[cut.style], { thick, swing, taper } = locks;
-  const braid = cut.style === 'plait', temple = cut.style === 'temple', part = cut.style === 'part';
+  const braid = cut.style === 'plait', temple = cut.style === 'temple', part = cut.style === 'part', curl = cut.style === 'curl';
   const steps = (small ? 1 : 2) * locks.steps, loose = small ? 0 : locks.loose;
   const pos = [], normal = [], color = [], uv = [], flow = [], index = [], sway = [], lift = [];
   const turn = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), n = new THREE.Vector3();
   for (const side of [-1, 1]) {
     const r = dice(p, 973 + side), drop = .89 + .22 * r();
     const frequency = TAU * (3.75 + cut.wave + .65 * r()), phase = r() * TAU;
-    const centre = part ? null : guide(cut, side, drop, 0, bend);
+    // A loose part falls in overlapping groups. The high group sweeps
+    // behind the temple, the low one falls in front of the ear.
+    const layers = part ? [.06 + .23 * r(), .53 + .13 * r(), .94] : [0];
+    const curves = layers.map(layer => guide(cut, side, drop, layer, bend));
     for (let j = 0; j < thick + loose; j++) {
       const fine = j >= thick, sides = small || fine ? 3 : part ? 4 : 6, stride = sides + 1;
       const base = pos.length / 3, path = [], shade = 1.26 + 1.57 * r();
-      const size = braid && !fine ? 1 : .68 + .32 * r(), start = TAU * r();
+      const size = braid && !fine ? 1 : .68 + (curl && fine ? .19 : .32) * r(), start = TAU * r();
       // Spread the roots in a fan over the hairline. Let finer fibres
       // separate from the edges and cross back through the locks.
-      const layer = part ? (fine ? r() : (j + .76 * r()) / thick) * 1.06 - .11 : 0;
-      const curve = centre || guide(cut, side, drop, layer, bend);
+      const curve = curves[j % curves.length];
       const spread = fine ? .9 + r() * .66 : Math.sqrt(j / thick);
-      const radius = fine ? .000105 : locks.radius * (part ? .62 + .60 * r() : 1);
+      const radius = fine ? (curl ? .000145 : .000105) : locks.radius * (part || curl ? .62 + .68 * r() : 1);
       const angle = j * 2.4;
       const spreadWidth = braid && !fine ? 0 : spread * locks.spread;
       for (let i = 0; i <= steps; i++) {
         const t = size * i / steps, q = curve.getPoint(t), free = sm(.08, .42, t);
-        const a = angle + t * (part ? 4.3 : .92);
-        const b = frequency * t + phase + (part ? 1.9 : .24) * spread * Math.sin(start);
+        const a = angle + t * (part ? 5.3 : .92);
+        const b = frequency * t + phase + (part ? 1.9 : curl ? .77 : .24) * spread * Math.sin(start);
+        if (part || curl) {
+          // Let loose fibres bow away from the thicker groups midway
+          // along a lock, and rejoin them at unequal heights.
+          const bow = Math.sin(Math.PI * t) * (fine ? .0050 : .0021);
+          q.x += side * bow * Math.sin(start + 8 * t);
+          q.y += bow * Math.cos(start + 4 * t);
+        }
         q.x += side * (spreadWidth * Math.cos(a) + free * swing * Math.cos(b));
         q.z += spreadWidth * Math.sin(a) + free * swing * Math.sin(b);
         q.y += spreadWidth * Math.sin(angle) * (1 - t);
@@ -87,7 +96,10 @@ export function fringe(p, bend, small) {
         turn.subVectors(path[Math.min(steps, i + 1)], path[Math.max(0, i - 1)]).normalize();
         v.crossVectors(turn, u).normalize();
         u.crossVectors(v, turn);
-        const width = radius * (1 - .96 * sm(taper, 1, t));
+        // The last loop of a curl turns across the silhouette. Keep a
+        // solid core until the final few millimetres so that the tip
+        // doesn't break up into isolated pixels as the head moves.
+        const width = radius * (curl ? 1 - .46 * t : 1) * (1 - .96 * sm(taper, 1, t));
         const flex = (temple ? .004 : .019) * size * t * t;
         for (let k = 0; k <= sides; k++) {
           const angle = TAU * (k % sides) / sides;

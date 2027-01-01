@@ -346,12 +346,16 @@ float lipSheen=0., lipBounce=0.;
     // The red of the lip thins and warms towards the cheek. Avoid a
     // hard line where the vermilion border turns into the mouth.
     float ends=uContour*smoothstep(.038,.084,x);
-    colour+=uContour*vec3(.27,.005,.094)*(1.-.26*lower)+ends*vec3(.22,.19,.15);
+    colour+=uContour*(vec3(.17,.045,.082)-lower*vec3(.16,.20,.17))+ends*vec3(.25,.23,.20);
     diffuseColor.rgb*=mix(vec3(1.),colour,lip);
     diffuseColor.rgb*=1.+detail*(.30*crest+.10*(dry-.5));
     normal=normalize(normal+tbn[0]*(.34*detail*crest));
     gSh*=1.+detail*(.68*crest+.30*(dry-.5));
     roughnessFactor=mix(roughnessFactor,.41-.087*lower-.14*crest*fine,lip*gK);
+    // A wide, satin reflection follows the lower lip. Suppress the
+    // sharp white streak from the shared gloss map at the same place.
+    gSh*=1.-uContour*lip*(.22+.31*lower);
+    roughnessFactor+=uContour*lip*gK*(.046+.043*lower);
 
     // The central shadow opens with the jaw. Keep a softer occlusion
     // where the two corners remain in contact. Filter it at game scale.
@@ -374,7 +378,8 @@ float lipSheen=0., lipBounce=0.;
     float wet=vn(vec2(u*182.,low*287.));
     lipSheen=gK*lip*taper*(1.+.44*uComplexion)*exp(-roll*roll)*max(0.,.58+fine*(1.5*crest+1.8*(wet-.5)));
     float rim=(low-.010+.69*x*x+.002*crest)/.004;
-    lipSheen+=uContour*detail*taper*exp(-rim*rim)*(.35+1.8*wet*wet);
+    float glint=lip*gK*taper*(.13+.52*fine*wet*wet)*exp(-rim*rim);
+    lipSheen=mix(lipSheen,.23*lipSheen+glint,uContour);
     lipBounce+=near*ends*exp(-d*d)*.94;
   }
 }`;

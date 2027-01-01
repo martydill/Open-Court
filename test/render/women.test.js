@@ -160,6 +160,10 @@ test('the cheek, chin and lip fit follows the original face through a rename', (
     if (keep) original.push(p.name);
     const renamed = { ...p, first: keep ? 'Eden' : 'Melina',
       look: { ...p.look, who: [p.first, p.name] } };
+    const { sweep } = bearing(p).mouth;
+    if (keep) assert.equal(sweep, undefined);
+    else assert.ok(sweep >= 0 && sweep <= 1, p.name);
+    assert.equal(bearing(renamed).mouth.sweep, sweep);
     for (const player of [p, renamed]) {
       assert.equal(!!skull(player).contour, !keep, p.name);
       assert.equal(!!bearing(player).mouth.roll, !keep, p.name);
@@ -257,6 +261,8 @@ test('the lips meet in a portrait, part on a breath and frame the incisors durin
     const gap = x => top(x) - bottom(x);
     assert.ok(gap(0) > 2 && gap(0) < 5, pl.name);
     for (const x of [-18, 18]) assert.ok(gap(x) > 0 && gap(x) < .7 * gap(0), pl.name);
+    const [talkTop, talkBottom] = heights({ jaw: .29, smile: .04, part: .27 });
+    assert.ok(talkTop(0) - talkBottom(0) > 2 * gap(0), pl.name);
 
     // Sample the celebration after one second. The lower lip follows
     // the teeth without leaving a wide gap underneath them.
@@ -271,7 +277,9 @@ test('the lips meet in a portrait, part on a breath and frame the incisors durin
     const [upper, lower] = heights(Object.fromEntries(f.names.map((name, i) => [name, face.w[i]])));
     const tip = 1000 * Math.min(...incisors.map(([i]) => P[3 * at[i] + 1] + d[3 * i + 1]));
     assert.ok(upper(0) - tip > 4.5 && upper(0) - tip < 8, pl.name);
-    assert.ok(Math.abs(tip - lower(0)) < 2, pl.name);
+    const clearance = tip - lower(0);
+    assert.ok(Math.abs(clearance) < 2, pl.name);
+    if (face.b.mouth.roll) assert.ok(clearance > .2 && clearance < 1.7, pl.name);
     for (const x of [-22, 22]) {
       assert.ok(upper(x) > upper(0) + .5, pl.name);
       assert.ok(lower(x) > lower(0) + 4, pl.name);

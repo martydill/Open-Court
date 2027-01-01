@@ -1021,7 +1021,12 @@ export function patchSurface(m, kind, u) {
           crown*=1.-uComplexion*(vec3(.112,.062,.012)*tip+vec3(.14,.16,.19)*side);
           // Strongest reflection on the central incisors. Let the
           // edges turn back into shadow individually along the arch.
-          crown*=1.+uContour*(.37*arch*(1.-.66*neck)-.14*join);
+          // Follow the individual curved surfaces across the arch.
+          // The underside of the lifted lip shades the roots more
+          // than the translucent enamel along the biting edge.
+          float faceLight=smoothstep(.0004,.0046,gap);
+          crown*=1.+uContour*(arch*(.11+.21*faceLight)*(1.-.78*neck)-.26*neck-.06*join);
+          crown+=uContour*arch*faceLight*exp(-pow(abs(u-.124)*430.,2.))*vec3(.062,.058,.052);
           outgoingLight=mix(outgoingLight,crown,light);
         }
         // Warm light through the lips just inside the mouth. Keep it
