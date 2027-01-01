@@ -2,19 +2,24 @@
 // cheering poses stored in a texture. Everyone farther back is a flat picture, softened by the background blur.
 import * as THREE from 'three';
 import { unpack } from '../animation/anim.js';
+import { EXPRESSION, closeLips } from './expressions.js';
 import { PALETTE } from '../shaders.js';
 import { PANEL_LIGHT, LOWER_LIGHT } from './spill.js';
 import { LANES } from './aisles.js';
 import { CREW, castSection, limbWeights, seated } from './seated.js';
 export { CREW };
 const W = 2048;
-export function fanData(J, map) { // once, when the game loads
+export function fanData(J, map, portraits) { // once, when the game loads
   let total = 0; for (const p of J.people) { p.at = total; total += p.n * J.frames; } const H = Math.ceil(total / W), px = new Uint8Array(W * H * 4);
   for (const p of J.people) { const b = unpack(p.pos, ['uint8']); for (let i = 0, m = p.n * J.frames; i < m; i++) { const o = (p.at + i) * 4; px[o] = b[i * 3]; px[o + 1] = b[i * 3 + 1]; px[o + 2] = b[i * 3 + 2]; px[o + 3] = 255; } }
   const size = J.hi.map((v, k) => v - J.lo[k]);
   for (const p of J.people) limbWeights(px, p.at, p.n, J.lo, size);
   const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.UnsignedByteType); t.needsUpdate = true; t.keep = map.keep = true; map.flipY = false; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.needsUpdate = true;
-  const geo = J.people.map(p => ({ uv: new THREE.BufferAttribute(unpack(p.uv, ['uint16']), 2, true), n0: new THREE.BufferAttribute(unpack(p.n0, ['int8']), 3, true), n1: new THREE.BufferAttribute(unpack(p.n1, ['int8']), 3, true), tee: new THREE.BufferAttribute(unpack(p.tee, ['uint8']), 1, true), idx: new THREE.BufferAttribute(unpack(p.idx, ['uint16']), 1), at: p.at, n: p.n, g: p.g })); return { J, map, pos: t, geo };
+  const geo = J.people.map(p => {
+    const uv = unpack(p.uv, ['uint16']), indices = unpack(p.idx, ['uint16']);
+    return { uv: new THREE.BufferAttribute(uv, 2, true), n0: new THREE.BufferAttribute(unpack(p.n0, ['int8']), 3, true), n1: new THREE.BufferAttribute(unpack(p.n1, ['int8']), 3, true), tee: new THREE.BufferAttribute(unpack(p.tee, ['uint8']), 1, true), idx: new THREE.BufferAttribute(portraits ? closeLips(uv, indices) : indices, 1), at: p.at, n: p.n, g: p.g };
+  });
+  return { J, map, portraits, pos: t, geo };
 }
 export const STAFF = [5, 6]; // for people at work, who don't cheer: black shirts, or the polos of the hosts' bench and the visitors'
 const STANDS = [7, 9, 10]; // the men who look right on their feet all evening: one hand down, the other up by the ear
@@ -25,7 +30,7 @@ const STANDS = [7, 9, 10]; // the men who look right on their feet all evening: 
 // low: they are close enough to the floor to be reflected in it, and are kept a second time for that. Returns the group, how many there are, look(frustum) to leave out whoever isn't in the picture, and the same for the reflection
 export function buildFans(scene, D, seats, U, rnd, low) {
   const { J, geo } = D, mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: U.uBall ? { ARENA: 1 } : {}, uniforms: {
-    ...U, map: { value: D.map }, tP: { value: D.pos }, uLo: { value: new THREE.Vector3(...J.lo) }, uSz: { value: new THREE.Vector3(...J.hi.map((h, i) => h - J.lo[i])) } },
+    ...U, map: { value: D.map }, tFaces: { value: D.portraits || D.map }, uDetail: { value: D.portraits ? 1 : 0 }, tP: { value: D.pos }, uLo: { value: new THREE.Vector3(...J.lo) }, uSz: { value: new THREE.Vector3(...J.hi.map((h, i) => h - J.lo[i])) } },
     vertexShader: `
     precision highp int;
     attribute vec3 n0,n1;
@@ -33,7 +38,9 @@ export function buildFans(scene, D, seats, U, rnd, low) {
     attribute vec4 iP,iA,iT,iB; // iB: first texel, vertices, signed pose, group delay
     uniform sampler2D tP;
     uniform vec3 uLo,uSz;
-    uniform float uT,uHype;
+    uniform float uT,uHype,uDetail;
+    varying vec4 vMood;
+    varying float vLook;
     varying vec2 vU;
     varying vec3 vN;
     varying float vTee,vL,vH,vF,vBody;
@@ -177,6 +184,13 @@ export function buildFans(scene, D, seats, U, rnd, low) {
         }
         p.x+=chest*(.016*sin(uT*(1.6+seed)+phase)+burst*.045*sin(uT*5.+phase));
       #endif
+      float nearHead=uDetail*(1.-smoothstep(5.,14.,length(eye)));
+      vLook=.009*turn+.0013*sin(uT*2.4+phase);
+      vMood=vec4(nearHead,fract(iT.w*7.17+phase),min(burst,1.),min(slump,1.));
+      // Longer or shorter locks on the same cut, pinned at the roots.
+      vec2 tile=fract(uv*vec2(4.,3.));
+      float locks=step(.6667,tile.x)*step(.50,tile.y)*smoothstep(1.27,1.47,rest.y);
+      p.y+=locks*(vMood.y-.4)*.024*nearHead;
       vF=dot(normalize(n+vec3(0.,.001,0.)),normalize(vec3(0.,.45,.8)));
       mat2 R=yaw(base.w);
       p*=iA.x; p.xz=R*p.xz; n.xz=R*n.xz;
@@ -187,7 +201,8 @@ export function buildFans(scene, D, seats, U, rnd, low) {
       vH=p.y; vN=n; vU=uv; vTee=tee; vBody=step(fract(uv.x*4.),.6667); vL=light; vK=iT.yzw;
       gl_Position=low&&length(eye.xz)<.9?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(base.xyz+p,1.);
     }`,
-    fragmentShader: `varying vec3 vSpill; uniform sampler2D map; uniform float uClay,uDim; uniform vec3 uTm,uTa; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH,vF,vBody; flat varying vec3 vK; ${PALETTE}
+    fragmentShader: `varying vec3 vSpill; uniform sampler2D map; uniform float uClay,uDim; uniform vec3 uTm,uTa; varying vec2 vU; varying vec3 vN; varying float vTee,vL,vH,vF,vBody; flat varying vec3 vK; uniform float uT; ${PALETTE}
+    ${EXPRESSION}
     void main(){ vec4 t=texture2D(map,vU); if(t.a<.42) discard; vec3 k=t.rgb; float gr=dot(k,vec3(.33));
      float skin=smoothstep(.28,.50,(k.r-k.b)/max(k.r,.02))*smoothstep(.10,.22,k.r)*step(k.g,k.r)*step(k.b,k.g+.02);
      // The last third of each atlas cell contains the head. Preserve
@@ -195,9 +210,15 @@ export function buildFans(scene, D, seats, U, rnd, low) {
      float face=(1.-vBody)*skin;
      vec3 low=texture2D(map,vU,1.25).rgb;
      k+=face*.32*clamp(k-low,-.30*k,.30*k);
-     k*=mix(vec3(1.),vK.y<.40?vec3(1.):vK.y<.72?vec3(.57,.49,.43):vec3(.29,.225,.185),skin);
+     vec3 tone=vK.y<.40?vec3(1.):vK.y<.72?vec3(.57,.49,.43):vec3(.29,.225,.185);
+     k*=mix(vec3(1.),tone,skin);
+     if(vBody<.5) k=expression(k,vU,tone);
      float tm=smoothstep(.86,.76,t.a)*step(.02,vTee+vBody); vec3 tc=vK.x>5.5?uTa:vK.x>4.5?uTm:vK.x>3.5?vec3(.045,.048,.056):vK.x>2.5?uTa:vK.x>1.5?uTm:cloth(vK.z); tc*=min(1.,.34/max(tc.r,max(tc.g,tc.b))); k=mix(k,(tc+.010)*(.45+min(gr,.5)*1.6),vK.x>.5?tm*.94:0.);
-     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF); k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*(uDim*vL*(lit+face*vec3(.095,.074,.063))+1.2*vSpill)*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
+     vec3 n=normalize(vN+vec3(0.,1e-3,0.)); float lit=.22+.42*max(0.,n.y)+.72*max(0.,vF);
+     float fill=.38+.40*max(0.,n.y)+.46*max(0.,vF);
+     float rim=pow(max(0.,1.-abs(n.y)),3.)*(1.-abs(clamp(vF,-1.,1.)));
+     lit=mix(lit,fill+.22*rim,(1.-vBody)*vMood.x);
+     k=min(k,vec3(.50)); k=mix(k,vec3(.30),uClay); gl_FragColor=vec4(k*(uDim*vL*(lit+face*vec3(.095,.074,.063))+1.2*vSpill)*mix(.35,1.,smoothstep(.05,.75,vH)),1.); }` });
   const poses = U.uBall ? seated(seats) : new Map();
   const crowds = geo.map(() => ({ rooms: [], data: [] })), sec = new Map(); seats.forEach(q => { const s = q[8] == null ? q[5] : 64 + q[8]; if (!sec.has(s)) sec.set(s, []); sec.get(s).push(q); }); let n = 0;
   for (const L of sec.values()) {
