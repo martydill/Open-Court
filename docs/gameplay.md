@@ -39,6 +39,8 @@ In `src/game/movement.js`, `wish` marks direct input with `manual`, including re
 
 ## Defense, rebounds and contact
 
+`secondSeal` in `src/game/pressure.js` uses the remaining box-out candidates after `Holds.prepare` has assigned primary pairs. Only an unpaired challenger across the opposite hip can take the free arm. His pressure centres the hips and brings the knees down. The second contact lasts only while the shot is live. Weight affects how much each body yields in the pose, leaving fouls and rebound outcomes to the simulation.
+
 `Posing.step` calls `react` in `src/game/reactions.js` after the usual balance and hand targets are ready. A defender still on the ground follows the reversed shot clock during a fake. If `Fakes.sell` sets `act.bit`, the contest uses the defender's own jump clock. On a drive, project the gap along the dribbler's velocity to tell when he draws level. Fade the guarding arms as the defender turns and accelerates.
 
 In the on-ball stance, `contain` shifts the hips towards the projected cut and `Hands.guarding` trades the low and high hands as the ball crosses the handler's body. Ease the guarding hands out as forward speed rises from 2.7 to 5 m/s. A defender sprinting into a chase-down block needs the arm swing to start that jump without a sudden turn at the wrist. `guardTarget` in `src/animation/guard.js` gives the head and eyes the same point on the torso during a bounce. On a crossover the eyes turn farther towards the ball than the head. Both follow a high gather and the released shot.

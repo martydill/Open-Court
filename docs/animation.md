@@ -57,6 +57,8 @@ In the viewer use Mirror to check each of these on both sides. The two players r
 
 ## Paired contact
 
+For a screen, watch the shoulder on the contact side roll as the defender passes. A lighter screener gives more through the knees for the same hit. On the boards, check the far hand as a second challenger comes up behind the opposite hip. Each forearm clears its own opponent after the joint limits are applied.
+
 In **Contact**, choose **Screen and fight over** or **Box out and fight for position**. Both players follow scripted paths. The viewer records both rigs on the same frame and tracks the midpoint between their hips. Mirror switches the side of the approach.
 
 In a game, `Holds.prepare` in `src/game/holds.js` pairs opponents before either is posed. Each player can belong to one pair. Closing speed sets the strength of the initial impact, while distance and facing control how long they lean on each other. The screener keeps both feet planted as the defender turns past the shoulder. On a rebound, the player in front shifts the hips back over planted feet. The trailing player reaches for the other player's back with one hand and keeps the other free.

@@ -1,6 +1,7 @@
 // Contests, rebounds and steals on a man: where his arms, trunk and legs are. What each looks like is in animation/contests.js, boards.js and steals.js.
 // All of it only shows what the game has decided, with dice of its own, so none of it changes a game. The one exception is bring: where a rebound is on its way down.
 import { clamp, dice, sm, mix, hyp } from '../math.js';
+import { give } from './pressure.js';
 import { GRAVITY } from './court.js';
 import { airY, blockTravel } from './jumps.js';
 import { curve } from '../animation/dunks.js';
@@ -264,19 +265,21 @@ export class Arms {
     if (pair && !pair.screen && e) {
       const load = k * pair.pressure, side = pair.side;
       // Establish the seal with the hip, then turn with the opponent.
-      const brace = load * sm(0, .10, pair.t) * (1 - sm(.16, .38, pair.t));
-      return { hands: 'wait', D, k, side, seal: load * sm(.46, .91, -pair.front), body: {
-        twist: side * .22 * load, lean: .13 * k, bend: -.08 * side * load,
-        sink: D.sink * k + .035 * load + .06 * brace, bow: .26 * k + .15 * brace, shrug: .2 * pair.hit,
-        shift: side * (.045 * load + .04 * brace), seat: .115 * load + .068 * brace, feet: { wide: .69, stag: -.13 * side } } };
+      const brace = load * sm(0, .10, pair.t) * (1 - sm(.16, .38, pair.t)) * give(p, pair.e);
+      const far = k * (pair.second?.k || 0), across = load - far;
+      return { hands: 'wait', D, k, side, far, seal: load * sm(.46, .91, -pair.front), body: {
+        twist: side * .32 * across, lean: .13 * k, bend: -.11 * side * across,
+        sink: D.sink * k + .052 * load + .068 * brace + .036 * far, bow: .26 * k + .15 * brace + .08 * far, shrug: .2 * pair.hit,
+        shift: side * (.066 * across + .04 * brace), seat: .115 * load + .068 * brace + .024 * far, feet: { wide: .69, stag: -.13 * side } } };
     }
     return { hands: 'wait', D, k, body: { twist: 0, lean: D.lean * k, bend: 0, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: { wide: D.feet[0], stag: D.feet[1] * (p.pl.left ? -1 : 1) } } };
   }
-  wait(f, { D, k, side, seal }) {
+  wait(f, { D, k, side, seal, far }) {
     for (const i of BOTH) {
       // Keep the elbow forward as the hand reaches back to feel the seal.
       const near = sign(i) === side;
-      const hand = near ? [.60, -.32, .30 - .43 * seal] : D.hand;
+      const hand = near ? [.60, -.32, .30 - .43 * seal] :
+        far ? D.hand.map((v, j) => mix(v, [.54, -.30, -.11][j], far)) : D.hand;
       this.arm(f, i, hand, near ? [.62, -.45, .36] : D.pole, k, 10, D.palm);
     }
   }

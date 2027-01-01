@@ -153,3 +153,43 @@ for (const mirror of [false, true]) {
     assert.ok(lift && down && down.z > lift.z + .04 && down.landing > 0);
   });
 }
+
+for (const mirror of [false, true]) test(`two challengers at opposite hips, mirror ${mirror}`, () => {
+  const take = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === 'box-pair'), mirror);
+  const { G, p, partner: e } = take, far = G.p[6], g = mirror ? -1 : 1;
+  Object.assign(e, { x: p.x + g * .30, z: p.z - .55, yaw: 0 });
+  Object.assign(far, { off: false, x: p.x - g * .41, z: p.z - .57, yaw: 0, stun: 0 });
+  G.ball.t = .5;
+  const step = () => G.holds.prepare(1 / 60);
+  step();
+  const pair = G.holds.pairs.get(p);
+  assert.equal(pair?.e, e);
+  assert.equal(pair.second.e, far);
+  const on = G.holds.against(p);
+  assert.equal(on.rig, e.rig);
+  assert.equal(on.far.rig, far.rig);
+  assert.equal(on.far.arm, mirror ? 0 : 1);
+  assert.ok(on.far.k > .6);
+  const pose = () => G.arms.waiting({ p, ball: G.ball, c: 1, s: 0, sp: 0 });
+  const both = pose();
+  far.x = p.x + g * .47;
+  step();
+  assert.equal(G.holds.against(p).far, undefined);
+  assert.ok(Math.abs(both.body.twist) < Math.abs(pose().body.twist));
+  assert.ok(both.body.sink > pose().body.sink);
+  G.ball.shot.done = true;
+  step();
+  assert.equal(G.holds.pairs.size, 0);
+});
+
+test('a lighter screener yields farther to the same impact', () => {
+  const { G, p, partner: e } = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === 'screen-pair'));
+  G.holds.pairs.set(p, { p, e, screen: true, pressure: 1, front: .9, t: .1, hit: 1, side: 1 });
+  const brace = lb => {
+    p.pl = { ...p.pl, lb };
+    return G.holds.brace({ p });
+  };
+  const light = brace(175), heavy = brace(260);
+  assert.ok(light.lean < heavy.lean && light.sink > heavy.sink);
+  assert.deepEqual(light.feet, heavy.feet);
+});

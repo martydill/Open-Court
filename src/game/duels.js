@@ -1,5 +1,6 @@
 // On-ball contact. One sample per pair per frame, before either player poses.
 // The clocks for a shove, a finish and a charge belong to the play itself.
+import { give } from './pressure.js';
 import { APART, REEL } from '../animation/holds.js';
 import { clamp, hyp, mix, sm } from '../math.js';
 
@@ -133,7 +134,10 @@ export class Duels {
           f.bump = { side, strength, t };
         }
       } else if (kind === 'finish' && !p.act && !f.own && (!f.arm || f.arm.hands === 'raised') && !p.rq) {
-        if (p.reel) p.reel.step = -side;
+        if (p.reel) {
+          p.reel.step = -side;
+          p.reel.force = clamp(strength * give(p, a.p), .62, 1.12);
+        }
         // Hands stay high as the driver goes by. No swipe through the ball.
         const lower = sm(.15, .43, t);
         for (const i of [0, 1]) {
@@ -161,14 +165,17 @@ export class Duels {
     } else {
       // A driver dips the inside shoulder. The defender yields sideways
       // and lowers the hips before taking the recovery step.
-      const load = push * sm(.3, 3.8, a.speed);
-      w.shift = side * (attack ? -.045 : -.090) * load;
+      const load = push * sm(.3, 3.8, a.speed) * give(p, attack ? a.e : a.p);
+      // The near shoulder is driven back first, followed by the pelvis.
+      const roll = sm(0, .075, t) * (1 - sm(.11, .30, t)) * k;
+      w.twist -= side * (attack ? .16 : .26) * roll;
+      w.shift = side * (attack ? -.045 : -.107) * load;
       w.seat = attack ? -.037 * load : .066 * load + .24 * k;
       w.bow += (attack ? .135 : .055) * load;
       w.sink += .064 * k + (attack ? .038 : .055) * load;
       w.twist -= side * (attack ? .35 : .20) * k;
       w.bend += side * (attack ? .14 * k : -.21 * push);
-      w.shrug = .38 * push;
+      w.shrug = .38 * push + .18 * roll;
       // As the shoulder clears, the defender pushes back into the lane
       // a beat after the driver starts to straighten.
       const release = sm(.23, .45, t) * (1 - sm(.45, .70, t)) * k;
