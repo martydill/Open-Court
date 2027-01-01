@@ -93,17 +93,22 @@ test('a cutter absorbs contact before loading the opposite hip', () => {
 });
 
 test('a runner leans into acceleration and sits back when slowing down', () => {
-  const { G, p } = wing(1);
-  Object.assign(p, { vz: 2, tox: 0 });
-  function stride(toz) {
-    p.toz = toz;
-    const pose = { bow: 0, seat: 0, shift: 0, sink: 0, twist: 0 };
-    balance(G.posing.frame(p), pose);
-    return pose;
+  // Compare the same stride at 2 m/s, changing only the previous
+  // velocity. The rig receives the lean after balance and gait combine.
+  function stride(previous) {
+    const { G, p } = wing(1);
+    Object.assign(p, { vz: previous, halts: false, tox: 0, toz: 2 });
+    G.posing.pullUp(G.posing.frame(p), DT);
+    p.vz = 2;
+    G.posing.step(p, DT);
+    assert.equal(p.vz, 2);
+    return p.rig;
   }
-  const start = stride(4), cruise = stride(2), brake = stride(0);
-  assert.ok(start.bow > cruise.bow && brake.seat > cruise.seat);
-  assert.equal(p.vz, 2);
+  const start = stride(1.8), cruise = stride(2), brake = stride(2.2);
+  assert.ok(start.lean > cruise.lean);
+  assert.ok(start.seated < cruise.seated && brake.seated > cruise.seated);
+  assert.equal(start.free, cruise.free);
+  assert.equal(brake.free, cruise.free);
 });
 
 test('only an off-ball stop adds a second shoulder movement', () => {
