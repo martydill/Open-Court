@@ -29,11 +29,11 @@ const bounce = (o = {}, { who = 4, d = 2.3, x = 0, v = [.2, 2.6, -1.1] } = {}) =
 
 describe('a putback dunk', () => {
   test('he meets the ball in the air, dunks it, and it is his rebound', () => {
-    const seen = new Set(); for (const who of [1, 4]) for (const roll of [.1, .3, .5, .7, .95]) for (const x of [-1, 0, 1]) {
+    const seen = new Set(); for (const who of [1, 4]) for (const roll of [.04, .3, .5, .61, .74, .95]) for (const x of [-1, 0, 1]) {
       const [G, p] = bounce({}, { who, x }); G.acting.r = () => roll; p.a.jmp = 80; G.passing.last = { from: G.p[2], to: p, t: G.t }; assert.ok(G.putbacks.dunk(p), `${who} from ${x}`); const a = p.act; assert.ok(DUNKS[a.style].lob && a.style.startsWith('putback')); seen.add(a.style); let was = null;
       until(G, () => a.done, 3, () => { const b = G.ball, at = [b.x, b.y, b.z]; if (was) assert.ok(Math.hypot(...at.map((q, i) => q - was[i])) < 14 * DT, `the ball jumps at ${a.t.toFixed(2)}`); was = at; if (b.own !== p || a.done) return; const gap = Math.hypot(...p.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]).map((q, i) => q - at[i])); assert.ok(gap < .30, `hand ${gap.toFixed(2)} m from the ball`); });
       until(G, G => G.phase === 'made', 2); assert.deepEqual(G.score, [2, 0]); assert.deepEqual([p.st.reb, p.st.fga, p.st.fgm], [1, 1, 1]); assert.equal(G.p[2].st.ast, 0); assert.ok(events(G, 'score')[0].dunk); assert.ok(G.msg.txt.includes(p.name));
-    } assert.deepEqual([...seen].sort(), ['putback', 'putback2', 'putback3', 'putback4']);
+    } assert.deepEqual([...seen].sort(), ['putback', 'putback2', 'putback3', 'putback4', 'putbackArch', 'putbackReach']);
   });
   test('what he would like to do may not reach it in time, and then he does it plainly', () => { const [G, p] = bounce({}, { who: 1 }), time = G.putbacks.time, tried = []; p.a.jmp = 80; G.acting.r = () => .95; G.putbacks.time = function (q, a, g) { tried.push(a.style); return a.style === 'putback' ? time.call(this, q, a, g) : 0; }; assert.ok(G.putbacks.dunk(p)); assert.deepEqual(tried, ['putback4', 'putback']); assert.equal(p.act.style, 'putback'); });
   test('the ball never goes through the ring or the glass on the way to him', () => { const [G, p] = bounce(); assert.ok(G.putbacks.dunk(p)); until(G, () => G.ball.st !== 'pass', 2, () => { const b = G.ball; if (b.st !== 'pass') return; assert.ok(Math.hypot(Math.hypot(b.x, b.z - HOOP) - CT.R, b.y - CT.RIM) > CT.B - .02); assert.ok(b.z < HOOP + .381); }); });

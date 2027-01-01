@@ -163,6 +163,201 @@ const plants = {
   reverse: { legs: turn }, reverse1: { legs: turn }, pump: { legs: tuck },
   scoop: { legs: sweep }, side: { legs: sweep }, cradle: { legs: sweep }, statue: { legs: bow }
 };
+
+// Inherit the finish's timing and call unless the new motion needs its own.
+// Jump is the minimum rating and room is defender distance in metres.
+// A second plant changes the legs and may delay the start of a turn.
+const variants = {};
+function variation(parent, name, jump, room, motion, plant) {
+  DUNKS[name] = { ...DUNKS[parent], ...motion, family: parent };
+  (variants[parent] ??= []).push({ name, jump, room });
+  if (plant) plants[name] = plant;
+}
+
+// Lead with the empty hand, then let it fall as the cocked arm comes through.
+// The heels lag the shoulders, then split as the ball starts down.
+const point = [[.52, .22, .04, .38], [.67, .32, .34, .49], [.76, .35, .58, .36], [.85, .52, .30, .39], [.96, .65, -.20, -.08], [1.13, .39, -.52, -.18], [1.28, .30, -.43, .15]];
+const scissors = [[.60, 0, 0, 0, 0], [.72, -.17, .42, .67, .70], [.83, -.28, .92, .24, .97], [.93, .49, .55, -.15, .81], [1.07, .59, .43, .09, .50], [1.27, 0, 0, 0, 0]];
+variation('tomahawk', 'backswing', 72, 1.7, {
+  say: n => tr('{name} pulls it way back for the tomahawk', { name: n }),
+  ball: [[.54, .12, .02, .40, -20], [.65, .23, .55, .38, -10], [.74, .41, .60, -.09, 0], [.81, .55, .41, -.41, 15], [.86, .51, .59, -.26, 0]],
+  turn: [[.51, 0], [.74, -.32], [.83, -.39], [.97, .33], [1.18, .29], [1.36, 0]],
+  lean: [[.52, 0], [.68, -.12], [.82, -.35], [.97, .32], [1.28, 0]], free: point, legs: scissors
+}, { legs: bow });
+variation('tomahawk', 'hatchet', 66, 1.35, {
+  ball: [[.51, .09, -.12, .39, -25], [.64, .32, .24, .39, -10], [.74, .43, .40, .10, 0], [.81, .43, .43, .03, 0], [.86, .32, .67, -.05, -5]],
+  legs: highKnee, free: DUNKS.scoop.free, lean: DUNKS.knee.lean
+}, { legs: sweep });
+variation('one', 'punch', 60, 0, {
+  ball: [[.53, .10, -.18, .38, -40], [.65, .21, .03, .44, -35], [.74, .32, .34, .53, -20], [.83, .26, .72, .07, -10]],
+  legs: highKnee, free: DUNKS.fly.free, lean: [[.5, .1], [.70, .12], [.81, -.13], [.93, .22], [1.25, 0]]
+}, { legs: sweep });
+variation('two', 'chin', 60, 0, {
+  ball: [[.52, 0, -.24, .34, -40], [.63, 0, .06, .37, -30], [.73, 0, .13, .38, -30], [.83, 0, .70, .01, -10]],
+  legs: pumpLegs, lean: [[.51, .16], [.70, .23], [.82, -.20], [.95, .23], [1.3, 0]]
+}, { legs: tuck });
+variation('two', 'stretch', 67, 1.35, {
+  ball: [[.52, 0, -.13, .43, -30], [.63, 0, .06, .69, -25], [.73, 0, .44, .56, -30], [.83, 0, .71, .06, -12]],
+  legs: DUNKS.fly.legs, lean: DUNKS.two.lean
+}, { legs: bow });
+variation('arch', 'highPull', 72, 1.65, {
+  ball: [[.49, 0, -.06, .42, -20], [.62, 0, .53, .43, -10], [.72, 0, .74, .04, -5], [.83, 0, .49, -.14, 0], [.89, 0, .61, -.11, 0]],
+  legs: scissors, lean: [[.5, 0], [.74, -.05], [.86, -.30], [1.0, .33], [1.32, 0]]
+}, { legs: tuck });
+
+// Turn around a high two-handed grip, pulling the ball to the ear on
+// the blind side of the turn. Open the elbows as the rim comes into view.
+const full = { legs: turn, spin: [.57, .97, 2] };
+variation('spin360', 'spinTwo', 77, 2.1, {
+  say: n => tr('Two-handed 360 by {name}', { name: n }),
+  two: 1, free: null, ball: [[.51, .13, .05, .44, -30], [.63, .11, .50, .43, -20], [.73, .05, .65, .25, -15], [.81, .24, .46, .29, -30], [.90, .04, .71, .09, -10]],
+  lean: [[.51, .04], [.71, -.06], [.82, .09], [.93, -.16], [1.02, .29], [1.34, 0]]
+}, full);
+variation('spin360', 'spinClutch', 82, 2.1, {
+  say: n => tr('{name} with a double clutch 360', { name: n }),
+  two: 1, free: null, ball: DUNKS.double.ball, legs: pumpLegs, lean: DUNKS.double.lean
+}, { ...full, legs: tuck });
+variation('spin360', 'spinHawk', 80, 2.1, {
+  say: n => tr('360 tomahawk by {name}', { name: n }),
+  ball: [[.53, .12, -.04, .42, -40], [.66, .27, .43, .47, -20], [.76, .30, .71, .10, -10], [.84, .24, .59, -.20, 0], [.90, .24, .66, -.13, 0]],
+  lean: DUNKS.arch.lean, free: point
+}, full);
+variation('mill360', 'spinMillTwo', 86, 2.1, {
+  say: n => tr('Two-handed 360 windmill by {name}', { name: n }),
+  two: 1, free: null, gather: .40, ball: DUNKS.mill2.ball, lean: DUNKS.mill2.lean
+}, plants.mill360);
+
+// The passing hand carries the ball up the outside of the body. The
+// finishing hand waits at the crossing point, high or low.
+variation('double', 'switchHigh', 75, 1.6, {
+  say: n => tr('{name} switches hands overhead', { name: n }),
+  two: 0, swap: .74, ball: [[.51, -.16, -.08, .42, -25], [.63, -.38, .32, .44, -20], [.74, 0, .55, .42, -10], [.82, .41, .51, .31, -15], [.89, .29, .71, .05, -10]],
+  lean: DUNKS.spin360.lean, legs: scissors
+}, { legs: sweep });
+variation('clutch1', 'switchLow', 73, 2.1, {
+  say: n => tr('{name} switches hands on the double clutch', { name: n }),
+  free: null, swap: .76, ball: [[.52, -.14, .05, .42, -25], [.64, -.30, .43, .43, -10], [.76, 0, -.17, .48, -40], [.84, .39, .21, .48, -20], [.91, .28, .71, .14, -10]]
+}, { legs: tuck });
+// Fold the lower leg closer on the two-foot turn so the foot doesn't
+// whip around at full radius while the thigh lifts for the transfer.
+const folded = (rise, peak) => [[.60, 0, 0, 0, 0], [.75, -.12, .52, rise, 1.10], [.82, 0, .70, peak, 1.20], [.97, -.08, .68, .72, .86], [1.11, .22, .38, .31, .48], [1.29, 0, 0, 0, 0]];
+variation('between', 'spinBetween', 87, 2.1, {
+  say: n => tr('{name} with a 360 between the legs', { name: n }),
+  spin: [.50, .97, 2], legs: plants.between.legs
+}, { legs: folded(1.94, 1.98), spin: [.55, 1.01, 2] });
+variation('between', 'reverseBetween', 85, 2.1, {
+  say: n => tr('{name} goes between the legs in reverse', { name: n }),
+  spin: [.52, .90, 1], stand: .60, legs: plants.between.legs,
+  ball: [...DUNKS.between.ball.slice(0, 4), [.84, .55, -.34, .33, 104], [.89, .50, .31, .45, 99], [.95, .38, .76, .19, 147]],
+  lean: [[.45, .06], [.76, .95], [.93, -.12], [1.02, -.38], [1.14, -.18], [1.34, 0]]
+}, { legs: folded(2.02, 2.08) });
+
+// Keep the ball in front throughout the turn on a reverse. A wide
+// sweep clears the near shoulder. A tuck protects it between both arms.
+variation('reverse1', 'reverseScoop', 72, 1.5, {
+  ball: [[.53, .20, -.27, .43, 40], [.64, .50, -.21, .54, 56], [.75, .56, .07, .56, 67], [.83, .22, .63, .39, 159], [.89, .23, .71, .16, 187]],
+  free: DUNKS.scoop.free, legs: highKnee
+}, { legs: sweep });
+variation('reverse1', 'reverseStatue', 76, 2.1, {
+  ball: [[.52, .18, .03, .41, 35], [.64, .35, .46, .47, 85], [.73, .25, .74, .15, 170], [.82, .24, .76, .03, 186], [.89, .22, .72, -.09, 189]],
+  legs: scissors, free: millArm
+}, { legs: bow });
+variation('pump', 'reverseClutch', 77, 1.7, {
+  two: 0, roll: .46, free: DUNKS.clutch1.free, ball: [[.54, .17, .13, .43, 40], [.66, .30, .59, .35, 60], [.79, .51, -.08, .43, 65], [.88, .45, .40, .44, 124], [.95, .20, .71, .11, 189]]
+}, { legs: tuck });
+variation('reverse', 'reverseSwing', 70, 1.6, {
+  ball: [[.50, 0, -.19, .39, -30], [.61, .18, -.30, .40, -45], [.71, .31, .08, .41, -55], [.79, .21, .48, .38, -70], [.86, .04, .70, .13, -90]],
+  legs: windup, lean: [[.52, .1], [.67, .17], [.82, -.13], [.95, -.42], [1.12, -.20], [1.34, 0]]
+}, { legs: sweep });
+variation('mill2', 'reverseMill', 80, 2.1, {
+  say: n => tr('Reverse windmill by {name}', { name: n }),
+  spin: [.54, .93, 1], stand: .62, turn: null, lean: DUNKS.pump.lean,
+  ball: [...DUNKS.mill2.ball.slice(0, 4), [.87, .26, .56, .30, -84], [.94, .06, .72, .11, -90]]
+}, { legs: turn });
+
+// Start the circle in front, beneath the waist or out to the side.
+variation('windmill', 'sideMill', 71, 2.1, {
+  ball: [[.44, .14, -.19, .38, 65], [.56, .35, -.65, .04, 87], [.66, .70, -.42, -.09, 63], [.76, .94, .08, -.30, 79], [.82, .57, .48, .01, 14], [.87, .36, .72, -.04, -6]],
+  legs: scissors, free: point
+}, { legs: bow });
+variation('windmill', 'halfMill', 68, 2.1, {
+  say: n => tr('Half windmill by {name}', { name: n }),
+  ball: [[.46, .12, -.29, .38, -55], [.58, .39, -.52, .08, -167], [.69, .40, -.24, -.45, -214], [.78, .48, .43, -.33, -300], [.87, .28, .70, -.09, -355]],
+  legs: highKnee, free: DUNKS.side.free
+}, { legs: power });
+variation('cradle', 'rockTwo', 72, 2.1, {
+  two: 1, free: null, turn: [[.48, 0], [.61, .34], [.76, -.20], [.84, -.41], [1, 0]],
+  ball: [[.48, 0, -.09, .42, -25], [.61, -.31, -.13, .41, -30], [.72, 0, -.35, .46, -55], [.82, .34, .04, .38, -56], [.86, .24, .47, .35, -35], [.91, .04, .71, .03, -10]],
+  legs: pumpLegs
+}, { legs: tuck });
+variation('side', 'hook', 68, 1.35, {
+  ball: [[.54, .09, .02, .38, -30], [.67, .37, .24, .43, 0], [.77, .54, .30, .17, 24], [.86, .60, .51, .17, 7], [.92, .38, .71, .10, -8]],
+  free: point, legs: highKnee
+}, { legs: power });
+variation('statue', 'salute', 73, 2.1, {
+  ball: [[.50, .15, .05, .38, -20], [.63, .40, .39, .45, -10], [.74, .54, .65, .12, 0], [.84, .51, .68, -.08, -5], [.90, .32, .73, -.12, -10]],
+  legs: scissors, free: point
+}, { legs: bow });
+variation('fly', 'glideTwo', 76, 2.1, {
+  two: 1, free: null, turn: null, ball: [[.53, 0, -.16, .40, -25], [.67, 0, .33, .61, -30], [.79, 0, .59, .42, -15], [.87, 0, .70, .18, -10], [.93, 0, .72, .03, -10]]
+});
+variation('scoop', 'pendulum', 66, 2.1, {
+  ball: [[.49, .15, -.13, .40, 32], [.61, .41, -.49, .32, 53], [.72, .67, -.01, .46, 45], [.81, .54, .48, .41, 15], [.87, .31, .72, .12, -5]],
+  legs: scissors, free: DUNKS.tomahawk.free
+}, { legs: sweep });
+
+// Two feet already down. Keep the start low over the planted shoes.
+variation('stand', 'standArch', 70, 1.35, {
+  ball: [[.06, 0, -.28, .36, 0], [.28, 0, -.14, .37, -10], [.42, 0, .53, .43, -10], [.51, 0, .68, .02, -5], [.58, 0, .59, -.19, 0]],
+  lean: [[0, 0], [.24, .18], [.54, -.38], [.71, .28], [.95, 0]], say: DUNKS.arch.say
+});
+variation('stand', 'standPump', 76, 1.6, {
+  ball: [[.06, 0, -.28, .36, 0], [.25, 0, .05, .45, -15], [.36, 0, .51, .43, -20], [.47, 0, .02, .46, -30], [.58, 0, .70, -.02, -10]],
+  lean: [[0, 0], [.24, .14], [.37, -.09], [.47, .18], [.56, -.20], [.71, .28], [.95, 0]], say: DUNKS.double.say
+});
+variation('stand1', 'standHook', 71, 1.35, {
+  ball: [[.06, .07, -.28, .39, -45], [.28, .16, -.17, .39, -30], [.42, .52, .08, .43, 5], [.51, .66, .45, .13, 12], [.58, .36, .70, .03, -5]],
+  turn: [[.28, 0], [.46, -.32], [.56, -.16], [.7, .30], [.94, 0]]
+});
+variation('standrev', 'standReverseOne', 76, 1.6, {
+  two: 0, free: DUNKS.stand1.free, roll: .10, rel: .71, stand: .56,
+  ball: [[.06, .06, -.26, .36, -55], [.28, .13, -.16, .39, 12], [.42, .34, .28, .52, 65], [.51, .29, .57, .37, 140], [.60, .20, .73, .08, 189]],
+  say: DUNKS.reverse1.say
+});
+
+// Meet the pass above the head. On a putback the catch has to be close
+// to the rebound's trajectory, leaving less room for a backswing.
+variation('alley', 'alleyWide', 74, 1.4, {
+  ball: [[.86, .55, .56, .24, -10], [.91, .38, .71, .10, -10]], legs: scissors, free: DUNKS.scoop.free
+});
+variation('alley2', 'alleyReach', 72, 1.35, {
+  ball: [[.86, 0, .48, .50, -25], [.91, 0, .68, .25, -15]], legs: highKnee, lean: DUNKS.knee.lean
+});
+variation('alley3', 'alleyArch', 77, 1.6, {
+  two: 1, free: null, ball: [[.80, 0, .59, .35, -20], [.86, 0, .71, .05, -10], [.92, 0, .59, -.20, 0]]
+});
+variation('alleyrev', 'alleyReverseOne', 78, 1.8, {
+  two: 0, ball: [[.80, .38, .53, .35, 115], [.86, .33, .66, .24, 161], [.92, .20, .72, .10, 189]], free: lobArm
+});
+variation('putback', 'putbackReach', 73, 1.1, {
+  ball: [[.86, .39, .58, .38, -15], [.91, .32, .71, .14, -10]], legs: highKnee, free: DUNKS.scoop.free
+});
+variation('putback3', 'putbackArch', 76, 1.2, {
+  two: 1, free: null, ball: [[.84, 0, .65, .25, -20], [.89, 0, .72, .05, -10], [.95, 0, .61, -.18, 0]]
+});
+variation('glass', 'glassTwo', 74, 3.5, {
+  two: 1, free: null, roll: .17, ball: [[.92, 0, .63, .33, -25], [.96, 0, .72, .08, -15]], legs: highKnee
+});
+variation('glass', 'glassHawk', 78, 3.5, {
+  say: n => tr('Tomahawk off the backboard by {name}', { name: n }),
+  meet: .80, ball: DUNKS.alley3.ball, lean: DUNKS.alley3.lean, legs: windup
+});
+variation('glass', 'glassReverse', 82, 3.5, {
+  say: n => tr('Reverse off the backboard by {name}', { name: n }),
+  two: 1, free: null, roll: .17, meet: .82, spin: [.72, .98, 1], stand: .62,
+  ball: [[.82, 0, .62, .26, -30], [.90, 0, .70, .15, -65], [.96, 0, .71, .03, -90]], lean: DUNKS.alleyrev.lean, legs: DUNKS.alleyrev.legs
+});
+
 for (const [finish, pose] of Object.entries(plants)) {
   DUNKS['plant-' + finish] = { ...DUNKS[finish], ...pose, base: 'twoFoot', finish };
 }
@@ -175,14 +370,30 @@ export function curve(K, t, i) { const n = K.length; if (t <= K[0][0]) return K[
 // off straight on. Lobs are chosen by chooseLob.
 const LONG = ['windmill', 'cradle', 'spin360', 'between', 'mill360', 'statue', 'fly', 'mill2'], BACK = ['reverse', 'reverse1', 'pump'], LEAP = { spin360: 75, between: 78, mill360: 84, fly: 72, stand1: 70, standrev: 74 };
 const flair = dunk => ((dunk - 25) / 74) ** 3;
-const draw = (r, w) => { let t = 0; for (const k in w) t += w[k]; let x = r() * t; for (const k in w) if ((x -= w[k]) <= 0) return k; };
+// Subdivide the selected interval with the same roll. Adding a windup
+// preserves the odds of each approach, plant and catch.
+function draw(r, weights, free, jmp, dunk) {
+  let x = r() * Object.values(weights).reduce((a, b) => a + b, 0);
+  for (const [key, weight] of Object.entries(weights)) {
+    if (weight <= 0) continue;
+    if (x > weight) { x -= weight; continue; }
+    const finish = DUNKS[key].finish;
+    const options = variants[finish || key]?.filter(v => jmp >= v.jump && free >= v.room);
+    if (!options?.length || dunk <= 25) return key;
+    // Each variation weighs flair(dunk). The original takes the last
+    // interval with weight 1, so less skilled dunkers favour it.
+    const index = Math.floor(x / weight * (options.length + 1 / flair(dunk)));
+    if (!options[index]) return key;
+    return (finish ? 'plant-' : '') + options[index].name;
+  }
+}
 export function chooseDunk(r, { free, d, big, stand, last, dunk = 99, jmp = 99, side = 0 }) {
   const w = stand ? { stand: free < 1.35 ? 5 : 2.6, stand1: free < 1.35 ? 1 : 2, standrev: free < 1.35 || d < .8 ? 0 : 1.2 }
     : free < 1.35 ? { two: 3.4, one: 2.8, knee: 2.6, double: 2, side: 1.2 } : free < 2.1 ? { one: 2.6, two: 2.4, tomahawk: 2.4, double: 2, knee: 1.8, side: 1.8, arch: 1.8, reverse: .6, reverse1: .6, pump: .5 }
     : { tomahawk: 1.6, scoop: 1, windmill: 2.6, fly: 2.4, cradle: 2, arch: 2, statue: 1.8, mill2: 1.8, reverse: 1.7, reverse1: 1.7, spin360: 1.7, between: 1.6, pump: 1.5, double: .8, clutch1: .6, side: 1.2, two: 1.1, mill360: 1.1, one: .7 };
   const cut = (l, k) => { for (const n of l) if (w[n]) w[n] *= k; }; for (const n in LEAP) if (jmp < LEAP[n]) delete w[n]; if (d < 2.7) for (const n of LONG) delete w[n]; if (d < 2.2) for (const n of [...BACK, 'double', 'clutch1']) delete w[n];
   if (free > 3.5 && d > 3.2 && d < 4.4 && side < .9) w.glass = 1.6; // nobody near him: time to throw it off the backboard
-  if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([DUNKS[last]?.finish || last], .08);
+  if (big) { cut(['two'], 1.8); cut([...LONG, 'glass'], .5); cut(BACK, .6); } cut([DUNKS[last]?.family || DUNKS[last]?.finish || last], .08);
   cut([...LONG, ...BACK, 'glass', 'scoop', 'arch', 'tomahawk', 'double', 'clutch1', 'side', 'stand1', 'standrev'], flair(dunk));
   // Split each eligible finish's weight in place. This keeps the same
   // single roll, difficulty gates and odds for each kind of finish.
@@ -195,11 +406,11 @@ export function chooseDunk(r, { free, d, big, stand, last, dunk = 99, jmp = 99, 
         choices['plant-' + name] = weight * share;
       }
     }
-    return draw(r, choices);
+    return draw(r, choices, free, jmp, dunk);
   }
-  return draw(r, w) || (stand ? 'stand' : 'two');
+  return draw(r, w, free, jmp, dunk) || (stand ? 'stand' : 'two');
 }
 // what he does with a teammate's lob. free: metres to the nearest defender
-export const chooseLob = (r, { big, free, dunk = 99, jmp = 99 }) => draw(r, { alley: big ? 1.6 : 3, alley2: big ? 4 : 1.4, alley3: free > 1.2 && jmp > 72 ? 1.6 * flair(dunk) : 0, alleyrev: free > 1.6 && jmp > 74 ? 1.1 * flair(dunk) : 0 });
+export const chooseLob = (r, { big, free, dunk = 99, jmp = 99 }) => draw(r, { alley: big ? 1.6 : 3, alley2: big ? 4 : 1.4, alley3: free > 1.2 && jmp > 72 ? 1.6 * flair(dunk) : 0, alleyrev: free > 1.6 && jmp > 74 ? 1.1 * flair(dunk) : 0 }, free, jmp, dunk);
 // and with a miss he meets over the rim
-export const choosePutback = (r, { big, free, dunk = 99, jmp = 99 }) => draw(r, { putback: big ? 1.4 : 3, putback2: big ? 3.4 : 1, putback3: free > .9 && jmp > 70 ? 1.6 * flair(dunk) : 0, putback4: big ? 2 : 1.2 });
+export const choosePutback = (r, { big, free, dunk = 99, jmp = 99 }) => draw(r, { putback: big ? 1.4 : 3, putback2: big ? 3.4 : 1, putback3: free > .9 && jmp > 70 ? 1.6 * flair(dunk) : 0, putback4: big ? 2 : 1.2 }, free, jmp, dunk);

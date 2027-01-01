@@ -96,6 +96,54 @@ describe('shots', () => {
       assert.ok(frames);
     }
   });
+  test('wide tomahawk: the empty hand leads, then drops as the feet trade places', () => {
+    for (const mirror of [false, true]) {
+      let wound = false, down = false;
+      play('dunk-backswing', (p, t) => {
+        const a = p.act;
+        if (!a?.dunk || a.done) return;
+        const other = sideOf(1 - a.hand), ball = seen(t.G.ball), chest = at(p, 'Spine2');
+        const guide = at(p, other + ' Hand')[1] - chest[1];
+        const split = at(p, sideOf(a.hand) + ' Calf')[1] - at(p, other + ' Calf')[1];
+        if (guide > .35 && Math.abs(side(p, ball)) > .42 && fore(p, ball) < fore(p, chest) - .2 && split > 0) wound = true;
+        if (wound && guide < 0 && split < -.06 && fore(p, ball) > fore(p, chest) + .3) down = true;
+      }, [mirror]);
+      assert.ok(wound && down);
+    }
+  });
+  for (const style of ['spinTwo', 'plant-spinTwo']) test(style + ': both hands pull to the side of the head and extend together', () => {
+    for (const mirror of [false, true]) {
+      let beside = false, high = false;
+      play('dunk-' + style, (p, t) => {
+        const a = p.act;
+        if (!a?.dunk || a.done || a.t < .72) return;
+        const b = seen(t.G.ball), y = b[1] - at(p, 'Spine2')[1];
+        for (const q of ['L', 'R']) assert.ok(len(sub(at(p, q + ' Hand'), b)) < .30);
+        if (Math.abs(side(p, b)) > .18 && y < .65) beside = true;
+        if (beside && Math.abs(side(p, b)) < .07 && y > .80) high = true;
+      }, [mirror]);
+      assert.ok(beside && high);
+    }
+  });
+  for (const style of ['switchHigh', 'switchLow']) test(style + ': the ball changes hands at the intended height', () => {
+    for (const mirror of [false, true]) {
+      let start = false, swap = false, end = false;
+      play('dunk-' + style, (p, t) => {
+        const a = p.act;
+        if (!a?.dunk || a.done || a.t < .60) return;
+        const b = seen(t.G.ball), gap = hand => len(sub(at(p, sideOf(hand) + ' Hand'), b));
+        const from = gap(1 - a.hand), to = gap(a.hand);
+        assert.ok(Math.min(from, to) < .25);
+        if (from < .22 && to > .40) start = true;
+        if (start && Math.abs(a.t - a.D.swap) < .015 && Math.max(from, to) < .25) {
+          const height = b[1] - at(p, 'Spine2')[1];
+          swap = style === 'switchHigh' ? height > .48 : height < .04;
+        }
+        if (swap && to < .22 && from > .40) end = true;
+      }, [mirror]);
+      assert.ok(start && swap && end);
+    }
+  });
   // some are cocked behind the head on purpose
   for (const k of Object.keys(DUNKS)) if (LIST.some(i => i.id === `dunk-${k}`)) test(`${k}: he brings it down with a long arm`, () => {
     let least = 180;

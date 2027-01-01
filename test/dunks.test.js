@@ -30,12 +30,25 @@ describe('dunk choreography', () => {
 describe('chooseDunk', () => {
   const tally = o => { const c = {}; for (let i = 0; i < 1000; i++) { const k = chooseDunk(() => (i + .5) / 1000, { d: 3.5, free: 9, ...o }); c[k] = (c[k] || 0) + 1; } return c; };
   test('from a standstill he goes up strong, or with one hand or in reverse if he has the legs and the room', () => {
-    assert.deepEqual(Object.keys(tally({ stand: true, d: 1.6 })).sort(), ['stand', 'stand1', 'standrev']); assert.deepEqual(Object.keys(tally({ stand: true, d: 1.6, jmp: 60 })), ['stand']); assert.ok(!tally({ stand: true, d: 1.6, free: 1 }).standrev); assert.ok(!tally({ stand: true, d: .6 }).standrev);
+    assert.deepEqual(Object.keys(tally({ stand: true, d: 1.6 })).sort(), ['stand', 'stand1', 'standArch', 'standHook', 'standPump', 'standReverseOne', 'standrev']); assert.deepEqual(Object.keys(tally({ stand: true, d: 1.6, jmp: 60 })), ['stand']); assert.ok(!tally({ stand: true, d: 1.6, free: 1 }).standrev); assert.ok(!tally({ stand: true, d: .6 }).standrev);
     const c = tally({ stand: true, d: 1.6, free: 1 }); assert.ok(c.stand > c.stand1 * 3); for (const k in tally({})) assert.ok(DUNKS[k].base !== 'shot', k);
   });
-  test('in traffic he keeps it simple', () => assert.deepEqual(Object.keys(tally({ free: 1 })).sort(), ['double', 'knee', 'one', 'plant-double', 'plant-one', 'plant-side', 'plant-two', 'side', 'two']));
+  test('in traffic he keeps it simple', () => assert.deepEqual(Object.keys(tally({ free: 1 })).sort(), ['chin', 'double', 'knee', 'one', 'plant-chin', 'plant-double', 'plant-one', 'plant-punch', 'plant-side', 'plant-two', 'punch', 'side', 'two']));
   test('with some room more comes out, but no windmill', () => { const c = tally({ free: 2 }); assert.ok(c.tomahawk && c.reverse && !c.windmill); });
-  test('in the open everything is on, showpieces first', () => { const c = tally({ free: 2.2 }); assert.equal(Object.keys(c).length, 37); assert.ok(c.scoop && c.clutch1); assert.ok(!c.glass); assert.ok(c.windmill > c.one); });
+  test('in the open everything is on, showpieces first', () => {
+    const c = tally({ free: 2.2 });
+    const running = Object.keys(DUNKS).filter(k => !DUNKS[k].lob && !DUNKS[k].toss && DUNKS[k].base !== 'shot' && k !== 'knee');
+    assert.deepEqual(Object.keys(c).sort(), running.sort());
+    assert.ok(c.windmill > c.one);
+  });
+  test('the hardest turns and transfers need both space and elevation', () => {
+    const open = tally({}), near = tally({ free: 2 }), short = tally({ d: 2.5 }), lower = tally({ jmp: 79 });
+    for (const k of ['spinClutch', 'spinMillTwo', 'spinBetween', 'reverseBetween', 'reverseMill']) {
+      for (const name of [k, 'plant-' + k]) {
+        assert.ok(open[name] && !near[name] && !short[name] && !lower[name], name);
+      }
+    }
+  });
   test('the two-foot gathers share the room and jump requirements of each finish', () => {
     const open = tally({}), high = tally({ jmp: 80 }), low = tally({ jmp: 70 });
     for (const [style, d] of Object.entries(DUNKS)) if (d.base === 'twoFoot') {
@@ -45,7 +58,14 @@ describe('chooseDunk', () => {
     }
     for (const d of [2.5, 4.5]) assert.ok(Object.keys(tally({ d })).every(k => DUNKS[k].base !== 'twoFoot'));
     assert.ok(tally({ big: true })['plant-two'] > open['plant-two']);
-    assert.ok(tally({ last: 'plant-tomahawk' })['plant-tomahawk'] < .15 * open['plant-tomahawk']);
+    // Repeating the family is rare enough for a single finish to get zero
+    // samples. Count all three windups off two feet together.
+    const hawks = c => ['plant-tomahawk', 'plant-backswing', 'plant-hatchet'].reduce((n, k) => n + (c[k] || 0), 0);
+    for (const last of ['plant-tomahawk', 'plant-backswing', 'hatchet']) {
+      const repeat = tally({ last });
+      assert.ok(hawks(repeat) < .15 * hawks(open));
+      assert.ok((repeat['plant-tomahawk'] || 0) < .15 * open['plant-tomahawk']);
+    }
   });
   test('close take-offs rule out the long ones', () => {
     const m = tally({ d: 2.5 }); assert.ok(!m.windmill && !m.cradle && !m.spin360 && !m.between && !m.mill360 && !m.statue && !m.fly && !m.mill2); assert.ok(m.reverse && m.reverse1 && m.pump);
@@ -56,12 +76,12 @@ describe('chooseDunk', () => {
     assert.ok(simple(30) > simple(65)); assert.ok(simple(65) > simple(99));
   });
   test('only a good leaper turns all the way round', () => { assert.ok(tally({ jmp: 80 }).spin360); assert.ok(!tally({ jmp: 70 }).spin360); assert.ok(tally({ jmp: 70 }).cradle); assert.ok(tally({ jmp: 90 }).mill360 && !tally({ jmp: 80 }).mill360); assert.ok(tally({ jmp: 80 }).between && !tally({ jmp: 76 }).between); });
-  test('he only throws it off the glass all alone, from far enough out and not from the side', () => { const g = o => tally({ free: 5, d: 3.6, ...o }).glass; assert.ok(g({})); assert.ok(!g({ free: 3 })); assert.ok(!g({ d: 2.9 })); assert.ok(!g({ d: 4.6 })); assert.ok(!g({ side: 1.1 })); });
+  for (const style of Object.keys(DUNKS).filter(k => DUNKS[k].toss)) test(style + ' needs space, distance and a clear angle to the glass', () => { const g = o => tally({ free: 5, d: 3.6, ...o })[style]; assert.ok(g({})); assert.ok(!g({ free: 3 })); assert.ok(!g({ d: 2.9 })); assert.ok(!g({ d: 4.6 })); assert.ok(!g({ side: 1.1 })); });
   test('a lob: big men with two hands, the rest with one, and the fancy ones only with room and a good jump', () => {
     const t = o => { const c = {}; for (let i = 0; i < 400; i++) { const k = chooseLob(() => (i + .5) / 400, { big: false, free: 5, ...o }); c[k] = (c[k] || 0) + 1; } return c; };
-    assert.deepEqual(Object.keys(t({})).sort(), ['alley', 'alley2', 'alley3', 'alleyrev']); assert.deepEqual(Object.keys(t({ free: 1 })).sort(), ['alley', 'alley2']); assert.deepEqual(Object.keys(t({ jmp: 65 })).sort(), ['alley', 'alley2']); assert.ok(t({}).alley > t({}).alley2 && t({ big: true }).alley < t({ big: true }).alley2); for (const k in t({})) assert.ok(DUNKS[k].lob && !k.startsWith('putback'), k);
+    assert.deepEqual(Object.keys(t({})).sort(), ['alley', 'alley2', 'alley3', 'alleyArch', 'alleyReach', 'alleyReverseOne', 'alleyWide', 'alleyrev']); assert.deepEqual(Object.keys(t({ free: 1 })).sort(), ['alley', 'alley2']); assert.deepEqual(Object.keys(t({ jmp: 65 })).sort(), ['alley', 'alley2']); assert.ok(t({}).alley > t({}).alley2 && t({ big: true }).alley < t({ big: true }).alley2); for (const k in t({})) assert.ok(DUNKS[k].lob && !k.startsWith('putback'), k);
   });
-  test('a putback too: the tomahawk needs room and a jump', () => { const t = o => new Set(Array.from({ length: 200 }, (_, i) => choosePutback(() => (i + .5) / 200, { big: false, free: 5, ...o }))); assert.deepEqual([...t({})].sort(), ['putback', 'putback2', 'putback3', 'putback4']); for (const o of [{ free: .5 }, { jmp: 60 }]) assert.deepEqual([...t(o)].sort(), ['putback', 'putback2', 'putback4']); });
+  test('a putback too: the tomahawk needs room and a jump', () => { const t = o => new Set(Array.from({ length: 200 }, (_, i) => choosePutback(() => (i + .5) / 200, { big: false, free: 5, ...o }))); assert.deepEqual([...t({})].sort(), ['putback', 'putback2', 'putback3', 'putback4', 'putbackArch', 'putbackReach']); for (const o of [{ free: .5 }, { jmp: 60 }]) assert.deepEqual([...t(o)].sort(), ['putback', 'putback2', 'putback4']); });
   test('a lob is never a choice of his own', () => { const c = { ...tally({}), ...tally({ free: 1 }), ...tally({ free: 1.8 }), ...tally({ big: true }) }; for (const k in c) assert.ok(!DUNKS[k].lob, k); });
   test('big men prefer two hands', () => { const a = tally({}), b = tally({ big: true }); assert.ok(b.two > a.two && b.windmill < a.windmill && b.reverse < a.reverse); });
   test('he rarely repeats the last one', () => { const a = tally({}), b = tally({ last: 'tomahawk' }); assert.ok(b.tomahawk < a.tomahawk * .15); });
