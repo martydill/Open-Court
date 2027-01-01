@@ -29,7 +29,7 @@ export class Dunking {
     // The clip times the catch and swing from a full jump. Keep that clock independent of how high he gets.
     const descent = { arc, lift: clamp(liftFor(.32), .1, .95), start: hips(.32) };
     const lift = clamp(liftFor(high), -.35, .95), off = D.stand || SHORT; let hang = 0; if (!G.mine(p)) hang = A.r() < (free > 2.6 ? .5 : .16) * (D.hang ?? 1) ? .45 + A.r() * .6 : 0;
-    return { name: 'layup', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: (D.two ? side : left) ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .12, lift, high, descent, reach: p.s * p.rig.armL, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
+    return { name: 'layup', drib: G.ball.st === 'drib', clip, style: st, D, hand: left ? 0 : 1, two: !!D.two, t: t0, t0, rate: 1.12, air: D.air || .76, off0: D.off || .64, rel: D.rel, end: D.end || 1.5, land: D.land || 1.36, yaw: ang, y0: ang, sdir: (D.two ? side : left) ? -1 : 1, back: !!D.spin && D.spin[2] % 2 === 1, x: p.x, z: p.z, ex: -Math.sin(ang) * off, ez: h - Math.cos(ang) * off, ux: Math.sin(ang), uz: Math.cos(ang), dunk: true, done: false, fade: .12, lift, high, descent, reach: p.s * p.rig.armL, arc, d, user: G.mine(p), let: 0, hang, hung: Object.keys(HANGS)[Math.floor(A.r() * Object.keys(HANGS).length)], hg: 0, th: 0 };
   }
   // hanging on the rim after a dunk. True while he is up there, and the clip waits for him.
   hang(p, a, dt) {

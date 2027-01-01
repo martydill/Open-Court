@@ -73,7 +73,7 @@ export class Moves {
   putDown(p) { const G = this.G; if (G.ball.st === 'hold') { G.ball.st = 'drib'; p.drp = 0; } if (p.cr) { p.cr = null; this.into(p, p.sd, true); } }
   // the ball into that hand, and off from there as if he had just put it down
   into(p, sd, anew) { if (sd !== p.sd || anew) { p.drp = 0; p.A.dt = -9; } p.sd = p.side = sd; }
-  stepback(p) { const G = this.G, m = MOVES.stepback; if (!this.free(p)) return; this.putDown(p); G.fatigue.spend(p, m.cost); const h = G.hoop(p.team), d = G.dh(p) || 1; p.bk = { t: 0, d: m.d, x: p.x / d, z: -(h - p.z) / d }; p.vx = p.bk.x * 3.2; p.vz = p.bk.z * 3.2; p.sbT = 1.15; G.contact.jolt(p, -p.bk.x, -p.bk.z, 2.2); G.emit('squeak', { x: p.x, z: p.z }); this.bite(p, ...m.bite); }
+  stepback(p) { const G = this.G, m = MOVES.stepback; if (!this.free(p)) return; this.putDown(p); G.fatigue.spend(p, m.cost); const h = G.hoop(p.team), d = G.dh(p) || 1; p.bk = { t: 0, d: m.d, x: p.x / d, z: -(h - p.z) / d, vx: p.vx, vz: p.vz }; p.vx = p.bk.x * 3.2; p.vz = p.bk.z * 3.2; p.sbT = 1.15; G.contact.jolt(p, -p.bk.x, -p.bk.z, 2.2); G.emit('squeak', { x: p.x, z: p.z }); this.bite(p, ...m.bite); }
   spin(p) { const G = this.G, m = MOVES.spin; if (!this.free(p)) return; this.putDown(p); G.fatigue.spend(p, m.cost); const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [nd, e] = G.acting.nearest(p); let g = p.sd > 0 ? -1 : 1; if (e && nd < 2.4) { const l = c * (e.x - p.x) - s * (e.z - p.z); if (Math.abs(l) > .12) g = l > 0 ? 1 : -1; } p.sp = { t: 0, d: m.d, g, y0: p.yaw, a: p.sd }; p.burst = .75; G.emit('squeak', { x: p.x, z: p.z }); this.bite(p, ...m.bite); }
   hesitate(p, ask) {
     const G = this.G;

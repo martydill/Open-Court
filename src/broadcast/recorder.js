@@ -1,6 +1,7 @@
 // Remembers the last few seconds as bone matrices, so they can be shown again from anywhere.
 import * as THREE from 'three';
-import { clamp, mix } from '../math.js';
+import { clamp } from '../math.js';
+import { playback } from '../animation/playback.js';
 export const FRAMES = 420; const GAP = .0125, REST = 9; // FRAMES: seven seconds at 60 a second, enough for a steal and the dunk it led to. GAP: the least time between two, or a fast screen would fill it too soon. REST: numbers per frame besides the bones: the ball's place and turn, and how far each rim is bent
 export class Recorder {
   // others: the people round the floor, who remember their own poses
@@ -28,7 +29,24 @@ export class Recorder {
   stood(t) { const i = this.nearest(t); return this.players.map((s, k) => { const o = (i * this.players.length + k) * 2; return [this.feet[o], this.feet[o + 1]]; }); }
   // put everything back where it was at time t, between the two nearest frames
   play(t) {
-    const at = k => (this.i - this.n + k + FRAMES * 2) % FRAMES, T = this.time, { size, rest: R, ball } = this; let a = 0, b = 0; for (let k = 0; k < this.n - 1; k++) { a = at(k); b = at(k + 1); if (T[b] >= t) break; } const w = clamp((t - T[a]) / Math.max(1e-4, T[b] - T[a]), 0, 1), A = this.bones[a], B = this.bones[b], x = a * REST, y = b * REST, v = k => mix(R[x + k], R[y + k], w);
-    this.players.forEach((s, k) => { const o = k * size; for (let i = 0; i < size; i++) s.bm[i] = A[o + i] + (B[o + i] - A[o + i]) * w; s.sk.boneTexture.needsUpdate = true; }); for (const o of this.others) o.recall(a, b, w); ball.position.set(v(0), v(1), v(2)); ball.quaternion.copy(this.qa.fromArray(R, x + 3)).slerp(this.qb.fromArray(R, y + 3), w); this.baskets.tilt[0] = v(7); this.baskets.tilt[1] = v(8);
+    if (!this.n) return;
+    const at = k => (this.i - this.n + k + FRAMES) % FRAMES, T = this.time, { size, rest: R, ball } = this;
+    let j = 0;
+    while (j + 2 < this.n && T[at(j + 1)] < t) j++;
+    const a = at(j), b = this.n > 1 ? at(j + 1) : a;
+    const prev = j > 0 && T[at(j - 1)] < T[a] ? at(j - 1) : a;
+    const next = j + 2 < this.n && T[at(j + 2)] > T[b] ? at(j + 2) : b;
+    const span = Math.max(1e-4, T[b] - T[a]), w = clamp((t - T[a]) / span, 0, 1);
+    const sample = playback(w, T[a] - T[prev], span, T[next] - T[b]);
+    const P = this.bones[prev], A = this.bones[a], B = this.bones[b], N = this.bones[next];
+    this.players.forEach((s, k) => {
+      for (let i = 0, o = k * size; i < size; i++, o++) s.bm[i] = sample(P[o], A[o], B[o], N[o]);
+      s.sk.boneTexture.needsUpdate = true;
+    });
+    for (const o of this.others) o.recall(a, b, w);
+    const v = k => sample(R[prev * REST + k], R[a * REST + k], R[b * REST + k], R[next * REST + k], true);
+    ball.position.set(v(0), v(1), v(2));
+    ball.quaternion.copy(this.qa.fromArray(R, a * REST + 3)).slerp(this.qb.fromArray(R, b * REST + 3), w);
+    this.baskets.tilt[0] = v(7); this.baskets.tilt[1] = v(8);
   }
 }

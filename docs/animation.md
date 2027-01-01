@@ -10,6 +10,8 @@ On a phone, tap **Browse animations** to use the whole screen for the list. Tap 
 
 The Left and Right keys, or , and ., go one frame back or forward. Double-click puts the camera back.
 
+For a hitch, compare single steps with quarter speed. The viewer records 60 poses per second. Between poses, `playback.js` uses the frames on either side to estimate the speed through each key. The two players, the ball, the rim and the camera all use the same clock. The ball has limited slopes so it cannot dip through the floor between bounces. A hidden ball supplies no samples to a visible path.
+
 `src/debug/` is the animation viewer, and `framerate.js`, the frame rate in the corner. `takes.js` lists every animation and stages each one in a game with one or two players, by asking the game for the shot or move as a player would, so what you see is what the game does. A pose depends on the ones before it, so `viewer.js` plays a take through once when it is chosen, keeps every frame, and scrubs through those. Dunks, stances, tricks and clips are listed by themselves; `test/viewer.test.js` fails if a new entry in `moves.js` isn't.
 
 ### Cuts, turns and recoveries
@@ -151,7 +153,11 @@ When comparing running dunks with game footage, line up takeoff and rim contact 
 
 Near full extension, a small change in the distance from hip to ankle can straighten the knee in a single frame. On a running dunk, `Rig.pushOff` remembers the previous bend on each planted toe and limits how quickly that knee can open. On a standing dunk, the game already moves him towards the rim during the gather. `Dunking.carry` puts the difference in `ball.lead` and `Posing` uses that same offset for his body. Both feet stay planted until he starts to jump.
 
-For a tomahawk or a side swing, `roll` gives the time when the palm starts turning from the side of the ball into the grip in the keys. The receiving hand on a between-the-legs dunk also comes in from the side so the forearm clears the thigh. For a reverse lob, aim the pass using the direction he will be facing when he catches it.
+On a running gather, the last bounce may still be low. `Flight.inAction` carries that position forward with the stride and blends into the clip through `ball.lead`. Give it time to rise before the guide hand closes. Only use a dribble that was actually near the player. After a reset the ball can still be at the other end of the floor. On a two-foot transfer, check the frame where the block foot leaves the floor. By then the thigh should just be starting to rise over the ball.
+
+For an overhead swing, `roll` gives the time when the palm starts turning from the side of the ball into the grip in the keys. The receiving hand on a between-the-legs dunk also comes in from the side so the forearm clears the thigh. For a reverse lob, aim the pass using the direction he will be facing when he catches it.
+
+On a reverse, continue the free arm’s sweep into the pose after release. At the rim the jump clock can return to the exact catch height after the hips have already dropped below it. Start the stretch from their last visible height and ease into the swing. The speed checks in `test/looks.test.js` compare consecutive displacements so a sudden reversal shows up even if each step is short.
 
 When he drops from a hang, release the grip in `Hands.onRim` and lower the wrists with the shoulders. Leaving the hands fixed to the rim until the arms fade out makes the elbows buckle at landing. `test/looks.test.js` checks how far the joints turn between pictures, as well as the distance from the fingers to the ball.
 

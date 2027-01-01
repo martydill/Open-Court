@@ -4,7 +4,7 @@ import { PUSH } from './push.js';
 import { clamp, gap, len, len2, len3, sm, wrap } from '../math.js';
 import { FOLD, KNEE, shouldered, square, strain, wristed } from './joints.js';
 import { around, crowd, joint, offHim, sunk } from './trunk.js';
-import { ease, graft, redraw } from './redraw.js';
+import { blend, ease, graft, redraw } from './redraw.js';
 const D2R = Math.PI / 180, SPLAY = .17; // how far the model's shoes turn out by themselves, in radians
 const PROTRACT = .5; // how far a shoulder comes forward, in radians about the breastbone
 // He stays square at shuffle speed, then opens his hips to run.
@@ -128,7 +128,14 @@ export class MoveLib {
   // which way the hips face in a clip, in radians to his left
   facing(name, t) { const c = this.clips[name], f = clamp(t / c.dur, 0, 1) * (c.n - 1), a = Math.floor(f), b = Math.min(a + 1, c.n - 1), m = this.fm || (this.fm = M3()), at = i => { q2m(this.Q, ((c.o + i) * this.n + this.C.Pelvis) * 4, m, 0); return Math.atan2(m[2], m[8]); }, A = at(a); return wrap(A + wrap(at(b) - A) * (f - a)); }
   // which way a hand points in a clip: f along the fingers, n out of the palm
-  grip(name, t, i) { const c = this.clips[name], A = this.arm[i], f = Math.round(clamp(t / c.dur, 0, 1) * (c.n - 1)), m = M3(); q2m(this.Q, ((c.o + f) * this.n + A.Ha) * 4, m, 0); return { f: Array.from(mv(m, 0, A.hd, V())), n: Array.from(mv(m, 0, A.pn, V())) }; }
+  grip(name, t, i) {
+    // Match the fractional frame and shortest rotation used by add().
+    const c = this.clips[name], A = this.arm[i], f = clamp(t / c.dur, 0, 1) * (c.n - 1);
+    const at = j => { const o = ((c.o + j) * this.n + A.Ha) * 4; return this.Q.subarray(o, o + 4); };
+    const j = Math.floor(f), q = blend(at(j), at(Math.min(j + 1, c.n - 1)), f - j);
+    const m = M3(); q2m(q, 0, m, 0);
+    return { f: Array.from(mv(m, 0, A.hd, V())), n: Array.from(mv(m, 0, A.pn, V())) };
+  }
   ballAt(name, t, o) { const c = this.clips[name], B = this.ball[name], f = clamp(t / c.dur, 0, 1) * (c.n - 1), a = Math.floor(f), b = Math.min(a + 1, c.n - 1), k = f - a; for (let j = 0; j < 3; j++) o[j] = B[a * 3 + j] * (1 - k) + B[b * 3 + j] * k; return o; }
 }
 
@@ -786,7 +793,7 @@ export class Rig {
         const start = q === first ? .44 : .50;
         if (t < start) continue;
         const i = C[q + ' Toe0'] * 3, pin = pins[q] ||= { x: P[i], z: P[i + 2] };
-        const w = sm(start, start + .025, t) * (1 - sm(.58, .66, t)) * this.aw;
+        const w = sm(start, start + .025, t) * (1 - sm(q === first ? .58 : .55, .66, t)) * this.aw;
         this.pushOff(q, pin, w, s.act.dunk && dt);
       }
     } else this.takeoff = null;

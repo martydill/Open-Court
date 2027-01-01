@@ -166,6 +166,59 @@ describe('shots', () => {
   });
 });
 
+describe('changes of speed at 60 fps', () => {
+  // Measure the distance from where the previous frame's velocity would
+  // have taken the joint. A reversal can be a hitch even on a short path.
+  function smooth(id, during, read, limit) {
+    let frames = 0;
+    play(id, (p, t) => {
+      const now = read(p, t);
+      if (t.before && during(p, t)) {
+        const d = len(sub(sub(now, t.prev), sub(t.prev, t.before)));
+        assert.ok(d < limit, `${id} jumps ${(d * 100).toFixed(1)} cm at ${t.t.toFixed(3)} s`);
+        frames++;
+      }
+      t.before = t.prev; t.prev = now;
+    });
+    assert.ok(frames > 3, id);
+  }
+  test('the ball rises out of the last bounce into a running gather', () => {
+    for (const id of ['dunk-one', 'dunk-two', 'dunk-glass', 'layup', 'runner']) {
+      smooth(id, p => p.act && p.act.t < (p.act.t0 ?? 0) + .14, (p, t) => seen(t.G.ball), .17);
+    }
+  });
+  test('the elbow rolls into an overhead swing without snapping sideways', () => {
+    for (const id of ['dunk-plant-salute', 'dunk-standHook', 'dunk-spinHawk']) {
+      smooth(id, p => p.act?.t < .60, p => p.act && at(p, sideOf(p.act.hand) + ' Forearm'), .17);
+    }
+  });
+  test('the free hand follows through as a reverse dunk leaves the other hand', () => {
+    for (const id of ['dunk-reverseScoop', 'dunk-plant-reverseStatue']) {
+      smooth(id, p => p.act?.done && p.act.rt < .12, p => p.act && at(p, sideOf(1 - p.act.hand) + ' Hand'), .12);
+    }
+  });
+  test('the block foot rolls into a between-the-legs transfer', () => {
+    for (const id of ['dunk-plant-between', 'dunk-plant-reverseBetween', 'dunk-plant-spinBetween']) {
+      smooth(id, p => p.act?.t > .56 && p.act.t < .80, p => p.act && at(p, sideOf(p.act.hand) + ' Foot'), .14);
+    }
+  });
+  test('the hips settle into the hang and ease out of it', () => {
+    for (const id of ['hang-one', 'hang-two']) {
+      smooth(id, p => p.act?.hg && (!p.act.dropped || p.act.dt < .10), p => at(p, 'Pelvis'), .045);
+    }
+  });
+  test('the guarding arm swings up out of a hesitation', () => {
+    for (const id of ['hesitate', 'hang']) for (const q of ['L', 'R']) {
+      smooth(id, p => !p.hs && p.A.exit?.age < .10, p => at(p, q + ' Hand'), .12);
+    }
+  });
+  test('a stepback brakes before the hips move away from the basket', () => {
+    for (const id of ['stepback', 'stepback-shot']) {
+      smooth(id, p => p.bk?.t < .15, p => at(p, 'Pelvis'), .055);
+    }
+  });
+});
+
 describe('dunk transitions at 60 fps', () => {
   // Measure the final joint orientations. A hand may be in a legal pose
   // on both frames and still turn half way over between them.

@@ -3,7 +3,8 @@
 // alone. Each animation is therefore played through once as soon as it is chosen, and every frame kept.
 import * as THREE from 'three';
 import { $, query } from '../dom.js';
-import { clamp, mix } from '../math.js';
+import { clamp } from '../math.js';
+import { playback } from '../animation/playback.js';
 import { TEAMS } from '../game/league.js';
 import { effort } from '../animation/effort.js';
 import { Face } from '../animation/face.js';
@@ -66,15 +67,29 @@ export class Viewer {
   // him, the ball and the baskets as they were, between the two nearest frames
   pose() {
     const { app, at, reel, last, take } = this, i = Math.floor(at), w = at - i, a = reel[i], b = reel[Math.min(last, i + 1)], q = app.squad.players[0], { ball, stage: { baskets } } = app, { P } = take.p.rig, S = this.turns || (this.turns = [new THREE.Quaternion(), new THREE.Quaternion()]);
-    const show = (a, b, q, P) => {
-      for (let k = 0; k < q.bm.length; k++) q.bm[k] = a.bm[k] + (b.bm[k] - a.bm[k]) * w; q.sk.boneTexture.needsUpdate = true; for (let k = 0; k < P.length; k++) P[k] = mix(a.P[k], b.P[k], w);
+    const prev = reel[i - 1] || a, next = reel[i + 2] || b;
+    const sample = playback(w, prev === a ? 0 : 1, 1, next === b ? 0 : 1);
+    const show = (prev, a, b, next, q, P) => {
+      for (let k = 0; k < q.bm.length; k++) q.bm[k] = sample(prev.bm[k], a.bm[k], b.bm[k], next.bm[k]);
+      q.sk.boneTexture.needsUpdate = true;
+      for (let k = 0; k < P.length; k++) P[k] = sample(prev.P[k], a.P[k], b.P[k], next.P[k]);
     };
-    show(a, b, q, P);
-    if (take.partner) show(a.second, b.second, app.squad.players[5], take.partner.rig.P);
-    ball.mesh.visible = a.seen; if (a.seen) { const c = b.seen ? b : a; ball.position.set(...a.ball.map((v, k) => mix(v, c.ball[k], w))); ball.quaternion.copy(S[0].fromArray(a.turn)).slerp(S[1].fromArray(c.turn), w); } else ball.position.set(0, -9, 99); // out of the way, with its shadow
-    for (const k of [0, 1]) { baskets.tilt[k] = mix(a.tilt[k], b.tilt[k], w); baskets.swing(k, a.ago[k] + w * STEP, a.entry[k], ball.position); }
+    show(prev, a, b, next, q, P);
+    if (take.partner) show(prev.second, a.second, b.second, next.second, app.squad.players[5], take.partner.rig.P);
+    ball.mesh.visible = a.seen;
+    if (a.seen) {
+      const c = b.seen ? b : a;
+      if (prev.seen && b.seen && next.seen) ball.position.set(...a.ball.map((v, k) => sample(prev.ball[k], v, b.ball[k], next.ball[k], true)));
+      else ball.position.set(...a.ball.map((v, k) => v + (c.ball[k] - v) * w));
+      ball.quaternion.copy(S[0].fromArray(a.turn)).slerp(S[1].fromArray(c.turn), w);
+    } else ball.position.set(0, -9, 99); // out of the way, with its shadow
+    for (const k of [0, 1]) { baskets.tilt[k] = sample(prev.tilt[k], a.tilt[k], b.tilt[k], next.tilt[k]); baskets.swing(k, a.ago[k] + w * STEP, a.entry[k], ball.position); }
   }
-  spot() { const { at, path, last } = this, i = Math.floor(at), b = path[Math.min(last, i + 1)]; return path[i].map((v, k) => mix(v, b[k], at - i)); }
+  spot() {
+    const { at, path } = this, i = Math.floor(at), a = path[i], b = path[i + 1] || a;
+    const sample = playback(at - i, i ? 1 : 0, 1, path[i + 2] ? 1 : 0);
+    return a.map((v, k) => sample((path[i - 1] || a)[k], v, b[k], (path[i + 2] || b)[k]));
+  }
   // --------------------------------------------------------------- the page
   // the lists: teams, players and animations
   draw() {
