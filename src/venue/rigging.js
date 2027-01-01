@@ -1,5 +1,6 @@
 // Steel and fittings share a draw call. Each bank of floodlights is an
 // instance of one fixture. Only the lenses and the marker strips bloom.
+import { DROP, INNER, OUTER, SPACING, END } from './banks.js';
 import * as THREE from 'three';
 import { bar, block, join, tint } from './practice/site.js';
 
@@ -29,8 +30,8 @@ export function buildRig(scene, zc, H, warm, club, roof) {
   const beam = (a, b, r = .035, color = STEEL) => steel.push(metal(bar(a, b, r, null, 5), color));
   const box = (w, h, d, x, y, z, c = STEEL) => steel.push(metal(block(w, h, d, x, y, z), c));
   const markers = club.map((v, i) => .26 * warm[i] + v * 1.9);
-  for (const x of [-13, -6.5, 6.5, 13]) {
-    const outer = Math.abs(x) > 10;
+  for (const x of [-OUTER, -INNER, INNER, OUTER]) {
+    const outer = Math.abs(x) === OUTER;
     // Service deck with a guard rail on each side, triangular web below.
     box(.86, .09, 45, x, H + 1.08, 0);
     for (const s of [-1, 1]) {
@@ -41,14 +42,14 @@ export function buildRig(scene, zc, H, warm, club, roof) {
         if (!y) box(.045, 1, .045, x + s * .39, H + 1.55, z);
       }
     }
-    for (let z = -20; z <= 20; z += 5) {
+    for (let z = -END; z <= END; z += SPACING) {
       box(.95, .12, .18, x, H, z);
       box(.12, .45, .12, x, H - .25, z);
-      lights.push([x, H - .55, z]);
-      if (outer && z < 20) {
-        box(.12, .45, .12, x, H - .25, z + 2.5);
-        lights.push([x, H - .55, z + 2.5]);
-        steel.push(block(.06, .07, 4.8, x - Math.sign(x) * .44, H + 1.03, z + 2.5, markers));
+      lights.push([x, H - DROP, z]);
+      if (outer && z < END) {
+        box(.12, .45, .12, x, H - .25, z + SPACING / 2);
+        lights.push([x, H - DROP, z + SPACING / 2]);
+        steel.push(block(.06, .07, 4.8, x - Math.sign(x) * .44, H + 1.03, z + SPACING / 2, markers));
       }
       if (z % 10 === 0) beam([x, H + 1, z], [x, H + 10, z], .037);
     }

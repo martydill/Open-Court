@@ -22,7 +22,7 @@ describe('motion blur', () => {
 describe('rendering costs', () => {
   test('the best two levels keep the full effects and phones keep their shadow limit', () => {
     for (const level of [0, 1]) {
-      assert.deepEqual(effects(level, false, true), { samples: 4, shadow: 2048, bloom: 6, led: true, hardwood: 7, taps: 42 });
+      assert.deepEqual(effects(level, false, true), { samples: 4, shadow: 2048, bloom: 6, led: true, sheen: 1, hardwood: 7, taps: 42 });
       assert.equal(effects(level, true, true).shadow, 1536);
     }
   });

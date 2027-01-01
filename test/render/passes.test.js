@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../page.js';
+const { Gloss } = await import('../../src/render/gloss.js');
 const { Picture } = await import('../../src/render/picture.js');
 const { Steady } = await import('../../src/render/steady.js');
 const { Motion } = await import('../../src/render/motion.js');
@@ -8,6 +9,26 @@ const { Smear } = await import('../../src/render/smear.js');
 
 const target = () => ({ texture: {}, width: 320, height: 180 });
 const material = (...keys) => ({ uniforms: Object.fromEntries(keys.map(key => [key, { value: null }])) });
+
+test('resizing with the mirror off leaves its depth unbound until the next reflection', () => {
+  const surface = () => ({
+    scissor: { set() {} },
+    setSize(width, height) { Object.assign(this, { width, height }); }
+  });
+  const sharp = surface();
+  sharp.depthTexture = {};
+  const gloss = Object.assign(Object.create(Gloss.prototype), {
+    sharp, soft: surface(), half: surface(), depth: { value: null }
+  });
+  for (const [width, live] of [[472, true], [142, false], [268, true], [142, false], [472, true]]) {
+    gloss.resize(width, Math.round(width * .56), width < 472);
+    assert.equal(gloss.depth.value, null);
+    if (live) {
+      gloss.frame([0, 0, 1, 1]);
+      assert.equal(gloss.depth.value, sharp.depthTexture);
+    }
+  }
+});
 
 test('flat passes overwrite the target without clearing and leave scene clears alone', () => {
   const renderer = {
