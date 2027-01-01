@@ -74,7 +74,14 @@ const AO_FRAG = `
    vec2 outward=sign(court)*vec2(smoothstep(-.8,.8,edge.x-edge.y),smoothstep(-.8,.8,edge.y-edge.x));
    float facing=saturate(dot((gSoft*mat3(viewMatrix)).xz,outward)-.35*up);
    float bounce=(1.-smoothstep(.30,2.20,world.y))*(1.-smoothstep(-1.6,.1,distanceIn));
-   vec3 fill=vec3(.64,.63,.62)*front+vec3(.62,.55,.49)*floorLight*(1.+.48*bounce);
+   // Near the restricted area the coloured paint replaces the warm
+   // wood as the source below. Spread the transition as the player rises.
+   float blur=.44+.65*max(0.,world.y);
+   float lane=1.-smoothstep(-blur,blur,max(abs(court.x)-2.44,8.53-abs(court.y)));
+   vec3 timber=vec3(.88,.61,.39);
+   vec3 paint=vec3(.32)+.45*uBoards.rgb;
+   vec3 ground=mix(timber,paint,.75*lane);
+   vec3 fill=vec3(.51,.52,.54)*front+ground*floorLight*(1.12+.87*bounce);
    if(uLedOn>0.){
      vec3 spill=courtsideLight(world,gSoft*mat3(viewMatrix));
      reflectedLight.indirectDiffuse+=diffuseColor.rgb*spill*bare*(.35+.50*shade)*(1.-.45*fair);
@@ -1295,7 +1302,7 @@ export function patchCourt(m, u) {
       #endif
       // The edges of the overhead light banks fall across the apron.
       // Keep an even exposure between the two baskets.
-      pool*=1.-.28*uArena*smoothstep(6.2,10.,max(abs(vW.x),abs(vW.z-uZc)-6.6));
+      pool*=1.-.45*uArena*smoothstep(6.1,9.7,max(abs(vW.x),abs(vW.z-uZc)-6.6));
       reflectedLight.indirectDiffuse*=pool; pool*=mix(1.,.07+.93*smoothstep(uSpot.z,uSpot.z*.72,length(vW.xz-uSpot.xy)),uSpot.w); reflectedLight.indirectDiffuse*=mix(1.,.35,uSpot.w); reflectedLight.directDiffuse*=mix(1.,occ,.60)*tight*pool*mix(1.,.76,smoothstep(.34,.66,dot(diffuseColor.rgb,vec3(.30,.55,.15)))); reflectedLight.directSpecular*=.42;
       #ifdef OPEN
       // painted ground only shines a little, and only seen from low down
@@ -1388,7 +1395,7 @@ void main(){
 }`;
 // Contact shading: how much of the light around it something close by takes from each spot, worked out from the depths of the finished picture, at half its size. It darkens where men press together, under a chin and between an arm and a chest.
 // Red: the light that is left. Green: how far off this is, so that nothing spreads over an edge. uSpan: a metre at a distance of a metre, in shares of the picture. uTurn: turns the pattern from frame to frame.
-export const SHADE_FRAG = `varying vec2 vUv;uniform sampler2D tD;uniform vec2 px,uSpan;uniform float uTurn;${COC}${BACK}
+export const SHADE_FRAG = `varying vec2 vUv;uniform sampler2D tD;uniform vec2 px,uSpan;uniform float uTurn,uArena;${COC}${BACK}
 const float R=.42; const int N=14;
 vec3 place(vec2 u,float d){vec4 p=uIV*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}
 vec3 spot(ivec2 i){return place((vec2(i)+.5)*px,texelFetch(tD,i,0).r);}
@@ -1397,7 +1404,12 @@ void main(){ivec2 at=ivec2(gl_FragCoord.xy)*2,last=textureSize(tD,0)-1;vec2 u=(v
  // which way the surface faces, from whichever neighbour on each side is on it too
  vec3 a=spot(min(at+ivec2(1,0),last))-P,b=P-spot(max(at-ivec2(1,0),ivec2(0))),c=spot(min(at+ivec2(0,1),last))-P,e=P-spot(max(at-ivec2(0,1),ivec2(0)));vec3 n=cross(dot(a,a)<dot(b,b)?a:b,dot(c,c)<dot(e,e)?c:e);n/=max(length(n),1e-12);
  float turn=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uTurn),sum=0.;vec2 r=min(uSpan*R/z,vec2(.22));
- for(int i=0;i<N;i++){float f=(float(i)+.5)/float(N),t=turn+float(i)*2.3999632;ivec2 q=clamp(ivec2((u+vec2(cos(t),sin(t))*f*r)/px),ivec2(0),last);vec3 v=spot(q)-P;float vv=dot(v,v),k=max(1.-vv/(R*R),0.);sum+=k*k*max(dot(v,n)-.012-.0009*z,0.)/sqrt(vv+1e-4);}
+ for(int i=0;i<N;i++){float f=(float(i)+.5)/float(N),t=turn+float(i)*2.3999632;ivec2 q=clamp(ivec2((u+vec2(cos(t),sin(t))*f*r)/px),ivec2(0),last);vec3 v=spot(q)-P;float vv=dot(v,v),k=max(1.-vv/(R*R),0.);// A close blocker above the surface cuts off more of the overhead
+   // light than one beside it. Keep the same fourteen depth samples.
+   float sky=smoothstep(.0,.10,v.y)*(1.-smoothstep(.02,.11,vv));
+   float shelter=1.+.56*uArena*sky*smoothstep(.06,.55,P.y);
+   sum+=shelter*k*k*max(dot(v,n)-.012-.0009*z,0.)/sqrt(vv+1e-4);
+ }
  float left=clamp(1.-sum/float(N)*4.2,0.,1.);left*=sqrt(left); // deeper than the light alone would say, or the tone curve hides it
  if(P.y<.03)left=mix(1.,left,.45); // the floor has soft dark spots of its own under everybody
  gl_FragColor=vec4(mix(left,1.,off),z,0.,1.);}`;
@@ -1540,6 +1552,11 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  col+=texture2D(tB,vUv).rgb*mix(.052,.026,broadcast);col*=uExp*(1.+uFlash);
  if(uBroadcast>.5)col*=exp2(texture2D(tMeter,vec2(.5)).r);
  col*=1.-smoothstep(.12,.62,r2)*mix(.52,.18,max(broadcast,uBroadcast));
+ // Ease all three channels together into the highlight shoulder. A
+ // white jersey and the red channel of warm skin keep their gradation.
+ float peak=max(col.r,max(col.g,col.b));
+ float excess=max(peak-1.05,0.);
+ col*=1.-uArena*.34*excess/(1.75+excess);
  col=aces(col);
  col=mix(col,col*.99+vec3(.003,.0035,.004),broadcast);
  float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,mix(1.10,1.,broadcast));

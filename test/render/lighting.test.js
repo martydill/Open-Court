@@ -127,3 +127,27 @@ test('broadcast meters successive live frames and starts fresh after a replay or
   assert.equal(grade.uExp.value, .98);
   assert.deepEqual(readings, [['scene', 'b', -1], ['b', 'a', .125], ['scene', 'b', -1], ['scene', 'a', -1]]);
 });
+
+test('key and backlight keep different shadow widths at both zoom levels and leave the gym unchanged', () => {
+  const lights = rig();
+  lights.setUp(null);
+  const spread = l => l.shadow.radius * (l.shadow.camera.right - l.shadow.camera.left) / 33;
+  const widths = () => [spread(lights.key), spread(lights.back)];
+  const full = widths();
+  assert.ok(full[0] > 0 && full[1] > full[0]);
+  assert.ok(lights.key.intensity > lights.back.intensity && lights.back.intensity > lights.fill.intensity);
+  const floor = [lights.key, lights.back, lights.fill].reduce((sum, l) => {
+    const xyz = l.userData.o.xyz;
+    return sum + l.intensity * xyz[1] / Math.hypot(...xyz);
+  }, 0);
+  assert.ok(floor > 10 && floor < 12);
+  lights.focus(1);
+  widths().forEach((w, i) => assert.ok(Math.abs(w - full[i]) < 1e-8));
+  lights.setUp(placeOf('gym'));
+  assert.deepEqual(lights.key.userData.o.xyz, [5, 14, -3.7]);
+  assert.deepEqual(lights.back.userData.o.xyz, [-5, 13.6, 3.7]);
+  assert.equal(spread(lights.key), spread(lights.back));
+  lights.focus(5);
+  lights.setUp(null);
+  assert.deepEqual(widths(), full);
+});

@@ -75,7 +75,7 @@ export class Stage {
   }
   // --------------------------------------------------------------- the introductions
   // turn the house lights down: 0 is full light, 1 is dark but for the spotlight
-  house(k) { this.court.uSpot.value.w = k; this.arena.crowdU.uDim.value = .72 * (1 - .72 * k); if (this.inGym) return; this.scene.environmentIntensity = .84 * (1 - .62 * k); this.skin.uRim.value.set(...this.lights.rim(2.3 + 2.2 * k)); this.lights.dim(k); }
+  house(k) { this.court.uSpot.value.w = k; this.arena.crowdU.uDim.value = .54 * (1 - .72 * k); if (this.inGym) return; this.scene.environmentIntensity = .74 * (1 - .62 * k); this.skin.uRim.value.set(...this.lights.rim(2.72 + 2.2 * k)); this.lights.dim(k); }
   spotlight(x, z, r, k) { this.court.uSpot.value.set(x, z + this.zc, r, k); }
   // --------------------------------------------------------------- every frame
   stir(hype, time, ball, play, calm) {

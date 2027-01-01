@@ -33,7 +33,7 @@ export class Picture {
     const way = () => ({ tC: val(null), uWay: val(new THREE.Vector2()) }), went = () => ({ ...this.lens, tD: val(main.depthTexture), tV: val(null), uShift: val(null), uBack: val(null), uOpen, uMost }), uOpen = val(0), uMost = val(1);
     const uExp = val(.86), uDof = val(0);
     this.mat = {
-      spread: pass(S.SPREAD_FRAG, { ...way(), tD: val(null), uLod: val(0), uFirst: val(0), uArena: stage.court.uArena }), shade: pass(S.SHADE_FRAG, { ...shared, tD: val(main.depthTexture), uSpan: val(new THREE.Vector2()), uTurn: val(0) }), even: pass(S.EVEN_FRAG, way()),
+      spread: pass(S.SPREAD_FRAG, { ...way(), tD: val(null), uLod: val(0), uFirst: val(0), uArena: stage.court.uArena }), shade: pass(S.SHADE_FRAG, { ...shared, uArena: stage.court.uArena, tD: val(main.depthTexture), uSpan: val(new THREE.Vector2()), uTurn: val(0) }), even: pass(S.EVEN_FRAG, way()),
       fast: pass(S.FAST_FRAG, went()), fastest: pass(S.FASTEST_FRAG, { tC: val(null) }), smear: pass(S.SMEAR_FRAG, { ...went(), tC: val(null), tF: val(null) }),
       steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), tS: val(null), uShade: val(0) }),
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim, uDof }), blur: pass(S.DOF_FRAG, { uTaps: val(42), tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(down[0].texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
