@@ -74,9 +74,11 @@ export function balance(f, pose) {
   }
   if (a) return;
   if (p.reel?.step && (!arm || arm.hands === 'raised') && !own && sp < 4) {
-    const { step: side, k, t } = p.reel;
+    const { step: side, k, t, force = 1 } = p.reel;
     const plant = sm(.06, .24, t) * (1 - sm(.29, .54, t)) * k;
-    pose.recovery = { side, k: k * (1 - sm(2.4, 4, sp)), t };
+    pose.recovery = { side, k: k * force * (1 - sm(2.4, 4, sp)), t };
+    // Take the weight through the knee as the retreating shoe comes down.
+    pose.sink += .061 * force * k * sm(.13, .23, t) * (1 - sm(.25, .43, t));
     pose.seat += .13 * plant;
     pose.shift += .115 * side * plant;
     pose.twist -= .29 * side * plant;

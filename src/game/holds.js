@@ -1,3 +1,4 @@
+import { give, secondSeal } from './pressure.js';
 import { Duels } from './duels.js';
 // Two men up against each other: who is leaning on whom, and where that puts the arms and the trunk of each. What each way looks like is in animation/holds.js.
 // It only shows what contact.js and the rest have decided, and rolls no dice, so none of it changes a game.
@@ -44,21 +45,32 @@ export class Holds {
       const pair = { p, e, screen, side, front, t, speed, pressure, hit };
       pairs.set(p, pair); pairs.set(e, pair);
     }
+    if (board && contacts.length > 1) secondSeal(contacts, pairs);
   }
   against(p, hold) {
     const pair = this.pairs.get(p);
     if (!pair) return this.duels.against(p) || hold?.on;
     const other = pair.p === p ? pair.e : pair.p;
-    return { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, rate: pair.p === p ? 40 : 80 };
+    const on = { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, rate: pair.p === p ? 40 : 80 };
+    if (p === pair.p && pair.second) {
+      const { e, k } = pair.second;
+      on.far = { arm: pair.side > 0 ? 1 : 0, rig: e.rig, x: e.x, z: e.z, k, rate: 52 };
+    }
+    return on;
   }
   // Keep the screen legal: the feet stay set and the arms stay in.
   brace(f) {
     const pair = this.pairs.get(f.p), hit = pair?.hit || 0, side = pair?.side || 0;
     // Settle before contact. The hips give ground a beat after the chest.
     const brace = pair ? pair.pressure * (1 - sm(.06, .25, pair.t)) : 0;
-    const give = pair ? pair.pressure * sm(.04, .14, pair.t) * (1 - sm(.15, .38, pair.t)) : 0;
-    return { seat: .075 * give, shift: -.063 * side * give, lean: -.09 - .16 * hit, bend: -.09 * side * hit, twist: .16 * side * hit,
-      sink: .025 + .046 * brace + .075 * hit, bow: .08 * brace, shrug: .28 * hit, feet: { wide: .57, stag: 0 } };
+    const yieldHip = pair ? pair.pressure * sm(.04, .14, pair.t) * (1 - sm(.15, .38, pair.t)) : 0;
+    // A glancing blow rolls the outside shoulder. A square one drives
+    // both knees down before the screener opens back towards the ball.
+    const recoil = hit * (pair ? give(pair.p, pair.e) : 1);
+    const roll = pair ? sm(.18, .72, 1 - pair.front) * pair.pressure : 0;
+    return { seat: .09 * yieldHip, shift: -.072 * side * yieldHip, lean: -.09 - .19 * recoil,
+      bend: -side * (.13 * recoil + .085 * roll), twist: side * (.22 * recoil + .27 * roll),
+      sink: .025 + .055 * brace + .092 * recoil, bow: .08 * brace, shrug: .39 * recoil, feet: { wide: .57, stag: 0 } };
   }
   // The hold a man is in, if any. p.hd: { kind, of: the other man, side: 1 if it is his left arm that touches him, k: how much of it he is doing }. Between one and the next his arms come down first
   on(f, dt) {
@@ -79,10 +91,11 @@ export class Holds {
     }
     if (pair?.p === q.of && q.kind === 'crash') {
       const drive = pair.pressure * k;
+      const roll = sm(.16, .42, pair.t) * drive;
       return { q, D, pair, body: {
-        lean: .17 * drive, twist: -.27 * q.side * drive, bend: -.16 * q.side * drive,
+        lean: .20 * drive, twist: -q.side * (.27 * drive + .20 * roll), bend: -.16 * q.side * drive,
         // Keep the trailing shoulder behind the seal as the hips turn.
-        seat: .06 * pair.hit + .11 * drive,
+        seat: .06 * pair.hit + .11 * drive, shift: -.049 * q.side * roll,
         sink: .09 * drive + .04 * pair.hit, bow: .08 * drive + .08 * pair.hit, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
     }
     return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, seat: .09 * brace * k, lean: (A * w / n - .14 * brace) * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
@@ -130,7 +143,12 @@ export class Holds {
     if (f.hold.pair || duel?.e === p && duel.p === q.of && (duel.kind === 'drive' || duel.kind === 'post')) {
       const box = !!f.hold.pair;
       G.arms.arm(f, i, box ? [.42, -.22, .29 - .38 * sm(.22, .54, f.hold.pair.t)] : [.42, -.26, .26], [.9, -.45, -.55], k, 22);
-      if (box) G.arms.arm(f, 1 - i, [.41, .14 + .19 * k, .31], [.6, -.7, -.25], k, 14);
+      if (box) {
+        // Brace with the near forearm, then lift the free hand to reach
+        // around the seal as space opens.
+        const reach = sm(.20, .48, f.hold.pair.t) * f.hold.pair.pressure;
+        G.arms.arm(f, 1 - i, [.41 + .09 * reach, .14 + .19 * k + .18 * reach, .31], [.6, -.7, -.25], k, 14);
+      }
       return;
     }
     if (D.free) { this.own(f, i, D.free, [.55, -.35, .10], k, m); } else {
