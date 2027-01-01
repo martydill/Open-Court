@@ -6,6 +6,7 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 
 - For portraits, keep `EPIDERMIS` after the scan normals and before the sweat beads. `IRIS` shades the recessed iris, then `CORNEA` adds the reflections over the lit eye. Both come from `src/characters/portrait.js`. Check at least a dark and a light iris under the same lamps and compare the two eyes as the camera moves.
 
+- `loading` reads knee bend and arm elevation from the fourth texel after the cloth controls. `contraction` applies those shapes together with the existing effort shapes. Use the same displacements for colour, shadow and both frames of the motion pass. Each pose needs its own texture, including when a replay moves backwards.
 - Each leg of the shorts uses the fourth component of its upper cloth springs for local compression. `ClothRig.put` measures the shortening between the rings and the direction of each hem sector relative to the pelvis. `SWING` mirrors the resulting diagonal folds across the thighs and fades them out above the trim.
 - The jersey's moving folds follow the compression stored in the upper ring of cloth springs. The colour, shadow and motion passes share the displacement in `SWING`. In the colour pass the normal samples are closer on the jersey than the shorts to follow the shorter ridges. Check the lettering from the front and the silhouette in a bent pose.
 

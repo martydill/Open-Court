@@ -82,3 +82,21 @@ test('resting muscle definition follows the build and stops before hands and fee
       [count, shoulder, upper, fore, calf].join(', '));
   }
 });
+
+test('knee flex and shoulder reach have bounded relief on both sides', () => {
+  const groups = S.map(([a, b], i) => [a + (i > 1 ? now.added : 0), b + (i ? now.added : 0)]);
+  const { flex } = new Flesh(now.pos, now.si, now.sw, now.ix, groups, g.bones, H);
+  for (const sg of [1, -1]) {
+    const knee = H[(sg > 0 ? 'L' : 'R') + ' Calf'][1];
+    let quad = 0, back = 0;
+    for (let i = 0; i < flex.d.length; i += 3) {
+      const x = now.pos[i] * sg, y = now.pos[i + 1], z = now.pos[i + 2];
+      if (x <= 0) continue;
+      const shift = Math.hypot(flex.d[i], flex.d[i + 1], flex.d[i + 2]);
+      if (y > knee && y < knee + .23 && z > 0) quad = Math.max(quad, shift);
+      if (x < .15 && y > 1.38 && y < 1.57 && z < 0) back = Math.max(back, shift);
+    }
+    assert.ok(quad > .007 && quad < .02, 'quadriceps ' + quad);
+    assert.ok(back > .006 && back < .021, 'shoulder blade ' + back);
+  }
+});
