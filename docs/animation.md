@@ -16,7 +16,7 @@ For a hitch, compare single steps with quarter speed. The viewer records 60 pose
 
 ### Cuts, turns and recoveries
 
-On a lateral shuffle the outer edge of the moving shoe needs more clearance than the toe alone. After planting, `Rig.tread` measures the heel, forefoot and tip again on the solved leg. It carries up to 34 mm of correction under a loaded sole, then lets it go in the swing. The three sample locations match `test/soles.js`. Check both sides of a defensive slide with `test/tread.test.js` and compare the walking and jogging samples in `test/game-motion.test.js`.
+On a lateral shuffle the outer edge of the moving shoe needs more clearance than the toe alone. After planting, `Rig.tread` measures the heel, forefoot and tip again on the solved leg. It carries up to 34 mm of correction under a loaded sole, then lets it go in the swing. A sudden reversal in midair follows a fraction of the previous ankle velocity. Firm contact takes precedence over that correction. The three sample locations match `test/soles.js`. Check both sides of a defensive slide with `test/tread.test.js` and compare the walking and jogging samples in `test/game-motion.test.js`.
 
 In a sprint, compare a guard with a centre. The guard rides lower and the centre swings his arms farther. The shoulder leads into a sharp cut. Delay the extra knee bend on a stop until the lead shoe has touched down. Check `test/gait.test.js`, `test/footwork.test.js` and the braking checks in `test/body.test.js`.
 

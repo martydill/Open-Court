@@ -1,6 +1,7 @@
 // Track a point that stayed on the floor, including when the shoe rolls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Rig } from '../src/animation/anim.js';
 import { Take, catalogue, record } from '../src/debug/takes.js';
 import { TEAMS } from '../src/game/league.js';
 import { DT, lib } from './helpers.js';
@@ -29,3 +30,25 @@ for (const man of [TEAMS[0].roster[0], TEAMS[3].roster[4]]) {
     assert.ok(slipping < .06 * planted, `${slipping} of ${planted} contact samples slip`);
   });
 }
+
+test('a swing eases through a sharp reversal and a new pose starts without that momentum', () => {
+  // Translate a level foot above the court. The ankle and toe have
+  // identical rotations so only their common horizontal motion matters.
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], P = [0, .2, 0, 0, .2, .15], foot = {};
+  const rig = {
+    s: 1, P, G: [...I, ...I],
+    L: { C: { 'L Foot': 0, 'L Toe0': 1 }, H: { 'L Foot': [0, .08, 0], 'L Toe0': [0, .08, .15] } },
+    leg2(q, dx, dy, dz) { P[0] += dx; P[2] += dz; }
+  };
+  const pose = (x, dt = DT) => {
+    P[0] = P[3] = x;
+    Rig.prototype.tread.call(rig, 'L', foot, 1, dt);
+    return P[0];
+  };
+  assert.equal(pose(0), 0);
+  assert.equal(pose(.055), .055);
+  const next = pose(.01);
+  assert.ok(next > .01 && next <= .0441);
+  assert.equal(pose(.4, 0), .4);
+  assert.equal(pose(.42), .42);
+});

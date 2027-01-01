@@ -914,7 +914,7 @@ export class Rig {
     if (!weight || !(dt > 0)) { f.track = null; return; }
     const S = this.s, { C, H } = this.L, { G, P } = this;
     const a = C[q + ' Foot'] * 3, b = C[q + ' Toe0'] * 3;
-    const r = f.track ||= { last: null, next: [V(), V(), V()], x: 0, z: 0 };
+    const r = f.track ||= { last: null, next: [V(), V(), V()], x: 0, z: 0, vx: null, vz: null };
     const p = r.next, last = r.last, side = q === 'L' ? 1 : -1;
     // Heel, ball of the foot and toe tip, in the rest mesh.
     for (let i = 0; i < 3; i++) {
@@ -935,10 +935,24 @@ export class Rig {
       const release = Math.exp(-dt * 24 * (1 - lock));
       r.x = (r.x + dx * lock) * release;
       r.z = (r.z + dz * lock) * release;
+      // As the foot leaves the wood the swing can reverse in one
+      // frame. Follow the last ankle velocity for a fraction of that
+      // frame, letting a firm plant stop it immediately.
+      if (r.vx != null && lock < 1) {
+        const x = r.px + dt * r.vx - P[a] - r.x * weight;
+        const z = r.pz + dt * r.vz - P[a + 2] - r.z * weight;
+        const keep = .52 * (1 - lock) * sm(2, 5, len2(x, z) / (dt * S));
+        r.x += x * keep;
+        r.z += z * keep;
+      }
       const limit = .034 * S, dist = len2(r.x, r.z);
       if (dist > limit) { r.x *= limit / dist; r.z *= limit / dist; }
       if (dist > .0002) this.leg2(q, r.x * weight, 0, r.z * weight);
+      r.vx = (P[a] - r.px) / dt;
+      r.vz = (P[a + 2] - r.pz) / dt;
     }
+    r.px = P[a];
+    r.pz = P[a + 2];
     r.next = last || [V(), V(), V()];
     r.last = p;
   }
