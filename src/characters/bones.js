@@ -145,7 +145,7 @@ export function bones(p) {
     face.contour.depth *= .58;
     face.cheek.up *= .78;
     face.cheek.bone *= .51;
-    face.cheek.full = .91 * face.cheek.full + .0014;
+    face.cheek.full = .91 * face.cheek.full + .0022;
     face.cheek.out = .75 * face.cheek.out - .0014;
     face.brow.out = .66 * face.brow.out - .0032;
     face.brow.temple *= .48;
@@ -161,7 +161,7 @@ export function bones(p) {
     face.nose.turn = .89 * face.nose.turn - .0006;
     // Place both lids with the globe. Spread the difference between
     // the inner and outer corners across the entire orbital region.
-    face.eyes.deep = 1.28 * face.eyes.deep - .0015;
+    face.eyes.deep = 1.28 * face.eyes.deep - .00045;
     face.eyes.apart = 1.58 * face.eyes.apart - .0013;
     face.eyes.slant = 1.42 * face.eyes.slant + .012;
     face.eyes.fold = .00087 + .00066 * (2 * r() - 1);
@@ -228,11 +228,11 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
         // Carry the lower lid into the cheek. Stop at the tear duct
         // and the rim, keeping the surface of the moving eye clear.
         if (at_[i] < headEnd) {
-          const lid = at(m, y, z, [.034, 1.856, .114], [.023, .010, .024]);
-          // Round the front of the arch into the fat pad. The ridge of
-          // the cheek sits out towards the ear, clear of the lower lid.
-          const ridge = at(m, y, z, [.031, 1.845, .116], [.023, .017, .031]);
-          f += (.0016 * lid - .0028 * ridge) * sm(1.865, 1.857, y);
+          // Carry the pad diagonally up to the outside of the socket.
+          // A horizontal ledge here throws a second lower-lid shadow.
+          const pad = at(m, y - .21 * (m - .033), z, [.033, 1.846, .116], [.023, .018, .031]);
+          const lid = at(m, y, z, [.033, 1.858, .114], [.022, .008, .024]);
+          f += (.0017 * pad - .0011 * lid) * sm(1.865, 1.857, y);
         }
         // Chin pad under a shallow fold, with a softer corner where
         // the lip meets the cheek. The lip closure stays independent.
@@ -265,6 +265,11 @@ export function mould(d, at_, P, b, shape, headEnd = Infinity) {
         const ala = at(m, y, z, [.014, 1.830, .135], [.008, .008, .019]);
         h -= .00105 * ala;
         f += .0006 * ala;
+        // Round the tip above the columella and keep the wings
+        // distinct where they turn under towards the upper lip.
+        const tip = at(m, y, z, [0, 1.838, .145], [.010, .010, .016]);
+        f += .0012 * tip - .0008 * well(m - .010, .0038) * ala;
+        h += .0008 * tip;
       }
       // Ease the underside into the throat, leaving the neck seam fixed.
       h += .0024 * at(m, y, z, [.026, 1.759, .059], [.034, .016, .029]) * sm(.01, .04, z);

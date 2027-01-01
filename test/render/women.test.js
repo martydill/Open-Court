@@ -79,20 +79,32 @@ test('a portrait can use the small-screen close-up slot or fall back after a fai
   }
 });
 
+function decode(encoded, scales) {
+  const a = unpack(encoded, ['int8']), n = a.length / scales.length;
+  return scales.map((s, i) => Float32Array.from(a.subarray(i * n, (i + 1) * n), x => x * s));
+}
+
 test('the lips meet in a portrait, part on a breath and frame the incisors during a grin', () => {
   const f = data('faces'), w = data('women'), at = unpack(f.vid, ['uint16']);
   const uv = Float32Array.from(read('uv'), x => geo.meta.uv[0] + x / 65535 * geo.meta.uv[1]);
   const ix = read('idx'), end = geo.meta.groups[0], rows = lips(ix, end, uv, at, P);
   const edges = rows.map(half => half.filter(s => s.edge && Math.abs(s.x) < .023).sort((a, b) => a.x - b.x));
   const corners = [-1, 1].map(side => rows.flat().filter(s => s.row < 2 && side * s.x > .025 && side * s.x < .0268));
-  const decode = (encoded, scales) => {
-    const a = unpack(encoded, ['int8']), n = f.n * 3;
-    return scales.map((s, i) => Float32Array.from(a.subarray(i * n, (i + 1) * n), x => x * s));
-  };
   const scans = decode(w.I, w.si), scan = id => scans[w.who.indexOf(id)];
   const bite = teeth(ix, end, uv, at, P);
   const E = firm(soften(decode(f.E, f.se), f.names, at, P), f.names, bite);
   const shut = E[f.names.indexOf('shut')];
+  const smile = E[f.names.indexOf('smile')];
+  for (const [i, corner] of corners.entries()) {
+    // The corners travel out as well as up while the centre of the
+    // lip stays over the incisors. Measure before the skull bend.
+    const side = i ? 1 : -1;
+    for (const s of corner) {
+      const j = 3 * s.l[0];
+      assert.ok(side * smile[j] > .005 && side * smile[j] < .009);
+      assert.ok(smile[j + 1] > .008 && smile[j + 1] < .013);
+    }
+  }
   const incisors = bite[0].filter(([i, firm, front]) => firm === 1 && front && Math.abs(P[3 * at[i]]) < .006);
   for (const pl of TEAMS.flatMap(t => t.roster)) {
     const p = { pl, vx: 0, vz: 0, rig: { L: { C: { Head: 0 } }, eye: [] } };
@@ -161,6 +173,26 @@ test('the lips meet in a portrait, part on a breath and frame the incisors durin
       assert.ok(upper(x) - lower(x) < 3.5, pl.name);
     }
   }
+});
+
+test('a full smile leaves room between the cheekbone and lower lid on both sides', () => {
+  const f = data('faces'), at = unpack(f.vid, ['uint16']);
+  const ix = read('idx'), nth = new Map(Array.from(at, (v, i) => [v, i]));
+  const smile = soften(decode(f.E, f.se), f.names, at, P)[f.names.indexOf('smile')];
+  const count = [0, 0];
+  for (let i = 0; i < geo.meta.groups[0]; i += 3) for (let k = 0; k < 3; k++) {
+    const a = ix[i + k], b = ix[i + (k + 1) % 3];
+    const x = P[3 * a], y = P[3 * a + 1];
+    if (Math.abs(x) < .026 || Math.abs(x) > .050 || y < 1.844 || y > 1.859 || P[3 * a + 2] < .109) continue;
+    // Follow nearly vertical edges across the pad. Compressing a row
+    // to a thin strip gives the cheek a sharp highlight during a grin.
+    const dy = P[3 * b + 1] - y;
+    if (Math.abs(dy) < .0019 || Math.abs(P[3 * b] - x) > .65 * Math.abs(dy)) continue;
+    const travel = smile[3 * nth.get(b) + 1] - smile[3 * nth.get(a) + 1];
+    assert.ok(1 + travel / dy > .5, `crowded cheek edge ${a} to ${b}`);
+    count[Number(x > 0)]++;
+  }
+  assert.ok(count.every(n => n > 25));
 });
 
 test('arched lids leave the eyeballs in place and return to the scanned blink on closing', () => {

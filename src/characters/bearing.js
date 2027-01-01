@@ -60,10 +60,10 @@ export function bearing(p) {
     // Keep the width and fullness independent. The same compensating
     // lift on all mouths used to flatten the corners of narrow lips.
     m.wide = 1.18 * (m.wide - .04) + .018;
-    m.up = .79 * m.up - .0010;
+    m.up = .79 * m.up - .0021;
     m.out -= .0012;
-    m.upper = 1.12 * m.upper - .082;
-    m.lower = 1.06 * m.lower - .077;
+    m.upper = 1.12 * m.upper - .157;
+    m.lower = 1.06 * m.lower - .21;
     m.bow = .57 * m.bow + .00093;
     // Limit the lift where the inside of the cheek meets the lower
     // teeth. Leave room for the smile on top of this resting pose.

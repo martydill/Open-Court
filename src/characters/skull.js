@@ -80,7 +80,7 @@ function balanceHeight(k, P, rest, at, headCount) {
   // part of the difference, retaining the scan's individual proportions.
   const spacing = .65 * span / samples + .35 * .063;
   const height = level / samples - base;
-  const target = spacing * (1.84 + k.low);
+  const target = spacing * (1.89 + k.low);
   k.low += clamp(.66 * (target - height), -.005, .007) / .111;
 }
 const soft = t => t > 0 ? t * t / (t + .010) : 0, bell = (d, r) => Math.exp(-(d / r) * (d / r)); // soft: grows from 0 without a corner
@@ -106,7 +106,7 @@ function outline(k, x, y, z, g, o) {
     const border = fade * bell(m - .036, .023) * bell(z - .092, .035)
       * bell(y - 1.778 - .38 * (m - .034), .023);
     o[0] += side * ((angle - .0027) * jaw + (cheek - .0024) * mass
-      + .60 * width * pad + .00175 * border * sm(.006, .024, m));
+      + .86 * width * pad + .0023 * border * sm(.006, .024, m));
     o[1] -= (.0012 + .34 * angle) * jaw + .0016 * mass + .0026 * border;
     // Fill the plane in front of the masseter as it turns into the
     // side of the mouth, without widening the lip seam.
