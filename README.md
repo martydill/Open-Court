@@ -11,7 +11,7 @@ Play it at https://martydill.github.io/Open-Court/play/
 | | |
 | --- | --- |
 | ![The Chicago Couriers and Houston Volts line up at The Grid under pink arena lights](docs/screenshots/arena.jpg) | ![Minneapolis point guard Wade Teague spins the ball on his finger during introductions](docs/screenshots/introductions.jpg) |
-| ![Fennell shoots over a Milwaukee defender with New York down two and 6.3 seconds left](docs/screenshots/camera-behind.jpg) | ![Atlanta’s Castile winds up for a tomahawk dunk under the circular scoreboard at Glacier Dome](docs/screenshots/tomahawk.jpg) |
+| ![Fennell shoots over a Milwaukee defender with New York down two and 6.3 seconds left](docs/screenshots/camera-behind.jpg) | ![Brooklyn’s Imani winds up for a tomahawk dunk on the beach court at sunset](docs/screenshots/tomahawk.jpg) |
 | ![Boston’s Onwudiwe rises for a two-handed dunk against Dallas at the Lamphouse](docs/screenshots/two-hands.jpg) | ![Detroit’s Aubrey rises above a Memphis defender for a two-handed putback at The Roost](docs/screenshots/putback.jpg) |
 | ![Houston’s Tremaine takes a contested jumper with the score tied at 82 against Chicago](docs/screenshots/camera-cinema.jpg) | ![New York’s Melina Nkemelu leans back and releases a fadeaway over a San Francisco defender](docs/screenshots/camera-side.jpg) |
 | ![Detroit’s Khalid Prosper on the main menu with the Owls and Memphis Geysers selected](docs/screenshots/main-menu.jpg) | ![Miami’s playbook with diagrams of plays against a zone defense](docs/screenshots/playbook.jpg) |
