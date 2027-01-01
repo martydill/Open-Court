@@ -127,7 +127,18 @@ const LAYUPS = [
   layup('clutch', 'Double clutch layup', 3.8, () => ({ k: 'clutch' })), layup('power', 'Power layup off two feet', 1.8, () => ({ k: 'power' }), { speed: 2 })
 ];
 // --------------------------------------------------------------- dunks: every one in the table
-const NAMES = { one: 'One hand', scoop: 'Underhand scoop', clutch1: 'One-handed double clutch', two: 'Two hands', reverse: 'Reverse, two hands', double: 'Double clutch', spin360: '360', cradle: 'Rock the cradle', reverse1: 'Reverse, one hand', between: 'Between the legs', glass: 'Off the backboard', alley: 'Alley-oop, one hand', alley2: 'Alley-oop, two hands', putback: 'Putback, one hand', putback2: 'Putback, two hands', putback3: 'Putback tomahawk', putback4: 'Putback, two hands and a knee up', statue: 'Statue of Liberty', mill360: '360 windmill', pump: 'Double clutch reverse', stand: 'Power dunk, standing', knee: 'Over the top, one knee up', arch: 'Two hands from behind his head', side: 'Swung over from the side', fly: 'Long glide, legs apart', mill2: 'Two-handed windmill', alley3: 'Alley-oop tomahawk', alleyrev: 'Alley-oop in reverse', stand1: 'One hand, standing', standrev: 'Reverse, standing' };
+const NAMES = {
+  backswing: 'Wide tomahawk, free hand up', hatchet: 'Short tomahawk by the ear', punch: 'Straight punch, knee up', chin: 'Two hands from the chin',
+  stretch: 'Two hands, straight out front', highPull: 'Two hands, pull behind the head', spinTwo: '360, two hands by the ear', spinClutch: '360 double clutch',
+  spinHawk: '360 tomahawk', spinMillTwo: '360 two-handed windmill', switchHigh: 'Switch hands overhead', switchLow: 'Switch hands on the double clutch',
+  spinBetween: '360 between the legs', reverseBetween: 'Reverse between the legs', reverseScoop: 'Reverse scoop', reverseStatue: 'Reverse Statue of Liberty',
+  reverseClutch: 'One-handed double clutch reverse', reverseSwing: 'Two-handed reverse from the hip', reverseMill: 'Two-handed reverse windmill',
+  sideMill: 'Windmill out to the side', halfMill: 'Half windmill', rockTwo: 'Two-handed cradle', hook: 'Hook over the shoulder', salute: 'Statue of Liberty, free hand up',
+  glideTwo: 'Long glide, two hands', pendulum: 'Pendulum scoop', standArch: 'Two-handed tomahawk, standing', standPump: 'Double clutch, standing',
+  standHook: 'Hook, standing', standReverseOne: 'One-handed reverse, standing', alleyWide: 'Alley-oop, wide catch', alleyReach: 'Alley-oop, two hands out front',
+  alleyArch: 'Alley-oop, two-handed tomahawk', alleyReverseOne: 'One-handed reverse alley-oop', putbackReach: 'Putback, reach out with one hand',
+  putbackArch: 'Putback, two-handed tomahawk', glassTwo: 'Off the backboard, two hands', glassHawk: 'Tomahawk off the backboard', glassReverse: 'Reverse off the backboard',
+  one: 'One hand', scoop: 'Underhand scoop', clutch1: 'One-handed double clutch', two: 'Two hands', reverse: 'Reverse, two hands', double: 'Double clutch', spin360: '360', cradle: 'Rock the cradle', reverse1: 'Reverse, one hand', between: 'Between the legs', glass: 'Off the backboard', alley: 'Alley-oop, one hand', alley2: 'Alley-oop, two hands', putback: 'Putback, one hand', putback2: 'Putback, two hands', putback3: 'Putback tomahawk', putback4: 'Putback, two hands and a knee up', statue: 'Statue of Liberty', mill360: '360 windmill', pump: 'Double clutch reverse', stand: 'Power dunk, standing', knee: 'Over the top, one knee up', arch: 'Two hands from behind his head', side: 'Swung over from the side', fly: 'Long glide, legs apart', mill2: 'Two-handed windmill', alley3: 'Alley-oop tomahawk', alleyrev: 'Alley-oop in reverse', stand1: 'One hand, standing', standrev: 'Reverse, standing' };
 for (const [key, { finish }] of Object.entries(DUNKS)) {
   if (!finish) continue;
   const name = finish === 'arch' ? 'Two-handed tomahawk' : NAMES[finish] || title(finish);

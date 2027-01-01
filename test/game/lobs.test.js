@@ -16,7 +16,7 @@ describe('who can be thrown a lob', () => {
   test('not while play is stopped', () => { const { G, p, q } = run(); G.phase = 'inb'; assert.ok(!G.lobs.open(p, q)); });
 });
 describe('an alley-oop', () => {
-  for (const [style, roll] of [['alley', .1], ['alley2', .5], ['alley3', .73], ['alleyrev', .97]]) test(`${style}: the ball flies to his hands, he dunks it and the passer gets the assist`, () => {
+  for (const [style, roll] of [['alleyWide', .1], ['alley', .3], ['alleyReach', .46], ['alley2', .5], ['alleyArch', .67], ['alley3', .78], ['alleyReverseOne', .88], ['alleyrev', .97]]) test(`${style}: the ball flies to his hands, he dunks it and the passer gets the assist`, () => {
     for (const x of [-2.4, 0, 2.4]) for (const left of [false, true]) {
       const r = run({}, { x, px: x > 0 ? -3.4 : 3.4 }), { G, p, q } = r; G.shooting.handed = () => left; q.role = style === 'alley2' ? 4 : 1; G.acting.r = () => roll; G.passing.thrown(p, q); const a = lob(r); assert.equal(a.style, style); let was = null;
       until(G, () => a.done, 3, () => {

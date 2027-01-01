@@ -38,15 +38,15 @@ describe('joints', () => {
   for (const style of Object.keys(DUNKS).filter(k => !DUNKS[k].lob)) test(`no limb bends the wrong way in a dunk: ${style}`, () => {
     for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) { const still = DUNKS[style].base === 'shot', [G, p] = attack(still ? 1.6 : 3.6, x, { dunk: style }); G.shooting.handed = () => left; if (!still) p.vz = 4; G.dunks.start(p, still); const a = p.act; until(G, () => p.act !== a, 5, () => { if (p.act === a) sound(p, `${style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); }
   });
-  for (const [style, roll] of [['alley', .1], ['alley2', .5], ['alley3', .73], ['alleyrev', .97]]) test(`nor when he meets a lob: ${style}`, () => {
+  for (const [style, roll] of [['alleyWide', .1], ['alley', .3], ['alleyReach', .46], ['alley2', .5], ['alleyArch', .67], ['alley3', .78], ['alleyReverseOne', .88], ['alleyrev', .97]]) test(`nor when he meets a lob: ${style}`, () => {
     for (const left of [false, true]) for (const x of [-1.5, 0, 1.5]) { const [G, q] = attack(3.8, x), p = put(G.p[1], x > 0 ? -3.4 : 3.4, 6.6); G.give(p, 'hold'); q.a = { ...q.a, dunk: 99, jmp: 80 }; q.role = style === 'alley2' ? 4 : 1; G.rnd = () => .5; G.acting.r = () => roll; G.shooting.handed = () => left; q.vz = 4; G.lobs.throw(p, q); const a = q.act; assert.equal(a.style, style); until(G, () => q.act !== a, 5, () => { if (q.act === a) sound(q, `${style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); assert.ok(a.done); }
   });
   test('nor when he meets a miss over the rim, whichever way he puts it back', () => {
-    const seen = new Set(); for (const who of [1, 4]) for (const roll of [.1, .3, .5, .7, .95]) for (const left of [false, true]) for (const x of [-1, 0, 1]) {
+    const seen = new Set(); for (const who of [1, 4]) for (const roll of [.04, .3, .5, .61, .74, .95]) for (const left of [false, true]) for (const x of [-1, 0, 1]) {
       const G = empty(), p = put(G.p[who], x, HOOP - Math.sqrt(2.3 * 2.3 - x * x), { jc: 0, en: 1 }); p.yaw = Math.atan2(-p.x, HOOP - p.z); p.a = { ...p.a, dunk: 99, jmp: 80, reb: 80 }; G.phase = 'live'; G.poss = 0; G.rnd = () => .5; G.acting.r = () => roll; G.shooting.handed = () => left;
       Object.assign(G.ball, { x: 0, y: 3.2, z: HOOP - .3, vx: .2, vy: 2.6, vz: -1.1, t: 1, st: 'free', rimT: G.t, shot: { by: G.p[0], pts: 2, team: 0, d: 5, hit: true } }); if (!G.putbacks.dunk(p)) continue; const a = p.act; seen.add(a.style + left);
       until(G, () => p.act !== a, 5, () => { if (p.act === a) sound(p, `${a.style}${left ? ' left' : ''} at ${a.t.toFixed(2)}`); }); assert.ok(a.done);
-    } assert.equal(seen.size, 8, [...seen].join());
+    } assert.equal(seen.size, 12, [...seen].join());
   });
   test('he goes up facing the rim, or with his back to it when that is the dunk', () => {
     for (const style of ['one', 'two', 'tomahawk', 'statue', 'double', 'reverse', 'reverse1', 'knee', 'arch', 'side', 'fly', 'mill2']) { const [G, p] = attack(3.6, 0, { dunk: style }); p.vz = 4; G.dunks.start(p); const a = p.act; until(G, () => a.done, 4); const z = col(p.rig, 'Pelvis', 2), off = angle([z[0], 0, z[2]], [-p.x, 0, HOOP - p.z]); assert.ok(a.back ? off > 130 : off < 40, `${style}: his hips are ${off.toFixed(0)} away from it`); }
