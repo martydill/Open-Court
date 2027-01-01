@@ -96,6 +96,10 @@ At release, the ball loses its owner and the player contesting it may already be
 
 `Duels.impact` records which side of each player took the hit. As the players turn past each other, the defender keeps the same recovery foot in `p.reel.step`. In **Finish through contact**, watch the shooter's trailing leg swing after the shoulders recoil, then watch the defender step back and out while keeping the other foot down. The mirrored checks in `test/paired.test.js` cover the recovery step and the driver's weight shift on a charge.
 
+During a drive, `Duels.prepare` smooths the pressure of the two bodies closing. Watch the defender tuck his forearm and lower his hips. In a box-out, `pair.slide` follows the challenger's sideways speed. The blocker shifts his weight while keeping the same arm on the opponent.
+
+On the floor, `p.jt.hit` keeps the direction of impact in court coordinates for 0.54 seconds. The shoulder gives first, the supporting knee bends and the other foot catches the player. A new action clears the reaction. In the air, `act.body.turn` records how far the shooter was moving across the defender at impact. `balance` turns the chest during the layup and unwinds it on landing. Neither pose chooses who wins the collision.
+
 ## The rig
 
 - `Face.aim` stores the angles to the target and the convergence of the eyes. In `Rig.write` the eye joints turn through a smaller angle because the mesh has a radius of 17.5 mm to fit the lids. Scale both angles by 13/17.5 so the pupils move about as far as they would on a smaller globe. `test/bearing.test.js` checks their travel in the skinning matrices. Check both sides of a portrait, a blink and a near target.

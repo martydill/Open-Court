@@ -78,6 +78,7 @@ export function balance(f, pose) {
     }
   }
   if (a) return;
+  if (p.jt?.hit && !p.reel && !f.screen && !f.impact && !p.board && !p.post && !p.sp) stagger(f, pose, p.jt.hit);
   if (p.reel?.step && (!arm || arm.hands === 'raised') && !own && sp < 4) {
     const { step: side, k, t, force = 1 } = p.reel;
     const plant = sm(.06, .24, t) * (1 - sm(.29, .54, t)) * k;
@@ -199,6 +200,26 @@ export function balance(f, pose) {
   pose.twist += (.053 * stride - .072 * clamp(vl / 3, -1, 1)) * (1 - still);
 }
 
+// A shoulder takes the impact before the hips move. The support knee
+// loads, then the other shoe catches the weight in the direction of travel.
+function stagger({ c, s, sp, own, arm, hold }, pose, { t, force, side, slide, nx, nz }) {
+  const shoulder = force * sm(0, .065, t) * (1 - sm(.09, .26, t));
+  const load = force * sm(.035, .18, t) * (1 - sm(.21, .44, t));
+  const recover = force * sm(.19, .32, t) * (1 - sm(.32, .54, t));
+  const across = c * nx - s * nz, back = -s * nx - c * nz;
+  const turn = .24 * slide - .14 * across;
+  pose.twist += turn * (shoulder - .55 * recover);
+  pose.shrug = (pose.shrug || 0) + .48 * shoulder;
+  pose.shift += across * (.105 * load - .04 * recover);
+  pose.seat += .095 * back * load;
+  pose.sink += .084 * load;
+  pose.bow += .105 * recover;
+  const step = sm(.32, .88, force) * (1 - sm(1.2, 3.6, sp));
+  if (step && !own && !arm && !hold?.pair && !pose.halt && !pose.cut) {
+    pose.recovery = { t, side, k: step, nx, nz };
+  }
+}
+
 // Contact turns the ribs first. The legs trail the hit in the air and
 // separate for balance. Keep the original takeoff, hand targets and arc.
 function absorb({ a, bump: { side, strength, t } }, pose) {
@@ -210,6 +231,11 @@ function absorb({ a, bump: { side, strength, t } }, pose) {
     pose.legs[near + 1] += .14 * kick;
     pose.legs[far] -= .16 * kick;
     pose.legs[far + 1] += .28 * kick;
+  }
+  if (!a.dunk) {
+    // A glancing blow turns the ribs past the defender. Keep the shooting
+    // hand on its original target and unwind before the landing.
+    pose.contactTurn = (.28 * (a.body?.turn || 0) - .10 * side) * kick;
   }
   pose.round += .35 * kick;
 }
@@ -258,7 +284,10 @@ function landing(a, pose) {
   const deep = a.heave || ['fade', 'onefoot', 'leaner', 'over'].includes(a.kind);
   const shot = deep ? .095 : a.kind === 'quick' ? .052 : .012;
   const depth = finish ? (plant ? .142 : a.dunk ? .106 : .084) : shot;
-  pose.landing = depth * absorb;
+  const hit = finish && !a.dunk && a.body;
+  const give = hit ? sm(1.5, 5, hit.v) * (1 - .75 * hit.k) : 0;
+  pose.landing = (depth + .05 * give) * absorb;
+  if (give) pose.contactTurn = (pose.contactTurn || 0) - .18 * (hit.turn || 0) * give * absorb;
   pose.nod = [.12 * absorb, -.09 * side * (a.kind === 'drift' ? a.sway : 1) * absorb, 0];
 }
 

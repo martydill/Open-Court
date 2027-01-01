@@ -42,7 +42,11 @@ export class Holds {
       const speed = last?.t ? last.speed : Math.max(last?.speed || 0, closing);
       const pressure = (1 - sm(TOUCHING, APART, d)) * (screen ? sm(-.45, .28, front) : sm(.25, .85, -front));
       const hit = pressure * sm(0, .075, t) * (1 - sm(.09, .34, t)) * sm(.3, 2.8, speed);
-      const pair = { p, e, screen, side, front, t, speed, pressure, hit };
+      // Follow the challenger's path around the hip. Only the pressure
+      // shifts across the body, the arm on him stays on its original side.
+      const lateral = (e.vx - p.vx) * Math.cos(p.yaw) - (e.vz - p.vz) * Math.sin(p.yaw);
+      const slide = mix(last?.slide || 0, clamp(lateral / 2, -1, 1) * pressure, 1 - Math.exp(-dt * 12));
+      const pair = { p, e, screen, side, front, t, speed, pressure, hit, slide };
       pairs.set(p, pair); pairs.set(e, pair);
     }
     if (board && contacts.length > 1) secondSeal(contacts, pairs);
@@ -93,9 +97,9 @@ export class Holds {
       const drive = pair.pressure * k;
       const roll = sm(.16, .42, pair.t) * drive;
       return { q, D, pair, body: {
-        lean: .20 * drive, twist: -q.side * (.27 * drive + .20 * roll), bend: -.16 * q.side * drive,
+        lean: .20 * drive, twist: -q.side * (.27 * drive + .20 * roll) + .15 * pair.slide * k, bend: -.16 * q.side * drive,
         // Keep the trailing shoulder behind the seal as the hips turn.
-        seat: .06 * pair.hit + .11 * drive, shift: -.049 * q.side * roll,
+        seat: .06 * pair.hit + .11 * drive, shift: -.049 * q.side * roll + .055 * pair.slide * k,
         sink: .09 * drive + .04 * pair.hit, bow: .08 * drive + .08 * pair.hit, shrug: .2 * drive, feet: { wide: .48, stag: .24 * q.side } } };
     }
     return { q, D, on: { rig: q.of.rig, x, z, k }, body: { twist: -D.twist * q.side * k, seat: .09 * brace * k, lean: (A * w / n - .14 * brace) * k, bend: (A * l / n + SHADE * face * face) * k, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: D.feet && !f.own && k > .5 && f.sp < 1.5 ? { wide: D.feet[0], stag: D.feet[1] * q.side } : null } };
@@ -142,7 +146,9 @@ export class Holds {
     const duel = this.duels.current;
     if (f.hold.pair || duel?.e === p && duel.p === q.of && (duel.kind === 'drive' || duel.kind === 'post')) {
       const box = !!f.hold.pair;
-      G.arms.arm(f, i, box ? [.42, -.22, .29 - .38 * sm(.22, .54, f.hold.pair.t)] : [.42, -.26, .26], [.9, -.45, -.55], k, 22);
+      const press = !box && duel.kind === 'drive' ? duel.pressure : 0;
+      const brace = [.42 - .075 * press, -.26 + .065 * press, .26 - .10 * press];
+      G.arms.arm(f, i, box ? [.42, -.22, .29 - .38 * sm(.22, .54, f.hold.pair.t)] : brace, [.9, -.45, -.55], k, 22);
       if (box) {
         // Brace with the near forearm, then lift the free hand to reach
         // around the seal as space opens.
