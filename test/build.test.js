@@ -16,8 +16,31 @@ test('staff share each download and can retry a failed one', async t => {
   await assert.rejects(json(path), /503/);
   const pair = await Promise.all([json(path), json(path)]);
   assert.deepEqual(pair, [{ model: 1 }, { model: 1 }]);
-  assert.deepEqual(await json(path), pair[0]);
+  assert.equal(await json(path), pair[0]);
   assert.equal(fetch.mock.callCount(), 2);
+});
+
+test('staff share images but own their textures, and release object URLs even on failure', async t => {
+  const { tex } = await import('../src/assets.js');
+  const path = 'assets/coaches/example/body.jpg';
+  el(path).textContent = path;
+  t.mock.method(globalThis, 'fetch', async () => new Response('image'));
+  const revoke = t.mock.method(URL, 'revokeObjectURL');
+  const urls = [];
+  globalThis.Image = class {
+    set src(url) {
+      urls.push(url);
+      if (urls.length === 1) this.onerror(new Error('bad image'));
+      else this.onload();
+    }
+  };
+  t.after(() => { delete globalThis.Image; });
+  await assert.rejects(tex(path, true), /bad image/);
+  const [a, b] = await Promise.all([tex(path, true), tex(path, true)]);
+  assert.notEqual(a, b);
+  assert.equal(a.image, b.image);
+  assert.equal(urls.length, 2);
+  assert.deepEqual(revoke.mock.calls.map(c => c.arguments[0]), urls);
 });
 
 test('the built page needs no other local files', async t => {

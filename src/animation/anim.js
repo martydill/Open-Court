@@ -280,7 +280,7 @@ export class Rig {
     this.hinge();
     let still = 0; if (!s.act) { for (const k in this.stW) if (REST.has(k)) still += this.stW[k] / is; still *= 1 - this.wm; } else if (REST.has(s.act.name)) still = 1; // how much he just stands there, for the fingers of a hand with nothing to do
     // Close a fist on the way up, before the arm reaches the first beat.
-    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += this.pace(i, h, (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16))))); if (h && !h.soft && this.hsm) { this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; this.hsv[i] = 0; } if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) { q[i] = l; this.hsv[i] = 0; } else { /* a calm one gathers speed first */ const D = gap(l, q[i]) || 1, k = Math.min(1 - Math.exp(-dt * h.soft), h.calm ? (this.hsv[i] + SURGE * dt) * dt / D : 1); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; this.hsv[i] = dt > 0 ? D * k / dt : 0; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } const ball = h && h.on && h.wrap == null; /* and not the rim */ if (ball && !h.c) h.c = this.held(h); this.handover(i, h, s, dt); this.hoist(i, h); if (this.hk && this.hk[i] && (this.ik[i] > .02 || ball && this.inside(i, h.c))) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); { const on = h && (h.on || h.c) && h.wrap == null ? h.w * (h.cup ?? 1) * (1 - (h.tip || 0) ** 4) : 0; this.cw[i] += (on - this.cw[i]) * (1 - Math.exp(-dt * (on > this.cw[i] ? 22 : 30))); } this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); for (const n in this.sh[i]) this.sh[i][n] += ((n === 'rest' ? fg ? 0 : still * (1 - this.ik[i]) : n === 'tight' ? h && h.tight || 0 : h && h.shape === n ? (n === 'fist' ? sm(0, .32, h.w) : h.w) : 0) - this.sh[i][n]) * (1 - Math.exp(-dt * 14)); if (!s.on?.paired) this.offHim(i, s.on); this.easeArm(i, h, s.act?.dunk); this.clear(i, h); this.limit(i); if (s.on?.paired) this.offHim(i, s.on.skip === i ? null : s.on); } this.cross(s.hands); this.raised(0); this.raised(1); if (dt > 0) { this.vy = this.py == null ? 0 : (this.P[1] - this.py) / dt; this.py = this.P[1]; }
+    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += this.pace(i, h, (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16))))); if (h && !h.soft && this.hsm) { this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; this.hsv[i] = 0; } if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) { q[i] = l; this.hsv[i] = 0; } else { /* a calm one gathers speed first */ const D = gap(l, q[i]) || 1, k = Math.min(1 - Math.exp(-dt * h.soft), h.calm ? (this.hsv[i] + SURGE * dt) * dt / D : 1); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; this.hsv[i] = dt > 0 ? D * k / dt : 0; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } const ball = h && h.on && h.wrap == null; /* and not the rim */ if (ball && !h.c) h.c = this.held(h); this.handover(i, h, s, dt); this.hoist(i, h); if (this.hk && this.hk[i] && (this.ik[i] > .02 || ball && this.inside(i, h.c))) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); { const on = h && (h.on || h.c) && h.wrap == null ? h.w * (h.cup ?? 1) * (1 - (h.tip || 0) ** 4) : 0; this.cw[i] += (on - this.cw[i]) * (1 - Math.exp(-dt * (on > this.cw[i] ? 22 : 30))); } this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); for (const n in this.sh[i]) this.sh[i][n] += ((n === 'rest' ? fg ? 0 : still * (1 - this.ik[i]) : n === 'tight' ? h && h.tight || 0 : h && h.shape === n ? (n === 'fist' ? sm(0, .32, h.w) : h.w) : 0) - this.sh[i][n]) * (1 - Math.exp(-dt * 14)); if (!s.on?.paired) this.offHim(i, s.on); this.easeArm(i, h, s.act?.dunk, s.afterBlock); this.clear(i, h); this.limit(i); if (s.on?.paired) this.offHim(i, s.on.skip === i ? null : s.on); } this.cross(s.hands); this.raised(0); this.raised(1); if (dt > 0) { this.vy = this.py == null ? 0 : (this.P[1] - this.py) / dt; this.py = this.P[1]; }
     return this;
   }
   // A man turns with some weight, at the rate s.loose, unless an act, a spin or a drop step says exactly where he is: he may be told to look one way in one frame and another in the next, and his body doesn't shake for it, nor does he spin at full speed from one frame to the next. vyaw: how fast he turns, in radians a second.
@@ -737,26 +737,33 @@ export class Rig {
       }
     }
   }
-  easeArm(i, hand, dunk) {
+  easeArm(i, hand, dunk, afterBlock) {
     const { motion, P, dt } = this;
     if (!motion?.ready || !(dt > 0)) return;
-    if ((!hand && this.ik[i] < .01) || (hand?.exact && !hand.on)) return;
+    // Keep smoothing the free arm, but let a hooked hand follow the rim.
+    if (hand?.wrap != null) afterBlock = false;
+    if (!afterBlock && ((!hand && this.ik[i] < .01) || (hand?.exact && !hand.on))) return;
     const { prev, last } = motion, a = this.L.arm[i], j = 12 * i;
     const ratio = dt / motion.dt;
     // In a dunk gather the elbow can race ahead of a wrist held on
     // the ball. Slow the approach before the elbow has to reverse.
     const speed = Math.max(this.limbSpeed(a.F, j, ratio), .85 * this.limbSpeed(a.Ha, j + 3, ratio),
       .85 * this.limbSpeed(a.Ha, j + 3), dunk && hand?.on ? this.limbSpeed(a.F, j) : 0);
-    if (speed < 8) return;
+    if (!afterBlock && speed < 8) return;
     // As the dunk gather finishes, the hand follows the ball through
     // its swing and any transfer. A rim grip (wrap) still needs easing
     // when the fingers let go and the arm swings down.
     const gather = dunk && hand?.on && hand.wrap == null ? 1 - sm(.96, .995, this.ik[i]) : 1;
-    const hold = .58 * sm(8, 13, speed) * gather;
+    // A swat can finish midway through a landing or a fall. Keep easing
+    // both arms across that transition, including the free arm. Decay
+    // the previous velocity faster than the positional lag to avoid a
+    // rebound when the new pose takes over.
+    const hold = afterBlock ? Math.exp(-dt * 23) : .58 * sm(8, 13, speed) * gather;
     if (!hold) return;
     const at = n => [P[n * 3], P[n * 3 + 1], P[n * 3 + 2]];
     const U = at(a.U), F = at(a.F), W = at(a.Ha);
-    const ease = (v, off) => v.map((x, k) => x + hold * (P[k] + last[off + k] + .32 * ratio * (last[off + k] - prev[off + k]) - x));
+    const carry = afterBlock ? Math.exp(-dt * 45) : .32;
+    const ease = (v, off) => v.map((x, k) => x + hold * (P[k] + last[off + k] + carry * ratio * (last[off + k] - prev[off + k]) - x));
     const f = ease(F, j), w = ease(W, j + 3);
     // An overlay such as an overhead pass has no action clip carrying
     // the wrist. Keep the elbow easing but limit wrist lag to 3 cm.

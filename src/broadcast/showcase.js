@@ -22,6 +22,19 @@ export class Showcase {
   constructor(app) { this.app = app; this.G = null; this.star = null; this.turn = 0; this.t = 0; this.was = ''; this.pending = null; }
   // the clubs on the menu, and who starts for yours
   get choice() { const { me, op, home, kit, line } = this.app.choice; return [me, op, home, kit.me, kit.op, line[TEAMS[me].id], TEAMS[me].rev].join('|'); }
+  // After the first menu frame, prepare the opponents one model per frame.
+  // Stop as soon as the menu needs those same models for a different lineup.
+  async warmOpponents() {
+    const { app, choice } = this, { G, squad } = app;
+    const five = G.team(1);
+    try { await Promise.all(five.map(p => squad.faces.load(p.pl.look.head))); }
+    catch { return; } // Play retries missing faces through openArena.
+    for (const p of five) {
+      await new Promise(requestAnimationFrame);
+      if (app.mode !== 'menu' || app.match.busy || app.G !== G || this.pending || this.choice !== choice) return;
+      squad.dress(p.id);
+    }
+  }
   // Load during the pause after a selection. Only the current request can
   // advance on a menu frame, even if an older download finishes last.
   async prepare(next) {
@@ -88,7 +101,7 @@ export class Showcase {
     const stand = (p, x, z) => Object.assign(p, { x, z, yaw: 0, vx: 0, vz: 0, act: null, cr: null, ob: false });
     this.G = G; this.star = star; app.squad.feature(star);
     this.was = this.choice; this.rev = app.teams[0].rev; this.pending = null;
-    G.phase = 'dead'; G.pt = 1e9; G.next = null; for (const p of G.team(1)) stand(p, AWAY, AWAY); stand(star, AT.x, AT.z); mates.forEach((p, i) => { const [how, x, z] = MATES[i]; stand(p, AT.x + x, AT.z + z); G.acting.strike(p, how, 2 + i * .7, i % 2); }); G.give(star, 'hold'); G.acting.strike(star, HOW[this.turn++ % HOW.length], 1, 1);
+    G.phase = 'dead'; G.pt = 1e9; G.next = null; for (const p of G.team(1)) { stand(p, AWAY, AWAY); p.off = true; } stand(star, AT.x, AT.z); mates.forEach((p, i) => { const [how, x, z] = MATES[i]; stand(p, AT.x + x, AT.z + z); G.acting.strike(p, how, 2 + i * .7, i % 2); }); G.give(star, 'hold'); G.acting.strike(star, HOW[this.turn++ % HOW.length], 1, 1);
     for (let i = 0; i < 40; i++) G.idle(1 / 60); stage.house(DARK); stage.spotlight(AT.x, AT.z, 2.3, DARK); app.markers.hide(); $('heN').textContent = star.pl.num; $('heA').textContent = `${star.pl.first} ${star.pl.name}`; $('heB').textContent = tr('{position}, {n} overall', { position: tr(POSN[star.pl.pos]), n: star.pl.ovr }); $('hero').style.setProperty('--k', app.teams[0].col[0]);
   }
   step(dt) {

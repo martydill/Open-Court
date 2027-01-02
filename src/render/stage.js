@@ -68,7 +68,7 @@ export class Stage {
   // show the site, or the arena without one: its seats, and its floor and baskets where the site has none of its own
   swap(site = null) { const { arena } = this; for (const o of arena.bowl) o.visible = !site; arena.floor.visible = !site || !site.floor; arena.hoop.visible = true; if (this.site) this.site.show(false); const from = site && site.hoop ? site : arena; if (site) site.show(true); this.baskets.attach(from); arena.hoop.visible = from === arena; this.place = site && site.place; }
   // fetch what a place is made of. Do so before enter()
-  fetch(id) { return stock(id); }
+  fetch(id) { return stock(id, this.phone); }
   // into a place to practice, by its id, or back to the arena without one. The first visit builds it, and only the last one is kept. ball, team: the ball's material, and whose colours it has
   enter(id, ball, team) {
     const { scene, lights } = this, place = id ? placeOf(id) : null, built = place && !this.has(place.id); if (built) { this.swap(); this.clear(); this.site = buildPlace(scene, place, { zc: this.zc, rimZ: this.rimZ, court: this.court, tex: this.tex, ball, phone: this.phone, team }); scene.traverse(cast); }
@@ -136,6 +136,7 @@ export class Stage {
     const { fans, guests } = this.arena;
     const f = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.arena.showRig(f);
+    this.arena.showSeats(f, camera === this.camera);
     if (fans?.group.visible) fans.look(f);
     if (guests?.group.visible) guests.look(f);
     if (guests?.under?.visible) guests.lookUnder(f);

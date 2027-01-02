@@ -151,3 +151,35 @@ describe('behind the menu', () => {
     assert.ok(!log.includes('dress'));
   });
 });
+
+test('the menu only poses the visible five and prepares one opponent per frame', async t => {
+  const { app, W, run, log } = start();
+  const frames = [];
+  globalThis.requestAnimationFrame = fn => frames.push(fn);
+  t.after(() => { delete globalThis.requestAnimationFrame; });
+  run(.1);
+  assert.ok(app.G.team(1).every(p => p.off));
+  assert.ok(app.G.team(0).every(p => !p.off));
+  const ready = W.warmOpponents();
+  await settle();
+  for (let i = 1; i <= 5; i++) {
+    frames.shift()();
+    await settle();
+    assert.equal(log.filter(x => x === 'dress').length, i);
+  }
+  await ready;
+  assert.ok(app.demoGame().team(1).every(p => !p.off));
+});
+
+test('background opponents cannot overwrite the next menu lineup or a match', async t => {
+  globalThis.requestAnimationFrame = fn => setImmediate(fn);
+  t.after(() => { delete globalThis.requestAnimationFrame; });
+  for (const change of [app => app.choice.me++, app => app.match.busy = true, app => app.G = app.demoGame()]) {
+    const { app, W, run, log } = start();
+    run(.1);
+    const ready = W.warmOpponents();
+    change(app);
+    await ready;
+    assert.ok(!log.includes('dress'));
+  }
+});

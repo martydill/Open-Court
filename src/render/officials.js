@@ -14,10 +14,10 @@ export class Officials extends Company {
   constructor(app, phone) { super(app, phone); Object.assign(this, { crew: new Referees(), G: null, gone: null, from: null, r: dice(23) }); this.o = [0, 0, 0]; }
   // the same three all night, different ones for another match-up; the man by the bench is left out on a phone
   async hire(lib, teams, host) {
-    for (const c of this.men.splice(0)) c.suit.dispose(); const now = this.job = {}, r = dice(teams[0].id * 131 + teams[1].id * 17 + 5), kept = new Map(), once = u => { if (!kept.has(u)) kept.set(u, json(u)); return kept.get(u); }, who = LOOKS.map((_, i) => i), take = (i = Math.floor(r() * who.length)) => who.splice(i, 1)[0], size = this.phone ? 512 : 1024; r();
+    for (const c of this.men.splice(0)) c.suit.dispose(); const now = this.job = {}, r = dice(teams[0].id * 131 + teams[1].id * 17 + 5), who = LOOKS.map((_, i) => i), take = (i = Math.floor(r() * who.length)) => who.splice(i, 1)[0], size = this.phone ? 512 : 1024; r();
     const list = [0, 1, 2].map(ref => { const [head, tone] = LOOKS[take(ref * 2 + Math.floor(r() * 3))]; return { ref, t: -1, wear: referee(4 + Math.floor(r() * 24) + ref * 24, tone, size), head }; }); if (!this.phone) for (const t of [0, 1]) { const [head, tone] = LOOKS[take()]; list.push({ ref: -1, t, wear: polo(teams[t], tone, 512), head }); }
     await Promise.all(list.map(async ({ ref, t, wear, head }) => { try {
-      const suit = await makeSuit(this.app.stage.scene, lib, { model: MODEL, head, wear }, once, tex, this.zc); if (this.job !== now) { suit.dispose(); return; } const e = t === host ? 1 : -1;
+      const suit = await makeSuit(this.app.stage.scene, lib, { model: MODEL, head, wear }, json, tex, this.zc); if (this.job !== now) { suit.dispose(); return; } const e = t === host ? 1 : -1;
       this.men.push({ ref, t, suit, rig: suit.fit(new Rig(suit.bones, 1)), ran: false, tape: null, look: [0, 1.4, 0], me: ref < 0 ? { i: t, x: POST.x, z: e * POST.z, yaw: -Math.PI / 2, vx: 0, vz: 0, pose: null, wait: 1 + r() * 3, gest: null } : this.crew.men[ref] });
     } catch (e) { console.warn(e); } }));
   }

@@ -32,6 +32,7 @@ export class Hands {
     if (a?.heave && a.k && a.out == null) this.heave(f);
     else if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.arm) G.arms.hands(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
     else if (a && a.D && a.name === 'layup' && !a.dunk) { const q = G.finishing.ball(p, a), up = p.rig.risen(a.hand); this.finishing(f, { sh: q.sh, b: q.b.map((v, i) => v + up[i]) }); }
+    else if (a?.denied && a.lost) this.blocked(f);
     else if (a?.miss && a.done) this.recoil(f);
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
@@ -288,6 +289,46 @@ export class Hands {
     H[a.hand] = { p: k.q, f: k.h, n: k.n, w: k.fade, up: a.kind === 'hook' ? 0 : sm(0, .20, t) * (1 - sm(a.land - .10, a.land + .10, a.t)), pole: k.pole, rate: 30 }; if (end !== 'snap') { const z = sm(a.land - .035, a.land + .26, a.t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); if (z > 0) { h.p = to(h.p, W(-l * .24, 1.08 * p.s, .30)).map((v, i) => v + dv(0, 0, (a.kind === 'hook' ? .15 : .33) * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .05, -.35, .92)); h.n = to(h.n, dv(l * .60, -.78, -.15)); h.pole = [.40, -.60, -.45].map((v, i) => mix(k.pole[i], v, z)); h.w = 1 - sm(e - .26, e, a.t); } return; } // down in front of his shoulder once he has landed, and out round it, with his elbow no more than half bent
     const z = sm(.12, .42, t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); h.p = to(h.p, W(-l * .30, 1.12 * p.s + up, .30)); h.p = h.p.map((v, i) => v + dv(0, 0, (a.kind === 'hook' ? .16 : .33) * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .10, -.25, .95)); h.n = to(h.n, dv(l * .25, -.95, -.15)); h.w = Math.max(h.w, z); h.pole = [.55, -.55, -.35]; // down in front of him, not through his chest
   }
+  // After a clean block the hand is empty, but the shoulder still
+  // drives the wrist over the front iron. A body hit cuts the arc short.
+  blocked({ p, a, H, F, dv }) {
+    const q = a.denied, t = (a.t - q.start) / a.air;
+    const through = sm(q.start, a.rel + .02, a.t);
+    const hit = sm(.65, 2.7, q.load);
+    const lower = sm(a.rel + .015, a.land, a.t);
+    const drop = mix(lower, sm(.035, .36, t), hit);
+    const hoop = this.G.hoop(p.team);
+    for (const i of BOTH) {
+      const g = sign(i), main = a.two || i === a.hand, start = main ? a.lastH?.[i] : null;
+      const sh = p.rig.shoulder(i), w = main ? through : sm(0, .21, t);
+      const reach = [g * (a.two ? .15 : .08), CT.RIM + .14, hoop - Math.sign(hoop) * .17];
+      // Release the world-space target as he passes the hoop. Sweep
+      // around the shoulder so the elbow never has to fold through it.
+      const angle = mix(main ? mix(.20, .54, hit) : 1.77, a.down ? 2.69 : 2.74, drop);
+      const out = Math.sin(angle) * .56, forward = main ? 1 - hit : 0;
+      const arc = dv(g * out * (.86 - .24 * forward), .57 * Math.cos(angle),
+        mix(out * (.53 + .29 * forward), a.down ? -.06 : .11, drop ** 3));
+      const release = main ? mix(sm(a.rel, a.rel + .12, a.t), 1, hit) : 1;
+      // Even in a collision a cocked arm has to come up over the
+      // shoulder before it can open out to brace for the floor.
+      // On a wide windmill the wrist is still swinging up outside the
+      // elbow. Carry it over the elbow before turning toward the hoop.
+      const lateral = start && a.sh ? (start.p[0] - a.sh[0]) * a.uz - (start.p[2] - a.sh[2]) * a.ux : 0;
+      const wide = sm(.36, .48, g * lateral / p.s) * (1 - hit);
+      const sweep = dv(0, (a.two ? .18 : .22) * hit + .28 * wide, (a.two ? 0 : .28) * hit + .08 * wide);
+      const bow = start ? 4 * w * (1 - w) * p.s : 0;
+      const wrist = sh.map((x, j) => {
+        const target = mix(reach[j], x + arc[j] * p.s, release);
+        return mix(start?.p[j] ?? target, target, w) + sweep[j] * bow;
+      });
+      const [f, n] = squared(dv(g * .36, .2 - .86 * drop, .8), dv(-g * .45, -.82, -.18));
+      const rotate = (key, v) => start ? v.map((x, j) => mix(start[key][j], x, w)) : v;
+      H[i] = { p: wrist, f: rotate('f', f), n: rotate('n', n), pole: [.68, -.26 - .60 * hit, -.28 - .24 * hit],
+        w: (main ? 1 : w) * (a.down ? 1 : 1 - sm(a.land - .11, a.land + .05, a.t)), rate: 26 };
+      if (!main) q.free = { f: H[i].f, n: H[i].n, p: wrist.map((v, j) => v - sh[j]) };
+      F[i] = .68 * (1 - lower);
+    }
+  }
   // The ball kicks back up. Pull the wrists apart, then drop the arms
   // out wide for balance. Keep them out longer if his feet will slip.
   recoil({ p, a, H, F, dv }) {
@@ -318,7 +359,10 @@ export class Hands {
     const d = dv(g * at(1), at(2), at(3)), S = p.s * p.rig.armL, sh = p.rig.shoulder(i);
     const [f, n] = squared(d, dv(-g * .4, -.6, .75)), to = sh.map((v, j) => v + d[j] * S);
     const enter = sm(0, .26, T), leave = a.dropped ? sm(0, .26, a.dt) : 0;
-    if (a.D.free && enter < 1) this.balance(H, a, p, dv);
+    if (enter < 1 && a.denied?.free) {
+      const free = a.denied.free;
+      H[i] = { ...free, p: free.p.map((v, j) => v + sh[j]) };
+    } else if (a.D.free && enter < 1) this.balance(H, a, p, dv);
     const from = H[i], blend = (key, v) => from ? v.map((x, j) => mix(from[key][j], x, enter)) : v;
     H[i] = { p: blend('p', to), f: blend('f', f), n: blend('n', n), w: (from ? 1 : enter) * (1 - leave), pole: [.70, -.45, -.30], rate: 16, arc: true };
   }
@@ -342,7 +386,7 @@ export class Hands {
         continue;
       } const phi = g * (a.two ? .47 : main ? .34 : .50), cp = Math.cos(phi), sp = Math.sin(phi); G.hoops.rimAt(h, a.ux, a.uz, lv[0], lv[2], phi, bar); const ix = cp * a.ux - sp * lv[0], iz = cp * a.uz - sp * lv[2], sh = p.rig.shoulder(i), hz = (bar[0] - sh[0]) * ix + (bar[2] - sh[2]) * iz, el = clamp(Math.atan2(bar[1] - sh[1], hz), .5, 1.75), [out, gb] = RIM_GRIP.map(v => v * p.s);
       const e = main ? mix(mix(-.95, .10, sm(.045, .15, T)), el, sm(.13, .30, T)) : el, cc = main ? mix(.035, gb, sm(.04, .16, T)) : gb, f = [ix * Math.cos(e), Math.sin(e), iz * Math.cos(e)], n = [ix * Math.sin(e), -Math.cos(e), iz * Math.sin(e)]; let P = [0, 1, 2].map(k => bar[k] - f[k] * cc - n[k] * out), w = main ? 1 : joined, grip = main ? sm(.13, .24, T) * (keep || a.hg ? 1 : .4) : sm(reach - .08, reach + .02, elapsed);
-      const deep = main ? 1 - sm(.06, .15, T) : 0; if (deep > 0) { const at = [bar[0] + ix * .09, bar[1] + .105 * p.s, bar[2] + iz * .09], ff = [ix * .42, -.91, iz * .42], nn = [-ix * .91, -.42, -iz * .91]; P = P.map((v, m) => mix(v, at[m], deep)); for (let m = 0; m < 3; m++) { f[m] = mix(f[m], ff[m], deep); n[m] = mix(n[m], nn[m], deep); } }
+      const deep = main && !a.blocked ? 1 - sm(.06, .15, T) : 0; if (deep > 0) { const at = [bar[0] + ix * .09, bar[1] + .105 * p.s, bar[2] + iz * .09], ff = [ix * .42, -.91, iz * .42], nn = [-ix * .91, -.42, -iz * .91]; P = P.map((v, m) => mix(v, at[m], deep)); for (let m = 0; m < 3; m++) { f[m] = mix(f[m], ff[m], deep); n[m] = mix(n[m], nn[m], deep); } }
       // As the shoulders travel forward, drive the wrist deeper through the hoop.
       if (deep && !keep && !a.hg) {
         const reach = Math.min(.14, Math.max(0, (p.x - a.ex) * a.ux + (p.z - a.ez) * a.uz));

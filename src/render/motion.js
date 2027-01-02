@@ -7,12 +7,19 @@ class Twin {
   // of: the mesh it follows. kind: 'player' or 'coach', which hang on bones, or 'hair' or 'ball', which are stiff. cloth: where the cloth's control points start in the bones' texture, in fours.
   constructor(of, kind, cloth, shared) {
     const boned = kind === 'player' || kind === 'coach', u = { ...shared }; this.of = of; this.hair = kind === 'hair'; this.known = false; // known: it was in the last frame too
-    if (boned) { const { image } = of.skeleton.boneTexture; this.bones = of.skeleton.boneMatrices; this.was = new THREE.DataTexture(new Float32Array(this.bones.length), image.width, image.height, THREE.RGBAFormat, THREE.FloatType); u.tNow = val(of.skeleton.boneTexture); u.tOld = val(this.was); } else { this.was = new THREE.Matrix4(); u.uWas = val(this.was); }
-    this.mesh = new THREE.Mesh(of.geometry, new THREE.ShaderMaterial({ vertexShader: motionVert(kind, cloth), fragmentShader: MOTION_FRAG, uniforms: u, side: THREE.DoubleSide })); this.mesh.frustumCulled = this.mesh.matrixAutoUpdate = this.mesh.matrixWorldAutoUpdate = false;
+    if (boned) { const { image } = of.skeleton.boneTexture; this.bones = image.data; this.was = new THREE.DataTexture(new Float32Array(this.bones.length), image.width, image.height, THREE.RGBAFormat, THREE.FloatType); u.tNow = val(of.skeleton.boneTexture); u.tOld = val(this.was); } else { this.was = new THREE.Matrix4(); u.uWas = val(this.was); }
+    this.mesh = new THREE.Mesh(of.geometry, new THREE.ShaderMaterial({ vertexShader: motionVert(kind, cloth), fragmentShader: MOTION_FRAG, uniforms: u, side: THREE.DoubleSide })); this.mesh.matrixAutoUpdate = this.mesh.matrixWorldAutoUpdate = false;
+    // Share the moving bounds used in the colour pass. An offscreen twin
+    // still remembers its pose in case it enters the next frame.
+    this.mesh.frustumCulled = !!of.boundingSphere && of.frustumCulled;
+    if (this.mesh.frustumCulled) this.mesh.boundingSphere = of.boundingSphere;
   }
   remember() { if (this.bones) { this.was.image.data.set(this.bones); this.was.needsUpdate = true; } else this.was.copy(this.of.matrixWorld); }
   follow() {
-    const { mesh, of } = this; mesh.visible = of.visible; if (!of.visible) return; if (mesh.geometry !== of.geometry) { mesh.geometry = of.geometry; this.known = false; } mesh.matrixWorld.copy(of.matrixWorld);
+    const { mesh, of } = this; mesh.visible = of.visible; if (!of.visible) return;
+    // A figure outside both the camera and the lamps can miss Three's update.
+    if (this.bones) of.skeleton.update();
+    if (mesh.geometry !== of.geometry) { mesh.geometry = of.geometry; this.known = false; } mesh.matrixWorld.copy(of.matrixWorld);
   }
   dispose() { this.mesh.material.dispose(); if (this.bones) this.was.dispose(); }
 }

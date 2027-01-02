@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Rig, unpack } from '../animation/anim.js';
 import { paint, rollUp } from './uniform.js';
 import { ROW } from '../game/court.js';
+import { poseTexture } from '../render/pose.js';
 import { reuse } from '../render/reuse.js';
 import { kind } from '../render/order.js';
 import { cast } from '../render/casting.js';
@@ -49,7 +50,7 @@ function buildSuit(scene, lib, C, zc, [J, tb0, th0, to]) {
   L.like = lib; L.size = H['L UpperArm'][1] / lib.H['L UpperArm'][1]; L.arm = lib.arm.map((a, i) => { const s = i ? 'R' : 'L'; return { ...a, l1: d(`${s} UpperArm`, `${s} Forearm`), l2: d(`${s} Forearm`, `${s} Hand`) }; }); // poses are written for a player: like is his body, size how big this one is beside it
   // one man; `twin` is somebody else in the same clothes, who shares the shape and the pictures. Dispose of the first one last
   const man = own => {
-    const sk = new THREE.Skeleton(core.map(() => new THREE.Bone())); sk.update = () => { }; sk.computeBoneTexture(); const mesh = new THREE.SkinnedMesh(g, mats); mesh.bindMode = 'detached'; mesh.bind(sk, new THREE.Matrix4()); mesh.boundingSphere = new THREE.Sphere(); mesh.castShadow = mesh.receiveShadow = true; mesh.position.z = zc; mesh.visible = false; scene.add(cast(mesh));
+    const sk = new THREE.Skeleton(core.map(() => new THREE.Bone())); poseTexture(sk, core.length); const mesh = new THREE.SkinnedMesh(g, mats); mesh.bindMode = 'detached'; mesh.bind(sk, new THREE.Matrix4()); mesh.boundingSphere = new THREE.Sphere(); mesh.castShadow = mesh.receiveShadow = true; mesh.position.z = zc; mesh.visible = false; scene.add(cast(mesh));
     return { mesh, bones: L, fit(rig) { rig.leg = kl; rig.lift = y => H['L Foot'][1] + (y - lib.H['L Foot'][1]) * kl; return rig; },
       show(rig) { const G = rig.G, Q = rig.P, bm = sk.boneMatrices; for (let i = 0; i < core.length; i++) { const m = i * 9, h = H[core[i]], e = i * 16; bm[e] = G[m]; bm[e + 1] = G[m + 3]; bm[e + 2] = G[m + 6]; bm[e + 3] = 0; bm[e + 4] = G[m + 1]; bm[e + 5] = G[m + 4]; bm[e + 6] = G[m + 7]; bm[e + 7] = 0; bm[e + 8] = G[m + 2]; bm[e + 9] = G[m + 5]; bm[e + 10] = G[m + 8]; bm[e + 11] = 0; for (let q = 0; q < 3; q++) bm[e + 12 + q] = Q[i * 3 + q] - (G[m + q * 3] * h[0] + G[m + q * 3 + 1] * h[1] + G[m + q * 3 + 2] * h[2]); bm[e + 15] = 1; } sk.boneTexture.needsUpdate = true; },
       twin: () => man(false), dispose() { scene.remove(mesh); sk.dispose(); if (!own) return; g.dispose(); mats.forEach(m => { m.map && m.map.dispose(); m.dispose(); }); } };

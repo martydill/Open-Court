@@ -26,6 +26,14 @@ export class Falls {
       p.act.ux = a.ux; p.act.uz = a.uz;
       p.act.entry = d.entry;
       p.act.speed = Math.max(0, p.vx * a.ux + p.vz * a.uz);
+      if (a.blocked) {
+        // Keep the lateral deflection too when the heels start to skid.
+        p.act.blocked = true;
+        p.act.speed = Math.hypot(p.vx, p.vz);
+        if (p.act.speed > 0) {
+          p.act.ux = p.vx / p.act.speed; p.act.uz = p.vz / p.act.speed;
+        }
+      }
     }
   }
   gone(a, t = a.t) {

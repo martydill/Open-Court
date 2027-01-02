@@ -27,14 +27,33 @@ async function start() {
       location.assign(url);
     };
   }
-  await openLanguage(json); setChunks(THREE.ShaderChunk); const renderer = createRenderer($('c'));
-  const [assets, setup] = await Promise.all([loadAssets(), App.loadTeams(), loadFonts()]);
+  setChunks(THREE.ShaderChunk);
+  const renderer = createRenderer($('c'));
+  const [assets, setup] = await Promise.all([loadAssets(), App.loadTeams(), loadFonts(), openLanguage(json)]);
   $('msg').textContent = tr('Building the arena'); await wait(30); const app = await App.create(renderer, assets, setup); languageMenu();
   if (TEST) { window.T = hooks(app); app.sync(); $('load').remove(); window.READY = 1; return; }
-  $('msg').textContent = tr('Compiling shaders'); await app.compile(); app.step(1 / 60); $('load').classList.add('done'); setTimeout(() => $('load').remove(), 800); $('go').focus({ preventScroll: true }); setTimeout(() => app.match.loadFaces(), 4000); setTimeout(prepare, 1200); if (!document.hidden) app.match.soundOn(); run(app, renderer); // most browsers keep quiet until the first click or key, see Match.listen, but some let the menu's music begin at once
+  $('msg').textContent = tr('Compiling shaders'); await app.compile(); app.step(1 / 60);
+  app.showcase.warmOpponents().catch(e => console.warn(e));
+  $('load').classList.add('done');
+  setTimeout(() => $('load').remove(), 800);
+  $('go').focus({ preventScroll: true });
+  setTimeout(() => { if (app.mode === 'menu') app.match.loadFaces(); }, 4000);
+  setTimeout(prepare, 1200);
+  // Some browsers allow menu music before the first click or key. See Match.listen.
+  if (!document.hidden) app.match.soundOn();
+  run(app, renderer);
 }
 function run(app, renderer) {
   const { pace, picture } = app, rate = new FrameRate(); let last = performance.now(); app.onresume = () => { last = performance.now(); };
-  renderer.setAnimationLoop(now => { const ms = now - last; last = now; app.step(clamp(ms / 1000, .001, .05)); if (app.mode === 'pause') return; if (pace.frame(ms)) app.resize(); if (pace.frames % 30 === 0) rate.show(pace.avg, picture.level); });
+  renderer.setAnimationLoop(now => {
+    const ms = now - last; last = now;
+    // The opaque loading screen covers the entire scene. Keep the renderer
+    // available for the new venue and its shaders during this time.
+    if (app.match.busy && !$('wait').hidden) return;
+    app.step(clamp(ms / 1000, .001, .05));
+    if (app.mode === 'pause') return;
+    if (pace.frame(ms)) app.resize();
+    if (pace.frames % 30 === 0) rate.show(pace.avg, picture.level);
+  });
 }
 start().catch(e => { console.error(e); $('load').classList.add('err'); $('msg').textContent = tr('The game needs WebGL 2 and could not start here. {why}', { why: e.message || e }); });

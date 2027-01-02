@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { canvas, ctex } from '../art/canvas.js';
 import { logo } from '../art/logos.js';
 import { lin, lum } from '../game/league.js';
+import { seatRows } from './rows.js';
 import { ROW } from '../game/court.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const SEAT = .485, CHAIRS = 11; // SEAT: how high the cushion is
@@ -82,11 +83,18 @@ export function bowlChairs(scene, seats, color) {
     [new THREE.BoxGeometry(.28, .43, .095).translate(0, .22, -.088), frame],
     [new THREE.BoxGeometry(.034, .043, .37).translate(.259, .63, .002), frame]
   ]);
-  const chairs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }), seats.length);
-  const o = new THREE.Object3D(), c = new THREE.Color();
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const matrices = new Float32Array(16 * seats.length), colors = new Float32Array(3 * seats.length);
+  const o = new THREE.Object3D();
   seats.forEach(([x, y, z, yaw, light], i) => {
     o.position.set(x, y + .02, z); o.rotation.y = yaw; o.updateMatrix();
-    chairs.setMatrixAt(i, o.matrix); chairs.setColorAt(i, c.setScalar(light));
+    o.matrix.toArray(matrices, i * 16);
+    colors.fill(light, i * 3, i * 3 + 3);
   });
-  scene.add(chairs);
+  const centre = (v, i) => v.set(seats[i][0], seats[i][1] + .5, seats[i][2]);
+  return seatRows(scene, seats.length, centre, new THREE.Vector3(.5, .6, .5), [matrices, colors], () => {
+    const mesh = new THREE.InstancedMesh(g, material, seats.length);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(colors.length), 3);
+    return { mesh, buffers: [mesh.instanceMatrix, mesh.instanceColor] };
+  });
 }
