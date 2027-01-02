@@ -290,11 +290,15 @@ export class Hands {
       const release = main ? mix(sm(a.rel, a.rel + .12, a.t), 1, hit) : 1;
       // Even in a collision a cocked arm has to come up over the
       // shoulder before it can open out to brace for the floor.
-      const sweep = dv(0, a.two ? .18 : .22, a.two ? 0 : .28);
-      const lift = start ? hit * 4 * w * (1 - w) * p.s : 0;
+      // On a wide windmill the wrist is still swinging up outside the
+      // elbow. Carry it over the elbow before turning toward the hoop.
+      const lateral = start && a.sh ? (start.p[0] - a.sh[0]) * a.uz - (start.p[2] - a.sh[2]) * a.ux : 0;
+      const wide = sm(.36, .48, g * lateral / p.s) * (1 - hit);
+      const sweep = dv(0, (a.two ? .18 : .22) * hit + .28 * wide, (a.two ? 0 : .28) * hit + .08 * wide);
+      const bow = start ? 4 * w * (1 - w) * p.s : 0;
       const wrist = sh.map((x, j) => {
         const target = mix(reach[j], x + arc[j] * p.s, release);
-        return mix(start?.p[j] ?? target, target, w) + sweep[j] * lift;
+        return mix(start?.p[j] ?? target, target, w) + sweep[j] * bow;
       });
       const [f, n] = squared(dv(g * .36, .2 - .86 * drop, .8), dv(-g * .45, -.82, -.18));
       const rotate = (key, v) => start ? v.map((x, j) => mix(start[key][j], x, w)) : v;

@@ -35,10 +35,11 @@ function trackArm(rig, i, label) {
   };
 }
 
-function play(id, mirror) {
+function play(id, mirror, style) {
   const item = list.find(q => q.id === 'deny-' + id);
   const take = new Take(L, TEAMS[0].roster[0], item, mirror);
   const { G, p, partner: e } = take, b = G.ball;
+  if (style) G.o.dunk = style;
   const arms = [p, e].flatMap(q => [0, 1].map(i =>
     trackArm(q.rig, i, id + (q === p ? ' shooter' : ' defender') + (i ? ' right' : ' left'))));
   let a, t, speed, row, slide, closest = Infinity, gap, blocks = 0;
@@ -89,6 +90,13 @@ for (const mirror of [false, true]) {
     assert.ok(closest < .20 && speed > 5);
     const layup = play('layup', mirror);
     assert.ok(!layup.a.dunk && !layup.slide && layup.speed > 4);
+  });
+  test('a wide windmill carries the wrist over the elbow after a strip, mirror ' + mirror, () => {
+    for (const style of ['sideMill', 'plant-sideMill']) {
+      const { a } = play('reach', mirror, style);
+      assert.equal(a.style, style);
+      assert.ok(a.lost && !a.hg);
+    }
   });
   test('a square collision rolls onto the back and an oblique one onto the hip, mirror ' + mirror, () => {
     for (const kind of ['flat', 'seat']) {
