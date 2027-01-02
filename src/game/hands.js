@@ -190,7 +190,7 @@ export class Hands {
   layupGuide(frame, b) {
     const { p, a, H, dv } = frame, i = 1 - a.hand, side = sign(i);
     if (a.t >= a.rel) return;
-    this.gather(frame, b, 1);
+    this.gather(frame, b);
     const h = H[i], off = sm(.55, .73, a.t);
     if (!h || !off) return;
     const float = a.kind === 'float', wide = float ? .16 : .25;
@@ -203,10 +203,10 @@ export class Hands {
     h.on = null;
   }
   // Keep the other hand on the side of the ball through the gather.
-  gather({ p, a, dv, H }, b, on) {
+  gather({ p, a, dv, H }, b) {
     // Let a low bounce come up into reach before the guide hand joins it.
     const age = a.t - a.t0, reach = a.pickup ? sm(.04, .13, age) : sm(0, .10, age);
-    const i = 1 - a.hand, w = (a.D?.base === 'shot' ? 1 : reach) * on; if (w <= 0) return; const l = p.rig.shoulder(i), n = dv(-sign(i) * .92, .25, .10), d = b.map((v, k) => v - l[k]), m = Math.hypot(...n), c = d.reduce((s, v, k) => s + v * n[k], 0) / m / m, f = d.map((v, k) => v - n[k] * c), q = Math.hypot(...f) || 1;
+    const i = 1 - a.hand, w = a.D?.base === 'shot' ? 1 : reach; if (w <= 0) return; const l = p.rig.shoulder(i), n = dv(-sign(i) * .92, .25, .10), d = b.map((v, k) => v - l[k]), m = Math.hypot(...n), c = d.reduce((s, v, k) => s + v * n[k], 0) / m / m, f = d.map((v, k) => v - n[k] * c), q = Math.hypot(...f) || 1;
     H[i] = { p: b.map((v, k) => v - n[k] / m * GRIP[0] - f[k] / q * GRIP[1]), f: f.map(v => v / q), n: n.map(v => v / m), w, on: GRIP, pole: [.60, -.60, -.15], rate: 34 };
   }
   // A drawn layup. One hand under or behind the ball all the way, and on along its path once it has gone; the other on the side of it until he goes up,
@@ -222,11 +222,23 @@ export class Hands {
     // A new gather can be posed before the first ball update supplies the shoulders.
     a.sh ??= this.G.dunks.drawn(p, a, a.t, p.x, p.z, p.yaw).sh;
     const D = a.D, K = D.ball, end = K[K.length - 1][0], t = a.t, fly = D.meet && t < D.meet && (!D.toss || a.toss), w = fly ? Math.max(sm(D.meet - .34, D.meet - .10, t), D.toss ? 1 - sm(D.toss + .02, D.toss + .20, t) : 0) : D.toss && t < D.toss ? 0 : sm(K[0][0] - .13, K[0][0], t + (a.t0 > K[0][0] - .1 ? .1 : 0)), ph = curve(K, t, 4) * Math.PI / 180, u = clamp((t - end) / (a.rel - end), 0, 1), rim = a.back ? -1.9 : -1.45, snap = sm(.30, 1, u), palm = ph * (1 - snap) + (rim + Math.round((ph - rim) / (2 * Math.PI)) * 2 * Math.PI) * snap, m = sm(-.3, .3, curve(K, t, 2));
-    const held = fly ? this.reachFor(D.toss ? at : this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw, D.meet).b, a.sh, .74 * p.s) : D.meet && t < end ? this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw).b /* where he carries it: as he catches a lob it is still beside that for a frame, and his hands would jump there and back */ : at, /* he reaches for where he will have a lob, not after it as it goes round behind his head */ wait = D.swap && t < D.swap ? this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw, D.swap).b : at; if (D.toss && !fly && t < D.toss) return;
-    if (!a.two && !D.swap && !D.meet) { this.gather({ p, a, dv, H }, at, D.free ? 1 - sm(D.free[0][0] - .06, D.free[0][0] + .12, t) : (1 - sm(.46, .60, t)) * (1 - sm(.16, .28, curve(K, t, 1)))); } // the free hand is on the ball until he goes up, or until it swings out to the other side, where that arm could only follow it through him
-    if (D.free) this.balance(H, a, p, dv);
+    if (D.toss && !fly && t < D.toss) return;
+    // Reach for the catch point. The lob can still be beside the drawn
+    // path for a frame as he catches it.
+    const held = fly ? this.reachFor(D.toss ? at : this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw, D.meet).b, a.sh, .74 * p.s)
+      : D.meet && t < end ? this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw).b : at;
+    const start = D.free?.[0][0];
+    const free = a.two ? 0 : D.swap ? sm(D.swap, D.swap + .14, t) : sm(start - .10, start + .10, t);
+    if (!a.two && !D.swap && !D.meet && free < 1) this.gather({ p, a, dv, H }, at);
     for (const i of BOTH) if (a.two || i === a.hand || D.swap) {
-      const on = D.swap ? i === a.hand ? sm(D.swap - .22, D.swap - .02, t) : 1 - sm(D.swap + .01, D.swap + .16, t) : 1; if (on <= 0) continue; const bp = D.swap && i === a.hand ? wait : held; // the other hand is there before the ball is
+      // The receiving hand waits at the transfer point. The passing hand
+      // leaves from that same point as the ball goes up.
+      const passing = i !== a.hand;
+      if (D.swap && passing && free === 1) continue;
+      const on = D.swap && !passing ? sm(D.swap - .22, D.swap - .02, t) : 1;
+      if (on <= 0) continue;
+      const wait = D.swap && (passing ? t > D.swap : t < D.swap);
+      const bp = wait ? this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw, D.swap).b : held;
       const g = sign(i), f = [bp[0] - a.sh[0] - c * g * .22, bp[1] - a.sh[1], bp[2] - a.sh[2] + s * g * .22], fl = Math.hypot(...f) || 1; for (let q = 0; q < 3; q++) f[q] /= fl; let n = a.two ? dv(-g * mix(.80, .45, snap), mix(.6, .9, snap) * Math.sin(palm), mix(.6, .9, snap) * Math.cos(palm)) : dv(-g * .10, Math.sin(palm), Math.cos(palm));
       // Receive the transfer from the side. Reaching under the thigh palm up
       // would force the wrist to flip over as the arm swings out.
@@ -247,12 +259,21 @@ export class Hands {
       }
       (a.lastH || (a.lastH = []))[i] = { p: [...H[i].p], f: [...f], n: [...n] };
     }
+    if (free) this.balance(H, a, p, dv, free);
   }
-  // the free arm of a one-handed dunk, held out for balance or to keep somebody off
-  balance(H, a, p, dv) {
-    const i = 1 - a.hand, g = sign(i), K = a.D.free, sh = a.D.base === 'shot' && !a.done ? a.sh : this.G.dunks.drawn(p, a, a.t, p.x, p.z, p.yaw).sh, on = sm(K[0][0] - .06, K[0][0] + .12, a.t), was = H[i]; if (on <= 0) return; const q = [curve(K, a.t, 1) * g, curve(K, a.t, 2), curve(K, a.t, 3)].map(v => v * p.s), d = dv(...q), l = Math.hypot(q[0] - g * .2 * p.s, q[1], q[2]) || 1, f = [(q[0] - g * .2 * p.s) / l, q[1] / l, q[2] / l]; let n = [-g * .25, -.55, .75]; const k = n[0] * f[0] + n[1] * f[1] + n[2] * f[2]; n = n.map((v, j) => v - f[j] * k); const m = Math.hypot(...n) || 1; // the palm looks ahead and down
-    H[i] = { p: sh.map((v, j) => v + d[j]), f: dv(...f), n: dv(...n.map(v => v / m)), w: 1 - sm(a.land - .12, a.land + .08, a.t), pole: [.70, -.45, -.30], rate: 14, arc: true }; if (!was || on >= 1) return;
-    const to = k => was[k].map((v, j) => mix(v, H[i][k][j], on)); H[i] = { ...H[i], p: to('p'), f: to('f'), n: to('n'), w: mix(was.w, 1, on), pole: to('pole') };
+  // Keep the guide hand under control throughout the change of targets.
+  // Fading the arm itself here would bring back the captured layup swing.
+  balance(H, a, p, dv, on = 1) {
+    const { D, t } = a, K = D.free;
+    const i = 1 - a.hand, g = sign(i), was = H[i];
+    const sh = D.base === 'shot' && !a.done ? a.sh : this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw).sh;
+    const x = curve(K, t, 1), y = curve(K, t, 2), z = curve(K, t, 3);
+    const d = dv(g * x, y, z);
+    const [f, n] = squared(dv(g * (x - .20), y, z), dv(-g * .55, -.65, .45));
+    const blend = (key, to) => was && on < 1 ? to.map((v, j) => mix(was[key][j], v, on)) : to;
+    H[i] = { p: blend('p', sh.map((v, j) => v + d[j] * p.s)), f: blend('f', f), n: blend('n', n),
+      pole: blend('pole', [.38, -.52, -.78]), rate: 14, arc: true,
+      w: mix(was?.w ?? 0, 1, on) * (1 - sm(a.land - .12, a.land + .08, t)) };
   }
   // a ball still out of reach: as far toward it as the arm goes
   reachFor(b, sh, l) { const d = [0, 1, 2].map(k => b[k] - sh[k]), m = Math.min(1, l / (Math.hypot(...d) || 1)); return sh.map((v, k) => v + d[k] * m); }
@@ -272,13 +293,15 @@ export class Hands {
   recoil({ p, a, H, F, dv }) {
     const t = (a.t - a.rel) / a.air, drop = sm(.06, .38, t);
     for (const i of BOTH) {
-      const g = sign(i), main = a.two || i === a.hand, start = main && a.lastH?.[i];
+      const g = sign(i), main = a.two || i === a.hand;
+      if (!main && t < .24) this.balance(H, a, p, dv);
+      const start = main ? a.lastH?.[i] : H[i];
       const open = sm(0, main ? .13 : .24, t), sh = p.rig.shoulder(i);
       const reach = dv(g * mix(.31, a.down ? .54 : .23, drop), (main ? .46 : .03) - (main ? .78 : .42) * drop, .28 - .14 * drop);
       const q = sh.map((v, j) => v + reach[j]);
       const [f, n] = squared(dv(g * .65, -.18 - .65 * drop, .56), dv(-g * .3, -.9, .18));
-      const from = (key, to) => start ? to.map((v, j) => mix(start[key][j], v, open)) : to;
-      H[i] = { p: from('p', q), f: from('f', f), n: from('n', n), w: (start ? 1 : open) * (a.down?.entry ? 1 : 1 - sm(a.down ? .38 : .24, .53, t)), pole: [.68, -.35, -.25], rate: 30 };
+      const from = (key, to) => start?.[key] ? to.map((v, j) => mix(start[key][j], v, open)) : to;
+      H[i] = { p: from('p', q), f: from('f', f), n: from('n', n), w: (start ? 1 : open) * (a.down?.entry ? 1 : 1 - sm(a.down ? .38 : .24, .53, t)), pole: from('pole', [.68, -.35, -.25]), rate: 30 };
       if (a.down?.entry) {
         const brace = sm(a.rel + .10, a.land, a.t);
         const behind = dv(g * .45, -.48, -.15);
@@ -315,16 +338,7 @@ export class Hands {
       const g = sign(i), main = a.two || i === a.hand;
       if (!main && rim?.D.free && (keep || a.hg)) { this.freeOnRim(pose, i, elapsed); continue; }
       if (!main && !keep && !a.hg) {
-        if (a.D.free) this.balance(H, a, p, dv);
-        if (a.back) {
-          // Keep the free arm in front on a reverse. Carry the end of
-          // its sweep into the new target while the arm is still extended.
-          const sh = p.rig.shoulder(i), d = dv(g * .10, 0, .36), from = H[i], u = sm(0, .16, T);
-          const blend = (key, to) => from ? to.map((v, j) => mix(from[key][j], v, u)) : to;
-          H[i] = { p: blend('p', [sh[0] + d[0], sh[1] - .22, sh[2] + d[2]]),
-            f: blend('f', dv(-g * .2, .25, 1)), n: blend('n', dv(-g * .8, -.5, .1)),
-            w: from ? 1 : u, arc: true, pole: [.7, -.6, 0], rate: 16 };
-        }
+        this.balance(H, a, p, dv);
         continue;
       } const phi = g * (a.two ? .47 : main ? .34 : .50), cp = Math.cos(phi), sp = Math.sin(phi); G.hoops.rimAt(h, a.ux, a.uz, lv[0], lv[2], phi, bar); const ix = cp * a.ux - sp * lv[0], iz = cp * a.uz - sp * lv[2], sh = p.rig.shoulder(i), hz = (bar[0] - sh[0]) * ix + (bar[2] - sh[2]) * iz, el = clamp(Math.atan2(bar[1] - sh[1], hz), .5, 1.75), [out, gb] = RIM_GRIP.map(v => v * p.s);
       const e = main ? mix(mix(-.95, .10, sm(.045, .15, T)), el, sm(.13, .30, T)) : el, cc = main ? mix(.035, gb, sm(.04, .16, T)) : gb, f = [ix * Math.cos(e), Math.sin(e), iz * Math.cos(e)], n = [ix * Math.sin(e), -Math.cos(e), iz * Math.sin(e)]; let P = [0, 1, 2].map(k => bar[k] - f[k] * cc - n[k] * out), w = main ? 1 : joined, grip = main ? sm(.13, .24, T) * (keep || a.hg ? 1 : .4) : sm(reach - .08, reach + .02, elapsed);
@@ -343,9 +357,10 @@ export class Hands {
         this.balance(H, a, p, dv);
         const q = H[i];
         if (k < 1) {
-          // Swing the free hand in front of the shoulder on its way
-          // up from the hip. A straight line can fold the elbow shut.
-          const arc = dv(0, 0, (a.back ? .24 : .20) * 4 * k * (1 - k) * p.s);
+          // Keep the wrist out past the midpoint of the reach, while
+          // the shoulders swing under the rim and the elbow folds.
+          const swing = 4 * k * (1 - k) * p.s * (.65 + .70 * k);
+          const arc = dv(g * .22 * swing, 0, .36 * swing);
           P = P.map((v, m) => mix(q.p[m], v, k) + arc[m]);
           for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); }
         }
