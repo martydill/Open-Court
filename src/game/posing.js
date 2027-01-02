@@ -1,4 +1,5 @@
 // Turns the state of the game into a pose for the animator: clip, hands, gaze, lean and legs.
+import { belowRim, clearLegs } from '../animation/rim-contact.js';
 import { clamp, sm, mix, hyp, wrap, TAU } from '../math.js';
 import { CT } from './court.js';
 import { liftAt, legT, shotLegs, layupLegs } from './jumps.js';
@@ -49,7 +50,10 @@ export class Posing {
     if (a && (a.hg || a.sag || a.regrip && a.kp)) this.sink(f, dt); if (a && a.name === 'block') G.arms.rise(f, dt); let jolt = this.lean(p, a, f.work, { ...f, cel: f.cel || f.poise });
     if (f.recoil) jolt = f.recoil.map((v, i) => v + (jolt?.[i] || 0));
     const pose = { lent: f.lent, x: origin.x, z: origin.z, yaw: p.yaw, loose: a && (own || a.name !== 'block') || p.emo || p.sp ? 0 : own ? 50 : 26, vf: f.vf, vl: f.vl, push: f.push, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, base: this.footing(f), nod: f.cel ? f.cel.head : f.poise ? f.poise.head : null, round: f.idle && f.idle.round ? f.idle.round * into(p.A.g) : 0, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a, f.rim), ...(f.work ? { shrug: f.work.shrug, legs: f.work.legs || null, turn: f.work.turn || 0 } : f.cel || f.poise ? { shrug: (f.cel || f.poise).shrug } : null), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: f.lie ? 0 : this.gazeWeight(f), lie: f.lie, pitch: this.pitch(f), quick: f.work || a && a.dunk && !a.hg ? 18 : f.cel || f.poise ? 14 : 0, twist: f.work ? f.work.twist : f.cel ? f.cel.twist : f.poise ? f.poise.twist : 0, shift: f.poise ? f.poise.shift : f.work?.shift || 0, seat: f.work?.seat || 0, on: G.holds.against(p, f.hold), ...this.low(f), cut: f.cut, crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt };
-    balance(f, pose); travel(f, pose); react(G, f, pose); p.rig.update(pose, dt); G.flight.settle(p, origin);
+    balance(f, pose); travel(f, pose); react(G, f, pose);
+    if (a?.dunk && !a.miss && !a.lost) clearLegs(a, pose);
+    else if (this.dunker && (!a || f.lie)) belowRim(this.dunker, f, pose);
+    p.rig.update(pose, dt); G.flight.settle(p, origin);
   }
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
   frame(p) {

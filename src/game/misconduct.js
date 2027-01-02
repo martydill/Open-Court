@@ -35,7 +35,7 @@ export class Misconduct {
   camping(e) { this.technical(e, tr('Defensive 3 seconds on {name}. One shot', { name: e.name }), false, true); }
   // still swinging on the rim, with nobody underneath to land on. Called while he is up there
   hanging(p) {
-    const { G } = this, a = p.act; if (G.o.solo || a.warned || a.hg < HANG || !this.quiet() && G.phase !== 'made' && G.phase !== 'inb') return; a.warned = true; if (G.p.some(q => q !== p && !q.off && hyp(q.x - p.x, q.z - p.z) < .9)) return;
+    const { G } = this, a = p.act; if (G.o.solo || a.protect || a.warned || a.hg < HANG || !this.quiet() && G.phase !== 'made' && G.phase !== 'inb') return; a.warned = true; if (G.p.some(q => q !== p && !q.off && hyp(q.x - p.x, q.z - p.z) < .9)) return;
     this.technical(p, tr('Technical foul on {name} for hanging on the rim', { name: p.name }));
   }
   // Somebody has just been called for a foul. Now and then he can't let it go: clever players less, and never the user's man

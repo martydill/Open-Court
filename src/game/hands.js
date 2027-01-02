@@ -301,7 +301,7 @@ export class Hands {
   }
   // On down after the ball, with the wrist broken over the front of the ring; then back until the fingers hook round it, or off it and away
   onRim(pose) {
-    const { p, a, dv, H, F, rim } = pose, G = this.G, h = G.hoop(p.team), T = (a.rt || 0) + G.dt, keep = !a.dropped && !a.late && (a.hg || a.hang > 0 || a.user && G.controls.held), lv = dv(1, 0, 0), bar = [0, 0, 0]; a.kp = keep;
+    const { p, a, dv, H, F, rim } = pose, G = this.G, h = G.hoop(p.team), T = (a.rt || 0) + G.dt, keep = !a.dropped && !a.late && (a.hg || a.protect || a.hang > 0 || a.user && G.controls.held), lv = dv(1, 0, 0), bar = [0, 0, 0]; a.kp = keep;
     // The off hand only starts reaching when the player asks for the rim.
     // On a late grab the dunking hand is already there, but the other arm
     // can still be at his hip or swinging out for balance.

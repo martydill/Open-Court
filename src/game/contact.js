@@ -1,4 +1,5 @@
 // Bodies: weight, collisions and the sway they cause.
+import { above } from './rim-contact.js';
 import { clamp, hyp, sm } from '../math.js';
 const USUAL = 215; // pounds, what an ordinary player weighs
 const FELT = 1.5, HARD = 3.2; // how fast somebody has to go into a man on his way to the basket for it to be more than a brush, and to knock one of them down, in m/s
@@ -110,6 +111,9 @@ export class Contact {
       const scr = a.team === c.team && (G.picks.stands(a) || G.picks.stands(c));
       const R = la || lc ? .50 : scr ? .54 : .64;
       if (d >= R || d < 1e-4) continue;
+      // A planted screen or a body on the floor can be below a jumper.
+      // Separating their centres here would shove him off the ring.
+      if (above(a, c) || above(c, a)) continue;
       const nx = dx / d, nz = dz / d;
       if (G.officials.collision(a, c, nx, nz)) return;
       if (o && (a === o || c === o) && this.charged(o, a === o ? c : a)) return;
