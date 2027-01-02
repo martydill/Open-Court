@@ -10,6 +10,7 @@ import { STANDS, WIND, into, juggling, places } from '../animation/idles.js';
 import { CT } from './court.js';
 import { DRIBBLE_GRIP } from './dribble.js';
 const TUCK = [.4, -1, -.5];
+const WINDMILL = [.30, -.31, -.81]; // keep the elbow behind the wrist as the ball rises beside the body
 const OVER = [.70, .55, .10]; // where the elbow points as he throws a dunk down: out and up, so that his forearm comes over the ring and not through it
 const GRIP = [.142, .085], BOTH = [0, 1], sign = i => i ? -1 : 1;
 // f and n as unit vectors, and n square to f, as the rig will have it: only then is the ball where GRIP says it is
@@ -239,7 +240,12 @@ export class Hands {
         n = n.map((v, j) => mix(side[j], v, sm(start, start + .19, t)));
       }
       const fd = n[0] * f[0] + n[1] * f[1] + n[2] * f[2]; n = n.map((v, q) => v - f[q] * fd); const nl = Math.hypot(...n) || 1; n = n.map(v => v / nl);
-      H[i] = { p: [0, 1, 2].map(q => bp[q] - n[q] * .142 - f[q] * .085), f, n, w: w * on, on: GRIP, arc: !!D.swap, pole: (a.two ? [.7 - .2 * m, .1 * m - .45 * (1 - m), .5 * m] : [.35 + .3 * m, mix(-.45, .25, m), .35 * m - .65 * (1 - m)]).map((v, q) => mix(v, a.back ? v : OVER[q], snap)), rate: 40 }; (a.lastH || (a.lastH = []))[i] = { p: [...H[i].p], f: [...f], n: [...n] };
+      H[i] = { p: [0, 1, 2].map(q => bp[q] - n[q] * .142 - f[q] * .085), f, n, w: w * on, on: GRIP, arc: !!D.swap, pole: (a.two ? [.7 - .2 * m, .1 * m - .45 * (1 - m), .5 * m] : [.35 + .3 * m, mix(-.45, .25, m), .35 * m - .65 * (1 - m)]).map((v, q) => mix(v, a.back ? v : OVER[q], snap)), rate: 40 };
+      if ((D.finish || a.style) === 'windmill') {
+        const k = clamp((t - .57) / .12, 0, 1) * clamp((.90 - t) / .085, 0, 1);
+        H[i].pole = H[i].pole.map((v, j) => mix(v, WINDMILL[j], k));
+      }
+      (a.lastH || (a.lastH = []))[i] = { p: [...H[i].p], f: [...f], n: [...n] };
     }
   }
   // the free arm of a one-handed dunk, held out for balance or to keep somebody off

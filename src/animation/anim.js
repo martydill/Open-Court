@@ -230,7 +230,7 @@ export class Rig {
     follow(this, 'lean', lt + (s.strideLean || 0) * (1 - this.aw) + (s.gatherLean || 0) * this.aw, s.quick || 8, dt, !!s.drib);
     this.free += (lt - (s.lent || 0) * (1 - this.aw) - this.free) * (1 - Math.exp(-dt * (s.lent == null && s.quick || 8))); if (Math.abs(this.lean) > .004) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); for (const [b, k] of PITCHED) { axm(ax, this.lean * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
     // his chest turned out of line with his hips, to throw or to catch: s.twist, to his left, in radians
-    this.tws ||= 0; follow(this, 'tws', (s.twist || 0) * (1 - this.aw), s.quick || 9, dt, !!s.drib); if (Math.abs(this.tws) > .004) { ax[0] = ax[2] = 0; ax[1] = 1; for (const [b, k] of TWISTED) { axm(ax, this.tws * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
+    this.tws ||= 0; follow(this, 'tws', (s.twist || 0) * (1 - this.aw) + (s.contactTurn || 0), s.quick || 9, dt, !!s.drib); if (Math.abs(this.tws) > .004) { ax[0] = ax[2] = 0; ax[1] = 1; for (const [b, k] of TWISTED) { axm(ax, this.tws * k, tm); mm(tm, 0, G, C[b] * 9, G, C[b] * 9); } }
     // a bend from the hips: they tip with everything above them, and the back stays as it was
     this.bw ||= 0; follow(this, 'bw', (s.bow || 0) * (1 - this.aw), 7, dt, !!s.drib); if (Math.abs(this.bw) > .004) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, this.bw, tm); for (let i = 0; i < L.n; i++) if (L.upper[i] || i === C.Pelvis) mm(tm, 0, G, i * 9, G, i * 9); }
     // weight and contact: the trunk leans into cuts and gives way when someone hits it. s.jolt is a lean in world directions, in radians
@@ -646,6 +646,40 @@ export class Rig {
   along(d) {
     for (const i of [0, 1]) { const h = this.hk && this.hk[i]; if (!h || !h.on || this.ik[i] < .5) continue; const A = this.L.arm[i], P = this.P, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], U = at(A.U), F = at(A.F), W = at(A.Ha), l1 = gap(F, U), l2 = gap(W, F), off = W.map((v, j) => h.p[j] - v), k = Math.min(1, .6 * len(d) / (len(off) || 1)), m = off.map((v, j) => d[j] + v * k), f = F.map((v, j) => v + m[j] / 2), w = W.map((v, j) => v + m[j]); joint(U, f, w, l1, l2, Math.sqrt(l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(FOLD))); this.move(i, U, F, W, f, w, false); this.limit(i); }
   }
+  // The planned swat treats the arm as a straight line. Once both
+  // players have posed, check the actual elbow, wrist and fingertips.
+  clearBlock(i, shooter) {
+    const point = (rig, b) => Array.from(rig.P.subarray(b * 3, b * 3 + 3));
+    const lower = (rig, arm) => {
+      const wrist = point(rig, arm.Ha), dir = nz(mv(rig.G, arm.Ha * 9, arm.hd, V()));
+      const tip = wrist.map((v, k) => v + .15 * rig.s * dir[k]);
+      return [[point(rig, arm.F), wrist, .04 * rig.s], [wrist, tip, .025 * rig.s]];
+    };
+    const arm = this.L.arm[i], shoulder = point(this, arm.U);
+    const his = shooter.L.arm.flatMap(b => lower(shooter, b));
+    // Turn the whole arm about the shoulder. Preserve the bend and
+    // wrist orientation, then recheck the shoulder's range of motion.
+    for (let pass = 0; pass < 2; pass++) {
+      let depth = .001, normal, contact;
+      for (const [a, b, r] of lower(this, arm)) for (const [c, d, radius] of his) {
+        const [delta, at] = nearest(a, b, c, d), overlap = r + radius - len(delta);
+        if (overlap > depth) { depth = overlap; normal = delta; contact = at; }
+      }
+      if (!contact) break;
+      const lever = sub(contact, shoulder), axis = cr(lever, nz(normal), V());
+      if (len(axis) < .001) break;
+      const turn = M3();
+      axm(nz(axis), Math.min(.08, depth / len(lever)), turn);
+      for (const b of [arm.U, arm.F, arm.Ha]) {
+        mm(turn, 0, this.G, b * 9, this.G, b * 9);
+        if (b !== arm.U) {
+          const offset = mv(turn, 0, sub(point(this, b), shoulder), V());
+          for (let k = 0; k < 3; k++) this.P[b * 3 + k] = shoulder[k] + offset[k];
+        }
+      }
+      this.stop(i, false);
+    }
+  }
   // Two forearms that cross lie one on the other. The outer one gives way, unless there is something in that hand
   cross(hands) {
     const { arm } = this.L, P = this.P, S = this.s, at = b => [P[b * 3], P[b * 3 + 1], P[b * 3 + 2]], o = this.L.C.Spine2 * 9, ahead = [this.G[o + 2], this.G[o + 5], this.G[o + 8]]; let i = -1;
@@ -1017,13 +1051,17 @@ export class Rig {
   }
   // Take the force on one leg, then step back under the hips. Keep
   // the other foot on its normal plant throughout the weight transfer.
-  recoveryStep({ recovery: { side, k, t }, yaw }) {
+  recoveryStep({ recovery: { side, k, t, nx, nz }, yaw }) {
     const q = side > 0 ? 'L' : 'R';
     const step = sm(.03, .21, t) * (1 - sm(.32, .53, t));
-    const out = .12 * side * step * k * this.s, back = .26 * step * k * this.s;
+    const travel = step * k * this.s, c = Math.cos(yaw), n = Math.sin(yaw);
     const rise = .095 * Math.sin(Math.PI * step) * k * this.s;
-    const c = Math.cos(yaw), n = Math.sin(yaw);
-    this.leg2(q, c * out - n * back, rise, -n * out - c * back);
+    // A ground collision can send him sideways. Keep a little width in
+    // the stance so the catching foot does not cross the support leg.
+    const out = (nx == null ? .12 : .075) * side;
+    const x = nx == null ? -.26 * n : .19 * nx;
+    const z = nz == null ? -.26 * c : .19 * nz;
+    this.leg2(q, (c * out + x) * travel, rise, (-n * out + z) * travel);
   }
   // Hold the ball of the pivot foot in court coordinates. The heel can
   // swivel with the hips. Lift the free shoe as it sweeps around and back.

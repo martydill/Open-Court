@@ -111,6 +111,16 @@ export class Arms {
     const airborne = sm(.21, .34, a.t) * (1 - sm(.58, .72, a.t));
     f.lift = Math.max(Math.min(f.lift, 0), f.lift + (a.over || 0) * k * airborne);
   }
+  // Both rigs must be current, even when the blocker was posed first.
+  // The follow-through can outlast the loose ball's link to his palm.
+  clearBlocks() {
+    if (this.G.unseen) return;
+    for (const p of this.G.p) {
+      const a = p.act;
+      if (p.off || a?.name !== 'block' || a.hit?.t == null || !a.on || a.on.off) continue;
+      if ((a.t - a.hit.t) / (a.rate || 1) < .42) p.rig.clearBlock(a.show.side > 0 ? 0 : 1, a.on.rig);
+    }
+  }
   // Flight has already advanced the loose ball one step when the contact pose is ready.
   // Limit the reach correction at impact, then ease out both it and that first step.
   leaves(b) {
@@ -267,10 +277,11 @@ export class Arms {
       // Establish the seal with the hip, then turn with the opponent.
       const brace = load * sm(0, .10, pair.t) * (1 - sm(.16, .38, pair.t)) * give(p, pair.e);
       const far = k * (pair.second?.k || 0), across = load - far;
+      const cover = k * pair.slide * (1 - far);
       return { hands: 'wait', D, k, side, far, seal: load * sm(.46, .91, -pair.front), body: {
-        twist: side * .32 * across, lean: .13 * k, bend: -.11 * side * across,
+        twist: side * .32 * across - .17 * cover, lean: .13 * k, bend: -.11 * side * across,
         sink: D.sink * k + .052 * load + .068 * brace + .036 * far, bow: .26 * k + .15 * brace + .08 * far, shrug: .2 * pair.hit,
-        shift: side * (.066 * across + .04 * brace), seat: .115 * load + .068 * brace + .024 * far, feet: { wide: .69, stag: -.13 * side } } };
+        shift: side * (.066 * across + .04 * brace) + .065 * cover, seat: .115 * load + .068 * brace + .024 * far, feet: { wide: .69, stag: -.13 * side } } };
     }
     return { hands: 'wait', D, k, body: { twist: 0, lean: D.lean * k, bend: 0, sink: D.sink * k, bow: D.bow * k, shrug: 0, feet: { wide: D.feet[0], stag: D.feet[1] * (p.pl.left ? -1 : 1) } } };
   }

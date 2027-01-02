@@ -68,7 +68,12 @@ export class Duels {
     const t = old?.p === p && old.e === e && old.kind === kind ? old.t + dt : 0;
     // Brace just before the shove and absorb the pressure just after it.
     const beat = post ? sm(.76, 1, post.shove) + 1 - sm(0, .31, post.shove) : sm(0, .15, t) * (1 - sm(.22, .48, t));
-    this.current = { kind, p, e, x, z, speed, t, k, beat };
+    // A glancing drive loads the defender's forearm, then his hip.
+    // Keep the pressure through a brief change of direction.
+    const closing = (p.vx - e.vx) * x + (p.vz - e.vz) * z;
+    const base = G.contact.brace(e, p, -x, -z);
+    const pressure = mix(t ? old.pressure : 0, k * (.4 * base + .6 * sm(-.3, 1.7, closing)), 1 - Math.exp(-dt * 16));
+    this.current = { kind, p, e, x, z, speed, t, k, beat, pressure };
   }
 
   // Keep a contesting arm outside the other jersey. Leave the ball hand
@@ -176,6 +181,10 @@ export class Duels {
       w.twist -= side * (attack ? .35 : .20) * k;
       w.bend += side * (attack ? .14 * k : -.21 * push);
       w.shrug = .38 * push + .18 * roll;
+      const press = a.pressure * f.hold.q.k;
+      w.seat += (attack ? .028 : .07) * press;
+      w.shift += side * (attack ? -.034 : .053) * press;
+      w.sink += (attack ? .025 : .05) * press;
       // As the shoulder clears, the defender pushes back into the lane
       // a beat after the driver starts to straighten.
       const release = sm(.23, .45, t) * (1 - sm(.45, .70, t)) * k;
