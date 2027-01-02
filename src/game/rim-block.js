@@ -15,6 +15,19 @@ export function swatAngle(ex, ez, x, y, z, ordinary) {
   return Math.atan2(side * clamp(.81 + .5 * Math.abs(across), .85, 1.21), end);
 }
 
+// Integral of a smooth rise from zero to full impulse. Both players
+// exchange the same fraction in a step, even as the step spans contact.
+export function impactStep(q, dt) {
+  const travel = t => {
+    if (t >= q.duration) return t - .5 * q.duration;
+    const u = t / q.duration;
+    return t * u * u * (1 - .5 * u);
+  };
+  const before = travel(q.t);
+  q.t += dt;
+  return travel(q.t) - before;
+}
+
 // Only a collision between bodies can put the shooter on the floor.
 // A fingertip reaching in from the side leaves his flight untouched.
 export function rimBlock(G, p, a, e, b, power) {
@@ -39,11 +52,15 @@ export function rimBlock(G, p, a, e, b, power) {
   // Share the normal impulse. The defender gives ground and the
   // shooter's tangential velocity carries through the collision.
   const share = G.contact.mass(e) / (G.contact.mass(e) + G.contact.mass(p));
-  const impulse = Math.min(6, load) * 1.46;
+  // Bodies yield on impact. Leave only a small separating speed and
+  // shorten compression if there is little room between the players.
+  const duration = clamp(2 * (gap - .49) / closing, .048, .075);
+  const impulse = Math.min(6, load) * 1.17;
+  Object.assign(hit, { duration, t: 0, fromX: vx, fromZ: vz });
   hit.vx = vx - nx * impulse * share;
   hit.vz = vz - nz * impulse * share;
   const give = impulse * (1 - share);
-  e.act.bump = { x: nx * give, z: nz * give, t: 0 };
+  e.act.bump = { x: nx * give, z: nz * give, duration, t: 0 };
   G.contact.jolt(p, -nx, -nz, impulse * share);
   G.contact.jolt(e, nx, nz, give);
   if (load * share < 1.32) return;

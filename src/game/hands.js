@@ -32,7 +32,7 @@ export class Hands {
     if (a?.heave && a.k && a.out == null) this.heave(f);
     else if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.arm) G.arms.hands(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
     else if (a && a.D && a.name === 'layup' && !a.dunk) { const q = G.finishing.ball(p, a), up = p.rig.risen(a.hand); this.finishing(f, { sh: q.sh, b: q.b.map((v, i) => v + up[i]) }); }
-    else if (a?.denied) this.blocked(f);
+    else if (a?.denied && a.lost) this.blocked(f);
     else if (a?.miss && a.done) this.recoil(f);
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
@@ -304,6 +304,7 @@ export class Hands {
       const rotate = (key, v) => start ? v.map((x, j) => mix(start[key][j], x, w)) : v;
       H[i] = { p: wrist, f: rotate('f', f), n: rotate('n', n), pole: [.68, -.26 - .60 * hit, -.28 - .24 * hit],
         w: (main ? 1 : w) * (a.down ? 1 : 1 - sm(a.land - .11, a.land + .05, a.t)), rate: 26 };
+      if (!main) q.free = { f: H[i].f, n: H[i].n, p: wrist.map((v, j) => v - sh[j]) };
       F[i] = .68 * (1 - lower);
     }
   }
@@ -335,7 +336,10 @@ export class Hands {
     const d = dv(g * at(1), at(2), at(3)), S = p.s * p.rig.armL, sh = p.rig.shoulder(i);
     const [f, n] = squared(d, dv(-g * .4, -.6, .75)), to = sh.map((v, j) => v + d[j] * S);
     const enter = sm(0, .26, T), leave = a.dropped ? sm(0, .26, a.dt) : 0;
-    if (a.D.free && enter < 1) this.balance(H, a, p, dv);
+    if (enter < 1 && a.denied?.free) {
+      const free = a.denied.free;
+      H[i] = { ...free, p: free.p.map((v, j) => v + sh[j]) };
+    } else if (a.D.free && enter < 1) this.balance(H, a, p, dv);
     const from = H[i], blend = (key, v) => from ? v.map((x, j) => mix(from[key][j], x, enter)) : v;
     H[i] = { p: blend('p', to), f: blend('f', f), n: blend('n', n), w: (from ? 1 : enter) * (1 - leave), pole: [.70, -.45, -.30], rate: 16, arc: true };
   }
@@ -368,7 +372,7 @@ export class Hands {
         continue;
       } const phi = g * (a.two ? .47 : main ? .34 : .50), cp = Math.cos(phi), sp = Math.sin(phi); G.hoops.rimAt(h, a.ux, a.uz, lv[0], lv[2], phi, bar); const ix = cp * a.ux - sp * lv[0], iz = cp * a.uz - sp * lv[2], sh = p.rig.shoulder(i), hz = (bar[0] - sh[0]) * ix + (bar[2] - sh[2]) * iz, el = clamp(Math.atan2(bar[1] - sh[1], hz), .5, 1.75), [out, gb] = RIM_GRIP.map(v => v * p.s);
       const e = main ? mix(mix(-.95, .10, sm(.045, .15, T)), el, sm(.13, .30, T)) : el, cc = main ? mix(.035, gb, sm(.04, .16, T)) : gb, f = [ix * Math.cos(e), Math.sin(e), iz * Math.cos(e)], n = [ix * Math.sin(e), -Math.cos(e), iz * Math.sin(e)]; let P = [0, 1, 2].map(k => bar[k] - f[k] * cc - n[k] * out), w = main ? 1 : joined, grip = main ? sm(.13, .24, T) * (keep || a.hg ? 1 : .4) : sm(reach - .08, reach + .02, elapsed);
-      const deep = main ? 1 - sm(.06, .15, T) : 0; if (deep > 0) { const at = [bar[0] + ix * .09, bar[1] + .105 * p.s, bar[2] + iz * .09], ff = [ix * .42, -.91, iz * .42], nn = [-ix * .91, -.42, -iz * .91]; P = P.map((v, m) => mix(v, at[m], deep)); for (let m = 0; m < 3; m++) { f[m] = mix(f[m], ff[m], deep); n[m] = mix(n[m], nn[m], deep); } }
+      const deep = main && !a.blocked ? 1 - sm(.06, .15, T) : 0; if (deep > 0) { const at = [bar[0] + ix * .09, bar[1] + .105 * p.s, bar[2] + iz * .09], ff = [ix * .42, -.91, iz * .42], nn = [-ix * .91, -.42, -iz * .91]; P = P.map((v, m) => mix(v, at[m], deep)); for (let m = 0; m < 3; m++) { f[m] = mix(f[m], ff[m], deep); n[m] = mix(n[m], nn[m], deep); } }
       // As the shoulders travel forward, drive the wrist deeper through the hoop.
       if (deep && !keep && !a.hg) {
         const reach = Math.min(.14, Math.max(0, (p.x - a.ex) * a.ux + (p.z - a.ez) * a.uz));

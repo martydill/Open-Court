@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Take, catalogue, record } from '../../src/debug/takes.js';
 import { TEAMS } from '../../src/game/league.js';
 import { ROW } from '../../src/game/court.js';
-import { rimBlock, swatAngle } from '../../src/game/rim-block.js';
+import { impactStep, rimBlock, swatAngle } from '../../src/game/rim-block.js';
 import { CT, DT, empty, lib, put } from '../helpers.js';
 
 const L = lib(), list = catalogue(L);
@@ -43,6 +43,9 @@ function play(id, mirror, style) {
   const arms = [p, e].flatMap(q => [0, 1].map(i =>
     trackArm(q.rig, i, id + (q === p ? ' shooter' : ' defender') + (i ? ' right' : ' left'))));
   let a, t, speed, row, slide, closest = Infinity, gap, blocks = 0;
+  const catchRim = id === 'catch' || id === 'swing';
+  const events = [];
+  let hip, start, forward, hooked = 0;
   const emit = G.emit.bind(G);
   G.emit = (n, data) => {
     if (n === 'block') {
@@ -54,12 +57,38 @@ function play(id, mirror, style) {
       t = take.t;
       speed = Math.hypot(b.vx, b.vz);
     }
-    assert.ok(!['dunk', 'score', 'hang'].includes(n));
+    if (['block', 'hang', 'drop'].includes(n)) events.push(n);
+    assert.ok(!['dunk', 'score'].includes(n));
+    if (catchRim) assert.notEqual(n, 'rim');
     emit(n, data);
   };
   record(take, () => {
     if (p.act?.name === 'layup') a = p.act;
+    if (id === 'flat' && !slide) {
+      const z = p.rig.bone('Pelvis', [0, 0, 0])[2];
+      if (t != null) {
+        start ??= hip;
+        const speed = (z - hip) / DT;
+        assert.ok(speed > 1.5, 'power dunk stalls before the heels land');
+        assert.ok(Math.abs(speed - (forward ?? a.lz)) < 1.2, 'impact takes all the speed in one frame');
+        forward = speed;
+        if (p.act?.name === 'fall') assert.ok(z - start > .9, 'hips should carry through contact');
+      }
+      hip = z;
+    }
     if (t == null) return;
+    if (a.hg && a.hg <= DT) assert.ok(a.swing.speed > 0, 'swing must begin moving forward');
+    if (a.hg > .1 && !a.dropped) {
+      assert.ok(a.blocked && !a.lost && !a.hitR && !a.down);
+      assert.notEqual(b.own, p);
+      for (const i of a.two ? [0, 1] : [a.hand]) {
+        const bar = [], phi = (i ? -1 : 1) * (a.two ? .47 : .34);
+        G.hoops.rimAt(CT.HZ, 0, 1, 1, 0, phi, bar);
+        const wrist = p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]);
+        assert.ok(distance(wrist, bar) < .15, 'hand slips off the rim');
+      }
+      hooked++;
+    }
     if (take.t - t < .75) for (const track of arms) track(take.t - t);
     const ball = b.drawn || [b.x, b.y, b.z];
     if (take.t === t) gap = distance(ball, G.arms.palm(e, e.act.show.side > 0 ? 0 : 1));
@@ -70,6 +99,8 @@ function play(id, mirror, style) {
     }
     if (p.act?.name === 'fall') slide ??= p.act;
   });
+  assert.deepEqual(events, catchRim ? ['block', 'hang', 'drop'] : ['block']);
+  if (catchRim) assert.ok(hooked >= 12 && a.dropped && a.ld, 'hold, let go and land');
   assert.equal(blocks, 1);
   assert.equal(e.st.blk, 1);
   assert.ok(gap < CT.B, 'blocker must touch the ball on the impact frame');
@@ -91,6 +122,10 @@ for (const mirror of [false, true]) {
     const layup = play('layup', mirror);
     assert.ok(!layup.a.dunk && !layup.slide && layup.speed > 4);
   });
+  test('a clean strip can leave one or both hands on the rim, mirror ' + mirror, () => {
+    const one = play('catch', mirror).a, two = play('swing', mirror).a;
+    assert.ok(!one.two && two.two && one.hg < two.hg);
+  });
   test('a wide windmill carries the wrist over the elbow after a strip, mirror ' + mirror, () => {
     for (const style of ['sideMill', 'plant-sideMill']) {
       const { a } = play('reach', mirror, style);
@@ -108,6 +143,23 @@ for (const mirror of [false, true]) {
     }
   });
 }
+
+test('a computer dunker can catch a clean strip but a hard block defeats a held grab', () => {
+  for (const id of ['swing', 'flat']) {
+    const take = new Take(L, TEAMS[0].roster[0], list.find(q => q.id === 'deny-' + id), false);
+    const { G, p } = take;
+    let a;
+    record(take, () => {
+      if (a || !p.act?.denied) return;
+      a = p.act;
+      a.user = G.controls.held = id === 'flat';
+      a.hang = 0;
+    });
+    assert.ok(a.blocked);
+    if (id === 'swing') assert.ok(a.hg > .3 && a.dropped && a.ld);
+    else assert.ok(a.down && !a.hg && a.lost);
+  }
+});
 
 test('the same baseline angle works at either basket and last touch awards the throw-in', () => {
   for (const end of [-1, 1]) {
@@ -147,6 +199,19 @@ test('a body hit shares momentum along the impact line and preserves sideways mo
   const lost = G.contact.mass(p) * (p.vz - a.denied.vz);
   const gained = G.contact.mass(e) * e.act.bump.z;
   assert.ok(Math.abs(lost - gained) < 1e-8);
+});
+
+test('contact spreads the same impulse across different frame rates', () => {
+  for (const hz of [30, 60, 120]) {
+    const q = { t: 0, duration: .057 };
+    let travel = 0;
+    for (let i = 0; i < hz / 10; i++) {
+      const step = impactStep(q, 1 / hz);
+      if (!i) assert.ok(step > 0 && step < .5 / hz);
+      travel += step;
+    }
+    assert.ok(Math.abs(travel - (.1 - q.duration / 2)) < 1e-10);
+  }
 });
 
 test('a low swat or one aimed at the support keeps its original direction', () => {

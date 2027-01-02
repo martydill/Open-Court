@@ -57,7 +57,7 @@ export class Posing {
     // momentum through the swat and the change to the landing pose.
     const recovering = a?.blocked && (a.name !== 'fall' || a.t < a.entry + .22);
     const swatting = a?.name === 'block' && a.hit?.t != null && a.t > a.hit.t;
-    const settling = !a && p.down?.swat && p.down.t < .18;
+    const settling = !a && p.down?.swat && p.down.t < .30;
     pose.afterBlock = !own && (recovering || swatting || settling);
     p.rig.update(pose, dt); G.flight.settle(p, origin);
   }

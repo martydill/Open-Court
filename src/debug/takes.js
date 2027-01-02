@@ -271,7 +271,7 @@ export function opponents(item, man) {
 }
 // The take chooses the angle, the jump and the probability roll. The
 // regular reach test must still succeed at the point of contact.
-const denial = (id, name, style, pose, x, z, drive = 3.5) => take('Defense and rebounds', 'deny-' + id, name,
+const denial = (id, name, style, pose, x, z, drive = 3.5, hold = 0) => take('Defense and rebounds', 'deny-' + id, name,
   { paired: true, ball: true, blocker: true, lead: .6 }, S => {
     const { p, G } = S, g = S.left ? -1 : 1;
     S.drive(5.6, drive);
@@ -291,6 +291,10 @@ const denial = (id, name, style, pose, x, z, drive = 3.5) => take('Defense and r
       a = p.act;
       S.halt();
     });
+    if (hold) {
+      G.controls.held = true;
+      S.when(() => a?.hg >= hold, () => { G.controls.held = false; });
+    }
     S.when(() => a && G.defense.left(a) < .38, () => {
       G.arms.pick = { kind: pose };
       G.defense.jump(e);
@@ -307,6 +311,8 @@ const denial = (id, name, style, pose, x, z, drive = 3.5) => take('Defense and r
 const DEFENDING = [
   denial('stands', 'Chase down to the front row', 'one', 'chase', -.84, -1.51),
   denial('reach', 'Empty hand over the rim', 'one', 'high', -.74, -.95),
+  denial('catch', 'Catch the rim after a strip', 'one', 'high', -.74, -.95, 3.5, .36),
+  denial('swing', 'Two-hand hang after a block', 'two', 'high', -.79, -1.56, 4.04, .62),
   denial('flat', 'Meet a power dunk head on', 'two', 'straight', -.18, -.65, 4.04),
   denial('seat', 'Turn the dunker onto his hip', 'tomahawk', 'across', -.236, -.713, 3.8),
   denial('layup', 'Swat a layup off the glass side', 'stretch', 'high', -.67, -1.09, 3.8),

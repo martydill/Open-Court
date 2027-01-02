@@ -738,6 +738,8 @@ export class Rig {
   easeArm(i, hand, dunk, afterBlock) {
     const { motion, P, dt } = this;
     if (!motion?.ready || !(dt > 0)) return;
+    // Keep smoothing the free arm, but let a hooked hand follow the rim.
+    if (hand?.wrap != null) afterBlock = false;
     if (!afterBlock && ((!hand && this.ik[i] < .01) || (hand?.exact && !hand.on))) return;
     const { prev, last } = motion, a = this.L.arm[i], j = 12 * i;
     const ratio = dt / motion.dt;
