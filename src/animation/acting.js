@@ -1,6 +1,7 @@
 // Decides how each player carries himself, from the situation he is in: guarded or open, on or off the ball,
 // live or dead play, fresh or tired. The simulation says what happens; this says what it looks like.
 import { clamp, hyp, mix, sm, dice } from '../math.js';
+import { backspin, finishToss, juggleTime, lastCatch, selfToss } from './tosses.js';
 import { MOVES } from './moves.js';
 import { STANDS, TRICKS, LONG, EASE, EASY, SLAP, WIND, bearing, into, slapAt } from './idles.js';
 // Seconds between little movements in each situation, and which ones make sense there. [name, weight]
@@ -35,7 +36,14 @@ export class Acting {
   // which little movements suit him now
   habits(c, own) { return PLAY[own && c === 'dead' ? 'deadHold' : c]; }
   // break off what he is doing. With a ball to play with, he takes it back in both hands first.
-  stop(p, own) { const A = p.A, g = A.g; if (own && !p.act && TRICKS[g.n]) { g.len = Math.min(g.len, g.t + EASE); g.set = false; } else A.g = null; }
+  stop(p, own) {
+    const A = p.A, g = A.g;
+    if (own && !p.act && TRICKS[g.n]) {
+      if (g.n === 'juggle' && g.t + EASE < g.len) g.lastCatch = finishToss(A.playT, A.seed);
+      g.len = Math.min(g.len, g.t + EASE);
+      g.set = false;
+    } else A.g = null;
+  }
   // take up a stance or a trick with the ball and keep to it until told otherwise. ago: seconds since he began, or less than nothing if he is still to begin
   strike(p, n, ago = 0, side = this.r() < .5 ? 0 : 1) { const A = p.A; A.q = null; A.g = { n, t: ago, clip: null, len: Infinity, side, set: true }; const b = STANDS[n]; if (b) { A.base = b.base === 'idle2' && side ? 'idle2~' : b.base; A.baseT = 1e9; } }
   // with a ball to play with, whether he has his eye on it
@@ -66,19 +74,63 @@ export class Acting {
     if (!me && !A.g && !busy && sp < .45 && PLAY[c] && !(own && c === 'dead' && G.pt < 2.6) && (A.next -= dt) <= 0) { const P = this.habits(c, own); A.next = this.rng(P.gap); let l = P.g; if (c === 'guardHold' && G.dh(p) > 9) l = l.filter(x => !x[0].startsWith('fake')); if (c === 'openHold' && nd < 3.6) l = l.filter(x => x[0] !== 'toss' && x[0] !== 'twirl'); if (nd < 1.75 || !b.own || b.own.act || G.phase !== 'live') l = l.filter(x => x[0] !== 'call'); if (l.length) { const n = this.pick(l, A.last); A.last = n; this.begin(p, n); } }
     if (c === 'guardDrib' && !me && !p.cr && !busy && who) { const lx = Math.cos(p.yaw) * (who.x - p.x) - Math.sin(p.yaw) * (who.z - p.z); A.sw = (A.sw || 0) - dt; if (A.sw < 0 && lx * p.sd > .30) { A.sw = 1.3 + this.r(); this.swap(p); } } // keep the ball on the side away from the defender
     // where a held ball wants to be. About to shoot a free throw: in both hands in front of him, even when nobody else is near and he could rest it on his hip
-    if (own && b.st !== 'drib') { let T = HOLD[c === 'inbound' ? (Math.sin(G.t * 1.5 + A.seed * 6) > .15 ? 'over' : 'chest') : line ? 'line' : c === 'carry' || c === 'dead' || G.phase === 'ft' ? 'tall' : A.pose] || HOLD.low, [x, y, z] = T, g = A.g; A.grip = c === 'openHold' && G.phase !== 'ft' && (A.pose === 'hip' || A.pose === 'hip~') && !(g && g.n !== 'look1' && g.n !== 'look2') ? A.pose : ''; A.air = 0; if (p.act && p.act.name === 'pass') { [x, y, z] = HOLD.chest; A.grip = ''; } else if (g) { const u = g.t / g.len, s = A.pose.endsWith('~') ? 1 : -1; if (g.n.startsWith('fake')) { const k = sm(.12, .36, u) * (1 - sm(.58, .84, u)); y = mix(y, 1.74, k); x = mix(x, -.06, k); z = mix(z, .50, k); } else if (g.n.startsWith('jab')) { const k = sm(0, .25, u) * (1 - sm(.7, 1, u)); y = mix(y, 1.02, k); x = mix(x, s * .07, k); z = mix(z, .37, k); } else if (g.n === 'sweep') { const k = sm(0, 1, u); x = mix(s * .20, -s * .20, k); y = mix(HOLD.triple[1], .85, Math.sin(Math.PI * k)); z = HOLD.triple[2]; if (u > .93 && !g.done) { g.done = 1; A.pose = A.pose.endsWith('~') ? 'triple' : 'triple~'; } } else if (g.n.startsWith('pivot')) { x = 0; y = 1.02; z = .36; } else if (g.n === 'twirl') { x = Math.sin(g.t * 6.5) * .07; y = 1.13; z = .32; b.spin += dt * 9; } else if (g.n === 'toss') { const h = (g.t * 1.45) % 1.08; x = 0; y = 1.27; z = .34; A.air = g.t < 1.45 && h < 1 ? 4 * h * (1 - h) * .28 : 0; b.spin -= dt * 8 * (A.air > 0 ? 1 : 0); } }
+    if (own && b.st !== 'drib') { let T = HOLD[c === 'inbound' ? (Math.sin(G.t * 1.5 + A.seed * 6) > .15 ? 'over' : 'chest') : line ? 'line' : c === 'carry' || c === 'dead' || G.phase === 'ft' ? 'tall' : A.pose] || HOLD.low, [x, y, z] = T, g = A.g; A.grip = c === 'openHold' && G.phase !== 'ft' && (A.pose === 'hip' || A.pose === 'hip~') && !(g && g.n !== 'look1' && g.n !== 'look2') ? A.pose : ''; A.air = 0; if (p.act && p.act.name === 'pass') { [x, y, z] = HOLD.chest; A.grip = ''; } else if (g) { const u = g.t / g.len, s = A.pose.endsWith('~') ? 1 : -1; if (g.n.startsWith('fake')) { const k = sm(.12, .36, u) * (1 - sm(.58, .84, u)); y = mix(y, 1.74, k); x = mix(x, -.06, k); z = mix(z, .50, k); } else if (g.n.startsWith('jab')) { const k = sm(0, .25, u) * (1 - sm(.7, 1, u)); y = mix(y, 1.02, k); x = mix(x, s * .07, k); z = mix(z, .37, k); } else if (g.n === 'sweep') { const k = sm(0, 1, u); x = mix(s * .20, -s * .20, k); y = mix(HOLD.triple[1], .85, Math.sin(Math.PI * k)); z = HOLD.triple[2]; if (u > .93 && !g.done) { g.done = 1; A.pose = A.pose.endsWith('~') ? 'triple' : 'triple~'; } } else if (g.n.startsWith('pivot')) { x = 0; y = 1.02; z = .36; }
+        else if (g.n === 'twirl') {
+          const turn = g.t * 6.2, w = sm(0, .33, g.t) * sm(0, .45, g.len - g.t);
+          const side = g.side ? -1 : 1;
+          x = mix(x, side * .072 * Math.sin(turn), w);
+          y = mix(y, 1.16 - .035 * Math.cos(turn), w);
+          z = mix(z, .34 + .016 * Math.sin(turn - .6), w);
+          g.roll = side * .48 * Math.sin(turn - .35) * w;
+          b.spin += dt * w * (6 + 3 * Math.cos(turn * 2 - .4));
+        }
+        else if (g.n === 'toss') return this.toss(p, g, dt, T);
+      }
       if (this.trick(p, dt)) return this.turned(p);
-      A.cup += ((g && g.n === 'toss' && g.t < 1.4 ? 1 : 0) - A.cup) * (1 - Math.exp(-dt * 12)); // palms turned up under a ball he tosses to himself
+      A.cup *= Math.exp(-dt * 12);
       const k = 1 - Math.exp(-dt * (g && g.n !== 'pivot' ? 15 : 6.5)), B = A.bp; B[0] += (x - B[0]) * k; B[1] += (y - B[1]) * k; B[2] += (z - B[2]) * k; } else { A.grip = ''; A.cup = A.play = 0; if (own) b.upright = false; }
     // how far the body has turned away from the way the player is facing (pivots)
     this.turned(p);
   }
   turned(p) { const A = p.A, w = p.rig.gw || 0, full = p.rig.gn && p.rig.gn.startsWith('pivot') ? 1 : 0; if (full && w > .02) { const M = p.rig.G, i = p.rig.L.C.Pelvis * 9, y = Math.atan2(M[i + 2], M[i + 8]) - p.yaw; A.tw = Math.atan2(Math.sin(y), Math.cos(y)); A.ox = p.rig.P[0] - p.x; A.oz = p.rig.P[2] - p.z; } else { A.tw *= .8; A.ox = (A.ox || 0) * .8; A.oz = (A.oz || 0) * .8; }
   }
+  toss(p, g, dt, rest) {
+    // Flight has already placed the ball for this frame. Keep that
+    // sample for the hands while preparing the next one.
+    const A = p.A, b = this.G.ball;
+    g.shown = g.next;
+    const h = g.next = selfToss(g.t, p.s);
+    const enter = sm(0, .19, g.t), leave = sm(1.35, LEN.toss, g.t);
+    g.from ??= [...A.bp];
+    const blend = (i, target) => mix(mix(g.from[i], target, enter), rest[i], leave);
+    A.bp[0] = blend(0, 0);
+    A.bp[1] = blend(1, h.y);
+    A.bp[2] = blend(2, .33);
+    A.air = h.air;
+    A.cup = enter * (1 - leave);
+    A.play = 0;
+    b.upright = false;
+    b.spin -= dt * 5 * sm(0, .07, h.air);
+    this.turned(p);
+  }
   // Playing with the ball: his hands need to know exactly where it is, so it goes straight there once he has eased into it. play: how far into it he is. False if he isn't.
   trick(p, dt) {
     const A = p.A, g = A.g, b = this.G.ball, T = g && !p.act && TRICKS[g.n]; b.upright = !!(T && T.up); if (!T) { A.play = 0; return false; }
-    A.play = into(g); A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE); if (!g.from) g.from = [...A.bp]; if (T.up) this.slapping(p, dt); const s = g.side ? -1 : 1, at = T.ball(A.playT, s, this.since(p), g.loose || 0, A.seed, p.s); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
+    if (g.n === 'juggle') {
+      // Allow time to bring the ball back into both hands.
+      const latest = g.len - .30;
+      g.lastCatch ??= lastCatch(latest - EASE, A.seed);
+      const time = juggleTime(g.t - EASE, g.lastCatch);
+      g.handT = g.from ? A.playT : time;
+      A.playT = time;
+      const finish = Math.min(g.lastCatch + EASE, latest);
+      A.play = sm(0, EASE, g.t) * (g.t > finish ? 1 - sm(finish, g.len, g.t) : 1);
+      b.spin -= backspin(A.playT, A.seed) * Math.max(0, A.playT - g.handT) * A.play;
+    } else {
+      A.play = into(g);
+      A.playT = Math.max(0, Math.min(g.t, g.len - EASE) - EASE);
+    }
+    if (!g.from) g.from = [...A.bp]; if (T.up) this.slapping(p, dt); const s = g.side ? -1 : 1, at = T.ball(A.playT, s, this.since(p), g.loose || 0, A.seed, p.s); for (let i = 0; i < 3; i++) A.bp[i] = mix(g.t < g.len / 2 ? g.from[i] : HOLD.tall[i], at[i], A.play); A.air = A.cup = 0; A.grip = '';
     if (T.up) b.spin += s * A.whirl * A.play * dt; return true;
   }
   // seconds since he last slapped the ball on his finger, less than nothing if he is about to
@@ -92,7 +144,23 @@ export class Acting {
   // A.still: how much he only stands there, with his arms hanging, and A.stillT for how long. Then he moves his weight from leg to leg, too
   poise({ p, a, idle, ag, work, hold, sp, own, def, rest }, dt) {
     const { A } = p, free = !a && !idle && !ag && !own && !work && !hold && !p.emo && !def && sp < .4 && !rest && !p.act && upright(p.mode) > .9; A.still += ((free ? 1 : 0) - A.still) * (1 - Math.exp(-dt * 3)); A.stillT = A.still < .02 ? 0 : A.stillT + dt;
-    if (a || work || hold || p.emo) return null; if (!idle) return A.still > .02 && !own ? bearing(EASY, A.stillT, A.still * (1 - sm(.25, .8, sp)), 1, A.seed) : null; const ball = TRICKS[ag.n] === idle, w = (ball ? A.play : into(ag)) * (1 - sm(.25, .8, sp)); return w > 0 ? bearing(idle, ball ? A.playT : Math.max(0, ag.t), w, ag.side ? -1 : 1, A.seed, ball ? this.since(p) : 9, ag.loose || 0) : null;
+    if (a || work || hold || p.emo) return null;
+    if (!own && (ag?.n === 'call' || ag?.n === 'point')) {
+      const u = ag.t / ag.len, side = ag.hand ? -1 : 1;
+      const show = sm(0, .26, u) * (1 - sm(.69, 1, u)), load = sm(0, .10, u) * (1 - sm(.10, .30, u));
+      const plant = 1 - sm(.25, 1, sp), call = ag.n === 'call';
+      return { twist: -side * (call ? .07 : .13) * show, lean: .024 * show, bend: -.022 * side * show,
+        sink: .012 * load * plant, bow: 0, shrug: (call ? .10 : .04) * show,
+        shift: side * .018 * (load - show) * plant, head: [-.03 * show, 0, 0] };
+    }
+    if (own && ag?.n === 'toss') {
+      const dip = A.cup * (1 - sm(1.13, 1.29, A.bp[1]));
+      const lift = A.cup * sm(1.23, 1.34, A.bp[1]);
+      // In a crouched hold his chin would be over the path of the ball.
+      const rise = (1 - upright(p.mode)) * sm(0, .22, ag.t) * sm(0, .24, ag.len - ag.t);
+      return { twist: 0, lean: .032 * dip - .26 * rise, bend: 0, sink: .018 * dip, bow: 0, shrug: .085 * lift, shift: 0, head: [.03 * dip, 0, 0] };
+    }
+    if (!idle) return A.still > .02 && !own ? bearing(EASY, A.stillT, A.still * (1 - sm(.25, .8, sp)), 1, A.seed) : null; const ball = TRICKS[ag.n] === idle, w = (ball ? A.play : into(ag)) * (1 - sm(.25, .8, sp)); return w > 0 ? bearing(idle, ball ? A.playT : Math.max(0, ag.t), w, ag.side ? -1 : 1, A.seed, ball ? this.since(p) : 9, ag.loose || 0) : null;
   }
   // the ball goes to his other hand and he goes nowhere: across in front of him or, if he is good enough and all but standing, now and then between his legs. Not the user's man: he has to be able to go at once
   swap(p) { const legs = !this.G.mine(p) && p.a.han >= MOVES.legs.when.han && Math.hypot(p.vx, p.vz) < .6 && this.r() < (p.a.han - 45) / 90, k = legs ? 'legs' : 'switch'; p.cr = { t: 0, d: MOVES[k].d, a: p.sd, b: -p.sd, k }; }

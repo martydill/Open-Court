@@ -130,13 +130,21 @@ export class Hands {
   }
   // both hands on it, or one while he plays with it
   holding(f) {
-    const { p, H, F, ball: b, practiceHold } = f, A = p.A, y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), dir = (l, u, f) => [c * l + s * f, u, -s * l + c * f], base = [b.x, b.y - A.air * p.s, b.z], one = A.grip ? (A.grip === 'hip' ? 1 : 0) : -1, line = this.G.freeThrows.shooter(p);
+    const { p, H, F, ball: b, practiceHold } = f, A = p.A, y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), dir = (l, u, f) => [c * l + s * f, u, -s * l + c * f];
+    const roll = A.g?.n === 'twirl' ? A.g.roll : 0;
+    const toss = A.g?.n === 'toss' && A.g.shown, base = [b.x, b.y - (toss?.air || 0) * p.s, b.z], one = A.grip ? (A.grip === 'hip' ? 1 : 0) : -1, line = this.G.freeThrows.shooter(p);
     for (const i of BOTH) {
       const g = sign(i); if (one >= 0 && i !== one) continue; const sh = p.rig.shoulder(i), up = mix(mix(.42, -.60, sm(.12, .42, (sh[1] - base[1]) / p.s)), -.05, A.cup); // the fingers follow the forearm: down when the ball is low, up when it is high
       // Turning while the ball is still in front snaps the wrist across it.
       const hip = one >= 0 && hipGrip(dir, g, sm(.16, .30, g * A.bp[0]), practiceHold);
-      const [f, n] = hip ? squared(hip.f, hip.n) : squared(dir(-g * .12, up, .9), dir(-g, .02 + A.cup * .75, .06));
+      const [f, n] = hip ? squared(hip.f, hip.n) : squared(dir(-g * .12, up + (toss?.flick || 0) + g * roll * .45, .9), dir(-g, .02 + A.cup * .75 + g * roll, .06));
       const pole = hip ? hip.pole : line ? [.15, -.8, -.6] : [.55 + .35 * A.gk, -.5, -.45 + .45 * A.gk];
+      if (toss?.air > 0) {
+        const spread = dir(g * .066 * toss.open, 0, -.025 * toss.open);
+        H[i] = { p: base.map((v, j) => v + spread[j] - n[j] * GRIP[0] - f[j] * GRIP[1]), f, n, w: 1, pole, rate: 24 };
+        F[i] = 1 - .35 * toss.open;
+        continue;
+      }
       H[i] = { p: [0, 1, 2].map(k => base[k] - n[k] * .142 - f[k] * .085), f, n, w: 1, c: base, on: GRIP, pole, rate: 14 }; F[i] = 1; // guarded, he leans over it: elbows wide, clear of his chest
     }
   }
@@ -455,34 +463,67 @@ export class Hands {
   screening(f) { const { dv, H, F } = f; for (const i of BOTH) { const g = sign(i); H[i] = { p: this.folded(f, i), f: dv(-g * .92, .18, .12), n: dv(0, -.12, -1), w: 1, pole: [.72, -.45, .05], rate: 10 }; F[i] = 1; } }
   // the small movements that are not in the captured clips
   gesture(f) {
-    const { p, ag, c, s, W, dv } = f; if (ag.clip) f.H = [null, null]; const H = f.H, k = sm(0, .18, ag.t / ag.len) * (1 - sm(.86, 1, ag.t / ag.len));
+    const { p, ag, c, s, W, dv } = f;
+    if (ag.clip) f.H = [null, null];
+    const u = ag.t / ag.len, k = sm(.02, .27, u) * (1 - sm(.66, .97, u));
     if (STANDS[ag.n]) this.standing(f, STANDS[ag.n]);
-    else if (ag.n === 'call') { const i = p.A.who && c * (p.A.who.x - p.x) - s * (p.A.who.z - p.z) > 0 ? 1 : 0, g = sign(i); H[i] = { p: W(g * .30, (1.93 + Math.sin(ag.t * 9) * .03) * p.s, .20 + Math.sin(ag.t * 9) * .03), f: dv(0, 1, .12), n: dv(-g * .15, -.1, 1), w: k, pole: [.6, -.2, .1], rate: 9 }; }
-    else if (ag.n === 'point') this.pointing(f, k);
+    else if (ag.n === 'call') {
+      // Keep the same hand up if the defender crosses in front of him.
+      const who = p.A.who;
+      ag.hand ??= who ? (c * (who.x - p.x) - s * (who.z - p.z) > 0 ? 1 : 0) : ag.side;
+      const i = ag.hand, g = sign(i), wave = sm(.24, .39, u) - 1.6 * sm(.39, .56, u) + .6 * sm(.56, .71, u);
+      const lift = sm(.05, .32, u) * (1 - sm(.63, .90, u));
+      f.H[i] = { p: W(g * (.36 - .06 * lift + .055 * wave), (1.47 + .46 * lift + .035 * wave) * p.s, .35 - .14 * lift),
+        f: dv(g * (.16 * wave), lift, 1 - .85 * lift), n: dv(-g * .15, -.95 + .85 * lift, lift),
+        w: k, pole: [.6, -.2, .1], rate: 14 };
+      f.F[i] = k;
+    } else if (ag.n === 'point') this.pointing(f, k);
   }
   // Out he goes with the arm on that side, and a finger, at the man he guards; at the ball if that man is behind him, where no arm goes. ag.at: which of them, settled as he begins
   pointing({ p, ag, c, s, H, dv }, k) {
     const G = this.G, to = q => Math.atan2(c * (q.x - p.x) - s * (q.z - p.z), s * (q.x - p.x) + c * (q.z - p.z)); if (!ag.at) { const m = G.man(p); ag.at = Math.abs(to(m)) < 1.6 ? m : G.ball; ag.hand = to(ag.at) > 0 ? 0 : 1; }
-    const i = ag.hand, g = sign(i), a = g * clamp(g * to(ag.at), -.35, 1.6), d = dv(Math.sin(a), .04, Math.cos(a)), sh = p.rig.shoulder(i); H[i] = { p: sh.map((v, j) => v + d[j] * .56 * p.s), f: d, n: dv(0, -1, .1), w: k, pole: [.5, -.6, -.2], rate: 8, tip: 1 };
+    const i = ag.hand, g = sign(i), a = g * clamp(g * to(ag.at), -.35, 1.6), u = ag.t / ag.len;
+    const reach = sm(.09, .33, u) * (1 - sm(.66, .91, u));
+    const d = dv(Math.sin(a), .04 - .44 * (1 - reach), Math.cos(a)), sh = p.rig.shoulder(i);
+    H[i] = { p: sh.map((v, j) => v + d[j] * (.32 + .24 * reach) * p.s),
+      f: d, n: dv(0, -1, .1), w: k, pole: [.5, -.6, -.2], rate: 12, tip: k };
   }
   // arms folded, behind him, on his hips: see animation/idles.js
   standing({ p, ag, H, GR }, S) {
-    const c = places(p.rig, p); for (const i of BOTH) { const h = S.hand(c, i, ag.side); if (!h) continue; const w = into(ag, h.late); if (h.clear) { const d = c.dir(0, 0, h.clear * (1 - w)); h.p = h.p.map((v, k) => v + d[k]); } H[i] = { ...h, w, rate: 30 }; GR[i] = h.fold * w; }
+    const c = places(p.rig, p);
+    for (const i of BOTH) {
+      const h = S.hand(c, i, ag.side);
+      if (!h) continue;
+      const w = into(ag, h.late);
+      if (h.clear) {
+        // Pass above the lower forearm on the way in and out.
+        const d = c.dir(0, (h.over || 0) * 4 * w * (1 - w), h.clear * (1 - w));
+        h.p = h.p.map((v, k) => v + d[k]);
+      }
+      H[i] = { ...h, w, rate: 30 };
+      GR[i] = h.fold * w;
+    }
   }
   // Something to do with the ball in his hands: it goes where acting.js has put it, and they go with it. f.H already has both of them holding it.
   playing(f) {
-    const { G } = this, { p, ag, H, F, GR, ball: b, dv, W } = f, A = p.A, a = ag.side, g = sign(a), k = A.play, t = A.playT, S = p.s, B = [b.x, b.y, b.z], was = [H[0], H[1]], put = (i, h, open = 1) => {
+    const { G } = this, { p, ag, H, F, GR, ball: b, dv, W } = f, A = p.A, a = ag.side, g = sign(a), k = A.play, S = p.s, B = [b.x, b.y, b.z], was = [H[0], H[1]], put = (i, h, open = 1) => {
       const [f, n] = squared(h.f, h.n), at = h.p || (h.c || B).map((v, j) => v - n[j] * .142 - f[j] * .085), q = was[i] && !h.free ? was[i] : null, w = h.w ?? 1; if (h.free) { H[i] = { p: at, f, n, w: k * w, pole: h.pole, rate: 20 }; F[i] = open * k; return; }
       H[i] = { p: at.map((v, j) => q ? mix(q.p[j], v, k) : v), f: f.map((v, j) => q ? mix(q.f[j], v, k) : v), n: n.map((v, j) => q ? mix(q.n[j], v, k) : v), w: q ? mix(q.w, w, k) : w, on: h.on && k > .9 ? GRIP : null, c: h.on || h.tip ? B : null, pole: h.pole.map((v, j) => q ? mix(q.pole[j], v, k) : v), tip: (h.tip || 0) * k, rate: 24 }; F[i] = mix(1, open, k);
     };
-    if (ag.n === 'juggle') for (const i of BOTH) { const s = sign(i), q = juggling(i, t, g); put(i, { c: q.held ? B : W(q.at[0], q.at[1] * S, q.at[2]), on: q.held, f: dv(-s * q.in, q.up, 1 - .4 * q.in), n: dv(-s * Math.sin(q.roll), Math.cos(q.roll), .02), pole: [.45, -.75, -.45] }, q.open); GR[i] = .30 * (1 - q.open) * k; }
+    if (ag.n === 'juggle') for (const i of BOTH) {
+      const s = sign(i), q = juggling(i, ag.handT, g, A.seed, S);
+      const c = q.held ? B : W(q.at[0], q.at[1] * S, q.at[2]);
+      put(i, { c, on: q.held, f: dv(-s * q.in, q.up, 1 - .4 * q.in),
+        n: dv(-s * Math.sin(q.roll), Math.cos(q.roll), .02), pole: [.45, -.75, -.45] }, q.open);
+      GR[i] = .30 * (1 - q.open) * k;
+    }
     else if (ag.n === 'palm') { const o = 1 - a, up = clamp((b.y / S - .90) / .23, 0, 1); put(a, { on: 1, f: dv(-g * .10, mix(-.62, .02, up), mix(.75, .98, up)), n: dv(-g * mix(.25, .12, up), -.90, mix(-.30, .10, up)), pole: [.55, -.35, -.75] }); put(o, { p: W(-g * .29, .92 * S, .06), f: dv(0, -.95, .25), n: dv(g * .95, 0, -.2), w: .02, pole: [.4, -.3, -.8] }, 0); GR[o] = .16 * k; }
     else if (ag.n === 'tuck') { const o = 1 - a, h = STANDS.hips.hand(places(p.rig, p), o); put(a, { on: 1, ...hipGrip(dv, g, 1, true) }); put(o, h, 0); GR[o] = h.fold * k; }
     else if (ag.n === 'finger') {
       // the ball sits on his fingertip; now and then the other hand brushes its side to keep it going. In between it hangs in the air in front of him, going with his chest, and draws back before it goes up
       const o = 1 - a, T = p.rig.L.tip[a], fd = dv(g * .02, .87, .49), n0 = dv(-g * .72, 0, -.69), d = n0.reduce((s, v, j) => s + v * fd[j], 0), l = Math.hypot(...fd), fu = fd.map(v => v / l), nn = n0.map((v, j) => v - fu[j] * d / l), m = Math.hypot(...nn), n = nn.map(v => v / m), x = [fu[1] * n[2] - fu[2] * n[1], fu[2] * n[0] - fu[0] * n[2], fu[0] * n[1] - fu[1] * n[0]];
       put(a, { p: B.map((v, j) => v - (j === 1 ? CT.B + .004 : 0) - (fu[j] * T[0] + n[j] * T[1] + x[j] * T[2]) * S), f: fu, n, tip: 1, pole: [.45, -.85, .10] }, 0);
-      const q = G.acting.since(p), s = A.slap, y = Math.sin(Math.PI * s), side = dv(-g, 0, 0), wipe = dv(0, 0, mix(-.13, .15, s)), back = sm(-WIND, -.12, q) * (1 - sm(-.05, .15, q)), low = places(p.rig, p).chest(-g * (.24 + .05 * back), 1.10 - .06 * back, .27 - .05 * back), hi = B.map((v, j) => v + side[j] * .165 + wipe[j] - (j === 1 ? .10 : 0)); put(o, { p: low.map((v, j) => mix(v, hi[j], y)), f: dv(g * mix(.35, .12, y), mix(.05, .85, y), mix(.94, .45, y)), n: dv(g * mix(.55, .97, y), mix(-.75, .1, y), 0), pole: [.55, -.60, -.35] }, .5);
+      const q = G.acting.since(p), s = A.slap, y = sm(0, .44, s) * (1 - sm(.56, 1, s)), side = dv(-g, 0, 0), wipe = dv(0, 0, mix(-.13, .15, s)), back = sm(-WIND, -.12, q) * (1 - sm(-.05, .15, q)), low = places(p.rig, p).chest(-g * (.24 + .05 * back), 1.10 - .06 * back, .27 - .05 * back), hi = B.map((v, j) => v + side[j] * .165 + wipe[j] - (j === 1 ? .10 : 0)); put(o, { p: low.map((v, j) => mix(v, hi[j], y)), f: dv(g * mix(.35, .12, y), mix(.05, .85, y), mix(.94, .45, y)), n: dv(g * mix(.55, .97, y), mix(-.75, .1, y), 0), pole: [.55, -.60, -.35] }, .5);
     }
   }
   // bent over with his hands on his knees

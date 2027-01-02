@@ -15,6 +15,32 @@ const at = (p, n) => p.rig.bone(n, [0, 0, 0]), side = (p, v) => Math.cos(p.yaw) 
 const elbow = (p, q) => { const [U, F, H] = ['UpperArm', 'Forearm', 'Hand'].map(n => at(p, `${q} ${n}`)); return angle(sub(F, U), sub(H, F)); }, seen = b => b.drawn || [b.x, b.y, b.z], sideOf = i => i ? 'R' : 'L';
 
 describe('hands', () => {
+  test('the hip hold follows the pelvis as his weight shifts', () => {
+    const range = l => Math.max(...l) - Math.min(...l);
+    for (const mirror of [false, true]) {
+      const hips = [], ball = [];
+      play('hold-hip', (p, t) => {
+        if (t.t < 0) return; // The viewer first takes the ball from both hands to the hip.
+        hips.push(side(p, at(p, 'Pelvis')));
+        ball.push(side(p, seen(t.G.ball)));
+      }, [mirror]);
+      assert.ok(range(ball) > .025);
+      assert.ok(range(ball.map((x, i) => x - hips[i])) < .6 * range(hips));
+    }
+  });
+  test('folding, calling and pointing ease back into the resting pose', () => {
+    for (const [id, limit] of [['stand-folded', 3.5], ['stand-held', 3.5], ['stand-low', 3.5], ['call', 5.5], ['point', 4]]) {
+      for (const mirror of [false, true]) {
+        let last, peak = 0;
+        play(id, p => {
+          const hands = ['L Hand', 'R Hand'].map(n => at(p, n));
+          if (last) hands.forEach((v, i) => { peak = Math.max(peak, len(sub(v, last[i])) * 60); });
+          last = hands;
+        }, [mirror]);
+        assert.ok(peak < limit, `${id} wrist reaches ${peak.toFixed(2)} m/s`);
+      }
+    }
+  });
   test('hold-hip: the elbow stays beside him and the wrist cups the ball from the front', () => {
     play('hold-hip', (p, t) => {
       if (t.t < 0) return;
@@ -77,6 +103,20 @@ describe('hands', () => {
       assert.ok(frames >= 10);
     });
   }
+  test('he straightens for a self-toss and opens both hands under the ball', () => {
+    const frames = [];
+    play('toss', (p, t) => {
+      if (p.A.g?.n !== 'toss') return;
+      const ball = seen(t.G.ball), left = at(p, 'L Hand'), right = at(p, 'R Hand');
+      frames.push({ high: ball[1], reach: fore(p, ball) - fore(p, at(p, 'Head')),
+        width: side(p, left) - side(p, right), wrists: (left[1] + right[1]) / 2 });
+    }, [false]);
+    const peak = frames.reduce((a, b) => b.high > a.high ? b : a);
+    const push = frames.slice(0, frames.indexOf(peak));
+    assert.ok(peak.reach > .10, 'the ball comes up under his chin');
+    assert.ok(peak.width > Math.min(...push.map(f => f.width)) + .08);
+    assert.ok(Math.max(...push.map(f => f.wrists)) - Math.min(...push.map(f => f.wrists)) > .12);
+  });
   test('his hands turn over as he throws the ball from one to the other', () => { let lo = 180, hi = 0; play('trick-juggle', (p, t) => { if (t.t < 1 || t.t > 5) return; const r = p.rig, A = r.L.arm[1], g = A.Ha * 9, a = Math.acos(Math.max(-1, Math.min(1, [0, 1, 2].reduce((q, k) => q + r.G[g + 3 + k] * A.pn[k], 0)))) * DEG; lo = Math.min(lo, a); hi = Math.max(hi, a); }, [false]); assert.ok(hi - lo > 25, `${(hi - lo).toFixed(0)} degrees`); });
 });
 

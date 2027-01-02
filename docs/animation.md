@@ -324,7 +324,17 @@ Alley-oops are thrown from `src/game/lobs.js`, tip-ins and putback dunks are in 
 
 ## Standing about and celebrating
 
+In **Standing about**, step through both ends of the three folded-arm poses. The upper wrist travels above the lower forearm as it crosses. If the arms approach each other level, the collision correction can move both wrists several centimetres in one frame. Check **Call for the ball** and **Point** as the elbow comes down, too. The wrist target drops before the arm returns to its resting pose. The speed checks in `test/looks.test.js` include the transitions.
+
+In **Nod to the music**, both ends of each nod return to the same height with zero vertical speed. Vary the accent without moving the beat. In **Loosen his neck**, the shoulders follow the head through a stretch. **Palm it** uses one lift curve for the arm and body, with a short delay for the reach. Check these in `test/idles.test.js`.
+
+In **Handling the ball**, watch the wrist during **Hold it on one hip**. `Posing.restingBall` takes the last solved pelvis position and moves the visible ball and hand targets together through `Flight.lead`. Give a two-handed hold a smaller share of that shift. The viewer brings the ball from both hands to the hip before time zero, so measure the distance to the hip only after that.
+
 At the start of practice, watch the switch from the left hip to both hands. Mirroring the whole ready clip turns the ankles over planted toes and tips the player forward. `Posing.footing` keeps the same stagger for both holds. The hip hold uses the upright idle so the free arm hangs, and `balance` shifts the hips toward the ball whichever hand carries it. Check the elbow angle and ball distance through a full breath, then both feet through the switch in `test/idles.test.js`.
+
+In **Tricks with the ball → Hand to hand**, watch the receiving palm rise just before contact. It travels down and out with the catch, then comes back in for the push. In **Handling the ball → Toss it to himself**, the hands separate after release and come back under the descending ball. Check both at quarter speed. The second vertical toss is lower.
+
+`tosses.js` measures flight in seconds. Divide gravity by the player's scale because `Flight.held` scales the height back up. The player's seed varies the reach and timing of each hand-to-hand throw. `Flight` places the ball before `Acting.update` prepares the next position, so the hands use the previous sample (`handT` or `shown`). Using the new sample puts the wrist a frame ahead at contact. Check gravity, catch speed and grip in `test/idles.test.js` and elbow bend in `test/acting.test.js`.
 
 In **Tricks with the ball**, check **Tuck it under an arm** on both sides. The carrying hand uses the same grip as the practice hip hold. As the player shifts weight, the ball follows the hip. Only the distance from the middle of the pelvis to the hip scales with the player. The ball keeps its own radius.
 
