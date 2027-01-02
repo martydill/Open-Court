@@ -284,6 +284,11 @@ variation('mill2', 'reverseMill', 80, 2.1, {
   ball: [...DUNKS.mill2.ball.slice(0, 4), [.87, .26, .56, .30, -84], [.94, .06, .72, .11, -90]]
 }, { legs: turn });
 
+// Bring the guide wrist forward below the shoulder before lifting it.
+// Reaching up straight from the running swing can fold the elbow shut.
+const lowGuide = [[.40, .20, -.15, .36], [.52, .26, -.16, .40]];
+const lowPoint = [...lowGuide, ...point.slice(1)];
+
 // The side and half windmills start with a different shoulder turn and grip.
 const shortMill = {
   roll: null,
@@ -293,7 +298,7 @@ const shortMill = {
 variation('windmill', 'sideMill', 71, 2.1, {
   ...shortMill,
   ball: [[.44, .14, -.19, .38, 65], [.56, .35, -.65, .04, 87], [.66, .70, -.42, -.09, 63], [.76, .94, .08, -.30, 79], [.82, .57, .48, .01, 14], [.87, .36, .72, -.04, -6]],
-  legs: scissors, free: [[.40, .20, -.15, .36], ...point]
+  legs: scissors, free: lowPoint
 }, { legs: bow });
 variation('windmill', 'halfMill', 68, 2.1, {
   ...shortMill,
@@ -312,14 +317,14 @@ variation('side', 'hook', 68, 1.35, {
 }, { legs: power });
 variation('statue', 'salute', 73, 2.1, {
   ball: [[.50, .15, .05, .38, -20], [.63, .40, .39, .45, -10], [.74, .54, .65, .12, 0], [.84, .51, .68, -.08, -5], [.90, .32, .73, -.12, -10]],
-  legs: scissors, free: point
+  legs: scissors, free: lowPoint
 }, { legs: bow });
 variation('fly', 'glideTwo', 76, 2.1, {
   two: 1, free: null, turn: null, ball: [[.53, 0, -.16, .40, -25], [.67, 0, .33, .61, -30], [.79, 0, .59, .42, -15], [.87, 0, .70, .18, -10], [.93, 0, .72, .03, -10]]
 });
 variation('scoop', 'pendulum', 66, 2.1, {
   ball: [[.49, .15, -.13, .40, 32], [.61, .41, -.49, .32, 53], [.72, .67, -.01, .46, 45], [.81, .54, .48, .41, 15], [.87, .31, .72, .12, -5]],
-  legs: scissors, free: [[.45, .20, -.12, .36], ...DUNKS.tomahawk.free]
+  legs: scissors, free: [...lowGuide, ...DUNKS.tomahawk.free.slice(1)]
 }, { legs: sweep });
 
 // Two feet already down. Keep the start low over the planted shoes.

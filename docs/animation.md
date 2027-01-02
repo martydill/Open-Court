@@ -153,6 +153,8 @@ Dunks have their own table in `dunks.js`. They are drawn as key poses on a captu
 
 In **Dunks**, check the one-handed windmill with either takeoff and mirror it. Both hands gather the ball in front. The ball dips beside the hip, the palm turns under it and the elbow stays bent until the reach over the rim. `Hands.dunking` guides the elbow behind the wrist during that sweep. Extending early makes the ball trace a rigid circle. The side and half windmills have their own shoulder turn and grip. The tests in `test/dunks.test.js` measure the gather, elbow bend and reach on the posed arms.
 
+For the side windmill, salute and pendulum, keep the guide hand below the shoulder through 0.52 on the jump clock. Lifting it earlier folds the elbow sharply as the shoulders come forward. Check both takeoffs from a live drive at 4 m/s as in `test/game/shooting.test.js`. The viewer starts with a different arm swing and can miss the snap.
+
 In **Dunks**, compare **Wide tomahawk, free hand up** and **360, two hands by the ear** with their **Off two feet** versions. The two motion references are silent clips of real dunks in [NBA-Jammifier](https://github.com/roop-pal/NBA-Jammifier/tree/c111446a7fe173ce7e1fa1c8cf2323ccc12594b5/results). Count frames from zero in the original GIFs.
 
 - In [the first replay](https://github.com/roop-pal/NBA-Jammifier/blob/c111446a7fe173ce7e1fa1c8cf2323ccc12594b5/results/Positive1_original.gif), watch frames 26–62. The empty hand reaches high while the ball goes back outside the shoulder. The feet split as the free arm drops and the dunking shoulder comes through. Compare the paths of the two hands in `backswing` and the legs in `scissors`.
