@@ -22,7 +22,16 @@ export function finer({ pos, nor, uv, si, sw, more = [] }, ix, from, to, want, l
 // Splits again and again until nothing in that stretch is longer than `longest`, and then evens out what each point carries: which bones move it, which way it looks and how much shade it has. All of that came from the few points of the old mesh and would still show its triangles.
 // f: as for finer; want: gets the places and returns the test for a point; even: how many of the lists in `more` to even out, from the first
 export function finest(f, ix, from, to, want, longest, even = 0, rounds = 10) {
-  let added = 0; for (let k = 0; k < 7; k++) { const g = finer(f, ix, from, to + added, want(f.pos), longest); f = g; ix = g.ix; if (!g.added) break; added += g.added; }
+  // Each split appends vertices. The first pass can still index the finished,
+  // smoothed mesh when the finer edges would be smaller than a few pixels.
+  let added = 0, firstIndex;
+  for (let k = 0; k < 7; k++) {
+    f = finer(f, ix, from, to + added, want(f.pos), longest);
+    ix = f.ix;
+    if (k === 0) firstIndex = ix;
+    if (!f.added) break;
+    added += f.added;
+  }
   const { pos, nor, si, sw, more } = f, n = pos.length / 3, end = to + added, inside = want(pos), key = new Map(), weld = new Map(), by = new Map(), sides = new Map();
   for (let i = from; i < end; i++) { const v = ix[i]; if (weld.has(v)) continue; const k = [0, 1, 2].map(q => Math.round(pos[v * 3 + q] * 2e4)).join(); if (!key.has(k)) key.set(k, v); weld.set(v, key.get(k)); by.set(key.get(k), by.get(key.get(k)) || new Set()); }
   for (let i = from; i < end; i += 3) for (let q = 0; q < 3; q++) { const a = weld.get(ix[i + q]), b = weld.get(ix[i + (q + 1) % 3]), e = Math.min(a, b) * n + Math.max(a, b); if (a === b) continue; by.get(a).add(b); by.get(b).add(a); sides.set(e, (sides.get(e) || 0) + 1); }
@@ -82,7 +91,7 @@ export function finest(f, ix, from, to, want, longest, even = 0, rounds = 10) {
     for (let k = 0; k < wide; k++) if (x[k] > 0) weights.push([ids[k], x[k]]);
     const l = weights.sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 4), sum = l.reduce((a, y) => a + y[1], 0), b = l.map(y => Math.round(y[1] / sum * 255)), h = 127 / (Math.hypot(x[wide], x[wide + 1], x[wide + 2]) || 1); b[0] += 255 - b.reduce((a, y) => a + y, 0);
     for (let k = 0; k < 4; k++) { si[v * 4 + k] = l[k] ? l[k][0] : 0; sw[v * 4 + k] = b[k] || 0; } for (let k = 0; k < 3; k++) nor[v * 3 + k] = Math.round(x[wide + k] * h); for (let k = 0; k < even; k++) more[k][v] = Math.round(x[wide + 3 + k]); }
-  return { ...f, ix, added };
+  return { ...f, ix, added, firstIndex };
 }
 // The arms, from under the straps of the shirt to the wrist, on the model at rest, and how fine they are
 export const ARMS = pos => v => { const x = Math.abs(pos[v * 3]), y = pos[v * 3 + 1], z = pos[v * 3 + 2], t = (x - .2335) * .694 - (y - 1.598) * .704 + (z + .027) * .153; return x > .15 && y > 1.05 && t > -.09 && t < .62; }, FINE = .020;

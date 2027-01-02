@@ -27,6 +27,20 @@ M.groups.reduce((a, n, i) => {
 const vertices = i => new Set(ix.subarray(...groups[i]));
 const size = (p, v) => Math.hypot(p[v * 3], p[v * 3 + 1], p[v * 3 + 2]);
 
+test('the distant phone mesh shares the finished skin and only simplifies the body', () => {
+  const wide = arms.firstIndex, [from, to] = groups[1], last = wide.length - (ix.length - to);
+  assert.deepEqual(wide.subarray(0, from), ix.subarray(0, from));
+  assert.deepEqual(wide.subarray(last), ix.subarray(to));
+  const skin = wide.subarray(from, last), full = vertices(1);
+  assert.equal(skin.length % 3, 0);
+  assert.ok(skin.length > M.groups[1] && skin.length < (to - from) / 2);
+  assert.ok(skin.every(v => full.has(v)));
+  for (let i = 0; i < skin.length; i += 3) {
+    const a = skin[i], b = skin[i + 1], c = skin[i + 2];
+    assert.ok(a !== b && b !== c && a !== c);
+  }
+});
+
 test('both hands have rounded contours, local finger weights and stable wrists', () => {
   const extra = (pos.length - arms.pos.length) / 3;
   assert.ok(extra > 1500 && extra < 2700 && pos.length / 3 < 65536);

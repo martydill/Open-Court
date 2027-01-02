@@ -145,7 +145,7 @@ test('a cut skips all three blur passes and starts the next shutter interval', (
   assert.equal(mat.smear.uniforms.uOpen.value, .5);
 });
 
-test('the live board borrows only the previous arena frame and releases it before post-processing', () => {
+function scenePicture() {
   const screen = () => ({ feed: { value: null }, aspect: { value: 0 } });
   const stage = { arena: { screen: screen() }, scene: {}, camera: {}, lights: { takeTurns() {} }, baskets: { thread() {} } };
   const mat = { final: material('uT', 'uDof', 'uShade', 'tC'), steady: material('uShade'), shrink: material('uShade', 'tC') };
@@ -162,6 +162,38 @@ test('the live board borrows only the previous arena frame and releases it befor
       assert.equal(stage.arena.screen.aspect.value, 0);
     }
   });
+  return { picture, stage, renderer, expected, screen };
+}
+
+test('phone Broadcast skips the depth resolve and restores it whenever a pass needs depth', () => {
+  const { picture, stage, renderer } = scenePicture();
+  const depths = [];
+  renderer.render = () => depths.push(picture.main.resolveDepthBuffer);
+  picture.level = 2;
+  picture.phone = true;
+  picture.shade = { draw() {} };
+  picture.steady = { shift() {}, blend() {} };
+  picture.reducedMotion = true;
+  stage.camera.updateProjectionMatrix = () => {};
+  const frame = (broadcast = true, dof = 0) => picture.draw({ fov: 42, ap: 0, dof, broadcast }, 1, null);
+  frame();
+  frame(false); // arena blur
+  frame();
+  frame(false, 1); // shallow focus
+  stage.inGym = true;
+  frame(false);
+  picture.phone = false;
+  frame(); // contact shading
+  picture.level = 5;
+  picture.ultra = true;
+  frame(); // temporal antialiasing needs depth even without contact shading
+  picture.ultra = false;
+  frame();
+  assert.deepEqual(depths, [false, true, false, true, false, true, true, false]);
+});
+
+test('the live board borrows only the previous arena frame and releases it before post-processing', () => {
+  const { picture, stage, renderer, expected, screen } = scenePicture();
   const frame = (live = true, dof = 0) => picture.draw({ fov: 42, ap: 0, dof }, 1, null, live);
   const texture = picture.half.texture;
   frame(); frame(); frame(false); frame(); frame(); frame(true, 1); frame(); frame();
