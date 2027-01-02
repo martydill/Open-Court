@@ -181,7 +181,18 @@ export class Posing {
   feet({ p, idle: { feet: [wide, ahead, out] } }) { return { wide, stag: p.A.g.side ? -ahead : ahead, out }; }
   // shoulders, back and legs during a shot or dunk
   body(p, a, rim) {
-    if (!a || a.name === 'tie' || a.name === 'dive' || a.name === 'fall') return { square: 0, shrug: 0, tilt: 0, legs: null, stand: false, actLean: 0, turn: 0 }; if (a.dunk) return this.dunkBody(p, a, rim); if (a.D) return this.finishBody(p, a);
+    if (!a || a.name === 'tie' || a.name === 'dive' || a.name === 'fall') return { square: 0, shrug: 0, tilt: 0, legs: null, stand: false, actLean: 0, turn: 0 };
+    if (a.dunk) return this.dunkBody(p, a, rim);
+    if (a.stride && a.down?.entry) {
+      const d = a.down, u = clamp((a.t - a.rel) / (a.land - a.rel), 0, 1);
+      const w = sm(0, .78, u), falling = fallen({ ...d, t: d.entry * u });
+      falling.legs = falling.legs.map(v => v * w);
+      const legs = a.D ? this.G.finishing.legs(a) : layupLegs(a);
+      return { falling, square: 0, shrug: 0, tilt: 0, stand: false,
+        actLean: (a.D ? curve(a.D.lean, a.t, 1) : 0) * (1 - w),
+        turn: a.D ? this.G.finishing.turn(a) * (1 - w) : 0, legs: legs.map(v => v * (1 - w)) };
+    }
+    if (a.D) return this.finishBody(p, a);
     return { square: 0, shrug: 0, tilt: a.name === 'shot' ? tipOf(a) : 0, turn: a.name === 'shot' && a.f && a.kind !== 'hook' ? stanceOf(a) : 0, legs: a.name === 'layup' ? layupLegs(a) : a.f && !a.ft ? shotLegs(a) : null, stand: !!a.ft, actLean: a.name !== 'shot' ? 0 : (jumperOf(a) || moveOf(a)).lean ? curve((jumperOf(a) || moveOf(a)).lean, a.t - a.ph, 1) : (a.lean || 0) * (1 - sm(.95, 1.2, a.t)) };
   }
   // a drawn layup: the shooting shoulder rides up with the arm

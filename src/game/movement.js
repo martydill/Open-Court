@@ -2,6 +2,7 @@
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT, EDGE } from './court.js';
 import { impactStep } from './rim-block.js';
+import { releaseStride, coast, offBalance } from './layup-landing.js';
 import { lateral } from './rim-contact.js';
 import { airY, BLOCK_DRAG } from './jumps.js';
 import { EURO, MOVES, moveOf } from '../animation/moves.js';
@@ -163,7 +164,7 @@ export class Movement {
     }
     if (a.down?.entry) {
       // Turn while airborne so the slide continues along the same line.
-      a.yaw = G.dunks.facing(a, a.t) + a.down.turn * sm(a.rel, a.land, a.t);
+      a.yaw = (a.dunk ? G.dunks.facing(a, a.t) : a.ea) + a.down.turn * sm(a.rel, a.land, a.t);
     }
     if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return; if (own && !a.done && !a.ft && (a.name === 'shot' || a.name === 'layup')) G.defense.watch(p, a);
@@ -193,7 +194,15 @@ export class Movement {
   // a set path to the spot under the rim, then on with what speed is left
   layup(p, a, own, dt) {
     const G = this.G, px = p.x, pz = p.z;
-    if (a.denied?.vx != null) {
+    if (!a.dunk && a.t >= a.rel) {
+      if (!a.stride) {
+        // Finish the last fraction of the gather before using the
+        // horizontal velocity of the last complete airborne step.
+        this.approach(p, a);
+        releaseStride(a);
+      }
+      coast(p, a, dt);
+    } else if (a.denied?.vx != null) {
       const brake = a.down ? 1 : 1 - sm(a.land - .08, a.land + .10, a.t);
       const q = a.denied, step = impactStep(q, dt);
       p.x += (q.fromX * (dt - step) + q.vx * step) * brake;
@@ -220,14 +229,17 @@ export class Movement {
       const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);
       p.x += a.ux * travel; p.z += a.uz * travel;
     } else if (a.dunk) G.dunks.grip(p, a, dt);
-    else {
-      const f = .55 * Math.exp(-(a.t - a.rel) * 2.4);
-      p.x += (a.lx || 0) * f * dt; p.z += (a.lz || 0) * f * dt;
-    }
     p.z = clamp(p.z, -14.6, 14.6);
-    const carry = a.down?.entry ? 1 : .5;
+    const carry = a.stride || a.down?.entry ? 1 : .5;
     p.vx = (p.x - px) / dt * carry; p.vz = (p.z - pz) / dt * carry;
-    if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); } if (a.dunk && !a.blocked && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t, G.ball);
+    if (!a.done && a.t >= a.rel) {
+      a.done = true;
+      if (own) {
+        G.shooting.launch(p);
+        if (a.stride) offBalance(a, G.ball);
+      }
+    }
+    if (a.dunk && !a.blocked && !a.lost && a.t > a.rel && a.t < a.rel + .04 && !a.hg) G.hoops.swish(G.hoops.at(G.hoop(p.team)), G.t, G.ball);
   }
   // Continue the approach along its original line, even on a reverse. The slope of
   // along at release is .88. Limit the run-out under the glass and brake as the feet plant.

@@ -36,6 +36,7 @@ export class Hands {
     else if (a?.miss && a.done) this.recoil(f);
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
+    if (a?.stride && a.down?.entry && !f.own) this.catchFall(f);
     if (!a && !f.own && !f.arm && !f.hold && !f.take && !f.ag && !f.screen && !f.cel) {
       this.counter(f);
       if (!f.def && !f.work && p.A.ctx === 'offReady') this.offer(f);
@@ -209,6 +210,20 @@ export class Hands {
     const age = a.t - a.t0, reach = a.pickup ? sm(.04, .13, age) : sm(0, .10, age);
     const i = 1 - a.hand, w = a.D?.base === 'shot' ? 1 : reach; if (w <= 0) return; const l = p.rig.shoulder(i), n = dv(-sign(i) * .92, .25, .10), d = b.map((v, k) => v - l[k]), m = Math.hypot(...n), c = d.reduce((s, v, k) => s + v * n[k], 0) / m / m, f = d.map((v, k) => v - n[k] * c), q = Math.hypot(...f) || 1;
     H[i] = { p: b.map((v, k) => v - n[k] / m * GRIP[0] - f[k] / q * GRIP[1]), f: f.map(v => v / q), n: n.map(v => v / m), w, on: GRIP, pole: [.60, -.60, -.15], rate: 34 };
+  }
+  // Reach for the floor with the free hand first. The shooting arm
+  // finishes the release before it follows into the same fall pose.
+  catchFall(f) {
+    const { a, H } = f, u = clamp((a.t - a.rel) / (a.land - a.rel), 0, 1);
+    const brace = [];
+    this.G.sprawl.bracing({ ...f, H: brace, F: [], a: { ...a.down, t: a.down.entry * u } });
+    for (const i of BOTH) {
+      const q = brace[i], h = H[i], w = sm(i === a.hand ? .22 : .06, .95, u);
+      if (!h) { q.w *= w; H[i] = q; continue; }
+      for (const k of ['p', 'f', 'n', 'pole']) h[k] = h[k].map((v, j) => mix(v, q[k][j], w));
+      h.w = mix(h.w, q.w, w);
+      if (w > 0) h.on = null;
+    }
   }
   // A drawn layup. One hand under or behind the ball all the way, and on along its path once it has gone; the other on the side of it until he goes up,
   // then out for balance or up between him and a blocker. b: the ball, or where it would be, and sh the middle of his shoulders
