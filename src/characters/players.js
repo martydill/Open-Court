@@ -176,8 +176,13 @@ export function playerMaker(scene, pack, tx, U0, zc, press, smallScreen) {
   hem(PO, D.nor, ix, gS[6]);
   const halves = ringed(PO, ix, gS[0]), joins = joined(PO, ix, gS[0], gS[1]), edge = tuck(PO, D.nor, ix, gS[0][1]); beneath(PO, ix, gS[0], joins); steadyNeck(PO, D.si, D.sw, ix, [gS[0], gS[1]]); settle(PO, D.nor, D.si, D.sw, ix, [gS[0], gS[1]], gS[5], D.edge); evenArmholes(PO, D.nor, D.si, D.sw, ix, gS[5]); freeArmholes(PO, D.si, D.sw, ix, gS[5], pack.bones); holdArmpits(PO, D.si, D.sw, ix, gS[1], gS[5], pack.bones); fitWaist(PO, D.si, D.sw, ix, gS[5], gS[6]); lighten(D.ao, ix, gS[6]);
   D.ao.set(openShade(PO, D.ao, ix, gS[1], covered(PO, D.edge, ix, gS))); // before the arms are made finer, or the black under the shirt is spread out over them
-  let detail, regular;
+  let detail, regular, firstSplit;
   { const limbs = finest({ pos: PO, nor: D.nor, uv: geo.attributes.uv.array, si: D.si, sw: D.sw, more: [D.ao, D.edge] }, ix, ...gS[1], LIMBS, FINE, 1);
+    if (smallScreen) {
+      const sizes = groups.slice();
+      sizes[1] += limbs.firstIndex.length - ix.length;
+      firstSplit = { ix: limbs.firstIndex, groups: sizes };
+    }
     const hands = refineHands(limbs, gS[1][0], gS[1][1] + limbs.added, pack);
     groups[1] += limbs.added + hands.added;
     regular = { ix: hands.ix, groups: groups.slice() };
@@ -214,7 +219,7 @@ export function playerMaker(scene, pack, tx, U0, zc, press, smallScreen) {
   const lighter = () => light || (light = [[.014, .013, .02, .02, .022, .02, .022], [.020, .024, .036, .03, .034, .036, .036]].map(c => coarsen(PO, geo.attributes.uv.array, regular.ix, regular.groups, c)));
   // The triangles of a mesh in the order they are drawn in, and which of them each material has. What throws its shadow from the inside, the skin and the eyes, comes first, so that render/casting.js can draw its shadow in one go, and that of the shoes and the cloth in another.
   const ROW = [0, 1, 3, 2, 4, 5, 6], lay = (ix, sizes) => { const out = new ix.constructor(ix.length), from = sizes.map((_, k) => sizes.slice(0, k).reduce((a, b) => a + b, 0)), parts = []; let o = 0; for (const k of ROW) { out.set(ix.subarray(from[k], from[k] + sizes[k]), o); parts.push([o, sizes[k], k]); o += sizes[k]; } return { attr: new THREE.BufferAttribute(reuse(out, ROW.map(k => sizes[k])), 1), parts }; }, fill = (g, { attr, parts }) => { g.setIndex(attr); for (const p of parts) g.addGroup(...p); };
-  const close = lay(ix, groups);
+  const close = lay(ix, groups), wide = firstSplit && lay(firstSplit.ix, firstSplit.groups);
   return (getFace, bench, borrow) => {
     const G1 = new THREE.BufferGeometry(); for (const n in geo.attributes) G1.setAttribute(n, geo.attributes[n]); fill(G1, drawn || (drawn = lay(regular.ix, regular.groups))); const aP = new THREE.BufferAttribute(new Float32Array(PO), 3), aN = new THREE.BufferAttribute(new Int8Array(D.nor), 3, true), aO = new THREE.BufferAttribute(new Uint8Array(D.ao), 1, true); G1.setAttribute('position', aP); G1.setAttribute('normal', aN); G1.setAttribute('aAO', aO); const aS = new THREE.BufferAttribute(new Float32Array(PO.length), 3); G1.setAttribute('aSkull', aS);
     // every value that changes with the man or the club
@@ -294,11 +299,14 @@ export function playerMaker(scene, pack, tx, U0, zc, press, smallScreen) {
           }
           give = .016 * (st === 'twist' || st === 'fro' ? 1 : .35); }
         S.cl.on = false; }, wet: q.wet, seat: q.seat.value, shells(k) { this.q = k; }, q: 1, warmups: wu, detail(k) { mesh.geometry = G[k]; wu.detail(k); mats[5].visible = !wu.shirt.visible; }, // warmups, detail (0 full, 1 less, 2 least): only for men on the bench
-      place(dt, cam, fov, featured = false) {
+      place(dt, cam, fov, featured = false, pixelsPerMetre = Infinity) {
         if (mesh.visible) measure(bm, uFlexion.value, load);
         if (!bench && mesh.visible) {
           const range = hv.copy(mesh.boundingSphere.center).add(mesh.position).distanceTo(cam) * fov / 45;
-          const target = featured || (!smallScreen || WOMEN && featuredSheet) && range < (G1.index === close.attr ? 5.5 : 5) ? close : drawn;
+          const near = featured || (!smallScreen || WOMEN && featuredSheet) && range < (G1.index === close.attr ? 5.5 : 5);
+          // Leave a gap between thresholds so a pan cannot keep switching the limbs.
+          const distant = wide && pixelsPerMetre < (G1.index === wide.attr ? 96 : 80);
+          const target = near ? close : distant ? wide : drawn;
           if (G1.index !== target.attr) { G1.clearGroups(); fill(G1, target); }
         }
         hm.visible = mesh.visible && !hm.none; lash.visible = false; band.visible = mesh.visible && q.band.value > 0; if (!mesh.visible) return; const e = hm.matrixWorld.elements; for (let i = 0; i < 16; i++) e[i] = bm[hb + i]; e[14] += zc; S.tail?.place(dt); const far = featured ? 0 : Math.hypot(e[12] - cam.x, e[13] + 1.8 - cam.y, e[14] - cam.z) * fov / 45; lash.visible = far < 4;

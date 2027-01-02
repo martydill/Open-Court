@@ -130,6 +130,8 @@ export class Squad {
     // goes after the cloth offsets, in the same space as the bones.
     const { mesh: ball, grip } = this.app.ball;
     grip.clear();
+    const { picture } = this.app;
+    const focal = picture.h * camera.projectionMatrix.elements[5] * .5;
     this.players.forEach((q, i) => {
       if (P[i].off) { q.hair.visible = q.lash.visible = q.band.visible = false; return; }
       const j = q.x0 + 16 + 4 * NCL;
@@ -139,7 +141,14 @@ export class Squad {
       q.bm[j + 3] = ball.visible ? CT.B : 0;
       this.contact(q.bm, j, q.mesh.visible ? grip : null);
       q.sk.boneTexture.needsUpdate = true;
-      q.place(dt, camera.position, fov, this.app.mode === 'menu' && this.app.showcase.star === P[i]);
+      let pixelsPerMetre = Infinity;
+      if (picture.phone && q.mesh.visible) {
+        // Use depth along the lens axis, including the court offset.
+        const centre = this.sphere.center.copy(q.mesh.boundingSphere.center).add(q.mesh.position);
+        const depth = -centre.applyMatrix4(camera.matrixWorldInverse).z;
+        if (depth > 0) pixelsPerMetre = focal / depth;
+      }
+      q.place(dt, camera.position, fov, this.app.mode === 'menu' && this.app.showcase.star === P[i], pixelsPerMetre);
     });
     this.sideline.view(camera, fov, dt, this.frustum); this.officials.view(camera, this.frustum); this.press.view(camera, this.frustum);
   }

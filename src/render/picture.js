@@ -71,6 +71,10 @@ export class Picture {
   draw(cam, time, inMirror, live = false) {
     const { renderer: R, stage, mat, lens, quality, main, steady, ultra } = this, { scene, camera, lights } = stage, shallow = cam.dof; if (ultra) steady.shift(camera, this.w, this.h); lens.uFocus.value = cam.f; lens.uAper.value = cam.ap * this.h / 1080 * (30 / cam.fov); mat.final.uniforms.uDof.value = cam.dof; mat.final.uniforms.uT.value = stage.crt && this.reducedMotion ? 0 : time;
     this.lens.uFar.value = camera.far; this.back.uBg.value = shallow || cam.broadcast || stage.inGym || this.level > 4 ? 0 : this.h * .0044 * Math.sqrt(40 / cam.fov); this.back.uIV.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); stage.baskets.thread(2 * Math.tan(cam.fov * Math.PI / 360) / this.h, camera.position);
+    const dim = quality.shade && !this.phone ? 1 : 0;
+    // Keep depth testing in the scene. Only copy the multisampled depths
+    // to a texture when a later pass reads them.
+    main.resolveDepthBuffer = !!(ultra || dim || shallow || this.back.uBg.value);
     // The half-size colour buffer still holds the previous frame.
     // Borrow it only while drawing the arena, never during post-processing.
     const screen = stage.arena.screen;
@@ -97,7 +101,9 @@ export class Picture {
       screen.aspect.value = 0;
     }
     // the shade is laid over the scene once, by the first pass that reads it
-    const dim = quality.shade && !this.phone ? 1 : 0; if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra); mat.steady.uniforms.uShade.value = ultra ? dim : 0; mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
+    if (dim) this.shade.draw(this.run, camera, this.w, this.h, ultra);
+    mat.steady.uniforms.uShade.value = ultra ? dim : 0;
+    mat.shrink.uniforms.uShade.value = mat.final.uniforms.uShade.value = ultra ? 0 : dim;
     let seen = main.texture;
     if (ultra) {
       const cut = steady.fresh;
