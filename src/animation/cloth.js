@@ -133,7 +133,10 @@ export class ClothRig {
       const slip = tx * (x[j] - a[j] - x[q] + a[q]) + ty * (x[j + 1] - a[j + 1] - x[q + 1] + a[q + 1])
         + tz * (x[j + 2] - a[j + 2] - x[q + 2] + a[q + 2]);
       const twist = tx * normal[j] + ty * normal[j + 1] + tz * normal[j + 2];
-      bm[o + 4 * (i + n) + 3] = clamp(slip / (base < 32 ? .048 : .024) + twist * 1.6, -1, 1);
+      // A loose hem can turn with a planted foot before it pulls on the
+      // upper panel. Leave actual slip from swinging cloth undamped.
+      const pull = base < 32 ? twist * sm(.16, .42, Math.abs(twist)) : twist;
+      bm[o + 4 * (i + n) + 3] = clamp(slip / (base < 32 ? .048 : .024) + pull * 1.6, -1, 1);
     }
   }
 }
