@@ -30,8 +30,9 @@ const millArm = [[.40, .23, -.20, .34], [.57, .38, -.01, .47], [.70, .49, .14, .
 
 export const DUNKS = {
   one: { rel: .93, say: n => tr('{name} throws it down', { name: n }), ball: [[.58, .08, .1, .36, -40], [.71, .22, .7, .19, -15], [.83, .2, .7, -.16, 0]], lean: [[.55, 0], [.80, -.24], [.95, .20], [1.3, 0]],
-    // The free arm sweeps out as the ball goes back. Keep the driving knee ahead until the downswing.
-    free: [[.56, .22, .02, .35], [.71, .48, .09, .36], [.83, .68, -.15, .05], [.96, .54, -.43, -.23], [1.18, .36, -.42, .18]],
+    // Open the guide elbow as the ball rises. Let the wrist trail the
+    // shoulder through the finish and settle beside the hip on the drop.
+    free: [[.53, .17, .01, .36], [.66, .34, .03, .39], [.79, .52, -.17, .18], [.95, .48, -.39, -.14], [1.10, .40, -.47, -.16], [1.27, .35, -.49, 0]],
     legs: stride },
   two: { rel: .93, two: 1, say: n => tr('{name} with two hands', { name: n }), ball: [[.58, 0, .12, .36, -30], [.72, 0, .66, .22, -20], [.83, 0, .7, -.09, -10]], lean: [[.55, 0], [.82, -.28], [.95, .30], [1.3, 0]],
     legs: stride },
@@ -78,6 +79,8 @@ export const DUNKS = {
     free: [[.49, .24, -.03, .42], [.68, .49, .04, .38], [.81, .68, -.09, .16], [.96, .55, -.42, .04], [1.16, .40, -.46, .17]] },
   // under the raised thigh from one hand to the other, then up on the far side
   between: { rel: 1.02, swap: .78, hang: .4, say: n => tr('{name} goes between the legs', { name: n }), ball: [[.52, -.11, -.14, .37, 23], [.64, -.32, -.38, .22, 55], [.71, -.2, -.52, .05, 75], [.78, .24, -.55, -.12, 81], [.84, .6, -.36, .23, 81], [.9, .79, .22, .13, 50], [.965, .46, .72, .13, 1]], lean: [[.45, .06], [.76, .95], [.93, -.10], [1.02, .28], [1.34, 0]],
+    // Retract below the knee before opening the arm out to the side.
+    free: [[.78, -.10, -.50, .02], [.87, .17, -.54, .15], [.98, .50, -.36, .18], [1.09, .54, -.43, .02], [1.26, .36, -.47, .12]],
     legs: [[.50, 0, 0, 0, 0], [.70, -.10, .60, 1.9, .70], [.82, 0, .70, 1.80, .90], [.96, -.16, .75, .84, 1.01], [1.10, .21, .42, .36, .53], [1.29, 0, 0, 0, 0]] },
   // he throws it off the backboard, goes up after it and puts it back down. toss: when it leaves his hands; meet: when he has it again
   glass: { rel: 1.02, t0: .06, toss: .14, meet: .92, hang: .6, sure: .95, say: n => tr('{name} off the backboard', { name: n }), ball: [[.92, .37, .73, .05, -10], [.96, .3, .74, 0, -10]], lean: [[.55, 0], [.84, -.16], [1.02, .28], [1.34, 0]],
@@ -238,12 +241,14 @@ variation('mill360', 'spinMillTwo', 86, 2.1, {
 // finishing hand waits at the crossing point, high or low.
 variation('double', 'switchHigh', 75, 1.6, {
   say: n => tr('{name} switches hands overhead', { name: n }),
+  free: [[.74, .02, .47, .32], [.84, .31, .33, .43], [.96, .57, -.10, .27], [1.08, .49, -.42, -.04], [1.25, .35, -.45, .14]],
   two: 0, swap: .74, ball: [[.51, -.16, -.08, .42, -25], [.63, -.38, .32, .44, -20], [.74, 0, .55, .42, -10], [.82, .41, .51, .31, -15], [.89, .29, .71, .05, -10]],
   lean: DUNKS.spin360.lean, legs: scissors
 }, { legs: sweep });
 variation('clutch1', 'switchLow', 73, 2.1, {
   say: n => tr('{name} switches hands on the double clutch', { name: n }),
-  free: null, swap: .76, ball: [[.52, -.14, .05, .42, -25], [.64, -.30, .43, .43, -10], [.76, 0, -.17, .48, -40], [.84, .39, .21, .48, -20], [.91, .28, .71, .14, -10]]
+  free: [[.76, .02, -.07, .44], [.86, .32, -.10, .44], [.98, .57, -.26, .15], [1.10, .47, -.45, -.06], [1.25, .35, -.45, .14]],
+  swap: .76, ball: [[.52, -.14, .05, .42, -25], [.64, -.30, .43, .43, -10], [.76, 0, -.17, .48, -40], [.84, .39, .21, .48, -20], [.91, .28, .71, .14, -10]]
 }, { legs: tuck });
 variation('between', 'spinBetween', 87, 2.1, {
   say: n => tr('{name} with a 360 between the legs', { name: n }),
@@ -288,13 +293,13 @@ const shortMill = {
 variation('windmill', 'sideMill', 71, 2.1, {
   ...shortMill,
   ball: [[.44, .14, -.19, .38, 65], [.56, .35, -.65, .04, 87], [.66, .70, -.42, -.09, 63], [.76, .94, .08, -.30, 79], [.82, .57, .48, .01, 14], [.87, .36, .72, -.04, -6]],
-  legs: scissors, free: point
+  legs: scissors, free: [[.40, .20, -.15, .36], ...point]
 }, { legs: bow });
 variation('windmill', 'halfMill', 68, 2.1, {
   ...shortMill,
   say: n => tr('Half windmill by {name}', { name: n }),
   ball: [[.46, .12, -.29, .38, -55], [.58, .39, -.52, .08, -167], [.69, .40, -.24, -.45, -214], [.78, .48, .43, -.33, -300], [.87, .28, .70, -.09, -355]],
-  legs: highKnee, free: DUNKS.side.free
+  legs: highKnee, free: [[.41, .20, -.18, .35], ...DUNKS.side.free]
 }, { legs: power });
 variation('cradle', 'rockTwo', 72, 2.1, {
   two: 1, free: null, turn: [[.48, 0], [.61, .34], [.76, -.20], [.84, -.41], [1, 0]],
@@ -314,7 +319,7 @@ variation('fly', 'glideTwo', 76, 2.1, {
 });
 variation('scoop', 'pendulum', 66, 2.1, {
   ball: [[.49, .15, -.13, .40, 32], [.61, .41, -.49, .32, 53], [.72, .67, -.01, .46, 45], [.81, .54, .48, .41, 15], [.87, .31, .72, .12, -5]],
-  legs: scissors, free: DUNKS.tomahawk.free
+  legs: scissors, free: [[.45, .20, -.12, .36], ...DUNKS.tomahawk.free]
 }, { legs: sweep });
 
 // Two feet already down. Keep the start low over the planted shoes.

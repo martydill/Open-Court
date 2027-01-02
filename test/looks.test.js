@@ -192,9 +192,12 @@ describe('changes of speed at 60 fps', () => {
       smooth(id, p => p.act?.t < .60, p => p.act && at(p, sideOf(p.act.hand) + ' Forearm'), .17);
     }
   });
-  test('the free hand follows through as a reverse dunk leaves the other hand', () => {
-    for (const id of ['dunk-reverseScoop', 'dunk-plant-reverseStatue']) {
-      smooth(id, p => p.act?.done && p.act.rt < .12, p => p.act && at(p, sideOf(1 - p.act.hand) + ' Hand'), .12);
+  test('the free arm moves smoothly through a windup, hand switch or reverse', () => {
+    for (const k of ['halfMill', 'plant-sideMill', 'between', 'plant-spinBetween', 'switchHigh', 'switchLow', 'reverseScoop', 'plant-reverseStatue', 'alleyReverseOne']) {
+      smooth('dunk-' + k, p => {
+        const a = p.act;
+        return a?.dunk && a.t > (a.D.swap ?? .60) && a.t < a.land;
+      }, p => p.act?.dunk && at(p, sideOf(1 - p.act.hand) + ' Hand'), .08);
     }
   });
   test('the block foot rolls into a between-the-legs transfer', () => {
@@ -271,6 +274,35 @@ describe('dunk transitions at 60 fps', () => {
   test('the forearm rolls into the gather', () => {
     for (const k of ['tomahawk', 'side', 'stand1', 'plant-side']) changes('dunk-' + k, a => a.t < (a.D.base === 'shot' ? .25 : .60),
       (p, q) => rotation(p, q + ' Forearm'), 40, turn);
+  });
+  test('on a one-handed dunk the free wrist sweeps down and settles beside the hip', () => {
+    for (const id of ['dunk-one', 'dunk-plant-one']) {
+      let frames = 0;
+      play(id, p => {
+        const a = p.act;
+        if (!a?.dunk || a.t < .77 || a.t > 1.25) return;
+        const q = sideOf(1 - a.hand), wrist = at(p, q + ' Hand'), shoulder = at(p, q + ' UpperArm');
+        const out = (a.hand ? 1 : -1) * (side(p, wrist) - side(p, shoulder)) / p.s;
+        assert.ok(out > .06 && out < .41, id + ' swings too far across or out');
+        if (a.t < a.rel) assert.ok(wrist[1] < shoulder[1] - .09 * p.s);
+        else if (a.t > 1.04) {
+          assert.ok(Math.abs(fore(p, wrist) - fore(p, shoulder)) < .15 * p.s, id + ' swings forward again');
+          assert.ok(elbow(p, q) > 20, id + ' locks the elbow');
+          frames++;
+        }
+      });
+      assert.ok(frames > 10, id);
+    }
+  });
+  test('the free elbow stays open on the way to a two-handed hang', () => {
+    let frames = 0;
+    play('hang-one', p => {
+      const a = p.act;
+      if (!a?.dunk || !a.done || a.rt > .30) return;
+      assert.ok(elbow(p, sideOf(1 - a.hand)) < 120);
+      frames++;
+    });
+    assert.ok(frames > 10);
   });
   test('the wrist unwinds after the rim', () => {
     for (const k of ['reverse', 'reverse1', 'pump', 'standrev', 'alleyrev', 'putback3', 'plant-reverse']) changes('dunk-' + k, a => a.done && a.rt > .16,

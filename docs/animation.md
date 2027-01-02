@@ -186,7 +186,11 @@ On a running gather, the last bounce may still be low. `Flight.inAction` carries
 
 For an overhead swing, `roll` gives the time when the palm starts turning from the side of the ball into the grip in the keys. The receiving hand on a between-the-legs dunk also comes in from the side so the forearm clears the thigh. For a reverse lob, aim the pass using the direction he will be facing when he catches it.
 
-On a reverse, continue the free arm’s sweep into the pose after release. At the rim the jump clock can return to the exact catch height after the hips have already dropped below it. Start the stretch from their last visible height and ease into the swing. The speed checks in `test/looks.test.js` compare consecutive displacements so a sudden reversal shows up even if each step is short.
+In **One hand** and **Off two feet · One hand**, watch the free wrist relative to its own shoulder. It opens to the side during takeoff and settles beside the hip on the drop. Every one-handed finish has a `free` path. Blend the grip into that path at full arm weight. Fading the arm as well brings the captured layup swing back into the gather. On a hand switch the passing hand leaves from the transfer point as the receiving hand carries the ball away. On a reverse let the sweep continue through release. A new target in front can fold the elbow in one frame.
+
+On a miss, blend the free arm from the same path into the brace. For **One-handed dunk, two-handed hang**, check the wrist halfway to the second grip. It swings forward and out to clear the shoulder. The free wrist and elbow checks in `test/looks.test.js` measure both sides at 60 Hz.
+
+At the rim the jump clock can return to the exact catch height after the hips have already dropped below it. Start the stretch from their last visible height and ease into the swing. The speed checks in `test/looks.test.js` compare consecutive displacements so a sudden reversal shows up even if each step is short.
 
 Watch a running dunk from the side, tracking the pelvis from ball release until the arms straighten. The hips should move past the hands in one continuous swing. Use the player's position directly here. Blending the hips back toward the pivot makes the body stall and then lurch forward. `test/game/rim.test.js` measures the pelvis speed across both transitions.
 
