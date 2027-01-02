@@ -10,16 +10,21 @@ const { Smear } = await import('../../src/render/smear.js');
 const target = () => ({ texture: {}, width: 320, height: 180 });
 const material = (...keys) => ({ uniforms: Object.fromEntries(keys.map(key => [key, { value: null }])) });
 
-test('resizing with the mirror off leaves its depth unbound until the next reflection', () => {
+function reflection() {
   const surface = () => ({
     scissor: { set() {} },
     setSize(width, height) { Object.assign(this, { width, height }); }
   });
   const sharp = surface();
   sharp.depthTexture = {};
-  const gloss = Object.assign(Object.create(Gloss.prototype), {
-    sharp, soft: surface(), half: surface(), depth: { value: null }
+  return Object.assign(Object.create(Gloss.prototype), {
+    sharp, soft: surface(), half: surface(), depth: { value: null },
+    mat: material('tC', 'tD', 'uWeights', 'uPairs', 'uLod', 'uStep')
   });
+}
+
+test('resizing with the mirror off leaves its depth unbound until the next reflection', () => {
+  const gloss = reflection(), { sharp } = gloss;
   for (const [width, live] of [[472, true], [142, false], [268, true], [142, false], [472, true]]) {
     gloss.resize(width, Math.round(width * .56), width < 472);
     assert.equal(gloss.depth.value, null);
@@ -27,6 +32,40 @@ test('resizing with the mirror off leaves its depth unbound until the next refle
       gloss.frame([0, 0, 1, 1]);
       assert.equal(gloss.depth.value, sharp.depthTexture);
     }
+  }
+});
+
+test('six filtered samples retain the nineteen reflection weights across resizes', () => {
+  const gloss = reflection();
+  // A single bright texel at each distance from the centre, read with linear filtering.
+  const response = (x, at) => Math.max(0, 1 - Math.abs(x - at));
+  const weights = Array.from({ length: 19 }, (_, i) => {
+    const d = (i - 9) ** 2;
+    return Math.exp(-d * .028) + .1 * Math.exp(-d * .006);
+  });
+  const sum = weights.reduce((a, b) => a + b);
+  for (const height of [540, 181, 90, 32, 270]) {
+    gloss.resize(480, height, true);
+    const lines = Math.min(270, height), passes = [];
+    assert.equal(gloss.mat.uniforms.uLod.value, height === 540 ? 1 : 0);
+    gloss.spread(({ uniforms: u }, to, w, h) => {
+      passes.push([to, h, u.uStep.value]);
+      if (to === gloss.half) {
+        weights.forEach((weight, i) => assert.ok(Math.abs(u.uWeights.value[Math.abs(i - 9)] - weight / sum) < 1e-7));
+        return;
+      }
+      const pairs = u.uPairs.value;
+      assert.equal(pairs.length, 6);
+      for (let at = -5; at <= 5; at++) {
+        const expected = weights.reduce((s, weight, i) => s + weight * response((i - 9) * .0018 * lines, at), 0) / sum;
+        let actual = 0;
+        for (let i = 0; i < pairs.length; i += 2) {
+          actual += pairs[i + 1] * (response(pairs[i], at) + response(-pairs[i], at));
+        }
+        assert.ok(Math.abs(actual - expected) < 1e-7, `${lines} lines, offset ${at}`);
+      }
+    });
+    assert.deepEqual(passes, [[gloss.half, lines, .0062], [gloss.soft, lines, 0]]);
   }
 });
 
@@ -53,14 +92,23 @@ test('shallow focus reuses the half-size targets only after bloom finishes', () 
     shrink: material(), blur: material(), fill: material(), final: material('uBroadcast'),
     glowDown: material('tC', 'uFirst'), glowUp: material('tC', 'tB', 'uMix')
   };
+  const level = (_, i) => ({ texture: {}, width: 643 >> (i + 1), height: 363 >> (i + 1) });
   const picture = Object.assign(Object.create(Picture.prototype), {
-    mat, w: 641, h: 361, half: target(),
-    down: Array.from({ length: 6 }, target), up: Array.from({ length: 5 }, target)
+    mat, w: 643, h: 363, half: level(null, 0),
+    down: Array.from({ length: 6 }, level), up: Array.from({ length: 5 }, level)
   });
   for (const bloom of [3, 4, 6]) {
     picture.bloom = bloom;
     const passes = [];
-    picture.pass = (m, to) => {
+    picture.pass = (m, to, w, h) => {
+      if (m === mat.glowUp) {
+        // The tent filter needs the source texel size, even at an odd level width.
+        const i = picture.up.indexOf(to), widest = i === bloom - 2;
+        const source = widest ? picture.down[i + 1] : picture.up[i + 1];
+        assert.equal(m.uniforms.tC.value, source.texture);
+        assert.deepEqual([w, h], [source.width, source.height]);
+        assert.equal(m.uniforms.uMix.value, widest ? 7 - bloom : 1);
+      }
       if (to) for (const u of Object.values(m.uniforms)) assert.notEqual(u.value, to.texture);
       passes.push([m, to]);
     };

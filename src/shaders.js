@@ -1656,19 +1656,28 @@ uniform float uNear,uFar,uFocus,uAper,uMaxC;
 float lin(float d){return uNear*uFar/(uFar-d*(uFar-uNear));}
 float coc(float z){return clamp(uAper*(z-uFocus)/max(z,.05),-uMaxC,uMaxC);}
 `;
-// The floor's reflection, spread out: tall and narrow, as lacquered boards spread it. uWay: one step, in shares of the picture. uLod: which of the reflection's smaller copies to read, so that no lamp falls between two steps. Alpha: how near what it shows is, as 1 less its depth (tD) on the first of the two passes.
-export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px,uWay;uniform float uLod,uFirst,uArena;
+// Spread the sharp reflection vertically at the mip level that keeps the
+// lamps between steps visible. Alpha carries one minus depth. The second
+// pass reads the already limited colours and depth together (see Gloss).
+export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px;
+uniform float uLod,uStep,uArena,uWeights[10];
+uniform vec2 uPairs[3];
 void main(){
- // Preserve the bright cores of the overhead lamps through both passes.
- float peak=mix(3.4,9.,uArena);
- vec4 s=vec4(0.);float w=0.;
- for(int i=-9;i<=9;i++){
-   float x=float(i),k=exp(-x*x*.028)+.10*exp(-x*x*.006);
-   vec2 u=vUv+x*uWay;vec4 c=textureLod(tC,u,uLod);
-   if(uFirst>.5)c.a=1.-texture2D(tD,u).r;
-   s+=vec4(min(c.rgb,vec3(peak)),c.a)*k;w+=k;
+ vec4 s=vec4(0.);
+ if(uStep>0.){
+   float peak=mix(3.4,9.,uArena);
+   for(int i=-9;i<=9;i++){
+     vec2 u=vUv+vec2(0.,float(i)*uStep);
+     vec3 c=textureLod(tC,u,uLod).rgb;
+     s+=vec4(min(c,vec3(peak)),1.-texture2D(tD,u).r)*uWeights[abs(i)];
+   }
+ }else{
+   for(int i=0;i<3;i++){
+     vec2 o=vec2(uPairs[i].x*px.x,0.);
+     s+=(texture2D(tC,vUv-o)+texture2D(tC,vUv+o))*uPairs[i].y;
+   }
  }
- gl_FragColor=s/w;
+ gl_FragColor=s;
 }`;
 // Contact shading: how much of the light around it something close by takes from each spot, worked out from the depths of the finished picture, at half its size. It darkens where men press together, under a chin and between an arm and a chest.
 // Red: the light that is left. Green: how far off this is, so that nothing spreads over an edge. uSpan: a metre at a distance of a metre, in shares of the picture. uTurn: turns the pattern from frame to frame.
@@ -1800,7 +1809,17 @@ export const BDOWN = `varying vec2 vUv;uniform sampler2D tC;uniform vec2 px;unif
 void main(){vec3 s=texture2D(tC,vUv).rgb*.25;for(int i=0;i<4;i++){vec2 o=vec2((i&1)*2-1,(i>>1)*2-1);s+=texture2D(tC,vUv+o*px).rgb*.125;s+=texture2D(tC,vUv+vec2(i==0?2.:i==1?-2.:0.,i==2?2.:i==3?-2.:0.)*px).rgb*.0625;}
  if(uFirst>.5){float l=max(s.r,max(s.g,s.b));s*=smoothstep(.8,2.6,l);s=min(s,vec3(14.));}gl_FragColor=vec4(s,1.);}`;
 export const BUP = `varying vec2 vUv;uniform sampler2D tC,tB;uniform vec2 px;uniform float uMix;
-void main(){vec3 s=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){float w=(2.-abs(float(x)))*(2.-abs(float(y)))/16.;s+=texture2D(tC,vUv+vec2(x,y)*px).rgb*w;}gl_FragColor=vec4(texture2D(tB,vUv).rgb+s*uMix,1.);}`;
+void main(){
+ // At fraction f between texels, the bilinear 1:2:1 filter gives four
+ // weights (1-f, 2-f, 1+f, f)/4. Sample each pair together, even when
+ // an odd-sized level means the scale is not exactly two.
+ vec2 p=vUv/px-.5,f=fract(p),centre=floor(p)+.5;
+ vec2 a=3.-2.*f,b=1.+2.*f;
+ vec2 lo=(centre-(1.-f)/a)*px,hi=(centre+1.+f/b)*px;
+ vec3 lower=mix(texture2D(tC,lo).rgb,texture2D(tC,vec2(hi.x,lo.y)).rgb,b.x*.25);
+ vec3 upper=mix(texture2D(tC,vec2(lo.x,hi.y)).rgb,texture2D(tC,hi).rgb,b.x*.25);
+ gl_FragColor=vec4(texture2D(tB,vUv).rgb+mix(lower,upper,b.y*.25)*uMix,1.);
+}`;
 // One pixel holds exposure compensation in stops. Meter the centre of the
 // court before bloom, limiting the influence of dark seats and lamp glints.
 export const METER_FRAG = `uniform sampler2D tC,tLast;

@@ -2,6 +2,31 @@
 import * as THREE from 'three';
 import { spreadBox } from './quality.js';
 const HEIGHT = 270, TALL = .0062, WIDE = .0018; // lines in the spread-out picture, and how far one of its nine steps to each side goes, in heights of the picture
+// The vertical pass samples the sharp reflection and its depth at all 19 positions.
+const weights = Array.from({ length: 10 }, (_, i) => Math.exp(-i * i * .028) + .10 * Math.exp(-i * i * .006));
+const total = weights[0] + 2 * weights.slice(1).reduce((a, b) => a + b);
+const kernel = new Float32Array(weights.map(w => w / total));
+
+// Horizontally the two buffers line up, and the furthest tap is only 4.374
+// pixels away at 270 lines. Distribute the taps onto the texels they read,
+// then let linear filtering combine each adjacent pair in one lookup.
+function spreadPairs(lines) {
+  const texels = new Float64Array(6);
+  texels[0] = kernel[0] / 2; // both sides include the centre
+  for (let i = 1; i < kernel.length; i++) {
+    const x = i * WIDE * lines, j = Math.floor(x), f = x - j;
+    texels[j] += kernel[i] * (1 - f);
+    texels[j + 1] += kernel[i] * f;
+  }
+  const pairs = new Float32Array(6);
+  for (let j = 0; j < texels.length; j += 2) {
+    const weight = texels[j] + texels[j + 1];
+    pairs[j] = weight ? j + texels[j + 1] / weight : 0;
+    pairs[j + 1] = weight;
+  }
+  return pairs;
+}
+
 export class Gloss {
   // target(options) makes something to draw on. mat: the material that spreads. court: what the floor's material reads.
   constructor(target, mat, court) {
@@ -16,6 +41,10 @@ export class Gloss {
     this.sharp.setSize(w, h);
     const lines = cap ? Math.min(h, HEIGHT) : HEIGHT;
     this.size = [Math.max(2, Math.round(lines * w / h)), lines];
+    const u = this.mat.uniforms;
+    u.uWeights.value = kernel;
+    u.uPairs.value = spreadPairs(lines);
+    u.uLod.value = Math.max(0, Math.log2(h / lines));
     this.half.setSize(...this.size);
     this.soft.setSize(...this.size);
   }
@@ -29,6 +58,13 @@ export class Gloss {
   }
   // pass(material, target, w, h) runs a material over the whole picture
   spread(pass) {
-    const u = this.mat.uniforms, [w, h] = this.size; u.tC.value = this.sharp.texture; u.tD.value = this.sharp.depthTexture; u.uFirst.value = 1; u.uLod.value = Math.max(0, Math.log2(this.sharp.height / h)); u.uWay.value.set(0, TALL); pass(this.mat, this.half, w, h); u.tC.value = this.half.texture; u.uFirst.value = u.uLod.value = 0; u.uWay.value.set(WIDE * h / w, 0); pass(this.mat, this.soft, w, h);
+    const u = this.mat.uniforms, [w, h] = this.size;
+    u.tC.value = this.sharp.texture;
+    u.tD.value = this.sharp.depthTexture;
+    u.uStep.value = TALL;
+    pass(this.mat, this.half, w, h);
+    u.tC.value = this.half.texture;
+    u.uStep.value = 0;
+    pass(this.mat, this.soft, w, h);
   }
 }
