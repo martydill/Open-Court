@@ -53,7 +53,17 @@ export class Holds {
   }
   against(p, hold) {
     const pair = this.pairs.get(p);
-    if (!pair) return this.duels.against(p) || hold?.on;
+    if (!pair) {
+      const jump = p.act || (p.board?.t < .5 && p.board.a);
+      const owner = this.G.ball.own;
+      const landing = !p.act && owner?.board?.t < 1.1 && owner.board.a.show?.opponent === p;
+      const e = landing ? owner : jump?.show?.opponent;
+      if (e && !e.off) {
+        const k = 1 - sm(.70, .96, hyp(e.x - p.x, e.z - p.z));
+        if (k) return { rig: e.rig, x: e.x, z: e.z, k, paired: true, raised: true, rate: 66 };
+      }
+      return this.duels.against(p) || hold?.on;
+    }
     const other = pair.p === p ? pair.e : pair.p;
     const on = { rig: other.rig, x: other.x, z: other.z, k: 1, paired: true, rate: pair.p === p ? 40 : 80 };
     if (p === pair.p && pair.second) {

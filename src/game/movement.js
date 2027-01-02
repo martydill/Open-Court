@@ -15,6 +15,13 @@ export class Movement {
   constructor(G) { this.G = G; }
   step(p, dt) {
     const G = this.G, own = G.ball.own === p; this.timers(p, own, dt); if (p.act) { this.action(p, dt); if (p.act && !p.act.overlay) { this.sideline(p, G.ball.own === p); return; } }
+    // Securing a contested rebound changes who holds the ball, but
+    // the airborne hips must finish the same movement as the free jump.
+    const board = own && !p.act && G.ball.st === 'hold' && p.board?.a;
+    if (board?.both && board.bump && board.t < board.land) {
+      this.jump(p, board, dt);
+      return;
+    }
     G.fatigue.step(p, dt); if (G.phase === 'inb' && G.inbounds.cur.p === p) { G.inbounds.step(p, dt); return; }
     const user = G.mine(p); let w = this.wish(p, dt, user, own); if (own && p.used && G.phase === 'live') w = this.pivot(p, w); if (p.post) w = G.post.back(p, w, dt); if (p.sp && p.sp.half != null) w = G.post.round(p); if (p.bk) w = { x: p.bk.x, z: p.bk.z, face: [0, G.hoop(p.team)], sprint: true };
     G.moves.carry(p, w, dt); const slow = this.slowdown(p, dt); p.want = w; if (p.wind) w.sprint = false; const top = this.topSpeed(p, w, own, slow), free = this.free(p, w, user, own), x = p.x, z = p.z; this.accelerate(p, free ? w : this.mind(p, w, top, user, own), top, dt);
@@ -163,24 +170,25 @@ export class Movement {
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
     if (a.name === 'shot') this.jumper(p, a, own, dt);
     else if (a.name === 'layup') this.layup(p, a, own, dt);
-    else if (a.name === 'block') {
-      const f = Math.exp(-a.t * BLOCK_DRAG);
-      p.vx = a.mv[0] * f; p.vz = a.mv[1] * f;
-      p.x += p.vx * dt; p.z += p.vz * dt;
-      const q = a.bump;
-      if (q) {
-        // The defender cannot brake against the court until he lands.
-        const step = impactStep(q, dt) * (1 - sm(a.land + .035, a.end, a.t));
-        p.x += q.x * step; p.z += q.z * step;
-        p.vx += q.x * step / dt; p.vz += q.z * step / dt;
-      }
-    }
+    else if (a.name === 'block') this.jump(p, a, dt);
     if (G.o.solo) this.within(p, x, z, ...GYM); else if (a.name !== 'layup') this.within(p, x, z, .3, 0); if (a.land && !a.ft && !a.down?.entry && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
   jumper(p, a, own, dt) {
     const G = this.G, J = jumperOf(a), k = J && J.carry ? Math.max(Math.exp(-a.t * 5.5), J.carry * (1 - sm(a.land, a.end, a.t))) : a.t < .5 ? Math.exp(-a.t * 5.5) : .035, r0 = G.L.root(a.clip, a.t - a.ph, [0, 0, 0]), r1 = G.L.root(a.clip, a.t - a.ph + dt * a.rate, [0, 0, 0]), c = Math.cos(a.yaw), s = Math.sin(a.yaw), gl = a.ft ? 0 : 1, dx = (r1[0] - r0[0]) * .3 * gl, dz = (r1[2] - r0[2]) * .45 * gl;
     p.vx = a.mv[0] * k; p.vz = a.mv[1] * k; const D = !a.ft && moveOf(a).drift; if (D) { const v = D[0] * sm(D[1], D[1] + .16, a.t) * (1 - sm(D[2], a.end, a.t)); p.vx += a.away[0] * v; p.vz += a.away[1] * v; } p.x += p.vx * dt + c * dx + s * dz; p.z += p.vz * dt - s * dx + c * dz; if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.shooting.launch(p); if (G.controls.hold === a) G.controls.hold = null; }
+  }
+  jump(p, a, dt) {
+    const f = Math.exp(-a.t * BLOCK_DRAG);
+    p.vx = a.mv[0] * f; p.vz = a.mv[1] * f;
+    p.x += p.vx * dt; p.z += p.vz * dt;
+    const q = a.bump;
+    if (q) {
+      // A jumper cannot brake against the court until he lands.
+      const step = impactStep(q, dt) * (1 - sm(a.land + .035, a.end, a.t));
+      p.x += q.x * step; p.z += q.z * step;
+      p.vx += q.x * step / dt; p.vz += q.z * step / dt;
+    }
   }
   // a set path to the spot under the rim, then on with what speed is left
   layup(p, a, own, dt) {

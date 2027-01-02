@@ -89,7 +89,7 @@ In the front court your player takes the ball in the hand on the side he is goin
 
 **Steals** are a matter of timing. The ball is easiest to get at while a man changes hands with it. A reach that misses warns him: for some seconds the next one is less likely to work and likelier to be a foul, and you stand still a little longer after it.
 
-**Rebounds** go to whoever gets to them. When a shot goes up, the defenders drop back towards the hoop and get between their men and the ball. Whoever has a man near the basket holds him off first, which leaves many rebounds to his teammates.
+**Rebounds** go to whoever secures the ball. When two players jump and one can only get his fingertips on it, he may tap it towards an open teammate. Keep chasing until someone has it. When a shot goes up, the defenders drop back towards the hoop and get between their men and the ball. Whoever has a man near the basket holds him off first, which leaves many rebounds to his teammates.
 
 **Contact** counts for something. Drive close by a defender and your player lowers his shoulder into him, while the defender rides along with a forearm on his hip. If somebody is in the way of a layup or a dunk, the two of them collide: a heavy, strong finisher goes through a smaller man and still scores, a light one is thrown off his shot by a bigger one, and both tire of it over a game. The faster you come in, the more it matters, and the likelier a foul is. Whoever takes a charge, is dunked on by a much stronger man or is fouled hard in the air ends up on the floor and needs a moment to get up. Players' weights are in the [editor](#editing-teams-and-players).
 

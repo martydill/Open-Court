@@ -7,7 +7,7 @@ import { DIVES, DOWN, LIE, MEET, SHOVE, UP, chooseDive, shove } from '../animati
 import { tr } from '../i18n.js';
 const FAR = 2.9, NEAR = 1, LOW = .8, HIGH = 1.8; // how far from his hips, in metres, a ball can be for him to dive at it, how near it has to be to stay on his feet, how high it can still be when he gets there, and how high when the computer makes up its mind
 const LEAST = .55, SHORT = .70, SLIDE = .26; // how far forward a dive takes his hips at least, in metres, though his hands then come down on the ball nearer to him, but not nearer than this; seconds in which the floor stops him
-export const TOUCH = .46; // how close to his hands the ball has to come
+export const TOUCH = .46; // reach of the second diver contesting a tie-up
 const TUG = .8, APART = .56, HAUL = 6; // seconds until the whistle goes on a held ball; how far from the ball each of them stands; how fast, in m/s, he can be pulled to where he stands
 const PATIENT = 2.4; // seconds the user may lie there with the ball before the pass goes by itself
 export const POKE = .62, TIP = .7; // the share of steals off the dribble that only knock the ball away, and how many passes are knocked down for each one that is picked off
@@ -40,12 +40,24 @@ export class Scramble {
   // p throws himself at it. False if it isn't there to dive for. want: a kind to use whatever the distance
   dive(p, want) {
     if (!this.ready(p)) return false; const { G } = this, s = this.spot(), x = s.x - p.x, z = s.z - p.z, d = hyp(x, z), ux = x / d, uz = z / d, kind = want || chooseDive({ d }, G.rnd), reach = clamp((d - LEAST) / p.s, SHORT, DIVES[kind].reach); p.sp = p.bk = p.hs = null;
-    p.act = { name: 'dive', kind, t: 0, rate: 1, end: UP, seen: true, yaw: Math.atan2(x, z), ux, uz, go: Math.max(.22, d - reach * p.s), reach, shove: null, touched: false, got: false, tied: false, held: 0 }; G.fatigue.spend(p, .06); G.emit('dive', { by: p.id, x: p.x, z: p.z }); return true;
+    const go = Math.max(.22, d - reach * p.s);
+    // Bring the running speed into the launch. Keep the predicted hand
+    // contact at MEET and let a fast approach slide farther on the wood.
+    const speed = go / MEET;
+    const carry = clamp(p.vx * ux + p.vz * uz - speed, -.55 * speed, .85 * speed);
+    p.act = { name: 'dive', kind, t: 0, rate: 1, end: UP, seen: true, yaw: Math.atan2(x, z), ux, uz, go, carry, reach, shove: null, touched: false, got: false, tied: false, held: 0 }; G.fatigue.spend(p, .06); G.emit('dive', { by: p.id, x: p.x, z: p.z }); return true;
   }
   // could he dive for it now? For the button on a touch screen
   ready(p) { if (!this.can(p)) return false; const s = this.spot(), d = hyp(s.x - p.x, s.z - p.z); return s.y <= LOW && d >= .75 && d <= FAR + .2; }
   // how far his hips have come t seconds after he left his feet: through the air, then a slide
-  gone(a, t = a.t) { return t < MEET ? a.go * t / MEET : a.go + a.go / MEET * SLIDE * (1 - Math.exp(-(t - MEET) / SLIDE)); }
+  gone(a, t = a.t) {
+    const speed = a.go / MEET, carry = a.carry || 0;
+    if (t < MEET) {
+      const u = t / MEET;
+      return t * (speed + carry * (1 - u) * (1 - 1.25 * u));
+    }
+    return a.go + (speed + .25 * carry) * SLIDE * (1 - Math.exp(-(t - MEET) / SLIDE));
+  }
   hands(p, a = p.act) { const k = a.reach * p.s * sm(0, MEET * .8, a.t); return [p.x + a.ux * k, p.z + a.uz * k]; }
   // Should the computer send him? Only if somebody else will have it otherwise, or it is on its way out, and no teammate is better placed. Then it depends on the man, and he decides once
   tempted(p) {
@@ -60,7 +72,15 @@ export class Scramble {
   // Does anybody on the floor reach the ball in this step? True if that was the end of it being loose
   touch(b) {
     const { G } = this; if (!this.loose) return false; for (const p of G.p) {
-      if (!this.diving(p) || p.act.touched || p.act.t < MEET * .6 || p.act.t > LIE || b.y > (p.act.t < MEET + .12 ? 1 : .65)) continue; const [x, z] = this.hands(p); if (hyp(b.x - x, b.z - z) > TOUCH) continue; p.act.touched = true; const r = this.rival(p, b); if (r && G.rnd() < .45) { this.grab(p, r); return true; }
+      if (!this.diving(p) || p.act.touched || p.act.t < MEET - .07 || p.act.t > LIE || b.y > (p.act.t < MEET + .12 ? 1 : .65)) continue;
+      const [x, z] = this.hands(p);
+      // Aim for the ball's centre, allowing half a step of relative travel
+      // so a fast ball cannot slip between two contact samples.
+      const speed = hyp(b.vx - p.vx, b.vz - p.vz);
+      if (hyp(b.x - x, b.z - z) > Math.min(CT.B, .045 + speed * G.dt * .5)) continue;
+      p.act.touched = true;
+      const r = this.rival(p, b);
+      if (r && G.rnd() < .45) { this.grab(p, r); return true; }
       if (this.inside(p, x, z) && G.rnd() < clamp(.55 + (p.a.han - 70) / 160 + (G.mine(p) ? .15 : 0), .3, .9)) { p.act.got = true; p.act.held = 0; G.flight.pickUp(b, p, true); return true; } this.tap(p, b); return true;
     } return false;
   }
@@ -70,8 +90,32 @@ export class Scramble {
   rival(p, b) { return this.G.p.find(e => e.team !== p.team && !e.off && !(e.stun > .15) && (this.diving(e) ? e.act.t > MEET * .6 && e.act.t < LIE && hyp(...this.hands(e).map((v, i) => v - (i ? b.z : b.x))) < TOUCH + .1 : !e.act && hyp(e.x - b.x, e.z - b.z) < .72)); }
   // he can't hold it, but gets it away: to a teammate if there is one, else back towards the middle
   tap(p, b) {
-    const { G } = this, a = p.act, l = G.team(p.team).filter(q => q !== p && !q.act && !(q.stun > 0)).map(q => [q, hyp(q.x - b.x, q.z - b.z)]).filter(([, d]) => d > .8 && d < 6).sort((c, e) => c[1] - e[1])[0], [x, z, v] = l ? [l[0].x - b.x, l[0].z - b.z, clamp(l[1] * 1.25, 2, 4.5)] : [a.ux - b.x * .3, a.uz - b.z * .15, 2.4], n = Math.atan2(x, z) + G.gs() * .35;
-    Object.assign(b, { vx: Math.sin(n) * v, vz: Math.cos(n) * v, vy: 1.3, t: 0, last: p.team, shot: null }); G.emit('tap', { by: p.id });
+    const { G } = this, a = p.act;
+    const next = G.team(p.team).filter(q => q !== p && !q.off && !q.act && !(q.stun > 0))
+      .map(q => [q, hyp(q.x - b.x, q.z - b.z)])
+      .filter(([, d]) => d > .8 && d < 6).sort((c, e) => c[1] - e[1])[0];
+    const [x, z, v] = next ?
+      [next[0].x - b.x, next[0].z - b.z, clamp(next[1] * 1.25, 2, 4.5)] :
+      [a.ux - b.x * .3, a.uz - b.z * .15, 2.4];
+    const n = Math.atan2(x, z) + G.gs() * .35;
+    let vx = Math.sin(n) * v, vz = Math.cos(n) * v;
+    // Even a diagonal flick must get back across the line.
+    const side = Math.abs(b.x) > CT.X - .7, end = Math.abs(b.z) > CT.Z - .7;
+    if (side) vx = -Math.sign(b.x) * Math.max(1.6, Math.abs(vx));
+    if (end) vz = -Math.sign(b.z) * Math.max(1.6, Math.abs(vz));
+    // A ball sent straight back along the dive would strike the
+    // trailing shoulder. Hook it around the sliding body instead.
+    if ((side || end) && vx * a.ux + vz * a.uz < 0) {
+      const across = vx * a.uz - vz * a.ux;
+      const sweep = (Math.sign(across) || 1) * Math.max(0, 2.6 - Math.abs(across));
+      vx += a.uz * sweep;
+      vz -= a.ux * sweep;
+      if (side && vx * Math.sign(b.x) > -1.6) vx = -Math.sign(b.x) * 1.6;
+      if (end && vz * Math.sign(b.z) > -1.6) vz = -Math.sign(b.z) * 1.6;
+    }
+    a.save = { t: a.t, x: b.x, y: b.y, z: b.z, vx, vz };
+    Object.assign(b, { vx, vz, vy: 1.3, t: 0, last: p.team });
+    G.emit('tap', { by: p.id });
   }
   // --------------------------------------------------------------- on the floor with the ball
   // He can't get up without walking, so he has to find a teammate before somebody gets hold of it too

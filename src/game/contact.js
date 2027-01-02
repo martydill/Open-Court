@@ -1,4 +1,5 @@
 // Bodies: weight, collisions and the sway they cause.
+import { clash } from './rebounding.js';
 import { above } from './rim-contact.js';
 import { clamp, hyp, sm } from '../math.js';
 const USUAL = 215; // pounds, what an ordinary player weighs
@@ -75,6 +76,9 @@ export class Contact {
     const G = this.G, o = G.ball.own, dx = a.vx - c.vx, dz = a.vz - c.vz;
     const rel = dx * nx + dz * nz;
     if (rel <= 0) return;
+    if (a.team !== c.team && G.phase === 'live' && G.ball.st === 'free' && G.ball.shot?.hit) {
+      clash(a, c, nx, nz, rel, ma, mc);
+    }
     const drive = rel > 5 ? (o === a ? a.vx * nx + a.vz * nz : -c.vx * nx - c.vz * nz) : 0;
     const slide = dx * nz - dz * nx, base = Math.max(ba, bc);
     const e = a === o || c === o ? .58 : .42;

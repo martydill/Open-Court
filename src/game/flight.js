@@ -2,6 +2,7 @@
 import { clamp, sm, mix, hyp } from '../math.js';
 import { CT, GRAVITY, PRESS, ROW } from './court.js';
 import { airY, liftAt } from './jumps.js';
+import { tipOut } from './rebounding.js';
 import { TIP } from './scramble.js';
 import { gathers } from '../animation/passes.js';
 import { dribbleTurn, rebound } from './rotation.js';
@@ -228,7 +229,15 @@ export class Flight {
       const q = G.p.find(q => !q.off && q.team !== touch.team && q.rt > 0 && hyp(q.x - b.x, q.z - b.z) < .7);
       if (q) b.brush = { touch, time: G.t, team: q.team };
     }
-    if (G.goaltending.step() || G.scramble.touch(b)) return; if (G.phase === 'live' || G.phase === 'made') { const p = this.nearestHands(b); if (p) { if (!G.putbacks.tip(p) && !G.scramble.disputed(p, b)) this.pickUp(b, p); return; } } this.outOfBounds();
+    if (G.goaltending.step() || G.scramble.touch(b)) return;
+    if (G.phase === 'live' || G.phase === 'made') {
+      const p = this.nearestHands(b);
+      if (p) {
+        if (!G.putbacks.tip(p) && !tipOut(G, p, b) && !G.scramble.disputed(p, b)) this.pickUp(b, p);
+        return;
+      }
+    }
+    this.outOfBounds();
   }
   // who can get a hand on it now, good rebounders first
   nearestHands(b) {

@@ -1,5 +1,6 @@
 // Read the other player's movement after the game has chosen both actions.
 // These offsets never feed the aim, takeoff or collision calculations.
+import { landRebound } from './rebounding.js';
 import { clamp, hyp, sm, TAU } from '../math.js';
 
 export function react(G, f, pose) {
@@ -202,6 +203,7 @@ function contest({ arm }, pose, a, show) {
     pose.nod = [(pose.nod?.[0] || 0) + .12 * down, -.16 * rival * up, rival * .20 * up];
     if (arm.hands === 'chin') pose.seat += .09 * down;
   }
+  if (a.bump?.start != null) landRebound(pose, a, rival || show.side);
   if (a.tipped) {
     // Keep the tapping shoulder high through the follow-through.
     const k = 1 - sm(.58, .79, t);

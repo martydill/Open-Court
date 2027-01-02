@@ -12,6 +12,12 @@ export class Sprawl {
     if (f.a.name === 'fall') { this.bracing(f); return; }
     const { G } = this, { p, a, W, dv, H, F, ball: b } = f, T = G.scramble.tie, held = f.own || !!T && T.men.includes(p); if (held && (a.name === 'tie' || a.t > .2)) { this.onBall(f, T ? T.men.indexOf(p) : 0, a.shove && !T ? a.shove.at * sm(.12, SHOVE.go, a.shove.t) : 0); return; }
     for (const i of BOTH) { const g = sign(i) * (p.pl.left ? 1 : -1), one = palm(a, g), [l, u, w] = one.at, flat = sm(.12, .34, a.t); H[i] = { p: W(l * (p.pl.left ? 1 : -1) * p.s, u * p.s, w * p.s), f: unit(dv(-sign(i) * .1, .25 * (1 - flat), 1)), n: unit(dv(0, -1, .5 * (1 - flat))), w: one.w, pole: [.85, .35, -.25], rate: 22 }; F[i] = 1; this.after(f, i); }
+    if (a.save) {
+      const q = a.save, age = a.t - q.t, push = sm(0, .15, age);
+      const h = H[p.pl.left ? 0 : 1], k = 1 - sm(.07, .29, age);
+      const target = [q.x - a.ux * .08 + q.vx * .09 * push, q.y + .045 * push, q.z - a.uz * .08 + q.vz * .09 * push];
+      h.p = h.p.map((v, j) => v + k * (target[j] - v));
+    }
     if (a.t < .9 && !a.touched && b.st === 'free' && b.y < 1.1) { const [x, z] = G.scramble.hands(p), k = 1 - sm(.35, .6, hyp(b.x - x, b.z - z)); if (k > .01) for (const i of BOTH) if (H[i].w > .5 && (!this.back(a, i, p))) H[i].p = H[i].p.map((v, j) => v + ([b.x, b.y, b.z][j] + dv(sign(i) * .13, .02, -.09)[j] - v) * k); } // the last bit of the way his hands go to the ball itself
   }
   // his arms stay out where he pushed it, the palms turned after it, and come down again

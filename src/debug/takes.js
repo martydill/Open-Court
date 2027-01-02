@@ -350,6 +350,20 @@ const AWAY = { low: 1.4, flat: 2.3, stretch: 2.9 };
 const sprawls = (id, name, k, luck, then) => take('Loose balls', id, name, { ball: true, lead: .8 }, S => { const { G, p } = S; S.context('loose'); S.lose(); S.run([0, 1], 3.6, [0, -4]); S.after(.3, () => { delete G.flight.step; S.hidden = false; S.open(); S.away(0, CT.B, AWAY[k]); G.scramble.dive(p, k); G.rnd = () => luck; S.halt(); }); (then || (() => S.lands(.7)))(S); });
 const tugs = (id, name, low) => take('Loose balls', id, name, { ball: true, lead: .8 }, S => { const { G, p } = S; S.context('loose'); S.at(0, 0); S.lose(); S.after(.2, () => { delete G.flight.step; S.hidden = false; S.away(0, low ? CT.B : 1.1, .4); const e = S.foe(0, low ? 1.4 : .8); S.open(); if (low) { G.scramble.dive(e, 'flat'); Object.assign(e.act, { t: .6, touched: true }); } G.scramble.grab(p, e); }); S.after(1.4, () => S.over()); });
 const SCRAMBLING = [
+  take('Loose balls', 'save-line', 'Dive and hook it back inbounds', { ball: true, lead: .45 }, S => {
+    const { G, p } = S, g = S.left ? -1 : 1;
+    S.lose();
+    S.run([g, 0], 4.4, [g * (CT.X - 6.58), CT.HZ - 3.3]);
+    S.after(.35, () => {
+      S.open();
+      delete G.flight.step;
+      S.hidden = false;
+      S.loose({ x: g * (CT.X - .43), y: CT.B, z: p.z + .15, vx: g * 3.6 });
+      G.scramble.dive(p, 'stretch');
+      S.halt();
+    });
+    S.after(2.42, () => S.over());
+  }),
   ...Object.keys(DIVES).map(k => sprawls('dive-' + k, DIVES[k].name, k, .97)), sprawls('dive-pass', 'Pass from the floor', 'flat', .1, S => { S.when(() => S.G.scramble.down(S.p) && S.p.act.t > .9, () => S.after(.7, () => { const q = S.mate(1, 5); q.off = false; S.G.scramble.shovel(S.p, q); q.off = true; })); S.lands(.7); }),
   tugs('held', 'Held ball', false), tugs('held-low', 'Held ball, the other man on the floor', true)
 ];
@@ -444,6 +458,42 @@ const race = (id, name, kind) => take('Moving', id, name, { paired: true, ball: 
   S.after(1.65, () => S.over());
 });
 const PURSUIT = [
+  take('Defense and rebounds', 'tip-out', 'Tap a contested miss out of the lane', { paired: true, ball: true }, S => {
+    const { G, p } = S, g = S.left ? -1 : 1;
+    S.at(-g * .32, CT.HZ - 1.45);
+    const e = opponent(S, g * 1.04, .02);
+    S.open();
+    S.drop(g * .45, .30, .79);
+    S.after(.36, () => G.defense.jump(e));
+    S.after(.40, () => G.defense.jump(p));
+    S.after(1.72, () => S.over());
+  }),
+  take('Defense and rebounds', 'board-bump', 'Take contact and land with the rebound', { paired: true, ball: true }, S => {
+    const { G, p } = S, g = S.left ? -1 : 1;
+    S.at(-g * .26, CT.HZ - 1.45);
+    const e = opponent(S, g * 1.91, 0);
+    S.open();
+    S.drop(g * .16, .24, .83);
+    G.movement.wish = q => q === e && S.t > .05 && S.t < .42 ?
+      { x: -g, z: 0, sprint: true, face: [0, CT.HZ] } : S.want;
+    S.after(.40, () => G.defense.jump(e));
+    S.after(.43, () => G.defense.jump(p));
+    S.after(1.8, () => S.over());
+  }),
+  take('Defense and rebounds', 'crash-dunk', 'Catch the miss and power it back', { ball: true }, S => {
+    const { G, p } = S;
+    S.lose();
+    S.at(0, CT.HZ - 2.3);
+    S.after(.20, () => {
+      S.open();
+      S.hidden = false;
+      delete G.flight.step;
+      S.loose({ x: 0, y: 3.2, z: CT.HZ - .3, vy: 2.6, vz: -1.1,
+        rimT: G.t, shot: { by: G.p[1], pts: 2, team: p.team, d: 5, hit: true } });
+      G.putbacks.dunk(p);
+    });
+    S.after(2.1, () => S.over());
+  }),
   fake('fake-stay', () => tr('Stay down on a pump fake'), false),
   fake('fake-jump', () => tr('Bite on a pump fake and recover'), true),
   rebound('board-pair', () => tr('Secure a contested rebound'), false),

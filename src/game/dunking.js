@@ -192,7 +192,18 @@ export class Dunking {
   // the drawn place of the ball at time t in the clip, with him at (x, z), and the middle of his shoulders. k: read the ball's keys at another time
   drawn(p, a, t, x, z, yaw, k = t) {
     const D = a.D, K = D.ball, S = p.s, hipY = this.G.L.root(a.clip, t, [0, 0, 0])[1] * S + liftAt(a, t), ln = curve(D.lean, t, 1), sy = hipY + .57 * S * Math.cos(ln * .7), sf = .57 * S * Math.sin(ln * .7), l = curve(K, k, 1) * (a.hand ? -1 : 1) * S, f = sf + curve(K, k, 3) * S, c = Math.cos(yaw), s = Math.sin(yaw);
-    return { b: [x + c * l + s * f, sy + curve(K, k, 2) * S, z - s * l + c * f], sh: [x + s * sf, sy, z + c * sf] };
+    const b = [x + c * l + s * f, sy + curve(K, k, 2) * S, z - s * l + c * f];
+    // Absorb the falling ball through the elbows. Both the hands and
+    // the ball use this path, which rejoins the finish before release.
+    if (a.incoming && k > D.meet) {
+      const duration = Math.min(.12, (K[K.length - 1][0] - D.meet) / a.air);
+      const age = (k - D.meet) / a.air;
+      if (age < duration) {
+        const give = age * (1 - age / duration) ** 2;
+        for (let i = 0; i < 3; i++) b[i] += clamp(a.incoming[i], -3.8, 3.8) * give;
+      }
+    }
+    return { b, sh: [x + s * sf, sy, z + c * sf] };
   }
   // A reverse lob arrives part way through the turn.
   facing(a, t) { const spin = a.D.spin; return spin ? a.y0 + Math.PI * spin[2] * a.sdir * sm(spin[0], spin[1], t) : a.y0; }
