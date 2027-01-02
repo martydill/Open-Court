@@ -76,7 +76,11 @@ export class Posing {
       // The clip now accelerates from the grip. Fade the arm stretch
       // over this particular drop, reaching the original pose at plant.
       const { vy, duration } = a.fall;
-      f.lift += vy * a.dt * Math.max(0, 1 - a.dt / duration);
+      // Releasing during a pull-up or while the arms are still loading
+      // carries the visible rise or fall into the start of the drop.
+      const left = Math.max(0, 1 - a.dt / duration);
+      a.releaseVy ??= p.rig.vy ?? vy;
+      f.lift += mix(vy, a.releaseVy, left * left) * a.dt * left;
       f.lift -= (a.sag || 0) * (1 - sm(0, duration, a.dt));
       return;
     }
@@ -84,7 +88,7 @@ export class Posing {
       // The free descent can already be below the hang pose before
       // the arms straighten. Ease into the new lift on that approach.
       const root = p.rig.lift(this.G.L.root(a.clip, a.t, [0, 0, 0])[1]) * S;
-      if (p.rig.py != null) f.lift = Math.min(f.lift, p.rig.py + Math.max(.6, p.rig.vy) * dt - root);
+      if (p.rig.py != null) f.lift = Math.min(f.lift, p.rig.py + clamp(p.rig.vy, -.8, 0) * dt - root);
       return;
     }
     // The catch puts the jump clock back at the grip height. A late
@@ -101,6 +105,14 @@ export class Posing {
       const step = clamp(by * (1 - Math.exp(-dt * 24)), -1.8 * dt, 1.8 * dt);
       a.sag = clamp((a.sag || 0) + step * sm(0, .05, a.hg), -.15 * S, .30 * S);
     } else a.sag = clamp((a.sag || 0) + by * (1 - Math.exp(-dt * 24)), 0, .20 * S);
+    // Spread the change in vertical speed over the first few frames
+    // of loading the arms. A high hang should not reverse a fall in a frame.
+    if (dt > 0 && a.hg < .10 && p.rig.py != null) {
+      const root = p.rig.lift(this.G.L.root(a.clip, a.t, [0, 0, 0])[1]) * S;
+      const target = root + f.lift - a.sag;
+      const step = p.rig.vy + clamp((target - p.rig.py) / dt - p.rig.vy, -52 * dt, 52 * dt);
+      a.sag = root + f.lift - p.rig.py - step * dt;
+    }
     f.lift -= a.sag;
   }
   // A change of hands with a clip of its own, from the hips up. His legs keep their own stride: he may be going faster or slower than the man in the clip.

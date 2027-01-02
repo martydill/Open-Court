@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Take, catalogue, record } from '../src/debug/takes.js';
-import { lib } from './helpers.js';
+import { DT, lib } from './helpers.js';
 import { MEN, apart } from './solid.js';
 import { points } from './soles.js';
 
@@ -49,11 +49,43 @@ test('no single-frame limb reversal in a gather, shot, fall or recovery', () => 
     ['fall-seat', 'tallest', false], ['again-pair', 'thinnest', true], ['beat-pair', 'guard', false]
   ]) {
     const frames = watch(id, build, mirror, (r, other) => [...limbs(r), ...(other ? limbs(other) : [])]);
-    for (let j = 2; j < frames.length; j++) frames[j].forEach((p, i) => {
-      const prev = frames[j - 1][i], before = frames[j - 2][i];
-      const change = Math.hypot(...sub(sub(p, prev), sub(prev, before)));
-      assert.ok(change < [.20, .235, .20, .205][i % 4], id + ' frame ' + j + ' joint ' + i);
+    checkLimbs(id, frames);
+  }
+});
+
+function checkLimbs(id, frames) {
+  for (let j = 2; j < frames.length; j++) frames[j].forEach((p, i) => {
+    const prev = frames[j - 1][i], before = frames[j - 2][i];
+    const change = Math.hypot(...sub(sub(p, prev), sub(prev, before)));
+    assert.ok(change < [.20, .235, .20, .205][i % 4], id + ' frame ' + j + ' joint ' + i);
+  });
+}
+
+test('rim hangs absorb the descent and keep the free arm moving through release', () => {
+  for (const [style, hang, delay, hold] of [
+    ['switchHigh', 'solo', .15, .72], ['spinBetween', 'high', 0, .84],
+    ['standReverseOne', null, 0, .12], ['between', null, .21, .12]
+  ]) {
+    const take = new Take(L, MEN.guard, list.find(item => item.id === 'dunk-' + style), false);
+    const { p, G } = take;
+    let a;
+    take.when(() => p.act?.dunk, () => {
+      a = p.act;
+      a.hung = 'still';
+      a.rim = hang && { k: hang, t: 0 };
     });
+    G.controls.held = !delay;
+    if (delay) take.when(() => a?.rt >= delay, () => { G.controls.held = true; });
+    take.when(() => a?.hg >= hold, () => { G.controls.held = false; });
+    const frames = record(take, () => a?.done && !a.ld ? {
+      joints: limbs(p.rig), y: bone(p.rig, 'Pelvis')[1], hanging: a.hg > 0
+    } : null).filter(Boolean);
+    assert.ok(a.dropped && a.ld, style);
+    checkLimbs(style, frames.map(f => f.joints));
+    for (let j = 2; j < frames.length; j++) if (frames[j].hanging) {
+      const change = (frames[j].y - 2 * frames[j - 1].y + frames[j - 2].y) / DT;
+      assert.ok(Math.abs(change) < 1.2, style + ' vertical speed change at frame ' + j);
+    }
   }
 });
 
