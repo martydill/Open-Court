@@ -280,6 +280,7 @@ function landing(a, pose, pounds = 215) {
   // the velocity at the floor rather than the slower midair sample.
   const down = a.dropped ? GRAVITY * a.fall.duration - a.fall.vy : null;
   pose.touchdown = { t, side, down, mass: clamp(pounds / 215, .65, 1.45) };
+  if (a.stride && !a.stride.plant && a.stride.pace > 1.5) pose.touchdown.running = true;
   // The block clip already has its own deep crouch. Keep the shoulder
   // and ball work of a rebound independent of the foot taking the load.
   if (block) return;
