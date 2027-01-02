@@ -12,7 +12,15 @@ const WALL = `{ float w=dot(vOW.xz,vec2(1.,1.3)); float s=vn(vec2(w*2.3,vOW.y*.1
 const JOINTS = `{ vec2 g=vOW.xz/1.52,f=abs(fract(g)-.5),aa=fwidth(g)*.8; float j=max(smoothstep(.494-aa.x,.497,f.x),smoothstep(.494-aa.y,.497,f.y))*clamp(.012/max(aa.x,aa.y),0.,1.); diffuseColor.rgb*=(1.-.62*j)*(.86+.28*fract(sin(dot(floor(g),vec2(12.99,78.23)))*4375.5)); float gum=smoothstep(.035,.02,length(fract(vOW.xz*.9+vn(floor(vOW.xz*.9)))-.5)+step(vn(floor(vOW.xz*.9)*7.3),.62)); diffuseColor.rgb*=1.-.45*gum; }`;
 export function surfaces(light, S, { night = 0, foot = 0, rooms = {}, towers = {}, names = null, lit = 1, street = null } = {}) {
   const phone = light.site.phone, out = {}, std = (n, o, dress = {}) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, ...o }); m.userData.u = { uFoot: { value: foot } }; out[n] = light.dress(m, { name: n, head: 'uniform float uFoot;', ...dress }); return m; };
-  const pic = (n, bumps = 1, k = 1) => { const map = S.tex[n], normalMap = S.tex[n + '_n']; if (!map) return null; const r = 1 / (SIZE[n] * k), a = map.clone(), b = normalMap.clone(); a.repeat.set(r, r); b.repeat.set(r, r); return phone ? { map: a } : { map: a, normalMap: b, normalScale: new THREE.Vector2(bumps, bumps) }; };
+  const pic = (n, bumps = 1, k = 1) => {
+    if (!S.tex[n]) return null;
+    const r = 1 / (SIZE[n] * k), map = S.tex[n].clone();
+    map.repeat.set(r, r);
+    if (phone) return { map };
+    const normalMap = S.tex[n + '_n'].clone();
+    normalMap.repeat.set(r, r);
+    return { map, normalMap, normalScale: new THREE.Vector2(bumps, bumps) };
+  };
   const put = (n, p, o = {}, d = {}) => { if (p) std(n, { ...p, ...o }, d); };
   put('brick', pic('brick', 1.2), { roughness: .92 }, { body: WALL }); put('brick2', pic('brick2', 1.2), { roughness: .92 }, { body: WALL }); put('stone', pic('plaster', .8), { roughness: .86 }, { body: patchy(.35) }); put('plaster', pic('plaster', 1), { roughness: .88 }, { body: WALL });
   put('road', pic('road', .9), { roughness: .93 }, { ground: true, body: patchy(.7) }); put('asphalt', pic('asphalt', .9), { roughness: .92 }, { ground: true, body: patchy(.5) }); put('walk', pic('concrete', 1), { roughness: .90 }, { ground: true, body: patchy(.35) + JOINTS }); put('concrete', pic('concrete', 1), { roughness: .9 }, { body: patchy(.5) }); put('hex', pic('hex', 1), { roughness: .88 }, { ground: true, body: patchy(.6) }); put('tar', pic('tar', 1), { roughness: .84 }, { body: patchy(.7) }); put('path', pic('path', 1), { roughness: .95 }, { ground: true, body: patchy(.5) });

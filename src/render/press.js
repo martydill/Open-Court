@@ -26,9 +26,9 @@ export class PressRow extends Company {
   meshes() { return [...super.meshes(), ...this.held.flat(), ...this.flash]; }
   // Those at one end are the twins of those at the other, whom nobody sees at the same time
   async hire(lib, team) {
-    for (const c of this.men.splice(0).reverse()) c.suit.dispose(); for (const k of this.held.flat()) k.visible = false; const now = this.job = {}, r = dice(team.id * 61 + 19), kept = new Map(), once = u => { if (!kept.has(u)) kept.set(u, json(u)); return kept.get(u); }, { men } = this.crew, half = men.length / 2, from = Math.floor(r() * LOOKS.length);
+    for (const c of this.men.splice(0).reverse()) c.suit.dispose(); for (const k of this.held.flat()) k.visible = false; const now = this.job = {}, r = dice(team.id * 61 + 19), { men } = this.crew, half = men.length / 2, from = Math.floor(r() * LOOKS.length);
     await Promise.all(men.slice(0, half).map(async (me, i) => { try {
-      const [head, tone] = LOOKS[(from + i * 2) % LOOKS.length], [shirt, trim] = SHIRTS[i % SHIRTS.length], wear = me.kind === 'mop' ? polo(team, tone, 512) : { shirt: me.kind === 'tv' ? '#1a1c20' : shirt, trim, tone, size: 512 }, suit = await makeSuit(this.app.stage.scene, lib, { model: MODEL, head, wear }, once, tex, this.zc); if (this.job !== now) { suit.dispose(); return; }
+      const [head, tone] = LOOKS[(from + i * 2) % LOOKS.length], [shirt, trim] = SHIRTS[i % SHIRTS.length], wear = me.kind === 'mop' ? polo(team, tone, 512) : { shirt: me.kind === 'tv' ? '#1a1c20' : shirt, trim, tone, size: 512 }, suit = await makeSuit(this.app.stage.scene, lib, { model: MODEL, head, wear }, json, tex, this.zc); if (this.job !== now) { suit.dispose(); return; }
       for (const [k, s] of [[i, suit], [i + half, suit.twin()]]) { const m = men[k]; if (this.phone) s.mesh.castShadow = false; this.men.push({ me: m, suit: s, held: this.held[k], rig: s.fit(m.kind === 'photo' ? new Sitter(s.bones, 1, null, { x: m.x, z: m.z, yaw: m.yaw, h: CUSHION }) : new Rig(s.bones, 1)), ran: false, tape: null, k: 0, look: [0, 1.4, 0] }); }
     } catch (e) { console.warn(e); } }));
   }
