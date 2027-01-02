@@ -357,10 +357,10 @@ export class Hands {
         this.balance(H, a, p, dv);
         const q = H[i];
         if (k < 1) {
-          // Swing the free hand in front of the shoulder on its way
-          // up from the hip. A straight line can fold the elbow shut.
-          const swing = 4 * k * (1 - k) * p.s;
-          const arc = dv(g * .16 * swing, 0, .24 * swing);
+          // Keep the wrist out past the midpoint of the reach, while
+          // the shoulders swing under the rim and the elbow folds.
+          const swing = 4 * k * (1 - k) * p.s * (.65 + .70 * k);
+          const arc = dv(g * .22 * swing, 0, .36 * swing);
           P = P.map((v, m) => mix(q.p[m], v, k) + arc[m]);
           for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); }
         }
