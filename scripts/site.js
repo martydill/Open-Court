@@ -43,7 +43,19 @@ function game() {
   let page = read('index.html');
   if (process.env.BUILD) page = swap(page, '>dev</span>', `>${process.env.BUILD.replace(/^v/, '')}</span>`, 'index.html');
   page = swap(page, 'src="src/main.js"', `src="${name}"`, 'index.html');
-  page = swap(page, '</script></head>', `</script><link rel="modulepreload" href="${name}"></head>`, 'index.html');
+  // The renderer imports its core by a relative URL. Point both at the
+  // minified files from the same pinned release and fetch them in parallel.
+  const [tag, map] = page.match(/<script type="importmap">(.*?)<\/script>/s);
+  const { imports } = JSON.parse(map);
+  const base = new URL('.', imports.three);
+  imports.three = new URL('three.module.min.js', base).href;
+  const core = new URL('three.core.min.js', base).href;
+  imports[new URL('three.core.js', base).href] = core;
+  const modules = [name, imports.three, core].map(src => `<link rel="modulepreload" href="${src}">`);
+  // These are always fetched, in both modes. Match fetch()'s CORS mode.
+  const data = ['data/game', 'data/moves', 'data/faces', 'crowd/fans']
+    .map(path => `<link rel="preload" href="assets/${path}.json.gz" as="fetch" crossorigin>`);
+  page = swap(page, tag, `<script type="importmap">${JSON.stringify({ imports })}</script>${modules.join('')}${data.join('')}`, 'index.html');
   const sheets = [...page.matchAll(/<link rel="stylesheet" href="(styles\/[^"]+)">/g)];
   const css = sheets.map(([, f]) => read(f)).join('\n');
   write('play/game.css', minifyCSS(css));
@@ -60,12 +72,22 @@ function clubs() {
 }
 function front() {
   const url = process.env.SITE_URL?.replace(/\/*$/, '/'), preview = url ? `<meta property="og:url" content="${url}"><meta property="og:image" content="${url}img/share.jpg">` : '';
-  write('index.html', fill('site/index.html', { preview, clubs: clubs() }));
+  const html = fill('site/index.html', { preview, clubs: clubs() });
+  // A native lazy image can load several screens ahead in a horizontal gallery.
+  // Keep the original markup available to visitors without JavaScript.
+  write('index.html', html.replace(/<img src="img\/[^"]+" loading="lazy"[^>]*>/g, img =>
+    img.replace('src=', 'data-src=') + `<noscript>${img}</noscript>`));
 }
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-cpSync(join(root, 'site/img'), join(out, 'img'), { recursive: true });
+// Only publish images referenced by the site, including the sharing card.
+const media = new Set(['share.jpg']);
+for (const f of ['site/index.html', 'site/site.css']) {
+  for (const [, name] of read(f).matchAll(/img\/([\w.-]+)/g)) media.add(name);
+}
+mkdirSync(join(out, 'img'));
+for (const f of media) copyFileSync(join(root, 'site/img', f), join(out, 'img', f));
 cpSync(join(root, 'site/fonts'), join(out, 'fonts'), { recursive: true });
 write('site.css', minifyCSS(read('site/site.css')));
 front(); game();

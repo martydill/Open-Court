@@ -5,7 +5,8 @@
 <meta property="og:type" content="website"><meta property="og:title" content="Open Court"><meta property="og:description" content="A five-on-five basketball game in 3D that runs in your browser."><meta name="twitter:card" content="summary_large_image">{{preview}}
 <link rel="icon" href="img/ball.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css"></head>
+<link rel="stylesheet" href="site.css">
+<noscript><style>img[data-src]{display:none}</style></noscript></head>
 <body id="overview">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4q0-2 2-1l14 8q2 1 0 2L7 21q-2 1-2-1z"/></symbol>
@@ -57,9 +58,9 @@
     </div>
   </div>
   <div class="rail">
-    <img src="img/camera-side.jpg" alt="New York’s Melina Nkemelu leans back and releases a fadeaway over a San Francisco defender">
-    <img src="img/two-hands.jpg" alt="Boston’s Onwudiwe rises for a two-handed dunk against Dallas at the Lamphouse">
-    <img src="img/camera-behind.jpg" alt="Fennell shoots over a Milwaukee defender with New York down two and 6.3 seconds left">
+    <img src="img/camera-side.jpg" loading="lazy" alt="New York’s Melina Nkemelu leans back and releases a fadeaway over a San Francisco defender">
+    <img src="img/two-hands.jpg" loading="lazy" alt="Boston’s Onwudiwe rises for a two-handed dunk against Dallas at the Lamphouse">
+    <img src="img/camera-behind.jpg" loading="lazy" alt="Fennell shoots over a Milwaukee defender with New York down two and 6.3 seconds left">
     <img src="img/arena.jpg" loading="lazy" alt="The Chicago Couriers and Houston Volts line up at The Grid under pink arena lights">
     <img src="img/tomahawk.jpg" loading="lazy" alt="Brooklyn’s Imani winds up for a tomahawk dunk on the beach court at sunset">
     <img src="img/camera-cinema.jpg" loading="lazy" alt="Houston’s Tremaine takes a contested jumper with the score tied at 82 against Chicago">
@@ -122,9 +123,17 @@ const rail = find('.rail'), modal = find('dialog'), video = find('dialog video')
 const background = find('.hero video'), motion = find('#motion');
 const reduced = matchMedia('(prefers-reduced-motion:reduce)');
 let animate = !reduced.matches && !navigator.connection?.saveData;
+let inView = true;
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    updateBackground();
+  }).observe(background);
+}
+document.addEventListener('visibilitychange', updateBackground);
 function updateBackground() {
-  if (animate && !modal.open) {
-    background.play().catch(() => { if (!modal.open) animate = false; });
+  if (animate && inView && !document.hidden && !modal.open) {
+    background.play().catch(e => { if (e.name !== 'AbortError') animate = false; });
   } else background.pause();
 }
 background.onplaying = () => {
@@ -149,7 +158,8 @@ updateBackground();
 
 function moveRail(direction) {
   const end = rail.scrollWidth - rail.clientWidth;
-  const step = rail.children[1].offsetLeft - rail.children[0].offsetLeft;
+  const [first, second] = rail.querySelectorAll('button');
+  const step = second.offsetLeft - first.offsetLeft;
   if (direction > 0 && rail.scrollLeft >= end - 1) rail.scrollLeft = 0;
   else if (direction < 0 && rail.scrollLeft <= 1) rail.scrollLeft = end;
   else rail.scrollLeft += direction * step;
@@ -157,20 +167,44 @@ function moveRail(direction) {
 find('.prev').onclick = () => moveRail(-1);
 find('.next').onclick = () => moveRail(1);
 
+// Start nearby images when their section or slide comes into view.
+function fetchPhoto(img) {
+  if (!img.dataset.src) return;
+  img.src = img.dataset.src;
+  delete img.dataset.src;
+}
+const photos = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  for (const entry of entries) if (entry.isIntersecting) {
+    fetchPhoto(entry.target);
+    photos.unobserve(entry.target);
+  }
+}, { rootMargin: '100px 0px' }) : null;
+const clubs = find('.clubs');
+if ('IntersectionObserver' in window) {
+  const emblems = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    clubs.classList.add('near');
+    emblems.disconnect();
+  }, { rootMargin: '200px' });
+  emblems.observe(clubs);
+} else clubs.classList.add('near');
 let images, current;
 function show(index) {
   current = (index + images.length) % images.length;
   const shot = images[current];
+  fetchPhoto(shot);
   find('figure img').src = shot.src;
   find('figure img').alt = shot.alt;
   find('figcaption').textContent = shot.alt;
 }
 for (const container of [rail, find('.courts')]) {
-  const group = [...container.children];
+  const group = [...container.querySelectorAll('img')];
   group.forEach((img, index) => {
     const button = document.createElement('button');
     img.replaceWith(button);
     button.append(img);
+    if (photos) photos.observe(img);
+    else fetchPhoto(img);
     button.onclick = () => {
       images = group;
       show(index);

@@ -62,6 +62,7 @@ h2:before{content:'';height:.93em;width:.32em;border-inline:.12em solid var(--or
 .clubs li{border-radius:8px;display:grid;justify-items:center;padding:18px 0;font-size:13px}
 .clubs b{font-size:17px}
 .clubs i{width:70px;height:70px;background:url(img/clubs.webp) calc(var(--x)*20%) calc(var(--y)*25%)/600% 500%;margin-bottom:8px}
+@media (scripting:enabled){.clubs:not(.near) i{background-image:none}}
 #courts .btn{margin:32px auto 0}
 footer{padding-block:40px;gap:28px;font-size:14px}
 footer .name{margin-right:auto}

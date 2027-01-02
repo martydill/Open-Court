@@ -18,7 +18,7 @@ test('every page of the website is whole', t => {
 
   for (const f of PAGES) {
     const page = read(f), at = new URL(f, 'https://site/base/');
-    for (const [, to] of page.matchAll(/<(?:a|link|img|script|source)\b[^>]*?\b(?:href|src|srcset)="([^"]*)"/g)) {
+    for (const [, to] of page.matchAll(/<(?:a|link|img|script|source)\b[^>]*?\b(?:href|src|data-src|srcset)="([^"]*)"/g)) {
       const url = new URL(to, at); if (url.host !== 'site') { assert.equal(url.protocol, 'https:'); continue; }
       assert.ok(!to.startsWith('/') && url.pathname.startsWith('/base/'), `${f}: ${to} only works at the root of a site`);
       const file = url.pathname.slice('/base/'.length).replace(/(^|\/)$/, '$1index.html');
@@ -30,12 +30,26 @@ test('every page of the website is whole', t => {
       const script = page.match(/<script type="module" src="([^"]+)"/)[1];
       assert.match(script, /^game-[\w-]+\.js$/);
       assert.match(page, /type="importmap".*rel="modulepreload"/s);
-      assert.deepEqual([...page.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]), [script]);
+      const { imports } = JSON.parse(page.match(/<script type="importmap">(.*?)<\/script>/s)[1]);
+      const core = imports[new URL('three.core.js', imports.three).href];
+      assert.ok(imports.three.endsWith('/three.module.min.js') && core.endsWith('/three.core.min.js'));
+      assert.deepEqual([...page.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m => m[1]), [script, imports.three, core]);
+      const data = [...page.matchAll(/rel="preload" href="([^"]+)" as="fetch" crossorigin/g)].map(m => m[1]);
+      assert.deepEqual(data, ['data/game', 'data/moves', 'data/faces', 'crowd/fans'].map(f => `assets/${f}.json.gz`));
       assert.match(page, /rel="stylesheet" href="game\.css"/);
       assert.ok(!existsSync(join(out, 'play/src')) && !existsSync(join(out, 'play/styles')));
       continue;
     }
     assert.doesNotMatch(page, /\{\{|undefined/);
+    assert.match(page, /<img src="img\/[^"]+"[^>]*fetchpriority="high"/);
+    for (const group of ['rail', 'courts']) {
+      const gallery = page.split(`<div class="${group}">`)[1].split('</div>')[0];
+      const deferred = [...gallery.matchAll(/<img data-src="([^"]+)"/g)].map(m => m[1]);
+      const fallback = [...gallery.matchAll(/<noscript><img src="([^"]+)"/g)].map(m => m[1]);
+      assert.ok(deferred.length > 0, group);
+      assert.deepEqual(deferred, fallback);
+      assert.doesNotMatch(gallery.replaceAll(/<noscript>.*?<\/noscript>/gs, ''), /<img src=/);
+    }
   }
   assert.equal(read('index.html').match(/<li style=/g).length, 30);
   assert.ok(read('index.html').includes(`${URL_}/img/share.jpg`));
