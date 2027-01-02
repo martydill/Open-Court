@@ -126,5 +126,6 @@ describe('in motion', () => {
 
 describe('in a game', () => {
   const play = (seed, mute) => { const G = game({ seed, len: 300 }), A = G.antics; if (mute) { A.start = () => { }; A.hanging = () => null; } const seen = new Set(), out = []; let done = 0, most = 0; const strike = A.strike; A.strike = (...a) => { strike.apply(A, a); done++; seen.add(a[1]); }; for (let i = 0; i < 80 / DT; i++) { G.step(DT); G.ev.length = 0; most = Math.max(most, G.p.filter(p => p.cel).length); if (i % 30 === 0) out.push(G.score.join('-'), G.ball.st, ...G.p.map(p => `${p.x.toFixed(6)} ${p.z.toFixed(6)}`)); } return { out, done, seen, most }; };
-  test('they do happen, and the same game is played without them', () => { for (const seed of [7, 9]) { const a = play(seed), b = play(seed, true); assert.deepEqual(a.out, b.out, `seed ${seed}`); assert.equal(b.done, 0); assert.ok(a.most <= 3); assert.ok(a.done > 0, `no celebration in seed ${seed}`); } });
+  // Seed 1 celebrates a three with goggles. Seed 9 wags a finger after a block.
+  test('they do happen, and the same game is played without them', () => { for (const seed of [1, 9]) { const a = play(seed), b = play(seed, true); assert.deepEqual(a.out, b.out, `seed ${seed}`); assert.equal(b.done, 0); assert.ok(a.most <= 3); assert.ok(a.done > 0, `no celebration in seed ${seed}`); } });
 });

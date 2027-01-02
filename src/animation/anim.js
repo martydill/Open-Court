@@ -273,7 +273,7 @@ export class Rig {
     } else {
       if (this.lay) this.lay.on = false;
       this.brace(s, dt); this.plant(s, dt, lift);
-      this.easeStride(); this.forward(); this.stepClearance(s, dt); this.part();
+      this.easeStride(); this.forward(); this.stepClearance(s, dt); this.part(!s.act);
     }
     this.hinge();
     let still = 0; if (!s.act) { for (const k in this.stW) if (REST.has(k)) still += this.stW[k] / is; still *= 1 - this.wm; } else if (REST.has(s.act.name)) still = 1; // how much he just stands there, for the fingers of a hand with nothing to do
@@ -579,7 +579,7 @@ export class Rig {
       const room = Math.asin(Math.min(1, Math.sin(17 * D2R) / bend));
       const t = N[q] = clamp(smooth, an - room, an + room); if (Math.abs(t) > .002) { axm(u, t, m); mm(m, 0, G, a * 9, G, a * 9); } } }
   // One leg passes the other and not through it. The clips swing them past each other so close that thicker ones than the captured man's would meet. The foot that is higher gives way, out from the hip, so that the one he stands on stays where it is
-  part() {
+  part(standing = false) {
     const { C } = this.L, P = this.P, G = this.G, S = this.s, at = n => { const i = C[n] * 3; return [P[i], P[i + 1], P[i + 2]]; }, [a, b] = P[C['L Foot'] * 3 + 1] > P[C['R Foot'] * 3 + 1] ? ['L ', 'R '] : ['R ', 'L '], m = M3(), v = V(), o = V(), was = this.apart, now = this.apart = { 'L ': [0, 0, 0], 'R ': [0, 0, 0] };
     const turn = (a, x, g) => { const H = at(a + 'Thigh'); axm(x, g, m); for (const j of ['Thigh', 'Calf', 'Foot', 'Toe0']) mm(m, 0, G, C[a + j] * 9, G, C[a + j] * 9); for (const j of ['Calf', 'Foot', 'Toe0']) { const i = C[a + j] * 3; for (let e = 0; e < 3; e++) v[e] = P[i + e] - H[e]; mv(m, 0, v, o); for (let e = 0; e < 3; e++) P[i + e] = H[e] + o[e]; } };
     const free = slack => { for (let n = 0; n < 3; n++) {
@@ -591,6 +591,15 @@ export class Rig {
     // the way out can change from one frame to the next, but a leg gets there no faster than ASIDE, and back again too, unless one would be well inside the other by then
     if (was && this.dt > 0) for (const q of ['L ', 'R ']) { const d = sub(was[q], now[q]), l = len(d), over = l - ASIDE * this.dt; if (over > 0) { const x = d.map(e => e / l); turn(q, x, over); for (let j = 0; j < 3; j++) now[q][j] += x[j] * over; } }
     free(.006);
+    // Separating close shins can tip a planted shoe through the floor
+    // after rest() has levelled it. Flex just that knee as the leg settles.
+    if (standing) for (const q of ['L', 'R']) {
+      const turn = now[q + ' '];
+      if (!turn[0] && !turn[1] && !turn[2]) continue;
+      const weight = this.ft[q === 'L' ? 0 : 1].fl * (1 - this.aw);
+      const lift = -this.sole(q) * weight;
+      if (lift > 0) this.leg2(q, 0, lift, 0);
+    }
   }
   // A shoulder comes up with the arm, and in towards the neck: the blade turns under it and the collarbone rises, or a raised arm would grow out of his ribs. The clips and most poses leave it where it hangs.
   // How high the arm is goes by the last frame, as nobody knows yet where the elbow will be in this one. A hand still gets to the place it is sent to, and the elbow bends for it, unless that place was measured
