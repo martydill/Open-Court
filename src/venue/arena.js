@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { NOISE, patchCourt } from '../shaders.js';
 import { sections } from './sections.js';
 import { videoBoard } from './video.js';
-import { grandstand } from './grandstand.js';
+import { grandstand, crowdRows } from './grandstand.js';
 import { buildFans, CREW } from './fans.js';
 import { courtArt, centerArt, WOODS } from '../art/court.js';
 import { logo } from '../art/logos.js';
@@ -74,21 +74,18 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   })));
 
   // ---- crowd: instanced billboards playing captured sit / clap / cheer frames
-  const R = dice(77), I = { p: [], a: [], t: [] };
+  const R = dice(77), seats = [];
   const front = [], assign = sections();
   const seat = (x, y, z, l, face, row, j) => {
     const [model, role] = assign(row, j, Math.floor(R() * 24));
-    I.p.push(x, y, z, face);
-    I.a.push(model, R() * 9, R(), .92 + R() * .16);
-    const g = R();
-    I.t.push(l * (.8 + g * .45), R(), R(), role);
+    seats.push(x, y, z, face, model, R() * 9, R(), .92 + R() * .16,
+      l * (.8 + R() * .45), R(), R(), role);
   };
   rows.forEach((r, i) => { const n0 = Math.floor(ring(r.d + .3, 4)[1] / .56), [P] = ring(r.d + .3, n0); P.forEach((q, j) => { if (!seatAt(q[0], q[1] - zc, i < low) || R() < .045) return; if (i < 5 && Math.abs(q[0]) < 1.5 && (q[1] > base || q[1] < 2 * zc - base)) return; const fall = reach(i); if (i < (phone ? 3 : 5) && tex.fans) { const an = Math.atan2(q[0] / hx, (q[1] - zc) / hz); front.push([q[0] + (R() - .5) * .06, r.y - .02, q[1] + (R() - .5) * .06, Math.atan2(-q[2], -q[3]), fall, Math.floor((an / Math.PI + 1) * 11.999), i ? 0 : behindBench(q[0], q[1] - zc, j)]); return; } seat(q[0] + (R() - .5) * .1, r.y - .04, q[1] + (R() - .5) * .1, fall * 1.4, Math.atan2(q[2], q[3]), i, j); }); });
-  bowlChairs(scene, front, seatC);
+  const chairs = bowlChairs(scene, front, seatC);
   for (const [x, y, z, yaw, k] of ushers(rows)) front.push([x, y, z + zc, yaw, reach(0) * .9, 24 + k, CREW, true]);
   // team benches in front of the first row, on the side the camera sees. Who sits there is up to render/sideline.js
   out.bench = buildChairs(scene, zc, [{ team, e: 1 }, { team: away, e: -1 }], dice(41));
-  const cg = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1.6, 2.4); cg.index = pl.index; cg.attributes.position = pl.attributes.position; cg.attributes.uv = pl.attributes.uv; cg.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(I.p), 4)); cg.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(I.a), 4)); cg.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(I.t), 4)); cg.instanceCount = I.p.length / 4;
   const trips = routes(rows, front, zc, reach), tripData = () => ({ value: new Float32Array(LANES * 4) });
   const house = {
     uCue: { value: new THREE.Vector2() },
@@ -106,7 +103,12 @@ export function buildArena(world, tex, rimZ, U, team, away, phone) {
   };
   out.walk(0, true);
   const crowdM = grandstand(crowdU, team, away);
-  const crowd = new THREE.Mesh(cg, crowdM); crowd.frustumCulled = false; scene.add(crowd); out.fans = tex.fans ? buildFans(scene, tex.fans, front, crowdU, R) : null; out.crowdU = crowdU; out.crowd = crowd;
+  const crowd = crowdRows(scene, new Float32Array(seats), crowdM);
+  out.showSeats = (frustum, primary) => {
+    crowd(frustum, primary);
+    if (chairs) chairs(frustum, primary);
+  };
+  out.fans = tex.fans ? buildFans(scene, tex.fans, front, crowdU, R) : null; out.crowdU = crowdU;
 
   buildStairs(scene, zc, { rows, reach, teams: [team, away], warm, uDim: crowdU.uDim, spill, house });
 

@@ -6,6 +6,7 @@ import { logo } from '../art/logos.js';
 import { lum } from '../game/league.js';
 import { PALETTE } from '../shaders.js';
 import { PANEL_LIGHT, UPPER_LIGHT } from './spill.js';
+import { seatRows } from './rows.js';
 import { HOUSE_LIGHT } from './sections.js';
 
 function signs(home, away) {
@@ -41,6 +42,23 @@ function signs(home, away) {
       }
     }
   }));
+}
+
+export function crowdRows(scene, data, material) {
+  const plane = new THREE.PlaneGeometry(1.6, 2.4), count = data.length / 12;
+  // Allow for the tallest standing pose, hop, sway and lean in the shader.
+  const centre = (v, i) => v.set(data[12 * i], data[12 * i + 1] + 1.2, data[12 * i + 2]);
+  return seatRows(scene, count, centre, new THREE.Vector3(1.2, 1.6, 1.2), [data], () => {
+    const g = new THREE.InstancedBufferGeometry();
+    g.index = plane.index;
+    g.setAttribute('position', plane.attributes.position);
+    g.setAttribute('uv', plane.attributes.uv);
+    const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(data.length), 12);
+    for (const [i, name] of ['iP', 'iA', 'iT'].entries()) {
+      g.setAttribute(name, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4));
+    }
+    return { mesh: new THREE.Mesh(g, material), buffers: [buffer] };
+  });
 }
 
 export function grandstand(U, home, away) {
