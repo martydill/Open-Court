@@ -27,6 +27,38 @@ describe('hands', () => {
   // joints and tips of the fingers, from the matrices the mesh is drawn with
   const bm = new Float32Array(L.bones.length * 16), fingers = (p, side = '') => { p.rig.write(bm); return L.bones.flatMap((b, i) => /Finger/.test(b.n) && b.n.startsWith(side) ? [[0, 1, 2].map(k => bm[i * 16 + k] * b.H[0] + bm[i * 16 + 4 + k] * b.H[1] + bm[i * 16 + 8 + k] * b.H[2] + bm[i * 16 + 12 + k])] : []); };
   // the hand comes round from somewhere else in the first moments, and may brush it then
+  test('dunk fingers stay aligned on the ball and curl forward around the rim', () => {
+    let holds = 0, wraps = 0;
+    for (const id of ['dunk-alley', 'hang-one', 'hang-two']) {
+      const last = [];
+      play(id, p => {
+        const r = p.rig;
+        r.write(bm);
+        for (const s of [0, 1]) {
+          const { hd, pn, ax } = L.palms[s], hand = L.arm[s].Ha * 9, H = L.fH[s];
+          for (let i = 3; i < 15; i++) {
+            // Measure the posed segment in the palm's frame, independent of the wrist.
+            const f = s * 15 + i, j = i % 3 === 2 ? i - 1 : i, v = sub(H[j + 1], H[j]);
+            const d = v.map((_, k) => v.reduce((n, x, m) => n + x * r.F[f * 9 + k * 3 + m], 0));
+            const local = d.map((_, k) => d.reduce((n, x, m) => n + x * r.G[hand + m * 3 + k], 0) / len(v));
+            const dot = axis => local.reduce((n, x, k) => n + x * axis[k], 0);
+            if (r.hk?.[s]?.dunk && r.cw[s] > .95) {
+              assert.ok(Math.abs(dot(ax)) < .22, id + ' sideways bend');
+              holds++;
+            }
+            const curl = Math.atan2(dot(pn), dot(hd)), prev = last[f];
+            if (prev && r.hw[s] > .1 && r.hw[s] > prev.grip + .01) {
+              const turn = curl - prev.curl;
+              assert.ok(Math.atan2(Math.sin(turn), Math.cos(turn)) > -.05, id + ' backward curl');
+              wraps++;
+            }
+            last[f] = { curl, grip: r.hw[s] };
+          }
+        }
+      });
+    }
+    assert.ok(holds && wraps);
+  });
   for (const id of ['hold', 'hold-hip', 'trick-palm', 'trick-tuck', 'trick-juggle', 'trick-finger', 'jumper', 'three', 'fade', 'layup', 'roll', 'euro', 'dunk-one', 'dunk-two', 'dunk-tomahawk', 'catch-chest']) test(`${id}: the fingers lie on the ball and not in it`, () => {
     let n = 0, bad = 0; play(id, (p, t) => { const b = t.G.ball; if (b.own !== p || b.st === 'drib' || t.t < -.5) return; n++; const d = Math.min(...fingers(p).map(v => len(sub(v, seen(b))))); if (d < CT.B - .015) bad++; assert.ok(d > CT.B - .07, `${((CT.B - d) * 100).toFixed(1)} cm deep at ${t.t.toFixed(2)}`); }); assert.ok(n > 20); assert.ok(bad < n * .02 + 18, `${bad} of ${n} pictures`);
   });

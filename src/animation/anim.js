@@ -79,14 +79,16 @@ export class MoveLib {
   // Fingers over a bar such as the rim, and round it. The bar lies across the palm, RIM_GRIP from the wrist: [out of the palm, along the fingers] for a man
   // of scale 1. Every finger starts from its own knuckle, so each is laid against the bar by itself: a bone leaves its joint along the line that just clears the far side.
   wrap(j) {
-    this.rimQ = Float32Array.from(this.fing.subarray(0, 120)); const [out, along] = RIM_GRIP, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    this.rimAngles = [[], []]; this.palms = []; const [out, along] = RIM_GRIP, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     for (let s = 0; s < 2; s++) {
       const S = s ? 'R' : 'L', hd = nz(Array.from(j.arm[S].hd)), pn = square(j.arm[S].pn, hd), ax = cr(hd, pn, [0, 0, 0]), w = j.H[S + ' Hand'], at = n => { const v = j.H[`${S} Finger${n}`].map((x, k) => x - w[k]); return [dot(v, hd), dot(v, pn), dot(v, ax)]; };
+      this.palms.push({ hd, pn, ax });
       for (let f = 1; f < 5; f++) {
         const J = ['', '1', '2'].map(k => at(f + k)), by = out + J[0][2] ** 2 / (2 * RING); let [x, y] = J[0], was = 0; // by: the ring curves away from the fingers at the edges of the hand
         for (let k = 0; k < 3; k++) {
           const m = Math.min(k, 1), dx = J[m + 1][0] - J[m][0], dy = J[m + 1][1] - J[m][1], rest = Math.atan2(dy, dx), l = len2(dx, dy), D = len2(along - x, by - y); let to = Math.atan2(by - y, along - x); if (to < -.5) to += 2 * Math.PI;
-          to = clamp(to - Math.asin(Math.min(1, ROUND / D)), was, was + 1.75); was = to; x += l * Math.cos(to); y += l * Math.sin(to); const h = (to - rest) / 2, o = (s * 15 + f * 3 + k) * 4, n = Math.sin(h); for (let q = 0; q < 3; q++) this.rimQ[o + q] = ax[q] * n; this.rimQ[o + 3] = Math.cos(h);
+          to = clamp(to - Math.asin(Math.min(1, ROUND / D)), was, was + 1.75); was = to; x += l * Math.cos(to); y += l * Math.sin(to);
+          this.rimAngles[s][f * 3 + k] = to - rest;
         }
       }
     }
@@ -278,7 +280,7 @@ export class Rig {
     this.hinge();
     let still = 0; if (!s.act) { for (const k in this.stW) if (REST.has(k)) still += this.stW[k] / is; still *= 1 - this.wm; } else if (REST.has(s.act.name)) still = 1; // how much he just stands there, for the fingers of a hand with nothing to do
     // Close a fist on the way up, before the arm reaches the first beat.
-    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += this.pace(i, h, (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16))))); if (h && !h.soft && this.hsm) { this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; this.hsv[i] = 0; } if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) { q[i] = l; this.hsv[i] = 0; } else { /* a calm one gathers speed first */ const D = gap(l, q[i]) || 1, k = Math.min(1 - Math.exp(-dt * h.soft), h.calm ? (this.hsv[i] + SURGE * dt) * dt / D : 1); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; this.hsv[i] = dt > 0 ? D * k / dt : 0; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } const ball = h && h.on && h.wrap == null; /* and not the rim */ if (ball && !h.c) h.c = this.held(h); this.handover(i, h, s, dt); this.hoist(i, h); if (this.hk && this.hk[i] && (this.ik[i] > .02 || ball && this.inside(i, h.c))) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); { const on = h && (h.on || h.c) && !h.wrap ? h.w * (h.cup ?? 1) * (1 - (h.tip || 0) ** 4) : 0; this.cw[i] += (on - this.cw[i]) * (1 - Math.exp(-dt * (on > this.cw[i] ? 22 : 30))); } this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); for (const n in this.sh[i]) this.sh[i][n] += ((n === 'rest' ? fg ? 0 : still * (1 - this.ik[i]) : n === 'tight' ? h && h.tight || 0 : h && h.shape === n ? (n === 'fist' ? sm(0, .32, h.w) : h.w) : 0) - this.sh[i][n]) * (1 - Math.exp(-dt * 14)); if (!s.on?.paired) this.offHim(i, s.on); this.easeArm(i, h, s.act?.dunk); this.clear(i, h); this.limit(i); if (s.on?.paired) this.offHim(i, s.on.skip === i ? null : s.on); } this.cross(s.hands); this.raised(0); this.raised(1); if (dt > 0) { this.vy = this.py == null ? 0 : (this.P[1] - this.py) / dt; this.py = this.P[1]; }
+    for (let i = 0; i < 2; i++) { const h = s.hands && s.hands[i], tw = h ? h.w : 0; this.ik[i] += this.pace(i, h, (tw - this.ik[i]) * (1 - Math.exp(-dt * (h && h.rate || (this.hk && this.hk[i] && this.hk[i].arc ? 9 : 16))))); if (h && !h.soft && this.hsm) { this.hsm[i] = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; this.hsv[i] = 0; } if (h && h.soft) { const q = this.hsm || (this.hsm = [null, null]), l = [h.p[0] - s.x, h.p[1], h.p[2] - s.z]; if (!q[i] || this.ik[i] < .05) { q[i] = l; this.hsv[i] = 0; } else { /* a calm one gathers speed first */ const D = gap(l, q[i]) || 1, k = Math.min(1 - Math.exp(-dt * h.soft), h.calm ? (this.hsv[i] + SURGE * dt) * dt / D : 1); for (let j = 0; j < 3; j++) q[i][j] += (l[j] - q[i][j]) * k; this.hsv[i] = dt > 0 ? D * k / dt : 0; } h.p = [q[i][0] + s.x, q[i][1], q[i][2] + s.z]; } const ball = h && h.on && h.wrap == null; /* and not the rim */ if (ball && !h.c) h.c = this.held(h); this.handover(i, h, s, dt); this.hoist(i, h); if (this.hk && this.hk[i] && (this.ik[i] > .02 || ball && this.inside(i, h.c))) { this.reach(i, this.hk[i], this.ik[i]); } else { this.sl[i] = null; if (this.eb) this.eb[i] = null; } const fg = s.fing ? s.fing[i] : 0; this.wrist(i, s, dt); { const on = h && (h.on || h.c) && h.wrap == null ? h.w * (h.cup ?? 1) * (1 - (h.tip || 0) ** 4) : 0; this.cw[i] += (on - this.cw[i]) * (1 - Math.exp(-dt * (on > this.cw[i] ? 22 : 30))); } this.fw[i] += (fg - this.fw[i]) * (1 - Math.exp(-dt * 14)); this.gr[i] += ((s.grip ? s.grip[i] : 0) - this.gr[i]) * (1 - Math.exp(-dt * 28)); this.hw[i] += ((h && h.wrap || 0) - this.hw[i]) * (1 - Math.exp(-dt * 28)); this.pt[i] += ((h && h.tip || 0) - this.pt[i]) * (1 - Math.exp(-dt * 16)); for (const n in this.sh[i]) this.sh[i][n] += ((n === 'rest' ? fg ? 0 : still * (1 - this.ik[i]) : n === 'tight' ? h && h.tight || 0 : h && h.shape === n ? (n === 'fist' ? sm(0, .32, h.w) : h.w) : 0) - this.sh[i][n]) * (1 - Math.exp(-dt * 14)); if (!s.on?.paired) this.offHim(i, s.on); this.easeArm(i, h, s.act?.dunk); this.clear(i, h); this.limit(i); if (s.on?.paired) this.offHim(i, s.on.skip === i ? null : s.on); } this.cross(s.hands); this.raised(0); this.raised(1); if (dt > 0) { this.vy = this.py == null ? 0 : (this.P[1] - this.py) / dt; this.py = this.P[1]; }
     return this;
   }
   // A man turns with some weight, at the rate s.loose, unless an act, a spin or a drop step says exactly where he is: he may be told to look one way in one frame and another in the next, and his body doesn't shake for it, nor does he spin at full speed from one frame to the next. vyaw: how fast he turns, in radians a second.
@@ -1260,9 +1262,48 @@ export class Rig {
       for (let k = 0; k < 3; k++) { e[k] = P[a + k] + d[k] * l1 * ca + p[k] * l1 * sa; t[k] = P[a + k] + d[k] * D2; u[k] = e[k] - P[a + k]; f[k] = t[k] - e[k]; } nz(u); nz(f); cr(p, d, hg); nz(hg); fr(f, hg, m); mm(m, 0, A.Rf, 0, m2, 0);
       if (n) { Q = wristed(f, mv(m2, 0, A.pn, V()), F, N, sg); const was = at; at = this.slide(i, h, hold, hold.map((v, k) => v - Q[1][k] * on[0] - Q[0][k] * on[1])); if (n > 1 && len3(at[0] - was[0], at[1] - was[1], at[2] - was[2]) < .002) n = 1; } }
     this.aside[i] = push; this.sl[i] = this.slid; for (let k = 0; k < 9; k++) G[A.F * 9 + k] = m2[k]; fr(u, hg, m); mm(m, 0, A.Ru, 0, G, A.U * 9); this.hand(i, hd, pn); for (let k = 0; k < 3; k++) { P[b + k] = e[k]; P[c + k] = t[k]; } const c0 = h.c || hold; if (c0) for (let k = 0; k < 3; k++) this.cb[i][k] = c0[k] - t[k]; }
+  // Keep each long finger in its own plane through the dunk. Aiming each
+  // segment separately at a ball beyond the fingertips can split them sideways.
+  dunkFinger(s, i, q, X) {
+    const L = this.L, { hd, pn, ax } = L.palms[s], H = L.fH[s], k = i % 3, root = i - k;
+    const grip = this.hw[s], cup = this.cw[s], Z = this.cz;
+    if (cup > .01) {
+      // Tangent from the knuckle to the ball in the plane of flexion.
+      // The thumb has already located the ball in the hand frame in cup().
+      const v = this.cv, wrist = L.H[s ? 'R Hand' : 'L Hand'];
+      for (let j = 0; j < 3; j++) v[j] = this.cc[j] + wrist[j] - H[root][j];
+      const x = dt3(v, hd), y = dt3(v, pn), side = dt3(v, ax);
+      const radius = (BALL + .011) / this.s;
+      const r = Math.sqrt(Math.max(0, radius * radius - side * side));
+      const tangent = Math.atan2(y, x) - Math.asin(Math.min(1, r / Math.max(.001, len2(x, y))));
+      const bend = clamp(tangent, -.32, .48) + [.12, .39, .60][k];
+      const spread = (root / 3 - 2.35) * (s ? -1 : 1) * .105;
+      const a = H[Math.min(i, root + 1)], b = H[Math.min(i, root + 1) + 1], d = this.cd;
+      for (let j = 0; j < 3; j++) {
+        v[j] = b[j] - a[j];
+        d[j] = hd[j] * Math.cos(bend) + pn[j] * Math.sin(bend) + ax[j] * spread;
+      }
+      // Blend rotations so the segments keep their length as the hand closes.
+      nz(v); nz(d);
+      const axis = cr(v, d, this.cx), scale = 1 / Math.sqrt(2 + 2 * dt3(v, d));
+      for (let j = 0; j < 3; j++) q[j] += (axis[j] * scale - q[j]) * cup;
+      q[3] += (.5 / scale - q[3]) * cup;
+    }
+    // The last joint can turn past 180 degrees. Follow the signed curl
+    // around the bar instead of taking a quaternion shortcut backwards.
+    for (let j = 0; j < 3; j++) q[j] *= 1 - grip;
+    q[3] += (1 - q[3]) * grip;
+    const norm = Math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2);
+    for (let j = 0; j < 4; j++) q[j] /= norm;
+    q2m(q, 0, X, 0);
+    if (grip > .001) {
+      axm(ax, grip * L.rimAngles[s][i], Z);
+      mm(Z, 0, X, 0, X, 0);
+    }
+  }
   // Fingers on a ball lie on it: each bone in turn swings toward the middle of the ball, or away from it, until its far end rests on the leather. X: how that bone is turned within the hand, changed in place,
   // i: which it is, five fingers of three with the thumb first, w: how much of it. Everything here is measured from the wrist, in the hand's own frame. The ball is where reach found it, for this hand
-  cup(s, i, X, w) {
+  cup(s, i, X, w, hinge) {
     const L = this.L, H = L.fH[s], J = this.cj, c = this.cc, k = i % 3;
     const d = this.cd, o = this.cv, ax = this.cx, Z = this.cz;
     const a = k ? H[i - 1] : L.H[s ? 'R Hand' : 'L Hand'];
@@ -1294,7 +1335,8 @@ export class Rig {
     // intersect it must still open fully, even on a loose ball.
     w *= 1 - sm(.005, .045, D - l - R);
     const by = Math.min(clamp(at - to, -.7, k ? .95 : .60) * w, this.contact ? Math.max(-1.1, at - to) : 1);
-    cr(d, ax, o); if (len(o) > 1e-6) { nz(o); axm(o, by, Z); mm(Z, 0, X, 0, X, 0); mv(Z, 0, d, d); } for (let j = 0; j < 3; j++) J[j] += d[j];
+    if (hinge) o.set(hinge); else cr(d, ax, o);
+    if (len(o) > 1e-6) { nz(o); axm(o, hinge && this.hk?.[s]?.wrap != null ? by * sm(0, .5, this.cw[s]) : by, Z); mm(Z, 0, X, 0, X, 0); mv(Z, 0, d, d); } for (let j = 0; j < 3; j++) J[j] += d[j];
   }
   // From his wrist to the middle of the ball. ball: where that is drawn, if it is anywhere near him: then his fingers give way to it, too, when that hand has nothing to do with it
   by(s) { const a = this.L.arm[s].Ha * 3, b = this.cb[s]; if (this.ball) for (let k = 0; k < 3; k++) b[k] = this.ball[k] - this.P[a + k]; return b; }
@@ -1332,7 +1374,15 @@ export class Rig {
   }
   // fill a skinning matrix array (column-major 4x4 per bone); uniform scale is baked in
   write(bm) { const L = this.L, G = this.G, P = this.P, S = this.s, v = this.wv || (this.wv = V()), X = this.wx || (this.wx = M3()), Y = this.wy || (this.wy = M3()), Z = this.wz || (this.wz = M3()), F = this.F, FP = this.FP || (this.FP = new Float32Array(90)), tw = [], ar = [], full = [0, 0];
-    for (let s = 0; s < 2; s++) { const A = L.arm[s], I = A.Ha * 9, near = this.touching(s), fw = this.fw[s], a = Math.min(1, Math.floor(fw)), k = fw - a; for (let i = 0; i < 15; i++) { const q = this.fq || (this.fq = new Float32Array(4)), x = (a * 30 + s * 15 + i) * 4, y = x + 120; let d = 0; for (let j = 0; j < 4; j++) d += L.fing[x + j] * L.fing[y + j]; let l = 0; for (let j = 0; j < 4; j++) { q[j] = L.fing[x + j] * (1 - k) + (d < 0 ? -k : k) * L.fing[y + j]; l += q[j] * q[j]; } l = 1 / Math.sqrt(l); for (let j = 0; j < 4; j++) q[j] *= l; for (const [gw, B] of [[this.gr[s], L.hookQ], [this.hw[s], L.rimQ], [this.pt[s], L.tipQ], [this.sh[s].three, L.shapeQ.three], [this.sh[s].fist, L.shapeQ.fist], [this.sh[s].rest * (1 - this.sh[s].fist), L.shapeQ.rest]]) if (gw > .01) { const o = (s * 15 + i) * 4; let e = 0; for (let j = 0; j < 4; j++) e += q[j] * B[o + j]; l = 0; for (let j = 0; j < 4; j++) { q[j] = q[j] * (1 - gw) + (e < 0 ? -gw : gw) * B[o + j]; l += q[j] * q[j]; } l = 1 / Math.sqrt(l); for (let j = 0; j < 4; j++) q[j] *= l; } q2m(q, 0, X, 0); if (this.cw[s] > .01 || near) this.cup(s, i, X, this.cw[s]); const o = (s * 15 + i); mm(G, I, X, 0, F, o * 9); const pi = L.fpar[i], H = L.fH[s][i], hp = pi < 0 ? L.H[s ? 'R Hand' : 'L Hand'] : L.fH[s][pi]; for (let j = 0; j < 3; j++) v[j] = (H[j] - hp[j]) * S; mv(pi < 0 ? G : F, pi < 0 ? I : (s * 15 + pi) * 9, v, v); for (let j = 0; j < 3; j++) FP[o * 3 + j] = v[j] + (pi < 0 ? P[A.Ha * 3 + j] : FP[(s * 15 + pi) * 3 + j]); }
+    for (let s = 0; s < 2; s++) { const A = L.arm[s], I = A.Ha * 9, near = this.touching(s), fw = this.fw[s], a = Math.min(1, Math.floor(fw)), k = fw - a; for (let i = 0; i < 15; i++) { const q = this.fq || (this.fq = new Float32Array(4)), x = (a * 30 + s * 15 + i) * 4, y = x + 120; let d = 0; for (let j = 0; j < 4; j++) d += L.fing[x + j] * L.fing[y + j]; let l = 0; for (let j = 0; j < 4; j++) { q[j] = L.fing[x + j] * (1 - k) + (d < 0 ? -k : k) * L.fing[y + j]; l += q[j] * q[j]; } l = 1 / Math.sqrt(l); for (let j = 0; j < 4; j++) q[j] *= l; for (const [gw, B] of [[this.gr[s], L.hookQ], [this.pt[s], L.tipQ], [this.sh[s].three, L.shapeQ.three], [this.sh[s].fist, L.shapeQ.fist], [this.sh[s].rest * (1 - this.sh[s].fist), L.shapeQ.rest]]) if (gw > .01) { const o = (s * 15 + i) * 4; let e = 0; for (let j = 0; j < 4; j++) e += q[j] * B[o + j]; l = 0; for (let j = 0; j < 4; j++) { q[j] = q[j] * (1 - gw) + (e < 0 ? -gw : gw) * B[o + j]; l += q[j] * q[j]; } l = 1 / Math.sqrt(l); for (let j = 0; j < 4; j++) q[j] *= l; }
+      if (i >= 3 && (this.hw[s] > .001 || this.hk?.[s]?.dunk || this.hk?.[s]?.wrap != null)) {
+        this.dunkFinger(s, i, q, X);
+        if (near) this.cup(s, i, X, 0, L.palms[s].ax);
+      } else {
+        q2m(q, 0, X, 0);
+        if (this.cw[s] > .01 || near) this.cup(s, i, X, this.cw[s]);
+      }
+      const o = (s * 15 + i); mm(G, I, X, 0, F, o * 9); const pi = L.fpar[i], H = L.fH[s][i], hp = pi < 0 ? L.H[s ? 'R Hand' : 'L Hand'] : L.fH[s][pi]; for (let j = 0; j < 3; j++) v[j] = (H[j] - hp[j]) * S; mv(pi < 0 ? G : F, pi < 0 ? I : (s * 15 + pi) * 9, v, v); for (let j = 0; j < 3; j++) FP[o * 3 + j] = v[j] + (pi < 0 ? P[A.Ha * 3 + j] : FP[(s * 15 + pi) * 3 + j]); }
       // forearm twist, then shoulder twist
       const ang = (B, H, ax) => { mT(G, B, X); mm(X, 0, H, 0, Y, 0); const t = Y[0] + Y[4] + Y[8]; let w = Math.sqrt(Math.max(0, 1 + t)) / 2, x, y, z; if (w > .1) { x = (Y[7] - Y[5]) / (4 * w); y = (Y[2] - Y[6]) / (4 * w); z = (Y[3] - Y[1]) / (4 * w); } else { x = Math.sqrt(Math.max(0, 1 + Y[0] - Y[4] - Y[8])) / 2; y = Math.sqrt(Math.max(0, 1 - Y[0] + Y[4] - Y[8])) / 2; z = Math.sqrt(Math.max(0, 1 - Y[0] - Y[4] + Y[8])) / 2; if (Y[7] < Y[5]) x = -x; if (Y[2] < Y[6]) y = -y; if (Y[3] < Y[1]) z = -z; } let r = 2 * Math.atan2(x * ax[0] + y * ax[1] + z * ax[2], w); return Math.atan2(Math.sin(r), Math.cos(r)); };
       const hand = this.hh || (this.hh = M3()); for (let j = 0; j < 9; j++) hand[j] = G[I + j]; tw[s] = clamp(ang(A.F * 9, hand, A.f), -2.2, 2.2); const p1 = this.p1 || (this.p1 = V()), p2 = this.p2 || (this.p2 = V()); mv(G, A.c * 9, A.u, p1); mv(G, A.U * 9, A.u, p2); { const c = L.C.Spine2 * 9; full[s] = sm(...BUNCHED, p2[0] * G[c + 1] + p2[1] * G[c + 4] + p2[2] * G[c + 7]); } between(p1, p2, Z); const sw = (this.sw || (this.sw = [M3(), M3()]))[s]; mm(Z, 0, G, A.c * 9, sw, 0); for (let j = 0; j < 9; j++) hand[j] = G[A.U * 9 + j]; mT(sw, 0, X); mm(X, 0, hand, 0, Y, 0); { const t = Y[0] + Y[4] + Y[8], w = Math.sqrt(Math.max(1e-4, 1 + t)) / 2; ar[s] = 2 * Math.atan2(((Y[7] - Y[5]) * A.u[0] + (Y[2] - Y[6]) * A.u[1] + (Y[3] - Y[1]) * A.u[2]) / (4 * w), w); ar[s] = Math.atan2(Math.sin(ar[s]), Math.cos(ar[s])); } }
