@@ -270,7 +270,7 @@ Passes and catches are in `passes.js`: where the ball and both hands go, how he 
 
 For two-handed passes, `Throws.hands` turns the thumbs down and points the fingers along the pass once the ball has gone. A bounce pass aims lower than a chest pass.
 
-When a pass starts at the hip, `Flight.held` draws the ball forward before it crosses the body. On a baseball pass the guide hand leaves early so it can move straight out for balance. Both changes leave the release frame alone.
+When a pass starts at the hip, `Flight.held` draws the ball forward before it crosses the body. `Passing.pass` keeps the visible offset from the last hold in court coordinates. Fade it out over the same 110 ms as the gather. Dropping it on the first frame pulls the guide hand back just as it starts to move forward. Check the mirrored baseball pass in `test/body.test.js` and the lateral offset in `test/passes.test.js`. The guide hand leaves early so it can move straight out for balance. The release frame stays the same.
 
 `Throws.catching` eases the change in predicted catch height after a bounce. By the final 40 ms the receiver aims directly at the new height. On contact, `Throws.bring` draws the hands and ball toward the body together as the elbows bend. This extra motion fades into the hold by 140 ms. Interceptions have their own recovery. See the catch depth and joint motion checks in `test/body.test.js`.
 

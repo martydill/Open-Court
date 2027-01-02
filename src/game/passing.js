@@ -16,7 +16,16 @@ export class Passing {
       if (m > .25) s = s * .3 - 6 * Math.acos(clamp((dx * i.x + dz * i.z) / (d * m), -1, 1)) + (next ? G.plays.spot ? 20 : 3.6 : 0); else s += (next ? 5 : 0) + (G.dh(c) > G.dh(q) ? .4 : 0) - (G.halfcourt.front && q.z * G.dir(c.team) < 0 ? 9 : 0); if (s > bs) { bs = s; best = q; }
     } return best;
   }
-  pass(p, q) { const G = this.G; if (!q || G.ball.own !== p || p.act || G.phase === 'inb' && G.inbounds.cur.p === p && !G.inbounds.cur.ready) return; p.sp = p.bk = p.hs = null; const b = G.ball, d = hyp(q.x - p.x, q.z - p.z); p.act = { name: 'pass', t: 0, rate: 1, to: q, d, overlay: true, ...this.style(p, q, d) }; b.st = 'pact'; q.catchT = 1.2; }
+  pass(p, q) {
+    const G = this.G, b = G.ball;
+    if (!q || b.own !== p || p.act || G.phase === 'inb' && G.inbounds.cur.p === p && !G.inbounds.cur.ready) return;
+    p.sp = p.bk = p.hs = null;
+    const d = hyp(q.x - p.x, q.z - p.z);
+    p.act = { name: 'pass', t: 0, rate: 1, to: q, d, overlay: true, ...this.style(p, q, d) };
+    if (b.st === 'hold' && b.lead) p.act.holdOffset = b.lead;
+    b.st = 'pact';
+    q.catchT = 1.2;
+  }
   // --------------------------------------------------------------- how he throws it
   // What there is to go by, see animation/passes.js. d: metres to his man; risk: how likely somebody is in the way; press: whether one is right there; turn: how far he would have to turn;
   // rim: his man is under the basket; big: a forward or a center; iq: how well he passes
