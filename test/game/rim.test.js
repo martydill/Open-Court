@@ -18,6 +18,14 @@ function finish(distance = 3.4, pounds = 215, dunk = 'two') {
   return { G, p, a };
 }
 
+test('the first frame of a dunk can be posed before the ball advances', () => {
+  const { G, p } = finish(3.4, 215, 'double');
+  G.poseAll(DT);
+  for (const hand of ['L Hand', 'R Hand']) {
+    assert.ok(p.rig.bone(hand, [0, 0, 0]).every(Number.isFinite));
+  }
+});
+
 test('a fast approach drives the ball harder and carries the hips farther under the rim', () => {
   function watch(d) {
     const { G, a } = finish(d);

@@ -218,6 +218,8 @@ export class Hands {
   }
   // the arm reaches from the shoulder through the ball, and the palm turns over it on the way to the rim
   dunking({ p, a, c, s, dv, H }, at) {
+    // A new gather can be posed before the first ball update supplies the shoulders.
+    a.sh ??= this.G.dunks.drawn(p, a, a.t, p.x, p.z, p.yaw).sh;
     const D = a.D, K = D.ball, end = K[K.length - 1][0], t = a.t, fly = D.meet && t < D.meet && (!D.toss || a.toss), w = fly ? Math.max(sm(D.meet - .34, D.meet - .10, t), D.toss ? 1 - sm(D.toss + .02, D.toss + .20, t) : 0) : D.toss && t < D.toss ? 0 : sm(K[0][0] - .13, K[0][0], t + (a.t0 > K[0][0] - .1 ? .1 : 0)), ph = curve(K, t, 4) * Math.PI / 180, u = clamp((t - end) / (a.rel - end), 0, 1), rim = a.back ? -1.9 : -1.45, snap = sm(.30, 1, u), palm = ph * (1 - snap) + (rim + Math.round((ph - rim) / (2 * Math.PI)) * 2 * Math.PI) * snap, m = sm(-.3, .3, curve(K, t, 2));
     const held = fly ? this.reachFor(D.toss ? at : this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw, D.meet).b, a.sh, .74 * p.s) : D.meet && t < end ? this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw).b /* where he carries it: as he catches a lob it is still beside that for a frame, and his hands would jump there and back */ : at, /* he reaches for where he will have a lob, not after it as it goes round behind his head */ wait = D.swap && t < D.swap ? this.G.dunks.drawn(p, a, t, p.x, p.z, p.yaw, D.swap).b : at; if (D.toss && !fly && t < D.toss) return;
     if (!a.two && !D.swap && !D.meet) { this.gather({ p, a, dv, H }, at, D.free ? 1 - sm(D.free[0][0] - .06, D.free[0][0] + .12, t) : (1 - sm(.46, .60, t)) * (1 - sm(.16, .28, curve(K, t, 1)))); } // the free hand is on the ball until he goes up, or until it swings out to the other side, where that arm could only follow it through him
@@ -321,11 +323,23 @@ export class Hands {
         P[0] += a.ux * reach * deep; P[1] -= (.03 + follow) * deep; P[2] += a.uz * reach * deep;
       }
       if (!a.lastH) a.lastH = []; if (main && a.lastH[i] && !a.lastH[i].left) { a.lastH[i].left = true; a.lastH[i].p = p.rig.bone(i ? 'R Hand' : 'L Hand', [0, 0, 0]); } /* where it really was, which may be short of the place it was sent to */ if (main && T < .06 && a.lastH[i]) { const k = 1 - Math.pow(1 - T / .06, 1.6), q = a.lastH[i]; P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } // on from where the dunk left it
-      if (!main && a.D.free) { const k = sm(0, .34, T); this.balance(H, a, p, dv); const q = H[i]; if (k < 1) { P = P.map((v, m) => mix(q.p[m], v, k)); for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); } } w = 1; } // from where it was held out
+      if (!main && a.D.free) {
+        const k = sm(0, .34, T);
+        this.balance(H, a, p, dv);
+        const q = H[i];
+        if (k < 1) {
+          // Swing the free hand in front of the shoulder on its way
+          // up from the hip. A straight line can fold the elbow shut.
+          const arc = dv(0, 0, .20 * 4 * k * (1 - k) * p.s);
+          P = P.map((v, m) => mix(q.p[m], v, k) + arc[m]);
+          for (let m = 0; m < 3; m++) { f[m] = mix(q.f[m], f[m], k); n[m] = mix(q.n[m], n[m], k); }
+        }
+        w = 1;
+      }
       // While he can still grab the bar, let the wrists trail above
       // the shoulders. Otherwise a late catch starts down at his chest.
-      const reachBack = a.user && !a.lost && !a.miss && !a.hg ? .09 * (1 - sm(.26, .52, T)) : 0;
-      const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - .12 - reachBack);
+      const release = a.user && !a.lost && !a.miss && !a.hg ? .21 : .12;
+      const go = a.dropped ? a.dt : keep ? 0 : Math.max(0, T - release);
       if (a.dropped) {
         // After the fingers open the wrists descend with the shoulders.
         // Bring the arms down in front while he still has room to land.
