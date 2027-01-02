@@ -94,8 +94,10 @@ export class Match {
       app.setGraphics(b.dataset.v, app.pace.automatic); showQuality();
     };
     showQuality();
-    $('crt').checked = $('crt2').checked = app.picture.crt = this.opts.crt;
-    both('crt', 'crt2', on => { app.picture.crt = on; keep('crt', on); });
+    for (const effect of ['crt', 'sprites']) {
+      $(effect).checked = $(effect + '2').checked = app.picture[effect] = this.opts[effect];
+      both(effect, effect + '2', on => { app.picture[effect] = on; keep(effect, on); });
+    }
     both('scaling', 'scaling2', on => app.setGraphics(app.pace.preset, on));
     $('scaling').checked = $('scaling2').checked = app.pace.automatic;
     let heard = false; if (touch) document.body.classList.add('touch'); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.pause(); heard = isOn(); if (heard) sound(false); } else if (heard) sound(true); });

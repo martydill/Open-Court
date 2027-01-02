@@ -4,6 +4,7 @@ Notes for changes to `src/render/`, `src/venue/`, `src/art/` and `src/shaders.js
 
 ## The picture
 
+- Retro 2D sprites samples the scene on a grid with 240 cells across the shorter side. In the final pass, use linear depth to outline silhouettes on the background side and reduce each colour channel to four bits after grading. Keep the curved coordinates before snapping for the CRT mask and rim.
 - CRT mode uses the existing bloom and neighbouring pixels in the final pass. Keep the scanlines and RGB mask in output pixels after colour grading, outside the temporal history. The shader bends the image and scanlines together. `Stage.project` uses the inverse in `crt.js` to align taps and the shot meter. Check the round trip with `test/render/crt.test.js`. Reduced motion freezes the noise in this pass.
 
 - For portraits, keep `EPIDERMIS` after the scan normals and before the sweat beads. `IRIS` shades the recessed iris, then `CORNEA` adds the reflections over the lit eye. Both come from `src/characters/portrait.js`. Check at least a dark and a light iris under the same lamps and compare the two eyes as the camera moves.
