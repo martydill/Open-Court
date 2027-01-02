@@ -28,7 +28,17 @@ export class Squad {
   }
   meshes() { return [...this.players.flatMap(p => [p.mesh, p.hair, p.lash, p.band]), ...this.coaches.map(c => c.mesh), ...this.sideline.meshes(), ...this.officials.meshes(), ...this.press.meshes()]; }
   // everybody made of several materials
-  bodies() { return [...this.players.map(p => p.mesh), ...this.coaches.map(c => c.mesh), ...this.sideline.crew.map(c => c.S.mesh), ...this.sideline.staff.map(c => c.suit.mesh), ...this.officials.men.map(c => c.suit.mesh), ...this.press.men.map(c => c.suit.mesh)]; }
+  bodies() {
+    const meshes = this.casters ??= [];
+    meshes.length = 0;
+    for (const p of this.players) meshes.push(p.mesh);
+    for (const c of this.coaches) meshes.push(c.mesh);
+    for (const c of this.sideline.crew) meshes.push(c.S.mesh);
+    for (const c of this.sideline.staff) meshes.push(c.suit.mesh);
+    for (const c of this.officials.men) meshes.push(c.suit.mesh);
+    for (const c of this.press.men) meshes.push(c.suit.mesh);
+    return meshes;
+  }
   shells(k) { for (const p of this.players) p.shells(k); this.sideline.shells(k); }
   // --------------------------------------------------------------- clothes and faces
   // Players are dressed one at a time so a change of line-up never stalls a frame for long.
@@ -45,7 +55,7 @@ export class Squad {
   }
   dress(i) {
     const { G, teams, kits, mode, showcase } = this.app, p = G.p[i], look = p.pl.look;
-    if (!this.faces.ready(look.head)) { this.faces.load(look.head).then(() => this.dressSoon(i)); return; }
+    if (!this.faces.ready(look.head)) { this.faces.load(look.head).then(() => this.dressSoon(i), e => console.warn(e)); return; }
     const scan = mode === 'menu' && showcase.star === p && this.closeUp?.ready(look.head) ? this.closeUp : null;
     this.players[i].dress(p.pl, teams[p.team], kits[p.team], scan);
     if (p.face) p.face.mood = look.mood;
@@ -54,7 +64,12 @@ export class Squad {
   features(men) { return this.lend ? Promise.all(men.map(p => this.lend(kin(p)))).catch(e => { console.warn(e); }) : null; }
   dressSoon(i) { if (!this.queue.includes(i)) this.queue.push(i); }
   // everybody on the floor; in practice your five, since you can change places with any of them
-  dressAll() { const { G } = this.app; this.queue.length = 0; G.p.forEach((p, i) => { if (G.o.solo ? i < 5 : !p.off) this.dress(i); }); this.sideline.dressAll(); }
+  dressAll(onlyMine = false) {
+    const { G } = this.app, five = onlyMine || G.o.solo;
+    this.queue.length = 0;
+    G.p.forEach((p, i) => { if (five ? i < 5 : !p.off) this.dress(i); });
+    this.sideline.dressAll();
+  }
   async hireCoaches(lib, teams, host, suits = Squad.loadCoaches(teams)) {
     for (const c of this.coaches.splice(0)) c.dispose();
     const coaches = await Promise.all(suits.map(async (suit, k) => {

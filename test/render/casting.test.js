@@ -9,6 +9,27 @@ describe('the parts of a man in his shadow', () => {
   test('are one where they lie together and show the same side', () => { assert.deepEqual(spans(joined(row(3, 6, 9, 12), [look(0), look(0), look(2), look(2)])), [[0, 9], [9, 21]]); });
   test('leave out what isn’t shown, and nothing else', () => { assert.deepEqual(spans(joined(row(3, 6, 9), [look(2), look(2, { visible: false }), look(2)])), [[0, 3], [9, 9]]); });
   test('stay apart when there are holes in the picture, or a gap in the list', () => { assert.deepEqual(spans(joined(row(3, 6), [look(2), look(2, { alphaTest: .4 })])), [[0, 3], [3, 6]]); assert.deepEqual(spans(joined([{ start: 0, count: 3, materialIndex: 0 }, { start: 6, count: 3, materialIndex: 0 }], [look(2)])), [[0, 3], [6, 3]]); });
+  test('reused shadow groups follow changing visibility and are put back after an error', () => {
+    const groups = row(3, 6, 9), geometry = { groups }, material = [look(0), look(0), look(0)];
+    const man = { visible: true, geometry, material };
+    let first;
+    const lamps = { needsUpdate: true, render() {
+      if (!first) {
+        first = geometry.groups[0];
+        assert.deepEqual(spans(geometry.groups), [[0, 18]]);
+        throw new Error('draw failed');
+      }
+      assert.equal(geometry.groups[0], first);
+      assert.deepEqual(spans(geometry.groups), [[0, 3], [9, 9]]);
+    } };
+    castTogether({ shadowMap: lamps }, () => [man, man]);
+    assert.throws(() => lamps.render(), /draw failed/);
+    assert.equal(geometry.groups, groups);
+    material[1].visible = false;
+    lamps.render();
+    assert.equal(geometry.groups, groups);
+    assert.deepEqual(groups, row(3, 6, 9));
+  });
   test('are only joined while shadows are drawn', () => {
     const groups = row(3, 6), man = { visible: true, geometry: { groups }, material: [look(0), look(0)] }, away = { visible: false, geometry: { groups }, material: man.material }; let seen = null, n = 0; const lamps = { needsUpdate: true, render() { n++; seen = [man, away].map(o => o.geometry.groups.length); } };
     castTogether({ shadowMap: lamps }, () => [man, away]); lamps.render(); assert.deepEqual(seen, [1, 2]); assert.equal(man.geometry.groups, groups); assert.deepEqual(groups, row(3, 6)); lamps.needsUpdate = false; lamps.render(); assert.deepEqual(seen, [2, 2]); assert.equal(n, 2);

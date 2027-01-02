@@ -26,18 +26,18 @@ export class Match {
   get busy() { return this.loading; } set busy(on) { this.loading = on; for (const p of PANELS) $(p).inert = on; }
   roster(t) { const c = this.app.teams[t]; return c.league ? c.roster : this.menus.roster(c); }
   // the first n men of each club: their faces
-  heads(n) { return new Set([0, 1].flatMap(t => this.roster(t).slice(0, n).map(p => p.look.head))); }
+  heads(n, onlyMine = false) { return new Set((onlyMine ? [0] : [0, 1]).flatMap(t => this.roster(t).slice(0, n).map(p => p.look.head))); }
   show(panel) { this.menus.moved(); for (const p of PANELS) $(p).hidden = p !== panel; $('hud').hidden = NO_HUD.includes(panel); }
   // Escape: one step back, like the button that leaves the screen. Some screens have none, and nor does one that is loading
   back() { if (this.busy) return; const p = PANELS.map($).find(e => !e.hidden); p?.querySelector('[data-back]')?.click(); }
   // names and colours of the two clubs around the score
   nameBars() { ['bh', 'bv'].forEach((id, i) => paint($(id), this.app.teams[i].col[0])); ['nA', 'nB'].forEach((id, i) => { $(id).textContent = this.app.teams[i].abbr; }); buttons('who').forEach((b, i) => { b.textContent = this.roster(0)[i].name; }); }
   // --------------------------------------------------------------- loading
-  async say(s) { $('wT').textContent = s; announce(s); $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); }
+  async say(s) { $('wT').textContent = s; announce(s); $('wait').hidden = false; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); }
   // get everything for the chosen match-up. False when it failed or was already going.
   async prepare(solo) {
     if (this.busy) return false; this.busy = true; const { app } = this, a = TEAMS[app.fixture.me], b = TEAMS[app.fixture.op]; $('wL').replaceChildren(...(solo ? [badge(a, 120)] : [badge(a, 110), badge(b, 110)])); $('wS').textContent = solo ? '' : tr('{one} against {two}', { one: `${a.city} ${a.nick}`, two: `${b.city} ${b.nick}` });
-    const say = app.isOpen && [...this.heads(5)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say(tr('Getting ready')); await app.openArena(say); } catch (e) { console.error(e); announce($('wT').textContent = tr('Something did not load. Check your connection and try again.')); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
+    const say = app.isOpen && [...this.heads(5, solo)].every(app.squad.faces.ready, app.squad.faces) ? null : s => this.say(s); try { if (say) await say(tr('Getting ready')); await app.openArena(say, { onlyMine: solo }); } catch (e) { console.error(e); announce($('wT').textContent = tr('Something did not load. Check your connection and try again.')); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
     for (const p of app.squad.players) if (!p.key) p.mesh.visible = false; return true;
   }
   soundOn() { try { if ($('sd').checked) sound(true); } catch (e) { } }
@@ -50,12 +50,30 @@ export class Match {
   async practice(who = 0, place = this.opts.court) { this.soundOn(); if (!await this.prepare(true) || !await this.enter(place)) return; const { app } = this; app.marks.clear(); document.body.classList.add('solo'); this.begin({ solo: true, who, len: 1e9, ret: $('br').checked, stand: placeOf(place).stand }); this.showWho(); }
   // go to a place to practice, which takes a moment the first time. False when it could not be built
   async enter(place) {
-    const { app } = this; this.busy = true; try { if (!app.stage.has(place)) await this.say(tr('Opening the {place}', { place: small(tr(placeOf(place).name)) })); await app.stage.fetch(place); const fresh = !app.stage.has(place); app.place(place); if (fresh) await app.compile(); return true; } catch (e) { console.error(e); app.place(null); announce($('wT').textContent = tr('That court did not open. Try another one.')); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
+    const { app } = this;
+    this.busy = true;
+    try {
+      const fresh = !app.stage.has(place);
+      const notice = fresh && this.say(tr('Opening the {place}', { place: small(tr(placeOf(place).name)) }));
+      await Promise.all([notice, app.stage.fetch(place)]);
+      app.place(place);
+      if (fresh) await app.compile();
+      return true;
+    } catch (e) { console.error(e); app.place(null); announce($('wT').textContent = tr('That court did not open. Try another one.')); await wait(2400); $('wait').hidden = true; return false; } finally { this.busy = false; }
   }
   begin(o) {
-    const { app } = this; document.body.classList.toggle('locked', !!o.lock); app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); this.guide.brief(!!o.solo); app.graphics.flash(); if (document.activeElement) document.activeElement.blur(); setTimeout(() => { this.loadFaces(); app.squad.faces.trim(this.heads(10)); }, 2500);
+    const { app } = this; document.body.classList.toggle('locked', !!o.lock); app.newGame({ user: true, tip: !o.solo, diff: this.opts.diff, auto: $('as').checked, ...o }); app.stage.house(0); app.demo = false; app.mode = 'play'; if (app.booked) app.office.tipOff(app.G); $('wait').hidden = true; this.show(null); this.guide.brief(!!o.solo); app.graphics.flash(); if (document.activeElement) document.activeElement.blur();
+    const game = app.G;
+    if (!o.solo) setTimeout(() => {
+      if (app.G !== game) return;
+      this.loadFaces();
+      app.squad.faces.trim(this.heads(10));
+    }, 2500);
   }
-  loadFaces() { for (const k of this.heads(10)) this.app.squad.faces.load(k); }
+  loadFaces() {
+    // Prefetching is optional. A failed entry can be retried when it is needed.
+    for (const k of this.heads(10)) this.app.squad.faces.load(k).catch(() => { });
+  }
   // --------------------------------------------------------------- practice
   showWho() { const { G } = this.app; press('who', (b, i) => !!G.o.solo && G.p.indexOf(G.practice.man) === i); }
   shooter(i) { const { app } = this; app.G.practice.start(i); app.squad.dress(i); this.showWho(); this.refresh(); }
