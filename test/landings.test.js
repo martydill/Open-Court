@@ -90,3 +90,22 @@ test('the next jump interrupts recovery and the catch keeps the new landing cloc
   assert.equal(jumps.size, 2);
   assert.ok(caught);
 });
+
+test('weight and descent speed change compression while the first plant stays on time', () => {
+  function load(id, lb) {
+    const take = new Take(L, { ...players[0], lb }, list.find(item => item.id === id), false);
+    const frames = record(take, () => {
+      const { rig } = take.p, d = rig.act?.landing;
+      if (!(d?.t >= 0 && d.t < .25)) return null;
+      return { sink: d.sink, hips: rig.bone('Pelvis', [0, 0, 0])[1], t: take.t };
+    }).filter(Boolean);
+    return { sink: Math.max(...frames.map(f => f.sink)), low: Math.min(...frames.map(f => f.hips)), at: frames[0].t };
+  }
+  for (const id of ['jumper', 'rebound-two', 'layup', 'hang-two']) {
+    const light = load(id, 165), heavy = load(id, 275);
+    assert.equal(heavy.at, light.at, id);
+    assert.ok(heavy.sink > light.sink && heavy.low < light.low, id);
+    assert.ok(heavy.sink <= .042, 'bounded extra leg compression');
+  }
+  assert.ok(load('dunk-plant-two', 215).sink > load('jumper', 215).sink);
+});

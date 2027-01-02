@@ -46,14 +46,9 @@ export class Posing {
     G.flight.as(p, () => this.hands.place(f), origin); G.holds.duels.pose(f); if (f.screen) p.mode = { stance: .8, idle: .2 };
     f.rest = p.rest = f.tf > (p.rest ? .35 : .6) && f.sp < .5 && !own && !a && !p.emo && p.stun <= 0 && (G.phase === 'dead' || f.near > 6); if (f.rest) { p.A.g = f.idle = null; if (f.cel) f.rest = false; else this.hands.onKnees(f); } if (!a && !p.emo) this.hands.relax(f);
     if (G.unseen) return; // nobody is looking, and this is what takes the time
-    if (a && (a.hg || a.sag)) this.sink(f, dt); if (a && a.name === 'block') G.arms.rise(f, dt); let jolt = this.lean(p, a, f.work, { ...f, cel: f.cel || f.poise });
+    if (a && (a.hg || a.sag || a.regrip && a.kp)) this.sink(f, dt); if (a && a.name === 'block') G.arms.rise(f, dt); let jolt = this.lean(p, a, f.work, { ...f, cel: f.cel || f.poise });
     if (f.recoil) jolt = f.recoil.map((v, i) => v + (jolt?.[i] || 0));
     const pose = { lent: f.lent, x: origin.x, z: origin.z, yaw: p.yaw, loose: a && (own || a.name !== 'block') || p.emo || p.sp ? 0 : own ? 50 : 26, vf: f.vf, vl: f.vl, push: f.push, mode: f.upright ? 'ready' : p.mode, drib: own && f.ball.st === 'drib' ? this.dribble(p) : null, base: this.footing(f), nod: f.cel ? f.cel.head : f.poise ? f.poise.head : null, round: f.idle && f.idle.round ? f.idle.round * into(p.A.g) : 0, gest: f.ag, sty: p.sty, stroll: p.A.stroll, grip: f.GR, ...this.body(p, a, f.rim), ...(f.work ? { shrug: f.work.shrug, legs: f.work.legs || null, turn: f.work.turn || 0 } : f.cel || f.poise ? { shrug: (f.cel || f.poise).shrug } : null), act: f.act, lift: f.lift, hands: f.H, fing: f.F, look: this.gaze(f), lookW: f.lie ? 0 : this.gazeWeight(f), lie: f.lie, pitch: this.pitch(f), quick: f.work || a && a.dunk && !a.hg ? 18 : f.cel || f.poise ? 14 : 0, twist: f.work ? f.work.twist : f.cel ? f.cel.twist : f.poise ? f.poise.twist : 0, shift: f.poise ? f.poise.shift : f.work?.shift || 0, seat: f.work?.seat || 0, on: G.holds.against(p, f.hold), ...this.low(f), cut: f.cut, crouch: f.screen ? .075 : p.sp ? .08 : own || (f.def && f.near < 5) ? .05 : 0, jolt };
-    if (a?.hg && !a.dropped) {
-      // Ease into the swing from the catch. The grip stays on the bar.
-      const lag = (1 - clamp(a.hg / .14, 0, 1)) ** 2;
-      pose.x = mix(p.x, a.hx, lag); pose.z = mix(p.z, a.hz, lag);
-    }
     balance(f, pose); travel(f, pose); react(G, f, pose); p.rig.update(pose, dt); G.flight.settle(p, origin);
   }
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)
@@ -78,20 +73,35 @@ export class Posing {
   sink(f, dt) {
     const { p, a, H } = f, S = p.s;
     if (a.dropped) {
-      f.lift -= (a.sag || 0) * (1 - sm(0, .28, a.dt));
-      // The clip resumes partway through a fall. Let the hips pick
-      // up speed again before joining it at the landing.
-      f.lift += 2.6 * a.dt * (1 - clamp(a.dt / .14, 0, 1)) ** 2;
+      // The clip now accelerates from the grip. Fade the arm stretch
+      // over this particular drop, reaching the original pose at plant.
+      const { vy, duration } = a.fall;
+      f.lift += vy * a.dt * Math.max(0, 1 - a.dt / duration);
+      f.lift -= (a.sag || 0) * (1 - sm(0, duration, a.dt));
       return;
     }
-    // The catch puts the jump clock back at the grip height. Start
-    // the stretch from the last visible height and downward speed.
+    if (a.regrip && !a.hg) {
+      // The free descent can already be below the hang pose before
+      // the arms straighten. Ease into the new lift on that approach.
+      const root = p.rig.lift(this.G.L.root(a.clip, a.t, [0, 0, 0])[1]) * S;
+      if (p.rig.py != null) f.lift = Math.min(f.lift, p.rig.py + Math.max(.6, p.rig.vy) * dt - root);
+      return;
+    }
+    // The catch puts the jump clock back at the grip height. A late
+    // catch may have descended farther than the usual arm stretch.
     if (!a.sag && a.hg <= dt && p.rig.py != null) {
-      a.sag = clamp(a.descent.top - p.rig.py - clamp(p.rig.vy, -1.8, 0) * dt, 0, .09 * S);
+      const next = p.rig.py + clamp(p.rig.vy, a.regrip ? -.8 : -1.8, 0) * dt;
+      a.sag = a.regrip ? a.descent.top - next : clamp(a.descent.top - next, 0, .09 * S);
     }
     let by = Infinity; for (const i of [0, 1]) if (H[i] && H[i].wrap > .5) { const u = p.rig.bone(i ? 'R UpperArm' : 'L UpperArm', [0, 0, 0]), q = H[i].p, x = u[0] - q[0], z = u[2] - q[2], R = HANGING * S * p.rig.armL; by = Math.min(by, Math.sqrt(Math.max(0, R * R - x * x - z * z)) - (q[1] - u[1])); }
     if (by === Infinity) by = 0; else by -= this.G.antics.lift(p, f.rim); // neither hand has hold of it yet; and a man who pulls himself up is meant to be that much higher
-    a.sag = clamp((a.sag || 0) + by * (1 - Math.exp(-dt * 24)), 0, .20 * S); f.lift -= a.sag;
+    if (a.regrip) {
+      // Load the shoulders progressively. The hips can swing above
+      // their resting height when they are well past the rim.
+      const step = clamp(by * (1 - Math.exp(-dt * 24)), -1.8 * dt, 1.8 * dt);
+      a.sag = clamp((a.sag || 0) + step * sm(0, .05, a.hg), -.15 * S, .30 * S);
+    } else a.sag = clamp((a.sag || 0) + by * (1 - Math.exp(-dt * 24)), 0, .20 * S);
+    f.lift -= a.sag;
   }
   // A change of hands with a clip of its own, from the hips up. His legs keep their own stride: he may be going faster or slower than the man in the clip.
   handChange(p) { const q = p.cr, { clip } = MOVES[q.k || 'cross']; return clip ? { name: clip + (q.a < 0 ? '' : '~'), t: q.t / q.d * this.G.L.clips[clip].dur, fade: .10, low: 0 } : null; }
@@ -183,10 +193,17 @@ export class Posing {
     const bend = sm(0, .12, a.hg) * (a.dropped ? 1 - sm(0, .12, a.dt) : 1);
     // On a spin the hips carry on first. Let the shoulders follow as the hands leave the iron.
     const release = a.D.spin ? sm(a.rel - .04, a.rel + .12, a.t) : sm(a.rel + .20, a.rel + .34, a.t);
+    // A late catch can start with the hips already past the bar.
+    // Let the torso and legs rotate into that angle over several frames.
+    let tilt = a.th;
+    if (a.regrip) {
+      const last = a.gripTilt || 0, step = 5 * this.G.dt;
+      a.gripTilt = tilt = last + clamp(tilt - last, -step, step);
+    }
     const square = (a.two || a.D.swap ? sm(first - .06, first + .08, a.t) : a.kp || a.hg ? sm(.06, .30, a.rt || 0) : 0) * (a.kp || a.hg ? 1 : 1 - release);
     return {
       square: square * (1 - Math.abs(turn) * (rim?.D.free ? .65 : .38)), shrug: up || a.kp ? 1 : sm(a.rel - .22, a.rel - .05, a.t) * (1 - sm(a.rel + .12, a.rel + .30, a.t)) * mix(1, .6, sm(.12, .32, a.high)),
-      tilt: a.th ? -a.th * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, tuck * (a.down ? .36 : .12) + (a.hg ? .35 * a.th : 0) + (rim ? rim.D.knees[0] * rim.up : 0), tuck * .22 + .25 * bend + (rim ? rim.D.knees[1] * rim.up : 0), rim?.D.legs), stand: !!a.ft || a.D.base === 'shot' && a.t < .38, turn: this.dunkTurn(a) + turn, actLean: lean * (a.hg ? .3 : 1) };
+      tilt: tilt ? -tilt * (Math.sin(p.yaw) * a.ux + Math.cos(p.yaw) * a.uz) : 0, legs: this.dunkLegs(a, tuck * (a.down ? .36 : .12) + (a.hg ? .35 * tilt : 0) + (rim ? rim.D.knees[0] * rim.up : 0), tuck * .22 + .25 * bend + (rim ? rim.D.knees[1] * rim.up : 0), rim?.D.legs), stand: !!a.ft || a.D.base === 'shot' && a.t < .38, turn: this.dunkTurn(a) + turn, actLean: lean * (a.hg ? .3 : 1) };
   }
   // The captured jump is a layup: he turns his side to the rim on the way up and his back to it coming down. For a dunk he comes round to face it as
   // he leaves the floor, with the dunking shoulder a little ahead if he uses one hand.

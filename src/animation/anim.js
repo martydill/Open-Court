@@ -807,7 +807,10 @@ export class Rig {
       return null;
     }
     if (mark && mark.t < -.09) {
-      const d = a.landing ||= { vx, vz };
+      const d = a.landing ||= { vx, vz, down: 0 };
+      // Sample the descent before the support knee starts to compress.
+      // Keep this measurement on the rig, independent of the game clock.
+      d.down = Math.max(d.down, -(this.vy || 0));
       const w = 1 - Math.exp(-dt * 22);
       d.vx += (vx - d.vx) * w;
       d.vz += (vz - d.vz) * w;
@@ -823,6 +826,11 @@ export class Rig {
       const speed = len2(d.vx, d.vz), across = c * d.vx - n * d.vz;
       // Step to the outside on a drift, back on the opposite foot on a fade.
       const backwards = n * d.vx + c * d.vz < -.35;
+      // The legs absorb the vertical impact and part of the run. Lock
+      // the load before bending so the bend cannot amplify itself.
+      const down = mark.down ?? Math.max(d.down, -(this.vy || 0));
+      const energy = (mark.mass || 1) * (down * down + .25 * speed * speed);
+      d.impact = sm(1, 17, energy);
       d.settle = mark.settle;
       d.side = Math.abs(across) > .35 ? Math.sign(across) : backwards ? -mark.side : mark.side;
       d.run = sm(.18, 1.5, speed);
@@ -835,8 +843,13 @@ export class Rig {
     // A blocker is still reaching on the way down. Let him finish
     // that reach before transferring his weight.
     const load = sm(-.07, .012, t) * (1 - sm(end, .27, t)) * (a.name === 'block' ? sm(0, .11, t) : 1);
+    // A heavier arrival takes longer to absorb. Sit back over the
+    // support leg first, then take the remaining load on both feet.
+    const low = .055 + .04 * d.impact;
+    const compression = d.impact * sm(-.01, low, t) * (1 - sm(low + .02, .27, t));
+    d.sink = .042 * compression;
     d.shift = d.side * (.075 * step - .046) * load;
-    d.seat = (.035 - .22 * (n * d.x + c * d.z) * step) * load;
+    d.seat = (.035 - .22 * (n * d.x + c * d.z) * step) * load + .048 * compression;
     // Keep the second shoe clear, even for a nearly vertical jump.
     d.up = (.039 + .05 * d.run) * sm(-.09, 0, t) * (1 - sm(.015, end, t));
     if (d.run && step && !d.planted) {
@@ -919,7 +932,7 @@ export class Rig {
     for (let k = 0; k < 2; k++) { const q = k ? 'R' : 'L', f = F[k]; if (!f.on) continue; const a = C[q + ' Thigh'] * 3, b = C[q + ' Calf'] * 3, c = C[q + ' Foot'] * 3, l = (len3(P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]) + len3(P[c] - P[b], P[c + 1] - P[b + 1], P[c + 2] - P[b + 2])) * .996, hx = P[c] + ox(f) - P[a], hz = P[c + 2] + oz(f) - P[a + 2], H = P[a + 1] - P[c + 1] - Math.min(0, f.up), m2 = l * l - hx * hx - hz * hz; need = Math.max(need, m2 > 0 ? H - Math.sqrt(m2) : .07); }
     // The block clip also carries a rebounder down. Absorb the landing just after
     // toe contact, while the clip still owns the legs, then settle into his stance.
-    const land = block ? .14 * sm(.74, .85, this.act.t) * block : s.landing || 0;
+    const land = (block ? .14 * sm(.74, .85, this.act.t) * block : s.landing || 0) + (landing?.sink || 0);
     // Load the takeoff leg before the captured jump, then extend it.
     const clip = s.act?.gather && s.act.name, t = s.act?.t || 0;
     const finish = clip === 'layup' || clip === 'layup~', twoFoot = clip === 'twoFoot' || clip === 'twoFoot~', shot = isShot(clip);
