@@ -1,33 +1,99 @@
-// Everybody wears the one pair of shorts on the player model, and no two hang alike.
+// The shorts start smooth. The cloth rig supplies the folds when a leg bends.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAMS } from '../src/game/league.js';
-import { unpack } from '../src/animation/anim.js';
-import { drape, Shorts } from '../src/characters/drape.js';
+import { Rig, unpack } from '../src/animation/anim.js';
+import { ClothRig, NCL } from '../src/animation/cloth.js';
+import { hem, lighten, Shorts } from '../src/characters/drape.js';
+import { Slack } from '../src/characters/slack.js';
 import { fitWaist } from '../src/characters/waist.js';
-import { motionJson } from './helpers.js';
+import { TEAMS } from '../src/game/league.js';
+import { DT, lib, motionJson } from './helpers.js';
 
 const g = motionJson(), M = g.geo.meta, u = n => unpack(g.geo.data[n], g.geo.shape[n]).slice(), ix = u('idx'), N = u('nor'), ao = u('ao'), groups = []; M.groups.reduce((o, n) => { groups.push([o, o + n]); return o + n; }, 0);
-const P = Float32Array.from(u('pos'), v => M.pos[0] + v / 65535 * M.pos[1]); fitWaist(P, u('si'), u('sw'), ix, groups[5], groups[6]); const shorts = new Shorts(P, ix, groups[6], g.H), cloth = [...new Set(ix.subarray(...groups[6]))];
-const men = TEAMS.flatMap(t => t.roster), some = men.filter((_, i) => i % 9 === 0), five = TEAMS[5].roster.slice(0, 5), wear = p => { const m = { P: P.slice(), N: new Int8Array(N), A: ao.slice() }; shorts.apply(m.P, m.N, m.A, drape(p)); return m; };
-const middle = cloth.filter(v => P[v * 3 + 1] > .64 && P[v * 3 + 1] < .98), angle = (a, b, o) => Math.acos(Math.min(1, (a[o] * b[o] + a[o + 1] * b[o + 1] + a[o + 2] * b[o + 2]) / Math.hypot(a[o], a[o + 1], a[o + 2]) / Math.hypot(b[o], b[o + 1], b[o + 2]))) * 180 / Math.PI;
+const P = Float32Array.from(u('pos'), v => M.pos[0] + v / 65535 * M.pos[1]);
+hem(P, N, ix, groups[6]);
+const si = u('si'), sw = u('sw');
+fitWaist(P, si, sw, ix, groups[5], groups[6]);
+const shorts = new Shorts(P, ix, groups[6], g.H);
+const Q = P.slice(), n = N.slice();
+shorts.apply(Q, n);
 
-test('no two players have the same folds', () => { assert.equal(new Set(men.map(p => JSON.stringify(drape(p)))).size, men.length); });
-
-test('a player keeps his folds when he changes club and number', () => { const p = men[7]; assert.deepEqual(drape({ ...p, num: '99', key: 'L7' }), drape(p)); });
-
-test('men who stand side by side are told apart by their shorts', () => {
-  const worn = five.map(wear); for (let i = 0; i < 5; i++) for (let j = 0; j < i; j++) { const t = middle.reduce((s, v) => s + angle(worn[i].N, worn[j].N, v * 3), 0) / middle.length; assert.ok(t > 3, `${five[i].name} and ${five[j].name}: the cloth faces another way by only ${t.toFixed(1)} degrees`); }
+test('the shorts and jersey release their folds when the player stands up', () => {
+  const pos = Q.slice();
+  new Slack(pos, ix, groups[5]).apply(pos, n.slice());
+  const panel = shorts.fitLegs(si, sw, g.bones);
+  const cloth = new ClothRig(pos, si, sw, ix, groups[5], groups[6], g.H, panel);
+  const state = cloth.state(), offset = (g.bones.length + 1) * 16;
+  const bm = new Float32Array(offset + NCL * 4);
+  const p = TEAMS[0].roster[0], rig = new Rig(lib(), p.s, p.look.b);
+  rig.phase = .1;
+  rig.idleT = 1;
+  const settle = mode => {
+    for (let i = 0; i < 120; i++) {
+      rig.update({ x: 0, z: 0, yaw: 0, vf: 0, vl: 0, mode }, DT);
+      rig.write(bm);
+      cloth.step(state, bm, DT, offset);
+    }
+  };
+  // The upper rings store local compression, the lower rings store shear.
+  const peak = (start, count) => Math.max(...Array.from({ length: count }, (_, i) =>
+    Math.abs(bm[offset + 4 * (start + i) + 3])));
+  settle('stance');
+  assert.ok(Math.max(peak(0, 8), peak(16, 8)) > .5);
+  assert.ok(peak(32, 10) > .5);
+  settle('idle');
+  for (const [start, count] of [[0, 8], [16, 8], [32, 10]]) {
+    assert.ok(peak(start, count) < .15);
+    assert.ok(peak(start + count, count) < .3);
+  }
 });
 
-test('only the shorts change, and the waistband stays as it was fitted', () => {
-  const on = new Set(cloth), { P: Q, A } = wear(men[3]); for (let v = 0; v < ao.length; v++) if (!on.has(v) || P[v * 3 + 1] > 1.05) { assert.equal(A[v], ao[v]); for (let k = v * 3; k < v * 3 + 3; k++) assert.ok(Math.abs(Q[k] - P[k]) < 1e-6); }
+test('the front of each thigh loses the creases sculpted into the original mesh', () => {
+  // Measure how abruptly the upward tilt changes along the hanging fabric.
+  // Exclude the gusset and the turn into the waistband.
+  for (const leg of [0, 1]) {
+    let before = 0, after = 0, count = 0;
+    for (const [i, v] of shorts.at.entries()) {
+      const o = 3 * v, y = P[o + 1];
+      if (shorts.where[i].leg !== leg || y < .68 || y > .94 || P[o + 2] < .065 || Math.abs(P[o]) < .045) continue;
+      for (const j of shorts.near[i]) {
+        const b = 3 * shorts.at[j];
+        if (Math.abs(P[b + 1] - y) < .01) continue;
+        before += (N[o + 1] - N[b + 1]) ** 2;
+        after += (n[o + 1] - n[b + 1]) ** 2;
+        count++;
+      }
+    }
+    assert.ok(count > 100);
+    assert.ok(after < .4 * before, `leg ${leg} retained ${after / before} of the variation`);
+  }
 });
 
-test('folds stay small, go in and out only, and tear nothing', () => {
-  const same = new Map(); for (const v of cloth) { const k = [0, 1, 2].map(q => Math.round(P[v * 3 + q] * 2e4)).join(); same.set(k, [...same.get(k) || [], v]); }
-  for (const p of some) {
-    const { P: Q, N: n, A } = wear(p); for (const v of cloth) { const o = v * 3, d = Math.hypot(Q[o] - P[o], Q[o + 1] - P[o + 1], Q[o + 2] - P[o + 2]); assert.ok(d < .04, `${p.name}: ${(d * 1000).toFixed(1)} mm`); assert.ok(Math.abs(Math.hypot(n[o], n[o + 1], n[o + 2]) - 127) < 2); assert.ok(A[v] <= ao[v]); }
-    for (const l of same.values()) for (const v of l) for (let q = 0; q < 3; q++) assert.ok(Math.abs(Q[v * 3 + q] - Q[l[0] * 3 + q]) < 1e-4);
+test('only the shorts change, and the waistband stays as fitted', () => {
+  const cloth = new Set(ix.subarray(...groups[6]));
+  for (let v = 0; v < P.length / 3; v++) {
+    if (cloth.has(v) && P[v * 3 + 1] < 1.045) continue;
+    for (let k = v * 3; k < v * 3 + 3; k++) {
+      assert.equal(Q[k], P[k]);
+      assert.equal(n[k], N[k]);
+    }
+  }
+});
+
+test('the cut stays close to the legs and holds together across texture seams', () => {
+  for (const [v, i] of shorts.all) {
+    const o = v * 3, b = shorts.at[i] * 3;
+    assert.ok(Math.hypot(Q[o] - P[o], Q[o + 1] - P[o + 1], Q[o + 2] - P[o + 2]) < .018);
+    assert.ok(Math.abs(Math.hypot(n[o], n[o + 1], n[o + 2]) - 127) < 2);
+    for (let k = 0; k < 3; k++) assert.ok(Math.abs(Q[o + k] - Q[b + k]) < 1e-4);
+  }
+});
+
+test('lightening the shadows between the legs leaves the other materials alone', () => {
+  const a = ao.slice(), cloth = new Set(ix.subarray(...groups[6]));
+  lighten(a, ix, groups[6]);
+  for (let v = 0; v < a.length; v++) {
+    if (cloth.has(v)) assert.ok(a[v] >= 140 && a[v] >= ao[v]);
+    else assert.equal(a[v], ao[v]);
   }
 });

@@ -2,8 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ClothRig, NCL } from '../src/animation/cloth.js';
-import { Shorts, drape, hem } from '../src/characters/drape.js';
-import { TEAMS } from '../src/game/league.js';
+import { Shorts, hem } from '../src/characters/drape.js';
 import { unpack } from '../src/animation/anim.js';
 import { refinePlayer, fitHead } from '../src/characters/detail.js';
 import { scanDepth, contour } from '../src/characters/scan.js';
@@ -82,24 +81,22 @@ test('both sides of the new texture seams stay together under skinning', () => {
   assert.ok(seams > 30);
 });
 
-test('highlights follow the folds without breaking up on the short edges', () => {
+test('the smooth shorts have no sharp changes of light on the short edges', () => {
   const shorts = new Shorts(mesh.pos, mesh.ix, [mesh.ix.length - groups[6], mesh.ix.length], H);
-  for (const player of TEAMS[0].roster.slice(0, 3)) {
-    const n = mesh.nor.slice();
-    shorts.apply(mesh.pos.slice(), n, mesh.more[0].slice(), drape(player));
-    // Compare each normal with the surrounding ring. A smooth turn
-    // cancels out, while alternating light and dark triangles stand out.
-    let rough = 0;
-    shorts.near.forEach((ring, i) => {
-      const v = shorts.at[i];
-      for (let k = 0; k < 3; k++) {
-        const mean = sum(ring.map(j => n[shorts.at[j] * 3 + k])) / ring.length;
-        rough += ((n[v * 3 + k] - mean) / 127) ** 2;
-      }
-    });
-    const rms = Math.sqrt(rough / shorts.at.length);
-    assert.ok(rms < .070, player.name + " has an uneven fold (" + rms + ")");
-  }
+  const n = mesh.nor.slice();
+  shorts.apply(mesh.pos.slice(), n);
+  // Compare each normal with the surrounding ring. A smooth turn
+  // cancels out, while alternating light and dark triangles stand out.
+  let rough = 0;
+  shorts.near.forEach((ring, i) => {
+    const v = shorts.at[i];
+    for (let k = 0; k < 3; k++) {
+      const mean = sum(ring.map(j => n[shorts.at[j] * 3 + k])) / ring.length;
+      rough += ((n[v * 3 + k] - mean) / 127) ** 2;
+    }
+  });
+  const rms = Math.sqrt(rough / shorts.at.length);
+  assert.ok(rms < .070, `uneven normals on the shorts (${rms})`);
 });
 
 test('shorts clear the knees and every cloth spring has an anchor at either detail level', () => {
@@ -111,6 +108,7 @@ test('shorts clear the knees and every cloth spring has an anchor at either deta
   for (const { mesh: m, groups: g } of [{ mesh: cut, groups: meta.groups }, refinePlayer(cut, meta.groups)]) {
     const last = m.ix.length, join = last - g[6];
     const shorts = new Shorts(m.pos, m.ix, [join, last], H);
+    shorts.apply(m.pos, m.nor);
     const panel = shorts.fitLegs(m.si, m.sw, boneNames);
     const rig = new ClothRig(m.pos, m.si, m.sw, m.ix, [join - g[5], join], [join, last], H, panel);
     const counts = [0, 0];
