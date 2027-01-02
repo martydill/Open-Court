@@ -24,7 +24,7 @@ export class Arms {
   hands(f) { this[f.arm.hands](f, f.arm); }
   // --------------------------------------------------------------- off the floor
   jumping(f) {
-    const { p, a } = f; if (!a || a.name !== 'block' || a.one != null) return null; const s = a.show ||= this.show(p, a), T = s.board ? BOARDS : CONTESTS, D = T[s.kind], g = s.side, v = K => K ? curve(K, a.t, 1) : 0, up = sm(.16, .34, a.t) * (1 - sm(.66, .84, a.t)), q = this.slapping(p, a), e = q ? sm(SLAP.draw[0], .03, q.T) * (1 - sm(.10, .34, q.u)) * (a.far ??= this.far(p, a, q, g)) : 0; p.down = { D, s, t: 0 };
+    const { p, a } = f; if (!a || a.name !== 'block' || a.one != null) return null; const s = a.show ||= this.show(p, a), T = s.board ? BOARDS : CONTESTS, D = T[s.kind], g = s.side, v = K => K ? curve(K, a.t, 1) : 0, up = sm(.16, .34, a.t) * (1 - sm(.66, .84, a.t)), q = this.slapping(p, a), e = q ? sm(SLAP.draw[0], .03, q.T) * (1 - sm(.10, .34, q.u)) * (a.far ??= this.far(p, a, q, g)) : 0; p.down = { D, s, t: 0, swat: !!a.hit };
     // Load before takeoff. Stay low on landing to change direction again.
     const gather = 1 - sm(.11, .23, a.t), land = sm(.64, a.land, a.t);
     return { hands: 'inTheAir', D, s, t: a.t, slap: q, body: { twist: -(v(D.twist) + SLAP.turn * e) * g, lean: v(D.lean) + SLAP.lean * e, bend: (v(D.bend) + SLAP.bend * e) * g, sink: .14 * gather + .12 * land, bow: .18 * gather + .12 * land, shrug: (D.two ? .5 : .28) * up + SLAP.shrug * e, legs: this.legs(D, s, a.t), turn: this.face(a.t), feet: null } };

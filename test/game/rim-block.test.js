@@ -9,10 +9,38 @@ import { CT, DT, empty, lib, put } from '../helpers.js';
 const L = lib(), list = catalogue(L);
 const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 
+// Track both arms through the change of action at landing. Subtract
+// shoulder travel so a hard fall alone cannot look like an arm snap.
+function trackArm(rig, i, label) {
+  const { U, F, Ha } = rig.L.arm[i];
+  let previous, velocity, palm;
+  return elapsed => {
+    const point = bone => [0, 1, 2].map(k => rig.P[bone * 3 + k] - rig.P[U * 3 + k]);
+    const now = [point(F), point(Ha)], rotation = rig.G.slice(Ha * 9, Ha * 9 + 9);
+    if (previous) {
+      const step = now.map((v, j) => v.map((x, k) => x - previous[j][k]));
+      const trace = rotation.reduce((n, x, j) => n + x * palm[j], 0);
+      const at = label + ' at ' + elapsed.toFixed(3) + ' s after contact';
+      assert.ok((trace - 1) / 2 > Math.cos(Math.PI / 5), 'wrist flips on ' + at);
+      // Allow the initial swat. Once clear, a reversal within one
+      // 60 Hz frame is visible as a second lift of the elbow or hand.
+      if (velocity && elapsed > .14) {
+        assert.ok(distance(step[0], velocity[0]) < .11, 'elbow snaps on ' + at);
+        assert.ok(distance(step[1], velocity[1]) < .14, 'hand snaps on ' + at);
+      }
+      velocity = step;
+    }
+    previous = now;
+    palm = rotation;
+  };
+}
+
 function play(id, mirror) {
   const item = list.find(q => q.id === 'deny-' + id);
   const take = new Take(L, TEAMS[0].roster[0], item, mirror);
   const { G, p, partner: e } = take, b = G.ball;
+  const arms = [p, e].flatMap(q => [0, 1].map(i =>
+    trackArm(q.rig, i, id + (q === p ? ' shooter' : ' defender') + (i ? ' right' : ' left'))));
   let a, t, speed, row, slide, closest = Infinity, gap, blocks = 0;
   const emit = G.emit.bind(G);
   G.emit = (n, data) => {
@@ -31,6 +59,7 @@ function play(id, mirror) {
   record(take, () => {
     if (p.act?.name === 'layup') a = p.act;
     if (t == null) return;
+    if (take.t - t < .75) for (const track of arms) track(take.t - t);
     const ball = b.drawn || [b.x, b.y, b.z];
     if (take.t === t) gap = distance(ball, G.arms.palm(e, e.act.show.side > 0 ? 0 : 1));
     if (b.z >= ROW.z) row ??= [b.x, b.y];

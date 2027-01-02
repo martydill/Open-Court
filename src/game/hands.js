@@ -273,23 +273,32 @@ export class Hands {
   blocked({ p, a, H, F, dv }) {
     const q = a.denied, t = (a.t - q.start) / a.air;
     const through = sm(q.start, a.rel + .02, a.t);
-    const hit = sm(.65, 2.7, q.load), down = sm(.035, .32, t);
+    const hit = sm(.65, 2.7, q.load);
     const lower = sm(a.rel + .015, a.land, a.t);
-    const end = Math.sign(this.G.hoop(p.team));
+    const drop = mix(lower, sm(.035, .36, t), hit);
+    const hoop = this.G.hoop(p.team);
     for (const i of BOTH) {
       const g = sign(i), main = a.two || i === a.hand, start = main ? a.lastH?.[i] : null;
       const sh = p.rig.shoulder(i), w = main ? through : sm(0, .21, t);
-      const reach = [g * (a.two ? .15 : .08), CT.RIM + .14, this.G.hoop(p.team) - end * .17];
-      const brace = dv(g * (a.down ? .47 : .27), -.43, a.down ? -.18 : .18);
-      const side = dv(g * .49, main ? .27 : -.13, .12);
+      const reach = [g * (a.two ? .15 : .08), CT.RIM + .14, hoop - Math.sign(hoop) * .17];
+      // Release the world-space target as he passes the hoop. Sweep
+      // around the shoulder so the elbow never has to fold through it.
+      const angle = mix(main ? mix(.20, .54, hit) : 1.77, a.down ? 2.69 : 2.74, drop);
+      const out = Math.sin(angle) * .56, forward = main ? 1 - hit : 0;
+      const arc = dv(g * out * (.86 - .24 * forward), .57 * Math.cos(angle),
+        mix(out * (.53 + .29 * forward), a.down ? -.06 : .11, drop ** 3));
+      const release = main ? mix(sm(a.rel, a.rel + .12, a.t), 1, hit) : 1;
+      // Even in a collision a cocked arm has to come up over the
+      // shoulder before it can open out to brace for the floor.
+      const sweep = dv(0, a.two ? .18 : .22, a.two ? 0 : .28);
+      const lift = start ? hit * 4 * w * (1 - w) * p.s : 0;
       const wrist = sh.map((x, j) => {
-        const to = main ? mix(reach[j], x + side[j], hit) : x + side[j];
-        const path = mix(start?.p[j] ?? x + side[j], to, w);
-        return mix(path, x + brace[j], mix(lower, down, hit));
+        const target = mix(reach[j], x + arc[j] * p.s, release);
+        return mix(start?.p[j] ?? target, target, w) + sweep[j] * lift;
       });
-      const [f, n] = squared(dv(g * .36, .2 - .86 * lower, .8), dv(-g * .45, -.82, -.18));
+      const [f, n] = squared(dv(g * .36, .2 - .86 * drop, .8), dv(-g * .45, -.82, -.18));
       const rotate = (key, v) => start ? v.map((x, j) => mix(start[key][j], x, w)) : v;
-      H[i] = { p: wrist, f: rotate('f', f), n: rotate('n', n), pole: [.68, -.26, -.28],
+      H[i] = { p: wrist, f: rotate('f', f), n: rotate('n', n), pole: [.68, -.26 - .60 * hit, -.28 - .24 * hit],
         w: (main ? 1 : w) * (a.down ? 1 : 1 - sm(a.land - .11, a.land + .05, a.t)), rate: 26 };
       F[i] = .68 * (1 - lower);
     }

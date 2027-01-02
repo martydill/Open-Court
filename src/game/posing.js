@@ -53,6 +53,12 @@ export class Posing {
     balance(f, pose); travel(f, pose); react(G, f, pose);
     if (a?.dunk && !a.miss && !a.lost) clearLegs(a, pose);
     else if (this.dunker && (!a || f.lie)) belowRim(this.dunker, f, pose);
+    // Keep the contact frame exact, then let both arms carry their
+    // momentum through the swat and the change to the landing pose.
+    const recovering = a?.blocked && (a.name !== 'fall' || a.t < a.entry + .22);
+    const swatting = a?.name === 'block' && a.hit?.t != null && a.t > a.hit.t;
+    const settling = !a && p.down?.swat && p.down.t < .18;
+    pose.afterBlock = !own && (recovering || swatting || settling);
     p.rig.update(pose, dt); G.flight.settle(p, origin);
   }
   // everything the steps below need to know, and what they fill in: act and lift (the clip), H, F and GR (the hands)

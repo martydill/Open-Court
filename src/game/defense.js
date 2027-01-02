@@ -83,6 +83,7 @@ export class Defense {
     const r = G.rnd(), v = mix(SWATS.tip[0], SWATS.full[0], k) * (1.12 - .24 * r);
     b.st = 'free'; b.own = null; b.vx = Math.sin(an) * v + e.vx * .4; b.vz = Math.cos(an) * v + e.vz * .4; b.vy = mix(SWATS.tip[1], SWATS.full[1], k) + r * 1.2;
     G.heat.missed(p, { pts: three ? 3 : 2, d: G.dh(p) }); b.shot = null; b.blocked = { team: p.team }; b.t = 0; b.last = e.team; b.slapped = true;
+    a.blocked = true;
     if (a.dunk) a.lost = true;
     rimBlock(G, p, a, e, b, k);
     G.arms.hit(e, b, p);

@@ -22,6 +22,7 @@ export class Falls {
       // Skip the regular landing sound and play the floor impact at SEAT.
       p.act.t = d.entry;
       p.act.side = d.side;
+      if (a.blocked) p.act.blocked = true;
       // Keep his facing for the fall, but let the slide follow the approach.
       p.act.ux = a.ux; p.act.uz = a.uz;
       p.act.entry = d.entry;
