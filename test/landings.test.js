@@ -38,7 +38,7 @@ function watch(id, man, mirror) {
   return { frames, contact, free, both, first, approach };
 }
 
-for (const id of ['jumper', 'hang-two', 'rebound-two', 'contest-chase', 'layup', 'dunk-one', 'dunk-plant-two', 'dunk-reverse', 'fade', 'drift']) {
+for (const id of ['jumper', 'hang-two', 'rebound-two', 'contest-chase', 'layup', 'runner-long', 'reverse', 'dunk-one', 'dunk-plant-two', 'dunk-reverse', 'fade', 'drift']) {
   test(id + ' lands in balance on either side', () => {
     for (const man of players) for (const mirror of [false, true]) {
       const { frames, contact, free, first, both, approach } = watch(id, man, mirror);

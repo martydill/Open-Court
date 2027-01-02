@@ -127,8 +127,63 @@ const IN_AIR = { still: 'nearly still', long: 'straight, toes down', tuck: 'tuck
 const FORM = [...all(KICKS, IN_AIR).map(([k, name]) => form('legs-' + k, `Legs: ${name}`, { kick: k, amt: 1 })), ...ENDS.map(k => form('end-' + k, `Follow-through: ${AFTER[k]}`, { end: k })), form('set-back', 'Ball taken back over his head', { back: 1, one: .1 }), form('turned', 'Shooting shoulder ahead', { turn: .40 })];
 // --------------------------------------------------------------- layups
 const layup = (id, name, d, go, more = {}) => take('Layups', id, name, { ball: true, lead: 1, ...more }, S => { S.scores(); S.drive(more.speed || 4.6, d, more.x || 0); S.near(d, () => { S.G.shooting.layup(S.p, go(S)); S.halt(); }); S.lands(1); });
+// Stage the help defender's angle and closing speed. Use the same
+// contact, release, loose ball and fall as a live possession.
+const driveMiss = (id, name, kind, d, angle, pressure, close = 0) =>
+  take('Layups', id, name, { ball: true, lead: .7, paired: !!pressure }, S => {
+    const { G, p } = S, sign = S.left ? -1 : 1;
+    S.drive(kind === 'power' ? 2 : 5.4, d, angle);
+    S.clear = true;
+    const e = pressure && opponent(S, 0, 0);
+    let a, hit;
+    S.near(d, () => {
+      G.shooting.layup(p, { k: kind });
+      a = p.act;
+      a.make = false;
+      S.halt();
+    });
+    if (e) {
+      const move = G.movement.step.bind(G.movement);
+      G.arms.pick = { kind: 'tall' };
+      e.a = { ...e.a, def: 95 };
+      const x = sign * pressure, z = Math.sqrt(1 - x * x);
+      G.movement.step = (q, dt) => {
+        if (q !== e) return move(q, dt);
+        if (!a) {
+          e.x = .55 * x; e.z = CT.HZ - .6;
+        } else if (!hit) {
+          const left = (a.rel - a.t) / a.rate;
+          const stand = .56 + close * Math.min(.25, left - .065);
+          const set = sm(0, .20, (a.t - a.t0) / a.rate);
+          e.x = .55 * x + set * (a.ex + x * (stand - .55));
+          e.z = CT.HZ - .6 + set * (a.ez + z * stand - .065 * (a.ez - a.z) * a.rate / (a.rel - a.t0) - CT.HZ + .6);
+          e.vx = left < .315 ? -close * x : 0;
+          e.vz = left < .315 ? -close * z : 0;
+          const dx = e.x - p.x, dz = e.z - p.z, gap = Math.hypot(dx, dz);
+          if (gap < .60) {
+            G.contact.meet(p, e, dx / gap, dz / gap);
+            if (a.body) hit = { x: e.x, z: e.z, t: S.t };
+          }
+        } else {
+          const t = Math.min(1, (S.t - hit.t) / .38);
+          const step = t * (2 - t), px = e.x, pz = e.z;
+          e.x = hit.x + Math.sign(x) * step * .58;
+          e.z = hit.z + .62 * step;
+          e.vx = (e.x - px) / dt; e.vz = (e.z - pz) / dt;
+        }
+        e.yaw = Math.atan2(p.x - e.x, p.z - e.z);
+      };
+    }
+    S.after(2.9, () => S.over());
+  });
 const LAYUPS = [
-  layup('layup', 'Layup', 3.6, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? 1 : -1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), take('Layups', 'under', 'Up and under', { ball: true }, S => { const { G, p } = S; S.at(0, CT.HZ - 2.7); S.scores(); S.after(.3, () => { shoots(S, 'jumper'); G.fakes.start(p); S.when(() => !p.act, () => { G.shooting.layup(p, { k: 'under' }); S.lands(1); }); }); }),
+  driveMiss('runner-long', 'Carry a missed finger roll under the rim', 'roll', 3.7, .74),
+  driveMiss('stop-short', 'Land on two feet after a power layup', 'power', 1.85, .2),
+  driveMiss('glance', 'Brush a defender and miss wide', 'scoop', 3.6, 0, .82),
+  driveMiss('jammed', 'Absorb a bump and come up short', 'clutch', 3.45, 0, .32),
+  driveMiss('off-hip', 'Lose the ball and slide on the hip', 'stretch', 3.72, 0, .30, 1.75),
+  driveMiss('off-back', 'Lose the finish on a hard collision', 'roll', 3.84, 0, -.22, 2.8),
+  layup('layup', 'Layup', 3.2, () => null), layup('layup-side', 'Layup from the side', 3.4, () => null, { x: 1 }), layup('euro', 'Euro step', 3.7, S => ({ k: 'euro', side: S.left ? 1 : -1, fr: null })), layup('float', 'Floater', 4.2, () => ({ k: 'float' })), take('Layups', 'under', 'Up and under', { ball: true }, S => { const { G, p } = S; S.at(0, CT.HZ - 2.7); S.scores(); S.after(.3, () => { shoots(S, 'jumper'); G.fakes.start(p); S.when(() => !p.act, () => { G.shooting.layup(p, { k: 'under' }); S.lands(1); }); }); }),
   layup('roll', 'Finger roll', 3.6, () => ({ k: 'roll' })), layup('stretch', 'Stretched out, one hand high', 3.8, () => ({ k: 'stretch' }), { speed: 5.2 }), layup('scoop', 'Scoop round a blocker', 3.4, () => ({ k: 'scoop' })), layup('reverse', 'Reverse layup', 3, () => ({ k: 'reverse' }), { x: 2.4 }),
   layup('clutch', 'Double clutch layup', 3.8, () => ({ k: 'clutch' })), layup('power', 'Power layup off two feet', 1.8, () => ({ k: 'power' }), { speed: 2 })
 ];

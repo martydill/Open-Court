@@ -861,13 +861,14 @@ export class Rig {
       const energy = (mark.mass || 1) * (down * down + .25 * speed * speed);
       d.impact = sm(1, 17, energy);
       d.settle = mark.settle;
+      d.running = mark.running;
       d.side = Math.abs(across) > .35 ? Math.sign(across) : backwards ? -mark.side : mark.side;
       d.run = sm(.18, 1.5, speed);
       const reach = .165 * d.run / (speed || 1);
       d.x = d.vx * reach;
       d.z = d.vz * reach;
     }
-    const end = .062 + .105 * d.run + .038 * (d.settle || 0) * (1 - d.run);
+    const end = d.running ? .15 : .062 + .105 * d.run + .038 * (d.settle || 0) * (1 - d.run);
     const step = sm(-.025, end, t);
     // A blocker is still reaching on the way down. Let him finish
     // that reach before transferring his weight.
@@ -1069,6 +1070,23 @@ export class Rig {
     } else this.takeoff = null;
     for (let k = 0; k < 2; k++) { const t = C[k ? 'R Toe0' : 'L Toe0'] * 3, f = F[k]; if (dt > 0) { f.vx = cut || f.ex == null ? 0 : (P[t] - f.ex) / dt; f.vz = cut || f.ex == null ? 0 : (P[t + 2] - f.ez) / dt; } f.ex = P[t]; f.ez = P[t + 2]; f.eh = f.h + f.up; }
     const still = Math.max(0, 1 - this.wm * 1.6) * (this.gn && this.gn.startsWith('shakeleg') ? 1 - this.gw : 1); for (let k = 0; k < 2; k++) this.rest(k ? 'R' : 'L', F[k], still, cut ? 0 : dt);
+    // On a running layup the hips keep moving as the captured legs
+    // return to a stance. Keep the first sole down until the other
+    // shoe takes the load, then let the trailing heel rise.
+    if (landing?.running) {
+      const t = landing.t, q = landing.side > 0 ? 'L' : 'R', support = q === 'L' ? 'R' : 'L';
+      const hold = sm(0, .04, t) * (1 - sm(.17, .23, t));
+      if (hold > 0) this.leg2(support, 0, -this.sole(support) * hold, 0);
+      if (t > .065) {
+        const i = C[q + ' Toe0'] * 3;
+        const reach = sm(.10, .15, t) * (1 - sm(.23, .27, t));
+        if (!landing.pin && (this.sole(q) * (1 - reach) < .017 * S || landing.planted)) {
+          landing.pin = { x: P[i], z: P[i + 2] };
+        }
+        const pin = landing.pin, w = 1 - sm(.23, .27, t);
+        this.leg2(q, pin ? (pin.x - P[i]) * w : 0, -this.sole(q) * reach, pin ? (pin.z - P[i + 2]) * w : 0);
+      }
+    }
     // Release before the trailing shoe crosses under the planted ankle.
     const l = C['L Foot'] * 3, r = C['R Foot'] * 3;
     const room = stride * sm(.19, .33, len2(P[l] - P[r], P[l + 2] - P[r + 2]) / S);

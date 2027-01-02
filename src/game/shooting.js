@@ -6,6 +6,7 @@ import { dunkSkill, hop, rash } from './ratings.js';
 import { liftAt, legT } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 import { JUMPERS, armOf, bendOf, setOf, tipOf, turnOf } from '../animation/jumpers.js';
+import { missedFinish } from './layup-landing.js';
 import { LAYUPS } from '../animation/layups.js';
 import { guardArm, sweep } from './post.js';
 import { MOVES, askedMove, chooseMove, moveOf, suits } from '../animation/moves.js';
@@ -111,7 +112,7 @@ export class Shooting {
     const P = this.chance(p, a, k.c, three) * this.through(p, a), over = G.toGo <= 0, late = G.officials.late(a); if (!late && G.defense.blocks(p, a, three)) return;
     const foul = G.o.solo || late ? null : this.fouledBy(p, a, three);
     const make = a.make ?? this.onTarget(foul && !a.dunk ? P * .42 : P, a.dunk);
-    const aim = a.miss || this.aim(p, make), h = G.hoop(p.team), b = G.ball;
+    const aim = a.miss || missedFinish(a, this.aim(p, make)), h = G.hoop(p.team), b = G.ball;
     b.st = 'free'; b.own = null; b.t = 0; const from = this.from(p, a); b.shot = { by: p, line: p.st, late, mark: late ? null : G.chart.take(p, ...from, three ? 3 : 2), pts: three ? 3 : 2, team: p.team, make: aim.make, dunk: a.dunk, name: a.name, kind: a.kind || (p.sbT > 0 && a.name === 'shot' ? 'stepback' : null), style: a.style, from: a.from, d: hyp(a.x, h - a.z), con: k.c, x: a.x, z: a.z, fouled: !!foul }; b.last = p.team; if (a.body && a.body.v > 2.4) b.shot.over = a.body.e.name; if (foul) { G.fouls.onShot(foul, p, b.shot); if (a.body && a.body.e === foul && a.body.v > 2.6 && a.body.k < .7) a.down = { x: -a.body.x, z: -a.body.z, kind: 'seat' }; } if (late && over) G.say(tr('Too late, {name}', { name: p.name }), 'warn'); else if (late) { G.log.write(p.team, tr('Shot clock violation')); G.dead(tr('Shot clock violation'), 1 - p.team); } if (a.D && !a.dunk) b.shot.off = p.rig.risen(a.hand); this.throwAt(p, a, aim.x, h + aim.z);
   }
   // Where a shot counts as taken from: for a jump shot where he went up, for a layup or a dunk where he has got to

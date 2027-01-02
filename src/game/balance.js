@@ -4,6 +4,7 @@ import { clamp, sm, TAU } from '../math.js';
 import { HANDLES } from '../animation/handles.js';
 import { curve } from '../animation/dunks.js';
 import { drawn } from './dribble.js';
+import { absorbStride } from './layup-landing.js';
 import { GRAVITY } from './court.js';
 
 export function balance(f, pose) {
@@ -15,6 +16,7 @@ export function balance(f, pose) {
   if (f.bump && !f.lie) absorb(f, pose);
   if (a?.dunk || f.lie || p.emo) return;
   if (a?.name === 'layup') {
+    absorbStride(a, pose);
     if (a.kind === 'under') {
       // Sell the first shoulder, then duck under the defender's arm.
       const fake = sm(0, .18, a.t) * (1 - sm(.20, .43, a.t));
@@ -278,6 +280,7 @@ function landing(a, pose, pounds = 215) {
   // the velocity at the floor rather than the slower midair sample.
   const down = a.dropped ? GRAVITY * a.fall.duration - a.fall.vy : null;
   pose.touchdown = { t, side, down, mass: clamp(pounds / 215, .65, 1.45) };
+  if (a.stride && !a.stride.plant && a.stride.pace > 1.5) pose.touchdown.running = true;
   // The block clip already has its own deep crouch. Keep the shoulder
   // and ball work of a rebound independent of the foot taking the load.
   if (block) return;
