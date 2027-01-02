@@ -26,7 +26,7 @@ function frame([x, y, z]) {
   const lift = .008 + .024 * sm(.095, .235, side);
   // Keep the fullness at the base of the neck, then draw the shoulder
   // in gradually across the strap without lowering the collarbone.
-  const width = .006 * sm(.02, .09, side) - (WOMEN ? .022 : .016) * sm(.09, .235, side) * sm(.36, .255, side);
+  const width = .006 * sm(.02, .09, side) - (WOMEN ? .026 : .023) * sm(.09, .235, side) * sm(.36, .255, side);
   if (WOMEN) {
     // Carry the trapezius down to the strap, then roll the shoulder
     // around the joint. The collarbone rises gently toward each arm.

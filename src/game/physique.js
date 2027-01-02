@@ -72,7 +72,12 @@ export function physique(s, w, b) {
   // how far his muscles stand out is settled last. What that adds comes off the arms, legs and neck again, most of it at the thighs, under his shorts, and enough at the arms that they are better shaped but hardly thicker: the skeleton follows the chest, shoulders and hips, and a game must play out the same
   const solid = clamp(RELIEF + .6 * m, -.25, .6), more = solid - B.mus; B.mus = solid - 4 * clamp(w.fat - .12, 0, .1); B.ar -= .05 * more; B.fa -= .05 * more;
   // and a slight man shows it at the arms and neck first, as a strong one does
-  const thick = clamp(ARMS * (m - MIDDLING), -.035, .02); B.ar *= 1 + thick; B.fa *= 1 + (thick > 0 ? .2 : .6) * thick; B.nk *= 1 + .8 * thick; trim(B, s, w.lb, /th/); spare(B, s, w.lb, /th/); for (const n in B) B[n] = +B[n].toFixed(3); return B;
+  const thick = clamp(ARMS * (m - MIDDLING), -.035, .02); B.ar *= 1 + thick; B.fa *= 1 + (thick > 0 ? .2 : .6) * thick; B.nk *= 1 + .8 * thick;
+  // The base arms are already well developed. Let the larger girths
+  // grow more slowly and put the remaining mass mostly in the thighs.
+  B.ar -= .75 * Math.max(0, B.ar - (WOMEN ? .84 : .92));
+  B.fa -= .40 * Math.max(0, B.fa - (WOMEN ? .865 : .91));
+  trim(B, s, w.lb, /th/); spare(B, s, w.lb, /th/); for (const n in B) B[n] = +B[n].toFixed(3); return B;
 }
 /* The way a man happens to be made, whatever he weighs: slope, taper, calf, top, barrel and seat, each from -1 to 1 (see SHAPES in characters/flesh.js).
    A trunk is never much wider at the waist than the model's own, or it hangs like a skirt: most men taper a little.
@@ -84,7 +89,7 @@ export function frame(who) {
 }
 // A body from physique() with a frame's shapes added, at the same weight. Only the limbs and neck make up the difference:
 // the skeleton follows the chest, shoulders and hips, and a game must play out the same.
-const TOP = { ar: .055, fa: .015, nk: .08, th: -.10, ca: -.14 }; // how much thicker a full unit of top makes each; what gets thinner does so by less
+const TOP = { ar: .034, fa: .010, nk: .08, th: -.10, ca: -.115 }; // how much thicker a full unit of top makes each; what gets thinner does so by less
 export function figure(b, f, s, lb) {
   const B = { ...b, ...f }; for (const n in TOP) { const d = TOP[n] * f.top; B[n] *= 1 + (d < 0 ? .5 * d : d); }
   trim(B, s, lb); spare(B, s, lb, /th/); for (const [n, l] of [['ar', LITRES.arm], ['fa', LITRES.fore]]) if (B[n] < SLIM[n]) { B.mus -= l * B.arm * (SLIM[n] ** 2 - B[n] ** 2) / SHAPE.mus; B[n] = SLIM[n]; } B.mus = +B.mus.toFixed(3);
@@ -92,5 +97,5 @@ export function figure(b, f, s, lb) {
 }
 // A new body for a man in a league saved when bodies were worked out differently, from what doesn't change: his bones, height, weight and name.
 // Raise BODIES when they are again. Nobody's arms are longer than LONGEST.
-export const BODIES = 6, LONGEST = .995;
+export const BODIES = 7, LONGEST = .995;
 export function remake(p) { const { b, w = measure(p) } = p.look; return figure(physique(p.s, w, { leg: b.leg, arm: Math.min(b.arm, LONGEST), hd: b.hd }), frame((p.look.who || [p.first, p.name]).join('')), p.s, w.lb); }
