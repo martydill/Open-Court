@@ -32,6 +32,7 @@ export class Hands {
     if (a?.heave && a.k && a.out == null) this.heave(f);
     else if (f.own) { if (b.st === 'drib') { if (p.dw && p.dw.w) this.dribbling(f); } else if (G.throws.of(p)) G.throws.hands(f); else if (b.st === 'hold' || b.st === 'pact') { this.holding(f); if (f.arm) G.arms.hands(f); if (f.take) G.throws.settle(f); if (f.idle) this.playing(f); } else if (a) this.shooting(f); }
     else if (a && a.D && a.name === 'layup' && !a.dunk) { const q = G.finishing.ball(p, a), up = p.rig.risen(a.hand); this.finishing(f, { sh: q.sh, b: q.b.map((v, i) => v + up[i]) }); }
+    else if (a?.denied) this.blocked(f);
     else if (a?.miss && a.done) this.recoil(f);
     else if (G.throws.of(p)) G.throws.hands(f); else if (a && a.out != null) this.afterPass(f); else if (a && a.k && !a.dunk) this.followThrough(f); else if (a && a.dunk && !a.done && !a.lost && a.D.meet && a.sh) this.dunking(f, [b.x, b.y, b.z]); else if (a && a.dunk && a.done && !a.lost) this.onRim(f); else if (a && a.name === 'block' && a.one != null) this.rebounding(f); else if (f.arm) G.arms.hands(f);
     else if (f.take) G.throws.receive(f); else if (!a && f.def && h) { const d = hyp(h.x - p.x, h.z - p.z); if (d < 2.9 && G.guard(h) === p || p === G.ctrl && d < 3.2) this.guarding(f); }
@@ -266,6 +267,32 @@ export class Hands {
     if (a.guide && t < .16) { const u = sm(-.02, .16, t), q = a.guide, h = H[o], to = (v, x) => v.map((y, i) => mix(y, x[i], u)); H[o] = { ...h, p: to([q.p[0] + p.x, q.p[1], q.p[2] + p.z], h.p), f: to(q.f, h.f), n: to(q.n, h.n), pole: to(q.pole, h.pole), w: Math.max(h.w, q.w * (1 - u)) }; } // on from where it lay on the ball
     H[a.hand] = { p: k.q, f: k.h, n: k.n, w: k.fade, up: a.kind === 'hook' ? 0 : sm(0, .20, t) * (1 - sm(a.land - .10, a.land + .10, a.t)), pole: k.pole, rate: 30 }; if (end !== 'snap') { const z = sm(a.land - .035, a.land + .26, a.t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); if (z > 0) { h.p = to(h.p, W(-l * .24, 1.08 * p.s, .30)).map((v, i) => v + dv(0, 0, (a.kind === 'hook' ? .15 : .33) * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .05, -.35, .92)); h.n = to(h.n, dv(l * .60, -.78, -.15)); h.pole = [.40, -.60, -.45].map((v, i) => mix(k.pole[i], v, z)); h.w = 1 - sm(e - .26, e, a.t); } return; } // down in front of his shoulder once he has landed, and out round it, with his elbow no more than half bent
     const z = sm(.12, .42, t), h = H[a.hand], to = (v, q) => v.map((x, i) => mix(x, q[i], z)); h.p = to(h.p, W(-l * .30, 1.12 * p.s + up, .30)); h.p = h.p.map((v, i) => v + dv(0, 0, (a.kind === 'hook' ? .16 : .33) * Math.sin(Math.PI * z))[i]); h.f = to(h.f, dv(l * .10, -.25, .95)); h.n = to(h.n, dv(l * .25, -.95, -.15)); h.w = Math.max(h.w, z); h.pole = [.55, -.55, -.35]; // down in front of him, not through his chest
+  }
+  // After a clean block the hand is empty, but the shoulder still
+  // drives the wrist over the front iron. A body hit cuts the arc short.
+  blocked({ p, a, H, F, dv }) {
+    const q = a.denied, t = (a.t - q.start) / a.air;
+    const through = sm(q.start, a.rel + .02, a.t);
+    const hit = sm(.65, 2.7, q.load), down = sm(.035, .32, t);
+    const lower = sm(a.rel + .015, a.land, a.t);
+    const end = Math.sign(this.G.hoop(p.team));
+    for (const i of BOTH) {
+      const g = sign(i), main = a.two || i === a.hand, start = main ? a.lastH?.[i] : null;
+      const sh = p.rig.shoulder(i), w = main ? through : sm(0, .21, t);
+      const reach = [g * (a.two ? .15 : .08), CT.RIM + .14, this.G.hoop(p.team) - end * .17];
+      const brace = dv(g * (a.down ? .47 : .27), -.43, a.down ? -.18 : .18);
+      const side = dv(g * .49, main ? .27 : -.13, .12);
+      const wrist = sh.map((x, j) => {
+        const to = main ? mix(reach[j], x + side[j], hit) : x + side[j];
+        const path = mix(start?.p[j] ?? x + side[j], to, w);
+        return mix(path, x + brace[j], mix(lower, down, hit));
+      });
+      const [f, n] = squared(dv(g * .36, .2 - .86 * lower, .8), dv(-g * .45, -.82, -.18));
+      const rotate = (key, v) => start ? v.map((x, j) => mix(start[key][j], x, w)) : v;
+      H[i] = { p: wrist, f: rotate('f', f), n: rotate('n', n), pole: [.68, -.26, -.28],
+        w: (main ? 1 : w) * (a.down ? 1 : 1 - sm(a.land - .11, a.land + .05, a.t)), rate: 26 };
+      F[i] = .68 * (1 - lower);
+    }
   }
   // The ball kicks back up. Pull the wrists apart, then drop the arms
   // out wide for balance. Keep them out longer if his feet will slip.

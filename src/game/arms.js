@@ -42,6 +42,18 @@ export class Arms {
   // up for a rebound if nobody has the ball, or else at the man who does
   show(p, a) {
     const { r } = this, c = a.both ? this.bounce(p, a) : this.shot(p);
+    // Choose the shoulder at takeoff, before the backswing. A dunker
+    // can carry the ball across the defender's body during the jump.
+    const h = this.G.ball.own;
+    if (!a.both && h?.act?.name === 'layup' && !h.act.done) {
+      const t = this.G.defense.left(h.act);
+      if (t > 0 && t < .56) {
+        const [x, , z] = this.G.defense.due(h, h.act, t);
+        const [dx, , dz] = blockTravel(p, t);
+        const side = Math.cos(a.yaw) * (x - p.x - dx) - Math.sin(a.yaw) * (z - p.z - dz);
+        if (Math.abs(side) > .09) c.side = Math.sign(side);
+      }
+    }
     const show = { board: !!a.both, kind: a.both ? chooseBoard(c, r) : chooseContest(c, r), side: c.side, ...this.pick };
     if (a.both && p.down?.s.board && p.down.t < .30) show.again = true;
     if (a.both && c.near < 1.4) {

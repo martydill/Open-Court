@@ -1,6 +1,7 @@
 // Defending: where to stand, contesting, blocking and stealing.
 import { clamp, mix, hyp, wrap } from '../math.js';
 import { dunkSkill, hop, rash } from './ratings.js';
+import { rimBlock, swatAngle } from './rim-block.js';
 import { blockRise, blockTravel } from './jumps.js';
 import { curve } from '../animation/dunks.js';
 const BOARD = 2.5; // how far from the hoop a man who boxes out stands at most, in metres
@@ -36,7 +37,15 @@ export class Defense {
   }
   // Every step of a shot that is still in his hands. A moment before it leaves them it is settled whether somebody gets to it, so that whoever does can swing at it. a.stop: he who does, or null
   watch(p, a) {
-    const T = this.left(a); if (a.stop === undefined && T <= SURE) { a.stop = this.stopper(p, a, Math.max(0, T)); if (a.stop) a.stop.act.goes = { p, a, an: this.away(a.stop, ...this.due(p, a, Math.max(0, T))) }; }
+    const T = this.left(a);
+    if (a.stop === undefined && T <= SURE) {
+      const t = Math.max(0, T), e = a.stop = this.stopper(p, a, t);
+      if (e) {
+        const [x, y, z] = this.due(p, a, t), an = this.away(e, x, y, z);
+        const [dx, , dz] = blockTravel(e, t);
+        e.act.goes = { p, a, an: a.name === 'layup' ? swatAngle(e.x + dx, e.z + dz, x, y, z, an) : an };
+      }
+    }
     if (a.dunk && a.stop && T <= 0) { if (!(this.G.toGo <= 0 || this.G.sc <= 0) && this.blocks(p, a, false)) a.done = true; else a.stop = null; }
   }
   // seconds until a blocker can meet the ball
@@ -69,7 +78,14 @@ export class Defense {
     if (!e || !e.act || e.act.name !== 'block' || !inTime(e.act.t)) return false;
     const far = this.short(e, b.x, b.y, b.z);
     if (far > STRETCH || hyp(e.x - b.x, e.z - b.z) > 1.0) return false;
-    const k = 1 - clamp(far / (STRETCH - .05), 0, 1), an = e.act.goes ? e.act.goes.an : this.away(e, b.x, b.y, b.z), r = G.rnd(), v = mix(SWATS.tip[0], SWATS.full[0], k) * (1.12 - .24 * r); b.st = 'free'; b.own = null; b.vx = Math.sin(an) * v + e.vx * .4; b.vz = Math.cos(an) * v + e.vz * .4; b.vy = mix(SWATS.tip[1], SWATS.full[1], k) + r * 1.2; G.heat.missed(p, { pts: three ? 3 : 2, d: G.dh(p) }); b.shot = null; b.blocked = { team: p.team }; b.t = 0; b.last = e.team; b.slapped = true; if (a.dunk) a.lost = true; /* he comes down without having touched the rim */ G.arms.hit(e, b, p);
+    const k = 1 - clamp(far / (STRETCH - .05), 0, 1);
+    const an = e.act.goes ? e.act.goes.an : this.away(e, b.x, b.y, b.z);
+    const r = G.rnd(), v = mix(SWATS.tip[0], SWATS.full[0], k) * (1.12 - .24 * r);
+    b.st = 'free'; b.own = null; b.vx = Math.sin(an) * v + e.vx * .4; b.vz = Math.cos(an) * v + e.vz * .4; b.vy = mix(SWATS.tip[1], SWATS.full[1], k) + r * 1.2;
+    G.heat.missed(p, { pts: three ? 3 : 2, d: G.dh(p) }); b.shot = null; b.blocked = { team: p.team }; b.t = 0; b.last = e.team; b.slapped = true;
+    if (a.dunk) a.lost = true;
+    rimBlock(G, p, a, e, b, k);
+    G.arms.hit(e, b, p);
     G.acting.react(e, G.acting.r() < .5 ? 'pump' : 'angry', .9, 1.5); G.acting.react(p, 'deny', .8, 1.6); G.antics.blocked(e, p); e.st.blk++; G.log.blocked(e, p, a, G.chart.take(p, ...G.shooting.from(p, a), three ? 3 : 2)); G.emit('block', { by: e.id, on: p.id }); G.say(tr('Blocked by {name}', { name: e.name }), 'big'); return true;
   }
   reach(p) { if (p.act || p.stun > 0 || p.rt > 0) return; p.rt = .38; p.rhit = false; this.G.fatigue.spend(p, .02); }

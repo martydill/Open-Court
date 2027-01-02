@@ -143,7 +143,7 @@ export class Movement {
         a.advance = t - a.t;
         a.t = t;
       } else if (a.dunk && a.t > a.off0) {
-        const free = a.done && !a.hg && (a.miss || !(a.protect || a.hang > 0 || a.user && G.controls.held));
+        const free = a.done && !a.hg && (a.denied || a.miss || !(a.protect || a.hang > 0 || a.user && G.controls.held));
         const fall = free ? sm(a.rel, a.rel + .09, a.t) * (1 - sm(a.land - .06, a.land + .03, a.t)) : 0;
         a.advance = dt * mix(a.air, clamp((a.land - a.rel) / .33, a.air, 1.22), fall);
         a.t += a.advance;
@@ -160,7 +160,20 @@ export class Movement {
     if (a.yaw != null) { const m = (a.D && a.D.spin ? 24 : 12) * dt; p.yaw = wrap(p.yaw + clamp(wrap(a.yaw - p.yaw), -m, m)); }
     if (a.fake) { G.fakes.step(p, a, dt); return; } if (own && !a.seen && !a.done && !a.dunk && !G.mine(p)) G.offense.rethink(p, a); if (p.act !== a) return; if (own && !a.done && !a.ft && (a.name === 'shot' || a.name === 'layup')) G.defense.watch(p, a);
     if (a.name === 'pass') { if (!a.done && a.t >= a.rel) { a.done = true; if (own) G.passing.release(p); } if (a.t >= a.end) p.act = null; return; }
-    if (a.name === 'shot') this.jumper(p, a, own, dt); else if (a.name === 'layup') this.layup(p, a, own, dt); else if (a.name === 'block') { const f = Math.exp(-a.t * BLOCK_DRAG); p.x += a.mv[0] * f * dt; p.z += a.mv[1] * f * dt; p.vx = a.mv[0] * f; p.vz = a.mv[1] * f; }
+    if (a.name === 'shot') this.jumper(p, a, own, dt);
+    else if (a.name === 'layup') this.layup(p, a, own, dt);
+    else if (a.name === 'block') {
+      const f = Math.exp(-a.t * BLOCK_DRAG);
+      p.vx = a.mv[0] * f; p.vz = a.mv[1] * f;
+      p.x += p.vx * dt; p.z += p.vz * dt;
+      const q = a.bump;
+      if (q) {
+        const step = (Math.exp(-4 * q.t) - Math.exp(-4 * (q.t + dt))) / 4;
+        p.x += q.x * step; p.z += q.z * step;
+        p.vx += q.x * step / dt; p.vz += q.z * step / dt;
+        q.t += dt;
+      }
+    }
     if (G.o.solo) this.within(p, x, z, ...GYM); else if (a.name !== 'layup') this.within(p, x, z, .3, 0); if (a.land && !a.ft && !a.down?.entry && a.t > a.land && !a.ld) { a.ld = true; G.emit('land', { x: p.x, z: p.z }); } if (a.down && a.land && a.t > a.land && !a.hg) { G.falls.land(p, a); return; } if (a.t >= a.end) { p.act = null; p.jc = .35; }
   }
   // drifts on with what is left of his run, plus the captured movement of the hips
@@ -170,7 +183,11 @@ export class Movement {
   }
   // a set path to the spot under the rim, then on with what speed is left
   layup(p, a, own, dt) {
-    const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
+    const G = this.G, px = p.x, pz = p.z;
+    if (a.denied?.vx != null) {
+      const brake = a.down ? 1 : 1 - sm(a.land - .08, a.land + .10, a.t);
+      p.x += a.denied.vx * dt * brake; p.z += a.denied.vz * dt * brake;
+    } else if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
     else if (a.hg && !a.dropped) {
       const { offset } = a.swing;
       const side = lateral(a);

@@ -1,0 +1,119 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Take, catalogue, record } from '../../src/debug/takes.js';
+import { TEAMS } from '../../src/game/league.js';
+import { ROW } from '../../src/game/court.js';
+import { rimBlock, swatAngle } from '../../src/game/rim-block.js';
+import { CT, DT, empty, lib, put } from '../helpers.js';
+
+const L = lib(), list = catalogue(L);
+const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+
+function play(id, mirror) {
+  const item = list.find(q => q.id === 'deny-' + id);
+  const take = new Take(L, TEAMS[0].roster[0], item, mirror);
+  const { G, p, partner: e } = take, b = G.ball;
+  let a, t, speed, row, slide, closest = Infinity, gap, blocks = 0;
+  const emit = G.emit.bind(G);
+  G.emit = (n, data) => {
+    if (n === 'block') {
+      blocks++;
+      assert.equal(b.own, null);
+      assert.equal(b.last, e.team);
+      assert.equal(b.blocked.team, p.team);
+      assert.ok(e.act.goes && e.act.hit);
+      t = take.t;
+      speed = Math.hypot(b.vx, b.vz);
+    }
+    assert.ok(!['dunk', 'score', 'hang'].includes(n));
+    emit(n, data);
+  };
+  record(take, () => {
+    if (p.act?.name === 'layup') a = p.act;
+    if (t == null) return;
+    const ball = b.drawn || [b.x, b.y, b.z];
+    if (take.t === t) gap = distance(ball, G.arms.palm(e, e.act.show.side > 0 ? 0 : 1));
+    if (b.z >= ROW.z) row ??= [b.x, b.y];
+    if (take.t - t > .08 && take.t - t < .30) {
+      const hand = p.rig.bone(a.hand ? 'R Hand' : 'L Hand', [0, 0, 0]);
+      if (distance(hand, ball) > .6) closest = Math.min(closest, distance(hand, [0, CT.RIM, CT.HZ - CT.R]));
+    }
+    if (p.act?.name === 'fall') slide ??= p.act;
+  });
+  assert.equal(blocks, 1);
+  assert.equal(e.st.blk, 1);
+  assert.ok(gap < CT.B, 'blocker must touch the ball on the impact frame');
+  return { a, row, slide, closest, speed };
+}
+
+for (const mirror of [false, true]) {
+  test('a chase-down clears the support and reaches the front row, mirror ' + mirror, () => {
+    const { row, speed, slide } = play('stands', mirror);
+    assert.ok(speed > 9 && row);
+    assert.ok(row[0] * (mirror ? -1 : 1) > ROW.gap);
+    assert.ok(row[1] > .65 && row[1] < 1.35);
+    assert.ok(!slide);
+  });
+  test('the ball separates while the dunking hand continues to the rim, mirror ' + mirror, () => {
+    const { a, closest, speed, row } = play('reach', mirror);
+    assert.ok(a.lost && !a.hg && !a.down && !row);
+    assert.ok(closest < .20 && speed > 5);
+    const layup = play('layup', mirror);
+    assert.ok(!layup.a.dunk && !layup.slide && layup.speed > 4);
+  });
+  test('a square collision rolls onto the back and an oblique one onto the hip, mirror ' + mirror, () => {
+    for (const kind of ['flat', 'seat']) {
+      const { a, slide } = play(kind, mirror);
+      assert.ok(a.lost && a.denied.load > 2);
+      assert.equal(slide.kind, kind);
+      assert.ok(slide.entry > 0 && slide.speed > 0);
+      assert.ok(slide.speed < a.lz, 'the collision takes speed off the drive');
+    }
+  });
+}
+
+test('the same baseline angle works at either basket and last touch awards the throw-in', () => {
+  for (const end of [-1, 1]) {
+    const G = empty(), b = G.ball, p = G.p[0], e = G.p[5];
+    const z = end * (CT.HZ - 1.27);
+    const an = swatAngle(-.84, z - end * .24, -.21, 2.96, z, 0);
+    assert.ok(Math.cos(an) * end > .55);
+    G.poss = p.team;
+    Object.assign(b, { x: -.21, y: 2.96, z, st: 'free', last: e.team, vx: 10.6 * Math.sin(an),
+      vz: 10.6 * Math.cos(an), vy: .53, slapped: true, blocked: { team: p.team } });
+    for (let i = 0; i < 70 && G.phase === 'live'; i++) {
+      G.flight.integrate(b, DT, false);
+      G.flight.outOfBounds();
+    }
+    assert.equal(G.phase, 'dead');
+    assert.equal(G.next.t, p.team);
+  }
+});
+
+test('a nearby defender moving away cannot knock down the shooter', () => {
+  const G = empty(), p = put(G.p[0], 0, CT.HZ - 1, { vz: 3 });
+  const e = put(G.p[5], 0, p.z + .5, { vz: 4, act: { name: 'block' } });
+  const a = { name: 'layup', dunk: true, t: .9, ux: 0, uz: 1 };
+  rimBlock(G, p, a, e, { x: 0, y: 3, z: p.z, vx: 0, vz: -8 }, 1);
+  assert.ok(!a.down && !e.act.bump);
+  assert.equal(a.denied.load, 0);
+});
+
+test('a body hit shares momentum along the impact line and preserves sideways motion', () => {
+  const G = empty(), p = put(G.p[0], 0, CT.HZ - 1, { vx: 1, vz: 4 });
+  const e = put(G.p[5], 0, p.z + .5, { vx: 0, vz: 0, act: { name: 'block' } });
+  const a = { name: 'layup', dunk: true, t: .9, ux: 0, uz: 1 };
+  rimBlock(G, p, a, e, { x: 0, y: 3, z: p.z, vx: 0, vz: -8 }, 1);
+  assert.equal(a.denied.vx, p.vx);
+  assert.equal(e.act.bump.x, 0);
+  assert.ok(e.act.bump.z > 0 && a.denied.vz < p.vz);
+  const lost = G.contact.mass(p) * (p.vz - a.denied.vz);
+  const gained = G.contact.mass(e) * e.act.bump.z;
+  assert.ok(Math.abs(lost - gained) < 1e-8);
+});
+
+test('a low swat or one aimed at the support keeps its original direction', () => {
+  const z = CT.HZ - 1, original = 2.7;
+  assert.equal(swatAngle(-.7, z - .3, -.1, 2.1, z, original), original);
+  assert.equal(swatAngle(-.7, z - .3, -.4, 3.1, z, original), original);
+});
