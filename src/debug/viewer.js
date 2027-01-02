@@ -10,7 +10,7 @@ import { effort } from '../animation/effort.js';
 import { Face } from '../animation/face.js';
 import { gamepad } from '../app/bindings.js';
 import { loadFont } from '../ui.js';
-import { catalogue, grouped, searchAnimations, record, STEP, Take } from './takes.js';
+import { opponents, catalogue, grouped, searchAnimations, record, STEP, Take } from './takes.js';
 import { Orbit, smooth } from './orbit.js';
 const REST = .6; // seconds on the last frame before it starts again
 const AIM = .97, RISE = .92, EASE = 14; // how high on a man the camera looks, in metres, how much of a jump it goes up with him, and over how many frames either way his path is smoothed
@@ -32,7 +32,7 @@ export class Viewer {
   // everything that takes time comes first, and what is showing stays until the new one is ready. Whoever asks last wins
   async shoot() {
     const job = ++this.job, { app, man, item, mirror } = this, team = TEAMS[this.team], { squad } = app;
-    const opponent = item.paired && TEAMS[1].roster.find(q => q.key !== man.key);
+    const opponent = item.paired && opponents(item, man)[0];
     try { await Promise.all([squad.faces.load(man.look.head), loadFont(team), ...(opponent ? [squad.faces.load(opponent.look.head), loadFont(TEAMS[1])] : [])]); } catch (e) { console.error(e); if (job === this.job) $('avN').textContent = 'His face did not load. Check your connection and try again.'; return; }
     if (job !== this.job || app.mode !== 'viewer') return; const q = squad.players[0]; q.dress(man, team, 'home'); if (opponent) squad.players[5].dress(opponent, TEAMS[1], 'away'); squad.faces.trim(new Set([...app.match.heads(5), man.look.head, ...(opponent ? [opponent.look.head] : [])])); this.film(new Take(app.lib, man, item, mirror), q); this.at = 0; this.hold = 0; this.playing = true; $('avR').max = this.last; $('avN').textContent = item.name; app.picture.steady.cut(); this.tell();
   }

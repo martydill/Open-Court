@@ -81,9 +81,11 @@ export class Duels {
   against(p) {
     // A jumper can pass a second defender, or the set defender can
     // leave his feet. Keep sight of the shooter through the release.
-    const b = this.G.ball, shooter = b.own || b.shot?.by;
+    const b = this.G.ball;
+    const landing = !p.act && p.down?.t < .22 && p.down.swat;
+    const shooter = b.own || b.shot?.by || (p.act?.hit && p.act.on) || landing;
     if (shooter && shooter.team !== p.team && !shooter.off && (shooter.act?.name === 'layup' || shooter.act?.name === 'shot') &&
-        (!p.act || p.act.name === 'block') && !p.emo && !p.reel && !p.board && this.G.phase === 'live' && !this.G.o.solo) {
+        (!p.act || p.act.name === 'block') && !p.emo && !p.reel && !p.board && this.G.phase === 'live' && (!this.G.o.solo || landing)) {
       const d = hyp(p.x - shooter.x, p.z - shooter.z);
       if (d < 1.22) {
         const a = p.act;

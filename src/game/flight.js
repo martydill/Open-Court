@@ -267,5 +267,20 @@ export class Flight {
       G.log.out(1 - t);
       G.next.t = 1 - t; G.next.sc = t === G.poss ? 24 : sc;
     }); }
-  outOfBounds() { const G = this.G, b = G.ball; if (G.o.solo) { if (Math.abs(b.x) > 10.5) { b.x = Math.sign(b.x) * 10.5; b.vx *= -.55; } if (Math.abs(b.z) > 18.4) { b.z = Math.sign(b.z) * 18.4; b.vz *= -.55; } return; } const met = b.st === 'free' && this.offTheSeats(b); if (G.phase === 'live' && b.st !== 'dead' && (met || b.y < .3) && (Math.abs(b.x) > CT.X + .1 || Math.abs(b.z) > CT.Z + .1)) this.lost(b); else if (Math.abs(b.x) > ROW.x + 1 || Math.abs(b.z) > 17.4) { b.vx *= -.4; b.vz *= -.4; b.x = clamp(b.x, -ROW.x - 1, ROW.x + 1); b.z = clamp(b.z, -17.4, 17.4); if (G.phase === 'live') this.lost(b); } }
+  outOfBounds() {
+    const G = this.G, b = G.ball;
+    if (G.o.solo) {
+      if (b.st === 'free' && b.slapped && this.offTheSeats(b)) return;
+      if (Math.abs(b.x) > 10.5) { b.x = Math.sign(b.x) * 10.5; b.vx *= -.55; }
+      if (Math.abs(b.z) > 18.4) { b.z = Math.sign(b.z) * 18.4; b.vz *= -.55; }
+      return;
+    }
+    const met = b.st === 'free' && this.offTheSeats(b);
+    if (G.phase === 'live' && b.st !== 'dead' && (met || b.y < .3) && (Math.abs(b.x) > CT.X + .1 || Math.abs(b.z) > CT.Z + .1)) this.lost(b);
+    else if (Math.abs(b.x) > ROW.x + 1 || Math.abs(b.z) > 17.4) {
+      b.vx *= -.4; b.vz *= -.4;
+      b.x = clamp(b.x, -ROW.x - 1, ROW.x + 1); b.z = clamp(b.z, -17.4, 17.4);
+      if (G.phase === 'live') this.lost(b);
+    }
+  }
 }

@@ -89,6 +89,17 @@ export class Dunking {
   // the ascent. Delay a requested drop only while clearing the landing.
   hang(p, a, dt) {
     const G = this.G;
+    // A block is decided before the shooting hand reaches the iron.
+    // Only a clean strip leaves him free to catch it on the way past.
+    if (a.lost && a.denied && a.t >= a.rel && a.t - a.advance < a.rel &&
+        !a.back && !a.down && !a.miss && a.denied.load < .65 &&
+        G.dh(p) < .66 && this.speed(a) > 1.5) {
+      if (!a.user && a.two && !a.hang) a.hang = .38;
+      if (a.user ? G.controls.held : a.hang > 0) {
+        a.lost = false; // The rim is within reach. The ball stays loose.
+        a.rim = a.two ? null : { k: 'solo', t: 0 };
+      }
+    }
     traffic(G, p, a, dt);
     if (a.D.spin) a.yaw = this.facing(a, a.t);
     if (!a.done || a.lost) return false;
@@ -165,7 +176,10 @@ export class Dunking {
       const { length, omega } = a.swing;
       const tension = Math.cos(a.th) + length * omega ** 2 / GRAVITY;
       R.load = mass * clamp(tension, .65, 1.5);
-    } else if (a.rt < .10 && !a.dropped) R.load = .6 * mass * this.power(a);
+    }
+    // The empty grip loads the hinge without a ball striking the rim.
+    if (a.blocked) return;
+    if (!a.hg && a.rt < .10 && !a.dropped) R.load = .6 * mass * this.power(a);
     if (!a.hitR && a.rt > .035) {
       a.hitR = 1;
       const hit = (a.two ? 4.4 : 3.4) * Math.sqrt(mass) * this.power(a);

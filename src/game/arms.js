@@ -18,13 +18,15 @@ export class Arms {
   constructor(G) { this.G = G; this.pick = null; this.r = dice(7); } // r: dice of its own, as the ones for gestures move the ball in a man's hands. pick: { kind, side }, to show one of them whatever the moment
   // Which of these he is doing, if any, and what it asks of his trunk and legs. f.arm keeps it for hands()
   body(f, dt) {
-    const { p, a } = f; if (p.rq && (p.rq.t += dt) > BACK) p.rq = null; if (p.up && p.up.of.act !== p.up.act) p.up = null;
+    const { p, a } = f; if (p.rq && (p.rq.t += dt) > BACK) p.rq = null;
+    // A dunker still hanging after a block has no shot left to contest.
+    if (p.up && (p.up.of.act !== p.up.act || p.up.act.denied && !p.up.act.lost)) p.up = null;
     const w = f.arm = this.jumping(f) || this.landing(f) || (a || p.emo || p.stun > .2 && !p.rq || p.off ? null : this.reaching(f) || this.inTheLane(f) || this.handUp(f, dt) || this.settling(f, dt) || this.waiting(f)); return w && w.body;
   }
   hands(f) { this[f.arm.hands](f, f.arm); }
   // --------------------------------------------------------------- off the floor
   jumping(f) {
-    const { p, a } = f; if (!a || a.name !== 'block' || a.one != null) return null; const s = a.show ||= this.show(p, a), T = s.board ? BOARDS : CONTESTS, D = T[s.kind], g = s.side, v = K => K ? curve(K, a.t, 1) : 0, up = sm(.16, .34, a.t) * (1 - sm(.66, .84, a.t)), q = this.slapping(p, a), e = q ? sm(SLAP.draw[0], .03, q.T) * (1 - sm(.10, .34, q.u)) * (a.far ??= this.far(p, a, q, g)) : 0; p.down = { D, s, t: 0 };
+    const { p, a } = f; if (!a || a.name !== 'block' || a.one != null) return null; const s = a.show ||= this.show(p, a), T = s.board ? BOARDS : CONTESTS, D = T[s.kind], g = s.side, v = K => K ? curve(K, a.t, 1) : 0, up = sm(.16, .34, a.t) * (1 - sm(.66, .84, a.t)), q = this.slapping(p, a), e = q ? sm(SLAP.draw[0], .03, q.T) * (1 - sm(.10, .34, q.u)) * (a.far ??= this.far(p, a, q, g)) : 0; p.down = { D, s, t: 0, swat: a.hit && a.on };
     // Load before takeoff. Stay low on landing to change direction again.
     const gather = 1 - sm(.11, .23, a.t), land = sm(.64, a.land, a.t);
     return { hands: 'inTheAir', D, s, t: a.t, slap: q, body: { twist: -(v(D.twist) + SLAP.turn * e) * g, lean: v(D.lean) + SLAP.lean * e, bend: (v(D.bend) + SLAP.bend * e) * g, sink: .14 * gather + .12 * land, bow: .18 * gather + .12 * land, shrug: (D.two ? .5 : .28) * up + SLAP.shrug * e, legs: this.legs(D, s, a.t), turn: this.face(a.t), feet: null } };
@@ -42,6 +44,18 @@ export class Arms {
   // up for a rebound if nobody has the ball, or else at the man who does
   show(p, a) {
     const { r } = this, c = a.both ? this.bounce(p, a) : this.shot(p);
+    // Choose the shoulder at takeoff, before the backswing. A dunker
+    // can carry the ball across the defender's body during the jump.
+    const h = this.G.ball.own;
+    if (!a.both && h?.act?.name === 'layup' && !h.act.done) {
+      const t = this.G.defense.left(h.act);
+      if (t > 0 && t < .56) {
+        const [x, , z] = this.G.defense.due(h, h.act, t);
+        const [dx, , dz] = blockTravel(p, t);
+        const side = Math.cos(a.yaw) * (x - p.x - dx) - Math.sin(a.yaw) * (z - p.z - dz);
+        if (Math.abs(side) > .09) c.side = Math.sign(side);
+      }
+    }
     const show = { board: !!a.both, kind: a.both ? chooseBoard(c, r) : chooseContest(c, r), side: c.side, ...this.pick };
     if (a.both && p.down?.s.board && p.down.t < .30) show.again = true;
     if (a.both && c.near < 1.4) {
