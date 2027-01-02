@@ -164,6 +164,10 @@ The other variations combine these movements with existing gathers, hand transfe
 
 ### At the rim
 
+In **Contact**, compare **Clear a planted screen**, **Brush past a shoulder** and **Finish through a defender** from the side. The first opens the hips over a ducking player, the second allows a running landing, and a hard collision can put the defender on his back. Mirror each to swap the approach.
+
+Use **Wait for a runner under the rim**, **Lift a heel past a seated player** and **Untangle above a fallen player** to check the release. Step through the last one from behind the backboard. The shoe nearest the raised shin should lift sideways while the other leg stays lower. `prepareRimContact` in `src/animation/rim-contact.js` reads both rigs from the previous frame before either moves. The shin and shoe reactions are visual. Only the game’s court positions, velocities and action clocks decide the release and landing.
+
 In **Dunks**, compare **360**, **360, two hands by the ear** and **Reverse, two hands** with Mirror on and off. Watch the hips pass through the finishing angle as the ball leaves the hands. On a free descent the shoulders follow and the turn slows before foot contact. On a hang the hands stay put and the hips swing back under them.
 
 `Dunking.facing` sets the direction used to carry the ball and aim a lob. `Posing.dunkTurn` lets the body trail that direction near the end of the spin. The hips come square just before release so the wrist can keep moving down through the ring on a 360 tomahawk. Allow another 0.30 radians per half turn, easing to a stop before landing. During a grip the jump clock stops, so use elapsed hang time to settle the hips and count the drop as well for a short grip. The momentum checks in `test/dunks.test.js` measure the pelvis and chest on the finished pose.

@@ -1,6 +1,7 @@
 // Moves each player for one step: running, or the shot, pass, dunk or block he is in the middle of.
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT, EDGE } from './court.js';
+import { lateral } from './rim-contact.js';
 import { airY, BLOCK_DRAG } from './jumps.js';
 import { EURO, MOVES, moveOf } from '../animation/moves.js';
 import { curve } from '../animation/dunks.js';
@@ -142,7 +143,7 @@ export class Movement {
         a.advance = t - a.t;
         a.t = t;
       } else if (a.dunk && a.t > a.off0) {
-        const free = a.done && !a.hg && (a.miss || !(a.hang > 0 || a.user && G.controls.held));
+        const free = a.done && !a.hg && (a.miss || !(a.protect || a.hang > 0 || a.user && G.controls.held));
         const fall = free ? sm(a.rel, a.rel + .09, a.t) * (1 - sm(a.land - .06, a.land + .03, a.t)) : 0;
         a.advance = dt * mix(a.air, clamp((a.land - a.rel) / .33, a.air, 1.22), fall);
         a.t += a.advance;
@@ -172,18 +173,20 @@ export class Movement {
     const G = this.G, px = p.x, pz = p.z; if (a.t <= a.rel) { this.approach(p, a); a.lx = (p.x - px) / dt; a.lz = (p.z - pz) / dt; }
     else if (a.hg && !a.dropped) {
       const { offset } = a.swing;
-      p.x = a.hx + a.ux * offset; p.z = a.hz + a.uz * offset;
+      const side = lateral(a);
+      p.x = a.hx + a.ux * offset + a.uz * side; p.z = a.hz + a.uz * offset - a.ux * side;
     } else if (a.dropped) {
       // Keep the signed speed through flight, even on the backswing.
       // Brake over the first .12 seconds on the floor.
       const { speed, duration } = a.fall;
-      const travel = t => {
+      const travel = (t, velocity) => {
         const brake = clamp(t - duration, 0, .12);
-        return speed * (Math.min(t, duration) + brake * (1 - brake / .24));
+        return velocity * (Math.min(t, duration) + brake * (1 - brake / .24));
       };
-      const step = travel(a.dt) - travel(a.dt - dt);
-      p.x += a.ux * step; p.z += a.uz * step;
-    } else if (a.dunk && (a.lost || a.late || !(a.hang > 0 || a.user && G.controls.held))) {
+      const step = v => travel(a.dt, v) - travel(a.dt - dt, v);
+      const forward = step(speed), side = a.exit ? step(a.exit.speed) : 0;
+      p.x += a.ux * forward + a.uz * side; p.z += a.uz * forward - a.ux * side;
+    } else if (a.dunk && (a.lost || a.late || !(a.protect || a.hang > 0 || a.user && G.controls.held))) {
       const prev = a.t - a.advance;
       if (prev < a.rel) { p.x = a.ex; p.z = a.ez; }
       const travel = this.dunkTravel(a, Math.max(prev, a.rel), dt);

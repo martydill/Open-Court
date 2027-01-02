@@ -247,6 +247,17 @@ export class Rig {
     if (block && !block.over) block.legs = s.legs;
     const legs = s.legs || (block?.over && block.legs);
     if (legs && this.aw > .01) this.bendLegs(legs, this.aw);
+    if (s.openLegs) {
+      ax[0] = Math.sin(s.yaw); ax[1] = 0; ax[2] = Math.cos(s.yaw);
+      for (let i = 0; i < 2; i++) {
+        const q = i ? 'R ' : 'L ';
+        axm(ax, (i ? -1 : 1) * s.openLegs[i] * this.aw, tm);
+        for (const joint of ['Thigh', 'Calf', 'Foot', 'Toe0']) {
+          const j = C[q + joint] * 9;
+          mm(tm, 0, G, j, G, j);
+        }
+      }
+    }
     if (s.tilt) { ax[0] = Math.cos(s.yaw); ax[1] = 0; ax[2] = -Math.sin(s.yaw); axm(ax, s.tilt, tm); for (let i = 0; i < L.n; i++) mm(tm, 0, G, i * 9, G, i * 9); }
     // An airborne fall shares the floor pose but keeps the jump's height.
     if (s.lie || s.falling) this.tip(s.lie || s.falling, s.yaw);

@@ -1,5 +1,6 @@
 // A game of basketball. This class runs the clock, the score and the phases of play, and puts the parts below together.
 // Each part owns its own state and is reached through the game: G.passing.pass(p, q), G.fouls.pending and so on.
+import { prepareRimContact } from '../animation/rim-contact.js';
 import { Officials } from './officials.js';
 import { clamp, mix, hyp, dice } from '../math.js';
 import { Acting } from '../animation/acting.js';
@@ -172,7 +173,7 @@ export class Game {
   }
   // the stoppage is over: free throws, or substitutions and a throw-in
   resume() { this.officials.review = null; const n = this.next; this.next = null; this.coaching.resume(); if (n.ft) { this.bench.carryOut(n.ft.p); this.bench.helpOff(); this.freeThrows.setup(n.ft); } else if (this.toGo <= 0) { this.finish(); return; } else { this.bench.rotate(this.brk, n.tip && n.tip.men); this.brk = false; if (n.tip) this.jumpBall.start(n.tip.men && n.tip); else this.inbounds.setup(n.t, n.s, n.sc); } this.emit('cut'); }
-  poseAll(dt) { this.ball.drawn = null; this.holds.prepare(dt); this.holds.duels.prepare(dt); for (const p of this.p) if (!p.off) this.posing.step(p, dt); this.arms.clearBlocks(); this.flight.brush(dt); this.flight.aside(this.ball); const { x, y, z, drawn } = this.ball, at = drawn || [x, y, z]; for (const p of this.p) p.rig.ball = !p.off && hyp(at[0] - p.x, at[2] - p.z) < 1.5 ? at : null; }
+  poseAll(dt) { this.ball.drawn = null; this.holds.prepare(dt); this.holds.duels.prepare(dt); if (!this.unseen) prepareRimContact(this, dt); for (const p of this.p) if (!p.off) this.posing.step(p, dt); this.arms.clearBlocks(); this.flight.brush(dt); this.flight.aside(this.ball); const { x, y, z, drawn } = this.ball, at = drawn || [x, y, z]; for (const p of this.p) p.rig.ball = !p.off && hyp(at[0] - p.x, at[2] - p.z) < 1.5 ? at : null; }
   // nobody plays: everyone stands where he was put, breathing, and the ball stays with whoever holds it
   idle(dt) { this.t += dt; this.dt = dt; for (const p of this.p) if (!p.off) { if (p.team === 0 && !(p.A.g && p.A.g.set)) this.acting.still(p); p.vx = p.vz = 0; } this.flight.step(dt); this.poseAll(dt); this.ev.length = 0; }
 }

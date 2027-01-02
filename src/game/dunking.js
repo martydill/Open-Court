@@ -1,5 +1,6 @@
 import { WOMEN } from '../mode.js';
 // Dunks: the take-off and the ball on its drawn path to the rim.
+import { traffic } from './rim-contact.js';
 import { clamp, sm, mix, hyp, wrap } from '../math.js';
 import { CT, GRAVITY } from './court.js';
 import { liftAt } from './jumps.js';
@@ -17,7 +18,15 @@ export const SHORT = .50; // how far in front of the middle of the hoop his hips
 const HANG = .14; // how far below the ring, in metres, his arms leave his hands to hold it: the rim bends and he swings
 export class Dunking {
   constructor(G) { this.G = G; this.last = null; } // last: the latest style, so it isn't repeated
-  start(p, stand, lob) { const G = this.G; p.act = this.build(p, stand, lob); if (!lob) G.ball.st = 'act'; G.emit('squeak', { x: p.x, z: p.z }); }
+  start(p, stand, lob) {
+    const G = this.G;
+    p.act = this.build(p, stand, lob);
+    // The play can release the screen as soon as the shot starts.
+    const { ex, ez } = p.act;
+    p.act.screen = G.p.find(q => q !== p && !q.off && hyp(q.x - ex, q.z - ez) < 2.1 && G.picks.stands(q));
+    if (!lob) G.ball.st = 'act';
+    G.emit('squeak', { x: p.x, z: p.z });
+  }
   // the whole dunk, before he starts it. lob: the style, when he is going up for a ball in the air instead of taking it with him
   build(p, stand, lob) {
     // A two-handed reverse can turn either way without changing the plant foot.
@@ -77,9 +86,10 @@ export class Dunking {
     return Math.asin(clamp(fromBar / (1.19 * p.s), 0, .38));
   }
   // Freeze the jump at full reach. A grip catches the descent, never
-  // the ascent, and the original release button still controls the drop.
+  // the ascent. Delay a requested drop only while clearing the landing.
   hang(p, a, dt) {
     const G = this.G;
+    traffic(G, p, a, dt);
     if (a.D.spin) a.yaw = this.facing(a, a.t);
     if (!a.done || a.lost) return false;
     if (a.dropped) {
@@ -89,11 +99,12 @@ export class Dunking {
     const hips = t => p.rig.lift(G.L.root(a.clip, t, [0, 0, 0])[1]) * p.s + liftAt(a.descent, t);
     const top = CT.RIM - (a.back ? HANG - .03 : HANG) - (1.2 + .62 * (p.rig.armL - 1)) * p.s;
     a.descent.top = top;
-    const held = a.user ? G.controls.held && a.hg < 1.7 : a.hg < a.hang;
+    const held = a.protect || (!a.exit && (a.user ? G.controls.held && a.hg < 1.7 : a.hg < a.hang));
     if (!a.hg) {
       const lo0 = a.t - (a.advance ?? dt * a.air);
       if (hips(a.t) < top - .05 && (!held || hips(lo0) < top)) a.late = true;
-      if (a.late || !held || hips(a.t) > top + .001) return false;
+      if (a.late) { a.protect = false; return false; }
+      if (!held || hips(a.t) > top + .001) return false;
       let lo = lo0, hi = a.t;
       if (hips(lo) > top) {
         for (let i = 0; i < 12; i++) {

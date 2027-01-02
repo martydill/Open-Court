@@ -501,7 +501,62 @@ const duel = (kind, name) => take('Contact', kind + '-pair', name, { paired: tru
   };
   S.after(finish ? 2 : 1.6, () => S.over());
 });
+// Stage the approach and the other player's path. The usual collision,
+// grip, clearance and landing code decides what the two bodies do.
+const traffic = (id, name, style, kind) => take('Contact', id, name, { paired: true, ball: true, lead: .6 }, S => {
+  const { G, p } = S, g = S.left ? -1 : 1, screen = kind === 'screen', cross = kind === 'cross';
+  const drive = kind === 'hit' ? 4.06 : 3.5;
+  S.drive(5.6, drive);
+  const e = opponent(S, 0, 0);
+  const start = { screen: [.06, -.91], cross: [-1.8, .46], hit: [.07, -.67],
+    brush: [.38, -1.32], seat: [-.16, -.49], flat: [.01, -.29] }[kind];
+  const facing = { cross: g * 1.37, screen: g * 1.56, brush: g * 2.55, flat: g * 3.26 }[kind] ?? Math.PI;
+  e.x = start[0] * g; e.z = CT.HZ + start[1];
+  G.o.dunk = style;
+  G.shooting.onTarget = () => true;
+  if (screen) G.picks.stands = q => q === e;
+  if (kind === 'hit') {
+    p.a = { ...p.a, fin: 98 };
+    e.a = { ...e.a, def: 55 };
+  }
+  let a, impact;
+  S.near(drive, () => {
+    G.dunks.start(p, false);
+    a = p.act; a.rim = null; a.hung = 'still';
+    S.halt();
+    if (screen) G.controls.held = true;
+  });
+  if (screen) S.when(() => a?.hg > .38, () => { G.controls.held = false; });
+  if (kind === 'seat' || kind === 'flat') S.when(() => a?.t >= (kind === 'flat' ? .735 : .77), () => G.falls.start(e, g * .18, 1, kind));
+  const move = G.movement.step.bind(G.movement);
+  G.movement.step = (q, dt) => {
+    if (q !== e || e.act) return move(q, dt);
+    const x = e.x, z = e.z;
+    if (cross) e.x = g * (-1.8 + 4 * sm(.78, 2.36, S.t));
+    if (kind === 'brush' && a?.body) {
+      impact ??= S.t;
+      e.x = g * (.38 + .76 * sm(0, .4, S.t - impact));
+      e.z = CT.HZ - 1.32 + .34 * sm(0, .34, S.t - impact);
+    }
+    e.vx = (e.x - x) / dt; e.vz = (e.z - z) / dt;
+    e.yaw = facing;
+  };
+  const separate = G.contact.separate.bind(G.contact);
+  G.contact.separate = () => {
+    const solo = G.o.solo;
+    G.o.solo = false;
+    try { separate(); } finally { G.o.solo = solo; }
+  };
+  S.lands(.55);
+});
+
 const CONTACT = [
+  traffic('over-screen', 'Clear a planted screen', 'two', 'screen'),
+  traffic('rim-traffic', 'Wait for a runner under the rim', 'one', 'cross'),
+  traffic('rim-collision', 'Finish through a defender', 'tomahawk', 'hit'),
+  traffic('rim-brush', 'Brush past a shoulder', 'one', 'brush'),
+  traffic('rim-seated', 'Lift a heel past a seated player', 'plant-two', 'seat'),
+  traffic('rim-tangle', 'Untangle above a fallen player', 'one', 'flat'),
   pair('roll-pair', () => tr('Screen and roll to the rim'), true, 'roll'),
   pair('pop-pair', () => tr('Screen and pop to the wing'), true, 'pop'),
   duel('post', 'Back down and resist'), duel('drive', 'Shoulder past the defender'), duel('finish', 'Finish through contact'), duel('charge', 'Take a charge'), pair('screen-pair', 'Screen and fight over', true), pair('box-pair', 'Box out and fight for position', false), ...Object.keys(HOLDS).map(leaning), reeling(), ...Object.keys(FALLS).map(falling)];
