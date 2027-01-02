@@ -553,6 +553,15 @@ test('transparent hair tips leave the depth of the background intact', () => {
   }
 });
 
+test('the shoulder caps and relaxed arms stay in proportion across builds', async () => {
+  const { sizes } = await import('../tape.js');
+  for (const p of TEAMS.flatMap(t => t.roster)) {
+    const z = sizes(p), span = z.shoulderWide / p.s;
+    assert.ok(span > 45 && span < 49, `${p.name}: ${span.toFixed(1)} cm at scale 1`);
+    assert.ok(z.arm > 25 && z.arm < 38, `${p.name}: upper arm ${z.arm.toFixed(1)} cm round`);
+  }
+});
+
 test('the shoulder rolls down from the neck and fades out before the jaw and elbow', () => {
   const x = [.075, .16, .235, .4];
   const p = Float32Array.from(x.flatMap(v => [v, 1.63, -.03]).concat([.05, 1.76, .02]));
