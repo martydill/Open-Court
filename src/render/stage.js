@@ -136,6 +136,7 @@ export class Stage {
     const { fans, guests } = this.arena;
     const f = this.frustum.setFromProjectionMatrix(this.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.arena.showRig(f);
+    this.arena.showSeats(f, camera === this.camera);
     if (fans?.group.visible) fans.look(f);
     if (guests?.group.visible) guests.look(f);
     if (guests?.under?.visible) guests.lookUnder(f);

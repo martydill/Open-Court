@@ -224,3 +224,29 @@ test('the live board borrows only the previous arena frame and releases it befor
   assert.throws(frame, /interrupted/);
   assert.equal(stage.arena.screen.feed.value, null);
 });
+
+test('each of the eight camera shifts reuses its own nine reconstruction weights', () => {
+  const mat = material('uShift', 'uWeights');
+  const shift = mat.uniforms.uShift.value = { set(x, y) { Object.assign(this, { x, y }); } };
+  const steady = Object.assign(Object.create(Steady.prototype), {
+    mat, n: 0, fov: 45, p: { distanceTo: () => 0 }, d: { dot: () => 1 },
+    at: { copy() {} }, way: { copy() {} }, old: { copy() {} }, now: { multiplyMatrices() {} }
+  });
+  const camera = {
+    fov: 45, getWorldPosition() {}, getWorldDirection() {},
+    projectionMatrix: { elements: new Float32Array(16) },
+    projectionMatrixInverse: { copy() { return this; }, invert() {} }
+  };
+  const seen = new Map();
+  for (let frame = 0; frame < 16; frame++) {
+    steady.shift(camera, 961, 541);
+    const { x, y } = shift, key = [x, y].join(), weights = mat.uniforms.uWeights.value;
+    if (frame >= 8) assert.equal(weights, seen.get(key));
+    seen.set(key, weights);
+    let i = 0;
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
+      assert.equal(weights[i++], Math.fround(Math.exp(-3.5 * ((u - x) ** 2 + (v - y) ** 2))));
+    }
+  }
+  assert.equal(seen.size, 8);
+});

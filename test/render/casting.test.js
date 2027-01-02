@@ -40,7 +40,7 @@ describe('the people in the front rows', () => {
   const seats = [0, 1, 2, 3, 4, 5];
   const records = ids => ids.flatMap(i => Array.from({ length: 16 }, (_, j) => i * 100 + j));
   const crowd = (data = Float32Array.from(records(seats))) => {
-    const mesh = { visible: true, geometry: { instanceCount: seats.length } }, buffer = { array: data.slice() };
+    const mesh = { visible: true, geometry: { instanceCount: seats.length } }, buffer = { array: data.slice(), stride: 16, addUpdateRange(start, count) { this.range = [start, count]; } };
     const all = [{ mesh, rooms: seats, data, buffer, order: Int32Array.from(seats) }];
     return { all, mesh, buffer, look: Figures.prototype.look, visible: () => Array.from(buffer.array.slice(0, mesh.geometry.instanceCount * 16)) };
   };
@@ -51,6 +51,13 @@ describe('the people in the front rows', () => {
       c.look(sees(...ids));
       assert.deepEqual(c.visible(), records(ids));
     }
+  });
+  test('only upload the span of changed seats', () => {
+    const c = crowd();
+    c.look(sees(0, 1, 3, 5));
+    assert.deepEqual(c.buffer.range, [32, 32]);
+    c.look(sees(0, 2, 3, 5));
+    assert.deepEqual(c.buffer.range, [16, 16]);
   });
   test('changing just the count or holding the camera still costs no upload', () => {
     const c = crowd();
@@ -85,12 +92,14 @@ test('the overhead rig and visible crowd buffers follow each arena camera', asyn
     arena: {
       floor: { visible: true },
       showRig: f => calls.push(['rig', f]),
+      showSeats: (f, main) => calls.push(['rows', f, main]),
       fans: { group: { visible: true }, look: f => calls.push(['stands', f]) },
       guests: { group, under, look: f => calls.push(['seats', f]), lookUnder: f => calls.push(['mirror', f]) }
     },
     m4: { multiplyMatrices: (p, v) => v }, frustum: { setFromProjectionMatrix: m => m }
   });
-  const view = name => stage.see({ matrixWorldInverse: name });
+  stage.camera = { matrixWorldInverse: 'game' };
+  const view = name => stage.see(name === 'game' ? stage.camera : { matrixWorldInverse: name });
   view('cube');
   stage.mirrored(() => view('floor'));
   view('game');
@@ -99,10 +108,10 @@ test('the overhead rig and visible crowd buffers follow each arena camera', asyn
   stage.place = {};
   view('practice');
   assert.deepEqual(calls, [
-    ['rig', 'cube'], ['stands', 'cube'], ['seats', 'cube'],
-    ['rig', 'floor'], ['mirror', 'floor'],
-    ['rig', 'game'], ['stands', 'game'], ['seats', 'game'],
-    ['rig', 'empty']
+    ['rig', 'cube'], ['rows', 'cube', false], ['stands', 'cube'], ['seats', 'cube'],
+    ['rig', 'floor'], ['rows', 'floor', false], ['mirror', 'floor'],
+    ['rig', 'game'], ['rows', 'game', true], ['stands', 'game'], ['seats', 'game'],
+    ['rig', 'empty'], ['rows', 'empty', false]
   ]);
 });
 
@@ -131,4 +140,39 @@ test('all six views of the empty building share one shadow update and restore th
   assert.equal(shafts.visible, true);
   assert.equal(stage.court.uReflOn.value, 1);
   assert.deepEqual(shadowMap, { autoUpdate: false, needsUpdate: false });
+});
+
+test('seat blocks stay in order through pans, cuts and a short last block', async () => {
+  const { visibleRows } = await import('../../src/venue/rows.js');
+  const blocks = [[1, 2], [3, 4], [5, 6], [7]].map((ids, box) => ({
+    box, count: ids.length, parts: [ids, ids.flatMap(i => [i, -i])]
+  }));
+  const buffer = layout => ({
+    ...layout, array: new Float32Array(14), uploads: [],
+    addUpdateRange(start, length) { this.uploads.push([start, length]); },
+    set needsUpdate(value) { this.dirty = value; }
+  });
+  const seats = buffer({ itemSize: 1 }), pairs = buffer({ stride: 2 });
+  const order = new Int32Array(blocks.length).fill(-1);
+  function check(visible, ids, range) {
+    seats.uploads.length = pairs.uploads.length = 0;
+    seats.dirty = pairs.dirty = false;
+    const n = visibleRows(blocks, [seats, pairs], order, { intersectsBox: box => visible.includes(box) });
+    assert.equal(n, ids.length);
+    assert.deepEqual([...seats.array.slice(0, n)], ids);
+    assert.deepEqual([...pairs.array.slice(0, n * 2)], ids.flatMap(i => [i, -i]));
+    assert.equal(seats.dirty, !!range);
+    assert.equal(pairs.dirty, !!range);
+    if (range) {
+      assert.deepEqual(seats.uploads, [range]);
+      assert.deepEqual(pairs.uploads, [range.map(x => x * 2)]);
+    }
+  }
+  check([0, 1, 3], [1, 2, 3, 4, 7], [0, 5]);
+  check([0, 1], [1, 2, 3, 4]);
+  check([], []);
+  check([0, 1, 3], [1, 2, 3, 4, 7]);
+  check([0, 2, 3], [1, 2, 5, 6, 7], [2, 2]);
+  check([3], [7], [0, 1]);
+  check([1, 2, 3], [3, 4, 5, 6, 7], [0, 2]);
 });

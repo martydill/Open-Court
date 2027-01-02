@@ -1,6 +1,8 @@
 // The people closest to the floor are real 3D figures: twelve light meshes, each drawn many times, with sitting and
 // cheering poses stored in a texture. Everyone farther back is a flat picture, softened by the background blur.
 import * as THREE from 'three';
+import { uploadSeats } from './rows.js';
+import { reuse } from '../render/reuse.js';
 import { unpack } from '../animation/anim.js';
 import { EXPRESSION, closeLips } from './expressions.js';
 import { PALETTE } from '../shaders.js';
@@ -18,7 +20,7 @@ export function fanData(J, map, portraits) { // once, when the game loads
   const t = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.UnsignedByteType); t.needsUpdate = true; t.keep = map.keep = true; map.flipY = false; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; map.needsUpdate = true;
   const geo = J.people.map(p => {
     const uv = unpack(p.uv, ['uint16']), indices = unpack(p.idx, ['uint16']);
-    return { uv: new THREE.BufferAttribute(uv, 2, true), n0: new THREE.BufferAttribute(unpack(p.n0, ['int8']), 3, true), n1: new THREE.BufferAttribute(unpack(p.n1, ['int8']), 3, true), tee: new THREE.BufferAttribute(unpack(p.tee, ['uint8']), 1, true), idx: new THREE.BufferAttribute(portraits ? closeLips(uv, indices) : indices, 1), at: p.at, n: p.n, g: p.g };
+    return { uv: new THREE.BufferAttribute(uv, 2, true), n0: new THREE.BufferAttribute(unpack(p.n0, ['int8']), 3, true), n1: new THREE.BufferAttribute(unpack(p.n1, ['int8']), 3, true), tee: new THREE.BufferAttribute(unpack(p.tee, ['uint8']), 1, true), idx: new THREE.BufferAttribute(reuse(portraits ? closeLips(uv, indices) : indices), 1), at: p.at, n: p.n, g: p.g };
   });
   return { J, map, portraits, pos: t, geo };
 }
@@ -272,7 +274,7 @@ export class Figures {
   }
   look(frustum) {
     for (const { mesh, rooms, data, buffer, order } of this.all) {
-      let n = 0, changed = false;
+      let n = 0, first = -1, end = 0;
       for (let i = 0; i < rooms.length; i++) {
         if (!frustum.intersectsSphere(rooms[i])) continue;
         // A shorter visible prefix needs only a count change. Keep the tail
@@ -280,11 +282,12 @@ export class Figures {
         if (order[n] !== i) {
           order[n] = i;
           for (let j = 0; j < STRIDE; j++) buffer.array[n * STRIDE + j] = data[i * STRIDE + j];
-          changed = true;
+          if (first < 0) first = n;
+          end = n + 1;
         }
         n++;
       }
-      if (changed) buffer.needsUpdate = true;
+      if (first >= 0) uploadSeats(buffer, first, end);
       mesh.geometry.instanceCount = n;
       mesh.visible = n > 0;
     }
