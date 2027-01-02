@@ -17,16 +17,27 @@ async function download(u) {
   const data = packed ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))) : r;
   const b = await data.arrayBuffer(); progress(b.byteLength); return b;
 }
-// Coaches and courtside staff reuse a small set of files. Share their downloads while each figure owns its textures.
+// Coaches and courtside staff reuse a small set of files. Share decoded images and models. Each figure owns its textures.
 const staff = new Map();
-function bytes(u) {
-  if (!u.startsWith('assets/coaches/')) return download(u);
-  if (!staff.has(u)) staff.set(u, download(u).catch(e => { staff.delete(u); throw e; }));
+function shared(u, load) {
+  if (!u.startsWith('assets/coaches/')) return load(u);
+  if (!staff.has(u)) staff.set(u, load(u).catch(e => { staff.delete(u); throw e; }));
   return staff.get(u);
 }
-export const json = async u => JSON.parse(new TextDecoder().decode(await bytes(u)));
+async function readJSON(u) { return JSON.parse(new TextDecoder().decode(await download(u))); }
+export const json = u => shared(u, readJSON);
+async function readImage(u) {
+  const blob = new Blob([await download(u)], { type: u.endsWith('webp') ? 'image/webp' : 'image/jpeg' });
+  const url = URL.createObjectURL(blob), image = new Image();
+  try {
+    await new Promise((ok, no) => { image.onload = ok; image.onerror = no; image.src = url; });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return image;
+}
 export async function tex(u, srgb) {
-  const b = new Blob([await bytes(u)], { type: u.endsWith('webp') ? 'image/webp' : 'image/jpeg' }), im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(b); }), t = new THREE.Texture(im);
+  const t = new THREE.Texture(await shared(u, readImage));
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 // everything the first picture needs. pack: motion clips, player geometry and face shapes; tx: surface textures by name.

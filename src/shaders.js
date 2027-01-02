@@ -1,4 +1,5 @@
 // Shared GLSL: skin, cloth, court, crowd and post-processing.
+import { READ_BONE } from './render/pose.js';
 import { CRT_BEND } from './render/crt.js';
 import { EPIDERMIS, IRIS, CORNEA, COURT_SKIN, LIP_SURFACE, EYE_LIGHT } from './characters/portrait.js';
 import { BEADS, FLUSH, droplets } from './characters/perspiration.js';
@@ -205,7 +206,12 @@ vec3 loading(highp sampler2D bones, int base){
   float flex=leg?load[side]:mix(load[side+2],tight,smoothstep(.155,.205,abs(position.x)));
   return vec3(min(pump,${FULL.toFixed(3)}),flex,tight);
 }
-vec3 contraction(vec3 weights){return aPump*weights.x+aFlex*weights.y;}`;
+vec3 contraction(vec3 weights){return aPump*weights.x+aFlex*weights.y;}
+// Shadows and motion need only the displacement, not the surface normals.
+vec3 displacement(highp sampler2D bones, int base){
+  if(all(equal(aPump,vec3(0.)))&&all(equal(aFlex,vec3(0.))))return vec3(0.);
+  return contraction(loading(bones,base));
+}`;
 export function patchDepth(m, CL0) {
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>
    #define CL0 ${CL0}
@@ -213,7 +219,7 @@ export function patchDepth(m, CL0) {
    ${CLOTH}${SUPPORT}${MUSCLE}
    #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
    #ifdef USE_SKINNING
-   transformed+=contraction(loading(boneTexture,CL0));
+   transformed+=displacement(boneTexture,CL0);
    #endif`).replace('#include <skinning_vertex>', `#include <skinning_vertex>
    #ifdef USE_SKINNING
    ${BEND(CL0)}
@@ -1206,11 +1212,16 @@ export function setChunks(c) {
   THREE_CHUNK = c;
   // Players, warm-ups and suits all bind detached at the identity. Let the
   // compiler drop both bind transforms for positions, normals and tangents.
-  c.skinning_pars_vertex = c.skinning_pars_vertex
-    .replace('uniform mat4 bindMatrix;', 'const mat4 bindMatrix = mat4(1.0);')
-    .replace('uniform mat4 bindMatrixInverse;', 'const mat4 bindMatrixInverse = mat4(1.0);');
+  c.skinning_pars_vertex = `
+#ifdef USE_SKINNING
+  const mat4 bindMatrix = mat4(1.0), bindMatrixInverse = mat4(1.0);
+  uniform highp sampler2D boneTexture;
+  ${READ_BONE}
+  mat4 getBoneMatrix(float i){return readBone(boneTexture,i);}
+#endif
+`;
   // Every use of these matrices is weighted, including joint and cloth
-  // corrections. Each unused influence saves four bone texture reads.
+  // corrections. Each unused influence saves three bone texture reads.
   c.skinbase_vertex = `
 #ifdef USE_SKINNING
   mat4 boneMatX = getBoneMatrix( skinIndex.x );
@@ -1656,19 +1667,28 @@ uniform float uNear,uFar,uFocus,uAper,uMaxC;
 float lin(float d){return uNear*uFar/(uFar-d*(uFar-uNear));}
 float coc(float z){return clamp(uAper*(z-uFocus)/max(z,.05),-uMaxC,uMaxC);}
 `;
-// The floor's reflection, spread out: tall and narrow, as lacquered boards spread it. uWay: one step, in shares of the picture. uLod: which of the reflection's smaller copies to read, so that no lamp falls between two steps. Alpha: how near what it shows is, as 1 less its depth (tD) on the first of the two passes.
-export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px,uWay;uniform float uLod,uFirst,uArena;
+// Spread the sharp reflection vertically at the mip level that keeps the
+// lamps between steps visible. Alpha carries one minus depth. The second
+// pass reads the already limited colours and depth together (see Gloss).
+export const SPREAD_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD;uniform vec2 px;
+uniform float uLod,uStep,uArena,uWeights[10];
+uniform vec2 uPairs[3];
 void main(){
- // Preserve the bright cores of the overhead lamps through both passes.
- float peak=mix(3.4,9.,uArena);
- vec4 s=vec4(0.);float w=0.;
- for(int i=-9;i<=9;i++){
-   float x=float(i),k=exp(-x*x*.028)+.10*exp(-x*x*.006);
-   vec2 u=vUv+x*uWay;vec4 c=textureLod(tC,u,uLod);
-   if(uFirst>.5)c.a=1.-texture2D(tD,u).r;
-   s+=vec4(min(c.rgb,vec3(peak)),c.a)*k;w+=k;
+ vec4 s=vec4(0.);
+ if(uStep>0.){
+   float peak=mix(3.4,9.,uArena);
+   for(int i=-9;i<=9;i++){
+     vec2 u=vUv+vec2(0.,float(i)*uStep);
+     vec3 c=textureLod(tC,u,uLod).rgb;
+     s+=vec4(min(c,vec3(peak)),1.-texture2D(tD,u).r)*uWeights[abs(i)];
+   }
+ }else{
+   for(int i=0;i<3;i++){
+     vec2 o=vec2(uPairs[i].x*px.x,0.);
+     s+=(texture2D(tC,vUv-o)+texture2D(tC,vUv+o))*uPairs[i].y;
+   }
  }
- gl_FragColor=s/w;
+ gl_FragColor=s;
 }`;
 // Contact shading: how much of the light around it something close by takes from each spot, worked out from the depths of the finished picture, at half its size. It darkens where men press together, under a chin and between an arm and a chest.
 // Red: the light that is left. Green: how far off this is, so that nothing spreads over an edge. uSpan: a metre at a distance of a metre, in shares of the picture. uTurn: turns the pattern from frame to frame.
@@ -1734,13 +1754,13 @@ void main(){vec4 c=texture2D(tC,vUv);float dice=fract(52.9829189*fract(dot(gl_Fr
 // Temporal anti-aliasing, first half: how far each thing has moved, in shares of the picture, and how far away it is (0: nothing here). CL0: where the cloth's control points start in the bones' texture.
 export const MOTION_FRAG = `varying vec4 vNow,vOld;void main(){gl_FragColor=vec4((vOld.xy/vOld.w-vNow.xy/vNow.w)*.5,vNow.w,1.);}`;
 export function motionVert(kind, CL0) {
-  const cloth = kind === 'player', pose = (bones, n) => `mat4 bone${n}(float i){int w=textureSize(${bones},0).x,j=int(i+.5)*4;ivec2 a=ivec2(j%w,j/w);return mat4(texelFetch(${bones},a,0),texelFetch(${bones},a+ivec2(1,0),0),texelFetch(${bones},a+ivec2(2,0),0),texelFetch(${bones},a+ivec2(3,0),0));}
+  const cloth = kind === 'player', pose = (bones, n) => `
   ${cloth ? SWING(bones, n) : ''}
   vec4 pose${n}(){
     vec4 p=vec4(position,1.),r=vec4(0.);
-    ${cloth ? `p.xyz+=contraction(loading(${bones},CL0)); vec3 radius=vec3(0.),posedNormal=vec3(0.); float squareRadius=0.;` : ''}
+    ${cloth ? `p.xyz+=displacement(${bones},CL0); vec3 radius=vec3(0.),posedNormal=vec3(0.); float squareRadius=0.;` : ''}
     for(int i=0;i<4;i++)if(skinWeight[i]>0.){
-      mat4 b=bone${n}(skinIndex[i]);
+      mat4 b=readBone(${bones},skinIndex[i]);
       r+=b*p*skinWeight[i];
       ${cloth ? 'if(dot(aSupport,aSupport)>0.){vec3 v=mat3(b)*aSupport; radius+=v*skinWeight[i]; squareRadius+=dot(v,v)*skinWeight[i];} if(abs(position.x)>.455||aCl.x>.5)posedNormal+=mat3(b)*normal*skinWeight[i];' : ''}
     }
@@ -1748,12 +1768,12 @@ export function motionVert(kind, CL0) {
     if(abs(position.x)>.455)r.xyz=contact(r.xyz,posedNormal,${bones},CL0);
     if(aCl.x>.5)r.xyz+=clD${n}(aCl.y,aCl.z,posedNormal)*aCl.w;` : ''}return modelMatrix*vec4(r.xyz,1.);}`;
   const stiff = `vec4 p=vec4(position${kind === 'hair' ? '+aT' : ''},1.),now=modelMatrix*p,old=uWas*p;`, boned = cloth || kind === 'coach';
-  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${cloth ? `${SUPPORT}${MUSCLE}attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
+  return `varying vec4 vNow,vOld;uniform mat4 uNow,uOld;${boned ? `attribute vec4 skinIndex,skinWeight;uniform highp sampler2D tNow,tOld;${READ_BONE}${cloth ? `${SUPPORT}${MUSCLE}attribute vec4 aCl;\n#define CL0 ${CL0}\n` : ''}${pose('tNow', '1')}${pose('tOld', '0')}` : `uniform mat4 uWas;${kind === 'hair' ? 'attribute vec3 aT;' : ''}`}
 void main(){${boned ? 'vec4 now=pose1(),old=pose0();' : stiff}vNow=uNow*now;vOld=uOld*old;gl_Position=projectionMatrix*viewMatrix*now;}`;
 }
 // The second half: find where this bit of the picture was in the last one (tH) and blend the two. What was there counts only as far as it looks like something near here now, so nothing leaves a trail.
 // The steadied picture's alpha is how blurred each pixel should be, as in DOWN_FRAG: taken from the depth of a shifted frame, it would flicker round every edge.
-export const STEADY_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tH;uniform vec2 px;uniform float uFresh;${VELOCITY}${COC}${BACK}${SHADED}
+export const STEADY_FRAG = `varying vec2 vUv;uniform sampler2D tC,tD,tH;uniform vec2 px;uniform float uFresh,uWeights[9];${VELOCITY}${COC}${BACK}${SHADED}
 // brightness squeezed below 1, so that one glaring pixel doesn't outweigh the rest, as brightness and two colours
 vec3 squeeze(vec3 c){c=clamp(c,0.,60.);c/=1.+max(c.r,max(c.g,c.b));return vec3(dot(c,vec3(.25,.5,.25)),c.r-c.b,dot(c,vec3(-.25,.5,-.25)));}
 vec3 release(vec3 c){float t=c.x-c.z;c=max(vec3(t+c.y*.5,c.x+c.z,t-c.y*.5),0.);return c/max(1.-max(c.r,max(c.g,c.b)),.016);}
@@ -1761,9 +1781,15 @@ vec3 release(vec3 c){float t=c.x-c.z;c=max(vec3(t+c.y*.5,c.x+c.z,t-c.y*.5),0.);r
 vec3 before(vec2 u){vec2 at=u/px,c=floor(at-.5)+.5,f=at-c,a=f*(-.5+f*(1.-.5*f)),b=1.+f*f*(-2.5+1.5*f),d=f*(.5+f*(2.-1.5*f)),e=f*f*(-.5+.5*f),m=b+d,p0=(c-1.)*px,p1=(c+d/m)*px,p2=(c+2.)*px;
  vec4 s=vec4(texture2D(tH,p1).rgb,1.)*m.x*m.y+vec4(texture2D(tH,vec2(p1.x,p0.y)).rgb,1.)*m.x*a.y+vec4(texture2D(tH,vec2(p0.x,p1.y)).rgb,1.)*a.x*m.y+vec4(texture2D(tH,vec2(p2.x,p1.y)).rgb,1.)*e.x*m.y+vec4(texture2D(tH,vec2(p1.x,p2.y)).rgb,1.)*m.x*e.y;return s.rgb/s.a;}
 void main(){vec3 now=vec3(0.),mean=vec3(0.),sq=vec3(0.);float w=0.,front=1e9,depth=1.,blur=0.,b0=1e9,b1=-1e9,dim=shadeAt(vUv);vec2 nearest=vUv;
- for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),u=vUv+o*px,e=o-uShift;vec3 c=squeeze(shaded(texture2D(tC,u).rgb,dim));mean+=c;sq+=c*c;float k=exp(-3.5*dot(e,e));now+=c*k;w+=k;
+ // The current frame and history target have identical pixel centres.
+ ivec2 at=ivec2(gl_FragCoord.xy),last=textureSize(tC,0)-1;
+ for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+  ivec2 tap=clamp(at+ivec2(x,y),ivec2(0),last);
+  vec2 u=vUv+vec2(x,y)*px;
+  vec3 c=squeeze(shaded(texelFetch(tC,tap,0).rgb,dim));
+  mean+=c;sq+=c*c;float k=uWeights[(y+1)*3+x+1];now+=c*k;w+=k;
   // the nearest thing around here decides which way to look, so edges move with whatever is in front
-  float d=texture2D(tD,u).r,z=lin(d);if(z<front){front=z;depth=d;nearest=u;}
+  float d=texelFetch(tD,tap,0).r,z=lin(d);if(z<front){front=z;depth=d;nearest=u;}
    float q=uBg>0.?beyond(u,d):coc(z);b0=min(b0,q);b1=max(b1,q);if(x==0&&y==0)blur=q;}
  // Only the nearest of the nine samples needs a motion lookup.
  vec2 go=uFresh<.5?velocity(nearest,depth,front):vec2(0.);
@@ -1800,7 +1826,17 @@ export const BDOWN = `varying vec2 vUv;uniform sampler2D tC;uniform vec2 px;unif
 void main(){vec3 s=texture2D(tC,vUv).rgb*.25;for(int i=0;i<4;i++){vec2 o=vec2((i&1)*2-1,(i>>1)*2-1);s+=texture2D(tC,vUv+o*px).rgb*.125;s+=texture2D(tC,vUv+vec2(i==0?2.:i==1?-2.:0.,i==2?2.:i==3?-2.:0.)*px).rgb*.0625;}
  if(uFirst>.5){float l=max(s.r,max(s.g,s.b));s*=smoothstep(.8,2.6,l);s=min(s,vec3(14.));}gl_FragColor=vec4(s,1.);}`;
 export const BUP = `varying vec2 vUv;uniform sampler2D tC,tB;uniform vec2 px;uniform float uMix;
-void main(){vec3 s=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){float w=(2.-abs(float(x)))*(2.-abs(float(y)))/16.;s+=texture2D(tC,vUv+vec2(x,y)*px).rgb*w;}gl_FragColor=vec4(texture2D(tB,vUv).rgb+s*uMix,1.);}`;
+void main(){
+ // At fraction f between texels, the bilinear 1:2:1 filter gives four
+ // weights (1-f, 2-f, 1+f, f)/4. Sample each pair together, even when
+ // an odd-sized level means the scale is not exactly two.
+ vec2 p=vUv/px-.5,f=fract(p),centre=floor(p)+.5;
+ vec2 a=3.-2.*f,b=1.+2.*f;
+ vec2 lo=(centre-(1.-f)/a)*px,hi=(centre+1.+f/b)*px;
+ vec3 lower=mix(texture2D(tC,lo).rgb,texture2D(tC,vec2(hi.x,lo.y)).rgb,b.x*.25);
+ vec3 upper=mix(texture2D(tC,vec2(lo.x,hi.y)).rgb,texture2D(tC,hi).rgb,b.x*.25);
+ gl_FragColor=vec4(texture2D(tB,vUv).rgb+mix(lower,upper,b.y*.25)*uMix,1.);
+}`;
 // One pixel holds exposure compensation in stops. Meter the centre of the
 // court before bloom, limiting the influence of dark seats and lamp glints.
 export const METER_FRAG = `uniform sampler2D tC,tLast;
@@ -1841,7 +1877,23 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
    outline=smoothstep(.035,.095,(z-nearest)/z);
    r2=dot(uv-.5,uv-.5);
  }
- vec4 s0=texture2D(tC,uv);vec3 s=s0.rgb;vec3 n=vec3(0.);for(int i=0;i<4;i++){vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);n+=min(texture2D(tC,uv+o*px).rgb,vec3(6.));}
+ // CRT and sprites can sample between texels. Use exact fetches for the standard view.
+ vec4 s0; vec3 n=vec3(0.);
+ if(uCRT||uSprites){
+   s0=texture2D(tC,uv);
+   for(int i=0;i<4;i++){
+     vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);
+     n+=min(texture2D(tC,uv+o*px).rgb,vec3(6.));
+   }
+ }else{
+   ivec2 at=ivec2(gl_FragCoord.xy),last=textureSize(tC,0)-1;
+   s0=texelFetch(tC,at,0);
+   n+=min(texelFetch(tC,min(at+ivec2(1,0),last),0).rgb,vec3(6.));
+   n+=min(texelFetch(tC,max(at-ivec2(1,0),ivec2(0)),0).rgb,vec3(6.));
+   n+=min(texelFetch(tC,min(at+ivec2(0,1),last),0).rgb,vec3(6.));
+   n+=min(texelFetch(tC,max(at-ivec2(0,1),ivec2(0)),0).rgb,vec3(6.));
+ }
+ vec3 s=s0.rgb;
  // Use a neutral broadcast grade in play. Keep some of the film
  // treatment on shallow-focus shots and the full grade in practice.
  float broadcast=uArena*(1.-.45*uDof);
@@ -1853,11 +1905,14 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  if(uDof>0.){
    vec4 d=texture2D(tH,uv);
    float cz=0.,coverage=0.;
-   for(int i=0;i<4;i++){
-     vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;
-     float radius=abs(coc(lin(texture2D(tD,uv+o).r)));
-     cz+=radius*.25;
-     coverage+=smoothstep(.55,1.9,radius)*.25;
+   // Ultra already carries the radius. Close portraits still need coverage.
+   if(uSteady==0.${WOMEN ? '||uFocus<4.' : ''}){
+     for(int i=0;i<4;i++){
+       vec2 o=(vec2(i&1,i>>1)-.5)*1.7*px;
+       float radius=abs(coc(lin(texture2D(tD,uv+o).r)));
+       cz+=radius*.25;
+       coverage+=smoothstep(.55,1.9,radius)*.25;
+     }
    }
    if(uSteady>0.)cz=abs(s0.a);
    float fg=smoothstep(1.2,3.,d.a);

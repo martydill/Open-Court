@@ -56,13 +56,21 @@ export class App {
     if (!TEST) { clubs.load(store('clubs')); rosters.load(store('rosters')); }
     const choice = loadChoice(TEST), teams = [TEAMS[choice.me], TEAMS[choice.op]];
     const phone = Math.min(screen.width, screen.height) < 600, faces = Squad.faceCache(phone), suits = Squad.loadCoaches(teams);
-    // Load the starters' pictures alongside the shared assets. openArena waits for
-    // the same cache entries and retries any that have already failed.
-    for (const team of teams) for (const p of lineup(choice, team).slice(0, 5)) faces.load(p.look.head).catch(() => { });
+    // Only the selected lineup is visible. The test driver skips the menu loop
+    // and can draw either team immediately.
+    for (const team of TEST ? teams : [teams[0]]) {
+      for (const p of lineup(choice, team).slice(0, 5)) faces.load(p.look.head).catch(() => { });
+    }
     await Promise.all([!TEST && logos.load(), ...teams.map(loadFont)]);
     return { choice, phone, faces, suits };
   }
-  static async create(renderer, assets, setup) { const app = new App(renderer, assets, setup); await app.openArena(null, setup.suits); app.squad.dressAll(); app.squad.faces.trim(new Set()); return app; }
+  static async create(renderer, assets, setup) {
+    const app = new App(renderer, assets, setup);
+    await app.openArena(null, { suits: setup.suits, onlyMine: !TEST });
+    app.squad.dressAll(!TEST);
+    app.squad.faces.trim(new Set());
+    return app;
+  }
   resize() { this.picture.resize(); this.squad.shells(this.picture.quality.hair); }
   setGraphics(preset, automatic) { const options = { preset, automatic }; store('graphics', options); this.pace.reset(options); this.resize(); }
   // --------------------------------------------------------------- what is being shown
@@ -79,16 +87,22 @@ export class App {
   newGame(o) { this.input.forget(); this.G = o ? this.makeGame(o) : this.demoGame(); this.squad.dressAll(); this.reactions.clear(); this.atmosphere.clear(); this.announcer.reset(); this.replay.clear(); this.cutaway.clear(); this.finale = false; this.director.reset(); this.graphics.cancelWipe(); this.graphics.hideLower(); this.graphics.hideStrip(); $('hud').classList.remove('rep', 'cine', 'fin'); this.hud.reset(); }
   // --------------------------------------------------------------- the place
   // everything that belongs to a match-up: building, floor, uniforms, faces, coaches. say(text) reports progress when it will take a while.
-  async openArena(say, suits) {
-    const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]], host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen; if (!first) await Promise.all(teams.map(loadFont)); this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
-    const faces = [...this.match.heads(5)].map(squad.faces.load);
+  async openArena(say, { suits, onlyMine = false } = {}) {
+    const { fixture: choice, squad, matchUp } = this, teams = choice.teams || [TEAMS[choice.me], TEAMS[choice.op]];
+    const host = choice.home ? 0 : 1, first = !this.opened, moved = !first && !this.isOpen;
+    this.teams = teams; this.host = host; this.kits = pickKits(teams, [choice.kit.me, choice.kit.op], host);
+    // Fetch faces and coaches while the fonts and building are being prepared.
+    // Handle rejections immediately, even if a loading message takes a frame.
+    const faces = Promise.allSettled([...this.match.heads(5, onlyMine)].map(squad.faces.load));
+    if (moved) suits = Squad.loadCoaches(teams);
+    if (!first) await Promise.all(teams.map(loadFont));
     if (first && !TEST) this.picture.compilePasses();
     if (moved) { if (say) await say(tr('Building {place}', { place: teams[host].arena.name })); this.opened = 'none'; this.stage.rebuild(teams, host); this.place(null); }
     if (say) await say(tr('Suiting up'));
-    await Promise.all(faces);
-    // Start borrowed features before dressing so a face need only be painted once
-    // if its textures arrive while the coaches load. The menu needn't wait for them.
-    const features = squad.features(this.match.roster(0).slice(0, 5).concat(this.match.roster(1).slice(0, 5)));
+    for (const face of await faces) if (face.status === 'rejected') throw face.reason;
+    const starters = this.match.roster(0).slice(0, 5);
+    if (!onlyMine) starters.push(...this.match.roster(1).slice(0, 5));
+    const features = squad.features(starters);
     if (!first) await features;
     if (moved || first) await squad.hireCoaches(this.lib, teams, host, suits);
     if (moved) await this.compile(); this.opened = matchUp; this.match.nameBars();

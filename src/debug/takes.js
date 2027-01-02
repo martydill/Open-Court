@@ -263,7 +263,59 @@ const lane = () => take('Defense and rebounds', 'steal-pass', 'Steal: pick off a
 const COMES = { two: [0, .12], back: [0, -.14], side: [.30, .12], one: [.14, .14] };
 const boarding = k => take('Defense and rebounds', 'rebound-' + k, `Rebound: ${BOARDS[k].name.toLowerCase()}`, { ball: true }, S => { const [l, f] = COMES[k] || COMES.two; showing(S, k); S.at(0, CT.HZ - 1.6); S.context('loose'); S.drop(S.left ? l : -l, f, .82); S.after(.4, () => S.G.defense.jump(S.p)); S.lands(1); });
 const waiting = k => take('Defense and rebounds', 'wait-' + k, WAITING[k].name, { loop: [1, 2], lead: 1 }, S => { const { G } = S; S.at(0, CT.HZ - 2.6); S.context('loose'); if (k === 'box') { const e = S.foe(0, -.62); e.yaw = 0; G.o.solo = false; } S.want.face = [0, CT.HZ]; S.loose({ x: 0, y: 4, z: CT.HZ - .3, t: 1, shot: { by: G.p[1], pts: 2, team: 0 } }); });
+// Dress the same defender whose height and arms the simulation uses.
+export function opponents(item, man) {
+  const roster = TEAMS[1].roster.filter(q => q.key !== man.key);
+  if (item.blocker) roster.sort((a, b) => b.s - a.s);
+  return roster.slice(0, 5);
+}
+// The take chooses the angle, the jump and the probability roll. The
+// regular reach test must still succeed at the point of contact.
+const denial = (id, name, style, pose, x, z, drive = 3.5, hold = 0) => take('Defense and rebounds', 'deny-' + id, name,
+  { paired: true, ball: true, blocker: true, lead: .6 }, S => {
+    const { p, G } = S, g = S.left ? -1 : 1;
+    S.drive(5.6, drive);
+    const e = opponent(S, 0, 0);
+    e.x = g * x; e.z = CT.HZ + z;
+    e.a = { ...e.a, blk: 99, jmp: 99 };
+    G.o.dunk = style;
+    const move = G.movement.step.bind(G.movement);
+    G.movement.step = (q, dt) => {
+      if (q !== e || q.act || q.jc > 0) return move(q, dt);
+      q.yaw = Math.atan2(p.x - q.x, p.z - q.z);
+    };
+    let a;
+    S.near(drive, () => {
+      if (style === 'stretch') G.shooting.layup(p, { k: style });
+      else G.dunks.start(p, false);
+      a = p.act;
+      S.halt();
+    });
+    if (hold) {
+      G.controls.held = true;
+      S.when(() => a?.hg >= hold, () => { G.controls.held = false; });
+    }
+    S.when(() => a && G.defense.left(a) < .38, () => {
+      G.arms.pick = { kind: pose };
+      G.defense.jump(e);
+    });
+    const stop = G.defense.stopper.bind(G.defense);
+    G.defense.stopper = (...args) => {
+      const roll = G.rnd;
+      G.rnd = () => 0;
+      try { return stop(...args); } finally { G.rnd = roll; }
+    };
+    S.after(2.85, () => S.over());
+  });
+
 const DEFENDING = [
+  denial('stands', 'Chase down to the front row', 'one', 'chase', -.84, -1.51),
+  denial('reach', 'Empty hand over the rim', 'one', 'high', -.74, -.95),
+  denial('catch', 'Catch the rim after a strip', 'one', 'high', -.74, -.95, 3.5, .36),
+  denial('swing', 'Two-hand hang after a block', 'two', 'high', -.79, -1.56, 4.04, .62),
+  denial('flat', 'Meet a power dunk head on', 'two', 'straight', -.18, -.65, 4.04),
+  denial('seat', 'Turn the dunker onto his hip', 'tomahawk', 'across', -.236, -.713, 3.8),
+  denial('layup', 'Swat a layup off the glass side', 'stretch', 'high', -.67, -1.09, 3.8),
   take('Defense and rebounds', 'closeout', () => tr('Close out and contest'), { lead: .45 }, S => {
     showing(S, 'late'); S.context('onBall'); S.pose('stance');
     S.run([0, 1], 5.8, [0, -8]);
@@ -598,7 +650,7 @@ export class Take {
   constructor(lib, man, item, mirror = false) {
     this.item = item; this.left = !!man.left !== !!mirror; this.t = -item.lead; this.ended = false; this.cues = []; this.want = { x: 0, z: 0, face: null, sprint: true }; this.speed = 5; this.clip = null;
     const pl = { ...man, left: this.left, a: { ...man.a, mid: Math.max(man.a.mid, 75), dunk: 99 } }, five = l => l.filter(q => q.key !== man.key).slice(0, 4); // a man who can't dunk is shown how it would look
-    const G = this.G = new Game(lib, { solo: true, who: 0, user: true, ret: false, len: 1e9, seed: 1, line: [[pl, ...five(TEAMS[0].roster)], TEAMS[1].roster.filter(q => q.key !== man.key).slice(0, 5)] }), p = this.p = G.p[0];
+    const G = this.G = new Game(lib, { solo: true, who: 0, user: true, ret: false, len: 1e9, seed: 1, line: [[pl, ...five(TEAMS[0].roster)], opponents(item, man)] }), p = this.p = G.p[0];
     // A take uses a solo court, but passes and shots start from a game stance.
     G.posing.practiceHold = () => false;
     G.acting.r = () => .5; p.rig.phase = 0; p.rig.idleT = 0; p.A.seed = .3; p.A.dv = p.A.dvT = .5; p.sty = { walk2: 0, jog2: 0 }; // no dice: a take is the same every time

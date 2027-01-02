@@ -1,5 +1,5 @@
 // Changing to another game or another match-up: nothing that was on its way in the old one may turn up in the new one, and the building is always the right one.
-import { test, describe } from 'node:test';
+import { test, describe, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { Pace } from '../../src/render/quality.js';
@@ -9,6 +9,9 @@ const code = s => 'data:text/javascript,' + encodeURIComponent(s), classes = { a
 register(code(`export const resolve = (s, c, next) => s === 'three' ? { url: ${JSON.stringify(code('export class Vector3 { }'))}, shortCircuit: true } : next(s, c);`));
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }), location: { search: '' }, screen: { width: 1000, height: 1000 }, devicePixelRatio: 1, document: { getElementById: () => ({ classList: classes }) } });
 const { App } = await import('../../src/app/app.js'), { Graphics } = await import('../../src/broadcast/graphics.js');
+
+const { Squad } = await import('../../src/render/squad.js');
+mock.method(Squad, 'loadCoaches', teams => teams.map(t => Promise.resolve(t.coach)));
 
 function program() {
   const app = Object.create(App.prototype), clear = { clear() { } }; return Object.assign(app, { input: { forget() { } }, makeGame: o => ({ o }), demoGame: () => ({ o: {} }), squad: { dressAll() { } }, reactions: clear, atmosphere: clear, announcer: { reset() { }, step() { } }, replay: clear, cutaway: clear, director: { reset() { } }, hud: { reset() { } }, graphics: new Graphics(app) });
@@ -54,4 +57,41 @@ test('a gamepad pause stops the clock on the frame that reads the button', () =>
   });
   app.step(1 / 60);
   assert.equal(app.mode, 'pause');
+});
+
+test('the menu and practice only need our five, but Play waits for both teams', async () => {
+  const { Match } = await import('../../src/app/match.js');
+  const { app, at } = await building();
+  const roster = t => Array.from({ length: 10 }, (_, i) => ({ look: { head: 10 * t + i } }));
+  Object.assign(app.match, { heads: Match.prototype.heads, roster });
+  const requests = [], opponent = Promise.withResolvers();
+  app.squad.faces.load = async head => { requests.push(head); if (head === 10) await opponent.promise; };
+  app.opened = '';
+  await app.openArena(null, { onlyMine: true });
+  assert.deepEqual(requests, [0, 1, 2, 3, 4]);
+  assert.deepEqual(at.features, roster(0).slice(0, 5));
+  await app.openArena(null, { onlyMine: true });
+  assert.equal(requests.length, 10);
+  const play = app.openArena(null);
+  await new Promise(r => setImmediate(r));
+  assert.equal(at.features.length, 5);
+  assert.deepEqual(requests.slice(-5), [10, 11, 12, 13, 14]);
+  opponent.resolve();
+  await play;
+  assert.equal(at.features.length, 10);
+});
+
+test('startup asks for the five saved starters before any opponents or reserves', async t => {
+  const { TEAMS } = await import('../../src/game/league.js');
+  const { logos } = await import('../../src/app/logostore.js');
+  const team = TEAMS[2], order = team.roster.map((_, i) => i).reverse();
+  const saved = { me: team.id, op: 1, line: { [team.id]: order } };
+  globalThis.localStorage = { getItem: k => k === 'opencourt.league' ? JSON.stringify(saved) : null };
+  t.after(() => { delete globalThis.localStorage; });
+  const heads = [];
+  t.mock.method(logos, 'load', async () => {});
+  t.mock.method(Squad, 'faceCache', () => ({ load: async head => heads.push(head) }));
+  const setup = await App.loadTeams();
+  assert.equal(setup.choice.me, team.id);
+  assert.deepEqual(heads, order.slice(0, 5).map(i => team.roster[i].look.head));
 });

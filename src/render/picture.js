@@ -30,12 +30,13 @@ export class Picture {
   materials() {
     const { main, half, down, up, stage } = this, val = value => ({ value }), pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: S.FS_VERT, fragmentShader, uniforms: { ...uniforms, px: val(new THREE.Vector2()) }, depthTest: false, depthWrite: false });
     this.lens = { uNear: val(stage.camera.near), uFar: val(stage.camera.far), uFocus: val(5), uAper: val(8), uMaxC: val(9) }; this.back = { uIV: val(new THREE.Matrix4()), uBg: val(0), uZc: val(stage.zc), uSteady: val(0) }; const shared = { ...this.back, ...this.lens }, scene = { tC: val(main.texture), tD: val(main.depthTexture) }, dim = { tS: val(null), uShade: val(0) };
-    const way = () => ({ tC: val(null), uWay: val(new THREE.Vector2()) }), went = () => ({ ...this.lens, tD: val(main.depthTexture), tV: val(null), uShift: val(null), uBack: val(null), uOpen, uMost }), uOpen = val(0), uMost = val(1);
+    const went = () => ({ ...this.lens, tD: val(main.depthTexture), tV: val(null), uShift: val(null), uBack: val(null), uOpen, uMost }), uOpen = val(0), uMost = val(1);
     const uExp = val(.86), uDof = val(0);
     this.mat = {
-      spread: pass(S.SPREAD_FRAG, { ...way(), tD: val(null), uLod: val(0), uFirst: val(0), uArena: stage.court.uArena }), shade: pass(S.SHADE_FRAG, { ...shared, uArena: stage.court.uArena, tD: val(main.depthTexture), uSpan: val(new THREE.Vector2()), uTurn: val(0) }), even: pass(S.EVEN_FRAG, way()),
+      spread: pass(S.SPREAD_FRAG, { tC: val(null), tD: val(null), uLod: val(0), uStep: val(0), uWeights: val(null), uPairs: val(null), uArena: stage.court.uArena }),
+      shade: pass(S.SHADE_FRAG, { ...shared, uArena: stage.court.uArena, tD: val(main.depthTexture), uSpan: val(new THREE.Vector2()), uTurn: val(0) }), even: pass(S.EVEN_FRAG, { tC: val(null), uWay: val(new THREE.Vector2()) }),
       fast: pass(S.FAST_FRAG, went()), fastest: pass(S.FASTEST_FRAG, { tC: val(null) }), smear: pass(S.SMEAR_FRAG, { ...went(), tC: val(null), tF: val(null) }),
-      steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), tS: val(null), uShade: val(0) }),
+      steady: pass(S.STEADY_FRAG, { ...scene, ...shared, tC: val(main.texture), tV: val(null), tH: val(null), uShift: val(new THREE.Vector2()), uBack: val(new THREE.Matrix4()), uFresh: val(1), uWeights: val(null), tS: val(null), uShade: val(0) }),
       shrink: pass(S.DOWN_FRAG, { ...scene, ...shared, ...dim, uDof }), blur: pass(S.DOF_FRAG, { uTaps: val(42), tC: val(half.texture), uMaxC: this.lens.uMaxC }), fill: pass(S.FILL_FRAG, { tC: val(down[0].texture) }), glowDown: pass(S.BDOWN, { tC: val(null), uFirst: val(0) }), glowUp: pass(S.BUP, { tC: val(null), tB: val(null), uMix: val(1) }),
       meter: pass(S.METER_FRAG, { uArena: stage.court.uArena, tC: val(half.texture), tLast: val(null), uExp, uDt: val(0) }),
       final: pass(S.FINAL_FRAG, { ...scene, uCRT: val(false), uSprites: val(false), tMeter: val(null), uBroadcast: val(0), tB: val(up[0].texture), uT: val(0), uExp, uArena: stage.court.uArena, uFlash: val(0), uDof, tH: val(half.texture), ...shared, ...dim }) };

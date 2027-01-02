@@ -31,6 +31,7 @@ Object.assign(globalThis, {
 Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => [pad.now] }, configurable: true });
 
 const THREE = `
+export class Texture { constructor(image) { this.image = image; } }
 export class Vector3 {
   constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } copy(v) { return this.set(v.x, v.y, v.z); }
   lerp(v, k) { return this.set(this.x + (v.x - this.x) * k, this.y + (v.y - this.y) * k, this.z + (v.z - this.z) * k); } distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
