@@ -11,7 +11,7 @@ for (const id of ['screen-pair', 'box-pair']) {
     test(`${id} shares impact and keeps both players clear, mirror ${mirror}`, () => {
       const take = new Take(L, man, items.find(i => i.id === id), mirror);
       const { G, p, partner: e } = take, screen = id === 'screen-pair';
-      let hit = 0, loaded = 0, released = false;
+      let hit = 0, loaded = 0, slide = 0, released = false;
       record(take, () => {
         const pair = G.holds.pairs.get(p);
         if (!pair) { if (hit) released = true; return; }
@@ -19,6 +19,7 @@ for (const id of ['screen-pair', 'box-pair']) {
         assert.equal(pair.screen, screen);
         if (screen) assert.ok(!p.mode.ready, "a screener has no ball to hold");
         assert.equal(pair.side, mirror ? -1 : 1);
+        if (!screen) slide = Math.max(slide, pair.slide * pair.side);
         if (pair.hit > .5) {
           assert.equal(e.hd?.kind, screen ? 'over' : 'crash');
           hit++;
@@ -38,6 +39,7 @@ for (const id of ['screen-pair', 'box-pair']) {
       assert.ok(hit > 2 && loaded > hit);
       if (screen) assert.ok(released);
       else {
+        assert.ok(slide > .05, `pressure followed the challenger around the hip: ${slide}`);
         G.ball.shot.done = true;
         G.holds.prepare(1 / 60);
         assert.equal(G.holds.pairs.size, 0);
@@ -88,7 +90,7 @@ for (const kind of ['post', 'drive', 'finish', 'charge']) {
   for (const mirror of [false, true]) test(`${kind} follows both players through contact, mirror ${mirror}`, () => {
     const take = new Take(L, TEAMS[0].roster[0], items.find(i => i.id === kind + '-pair'), mirror);
     const { G, p, partner: e } = take;
-    let frames = 0, peak = 0, prior = 0, released = false;
+    let frames = 0, peak = 0, pressure = 0, prior = 0, released = false;
     record(take, () => {
       const pair = G.holds.duels.current;
       if (pair?.kind !== kind) {
@@ -109,11 +111,15 @@ for (const kind of ['post', 'drive', 'finish', 'charge']) {
       } else if (pair.k > .9) {
         peak = Math.max(peak, pair.beat);
         assert.ok(p.hd?.of === e && e.hd?.of === p);
-        if (kind === 'drive') assert.equal(G.holds.duels.against(p).skip, p.dw.i);
+        if (kind === 'drive') {
+          pressure = Math.max(pressure, pair.pressure);
+          assert.equal(G.holds.duels.against(p).skip, p.dw.i);
+        }
       }
     });
     assert.ok(frames > 15);
     if (kind === 'post' || kind === 'drive') assert.ok(peak > .8);
+    if (kind === 'drive') assert.ok(pressure > .05 && pressure <= 1, `drive pressure ${pressure}`);
     if (kind !== 'post') assert.ok(released);
   });
 }

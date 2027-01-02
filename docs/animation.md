@@ -96,6 +96,10 @@ At release, the ball loses its owner and the player contesting it may already be
 
 `Duels.impact` records which side of each player took the hit. As the players turn past each other, the defender keeps the same recovery foot in `p.reel.step`. In **Finish through contact**, watch the shooter's trailing leg swing after the shoulders recoil, then watch the defender step back and out while keeping the other foot down. The mirrored checks in `test/paired.test.js` cover the recovery step and the driver's weight shift on a charge.
 
+During a drive, `Duels.prepare` smooths the pressure of the two bodies closing. Watch the defender tuck his forearm and lower his hips. In a box-out, `pair.slide` follows the challenger's sideways speed. The blocker shifts his weight while keeping the same arm on the opponent.
+
+On the floor, `p.jt.hit` keeps the direction of impact in court coordinates for 0.54 seconds. The shoulder gives first, the supporting knee bends and the other foot catches the player. A new action clears the reaction. In the air, `act.body.turn` records how far the shooter was moving across the defender at impact. `balance` turns the chest during the layup and unwinds it on landing. Neither pose chooses who wins the collision.
+
 ## The rig
 
 - `Face.aim` stores the angles to the target and the convergence of the eyes. In `Rig.write` the eye joints turn through a smaller angle because the mesh has a radius of 17.5 mm to fit the lids. Scale both angles by 13/17.5 so the pupils move about as far as they would on a smaller globe. `test/bearing.test.js` checks their travel in the skinning matrices. Check both sides of a portrait, a blink and a near target.
@@ -195,6 +199,8 @@ The plain layup, the same move from the side and the floater keep the captured s
 The other layups in `layups.js` each have a path for the ball and shooting hand, one for the other hand, a turn, a lean and the legs. `src/game/finishing.js` puts them on the player. The five-column leg keys here give the shooting side **first**, the opposite order from the dunk table. On a finger roll the free arm sweeps back while the knee stays high. On a scoop the free forearm stays in front to shield the ball. On a double clutch the body folds as the ball dips, then opens for the late release. Check contact with the ball, joint limits and rim clearance in `test/layups.test.js`.
 
 `blockRise` and `blockTravel` in `src/game/jumps.js` give the arm swing and the block decision the same forecast. The captured jump peaks later than the parabola used for extra lift. In `Arms.rise` the correction fades in after takeoff and fades out when the shot is cancelled or the player lands. The follow-through starts on the first shared pose after contact, since the shooter can move before or after the defender in a step.
+
+On a blocked shot, `Arms.round` guides the wrist around the shooter's arms and head. The elbow can still bend across a forearm, especially when the shooter moves second. `Arms.clearBlocks` checks both finished poses before the loose ball is drawn. `Rig.clearBlock` turns the blocking arm at the shoulder to separate the forearms and hands, keeping the bend and checking the shoulder limit again. Continue through the follow-through even after the ball leaves the hand. In `test/blocks.test.js`, check palm contact and elbow extension alongside the depth of overlap.
 
 For the Euro step and up-and-under, the base clip starts lowering the free knee just after takeoff. The leg keys in `layups.js` carry that knee forward and up through release, then ease it down before landing. Check the height difference between the knees on the finished rig, since the keys add to the clip.
 
