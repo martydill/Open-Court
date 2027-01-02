@@ -3,6 +3,8 @@
 import { clamp, mix, sm, TAU } from '../math.js';
 import { CT } from '../game/court.js';
 import { curve } from './dunks.js';
+import { tossed, catching } from './tosses.js';
+export { BEAT, juggling } from './tosses.js';
 import { WOMEN } from '../mode.js';
 import { jerseyFront } from './cloth.js';
 const sign = i => i ? -1 : 1; export const EASE = .55; // seconds to get into one of these and out of it again
@@ -38,7 +40,7 @@ export const STANDS = {
   // one hand on his hip and the other arm hanging
   one: { feet: [.33, .06, .20], base: 'idle2', len: 5, lean: 0, hand: (c, i, a) => i === a ? onHip(c, i) : null },
   // working the stiffness out of his neck
-  neck: { feet: [.33, 0, .15], base: 'idle', len: 4.2, lean: 0, hand: () => null, body: loosening, head: t => { const u = clamp((t - .3) / 3.4, 0, 1), a = u * TAU, k = sm(0, .15, u) * (1 - sm(.85, 1, u)); return [.16 * k + .24 * k * Math.cos(a), .34 * k * Math.sin(a), 0]; } },
+  neck: { feet: [.33, 0, .15], base: 'idle', len: 4.2, lean: 0, hand: () => null, body: loosening },
   // nodding along to a song only he can hear
   bob: { feet: [.33, .03, .17], base: 'idle2', len: 6, lean: 0, hand: () => null, body: grooving, head: beat }
 };
@@ -53,13 +55,16 @@ export const TRICKS = {
   // spinning on the tip of a finger
   finger: { feet: [.34, .04, .17], len: 6.5, up: true, body: balancing, ball: (t, g, q = 9, loose = 0) => { const w = mix(.006, .020, loose), k = shoved(q); return [g * (.25 + w * Math.sin(t * WANDER) + .014 * k), 1.79 + .010 * Math.sin(t * 1.7) - .012 * k, .37 + w * Math.cos(t * 2.9) + .010 * k]; } },
   // in one big hand, turned over and lifted a little to feel the weight of it
-  palm: { feet: [.34, .05, .18], len: 6, body: weighing, ball: (t, g) => { const k = raised(t); return [g * mix(.31, .24, k), mix(.90, 1.13, k), mix(.20, .44, k)]; } },
+  palm: { feet: [.34, .05, .18], len: 6, body: weighing, ball: (t, g, q, loose, seed = 0) => {
+    const k = raised(t, seed), reach = raised(t - .09, seed);
+    return [g * (.31 - .07 * k + .025 * Math.sin(k * Math.PI)), .90 + .23 * k, .20 + .24 * reach];
+  } },
   // The hip scales with the player, the radius of the ball stays the same.
   tuck: { feet: [.35, .04, .19], len: 6, body: easy, ball: (t, g, q, loose, seed = 0, size = 1) => [g * (CT.B + .16 * size + easy(t, q, loose, seed)[6]), 1.10, .03] }
 };
 // A ball spinning on his finger. Every so often the other hand slaps it to keep it going: he sinks and turns away first, his hips go before his chest and his chest before his hand, and he comes to rest again last of all.
 // The slower it spins the more it wanders, and he goes after it with his hips and his trunk.
-export const SLAP = .42, WIND = .55; // seconds his hand takes over one, and how long before it he begins to get ready
+export const SLAP = .52, WIND = .55; // seconds his hand takes over one, and how long before it he begins to get ready
 const WANDER = 2.3, LAG = .22; // how quickly the ball drifts to and fro, and how far he is behind it, in seconds
 const HIT = [[-WIND, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-.20, -.13, .015, -.020, .015, .010, .05, -.026, .02, 0, .05], [.02, -.06, .040, .005, .024, .020, .12, .006, .05, .02, .02], [.20, .20, .050, .035, .010, .020, .16, .022, .03, .04, -.07], [.46, .11, .020, .020, .007, .008, .08, .014, -.03, .02, -.05], [.80, -.02, -.006, -.004, .004, 0, 0, -.004, .012, -.005, .01], [1.20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
 // when he gives it the k-th push, in seconds: not quite as regular as a clock, and different from man to man
@@ -70,49 +75,84 @@ function balancing(t, q, loose) {
   const w = mix(.35, 1, loose), after = Math.sin((t - LAG) * WANDER), far = Math.cos((t - LAG) * 2.9), slow = Math.sin(t * .83 + .4), v = [.020 * slow, .014 * w * far, .024 * w * after, .006 + .006 * w * Math.sin(t * 1.7 + 1), 0, .05, .016 * w * Math.sin((t - LAG * .5) * WANDER) + .014 * slow, .02 * w * far, .025 * w * Math.sin((t - LAG * 1.7) * WANDER), 0];
   return v.map((x, k) => x + curve(HIT, q, k + 1));
 }
-// From hand to hand: his weight goes over to the side the ball comes down on, his chest and head after it, and his knees give a little under each catch
-function catching(t) {
-  const at = (u, k = 1) => Math.cos((t - u - FLY - HAND / 2) * Math.PI * k / BEAT); // to and fro, or up and down, u seconds behind the ball
-  return [-.085 * at(.07), .012 + .010 * at(.04, 2), -.030 * at(.05), .009 + .007 * at(.02, 2), 0, .05 - .04 * at(.05, 2), -.020 * at(-.03), .025 * at(.10, 2), -.03 * at(.12), -.05 * at(.12)];
+// Load the arm, lift, let the wrist settle and lower the ball more slowly.
+// A second lift is smaller. Both ends of the cycle are at rest.
+const LIFT = [[0, 0], [.42, -.035], [1.42, 1], [1.76, .94], [2.18, .92],
+  [3.63, .04], [4.12, 0], [4.75, .22], [5.65, 0]];
+function raised(t, seed) {
+  const u = Math.max(0, t) * (.93 + .14 * seed);
+  return curve(LIFT, u % LIFT.at(-1)[0], 1);
 }
-// how high he has lifted the ball in his palm, from 0 to 1
-const raised = t => .5 - .5 * Math.cos(t * 1.15);
-// He gets under it before it goes up, and leans back and away from the weight of it at the end of his arm
-function weighing(t, q, loose, seed = 0) { const k = raised(t - .10), go = Math.max(0, Math.sin((t + .25) * 1.15)), v = easy(t, q, loose, seed); return [.11 * k + v[0] * .5, .035 * go - .045 * k, -.045 * k, .006 + .011 * go, 0, .16 * k, -.022 * k + v[6] * .4, .05 - .05 * k, .04 * raised(t - .3), .06 * raised(t - .3)]; }
+function weighing(t, q, loose, seed = 0) {
+  const k = raised(t - .10, seed), go = sm(0, .39, raised(t + .22, seed) - k), v = easy(t, q, loose, seed);
+  return [.11 * k + v[0] * .5, .035 * go - .045 * k, -.045 * k, .006 + .011 * go, 0, .16 * k,
+    -.022 * k + v[6] * .4, .05 - .05 * k, .04 * raised(t - .3, seed), .06 * raised(t - .3, seed)];
+}
 // Which leg he has his weight on t seconds after he began, from -1 to 1 to the side of the leading hand. Every few seconds he goes over to the other one, never quite as far or as soon as the last time. Which side comes first, when, and how often is his own, or a line of men would sway as one
-function weight(t, seed) { const own = k => seed * k % 1, first = own(7.3) < .5 ? 1 : -1, every = 3.3 + 1.3 * own(5.1); let x = 0; for (let k = 0; ; k++) { const at = .2 + 1.6 * own(3.7) + every * k + (k ? .6 * Math.sin(k * 2.1 + seed * 9) : 0); if (t <= at) return x; x = mix(x, (k % 2 ? -first : first) * (.78 + .22 * Math.sin(k * 1.7 + seed * 20)), sm(at, at + 1.15, t)); } }
-// Standing about: hips first, then his chest, which stays over his feet, then his head; and he breathes
+function weight(t, seed) {
+  const own = k => seed * k % 1, first = own(7.3) < .5 ? 1 : -1, every = 3.3 + 1.3 * own(5.1);
+  let x = 0;
+  for (let k = 0; ; k++) {
+    const at = .2 + 1.6 * own(3.7) + every * k + (k ? .6 * Math.sin(k * 2.1 + seed * 9) : 0);
+    if (t <= at) return x;
+    const phase = k * 1.7 + seed * 20, u = (t - at) / (1.1 + .17 * Math.cos(phase));
+    const to = (k % 2 ? -first : first) * (.82 + .18 * Math.sin(phase));
+    // The supporting leg takes the weight, then gives a little of it back.
+    x = mix(x, to, 1.055 * sm(0, .85, u) - .055 * sm(.85, 1.24, u));
+  }
+}
+// The rib cage rises more quickly than it falls. Keep a little motion
+// between weight shifts, even in a short stance.
 function easy(t, q, loose, seed = 0) {
-  const x = weight(t, seed), y = weight(t - .16, seed), z = weight(t - .34, seed), over = Math.min(1, Math.abs(x - weight(t - .5, seed))), air = Math.sin(t * 1.55 + seed * 6);
-  return [.020 * y, .009 * air, -.030 * y, .003 + .007 * over, 0, .012 + .012 * air, .031 * x, .010 * over - .005 * air, .022 * z, .025 * z];
+  const x = weight(t, seed), y = weight(t - .16, seed), z = weight(t - .34, seed);
+  const over = Math.min(1, Math.abs(x - weight(t - .5, seed)));
+  const phase = t * (1.38 + .30 * seed) + seed * TAU + .16 * Math.sin(.84 * t + seed);
+  const air = Math.sin(phase + .20 * Math.sin(phase)), sway = Math.sin(phase * .73);
+  return [.020 * y + .008 * sway, .011 * air, -.030 * y, .004 + .007 * over - .003 * air, 0,
+    .018 + .018 * air, .031 * x + .006 * sway, .010 * over - .006 * air, .022 * z, .025 * z - .011 * sway];
 }
 export const EASY = {}; // for somebody who is in no stance at all
 // the same with quiet shoulders, for arms that only just get where they are going
 function quiet(...a) { const v = easy(...a); v[0] = v[1] = v[5] = 0; v[2] *= .4; return v; }
-// his shoulders give way to his head as it goes round
-function loosening(t, q, loose, seed) { const u = clamp((t - .3) / 3.4, 0, 1), a = u * TAU - .35, k = sm(0, .15, u) * (1 - sm(.85, 1, u)), v = easy(t, q, loose, seed); return [v[0], v[1] + .035 * k * Math.cos(a), v[2] + .045 * k * Math.sin(a), v[3], 0, v[5] + .16 * k * (.5 - .5 * Math.cos(a)), v[6] - .012 * k * Math.sin(a), v[7], v[8], v[9]]; }
-// the song goes through all of him: his knees give on the beat, and his hips go over to the other side on every one
-function grooving(t) { const u = t * 1.55, side = w => Math.sin((u - w) * Math.PI), dip = (.5 + .5 * Math.cos((u - .22) * TAU)); return [.050 * side(.12), .020 * dip, -.020 * side(.10), .004 + .012 * dip, 0, .04 + .07 * dip, .020 * side(0), 0, 0, 0]; }
+// Linger at each stretch. Only the head crosses the full arc, with
+// the shoulders yielding after it and settling a little later.
+const NECK = [[0, 0, 0, 0], [.57, .28, .05, .02], [1.12, .15, .32, .08],
+  [1.49, .11, .34, .10], [2.22, .32, -.02, 0], [2.92, .14, -.30, -.09],
+  [3.19, .12, -.31, -.07], [3.74, .21, -.08, -.02], [4.17, 0, 0, 0]];
+function loosening(t, q, loose, seed) {
+  const v = easy(t, q, loose, seed), tilt = curve(NECK, t - .14, 2);
+  v[1] += .09 * curve(NECK, t - .1, 1);
+  v[2] += .13 * tilt;
+  v[5] += .98 * tilt * tilt;
+  v[6] -= .032 * tilt;
+  for (let i = 1; i <= 3; i++) v[6 + i] += curve(NECK, t, i);
+  return v;
+}
+// Keep the pulse steady but put more weight on some beats. The knees
+// lead the nod, and the chest turns after the hips.
+function grooving(t, q, loose, seed = 0) {
+  const u = t * 1.55, side = w => Math.sin((u - w) * Math.PI);
+  const accent = .85 + .15 * Math.cos(u * Math.PI / 2 + seed * TAU);
+  const dip = (.5 + .5 * Math.cos((u - .13) * TAU)) * accent;
+  return [.050 * side(.15), .020 * dip, -.020 * side(.11), .004 + .015 * dip, 0,
+    .04 + .07 * dip, .024 * side(0) * accent, 0, 0, 0];
+}
 // What all that comes to for a man who has been in one of these for t seconds, w of the way into it, s being 1 if the left hand leads and -1 if the right one does
 export function bearing(D, t, w, s, seed = 0, q = 9, loose = 0) {
-  const [twist, lean, bend, sink, bow, shrug, shift, ...head] = (D.body || easy)(t, q, loose, seed).map(v => v * w), own = D.head ? D.head(t).map(v => v * w) : [0, 0, 0];
+  const [twist, lean, bend, sink, bow, shrug, shift, ...head] = (D.body || easy)(t, q, loose, seed).map(v => v * w), own = D.head ? D.head(t, seed).map(v => v * w) : [0, 0, 0];
   return { twist: twist * s, lean, bend: bend * s, sink: Math.max(0, sink), bow, shrug: Math.max(0, shrug), shift: shift * s, head: [head[0] + own[0], head[1] * s + own[1], head[2] * s + own[2]] };
 }
 // the lower arm goes in first and comes out last
-function crossed(two) { return (c, i, a) => { const h = two[i === a ? 0 : 1], g = sign(a), [l, u, f] = h.p, face = h.at === 'face', way = face ? c.turnHead : c.turn; return { p: face ? c.face(g * l, u, f) : h.at === 'elbow' ? c.elbow(1 - i, g * l, u, f) : c.chest(g * l, u, f), f: way(g * h.f[0], h.f[1], h.f[2]), n: way(g * h.n[0], h.n[1], h.n[2]), pole: h.pole, fold: h.fold, late: i === a ? .14 : 0, clear: .30 }; }; }
+function crossed(two) { return (c, i, a) => { const h = two[i === a ? 0 : 1], g = sign(a), [l, u, f] = h.p, face = h.at === 'face', way = face ? c.turnHead : c.turn; return { p: face ? c.face(g * l, u, f) : h.at === 'elbow' ? c.elbow(1 - i, g * l, u, f) : c.chest(g * l, u, f), f: way(g * h.f[0], h.f[1], h.f[2]), n: way(g * h.n[0], h.n[1], h.n[2]), pole: h.pole, fold: h.fold, late: i === a ? .17 : 0, clear: .30, over: i === a && two !== CHIN ? .32 : 0 }; }; }
 export const LONG = n => (STANDS[n] || TRICKS[n] || {}).len;
 function onHip(c, i) { const g = sign(i); return { p: c.hips(g * .262, 1.075, -.01), f: c.dir(-g * .45, -.50, .74), n: c.dir(-g * .9, .1, -.45), pole: [.95, .05, -.42], fold: .12, late: i * .06 }; }
 // The head goes down on the beat and floats back up, further on every other one. [forward, to his left, turned to his left] in radians
-export function beat(t) { const u = t * 1.55, k = u - Math.floor(u), n = Math.floor(u) % 2, down = Math.exp(-k * 3.2) * sm(0, .16, k); return [.05 + (n ? .17 : .25) * down, .035 * Math.sin(u * Math.PI), .03 * Math.sin(u * Math.PI / 2)]; }
-// Up and across, then into the other hand, which gives under it and sends it back the way it came. Speed carries over from the air to the hand.
-const FLY = .36, HAND = .30, SPAN = .165, G = 9.8; export const BEAT = FLY + HAND;
-function tossed(t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, s = g * (n % 2 ? -1 : 1); if (u < FLY) return [s * SPAN * (1 - 2 * u / FLY), 1.30 + G * u * (FLY - u) / 2, .37]; const w = (u - FLY) / HAND, k = w * (1 - w) * HAND; return [-s * (SPAN + 2 * SPAN / FLY * k), 1.30 - G * FLY / 2 * k, .37]; }
-// What each hand does between one catch and its next, two beats later: it meets the ball with the palm turned in to it, gives, and rolls under it; then the wrist flicks it across and the fingers go after it;
-// the hand drops with its fingers half closed, and opens again for the next. [seconds since it caught it, metres it is moved in and up while it has nothing in it, degrees the palm is turned in from facing up,
-// how far the fingers point in, and up, how open they are]
-const TOSS = [[0, 0, 0, 56, .06, .02, 1], [.13, 0, 0, 20, .04, -.12, 1], [.23, 0, 0, 30, .22, .02, 1], [HAND, 0, 0, 52, .46, .24, 1], [HAND + .08, .035, .045, 78, .80, .06, .80], [HAND + .26, .01, -.045, 74, .46, -.36, .20], [HAND + .62, -.01, -.055, 58, .20, -.24, .30], [2 * BEAT - .16, -.005, -.01, 60, .10, .04, .95], [2 * BEAT, 0, 0, 56, .06, .02, 1]];
-// Hand i at that moment: whether it has the ball, and if not where the middle of one would be, and the rest of the line above
-export function juggling(i, t, g) { const n = Math.floor(t / BEAT), u = t - n * BEAT, mine = sign(i) !== g * (n % 2 ? -1 : 1), since = mine ? u >= FLY ? u - FLY : u - FLY + 2 * BEAT : u + HAND, k = j => curve(TOSS, since, j); return { held: mine && u >= FLY, at: [sign(i) * (SPAN - k(1)), 1.30 + k(2), .37], roll: k(3) * Math.PI / 180, in: k(4), up: k(5), open: k(6) }; }
+export function beat(t, seed = 0) {
+  const u = t * 1.55, n = Math.floor(u), k = u - n;
+  const down = sm(0, .22, k) * (1 - sm(.22, .97, k));
+  const depth = (n % 2 ? .12 : .19) + .018 * Math.sin(n * 1.77 + seed * TAU);
+  return [.042 + depth * down, .035 * Math.sin(u * Math.PI), .03 * Math.sin(u * Math.PI / 2)];
+}
 // how far into it he is, from 0 to 1; late: a hand that waits for the other, and lets go first
 export const into = (g, late = 0) => sm(0, EASE, g.t - late) * sm(late, EASE + late, g.len - g.t);
 // How much further out the front of his shirt is at height u than on the man the crossed arms were drawn on: chest and waist, and what he carries over his belt.

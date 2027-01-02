@@ -3,6 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { TEAMS } from '../src/game/league.js';
 import { STANDS, TRICKS, BEAT, EASE, beat, into, juggling, places } from '../src/animation/idles.js';
+import { selfToss } from '../src/animation/tosses.js';
 import { FOLD } from '../src/animation/joints.js';
 import { CT, DT, empty, game, put } from './helpers.js';
 
@@ -62,6 +63,19 @@ describe('stances', () => {
     const [, p] = still(BODIES.tallest), { rig } = p, k = .9, H = Object.fromEntries(Object.entries(rig.L.H).map(([n, v]) => [n, v.map(x => x * k)])), L = Object.assign(Object.create(rig.L), { H, like: rig.L, size: k }), small = Object.assign(Object.create(rig), { L }), from = bone(p, 'Spine2');
     const a = sub(places(rig, p).chest(.1, 1.3, .2), from), b = sub(places(small, p).chest(.1, 1.3, .2), from); a.forEach((v, i) => assert.ok(Math.abs(v * k - b[i]) < 1e-6)); assert.ok(Math.abs(places(small, p).at(0, 1, 0)[1] - k * places(rig, p).at(0, 1, 0)[1]) < 1e-6);
   });
+  test('each nod returns smoothly to rest before the next accent', () => {
+    for (let n = 1; n <= 8; n++) {
+      const t = n / 1.55;
+      assert.ok(len(sub(beat(t - .0001), beat(t + .0001))) < .0001);
+    }
+  });
+  test('the arm lifts the ball faster than it lowers it, with a pause at the top', () => {
+    const y = t => TRICKS.palm.ball(t, 1, 0, 0, .5)[1];
+    assert.ok(y(1.45) - y(.4) > .20);
+    assert.ok(Math.abs(y(2.05) - y(1.45)) < .03);
+    assert.ok(y(2.95) > y(.4) + .07);
+    assert.ok(y(3.9) < y(.4) + .025);
+  });
   test('he nods in time, and only so far', () => { const [G, p] = still(BODIES.tallest); G.acting.strike(p, 'bob', 0, 0); let lo = 9, hi = -9; go(G, 5, t => { if (t > 1) { lo = Math.min(lo, p.rig.nod[0]); hi = Math.max(hi, p.rig.nod[0]); } }); assert.ok(hi - lo > .08 && hi < .4 && lo > -.05, `${lo} to ${hi}`); for (let t = 0; t < 4; t += DT) assert.ok(len(sub(beat(t + DT), beat(t))) < .06, 'no jerks'); });
   test('eases in and out, and a hand that waits lets go first', () => { const g = t => ({ t, len: 5 }); assert.equal(into(g(0)), 0); assert.equal(into(g(2)), 1); assert.equal(into(g(5)), 0); assert.ok(into(g(.3), .12) < into(g(.3))); assert.ok(into(g(4.7), .12) < into(g(4.7))); assert.equal(into({ t: 3, len: Infinity }), 1); assert.equal(into({ t: -1, len: Infinity }), 0); });
 });
@@ -103,7 +117,12 @@ describe('with the ball', () => {
           assert.ok(angle(sub(elbow, arm), sub(wrist, elbow)) < 60, `${T}: the elbow folds out`);
           assert.ok(len(sub(wrist, ball)) < .19, `${T}: the carrying hand leaves the ball`);
         }
-        if (n !== 'finger' && t > 1 && t < 5) { const held = n !== 'juggle' || SIDES.some((q, i) => juggling(i, p.A.playT, side ? -1 : 1).held), d = Math.min(...SIDES.map(q => len(sub(bone(p, `${q} Hand`), at)))); if (held) assert.ok(d < .20, `${T}: the nearest hand is ${d.toFixed(2)} m from the middle of the ball`); }
+        if (n !== 'finger' && t > 1 && t < 5) {
+          const gripping = n === 'juggle' ? SIDES.filter((q, i) => juggling(i, p.A.g.handT, side ? -1 : 1, p.A.seed, p.s).held) : SIDES;
+          if (!gripping.length) return;
+          const d = Math.min(...gripping.map(q => len(sub(bone(p, `${q} Hand`), at))));
+          assert.ok(d < .20, `${T}: the holding hand is ${d.toFixed(2)} m from the middle of the ball`);
+        }
       }); assert.equal(p.A.g?.n === n, false, `${tag}: over`);
     }
   });
@@ -126,7 +145,50 @@ describe('with the ball', () => {
       for (const k of [0, 1]) assert.ok(reach([...slaps.flat(), ...rest].map(v => v.foot[k])) < .02, `${tag}: a foot slides`);
     }
   });
-  test('tossed from hand to hand, it falls as a ball does', () => { const at = t => TRICKS.juggle.ball(t, 1), v = t => sub(at(t + 1e-4), at(t - 1e-4)).map(x => x / 2e-4); for (const t of [.36, BEAT, BEAT + .36, 2 * BEAT]) assert.ok(len(sub(v(t + 2e-4), v(t - 2e-4))) < .1, `a jolt at ${t}`); assert.ok(Math.abs((v(.2)[1] - v(.1)[1]) / .1 + 9.8) < .05); assert.ok(at(.3)[0] < 0 && at(BEAT + .3)[0] > 0); });
+  test('each toss has its own timing, with the same gravity for every build and no jolt at contact', () => {
+    for (const [seed, size] of [[.12, .9], [.81, 1.1]]) {
+      const at = t => TRICKS.juggle.ball(t, 1, 0, 0, seed, size);
+      const hand = (i, t) => juggling(i, t, 1, seed, size);
+      const h = .001, durations = [];
+      let start = 0, held = false;
+      for (let j = 1; j < 4 * BEAT / h; j++) {
+        const t = j * h, a = at(t - h), b = at(t), c = at(t + h);
+        const catching = [0, 1].find(i => hand(i, t).held);
+        const change = sub(sub(c, b), sub(b, a));
+        assert.ok(len(change) / h < .06, `velocity jumps at ${t}`);
+        if (catching !== undefined && !held) {
+          assert.equal(catching, 1 - durations.length % 2);
+          durations.push(t - start);
+          assert.ok(at(t + .09)[1] < b[1] - .06, 'the palm gives under the catch');
+        } else if (catching === undefined && held) start = t;
+        else if (catching === undefined && t > start + .002 && t < start + .32) {
+          assert.ok(Math.abs(size * change[1] / (h * h) + 9.81) < .01);
+        }
+        held = catching !== undefined;
+      }
+      assert.equal(durations.length, 4);
+      assert.ok(Math.max(...durations) - Math.min(...durations) > .03);
+    }
+  });
+  test('both hands push through a self-toss, open in flight and cushion each catch', () => {
+    for (const size of [.9, 1.1]) {
+      const height = t => { const h = selfToss(t, size); return size * (h.y + h.air); };
+      let last = selfToss(0, size), throws = 0;
+      for (let j = 1; j < 1500; j++) {
+        const t = j / 1000, now = selfToss(t, size);
+        if (now.air && !last.air) {
+          throws++;
+          assert.ok(now.y > selfToss(t - .09, size).y + .08);
+          assert.ok(selfToss(t + .18, size).open > .9);
+        }
+        if (!now.air && last.air) assert.ok(selfToss(t + .09, size).y < now.y - .06);
+        if (now.air > .04) assert.ok(Math.abs((height(t - .001) + height(t + .001) - 2 * height(t)) * 1e6 + 9.81) < .01);
+        last = now;
+      }
+      assert.equal(throws, 2);
+      assert.equal(last.air, 0);
+    }
+  });
 });
 
 describe('when', () => {
@@ -134,6 +196,27 @@ describe('when', () => {
     const [G, p] = still(BODIES.tallest); G.acting.strike(p, 'folded', 2, 0); go(G, 12); assert.equal(p.A.g.n, 'folded'); assert.equal(G.p[1].A.g, null);
   });
   test('a trick ends with the ball', () => { const [G, p] = still(BODIES.tallest, true); G.acting.strike(p, 'juggle', 1, 0); go(G, 1); assert.equal(p.A.g.n, 'juggle'); G.give(G.p[5], 'hold'); go(G, .1); assert.equal(p.A.g, null); });
+  test('when play resumes mid-toss, he finishes the catch without throwing again', () => {
+    // G.idle clears the home team's gestures as soon as they are no longer set.
+    const G = empty(), p = put(G.p[5], 0, 0);
+    G.phase = 'dead';
+    G.pt = 1e9;
+    G.give(p, 'hold');
+    G.acting.strike(p, 'juggle', 0, 0);
+    go(G, EASE + .12);
+    const receiving = () => juggling(1, p.A.g.handT, 1, p.A.seed, p.s).held;
+    assert.ok(!receiving());
+    G.acting.stop(p, true);
+    let caught = false;
+    go(G, EASE - DT, () => {
+      if (caught) assert.ok(receiving(), 'threw it back');
+      caught ||= receiving();
+    });
+    assert.ok(caught);
+    go(G, .25);
+    assert.equal(p.A.g, null);
+    for (const q of SIDES) assert.ok(len(sub(bone(p, q + ' Hand'), [G.ball.x, G.ball.y, G.ball.z])) < .19);
+  });
   test('broken off, he takes the ball back in both hands first', () => { const [G, p] = still(BODIES.tallest, true); G.acting.strike(p, 'finger', 0, 0); go(G, 2); G.acting.stop(p, true); assert.ok(p.A.g); go(G, EASE + .1); assert.equal(p.A.g, null); go(G, .5); for (const q of SIDES) assert.ok(len(sub(bone(p, `${q} Hand`), [G.ball.x, G.ball.y, G.ball.z])) < .19); });
   test('nobody stands like a statue: hips and chest move in every stance and trick, over feet that stay put, and no two men keep time', () => {
     const reach = l => Math.hypot(...[0, 1, 2].map(k => Math.max(...l.map(v => v[k])) - Math.min(...l.map(v => v[k]))));

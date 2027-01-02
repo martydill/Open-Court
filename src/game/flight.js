@@ -146,9 +146,13 @@ export class Flight {
       // Bring a ball held at the hip forward before it crosses his body.
       const around = Math.max(0, .32 * p.s - B[2]) * 2.5 * k * (1 - k);
       this.lead(p, this.G.throws.path(p, a).map((v, i) => (v - q[i]) * k + (i === 2 ? Math.max(out, around) : 0)));
+      // The visible hold follows his weight. Fade that same world-space
+      // offset as the pass takes over, so the guide hand never snaps back.
+      if (a.holdOffset && k < 1) b.lead = b.lead.map((v, i) => v + a.holdOffset[i] * (1 - k));
       at(l, y, z);
       return;
     }
+    if (a?.holdOffset) b.lead = a.holdOffset;
     const y = p.yaw + A.tw, c = Math.cos(y), s = Math.sin(y), z = B[2] + Math.max(0, .32 - B[2]) * sm(1.25, 1.45, B[1]) * (1 - sm(1.75, 1.95, B[1])); /* on its way up over his head it passes in front of his face and shoulders */ b.x = p.x + (A.ox || 0) + c * B[0] + s * z; b.y = (B[1] + A.air) * p.s; b.z = p.z + (A.oz || 0) - s * B[0] + c * z; if (!a) { this.G.throws.bring(p, b, at); this.G.arms.bring(p, b, at); }
   }
   // during a shot, layup or dunk: where the captured motion or the drawn path has it, eased in from where it was

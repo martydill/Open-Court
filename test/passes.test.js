@@ -28,6 +28,18 @@ describe('the tables', () => {
 const seen = b => { const [x, y, z] = b.drawn || [b.x, b.y, b.z]; return { x, y, z }; };
 
 describe('passes', () => {
+  test('the baseball pass starts from the visible hip hold on either side', () => {
+    let last, starts = 0;
+    everybody('pass-baseball', (t, p, tag) => {
+      const b = t.G.ball, offset = seen(b).x - b.x;
+      if (!p.act && b.own === p) last = offset;
+      if (p.act?.name !== 'pass' || last == null) return;
+      assert.ok(Math.abs(offset - last) < .015, `${tag}: lateral offset jumped from ${last} to ${offset}`);
+      last = null;
+      starts++;
+    });
+    assert.equal(starts, 4);
+  });
   test('bounce pass follow-through points both hands forward and down', () => {
     let frames = 0;
     everybody('pass-bounce', (t, p, tag) => {

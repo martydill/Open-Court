@@ -44,6 +44,9 @@ export class Posing {
       const lead = f.ball.lead || [0, 0, 0];
       f.ball.lead = [lead[0] + origin.x - p.x, lead[1], lead[2] + origin.z - p.z];
     }
+    if (own && !a && !f.ball.lead && f.ball.st === 'hold' && !f.work && !f.hold && !f.take &&
+        !f.idle && (p.A.ctx === 'openHold' || p.A.ctx === 'guardHold') &&
+        !G.freeThrows.shooter(p) && !p.post) this.restingBall(f);
     G.flight.as(p, () => this.hands.place(f), origin); G.holds.duels.pose(f); if (f.screen) p.mode = { stance: .8, idle: .2 };
     f.rest = p.rest = f.tf > (p.rest ? .35 : .6) && f.sp < .5 && !own && !a && !p.emo && p.stun <= 0 && (G.phase === 'dead' || f.near > 6); if (f.rest) { p.A.g = f.idle = null; if (f.cel) f.rest = false; else this.hands.onKnees(f); } if (!a && !p.emo) this.hands.relax(f);
     if (G.unseen) return; // nobody is looking, and this is what takes the time
@@ -75,6 +78,19 @@ export class Posing {
       p, a, own, ball: b, c, s, offer: null, sinceMiss: G.t - p.A.missAt, ag: p.A.g, idle: p.A.g && !p.act ? STANDS[p.A.g.n] || own && TRICKS[p.A.g.n] || null : null, tf: G.fatigue.tired(p), sp: hyp(p.vx, p.vz), near: hyp(p.x - b.x, p.z - b.z), vl: c * p.vx - s * p.vz, vf: s * p.vx + c * p.vz, def: (G.phase === 'live' || G.phase === 'inb') && G.poss !== p.team, screen: !a && !own && G.picks.stands(p),
       origin, W: (l, y, f) => [origin.x + c * l + s * f, y, origin.z - s * l + c * f], dv: (l, y, f) => [c * l + s * f, y, -s * l + c * f], // a place and a direction: l to his left, f in front of him
       act: null, lift: 0, lent: null, work: null, cel: null, poise: null, rim: null, take: null, arm: null, upright: 0, stop: 0, halt: null, cut: null, push: 0, tip: 0, way: null, back: 0, H: [null, null], F: [0, 0], GR: [0, 0] };
+  }
+  // The supporting hand goes with his weight, especially at the hip.
+  // Use the last solved pelvis for the visible ball and both wrists.
+  // The next pass or shot still starts from the ordinary hold.
+  restingBall({ p, ball, ag, c, s, sp }) {
+    const move = ag && !ag.n.startsWith('look') ? sm(0, .15, ag.t) * sm(0, .15, ag.len - ag.t) : 0;
+    const w = sm(.18, .54, Math.min(ball.t, p.A.since)) * (1 - sm(.12, .52, sp)) * (1 - move);
+    if (!w) return;
+    const hips = p.rig.bone('Pelvis', [0, 0, 0]), x = hips[0] - p.x, z = hips[2] - p.z;
+    const over = clamp(c * x - s * z, -.075, .075), forward = clamp(s * x + c * z, -.06, .06);
+    const hip = sm(.19, .30, Math.abs(p.A.bp[0]));
+    const air = Math.sin(p.rig.idleT * (2.2 + p.A.seed) + p.id);
+    this.G.flight.lead(p, [w * mix(.36, .72, hip) * over, w * .007 * air * p.s, w * .32 * forward]);
   }
   // the captured clip he is in, and how far off the floor
   clip(f, dt) { const G = this.G, { p, a } = f, q = !a && f.own && f.ball.st === 'hold' && p.board; if (q && q.a.t < q.a.end) { f.act = { name: 'block', t: q.a.t, fade: q.a.fade }; f.lift = liftAt(q.a); } else if (p.emo) { p.emoT += dt; f.act = { name: p.emo, t: p.emoT % G.L.clips[p.emo].dur }; } else if (a && a.name === 'tie') { p.mode = { stance: .5, ready: .5 }; } else if (a && (a.name === 'dive' || a.name === 'fall')) f.act = { name: 'idle', t: 0, fade: .10 }; else if (a && !a.overlay) { f.act = { name: a.clip || a.name, dunk: a.dunk, t: a.f ? legT(a) : a.t, fade: a.fade, gather: a.name === 'shot' ? a.drib && a.sp > .6 : a.name === 'layup' && a.t0 < .4 }; if (a.f && (a.done || G.ball.own !== p)) G.shooting.motion(p, a, null); if (a.dunk && (a.kp || a.hg)) f.lift = G.dunks.rimLift(p, a); else if (a.lift) f.lift = liftAt(a); if (a.dunk && a.done && !a.lost && (a.hg || a.hang > 0 || a.user)) { f.rim = G.antics.onRim(p, a, dt); f.lift += G.antics.lift(p, f.rim); } } else if (!a && f.own && p.cr && f.ball.st === 'drib') f.act = this.handChange(p); }
