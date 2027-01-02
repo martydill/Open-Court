@@ -1857,14 +1857,29 @@ void main(){
  float ev=uDt<0.?want:mix(last,want,1.-exp(-uDt*(want<last?2.4:1.2)));
  gl_FragColor=vec4(ev,0.,0.,1.);
 }`;
-export const FINAL_FRAG = `uniform bool uCRT;varying vec2 vUv;uniform sampler2D tC,tD,tB,tH,tMeter;uniform float uBroadcast;uniform vec2 px;uniform float uT,uExp,uArena,uFlash,uDof;${COC}${BACK}${SHADED}${NOISE}
+export const FINAL_FRAG = `uniform bool uCRT,uSprites;varying vec2 vUv;uniform sampler2D tC,tD,tB,tH,tMeter;uniform float uBroadcast;uniform vec2 px;uniform float uT,uExp,uArena,uFlash,uDof;${COC}${BACK}${SHADED}${NOISE}
 vec3 aces(vec3 v){const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777);const mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=a*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(b*v,0.,1.);}
 void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  vec2 uv=uCRT?.5+c*(1.+4.*${CRT_BEND}*r2):vUv;
- // The CRT bends the picture between pixels. On the flat screen the
- // sharpening cross is exactly on the five source texels.
+ // Keep the tube's scanlines and rim at output resolution.
+ vec2 glass=uv;
+ float outline=0.;
+ if(uSprites){
+   vec2 grid=floor(240.*max(px.x,px.y)/px+.5);
+   uv=(floor(uv*grid)+.5)/grid;
+   ca=vec2(0.);
+   // Ink the far side of depth breaks to preserve thin limbs and the ball.
+   float z=lin(texture2D(tD,uv).r),nearest=z;
+   for(int i=0;i<4;i++){
+     vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);
+     nearest=min(nearest,lin(texture2D(tD,uv+o/grid).r));
+   }
+   outline=smoothstep(.035,.095,(z-nearest)/z);
+   r2=dot(uv-.5,uv-.5);
+ }
+ // CRT and sprites can sample between texels. Use exact fetches for the standard view.
  vec4 s0; vec3 n=vec3(0.);
- if(uCRT){
+ if(uCRT||uSprites){
    s0=texture2D(tC,uv);
    for(int i=0;i<4;i++){
      vec2 o=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1);
@@ -1941,8 +1956,15 @@ void main(){vec2 c=vUv-.5;float r2=dot(c,c);vec2 ca=c*r2*.0045;
  }
  col=mix(col*12.92,1.055*pow(max(col,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,col));
  float grain=h21(gl_FragCoord.xy+fract(uT*7.13)*311.)-.5;
- col+=grain*(uCRT?.092:mix(.022,.007,broadcast)*(1.-.5*l));
+ if(uSprites){
+   float light=dot(col,vec3(.299,.587,.114));
+   col=(mix(vec3(light),col,1.24)-.5)*1.10+.5;
+   col=mix(col,vec3(.055,.045,.12),.78*outline);
+   col=floor(clamp(col,0.,1.)*15.+.5)/15.;
+ }
+ if(!uSprites||uCRT)col+=grain*(uCRT?.092:mix(.022,.007,broadcast)*(1.-.5*l));
  if(uCRT){
+   uv=glass;
    // Bright phosphors spread into the gaps between scanlines.
    float pitch=max(3.,1./(360.*px.y));
    float scan=cos(6.2831853*uv.y/(px.y*pitch));

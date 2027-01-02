@@ -89,6 +89,24 @@ describe('the choices on the menu', () => {
     assert.equal(b.app.picture.crt, false);
     storage.kept.clear();
   });
+  test('retro sprites persist independently of CRT across both menus', () => {
+    storage.kept.clear();
+    const a = menu();
+    assert.equal(a.app.picture.sprites, false);
+    a.tick('sprites2', true);
+    assert.equal(el('sprites').checked, true);
+    assert.equal(a.app.picture.sprites, true);
+    assert.equal(a.app.picture.crt, false);
+    a.tick('crt', true);
+    const b = menu();
+    assert.equal(b.app.picture.sprites, true);
+    assert.equal(el('sprites2').checked, true);
+    b.tick('sprites', false);
+    assert.equal(el('sprites2').checked, false);
+    assert.equal(b.app.picture.sprites, false);
+    assert.equal(b.app.picture.crt, true);
+    storage.kept.clear();
+  });
   test('graphics choices stay in sync in both menus', () => {
     const { app, tick, on } = menu();
     assert.deepEqual(on('quality'), ['medium']); assert.equal(el('scaling2').checked, true);
